@@ -12,9 +12,17 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
         super.init()
     }
 
+    #if canImport(ObjectiveC)
+    /// Sent as a message, as UIKit's `-init` is, so a metatype constructs the subclass it names
+    /// (SwiftyFORM's `T()` on a view controller type; swift-objc-wasm patch 0005).
+    @objc public dynamic override convenience init() {
+        self.init(nibName: nil, bundle: nil)
+    }
+    #else
     public override convenience init() {
         self.init(nibName: nil, bundle: nil)
     }
+    #endif
 
     /// A controller from an archive. The web has no storyboards, so it is a controller with no
     /// nib, as `init(nibName: nil, bundle: nil)` makes. UIKit's own subclasses return nil here.
