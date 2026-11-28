@@ -183,7 +183,9 @@ import SwiftUIWebHeadless
         let r = runtime(ShareLink(item: FetchedImage(), preview: SharePreview("Photo"))._probe("share"))
         let share = r.probeFrames["share"]!
         r.pointerDown(at: CGPoint(x: share.midX, y: share.midY)); r.pointerUp(at: CGPoint(x: share.midX, y: share.midY))
-        for _ in 0..<100 where box.request == nil { await Task.yield() }
+        // The tap prepares the item in a task; wait for it in real time, since the export hops
+        // off the main actor and yields there.
+        for _ in 0..<200 where box.request == nil { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(box.request?.items == [_ShareItem(.data(Data([0xFF, 0xD8, 0xFF]), type: .jpeg))])
         #expect(box.request?.files.first?.mimeType == "image/jpeg" && box.request?.previewTitle == "Photo")
     }
