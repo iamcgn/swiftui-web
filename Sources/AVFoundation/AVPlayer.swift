@@ -146,8 +146,31 @@ public final class AVPlayerItem: NSObject, @unchecked Sendable {
     public var isPlaybackBufferEmpty: Bool { false }
     public var isPlaybackBufferFull: Bool { false }
 
-    /// The item's time: where it was last sought to (the host does not report its playhead yet).
-    public func currentTime() -> CMTime { CMTime(seconds: position ?? 0) }
+    /// Where the host's element should be: the time last sought to.
+    package var seekTarget: Double { position ?? 0 }
+
+    // The item's own clock, as the host does not report its playhead: the time at the last seek
+    // or rate change, moving on at the player's rate since then.
+    @ObservationIgnored private var clockTime: Double = 0
+    @ObservationIgnored private var clockStart: ContinuousClock.Instant?
+    @ObservationIgnored private var clockRate: Double = 0
+
+    /// The item's time: where it was last sought to, moved on by the time it has played since.
+    public func currentTime() -> CMTime { CMTime(seconds: clockSeconds()) }
+
+    private func clockSeconds() -> Double {
+        guard let clockStart, clockRate != 0 else { return clockTime }
+        let elapsed = clockStart.duration(to: .now)
+        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return Swift.max(0, clockTime + seconds * clockRate)
+    }
+
+    /// The player's rate changed: the clock keeps its time and moves on at the new rate.
+    package func playerRateDidChange(_ rate: Float) {
+        clockTime = clockSeconds()
+        clockStart = .now
+        clockRate = Double(rate)
+    }
     /// Moves the item to `time`: `VideoPlayer`'s element moves there on its next render. The
     /// handler, if any, hears afterwards, on the main actor, that the seek was made.
     public func seek(to time: CMTime, completionHandler: (@Sendable (Bool) -> Void)? = nil) {
@@ -161,6 +184,8 @@ public final class AVPlayerItem: NSObject, @unchecked Sendable {
         }
         position = time.seconds
         seeks += 1
+        clockTime = time.seconds
+        clockStart = .now
         if let completionHandler { Task { @MainActor in completionHandler(true) } }
     }
     /// Ends seeks not yet finished (each seek here finishes at once).
@@ -194,8 +219,18 @@ extension Notification.Name {
 @preconcurrency @MainActor @Observable
 public class AVPlayer: NSObject {
     public private(set) var currentItem: AVPlayerItem?
-    /// 0 paused, 1 playing (other rates are passed to the host's element).
-    public var rate: Float = 0
+    /// 0 paused, 1 playing (other rates are passed to the host's element). Observed by hand, so
+    /// the item's clock and the time observers hear each change.
+    public var rate: Float {
+        get { access(keyPath: \.rate); return rateStorage }
+        set {
+            withMutation(keyPath: \.rate) { rateStorage = newValue }
+            currentItem?.playerRateDidChange(newValue)
+            notifyTimeObservers()
+        }
+    }
+    @ObservationIgnored private var rateStorage: Float = 0
+    @ObservationIgnored private var timeObservers: [ObjectIdentifier: _PeriodicTimeObserver] = [:]
     public var isMuted = false
     public var volume: Float = 1
     public var actionAtItemEnd: ActionAtItemEnd = .pause
@@ -244,7 +279,12 @@ public class AVPlayer: NSObject {
 
     public func play() { if rate == 0 { rate = 1 } }
     public func pause() { rate = 0 }
-    public func replaceCurrentItem(with item: AVPlayerItem?) { currentItem = item }
+    public func replaceCurrentItem(with item: AVPlayerItem?) {
+        currentItem?.playerRateDidChange(0)
+        currentItem = item
+        item?.playerRateDidChange(rate)
+        notifyTimeObservers()
+    }
     /// The current item's time (zero with no item).
     public func currentTime() -> CMTime { currentItem?.currentTime() ?? .zero }
     public func seek(to time: CMTime) { currentItem?.seek(to: time) }
@@ -260,8 +300,34 @@ public class AVPlayer: NSObject {
         currentItem.seek(to: time, toleranceBefore: toleranceBefore, toleranceAfter: toleranceAfter, completionHandler: completionHandler)
     }
     public func seek(to date: Date) {}
-    public func addPeriodicTimeObserver(forInterval interval: CMTime, queue: DispatchQueue? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any { _TimeObserver() }
-    public func removeTimeObserver(_ observer: Any) {}
+    /// Calls `block` with the current time every `interval` while the player plays, and when it
+    /// starts, stops or changes item, on `queue` (the main queue when nil). Keep the token it
+    /// returns, and pass it to `removeTimeObserver(_:)` to stop the calls.
+    public func addPeriodicTimeObserver(forInterval interval: CMTime, queue: DispatchQueue? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
+        let token = _TimeObserver()
+        let seconds = interval.isValid && interval.seconds.isFinite ? Swift.max(interval.seconds, 0.001) : 1
+        let nanoseconds = UInt64(seconds * 1_000_000_000)
+        let task = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: nanoseconds)
+                guard !Task.isCancelled, let self else { return }
+                if self.rate != 0 { self.timeObservers[ObjectIdentifier(token)]?.call(self.currentTime()) }
+            }
+        }
+        timeObservers[ObjectIdentifier(token)] = _PeriodicTimeObserver(queue: queue, block: block, task: task)
+        return token
+    }
+    /// Stops the calls of the observer `observer` names (a token from `addPeriodicTimeObserver`).
+    public func removeTimeObserver(_ observer: Any) {
+        guard let token = observer as? _TimeObserver else { return }
+        timeObservers.removeValue(forKey: ObjectIdentifier(token))?.task.cancel()
+    }
+
+    private func notifyTimeObservers() {
+        guard !timeObservers.isEmpty else { return }
+        let time = currentTime()
+        for observer in timeObservers.values { observer.call(time) }
+    }
 }
 
 /// A queue player plays its items in turn (the first one here).
@@ -310,5 +376,20 @@ extension AVPlayer {
     }
 }
 
-/// The token a periodic time observer returns (no clock drives it yet).
+/// The token a periodic time observer returns.
 final class _TimeObserver: Sendable {}
+
+/// A periodic time observer: where it is called, what it calls, and the task that ticks it.
+struct _PeriodicTimeObserver {
+    let queue: DispatchQueue?
+    let block: @Sendable (CMTime) -> Void
+    let task: Task<Void, Never>
+
+    func call(_ time: CMTime) {
+        if let queue, !(queue === DispatchQueue.main || queue.label == DispatchQueue.main.label) {
+            queue.async { block(time) }
+        } else {
+            block(time)
+        }
+    }
+}

@@ -67,7 +67,7 @@ open class AVPlayerLayer: CALayer, _UIHostElementProviding {
     public var _hostElementKind: HostElement.Kind? {
         guard let player = shown, let item = player.currentItem else { return nil }
         return .video(url: item.url.absoluteString, playing: player.rate != 0, muted: player.isMuted, loops: player.loops,
-                      controls: false, rate: Double(player.rate), seek: item.currentTime().seconds, seeks: item.seeks,
+                      controls: false, rate: Double(player.rate), seek: item.seekTarget, seeks: item.seeks,
                       gravity: videoGravity.rawValue)
     }
 }
