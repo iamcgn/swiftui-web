@@ -1,6 +1,7 @@
 // APIs Mlem's own packages reach for (its icon helpers, its API client, its Markdown and link
 // preview packages): labels and pickers titled by string resources and symbols, matching a
-// `URLError` code against any error, and the CoreGraphics and CoreFoundation C helpers on wasm.
+// `URLError` code against any error, the CoreGraphics and CoreFoundation C helpers on wasm, and
+// bytes sliced by `Int64` offsets (Nuke's video asset loader).
 import WebFoundation
 import Testing
 import SwiftUI
@@ -56,4 +57,17 @@ nonisolated private func resourceLabels(_ choice: Binding<Int>) -> (Label<Text, 
         #expect(CFStringConvertNSStringEncodingToEncoding(String.Encoding.utf16LittleEndian.rawValue) == 0x1400_0100)
     }
 #endif
+
+    @Test func bytesSliceByInt64Offsets() {
+        var data = Data([10, 11, 12, 13, 14, 15])
+        let offset: Int64 = 2
+        #expect(Array(data[offset...]) == [12, 13, 14, 15])
+        #expect(Array(data[offset..<(offset + 2)]) == [12, 13])
+        let slice = data[1..<5]
+        #expect(Array(slice[Int64(3)...]) == [13, 14] && slice[Int64(3)...].startIndex == 3)
+        #expect(Array(data[..<UInt8(2)]) == [10, 11])
+        data[Int64(0)..<Int64(1)] = Data([9])
+        #expect(Array(data) == [9, 11, 12, 13, 14, 15])
+        #expect(Array(data[2...]) == [12, 13, 14, 15])
+    }
 }

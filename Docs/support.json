@@ -2284,7 +2284,7 @@
         {
           "api": "Data (slices, base64, ranges)",
           "status": "partial",
-          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09)",
+          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28)",
           "noFixture": "Bytes are not a screen; WasmFoundationTests holds the slices under Node."
         },
         {
