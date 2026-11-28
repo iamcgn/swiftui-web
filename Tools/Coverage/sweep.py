@@ -998,14 +998,19 @@ def openapi_inputs(root: Path, extra, beside):
                 and not any(part in (".build", ".git", "Pods", "Carthage", PACKAGES_DIR) for part in f.relative_to(root).parts)
                 and not excluded(f.relative_to(root), extra)]
         return [h for h in hits if homes.get(h.parent)]
-    # The document beside the most of the target's files, and the config in its own folder: a
-    # config elsewhere belongs to another document (a server beside a client), so none is taken.
+    # The document beside the most of the target's files, and its config: the one in its own
+    # folder, else the only one there is (the plugin takes a target's single config wherever it
+    # sits). With several elsewhere, which one goes with the document can't be told (a server's
+    # beside a client's), so none is taken.
     docs = found(OPENAPI_DOC)
     if not docs:
         return []
     doc = max(docs, key=lambda h: (homes[h.parent], -len(h.parts)))
-    configs = sorted(str(c) for c in found(OPENAPI_CONFIG) if c.parent == doc.parent)
-    return [str(doc), configs[0]] if configs else []
+    configs = found(OPENAPI_CONFIG)
+    beside_doc = sorted(str(c) for c in configs if c.parent == doc.parent)
+    if beside_doc:
+        return [str(doc), beside_doc[0]]
+    return [str(doc), str(configs[0])] if len(configs) == 1 else []
 
 
 def describe_app(entry, root: Path, work: Path = None):
