@@ -70,13 +70,13 @@ enum Reply: Equatable {
 
     @Test func aStructRoundTrips() throws {
         let tags = GeneratedTags(values: ["#swift", "#web"], note: nil, score: 3)
-        #expect(tags.generatedContent.jsonString == #"{"values": ["#swift", "#web"], "note": null, "score": 3}"#)
-        let read = try GeneratedTags(GeneratedContent(json: #"{"values": ["#a"], "score": 7, "note": "x"}"#))
+        #expect(tags.generatedContent.jsonString == ##"{"values": ["#swift", "#web"], "note": null, "score": 3}"##)
+        let read = try GeneratedTags(GeneratedContent(json: ##"{"values": ["#a"], "score": 7, "note": "x"}"##))
         #expect(read == GeneratedTags(values: ["#a"], note: "x", score: 7))
         #expect(try GeneratedTags(GeneratedContent(json: #"{"values": [], "score": 1}"#)).note == nil)
         #expect(throws: LanguageModelSession.GenerationError.self) { try GeneratedTags(GeneratedContent(json: #"{"score": 1}"#)) }
 
-        let partial = try GeneratedTags.PartiallyGenerated(GeneratedContent(json: #"{"values": ["#a"]}"#))
+        let partial = try GeneratedTags.PartiallyGenerated(GeneratedContent(json: ##"{"values": ["#a"]}"##))
         #expect(partial.values == ["#a"])
         #expect(partial.score == nil)
         #expect(tags.asPartiallyGenerated().score == 3)
