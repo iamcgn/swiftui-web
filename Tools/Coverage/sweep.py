@@ -997,10 +997,15 @@ def openapi_inputs(root: Path, extra, beside):
         hits = [f.relative_to(root) for f in root.rglob("*") if pattern.match(f.name) and f.is_file()
                 and not any(part in (".build", ".git", "Pods", "Carthage", PACKAGES_DIR) for part in f.relative_to(root).parts)
                 and not excluded(f.relative_to(root), extra)]
-        hits = [h for h in hits if homes.get(h.parent)]
-        return str(max(hits, key=lambda h: (homes[h.parent], -len(h.parts)))) if hits else None
-    doc, config = found(OPENAPI_DOC), found(OPENAPI_CONFIG)
-    return [doc, config] if doc and config else []
+        return [h for h in hits if homes.get(h.parent)]
+    # The document beside the most of the target's files, and the config in its own folder: a
+    # config elsewhere belongs to another document (a server beside a client), so none is taken.
+    docs = found(OPENAPI_DOC)
+    if not docs:
+        return []
+    doc = max(docs, key=lambda h: (homes[h.parent], -len(h.parts)))
+    configs = sorted(str(c) for c in found(OPENAPI_CONFIG) if c.parent == doc.parent)
+    return [str(doc), configs[0]] if configs else []
 
 
 def describe_app(entry, root: Path, work: Path = None):
@@ -1078,7 +1083,10 @@ def describe_app(entry, root: Path, work: Path = None):
     outside = set()
     if pods:
         for f in root.rglob("*.swift"):
-            if "Pods" in f.relative_to(root).parts or ".build" in f.relative_to(root).parts:
+            rel = f.relative_to(root)
+            # The files the sweep compiles: not the pods themselves, nor the tests and other
+            # targets the sweep leaves out.
+            if "Pods" in rel.parts or ".build" in rel.parts or excluded(rel, extra):
                 continue
             for line in f.read_text(errors="replace").splitlines():
                 m = IMPORT.match(line)
