@@ -45,8 +45,10 @@ public struct _ShareItem: Equatable, Sendable {
         for exporter in _TransferItem(value).exporters {
             guard let asyncExport = exporter.asyncExport else { continue }
             let type = exporter.contentType ?? .data
+            // The exporter reads its own copy of the item, and the link touches it no more.
+            nonisolated(unsafe) let item = value
             return {
-                guard let data = await asyncExport(value) as? Data else { return nil }
+                guard let data = await asyncExport(item) as? Data else { return nil }
                 if type == .url, let url = String(data: data, encoding: .utf8) { return _ShareItem(.url(url)) }
                 if type == .utf8PlainText || type == .plainText, let text = String(data: data, encoding: .utf8) { return _ShareItem(.text(text)) }
                 return _ShareItem(.data(data, type: type))
