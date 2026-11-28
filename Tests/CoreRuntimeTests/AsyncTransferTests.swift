@@ -38,6 +38,14 @@ private struct Note: Transferable {
         #expect(await MainActor.run { _ShareItem(image) } == nil)
     }
 
+    // ...but it prepares the item when tapped: the JPEG's bytes and type reach the host.
+    @Test @MainActor func aShareLinkPreparesAWaitingItem() async {
+        let image = FetchedImage(bytes: [0xFF, 0xD8, 0xFF])
+        let prepare = _ShareItem.pending(image)
+        #expect(await prepare?() == _ShareItem(.data(Data([0xFF, 0xD8, 0xFF]), type: .jpeg)))
+        #expect(_ShareItem.pending(URL(string: "https://example.com")!) == nil)
+    }
+
     @Test func anImportOnlyRepresentationImportsAndExportsNothing() {
         let exporters = Note.transferRepresentation._exporters
         #expect(exporters.count == 1 && exporters[0].export(Note()) == nil)

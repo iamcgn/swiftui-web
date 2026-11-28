@@ -166,6 +166,28 @@ import SwiftUIWebHeadless
         #expect(l.pointerStyle == .link, "\(link)")
     }
 
+    // IceCubes' media: an image whose JPEG is fetched when shared reaches the host once the
+    // tap has prepared it.
+    @Test func shareLinkPreparesAWaitingItemWhenTapped() async {
+        struct FetchedImage: Transferable {
+            static var transferRepresentation: some TransferRepresentation<FetchedImage> {
+                DataRepresentation(exportedContentType: .jpeg) { _ in
+                    await Task.yield()
+                    return Data([0xFF, 0xD8, 0xFF])
+                }
+            }
+        }
+        let box = _ShareBox()
+        ShareAction.systemHandler = { request in box.request = request }
+        defer { ShareAction.systemHandler = nil }
+        let r = runtime(ShareLink(item: FetchedImage(), preview: SharePreview("Photo"))._probe("share"))
+        let share = r.probeFrames["share"]!
+        r.pointerDown(at: CGPoint(x: share.midX, y: share.midY)); r.pointerUp(at: CGPoint(x: share.midX, y: share.midY))
+        for _ in 0..<100 where box.request == nil { await Task.yield() }
+        #expect(box.request?.items == [_ShareItem(.data(Data([0xFF, 0xD8, 0xFF]), type: .jpeg))])
+        #expect(box.request?.files.first?.mimeType == "image/jpeg" && box.request?.previewTitle == "Photo")
+    }
+
     @Test func shareLinkComparesItsTextsOnRerender() {
         // The subject, message and preview title live in one box; a re-render compares the
         // texts in it, not the box's identity.
