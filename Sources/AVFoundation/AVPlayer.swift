@@ -260,7 +260,7 @@ public class AVPlayer: NSObject {
         currentItem.seek(to: time, toleranceBefore: toleranceBefore, toleranceAfter: toleranceAfter, completionHandler: completionHandler)
     }
     public func seek(to date: Date) {}
-    public func addPeriodicTimeObserver(forInterval interval: CMTime, queue: Any? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any { _TimeObserver() }
+    public func addPeriodicTimeObserver(forInterval interval: CMTime, queue: DispatchQueue? = nil, using block: @escaping @Sendable (CMTime) -> Void) -> Any { _TimeObserver() }
     public func removeTimeObserver(_ observer: Any) {}
 }
 

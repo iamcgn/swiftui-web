@@ -1,6 +1,7 @@
 // UIKit members OldOS calls: a bundled font's family and PostScript names, a colour's grey
 // level, the spell checker, a text input's selection rectangles, resizable images and the
-// layer properties a 3D flip sets.
+// layer properties a 3D flip sets, the text editing notifications its keyboard observes, and a
+// horizontally flipped image.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -47,5 +48,42 @@ import UIKit
         // A new screen reads as the main screen does now, whatever scale the host gave it.
         let screen = UIScreen()
         #expect(screen.scale == UIScreen.main.scale && screen.bounds == UIScreen.main.bounds && screen !== UIScreen.main)
+    }
+
+    @Test func textInputsPostTheirEditingNotifications() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let field = UITextField(frame: CGRect(x: 10, y: 10, width: 200, height: 30))
+        let editor = UITextView(frame: CGRect(x: 10, y: 60, width: 200, height: 100))
+        root.view.addSubview(field)
+        root.view.addSubview(editor)
+        nonisolated(unsafe) var seen: [Notification.Name] = []
+        let names = [UITextField.textDidBeginEditingNotification, UITextField.textDidChangeNotification, UITextField.textDidEndEditingNotification,
+                     UITextView.textDidBeginEditingNotification, UITextView.textDidChangeNotification, UITextView.textDidEndEditingNotification]
+        let tokens = names.flatMap { name in
+            [field, editor].map { input in
+                NotificationCenter.default.addObserver(forName: name, object: input, queue: nil) { seen.append($0.name) }
+            }
+        }
+        defer { for token in tokens { NotificationCenter.default.removeObserver(token) } }
+        #expect(field.becomeFirstResponder())
+        field.insertText("a")
+        #expect(field.resignFirstResponder())
+        #expect(seen == [UITextField.textDidBeginEditingNotification, UITextField.textDidChangeNotification, UITextField.textDidEndEditingNotification])
+        seen = []
+        #expect(editor.becomeFirstResponder())
+        editor.insertText("b")
+        #expect(editor.resignFirstResponder())
+        #expect(seen == [UITextView.textDidBeginEditingNotification, UITextView.textDidChangeNotification, UITextView.textDidEndEditingNotification])
+        #expect(UITextField.textDidChangeNotification.rawValue == "UITextFieldTextDidChangeNotification")
+    }
+
+    @Test func aFlippedImageMirrorsItsOrientation() {
+        let image = UIImage(drawing: UIImageDrawing(commands: [], size: CGSize(width: 10, height: 4), scale: 2))
+        let flipped = image.withHorizontallyFlippedOrientation()
+        #expect(flipped.imageOrientation == .upMirrored && flipped.size == image.size)
+        #expect(flipped.withHorizontallyFlippedOrientation().imageOrientation == .up)
     }
 }
