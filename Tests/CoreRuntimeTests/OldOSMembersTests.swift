@@ -29,6 +29,9 @@ import WebCoreImage
         #expect(CMTimeMaximum(half, one) == one && CMTimeMinimum(half, one) == half)
     }
 
+    // Node's WASI runner has no timers for Task.sleep ("async io not supported"), so this
+    // one runs natively.
+    #if !os(WASI)
     @Test func aPlayingPlayersTimeObserverHearsTheTime() async throws {
         let player = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/clip.mp4")))
         let heard = HeardTimes()
@@ -56,6 +59,7 @@ import WebCoreImage
         #expect(heard.times.count == count && player.currentTime().seconds > 10)
         player.pause()
     }
+    #endif
 
     @Test func aFormatterWritesTheText() {
         let formatter = DateFormatter()
@@ -101,6 +105,7 @@ import WebCoreImage
     #endif
 }
 
+#if !os(WASI)
 /// The times a periodic observer heard, from its queue.
 private final class HeardTimes: @unchecked Sendable {
     private let lock = NSLock()
@@ -108,3 +113,4 @@ private final class HeardTimes: @unchecked Sendable {
     func append(_ time: Double) { lock.lock(); heard.append(time); lock.unlock() }
     var times: [Double] { lock.lock(); defer { lock.unlock() }; return heard }
 }
+#endif
