@@ -294,10 +294,12 @@ extension Runtime {
         requestLayout()
     }
 
-    /// The events the platform trees' scenes posted (a hosted UIKit tree's `UIAccessibility.post`).
+    /// The events the app posted (`AccessibilityNotification`) and the platform trees' scenes posted
+    /// (a hosted UIKit tree's `UIAccessibility.post`).
     public func takeAccessibilityEvents() -> [AccessibilityEvent] {
         // Trees sharing a scene (UIKit's) share its queue: the first one drains it.
-        var events: [AccessibilityEvent] = []
+        // The app's own `AccessibilityNotification`s come first: they were posted from its views.
+        var events = _AccessibilityNotificationQueue.take()
         for entry in platformHosts { events += entry.node?.tree.takeAccessibilityEvents() ?? [] }
         return events
     }

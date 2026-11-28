@@ -192,6 +192,60 @@ extension CGPoint { public func equalTo(_ point2: CGPoint) -> Bool { self == poi
 extension CGSize { public func equalTo(_ size2: CGSize) -> Bool { self == size2 } }
 extension CGRect { public func equalTo(_ rect2: CGRect) -> Bool { self == rect2 } }
 
+// Codable as Foundation's: a point `[x, y]`, a size `[width, height]`, a rectangle
+// `[[x, y], [width, height]]` (OscarWeather keeps a signature as `[[CGPoint]]` JSON).
+#if canImport(ObjectiveC)
+extension CGPoint: @retroactive Encodable, @retroactive Decodable {}
+extension CGSize: @retroactive Encodable, @retroactive Decodable {}
+extension CGRect: @retroactive Encodable, @retroactive Decodable {}
+#else
+extension CGPoint: Codable {}
+extension CGSize: Codable {}
+extension CGRect: Codable {}
+#endif
+
+extension CGPoint {
+    public init(from decoder: any Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let x = try container.decode(CGFloat.self)
+        let y = try container.decode(CGFloat.self)
+        self.init(x: x, y: y)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(x)
+        try container.encode(y)
+    }
+}
+
+extension CGSize {
+    public init(from decoder: any Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let width = try container.decode(CGFloat.self)
+        let height = try container.decode(CGFloat.self)
+        self.init(width: width, height: height)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(width)
+        try container.encode(height)
+    }
+}
+
+extension CGRect {
+    public init(from decoder: any Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let origin = try container.decode(CGPoint.self)
+        let size = try container.decode(CGSize.self)
+        self.init(origin: origin, size: size)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(origin)
+        try container.encode(size)
+    }
+}
+
 /// A side of a rectangle, as `CGRect.divided(atDistance:from:)` names it.
 public enum CGRectEdge: UInt32, Sendable {
     case minXEdge, minYEdge, maxXEdge, maxYEdge

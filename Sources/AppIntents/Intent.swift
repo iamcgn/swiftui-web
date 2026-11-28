@@ -94,6 +94,12 @@ extension Never: AppIntent {
 /// An intent that configures a widget: its parameters are the widget's settings.
 public protocol WidgetConfigurationIntent: AppIntent {}
 
+extension WidgetConfigurationIntent {
+    /// A configuration intent only carries the widget's settings, so performing it does nothing
+    /// unless the intent says otherwise (Oscar°'s city picker declares no `perform()`).
+    public func perform() async throws -> IntentResultContainer<Never, Never, Never, Never> { .result() }
+}
+
 /// An intent that configures a control in Control Center.
 public protocol ControlConfigurationIntent: AppIntent {}
 

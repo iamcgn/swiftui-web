@@ -35,6 +35,8 @@ public struct Font: Hashable, Sendable {
         package var width: Width?
         package var leading: Leading?
         package var smallCaps = false
+        /// `scaled(by:)`'s factor on the point size.
+        package var scale: CGFloat = 1
     }
 
     /// Line spacing adjustment.
@@ -99,6 +101,8 @@ public struct Font: Hashable, Sendable {
     public func smallCaps() -> Font { var f = self; f.modifiers.smallCaps = true; return f }
     public func lowercaseSmallCaps() -> Font { smallCaps() }
     public func uppercaseSmallCaps() -> Font { smallCaps() }
+    /// The font at `factor` times its point size (factors multiply when scaled again).
+    public func scaled(by factor: CGFloat) -> Font { var f = self; f.modifiers.scale *= factor; return f }
 }
 
 extension Font {
@@ -152,6 +156,12 @@ extension Font {
             weight = profile.boldTraitWeight(for: textStyle); weightOverridden = true
         }
         if modifiers.monospaced { family = "system-monospaced" }
+        if modifiers.scale != 1 {
+            // A scaled font is a point size of its own, no longer a text style's metrics.
+            size *= modifiers.scale
+            textStyle = nil
+            sizeCategory = nil
+        }
         return ResolvedFont(family: family, size: size, weight: weight, italic: modifiers.italic,
                             textStyle: textStyle, weightOverridden: weightOverridden, profile: profile.name,
                             tabularDigits: modifiers.monospacedDigit, sizeCategory: sizeCategory)
