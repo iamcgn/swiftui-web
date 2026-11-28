@@ -166,6 +166,11 @@ public final class AVPlayerItem: NSObject, @unchecked Sendable {
         running = rate == 0 ? nil : (ContinuousClock.now, rate)
     }
 
+    /// Where the host's element starts or was sought to: the last seek, or where the clock last
+    /// started or stopped. It holds still while the item plays (unlike `currentTime()`), so the
+    /// element is not described anew on every render; the host seeks only when `seeks` changes.
+    package var _elementSeek: Double { position ?? 0 }
+
     /// The item's time: where it was last sought to, moved on while its player plays.
     public func currentTime() -> CMTime { CMTime(seconds: playhead) }
     /// Moves the item to `time`: `VideoPlayer`'s element moves there on its next render. The
