@@ -308,6 +308,12 @@ public struct StringEncodingDetectionOptionsKey: Hashable, Sendable, RawRepresen
     public static let lossySubstitutionKey = StringEncodingDetectionOptionsKey(rawValue: "NSStringEncodingDetectionLossySubstitutionKey")
 }
 
+extension String {
+    /// The string object's characters, as Foundation's `String(_ cocoaString: NSString)` gives
+    /// them (HTMLString's `NSString` extension calls `String(self)`).
+    public init(_ string: _WebNSString) { self = string.string }
+}
+
 extension _WebNSString {
     /// The string the bytes spell in the encoding (`String.Encoding.utf8.rawValue`); nil when they
     /// are not valid in it.

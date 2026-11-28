@@ -36,6 +36,7 @@ OURS = {
     "LocalAuthentication", "FoundationNetworking", "FoundationXML", "CommonCrypto", "AudioToolbox", "EventKit", "EventKitUI", "Contacts",
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
     "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "XCTest", "simd",
+    "FoundationModels",
     "SceneKit",
 }
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
@@ -996,10 +997,20 @@ def openapi_inputs(root: Path, extra, beside):
         hits = [f.relative_to(root) for f in root.rglob("*") if pattern.match(f.name) and f.is_file()
                 and not any(part in (".build", ".git", "Pods", "Carthage", PACKAGES_DIR) for part in f.relative_to(root).parts)
                 and not excluded(f.relative_to(root), extra)]
-        hits = [h for h in hits if homes.get(h.parent)]
-        return str(max(hits, key=lambda h: (homes[h.parent], -len(h.parts)))) if hits else None
-    doc, config = found(OPENAPI_DOC), found(OPENAPI_CONFIG)
-    return [doc, config] if doc and config else []
+        return [h for h in hits if homes.get(h.parent)]
+    # The document beside the most of the target's files, and its config: the one in its own
+    # folder, else the only one there is (the plugin takes a target's single config wherever it
+    # sits). With several elsewhere, which one goes with the document can't be told (a server's
+    # beside a client's), so none is taken.
+    docs = found(OPENAPI_DOC)
+    if not docs:
+        return []
+    doc = max(docs, key=lambda h: (homes[h.parent], -len(h.parts)))
+    configs = found(OPENAPI_CONFIG)
+    beside_doc = sorted(str(c) for c in configs if c.parent == doc.parent)
+    if beside_doc:
+        return [str(doc), beside_doc[0]]
+    return [str(doc), str(configs[0])] if len(configs) == 1 else []
 
 
 def describe_app(entry, root: Path, work: Path = None):
@@ -1077,7 +1088,10 @@ def describe_app(entry, root: Path, work: Path = None):
     outside = set()
     if pods:
         for f in root.rglob("*.swift"):
-            if "Pods" in f.relative_to(root).parts or ".build" in f.relative_to(root).parts:
+            rel = f.relative_to(root)
+            # The files the sweep compiles: not the pods themselves, nor the tests and other
+            # targets the sweep leaves out.
+            if "Pods" in rel.parts or ".build" in rel.parts or excluded(rel, extra):
                 continue
             for line in f.read_text(errors="replace").splitlines():
                 m = IMPORT.match(line)
@@ -1585,6 +1599,7 @@ WEB_PRODUCTS = [
     ("CoreText", "Shadows"),
     ("Accelerate", "Shadows"),
     ("simd", "Shadows"),
+    ("FoundationModels", "SwiftUIWeb"),
     ("XCTest", "Shadows"),
 ]
 

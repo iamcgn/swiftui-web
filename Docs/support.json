@@ -1563,6 +1563,12 @@
           "status": "partial",
           "notes": "The protocols compile everywhere; on the native macOS host the real NSView joins the window over the painted content at its node's frame (sized by its fitting size, moved with the layout, removed on unmount); the browser, Linux and headless hosts lay the representable out as an empty view of its size (no AppKitWeb: the view class exists only where AppKit does); open: safe-area layout options, views in presentation windows, hover and focus across the seam, NSHostingView",
           "noFixture": "The native host's NSView draws itself over the painted content, outside the goldens; other hosts show nothing there (NSViewRepresentableTests and AppKitRepresentableTests cover the sizing and the hosting)"
+        },
+        {
+          "api": "UITraitBridgedEnvironmentKey",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value doesn't yet cross between a hosting controller's traits and its SwiftUI environment; the key's default value is what views see.",
+          "noFixture": "Nothing to draw: the protocol only has to compile"
         }
       ]
     },
@@ -2743,7 +2749,7 @@
         {
           "api": "VideoPlayer / AVPlayer / AVPlayerItem / AVQueuePlayer / AVPlayerLooper (AVKit, AVFoundation)",
           "status": "partial",
-          "notes": "A host element: the browser's <video> over the canvas at the view's frame, clipped by scroll views, following the player's source, play/pause, rate, muting and looping each frame; a black stand-in with a play glyph elsewhere; no playback state back, no picture in picture (Docs/elements/Frameworks.md, 2026-10-12); `audiovisualBackgroundPlaybackPolicy` is recorded, and the item notifications (`didPlayToEndTimeNotification`, `.AVPlayerItemDidPlayToEndTime` and the others) are named but not posted, the host not reporting the end yet; AVPlayer and AVPlayerItem are NSObjects, so publisher(for: \\.timeControlStatus) and the other key paths publish their changes (2026-11-26, OldOS); the item reports no error, empty loaded and seekable ranges (CMTimeRange) and keeps up, and the player's waiting reason is nil, as the host reports no stalls; the time is the player's own clock (play, pause, the rate and seeks move it, the element plays from the same place at the same rate), and addPeriodicTimeObserver calls its block on its queue at the interval while playing, on seeks and as playback starts and stops, until removeTimeObserver (2026-11-28, OldOS)",
+          "notes": "A host element: the browser's <video> over the canvas at the view's frame, clipped by scroll views, following the player's source, play/pause, rate, muting and looping each frame; a black stand-in with a play glyph elsewhere; no playback state back, no picture in picture (Docs/elements/Frameworks.md, 2026-10-12); `audiovisualBackgroundPlaybackPolicy` is recorded, and the item notifications (`didPlayToEndTimeNotification`, `.AVPlayerItemDidPlayToEndTime` and the others) are named but not posted, the host not reporting the end yet; AVPlayer and AVPlayerItem are NSObjects, so publisher(for: \\.timeControlStatus) and the other key paths publish their changes (2026-11-26, OldOS); the item reports no error, empty loaded and seekable ranges (CMTimeRange) and keeps up, and the player's waiting reason is nil, as the host reports no stalls",
           "fixtures": [
             "frameworks/video"
           ]
@@ -2901,7 +2907,7 @@
         {
           "api": "AVAsset.load(.duration / .tracks / .isPlayable) / loadTracks(withMediaType:) / AVAssetTrack / AVPlayerItem.seek(to:toleranceBefore:toleranceAfter:) / currentTime() / AVQueuePlayer(playerItem:) / CMTime.timescale (AVFoundation)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-19), for Mlem's video view: the browser loads the asset's metadata in a hidden video element once per asset, giving its length (.invalid when the browser cannot tell, .indefinite for a live stream), a video track at the picture's size and an audio track for its sound; a browser that does not report sound (Chrome without its audio tracks list) is taken to have some, so sound controls show. A movie that fails to load, or no host, throws AVError.fileFormatNotRecognized. A seek of the item or the player moves VideoPlayer's video element on its next render, and the completion handler hears afterwards on the main actor; the player's currentTime() reads the item's. CMTimes compare by seconds, whatever their timescales. Not done: the host does not report the playhead back yet, so currentTime() is the last seek, not where playback is, and a seek's handler hears that the seek was made rather than that the browser finished it; tolerances are kept but the browser seeks exactly.",
+          "notes": "pf-small-frameworks (2026-11-19), for Mlem's video view: the browser loads the asset's metadata in a hidden video element once per asset, giving its length (.invalid when the browser cannot tell, .indefinite for a live stream), a video track at the picture's size and an audio track for its sound; a browser that does not report sound (Chrome without its audio tracks list) is taken to have some, so sound controls show. A movie that fails to load, or no host, throws AVError.fileFormatNotRecognized. A seek of the item or the player moves VideoPlayer's video element on its next render, and the completion handler hears afterwards on the main actor; the player's currentTime() reads the item's. CMTimes compare by seconds, whatever their timescales. currentTime() keeps the item's own clock (2026-11-28, issue 473): the last seek, moved on at the player's rate since, and addPeriodicTimeObserver calls its handler every interval while the player plays and when its rate or item changes, on the queue given (the main queue when nil), until removeTimeObserver. Not done: the host does not report the playhead back yet, so the clock doesn't see buffering stalls or the element's own scrubbing, and a seek's handler hears that the seek was made rather than that the browser finished it; tolerances are kept but the browser seeks exactly.",
           "noFixture": "Nothing to draw: CoreRuntimeTests load assets through a stand-in metadata read and check the length, tracks, one read per asset, failures, seeks and the queue player; FrameworksTests check that a seek reaches VideoPlayer's element"
         },
         {
@@ -3059,6 +3065,12 @@
           "status": "partial",
           "notes": "pf-everyday (2026-11-26, OldOS's photo viewer, Mlem's NukeVideo): a view whose layerClass is AVPlayerLayer shows its player's item as the host's <video> element in the view's frame, as VideoPlayer does but without controls, following play, pause, rate, muting, looping and seeks (the layer repaints when the observable player changes). isReadyForDisplay says whether the player has an item; videoRect is the layer's bounds, as the picture's size isn't reported back; videoGravity sets how the element fills its frame (fit, fill, or stretch, as CSS object-fit).",
           "noFixture": "The element is the host's; CoreRuntimeTests GameCenterAndPlayerLayerTests checks the element the layer asks for"
+        },
+        {
+          "api": "SystemLanguageModel / LanguageModelSession / @Generable / @Guide / GeneratedContent / GenerationSchema / GenerationGuide / Instructions / Prompt / Transcript / Tool (FoundationModels)",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28), for IceCubes' writing assistant and Dime: a page has no on-device model, so the default model reports unavailable (device not eligible) and supports no locale, and every respond and streamResponse fails with assetsUnavailable, which apps already handle for devices without Apple Intelligence. Everything around the model works: sessions keep their instructions in the transcript, the instructions and prompt builders, generation options, tools and their definitions, generated content with its JSON reading and writing, schemas printed as JSON Schema with their guides, and the @Generable macro on structs (with @Guide descriptions, counts, ranges and patterns, and a PartiallyGenerated form) and on enums. Not done: any generation.",
+          "noFixture": "Nothing to draw: FrameworkTests FoundationModelsTests round-trip @Generable types and check the session's errors"
         }
       ]
     }

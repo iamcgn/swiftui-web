@@ -293,6 +293,17 @@ import WebCombine
         #expect(a.description == "key" && NSString().length == 0)
     }
 
+    /// `String(_:)` reads a string object's characters, as HTMLString's `NSString` extension
+    /// does to make a new one (`NSString(string: String(self).addingUnicodeEntities())`).
+    @Test func stringFromStringObject() {
+        let text = NSString(string: "Caf\u{E9} & tea")
+        #expect(String(text) == "Caf\u{E9} & tea")
+        #expect(text._shouted.string == "CAF\u{C9} & TEA")
+        let mutable = NSMutableString(string: "a")
+        mutable.append("b")
+        #expect(String(mutable) == "ab")
+    }
+
     /// SwiftSoup's Apple-platform URL parsing goes through Core Foundation.
     @Test func coreFoundationURLs() throws {
         let url = try #require(CFURLCreateWithString(nil, "https://example.com/a?b=c" as CFString, nil) as URL?)
@@ -625,5 +636,9 @@ private enum _CalendarMathProbe {
         }
         return (lastSunday(month: 3, length: 31), lastSunday(month: 10, length: 31))
     }
+}
+
+private extension NSString {
+    var _shouted: NSString { NSString(string: String(self).uppercased()) }
 }
 #endif

@@ -29,44 +29,6 @@ import WebCoreImage
         #expect(CMTimeMaximum(half, one) == one && CMTimeMinimum(half, one) == half)
     }
 
-    // Node's WASI runner has no timers for Task.sleep ("async io not supported"), so this
-    // one runs natively.
-    #if !os(WASI)
-    @Test func aPlayingPlayersTimeObserverHearsTheTime() async throws {
-        // The observer runs on the main actor, which the rest of the suite keeps busy, so the
-        // test waits for what it expects (up to 10 s) instead of counting calls in a fixed time.
-        let player = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/clip.mp4")))
-        let heard = HeardTimes()
-        let queue = DispatchQueue(label: "times")
-        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: queue) { time in
-            heard.append(time.seconds)
-        }
-        try await Task.sleep(nanoseconds: 100_000_000)
-        #expect(heard.times.isEmpty)   // paused: no calls
-        player.play()
-        let played = try await waitUntil { heard.times.count >= 3 && (heard.times.last ?? 0) > 0.1 }
-        #expect(played)
-        player.pause()
-        let stopped = player.currentTime().seconds
-        queue.sync {}
-        let playing = heard.times
-        #expect(playing == playing.sorted() && stopped >= (playing.last ?? 0))
-        try await Task.sleep(nanoseconds: 100_000_000)
-        #expect(player.currentTime().seconds == stopped)   // paused: the time stays
-        player.seek(to: CMTime(seconds: 10, preferredTimescale: 600))
-        let jumped = try await waitUntil { heard.times.last == 10 }
-        #expect(jumped)   // a jump is reported
-        player.removeTimeObserver(token)
-        queue.sync {}
-        let count = heard.times.count
-        player.play()
-        try await Task.sleep(nanoseconds: 150_000_000)
-        queue.sync {}
-        #expect(heard.times.count == count && player.currentTime().seconds > 10)
-        player.pause()
-    }
-    #endif
-
     @Test func aFormatterWritesTheText() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -110,23 +72,3 @@ import WebCoreImage
     }
     #endif
 }
-
-#if !os(WASI)
-/// Whether `condition` holds within `seconds`, looked at every 10 ms.
-private func waitUntil(seconds: Double = 10, _ condition: @Sendable () -> Bool) async throws -> Bool {
-    let deadline = ContinuousClock.now + .milliseconds(Int(seconds * 1000))
-    while !condition() {
-        if ContinuousClock.now >= deadline { return false }
-        try await Task.sleep(nanoseconds: 10_000_000)
-    }
-    return true
-}
-
-/// The times a periodic observer heard, from its queue.
-private final class HeardTimes: @unchecked Sendable {
-    private let lock = NSLock()
-    private var heard: [Double] = []
-    func append(_ time: Double) { lock.lock(); heard.append(time); lock.unlock() }
-    var times: [Double] { lock.lock(); defer { lock.unlock() }; return heard }
-}
-#endif

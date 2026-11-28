@@ -59,7 +59,9 @@ private final class Finished: @unchecked Sendable { var value: Bool? }
             #expect(playing && muted && rate == 1)
         }
         player.pause()
-        #expect(player.timeControlStatus == .paused && player.currentTime().seconds < 1)   // its clock ran while it played
+        // The item's clock moved on while it played, and holds once paused.
+        let pausedAt = player.currentTime()
+        #expect(player.timeControlStatus == .paused && pausedAt.seconds > 0 && player.currentTime() == pausedAt)
     }
 
     @Test func seekingAnItemMovesTheVideoElement() async {
