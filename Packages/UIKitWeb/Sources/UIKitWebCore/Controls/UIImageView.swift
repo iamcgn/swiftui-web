@@ -190,6 +190,24 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     /// The configuration the image was made with.
     public var configuration: Configuration? { symbolConfiguration }
 
+    /// The image shown mirrored left to right: the same pixels with the orientation that flips
+    /// what is shown (OldOS's album reflections).
+    public func withHorizontallyFlippedOrientation() -> UIImage {
+        let flipped: Orientation
+        switch imageOrientation {
+        case .up: flipped = .upMirrored
+        case .down: flipped = .downMirrored
+        case .left: flipped = .rightMirrored
+        case .right: flipped = .leftMirrored
+        case .upMirrored: flipped = .up
+        case .downMirrored: flipped = .down
+        case .leftMirrored: flipped = .right
+        case .rightMirrored: flipped = .left
+        }
+        return UIImage(name: name, isSystemSymbol: isSystemSymbol, renderingMode: renderingMode, scale: scale, size: size, tint: tint, symbolConfiguration: symbolConfiguration, drawing: drawing, data: data, pixelSize: pixelSize, images: images, duration: duration, orientation: flipped, cgImage: madeFromCGImage)
+            .keepingPlacement(of: self)
+    }
+
     public func withRenderingMode(_ mode: RenderingMode) -> UIImage {
         UIImage(name: name, isSystemSymbol: isSystemSymbol, renderingMode: mode, scale: scale, size: size, tint: tint, symbolConfiguration: symbolConfiguration, drawing: drawing, data: data, pixelSize: pixelSize, images: images, duration: duration, orientation: imageOrientation, cgImage: madeFromCGImage)
             .keepingPlacement(of: self)

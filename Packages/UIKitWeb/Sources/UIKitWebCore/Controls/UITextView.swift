@@ -205,12 +205,17 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         set { storedInputAccessoryView = newValue }
     }
 
+    nonisolated public static let textDidBeginEditingNotification = Notification.Name("UITextViewTextDidBeginEditingNotification")
+    nonisolated public static let textDidChangeNotification = Notification.Name("UITextViewTextDidChangeNotification")
+    nonisolated public static let textDidEndEditingNotification = Notification.Name("UITextViewTextDidEndEditingNotification")
+
     @discardableResult
     override open func becomeFirstResponder() -> Bool {
         guard !isFirstResponder else { return true }
         guard textViewDelegate?.textViewShouldBeginEditing(self) ?? true, super.becomeFirstResponder() else { return false }
         setNeedsDisplay()
         textViewDelegate?.textViewDidBeginEditing(self)
+        NotificationCenter.default.post(name: UITextView.textDidBeginEditingNotification, object: self)
         return true
     }
 
@@ -220,6 +225,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         guard textViewDelegate?.textViewShouldEndEditing(self) ?? true, super.resignFirstResponder() else { return false }
         setNeedsDisplay()
         textViewDelegate?.textViewDidEndEditing(self)
+        NotificationCenter.default.post(name: UITextView.textDidEndEditingNotification, object: self)
         return true
     }
 
@@ -243,6 +249,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         text = newText
         selectedRange = NSRange(location: newText.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
         textViewDelegate?.textViewDidChangeSelection(self)
     }
 
@@ -276,6 +283,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         }
         selectedRange = NSRange(location: start + replacement.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
     }
 
     override open func copy(_ sender: Any?) {
