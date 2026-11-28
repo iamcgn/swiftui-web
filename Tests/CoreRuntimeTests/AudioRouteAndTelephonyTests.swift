@@ -70,7 +70,9 @@ import SwiftUI   // NSValue is WebGraphics' on wasm, which SwiftUI passes on
     }
 
     // OldOS's YouTube scrubber: a periodic observer hears the playing time move on, and stops
-    // hearing it once removed.
+    // hearing it once removed. Not under the wasm test runner: Node's WASI has no timers for a
+    // sleeping task ("async io not supported"), and the observer waits by sleeping.
+    #if !os(WASI)
     @Test func aPeriodicObserverHearsThePlayingTime() async throws {
         let item = AVPlayerItem(url: URL(string: "https://example.com/video.mp4")!)
         let player = AVPlayer(playerItem: item)
@@ -97,5 +99,6 @@ import SwiftUI   // NSValue is WebGraphics' on wasm, which SwiftUI passes on
         player.seek(to: CMTime(seconds: 10))
         #expect(player.currentTime().seconds == 10)
     }
+    #endif
 }
 
