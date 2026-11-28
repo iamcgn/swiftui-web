@@ -35,7 +35,7 @@ import simd
 
     @Test func theCommonFunctionsMatchTheirDefinitions() {
         let a = Self.a, b = Self.b
-        #expect(WebSIMD.simd_mix(a, b, Self.t) == SIMD3(0.25, -1.5 + 0.4 * 2, -0.75))
+        #expect(near(WebSIMD.simd_mix(a, b, Self.t), SIMD3(0.25, -0.7, -0.75)), "0.4 isn't exact in Float")
         #expect(WebSIMD.simd_clamp(a, SIMD3(repeating: -1), SIMD3(repeating: 1)) == SIMD3(0.25, -1, 1))
         #expect(WebSIMD.simd_min(a, b) == SIMD3(0.25, -1.5, -0.75))
         #expect(WebSIMD.simd_max(a, b) == SIMD3(3, 0.5, 2))
@@ -119,7 +119,7 @@ import simd
         }
         for v: Float in [-3.5, -0.25, 0, 0.5, 2.75] {
             #expect(WebSIMD.simd_clamp(v, -1, 1) == simd.simd_clamp(v, -1, 1))
-            #expect(WebSIMD.simd_mix(v, 4, 0.3) == simd.simd_mix(v, 4, 0.3))
+            #expect(near(WebSIMD.simd_mix(v, 4, 0.3), simd.simd_mix(v, 4, 0.3)))
             #expect(WebSIMD.simd_step(0.5, v) == simd.simd_step(0.5, v))
             #expect(near(WebSIMD.simd_smoothstep(-1, 2, v), simd.simd_smoothstep(-1, 2, v)))
             #expect(WebSIMD.simd_fract(v) == simd.simd_fract(v))
