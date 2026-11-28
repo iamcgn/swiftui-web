@@ -116,6 +116,8 @@ public struct Shader: Equatable, Sendable, ShapeStyle {
         public static let distortionEffect = UsageType(kind: 1)
         /// As the shader of `layerEffect`.
         public static let layerEffect = UsageType(kind: 2)
+        /// As a fill: the shader passed to `fill(_:)` or `foregroundStyle(_:)` as a shape style.
+        public static let shapeStyle = UsageType(kind: 3)
     }
 
     /// The function the shader runs.

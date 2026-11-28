@@ -57,6 +57,10 @@ import SwiftUIWebCore
         await #expect(throws: _ShaderUnavailable.self) {
             try await ShaderLibrary.memberCardPaper().compile(as: .colorEffect)
         }
+        // A fill shader, as Apple's compile(as:) example precompiles one.
+        await #expect(throws: _ShaderUnavailable.self) {
+            try await ShaderLibrary.sky(.color(.clear), .float(0)).compile(as: .shapeStyle)
+        }
     }
 }
 #endif
