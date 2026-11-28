@@ -322,6 +322,11 @@ struct _JSONReader {
         return value
     }
 
+    private static func isHexDigit(_ byte: UInt8) -> Bool {
+        (byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9")) || (byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "f"))
+            || (byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "F"))
+    }
+
     private mutating func readString() throws -> String {
         index += 1  // the opening quote
         var scalars = String.UnicodeScalarView()
@@ -329,6 +334,7 @@ struct _JSONReader {
         while index < bytes.count {
             let byte = bytes[index]
             if byte == UInt8(ascii: "\"") {
+                if pendingHigh != nil { throw _decodingFailure("the JSON string has an unpaired surrogate") }
                 index += 1
                 return String(scalars)
             }
@@ -337,6 +343,7 @@ struct _JSONReader {
                 guard index < bytes.count else { break }
                 let escape = bytes[index]
                 index += 1
+                if escape != UInt8(ascii: "u"), pendingHigh != nil { throw _decodingFailure("the JSON string has an unpaired surrogate") }
                 switch escape {
                 case UInt8(ascii: "n"): scalars.append("\n")
                 case UInt8(ascii: "t"): scalars.append("\t")
@@ -344,26 +351,38 @@ struct _JSONReader {
                 case UInt8(ascii: "b"): scalars.append("\u{08}")
                 case UInt8(ascii: "f"): scalars.append("\u{0C}")
                 case UInt8(ascii: "u"):
-                    guard index + 4 <= bytes.count,
+                    guard index + 4 <= bytes.count, bytes[index..<index + 4].allSatisfy(Self.isHexDigit),
                           let code = UInt32(String(decoding: bytes[index..<index + 4], as: UTF8.self), radix: 16) else {
                         throw _decodingFailure("malformed JSON escape")
                     }
                     index += 4
                     if code >= 0xD800, code < 0xDC00 {
+                        if pendingHigh != nil { throw _decodingFailure("the JSON string has an unpaired surrogate") }
                         pendingHigh = code
-                    } else if code >= 0xDC00, code < 0xE000, let high = pendingHigh {
+                    } else if code >= 0xDC00, code < 0xE000 {
+                        guard let high = pendingHigh,
+                              let scalar = Unicode.Scalar(0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00)) else {
+                            throw _decodingFailure("the JSON string has an unpaired surrogate")
+                        }
                         pendingHigh = nil
-                        if let scalar = Unicode.Scalar(0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00)) { scalars.append(scalar) }
-                    } else if let scalar = Unicode.Scalar(code) {
+                        scalars.append(scalar)
+                    } else {
+                        if pendingHigh != nil { throw _decodingFailure("the JSON string has an unpaired surrogate") }
+                        guard let scalar = Unicode.Scalar(code) else { throw _decodingFailure("malformed JSON escape") }
                         scalars.append(scalar)
                     }
-                default: scalars.append(Unicode.Scalar(escape))
+                case UInt8(ascii: "\""), UInt8(ascii: "\\"), UInt8(ascii: "/"): scalars.append(Unicode.Scalar(escape))
+                default: throw _decodingFailure("the JSON string has an unknown escape")
                 }
                 continue
             }
-            // A run of plain bytes, decoded as UTF-8.
+            if pendingHigh != nil { throw _decodingFailure("the JSON string has an unpaired surrogate") }
+            // A run of plain bytes, decoded as UTF-8; control characters must be escaped.
             let start = index
-            while index < bytes.count, bytes[index] != UInt8(ascii: "\""), bytes[index] != UInt8(ascii: "\\") { index += 1 }
+            while index < bytes.count, bytes[index] != UInt8(ascii: "\""), bytes[index] != UInt8(ascii: "\\") {
+                if bytes[index] < 0x20 { throw _decodingFailure("the JSON string has an unescaped control character") }
+                index += 1
+            }
             scalars.append(contentsOf: String(decoding: bytes[start..<index], as: UTF8.self).unicodeScalars)
         }
         throw _decodingFailure("the JSON string isn't closed")

@@ -109,6 +109,13 @@ enum Reply: Equatable {
         #expect(try content.value(String.self, forProperty: "b") == "q\"\\\n\u{e9}\u{1F600}")
         #expect(content.jsonString == #"{"a": [1, 2.5, -300, true, false, null], "b": "q\"\\\n\#u{e9}\#u{1F600}"}"#)
         #expect(throws: LanguageModelSession.GenerationError.self) { try GeneratedContent(json: "[1, 2") }
+        // RFC 8259 section 7: only the listed escapes, no raw control characters, surrogates in pairs.
+        for malformed in [#"{"text": "\q"}"#, "{\"text\": \"line1\nline2\"}", #"["\ud83d"]"#, #"["\ude00"]"#,
+                          #"["\ud83d\n"]"#, #"["\u+1ab"]"#, "[\"tab\there\"]"] {
+            #expect(throws: LanguageModelSession.GenerationError.self, "\(malformed)") { try GeneratedContent(json: malformed) }
+        }
+        let escapes = try GeneratedContent(json: #"["a\nb", "\"q\"", "x\/y", "back\\slash", "\b\f\r\t"]"#).elements()
+        #expect(try escapes.map { try $0.value(String.self) } == ["a\nb", "\"q\"", "x/y", "back\\slash", "\u{08}\u{0C}\r\t"])
         let made = GeneratedContent(properties: ["name": "Ada", "age": 36, "tags": ["x"]])
         #expect(made.jsonString == #"{"name": "Ada", "age": 36, "tags": ["x"]}"#)
         #expect(try made.value(Int.self, forProperty: "age") == 36)
