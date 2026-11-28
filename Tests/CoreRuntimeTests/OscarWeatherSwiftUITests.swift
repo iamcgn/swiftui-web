@@ -118,8 +118,9 @@ private struct CityIntent: WidgetConfigurationIntent {
         let (alpha, beta) = try rowFrames(first: nil, second: nil)
         let (flushAlpha, flushBeta) = try rowFrames(first: 0, second: 10)
         let (lowAlpha, farBeta) = try rowFrames(first: 20, second: 60)
-        #expect(lowAlpha.minY - flushAlpha.minY == 20)
-        #expect((farBeta.minY - lowAlpha.minY) - (flushBeta.minY - flushAlpha.minY) == 50)
+        // Frames are laid out in floating point, so compare within a hair.
+        #expect(abs((lowAlpha.minY - flushAlpha.minY) - 20) < 1e-6)
+        #expect(abs((farBeta.minY - lowAlpha.minY) - (flushBeta.minY - flushAlpha.minY) - 50) < 1e-6)
         #expect(flushAlpha.minY < alpha.minY && beta.minY > alpha.minY)
     }
 }
