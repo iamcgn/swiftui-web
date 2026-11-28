@@ -63,5 +63,42 @@ import SwiftUI   // NSValue is WebGraphics' on wasm, which SwiftUI passes on
         #expect(between.duration.value == 3 && between.duration.timescale == 4)
         #expect(CMTimeAdd(CMTime(value: 1, timescale: 30), CMTime(value: 1, timescale: 25)).timescale == 150)
     }
+
+    /// The recorded times of a periodic observer, kept off the main actor.
+    final class Times: @unchecked Sendable {
+        var seconds: [Double] = []
+    }
+
+    // OldOS's YouTube scrubber: a periodic observer hears the playing time move on, and stops
+    // hearing it once removed. Not under the wasm test runner: Node's WASI has no timers for a
+    // sleeping task ("async io not supported"), and the observer waits by sleeping.
+    #if !os(WASI)
+    @Test func aPeriodicObserverHearsThePlayingTime() async throws {
+        let item = AVPlayerItem(url: URL(string: "https://example.com/video.mp4")!)
+        let player = AVPlayer(playerItem: item)
+        let times = Times()
+        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.05, preferredTimescale: 600), queue: .main) { time in
+            times.seconds.append(time.seconds)
+        }
+        try await Task.sleep(nanoseconds: 150_000_000)
+        #expect(times.seconds.isEmpty)   // paused: no ticks
+        player.play()
+        #expect(times.seconds.count == 1 && times.seconds[0] < 0.05)   // told the rate changed
+        for _ in 0..<100 where times.seconds.count < 4 { try await Task.sleep(nanoseconds: 50_000_000) }
+        #expect(times.seconds.count >= 4)
+        #expect(zip(times.seconds, times.seconds.dropFirst()).allSatisfy { $0 <= $1 })
+        #expect(player.currentTime().seconds > 0)
+        player.removeTimeObserver(token)
+        let heard = times.seconds.count
+        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(times.seconds.count == heard)
+        player.pause()
+        let pausedAt = player.currentTime()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(player.currentTime() == pausedAt)
+        player.seek(to: CMTime(seconds: 10))
+        #expect(player.currentTime().seconds == 10)
+    }
+    #endif
 }
 
