@@ -44,7 +44,8 @@ import WebCoreImage
         try await Task.sleep(nanoseconds: 100_000_000)
         #expect(heard.times.isEmpty)   // paused: no calls
         player.play()
-        #expect(try await waitUntil { heard.times.count >= 3 && (heard.times.last ?? 0) > 0.1 })
+        let played = try await waitUntil { heard.times.count >= 3 && (heard.times.last ?? 0) > 0.1 }
+        #expect(played)
         player.pause()
         let stopped = player.currentTime().seconds
         queue.sync {}
@@ -53,7 +54,8 @@ import WebCoreImage
         try await Task.sleep(nanoseconds: 100_000_000)
         #expect(player.currentTime().seconds == stopped)   // paused: the time stays
         player.seek(to: CMTime(seconds: 10, preferredTimescale: 600))
-        #expect(try await waitUntil { heard.times.last == 10 })   // a jump is reported
+        let jumped = try await waitUntil { heard.times.last == 10 }
+        #expect(jumped)   // a jump is reported
         player.removeTimeObserver(token)
         queue.sync {}
         let count = heard.times.count
@@ -111,7 +113,7 @@ import WebCoreImage
 
 #if !os(WASI)
 /// Whether `condition` holds within `seconds`, looked at every 10 ms.
-private func waitUntil(seconds: Double = 10, _ condition: () -> Bool) async throws -> Bool {
+private func waitUntil(seconds: Double = 10, _ condition: @Sendable () -> Bool) async throws -> Bool {
     let deadline = ContinuousClock.now + .milliseconds(Int(seconds * 1000))
     while !condition() {
         if ContinuousClock.now >= deadline { return false }
