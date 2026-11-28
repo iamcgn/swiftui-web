@@ -258,8 +258,15 @@ public struct _TransferItem {
         self.value = value
         external = []
         exporters = T._representationExporters.map { exporter in
-            _TransferExporter<Any>(contentType: exporter.contentType, exportedType: exporter.exportedType,
-                                   export: { ($0 as? T).flatMap(exporter.export) }, importer: nil)
+            // A waiting export comes along too, so a share link can run it when tapped.
+            let asyncExport: ((Any) async -> Any?)? = exporter.asyncExport.map { exportLater in
+                { item in
+                    guard let item = item as? T else { return nil }
+                    return await exportLater(item)
+                }
+            }
+            return _TransferExporter<Any>(contentType: exporter.contentType, exportedType: exporter.exportedType,
+                                          export: { ($0 as? T).flatMap(exporter.export) }, importer: nil, asyncExport: asyncExport)
         }
     }
 
