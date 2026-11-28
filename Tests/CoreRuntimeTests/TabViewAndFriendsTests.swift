@@ -69,7 +69,9 @@ import SwiftUIWebHeadless
     }
 }
 
-@Suite @MainActor struct UnavailableAndShareTests {
+// Serialized: two tests install the global share handler, and one waits for a tapped link to
+// prepare its item, long enough for the other to swap the handler out and clear it.
+@Suite(.serialized) @MainActor struct UnavailableAndShareTests {
     static let system13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
     static let body = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
     static let large = ResolvedFont(family: "system", size: 26, weight: .bold, italic: false, textStyle: .largeTitle, weightOverridden: true)
