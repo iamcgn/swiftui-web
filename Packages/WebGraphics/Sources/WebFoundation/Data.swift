@@ -58,6 +58,18 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         set { bytes.replaceSubrange((bounds.lowerBound - startIndex)..<(bounds.upperBound - startIndex), with: newValue.bytes) }
     }
 
+    /// A slice over a range of any integer type, as Foundation's takes one (an asset loader's
+    /// `data[request.requestedOffset...]`, whose offsets are `Int64`: Nuke's video assets).
+    public subscript<R: RangeExpression>(_ rangeExpression: R) -> Data where R.Bound: FixedWidthInteger {
+        get { self[_indices(of: rangeExpression)] }
+        set { self[_indices(of: rangeExpression)] = newValue }
+    }
+
+    private func _indices<R: RangeExpression>(of rangeExpression: R) -> Range<Int> where R.Bound: FixedWidthInteger {
+        let range = rangeExpression.relative(to: R.Bound(clamping: startIndex)..<R.Bound(clamping: endIndex))
+        return Int(range.lowerBound)..<Int(range.upperBound)
+    }
+
     public mutating func replaceSubrange<C: Collection>(_ subrange: Range<Int>, with newElements: C) where C.Element == UInt8 {
         bytes.replaceSubrange((subrange.lowerBound - startIndex)..<(subrange.upperBound - startIndex), with: newElements)
     }
