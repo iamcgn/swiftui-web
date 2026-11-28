@@ -33,29 +33,33 @@ import WebCoreImage
     // one runs natively.
     #if !os(WASI)
     @Test func aPlayingPlayersTimeObserverHearsTheTime() async throws {
+        // The observer runs on the main actor, which the rest of the suite keeps busy, so the
+        // test waits for what it expects (up to 10 s) instead of counting calls in a fixed time.
         let player = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/clip.mp4")))
         let heard = HeardTimes()
-        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: DispatchQueue(label: "times")) { time in
+        let queue = DispatchQueue(label: "times")
+        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: queue) { time in
             heard.append(time.seconds)
         }
         try await Task.sleep(nanoseconds: 100_000_000)
         #expect(heard.times.isEmpty)   // paused: no calls
         player.play()
-        try await Task.sleep(nanoseconds: 400_000_000)
-        let playing = heard.times
-        #expect(playing.count >= 3 && playing == playing.sorted() && (playing.last ?? 0) > 0.1)
+        #expect(try await waitUntil { heard.times.count >= 3 && (heard.times.last ?? 0) > 0.1 })
         player.pause()
         let stopped = player.currentTime().seconds
-        #expect(stopped >= (playing.last ?? 0))
+        queue.sync {}
+        let playing = heard.times
+        #expect(playing == playing.sorted() && stopped >= (playing.last ?? 0))
         try await Task.sleep(nanoseconds: 100_000_000)
         #expect(player.currentTime().seconds == stopped)   // paused: the time stays
         player.seek(to: CMTime(seconds: 10, preferredTimescale: 600))
-        try await Task.sleep(nanoseconds: 50_000_000)
-        #expect(heard.times.last == 10)   // a jump is reported
+        #expect(try await waitUntil { heard.times.last == 10 })   // a jump is reported
         player.removeTimeObserver(token)
+        queue.sync {}
         let count = heard.times.count
         player.play()
         try await Task.sleep(nanoseconds: 150_000_000)
+        queue.sync {}
         #expect(heard.times.count == count && player.currentTime().seconds > 10)
         player.pause()
     }
@@ -106,6 +110,16 @@ import WebCoreImage
 }
 
 #if !os(WASI)
+/// Whether `condition` holds within `seconds`, looked at every 10 ms.
+private func waitUntil(seconds: Double = 10, _ condition: () -> Bool) async throws -> Bool {
+    let deadline = ContinuousClock.now + .milliseconds(Int(seconds * 1000))
+    while !condition() {
+        if ContinuousClock.now >= deadline { return false }
+        try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    return true
+}
+
 /// The times a periodic observer heard, from its queue.
 private final class HeardTimes: @unchecked Sendable {
     private let lock = NSLock()
