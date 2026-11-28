@@ -159,6 +159,12 @@ extension SharePreview where Image == Never, Icon == Never {
     public init<S: StringProtocol>(_ title: S) { self.init(Text(title)) }
 }
 
+/// One item a share link prepares when tapped, and its place among all the link's items.
+package struct _PendingShareItem: Sendable {
+    package let position: Int
+    package let prepare: @MainActor () async -> _ShareItem?
+}
+
 /// A share link's subject, message and preview title, and the items it prepares when tapped,
 /// in one box: three `Text?` fields held inline made `ShareLink`'s copy and assign witnesses
 /// about 60 KB of every bundle. Equatable, so a re-render compares the texts and not the box;
@@ -167,9 +173,9 @@ private final class _ShareTexts: Equatable, @unchecked Sendable {
     let subject: Text?
     let message: Text?
     let previewTitle: Text?
-    let pending: [@MainActor () async -> _ShareItem?]
+    let pending: [_PendingShareItem]
 
-    init(subject: Text?, message: Text?, previewTitle: Text?, pending: [@MainActor () async -> _ShareItem?]) {
+    init(subject: Text?, message: Text?, previewTitle: Text?, pending: [_PendingShareItem]) {
         self.subject = subject
         self.message = message
         self.previewTitle = previewTitle
@@ -191,7 +197,7 @@ public struct ShareLink<Label: View>: View {
     package var message: Text? { texts.message }
     package var previewTitle: Text? { texts.previewTitle }
 
-    package init(shareItems: [_ShareItem], pendingItems: [@MainActor () async -> _ShareItem?] = [], subject: Text?, message: Text?,
+    package init(shareItems: [_ShareItem], pendingItems: [_PendingShareItem] = [], subject: Text?, message: Text?,
                  previewTitle: Text?, label: Label) {
         items = shareItems
         texts = _ShareTexts(subject: subject, message: message, previewTitle: previewTitle, pending: pendingItems)
@@ -212,9 +218,13 @@ public struct ShareLink<Label: View>: View {
     @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil,
                                                                        preview: (I) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
         var ready: [_ShareItem] = []
-        var pending: [@MainActor () async -> _ShareItem?] = []
+        var pending: [_PendingShareItem] = []
         for item in items {
-            if let shareItem = _ShareItem(item) { ready.append(shareItem) } else if let later = _ShareItem.pending(item) { pending.append(later) }
+            if let shareItem = _ShareItem(item) {
+                ready.append(shareItem)
+            } else if let later = _ShareItem.pending(item) {
+                pending.append(_PendingShareItem(position: ready.count + pending.count, prepare: later))
+            }
         }
         self.init(shareItems: ready, pendingItems: pending, subject: subject, message: message,
                   previewTitle: items.first.map { preview($0).title }, label: label())
@@ -225,7 +235,7 @@ public struct ShareLink<Label: View>: View {
                                                                        preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
         let ready = _ShareItem(item)
         let later = ready == nil ? _ShareItem.pending(item) : nil
-        self.init(shareItems: ready.map { [$0] } ?? [], pendingItems: later.map { [$0] } ?? [], subject: subject, message: message,
+        self.init(shareItems: ready.map { [$0] } ?? [], pendingItems: later.map { [_PendingShareItem(position: 0, prepare: $0)] } ?? [], subject: subject, message: message,
                   previewTitle: preview.title, label: label())
     }
 
@@ -244,10 +254,18 @@ public struct ShareLink<Label: View>: View {
         let pendingItems = texts.pending
         return Button(action: {
             guard !pendingItems.isEmpty else { ShareAction.share(request); return }
-            // Prepare the waiting items first, then share them all.
+            // Prepare the waiting items first, then share them all in the order they were given:
+            // each goes back to its place, less the places of earlier ones that came to nothing.
             Task { @MainActor in
                 var prepared = request
-                for prepare in pendingItems { if let item = await prepare() { prepared.items.append(item) } }
+                var missing = 0
+                for pending in pendingItems {
+                    if let item = await pending.prepare() {
+                        prepared.items.insert(item, at: min(pending.position - missing, prepared.items.count))
+                    } else {
+                        missing += 1
+                    }
+                }
                 ShareAction.share(prepared)
             }
         }) { label }

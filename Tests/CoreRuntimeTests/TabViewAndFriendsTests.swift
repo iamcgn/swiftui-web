@@ -192,6 +192,38 @@ import SwiftUIWebHeadless
         #expect(box.request?.files.first?.mimeType == "image/jpeg" && box.request?.previewTitle == "Photo")
     }
 
+    // Items prepared on the tap keep their places among those ready at once, and one that comes
+    // to nothing leaves no gap.
+    @Test func shareLinkKeepsItsItemsInOrderWhenSomeWait() async {
+        struct Shot: Transferable {
+            enum Export { case now, later, never }
+            let byte: UInt8
+            let export: Export
+            struct Missing: Error {}
+            static var transferRepresentation: some TransferRepresentation<Shot> {
+                DataRepresentation(exportedContentType: .jpeg) { shot in
+                    guard shot.export == .now else { throw Missing() }
+                    return Data([shot.byte])
+                }
+                DataRepresentation(exportedContentType: .jpeg) { shot in
+                    await Task.yield()
+                    guard shot.export == .later else { throw Missing() }
+                    return Data([shot.byte])
+                }
+            }
+        }
+        let box = _ShareBox()
+        ShareAction.systemHandler = { request in box.request = request }
+        defer { ShareAction.systemHandler = nil }
+        let shots = [Shot(byte: 1, export: .later), Shot(byte: 2, export: .now), Shot(byte: 3, export: .never), Shot(byte: 4, export: .now),
+                     Shot(byte: 5, export: .later)]
+        let r = runtime(ShareLink(items: shots, preview: { _ in SharePreview("Shot") })._probe("share"))
+        let share = r.probeFrames["share"]!
+        r.pointerDown(at: CGPoint(x: share.midX, y: share.midY)); r.pointerUp(at: CGPoint(x: share.midX, y: share.midY))
+        for _ in 0..<200 where box.request == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(box.request?.items == [1, 2, 4, 5].map { _ShareItem(.data(Data([$0]), type: .jpeg)) })
+    }
+
     @Test func shareLinkComparesItsTextsOnRerender() {
         // The subject, message and preview title live in one box; a re-render compares the
         // texts in it, not the box's identity.
