@@ -21,9 +21,17 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         self.frame = frame
     }
 
+    #if canImport(ObjectiveC)
+    /// Sent as a message, as UIKit's `-init` is, so a metatype constructs the subclass it names
+    /// (Runestone's `View()` on a `UIView`-constrained generic; swift-objc-wasm patch 0005).
+    @objc public dynamic convenience override init() {
+        self.init(frame: .zero)
+    }
+    #else
     public convenience override init() {
         self.init(frame: .zero)
     }
+    #endif
 
     /// A view from an archive. The web has no storyboards or nibs, so there is never one to
     /// read: the view is a zero-size one, as `init(frame: .zero)` makes. UIKit's own subclasses
