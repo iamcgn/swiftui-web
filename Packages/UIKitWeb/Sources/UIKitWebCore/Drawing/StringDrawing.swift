@@ -389,6 +389,9 @@ extension UIGraphicsRecordingContext {
             draw.tint = tint
             list.append(.drawImage(draw))
         }
+        if let mirror = image._shownMirror {
+            list.commands = [.save, .concat(mirror.transform(in: rect))] + list.commands + [.restore]
+        }
         let opacity = Double(currentAlpha * alpha)
         if opacity < 1 {
             record([.beginGroup(opacity: opacity)] + list.commands + [.endGroup], bounds: rect)

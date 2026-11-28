@@ -29,6 +29,34 @@ import WebCoreImage
         #expect(CMTimeMaximum(half, one) == one && CMTimeMinimum(half, one) == half)
     }
 
+    @Test func aPlayingPlayersTimeObserverHearsTheTime() async throws {
+        let player = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/clip.mp4")))
+        let heard = HeardTimes()
+        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: DispatchQueue(label: "times")) { time in
+            heard.append(time.seconds)
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(heard.times.isEmpty)   // paused: no calls
+        player.play()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        let playing = heard.times
+        #expect(playing.count >= 3 && playing == playing.sorted() && (playing.last ?? 0) > 0.1)
+        player.pause()
+        let stopped = player.currentTime().seconds
+        #expect(stopped >= (playing.last ?? 0))
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(player.currentTime().seconds == stopped)   // paused: the time stays
+        player.seek(to: CMTime(seconds: 10, preferredTimescale: 600))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(heard.times.last == 10)   // a jump is reported
+        player.removeTimeObserver(token)
+        let count = heard.times.count
+        player.play()
+        try await Task.sleep(nanoseconds: 150_000_000)
+        #expect(heard.times.count == count && player.currentTime().seconds > 10)
+        player.pause()
+    }
+
     @Test func aFormatterWritesTheText() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -71,4 +99,12 @@ import WebCoreImage
         #expect(other.pixels == [10, 20, 30, 255])
     }
     #endif
+}
+
+/// The times a periodic observer heard, from its queue.
+private final class HeardTimes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var heard: [Double] = []
+    func append(_ time: Double) { lock.lock(); heard.append(time); lock.unlock() }
+    var times: [Double] { lock.lock(); defer { lock.unlock() }; return heard }
 }

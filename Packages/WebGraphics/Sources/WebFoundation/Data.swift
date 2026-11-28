@@ -65,8 +65,11 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         set { self[_indices(of: rangeExpression)] = newValue }
     }
 
+    /// The offsets as Foundation reads them: the data's bounds converted to the range's integer
+    /// type, a trap when that type cannot hold them (a `UInt8` range on 300 bytes), never a
+    /// shortened range.
     private func _indices<R: RangeExpression>(of rangeExpression: R) -> Range<Int> where R.Bound: FixedWidthInteger {
-        let range = rangeExpression.relative(to: R.Bound(clamping: startIndex)..<R.Bound(clamping: endIndex))
+        let range = rangeExpression.relative(to: R.Bound(startIndex)..<R.Bound(endIndex))
         return Int(range.lowerBound)..<Int(range.upperBound)
     }
 

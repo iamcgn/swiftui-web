@@ -5,6 +5,14 @@
 import Testing
 import UIKit
 @testable import UIKitWebCore
+#if !canImport(CoreGraphics) || os(WASI)
+import WebGraphics
+#if os(WASI)
+import WebFoundation
+#else
+import Foundation
+#endif
+#endif
 
 @Suite @MainActor struct OldOSMembersTests {
     @Test func bundledFontNames() {
@@ -85,5 +93,57 @@ import UIKit
         let flipped = image.withHorizontallyFlippedOrientation()
         #expect(flipped.imageOrientation == .upMirrored && flipped.size == image.size)
         #expect(flipped.withHorizontallyFlippedOrientation().imageOrientation == .up)
+        #expect(!flipped.drawsTheSame(as: image))
     }
+
+    /// Where `commands` paint their filled rectangles, through their saves and transforms.
+    private func filledRects(_ commands: [DisplayCommand]) -> [CGRect] {
+        var transform = CGAffineTransform.identity, saved: [CGAffineTransform] = [], rects: [CGRect] = []
+        for command in commands {
+            switch command {
+            case .save: saved.append(transform)
+            case .restore: transform = saved.popLast() ?? .identity
+            case .concat(let t): transform = t.concatenating(transform)
+            case .fillRect(let rect, _): rects.append(rect.applying(transform))
+            default: break
+            }
+        }
+        return rects
+    }
+
+    @Test func aFlippedImagePaintsMirrored() {
+        // A red bar at the left edge of an upright 10 × 4 image, painted at (20, 30).
+        let bar = UIImage(drawing: UIImageDrawing(commands: [.fillRect(CGRect(x: 0, y: 0, width: 2, height: 4), RGBA(red: 1, green: 0, blue: 0))],
+                                                  size: CGSize(width: 10, height: 4), scale: 2))
+        let rect = CGRect(x: 20, y: 30, width: 10, height: 4)
+        func painted(_ image: UIImage) -> [CGRect] {
+            var list = DisplayList()
+            UIImageView.paint(image, in: rect, tint: nil, scale: 2, style: .light, into: &list)
+            return filledRects(list.commands)
+        }
+        #expect(painted(bar) == [CGRect(x: 20, y: 30, width: 2, height: 4)])
+        #expect(painted(bar.withHorizontallyFlippedOrientation()) == [CGRect(x: 28, y: 30, width: 2, height: 4)])   // the bar moves right
+        #expect(painted(bar.withHorizontallyFlippedOrientation().withHorizontallyFlippedOrientation()) == [CGRect(x: 20, y: 30, width: 2, height: 4)])
+        // A copy keeps the mirror, and SwiftUI's drawing of the image is mirrored too.
+        #expect(painted(bar.withHorizontallyFlippedOrientation().withRenderingMode(.alwaysOriginal)) == [CGRect(x: 28, y: 30, width: 2, height: 4)])
+        let drawing = bar.withHorizontallyFlippedOrientation()._mirroredDrawing
+        #expect(drawing.map { filledRects($0.commands) } == [CGRect(x: 8, y: 0, width: 2, height: 4)])
+        #expect(bar._mirroredDrawing == nil)
+    }
+
+    #if !canImport(CoreGraphics) || os(WASI)
+    @Test func aQuarterTurnedImageFlipsToItsMirroredOrientation() throws {
+        // As Apple documents, `.left` becomes `.leftMirrored`: the same pixels mirrored and
+        // turned, which shows the picture upside down.
+        let pixels = try #require(CGDataProvider(data: Data([255, 0, 0, 255, 0, 0, 255, 255])))
+        let wide = try #require(CGImage(width: 2, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
+                                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
+                                        provider: pixels, decode: nil, shouldInterpolate: true, intent: .defaultIntent))
+        let turned = UIImage(cgImage: wide, scale: 1, orientation: .left)
+        let flipped = turned.withHorizontallyFlippedOrientation()
+        #expect(flipped.imageOrientation == .leftMirrored && flipped.size == CGSize(width: 1, height: 2) && flipped.cgImage === wide)
+        #expect(flipped._shownMirror == .topToBottom && flipped.withHorizontallyFlippedOrientation()._shownMirror == nil)
+        #expect(UIImage(cgImage: wide).withHorizontallyFlippedOrientation()._shownMirror == .leftToRight)
+    }
+    #endif
 }

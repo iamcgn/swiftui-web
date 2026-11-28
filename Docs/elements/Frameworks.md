@@ -29,9 +29,9 @@ attributes in Chromium; `FrameworksTests` the runtime's reports.
 | `VideoPlayer(player:)`, `VideoPlayer(player:videoOverlay:)` | implemented: the host's `<video>` with controls, the overlay over it |
 | `AVPlayer(url:)`, `AVPlayer(playerItem:)`, `play()`, `pause()`, `rate`, `isMuted`, `volume`, `replaceCurrentItem`, `currentItem`, `timeControlStatus`, `status` | implemented: the element follows the player's state each frame (`@Observable`) |
 | `AVPlayerItem(url:)`, `AVAsset`, `AVURLAsset`, `AVQueuePlayer`, `AVPlayerLooper` (loops the element) | implemented (one item at a time) |
-| `CMTime` (seconds), `seek(to:)`, `currentTime()`, `addPeriodicTimeObserver` | accepted: seeks are kept, not applied; the observer never fires; `duration` is invalid |
+| `CMTime` (seconds), `seek(to:)`, `currentTime()`, `addPeriodicTimeObserver` | implemented (2026-11-28): the player's own clock, moved by play, pause, the rate and seeks (a seek moves the element); the observer is called on its queue at its interval while playing, on seeks and as playback starts and stops; `duration` is invalid |
 | `AVPlayerViewController` (`player`, `showsPlaybackControls`, `videoGravity`, the picture-in-picture flags, `delegate`) | implemented (2026-11-04): its view hosts a `VideoPlayer` for the player; picture in picture, full screen and `contentOverlayView` are accepted, not shown |
-| Playback state back from the element (ended, buffering, the time), picture in picture, AirPlay | missing |
+| Playback state back from the element (ended, buffering, its own playhead), picture in picture, AirPlay | missing |
 
 ## WebView (WebKit)
 

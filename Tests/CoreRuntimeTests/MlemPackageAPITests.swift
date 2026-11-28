@@ -69,5 +69,10 @@ nonisolated private func resourceLabels(_ choice: Binding<Int>) -> (Label<Text, 
         data[Int64(0)..<Int64(1)] = Data([9])
         #expect(Array(data) == [9, 11, 12, 13, 14, 15])
         #expect(Array(data[2...]) == [12, 13, 14, 15])
+        // The whole tail past 255, from a narrow offset type that holds both bounds.
+        var long = Data(repeating: 1, count: 300)
+        #expect(long[UInt16(250)...].count == 50)
+        long[UInt16(250)...] = Data([9])
+        #expect(long.count == 251 && long.last == 9)
     }
 }
