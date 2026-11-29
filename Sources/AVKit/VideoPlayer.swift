@@ -11,6 +11,13 @@ import SwiftUI
 // Apple's AVKit imports UIKit, so a file with only `import AVKit` names UIView (Nuke's
 // VideoPlayerView subclasses it).
 @_exported import UIKit
+#if os(WASI)
+// UIKit's Core Image brings all of ImageIO on Apple's platforms, so a file with only
+// `import AVKit` writes images through `CGImageDestination` (Kingfisher's
+// AVAssetImageDataProvider). UIKit here re-exports only the image sources, so AVKit adds
+// the destinations.
+@_exported import WebImageDestination
+#endif
 
 /// A view that displays content from a player and a native user interface to control playback.
 public struct VideoPlayer<VideoOverlay: View>: View {
