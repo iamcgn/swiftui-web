@@ -132,7 +132,63 @@ import UIKit
             preview.preferredContentSize = CGSize(width: 200, height: 100)
             return UIContextMenuConfiguration(previewProvider: { self.preview }, actionProvider: { _ in UIMenu(children: [UIAction(title: "Inspect") { _ in }]) })
         }
-        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: Any?) { ended += 1 }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) { ended += 1 }
+    }
+
+    /// Gem's pattern: a preview that, tapped, opens its screen from the commit animator's completion.
+    final class CommitDelegate: UIContextMenuInteractionDelegate {
+        var log: [String] = []
+        let preview = UIViewController()
+        let actionProvider: UIContextMenuActionProvider = { _ in UIMenu(children: [UIAction(title: "Share") { _ in }]) }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+            preview.preferredContentSize = CGSize(width: 200, height: 100)
+            let previewProvider: UIContextMenuContentPreviewProvider = { self.preview }
+            return UIContextMenuConfiguration(previewProvider: previewProvider, actionProvider: actionProvider)
+        }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
+            log.append(animator?.previewViewController === preview ? "display" : "display without preview")
+            animator?.addCompletion { self.log.append("displayed") }
+        }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
+            log.append("end")
+        }
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: any UIContextMenuInteractionCommitAnimating) {
+            log.append(animator.preferredCommitStyle == .pop ? "commit pop" : "commit dismiss")
+            animator.preferredCommitStyle = .dismiss
+            animator.addAnimations { self.log.append("animate") }
+            animator.addCompletion { self.log.append(animator.previewViewController === self.preview ? "open" : "open without preview") }
+        }
+    }
+
+    @Test func tappingAContextMenusPreviewCommitsIt() {
+        let (scene, _, root) = window()
+        let view = UIView(frame: CGRect(x: 40, y: 300, width: 200, height: 100))
+        let delegate = CommitDelegate()
+        view.addInteraction(UIContextMenuInteraction(delegate: delegate))
+        root.view.addSubview(view)
+        layout(scene)
+        scene.pointerDown(at: CGPoint(x: 100, y: 350), type: .touch, time: 0)
+        _ = scene.advanceFrame(elapsed: 0.6)
+        scene.pointerUp(at: CGPoint(x: 100, y: 350), time: 0.7)
+        layout(scene)
+        #expect(openMenu(root) != nil && delegate.log == ["display", "displayed"])
+        // A tap on the preview closes the menu, ends it, and runs the commit's animations and completions.
+        let center = delegate.preview.view.convert(CGPoint(x: 100, y: 50), to: nil)
+        tap(scene, center, time: 1)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(openMenu(root) == nil && delegate.preview.view.superview == nil)
+        #expect(delegate.log == ["display", "displayed", "commit pop", "end", "animate", "open"])
+        // The menu's own action still ends the menu without a commit.
+        delegate.log = []
+        scene.pointerDown(at: CGPoint(x: 100, y: 350), type: .touch, time: 2)
+        _ = scene.advanceFrame(elapsed: 0.6)
+        scene.pointerUp(at: CGPoint(x: 100, y: 350), time: 2.7)
+        layout(scene)
+        let panel = openMenu(root)!.panel!
+        let share = panel.convert(CGPoint(x: 100, y: 22), to: nil)
+        tap(scene, share, time: 3)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(openMenu(root) == nil && delegate.log == ["display", "displayed", "end"])
     }
 
     @Test func contextMenusOpenOnLongPressesWithAPreview() {
