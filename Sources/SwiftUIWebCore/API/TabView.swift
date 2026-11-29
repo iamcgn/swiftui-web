@@ -65,6 +65,9 @@ public enum TabContentBuilder<SelectionValue: Hashable> {
 public struct TabRole: Sendable {
     package let tag: UInt8
     public static let search = TabRole(tag: 0)
+    /// The tab a supported tab bar sets apart with a prominent look (iOS 27). The page's bar
+    /// draws every tab alike, so the tab takes its place in the builder's order.
+    public static var prominent: TabRole { TabRole(tag: 1) }
 }
 
 /// A tab of a tab view: its label (a title with a symbol or image) and its content, selected by
