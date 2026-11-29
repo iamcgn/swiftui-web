@@ -8,6 +8,15 @@ import WebFoundation
 import WebCombine
 
 @Suite(.serialized) struct WasmFoundationTests {
+    // Foundation's NSInteger and NSUInteger accessors (Camera-SwiftUI reads a session's
+    // interruption reason with `integerValue`), truncating as the others do.
+    @Test func numbersGiveTheirIntegerValues() {
+        #expect(NSNumber(value: 42).integerValue == 42 && NSNumber(value: -3.9).integerValue == -3)
+        #expect(NSNumber(value: UInt64.max).unsignedIntegerValue == UInt.max && NSNumber(value: 7).unsignedIntegerValue == 7)
+        #expect(NSNumber(value: true).integerValue == 1 && NSNumber(value: 2.5).doubleValue == 2.5)
+        #expect(NSNumber(value: 0).boolValue == false && NSNumber(value: 12).stringValue == "12")
+    }
+
     @Test func dataSlicesKeepTheirIndices() {
         var data = Data([10, 20, 30, 40, 50])
         let slice = data[1..<4]

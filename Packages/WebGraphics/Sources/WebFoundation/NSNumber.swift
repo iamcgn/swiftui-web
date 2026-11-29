@@ -75,7 +75,7 @@ public final class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
 #endif
 
 extension NSNumber {
-    public var doubleValue: Double {
+    fileprivate var _doubleValue: Double {
         switch storage {
         case .int(let v): return Double(v)
         case .uint(let v): return Double(v)
@@ -97,7 +97,6 @@ extension NSNumber {
         default: return UInt64(truncatingIfNeeded: int64Value)
         }
     }
-    public var floatValue: Float { Float(doubleValue) }
     /// The Objective-C type code of the stored value: "q" for a signed integer, "Q" for an
     /// unsigned one, "d" for a floating-point number and "c" for a boolean.
     public var objCType: UnsafePointer<CChar> {
@@ -110,7 +109,6 @@ extension NSNumber {
         }
         return UnsafeRawPointer(code.utf8Start).assumingMemoryBound(to: CChar.self)
     }
-    public var intValue: Int { Int(truncatingIfNeeded: int64Value) }
     public var int8Value: Int8 { Int8(truncatingIfNeeded: int64Value) }
     public var int16Value: Int16 { Int16(truncatingIfNeeded: int64Value) }
     public var int32Value: Int32 { Int32(truncatingIfNeeded: int64Value) }
@@ -118,13 +116,12 @@ extension NSNumber {
     public var uint8Value: UInt8 { UInt8(truncatingIfNeeded: uint64Value) }
     public var uint16Value: UInt16 { UInt16(truncatingIfNeeded: uint64Value) }
     public var uint32Value: UInt32 { UInt32(truncatingIfNeeded: uint64Value) }
-    public var boolValue: Bool {
+    fileprivate var _boolValue: Bool {
         switch storage {
         case .bool(let v): return v
         default: return doubleValue != 0
         }
     }
-    public var stringValue: String { description }
     /// The number as an address (Foundation's NSValue reading, used on return-address lists).
     public var pointerValue: UnsafeMutableRawPointer? { UnsafeMutableRawPointer(bitPattern: uintValue) }
 
@@ -162,6 +159,31 @@ extension NSNumber {
         }
     }
 }
+
+// The accessors code reads off a number it holds as `AnyObject` (`(userInfo[key] as AnyObject)
+// .doubleValue`, Camera-SwiftUI's `integerValue`): with the Objective-C runtime they are `@objc`,
+// so that lookup finds them as it finds Foundation's.
+#if canImport(ObjectiveC)
+extension NSNumber {
+    @objc public var doubleValue: Double { _doubleValue }
+    @objc public var floatValue: Float { Float(_doubleValue) }
+    @objc public var intValue: Int { Int(truncatingIfNeeded: int64Value) }
+    @objc public var integerValue: Int { Int(truncatingIfNeeded: int64Value) }
+    @objc public var unsignedIntegerValue: UInt { UInt(truncatingIfNeeded: uint64Value) }
+    @objc public var boolValue: Bool { _boolValue }
+    @objc public var stringValue: String { description }
+}
+#else
+extension NSNumber {
+    public var doubleValue: Double { _doubleValue }
+    public var floatValue: Float { Float(_doubleValue) }
+    public var intValue: Int { Int(truncatingIfNeeded: int64Value) }
+    public var integerValue: Int { Int(truncatingIfNeeded: int64Value) }
+    public var unsignedIntegerValue: UInt { UInt(truncatingIfNeeded: uint64Value) }
+    public var boolValue: Bool { _boolValue }
+    public var stringValue: String { description }
+}
+#endif
 
 #if !canImport(ObjectiveC)
 extension NSNumber: Hashable, CustomStringConvertible {
