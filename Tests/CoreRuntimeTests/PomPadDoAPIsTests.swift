@@ -2,6 +2,7 @@
 // priorities and the prominent tab role.
 import Testing
 import SwiftUI
+import SwiftUIWebCore
 import SwiftUIWebHeadless
 
 #if !os(WASI)
@@ -44,6 +45,15 @@ import SwiftUIWebHeadless
         #expect(labels.contains("Add"))
         #expect(labels.contains("More"))
         #expect(!labels.contains("Archive"))
+    }
+
+    @Test func anImageOnlyMenuReadsAsItsSymbol() {
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Menu { Button("Archive") {} } label: { Image(systemName: "ellipsis.circle") })
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        let menu = runtime.semanticsTree().first { $0.role == .popUpButton }
+        #expect(menu?.label == "More")
     }
 
     @Test func prioritiesOrderAndTheProminentRoleIsATab() {

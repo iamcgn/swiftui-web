@@ -175,8 +175,8 @@ package final class MenuButtonNode: LayoutNode<_MenuHost>, _Interactive {
     }
 
     package var semantics: SemanticsNode {
-        let text = label.descendants(where: { $0 is TextNode }).compactMap { ($0 as? TextNode)?.view.resolvedString }.joined(separator: " ")
-        return SemanticsNode(role: .popUpButton, label: text, frame: frameInRoot, identifier: identifier)
+        // An icon-only label reads as its title, as a button's does (a toolbar's More menu).
+        SemanticsNode(role: .popUpButton, label: _accessibleLabel(of: label), frame: frameInRoot, identifier: identifier)
     }
 }
 
@@ -227,8 +227,7 @@ package final class SubmenuRowNode: LayoutNode<_SubmenuHost>, _Interactive {
     }
 
     package var semantics: SemanticsNode {
-        let text = child.descendants(where: { $0 is TextNode }).compactMap { ($0 as? TextNode)?.view.resolvedString }.joined(separator: " ")
-        return SemanticsNode(role: .popUpButton, label: text, frame: frameInRoot, identifier: identifier)
+        SemanticsNode(role: .popUpButton, label: _accessibleLabel(of: child), frame: frameInRoot, identifier: identifier)
     }
 }
 
