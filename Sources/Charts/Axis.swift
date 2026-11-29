@@ -565,6 +565,8 @@ extension View {
     public func chartXVisibleDomain(length: some Numeric) -> some View { self }
     public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View { self }
     public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View { self }
+    public func chartScrollPosition(initialX: some Plottable) -> some View { self }
+    public func chartScrollPosition(initialY: some Plottable) -> some View { self }
     public func chartXSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
     public func chartYSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
     public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }

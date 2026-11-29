@@ -95,6 +95,18 @@ extension KeyframeTrack where Root == Value {
     }
 }
 
+extension _AnyKeyframeTrack where Root: Animatable {
+    /// A track of keyframes written bare, over the value itself.
+    package init(bare segments: [_KeyframeSegment<Root>]) {
+        self.init(keyPath: \.self, segments: segments)
+        bareSegments = segments
+        joining = { next in
+            guard let more = next.bareSegments as? [_KeyframeSegment<Root>] else { return nil }
+            return _AnyKeyframeTrack(bare: segments + more)
+        }
+    }
+}
+
 /// A group of tracks (the result of `KeyframesBuilder`).
 public struct _KeyframeTrackGroup<Value>: Keyframes {
     public let _tracks: [_AnyKeyframeTrack<Value>]
@@ -107,7 +119,7 @@ public enum KeyframesBuilder<Value> {
         _KeyframeTrackGroup(expression._tracks)
     }
     public static func buildBlock(_ components: _KeyframeTrackGroup<Value>...) -> _KeyframeTrackGroup<Value> {
-        _KeyframeTrackGroup(components.flatMap(\._tracks))
+        _KeyframeTrackGroup(_AnyKeyframeTrack.joiningBare(components.flatMap(\._tracks)))
     }
     public static func buildOptional(_ component: _KeyframeTrackGroup<Value>?) -> _KeyframeTrackGroup<Value> {
         component ?? _KeyframeTrackGroup([])
@@ -115,9 +127,17 @@ public enum KeyframesBuilder<Value> {
     public static func buildEither(first component: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> { component }
     public static func buildEither(second component: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> { component }
     public static func buildArray(_ components: [_KeyframeTrackGroup<Value>]) -> _KeyframeTrackGroup<Value> {
-        _KeyframeTrackGroup(components.flatMap(\._tracks))
+        _KeyframeTrackGroup(_AnyKeyframeTrack.joiningBare(components.flatMap(\._tracks)))
     }
     public static func buildFinalResult(_ component: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> { component }
+}
+
+extension KeyframesBuilder where Value: Animatable {
+    /// A keyframe written bare: a track over the value itself, joined with the bare keyframes
+    /// around it (`LinearKeyframe(0.2, duration: 0.08)` straight in `keyframeAnimator`).
+    public static func buildExpression<K: KeyframeTrackContent>(_ expression: K) -> _KeyframeTrackGroup<Value> where K.Value == Value {
+        _KeyframeTrackGroup([_AnyKeyframeTrack(bare: expression._segments)])
+    }
 }
 
 /// The keyframes of a track (the result of `KeyframeTrackContentBuilder`).
@@ -198,6 +218,10 @@ public struct MoveKeyframe<Value: Animatable>: KeyframeTrackContent {
 public struct _AnyKeyframeTrack<Root> {
     package let duration: Double
     package let apply: (inout Root, Double) -> Void
+    /// Keyframes written bare in a `KeyframesBuilder` (a track over the value itself): joins the
+    /// next such track into one track that runs after this one's keyframes, or `nil`.
+    package var joining: ((_AnyKeyframeTrack<Root>) -> _AnyKeyframeTrack<Root>?)?
+    package var bareSegments: Any?
 
     package init<Value: Animatable>(keyPath: WritableKeyPath<Root, Value>, segments: [_KeyframeSegment<Value>]) {
         let duration = segments.reduce(0) { $0 + $1.duration }
@@ -206,6 +230,20 @@ public struct _AnyKeyframeTrack<Root> {
             let start = root[keyPath: keyPath]
             root[keyPath: keyPath] = Self.evaluate(segments, from: start, at: time)
         }
+    }
+
+    /// Joins consecutive bare keyframes into one track: written one after another they run one
+    /// after another, where separate tracks would all start at once.
+    package static func joiningBare(_ tracks: [_AnyKeyframeTrack<Root>]) -> [_AnyKeyframeTrack<Root>] {
+        var result: [_AnyKeyframeTrack<Root>] = []
+        for track in tracks {
+            if let last = result.last, let joined = last.joining?(track) {
+                result[result.count - 1] = joined
+            } else {
+                result.append(track)
+            }
+        }
+        return result
     }
 
     /// The value at `time` along `segments` starting from `initial` (SwiftUI's rule: a value

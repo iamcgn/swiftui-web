@@ -69,10 +69,18 @@ nonisolated private func resourceLabels(_ choice: Binding<Int>) -> (Label<Text, 
         data[Int64(0)..<Int64(1)] = Data([9])
         #expect(Array(data) == [9, 11, 12, 13, 14, 15])
         #expect(Array(data[2...]) == [12, 13, 14, 15])
-        // The whole tail past 255, from a narrow offset type that holds both bounds.
-        var long = Data(repeating: 1, count: 300)
-        #expect(long[UInt16(250)...].count == 50)
-        long[UInt16(250)...] = Data([9])
-        #expect(long.count == 251 && long.last == 9)
+        #expect(Array(data[UInt8(1)...UInt8(2)]) == [11, 12] && Array(data[...UInt8(1)]) == [9, 11])
     }
+
+#if os(WASI)
+    // UInt8 can't hold 300, but a partial range still reaches this value's own end. (Foundation's
+    // own Data traps converting 300 to UInt8, so this runs only against ours.)
+    @Test func narrowBoundsKeepTheWholeRange() {
+        var data = Data(Array(repeating: UInt8(1), count: 300))
+        let tail = data[UInt8(250)...]
+        #expect(tail.count == 50 && tail.startIndex == 250 && tail.endIndex == 300)
+        data[UInt8(250)...] = Data([9])
+        #expect(data.count == 251 && data[250] == 9)
+    }
+#endif
 }

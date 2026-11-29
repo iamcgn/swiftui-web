@@ -69,7 +69,9 @@ import SwiftUIWebHeadless
     }
 }
 
-@Suite @MainActor struct UnavailableAndShareTests {
+// Serialized: two tests install the global share handler, and one waits for a tapped link to
+// prepare its item, long enough for the other to swap the handler out and clear it.
+@Suite(.serialized) @MainActor struct UnavailableAndShareTests {
     static let system13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
     static let body = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
     static let large = ResolvedFont(family: "system", size: 26, weight: .bold, italic: false, textStyle: .largeTitle, weightOverridden: true)
@@ -164,6 +166,62 @@ import SwiftUIWebHeadless
         let link = l.probeFrames["link"]!
         l.pointerMoved(to: CGPoint(x: link.midX, y: link.midY))
         #expect(l.pointerStyle == .link, "\(link)")
+    }
+
+    // IceCubes' media: an image whose JPEG is fetched when shared reaches the host once the
+    // tap has prepared it.
+    @Test func shareLinkPreparesAWaitingItemWhenTapped() async {
+        struct FetchedImage: Transferable {
+            static var transferRepresentation: some TransferRepresentation<FetchedImage> {
+                DataRepresentation(exportedContentType: .jpeg) { _ in
+                    await Task.yield()
+                    return Data([0xFF, 0xD8, 0xFF])
+                }
+            }
+        }
+        let box = _ShareBox()
+        ShareAction.systemHandler = { request in box.request = request }
+        defer { ShareAction.systemHandler = nil }
+        let r = runtime(ShareLink(item: FetchedImage(), preview: SharePreview("Photo"))._probe("share"))
+        let share = r.probeFrames["share"]!
+        r.pointerDown(at: CGPoint(x: share.midX, y: share.midY)); r.pointerUp(at: CGPoint(x: share.midX, y: share.midY))
+        // The tap prepares the item in a task; wait for it in real time, since the export hops
+        // off the main actor and yields there.
+        for _ in 0..<200 where box.request == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(box.request?.items == [_ShareItem(.data(Data([0xFF, 0xD8, 0xFF]), type: .jpeg))])
+        #expect(box.request?.files.first?.mimeType == "image/jpeg" && box.request?.previewTitle == "Photo")
+    }
+
+    // Items prepared on the tap keep their places among those ready at once, and one that comes
+    // to nothing leaves no gap.
+    @Test func shareLinkKeepsItsItemsInOrderWhenSomeWait() async {
+        struct Shot: Transferable {
+            enum Export { case now, later, never }
+            let byte: UInt8
+            let export: Export
+            struct Missing: Error {}
+            static var transferRepresentation: some TransferRepresentation<Shot> {
+                DataRepresentation(exportedContentType: .jpeg) { shot in
+                    guard shot.export == .now else { throw Missing() }
+                    return Data([shot.byte])
+                }
+                DataRepresentation(exportedContentType: .jpeg) { shot in
+                    await Task.yield()
+                    guard shot.export == .later else { throw Missing() }
+                    return Data([shot.byte])
+                }
+            }
+        }
+        let box = _ShareBox()
+        ShareAction.systemHandler = { request in box.request = request }
+        defer { ShareAction.systemHandler = nil }
+        let shots = [Shot(byte: 1, export: .later), Shot(byte: 2, export: .now), Shot(byte: 3, export: .never), Shot(byte: 4, export: .now),
+                     Shot(byte: 5, export: .later)]
+        let r = runtime(ShareLink(items: shots, preview: { _ in SharePreview("Shot") })._probe("share"))
+        let share = r.probeFrames["share"]!
+        r.pointerDown(at: CGPoint(x: share.midX, y: share.midY)); r.pointerUp(at: CGPoint(x: share.midX, y: share.midY))
+        for _ in 0..<200 where box.request == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(box.request?.items == [1, 2, 4, 5].map { _ShareItem(.data(Data([$0]), type: .jpeg)) })
     }
 
     @Test func shareLinkComparesItsTextsOnRerender() {

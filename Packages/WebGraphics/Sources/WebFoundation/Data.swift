@@ -65,10 +65,15 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         set { self[_indices(of: rangeExpression)] = newValue }
     }
 
-    /// The offsets as Foundation reads them: the data's bounds converted to the range's integer
-    /// type, a trap when that type cannot hold them (a `UInt8` range on 300 bytes), never a
-    /// shortened range.
+    // The range in this value's Int indices. A partial range's missing end is this value's own, so
+    // `data[UInt8(250)...]` on 300 bytes is 250..<300 even though UInt8 can't hold 300. Bounds
+    // convert with checked conversion, as Foundation's do: one that isn't an Int index traps.
     private func _indices<R: RangeExpression>(of rangeExpression: R) -> Range<Int> where R.Bound: FixedWidthInteger {
+        if let range = rangeExpression as? Range<R.Bound> { return Int(range.lowerBound)..<Int(range.upperBound) }
+        if let range = rangeExpression as? ClosedRange<R.Bound> { return Int(range.lowerBound)..<(Int(range.upperBound) + 1) }
+        if let range = rangeExpression as? PartialRangeFrom<R.Bound> { return Int(range.lowerBound)..<endIndex }
+        if let range = rangeExpression as? PartialRangeUpTo<R.Bound> { return startIndex..<Int(range.upperBound) }
+        if let range = rangeExpression as? PartialRangeThrough<R.Bound> { return startIndex..<(Int(range.upperBound) + 1) }
         let range = rangeExpression.relative(to: R.Bound(startIndex)..<R.Bound(endIndex))
         return Int(range.lowerBound)..<Int(range.upperBound)
     }
