@@ -148,11 +148,13 @@ enum MenuPresenter {
     static let longPressDuration = 0.5
 
     /// Presents `menu` near `source` (a control or any view); `onAction` hears the action chosen.
-    static func present(_ menu: UIMenu, from source: UIView, preview: UIView? = nil, at point: CGPoint? = nil, onAction: ((UIAction) -> Void)? = nil) {
+    /// A tap on `preview` closes the menu and then runs `onPreviewTap`.
+    static func present(_ menu: UIMenu, from source: UIView, preview: UIView? = nil, at point: CGPoint? = nil, onAction: ((UIAction) -> Void)? = nil, onPreviewTap: (() -> Void)? = nil) {
         guard let window = source.window else { return }
         let presenter = window.rootViewController?.topmostPresented ?? window.rootViewController
         guard let presenter, presenter.presentedViewController == nil else { return }
         let controller = MenuPanelController(menu: menu, source: source, preview: preview, point: point, onAction: onAction)
+        controller.onPreviewTap = preview == nil ? nil : onPreviewTap
         presenter.present(controller, animated: false)
     }
 
@@ -226,6 +228,10 @@ final class MenuPanelController: UIViewController {
     let preview: UIView?
     let point: CGPoint?
     let onAction: ((UIAction) -> Void)?
+    /// What a tap on the preview runs once the menu has closed (a context menu's commit).
+    var onPreviewTap: (() -> Void)?
+    /// Takes the taps on the preview, over it (the preview's own views get none, as on iOS).
+    private var previewTarget: MenuPreviewTapTarget?
     /// The edit menu's bar instead of a card.
     var isEditMenu = false
     private(set) var panel: MenuPanelView!
@@ -285,7 +291,20 @@ final class MenuPanelController: UIViewController {
             preview.frame = previewFrame.integral
             preview.layer.cornerRadius = 20
             preview.clipsToBounds = true
+            if onPreviewTap != nil {
+                let target = previewTarget ?? MenuPreviewTapTarget(controller: self)
+                previewTarget = target
+                if target.superview !== container { container.insertSubview(target, aboveSubview: preview) }
+                target.frame = preview.frame
+            }
         }
+    }
+
+    /// The preview tapped: the menu closes, then the commit runs.
+    func commitPreview() {
+        guard let commit = onPreviewTap else { return }
+        onPreviewTap = nil
+        dismiss(animated: false) { commit() }
     }
 
     /// An action chosen: the menu closes, the handler and the presenter's callback run.
@@ -297,6 +316,28 @@ final class MenuPanelController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         preview?.removeFromSuperview()
+        previewTarget?.removeFromSuperview()
+    }
+}
+
+/// A clear view over a context menu's preview: a tap that ends on it commits the preview.
+@preconcurrency @MainActor
+final class MenuPreviewTapTarget: UIView {
+    /// No archive to decode on the web: nil, as for an archive this class cannot read.
+    required init?(coder: NSCoder) { return nil }
+
+    private weak var controller: MenuPanelController?
+
+    init(controller: MenuPanelController) {
+        self.controller = controller
+        super.init(frame: .zero)
+        backgroundColor = .clear
+    }
+
+    /// A tap that ends off the preview is a tap outside the card, which the container answers.
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, bounds.contains(touch.location(in: self)) else { return super.touchesEnded(touches, with: event) }
+        controller?.commitPreview()
     }
 }
 
@@ -566,11 +607,63 @@ final class MenuPanelView: UIView {
 
 // MARK: - Context menus
 
+/// Makes a context menu's menu from the suggested elements.
+public typealias UIContextMenuActionProvider = ([UIMenuElement]) -> UIMenu?
+/// Makes the view controller a context menu previews.
+public typealias UIContextMenuContentPreviewProvider = () -> UIViewController?
+
+/// What a context menu's delegate is handed as the menu opens and closes: animations to run with
+/// the change and completions to run after it. Here the menu opens and closes at once, so the
+/// animations run straight away and the completions right after them.
+@preconcurrency @MainActor
+public protocol UIContextMenuInteractionAnimating: AnyObject {
+    /// The view controller the menu previews, if any.
+    var previewViewController: UIViewController? { get }
+    func addAnimations(_ animations: @escaping () -> Void)
+    func addCompletion(_ completion: @escaping () -> Void)
+}
+
+/// How a tapped preview leaves the screen.
+public enum UIContextMenuInteractionCommitStyle: Int, Sendable {
+    case dismiss = 0
+    case pop
+}
+
+/// The animator a context menu's delegate gets when the person taps the preview. Both styles
+/// close the menu before the completions run, where an app usually shows the previewed screen.
+@preconcurrency @MainActor
+public protocol UIContextMenuInteractionCommitAnimating: UIContextMenuInteractionAnimating {
+    var preferredCommitStyle: UIContextMenuInteractionCommitStyle { get set }
+}
+
+/// The animator behind each of a context menu's delegate calls.
+@preconcurrency @MainActor
+final class ContextMenuAnimator: UIContextMenuInteractionCommitAnimating {
+    let previewViewController: UIViewController?
+    var preferredCommitStyle: UIContextMenuInteractionCommitStyle = .pop
+    private var animations: [() -> Void] = []
+    private var completions: [() -> Void] = []
+
+    init(previewViewController: UIViewController?) { self.previewViewController = previewViewController }
+
+    func addAnimations(_ animations: @escaping () -> Void) { self.animations.append(animations) }
+    func addCompletion(_ completion: @escaping () -> Void) { completions.append(completion) }
+
+    /// Runs the animations, then the completions, each once.
+    func run() {
+        let animations = self.animations, completions = self.completions
+        self.animations = []
+        self.completions = []
+        animations.forEach { $0() }
+        completions.forEach { $0() }
+    }
+}
+
 /// Describes the menu a context menu interaction shows and its preview.
 @preconcurrency @MainActor
 public final class UIContextMenuConfiguration {
-    public typealias ActionProvider = ([UIMenuElement]) -> UIMenu?
-    public typealias PreviewProvider = () -> UIViewController?
+    public typealias ActionProvider = UIContextMenuActionProvider
+    public typealias PreviewProvider = UIContextMenuContentPreviewProvider
     public let identifier: (any NSCopying)?
     let previewProvider: PreviewProvider?
     let actionProvider: ActionProvider?
@@ -612,27 +705,42 @@ public final class UIContextMenuInteraction: UIInteraction {
         let previewController = configuration.previewProvider?()
         let preview = previewController?.view
         if let preview, previewController.map({ $0.preferredContentSize != .zero }) == true { preview.frame = CGRect(origin: .zero, size: previewController!.preferredContentSize) }
-        delegate?.contextMenuInteraction(self, willDisplayMenuFor: configuration, animator: nil)
-        MenuPresenter.present(menu, from: owner, preview: preview, at: location) { [weak self] _ in
+        let display = ContextMenuAnimator(previewViewController: previewController)
+        delegate?.contextMenuInteraction(self, willDisplayMenuFor: configuration, animator: display)
+        MenuPresenter.present(menu, from: owner, preview: preview, at: location, onAction: { [weak self] _ in
+            self?.end(configuration, previewController: previewController)
+        }, onPreviewTap: { [weak self] in
+            // The preview tapped (the menu has closed): the delegate commits, usually by showing
+            // the previewed screen in a completion.
             guard let self else { return }
-            self.delegate?.contextMenuInteraction(self, willEndFor: configuration, animator: nil)
-        }
+            let commit = ContextMenuAnimator(previewViewController: previewController)
+            self.delegate?.contextMenuInteraction(self, willPerformPreviewActionForMenuWith: configuration, animator: commit)
+            self.end(configuration, previewController: previewController)
+            commit.run()
+        })
         presented = owner.window?.rootViewController?.topmostPresented as? MenuPanelController
+        display.run()
+    }
+
+    private func end(_ configuration: UIContextMenuConfiguration, previewController: UIViewController?) {
+        let end = ContextMenuAnimator(previewViewController: previewController)
+        delegate?.contextMenuInteraction(self, willEndFor: configuration, animator: end)
+        end.run()
     }
 }
 
 @preconcurrency @MainActor
 public protocol UIContextMenuInteractionDelegate: AnyObject {
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration?
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: Any?)
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: Any?)
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: Any?)
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?)
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?)
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: any UIContextMenuInteractionCommitAnimating)
 }
 
 extension UIContextMenuInteractionDelegate {
-    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: Any?) {}
-    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: Any?) {}
-    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: Any?) {}
+    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {}
+    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {}
+    public func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: any UIContextMenuInteractionCommitAnimating) {}
 }
 
 // MARK: - Edit menus

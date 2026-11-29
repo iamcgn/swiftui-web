@@ -21,8 +21,14 @@ card, not measured pixels. `MenuTests` cover the behaviour.
   `contextMenuInteraction(_:configurationForMenuAtLocation:)`; the `UIContextMenuConfiguration`'s
   `actionProvider` builds the menu and its `previewProvider`'s controller view (sized to its
   `preferredContentSize`, else its bounds, else 250 × 150, 20 pt corners) floats above the card;
-  the view's touch is cancelled; `willDisplayMenuFor` / `willEndFor` /
-  `willPerformPreviewActionForMenuWith` run (the last never: there is no preview tap);
+  the view's touch is cancelled; `willDisplayMenuFor` and `willEndFor` get a
+  `UIContextMenuInteractionAnimating` (its `previewViewController`; `addAnimations` and
+  `addCompletion` run at once, as the card opens and closes without animating). A tap on the
+  preview closes the menu, then `willPerformPreviewActionForMenuWith` gets a
+  `UIContextMenuInteractionCommitAnimating` (`preferredCommitStyle`, `.pop` or `.dismiss`, both
+  closing the menu first), `willEndFor` runs, and the commit's animations and completions run,
+  where an app shows the previewed screen (Gem's context menus). The
+  `UIContextMenuActionProvider` and `UIContextMenuContentPreviewProvider` aliases;
   `dismissMenu`, `location(in:)`.
 - `UIEditMenuInteraction(delegate:)`: `presentEditMenu(with: UIEditMenuConfiguration(identifier:
   sourcePoint:))` asks `editMenuInteraction(_:menuFor:suggestedActions:)` (no suggested actions)
@@ -52,5 +58,5 @@ action does not fire.
 
 The real iOS 26 card (unmeasured: the harness cannot open menus), the open and close animations,
 `UIMenu.preferredElementSize` (small and medium rows of icons), palettes, keyboard navigation of
-menus, a context menu's preview tap, `UITargetedPreview` for context menus, edit menus for text
+menus, the preview growing into its screen on a commit, `UITargetedPreview` for context menus, edit menus for text
 views (their own selection menus are the host's).
