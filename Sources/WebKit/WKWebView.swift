@@ -20,6 +20,9 @@
 import FoundationNetworking
 #endif
 import SwiftUI
+// Apple's WebKit imports UIKit, so a file with only `import WebKit` names UIView (the rich HTML
+// editor's WKWebView subclass overrides `inputAccessoryView` with no UIKit import).
+@_exported import UIKit
 
 // MARK: - Navigation
 
@@ -262,6 +265,9 @@ public final class WKContentWorld: NSObject {
     private init(name: String?) { self.name = name }
 }
 
+/// An interface for receiving messages from JavaScript code running in a webpage. Its method
+/// runs on the main actor, as Apple's does.
+@MainActor
 public protocol WKScriptMessageHandler: AnyObject {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage)
 }
