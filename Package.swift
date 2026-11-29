@@ -84,6 +84,7 @@ let package = Package(
         .trait(name: "CoreData", description: "`import SwiftUI` re-exports WebCoreData on wasm (`@FetchRequest`, `FetchedResults`), as Apple's SwiftUI declares them."),
         .trait(name: "FoundationFormats", description: "`import SwiftUI` re-exports WebFoundationFormats on wasm (`DateComponentsFormatter`, `ByteCountFormatter`, list and duration formatting), as Apple's SwiftUI re-exports Foundation."),
         .trait(name: "DecimalFormatting", description: "Charts plots `Decimal` values on wasm (`.value(\"Price\", price)` with a `Decimal` price)."),
+        .trait(name: "ImageWriting", description: "`import AVFoundation` (and so AVKit) re-exports ImageIO's image destinations on wasm (`CGImageDestinationCreateWithData`), as Apple's AVFoundation re-exports ImageIO."),
     ],
     dependencies: [
         // The graphics substrate shared with UIKitWeb (decision 0014), and UIKitWeb itself: the
@@ -135,7 +136,8 @@ let package = Package(
         .target(name: "AVCaptureHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "AVFoundation", dependencies: ["AVFAudio", "AVCaptureHost", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "UIKitWebCore", package: "UIKitWeb"),
                                                 .product(name: "WebCoreImage", package: "WebGraphics"),
-                                                .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
+                                                .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi])),
+                                                .product(name: "WebImageDestination", package: "WebGraphics", condition: .when(platforms: [.wasi], traits: ["ImageWriting"]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "AVKit", dependencies: ["SwiftUI", "AVFoundation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "SwiftDataHost", swiftSettings: [.treatAllWarnings(as: .error)]),
