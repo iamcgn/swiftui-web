@@ -10,6 +10,17 @@
 // thread, so it orders nothing and needs no lock of its own.
 #if os(WASI)
 import WASILibc
+// Darwin's unfair lock is declared in `os/lock.h`, so `import os` brings it (ArgumentParser's
+// `Mutex` locks one with only `os` imported). WebFoundation keeps the one definition, as Apple's
+// Foundation brings the lock too; only these names come through, not the rest of WebFoundation.
+@_exported import struct WebFoundation.os_unfair_lock_s
+@_exported import typealias WebFoundation.os_unfair_lock
+@_exported import typealias WebFoundation.os_unfair_lock_t
+@_exported import func WebFoundation.os_unfair_lock_lock
+@_exported import func WebFoundation.os_unfair_lock_unlock
+@_exported import func WebFoundation.os_unfair_lock_trylock
+@_exported import func WebFoundation.os_unfair_lock_assert_owner
+@_exported import func WebFoundation.os_unfair_lock_assert_not_owner
 
 // MARK: Levels and logs
 
