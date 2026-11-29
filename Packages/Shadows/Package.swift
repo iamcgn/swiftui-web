@@ -208,7 +208,7 @@ let package = Package(
         ),
         .target(
             name: "Network",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["Security", .product(name: "WebFoundation", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
