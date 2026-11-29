@@ -668,6 +668,26 @@ extension AttributedString {
     }
 }
 
+extension String.Index {
+    /// The attributed string's index at the position of `sourcePosition` in a string with the
+    /// same characters (its `String(characters)`), or nil when that position is outside `target`
+    /// or not at the start of one of its characters. An attributed string's indices are its
+    /// characters' own here, so the position carries over as it is.
+    public init?<S: AttributedStringProtocol>(_ sourcePosition: String.Index, within target: S) {
+        guard target.startIndex <= sourcePosition, sourcePosition <= target.endIndex else { return nil }
+        let whole: String
+        if let string = target as? AttributedString {
+            whole = string.characters
+        } else if let substring = target as? AttributedSubstring {
+            whole = substring.base.characters
+        } else {
+            whole = AttributedString(target).characters
+        }
+        guard let index = String.Index(sourcePosition, within: whole) else { return nil }
+        self = index
+    }
+}
+
 #endif
 
 // corelibs Foundation has AttributedString, but not the Darwin inline presentation attribute.

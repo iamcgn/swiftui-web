@@ -173,6 +173,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case aggregate([NSExpression])
         case function(String, [NSExpression])
         case block(([String: Any]) -> Any?)
+        case conditional(NSPredicate, NSExpression, NSExpression)
     }
 
     let kind: Kind
@@ -190,6 +191,11 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         self.init(kind: .function(name, parameters.compactMap { $0 as? NSExpression }))
     }
     public class func expressionForEvaluatedObject() -> NSExpression { NSExpression(kind: .evaluatedObject) }
+    /// The value of `trueExpression` for an object that satisfies `predicate`, and of
+    /// `falseExpression` for one that does not (`TERNARY(predicate, true, false)`).
+    public convenience init(forConditional predicate: NSPredicate, trueExpression: NSExpression, falseExpression: NSExpression) {
+        self.init(kind: .conditional(predicate, trueExpression, falseExpression))
+    }
 
     public var expressionType: ExpressionType {
         switch kind {
@@ -200,6 +206,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .aggregate: return .aggregate
         case .function: return .function
         case .block: return .block
+        case .conditional: return .conditional
         }
     }
     public var constantValue: Any? { if case .constant(let v) = kind { return v }; return nil }
@@ -208,6 +215,12 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
     public var function: String { if case .function(let f, _) = kind { return f }; return "" }
     public var arguments: [NSExpression]? { if case .function(_, let a) = kind { return a }; return nil }
     public var collection: Any { if case .aggregate(let items) = kind { return items }; return [] }
+    /// A conditional expression's predicate (one that is always true for another expression).
+    public var predicate: NSPredicate { if case .conditional(let p, _, _) = kind { return p }; return NSPredicate(value: true) }
+    /// A conditional expression's value when its predicate holds.
+    public var `true`: NSExpression { if case .conditional(_, let t, _) = kind { return t }; return self }
+    /// A conditional expression's value when its predicate does not hold.
+    public var `false`: NSExpression { if case .conditional(_, _, let f) = kind { return f }; return self }
 
     /// The expression's value for the object.
     open func expressionValue(with object: Any?, context: [String: Any]?) -> Any? {
@@ -225,6 +238,9 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
             let values = args.map { $0._value(object, variables: variables) }
             return _cdFunction(name, values)
         case .block(let block): return block(variables)
+        case .conditional(let predicate, let yes, let no):
+            let chosen = predicate.evaluate(with: object, substitutionVariables: variables) ? yes : no
+            return chosen._value(object, variables: variables)
         }
     }
 
@@ -245,6 +261,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .aggregate(let items): return "{" + items.map(\.description).joined(separator: ", ") + "}"
         case .function(let name, let args): return name + "(" + args.map(\.description).joined(separator: ", ") + ")"
         case .block: return "BLOCK"
+        case .conditional(let p, let t, let f): return "TERNARY(\(p.predicateFormat), \(t.description), \(f.description))"
         }
     }
 
@@ -710,6 +727,20 @@ struct _PredicateParser {
         default:
             throw _PredicateParseError(description: "unexpected \(token)")
         }
+    }
+}
+
+/// Two expressions are equal when they read the same, as Foundation's compare their parts; a block
+/// expression is equal only to itself (MapLibre styles key dictionaries by expressions).
+extension NSExpression: Hashable {
+    public static func == (lhs: NSExpression, rhs: NSExpression) -> Bool {
+        if lhs === rhs { return true }
+        if case .block = lhs.kind { return false }
+        if case .block = rhs.kind { return false }
+        return lhs.description == rhs.description
+    }
+    public func hash(into hasher: inout Hasher) {
+        if case .block = kind { hasher.combine(ObjectIdentifier(self)) } else { hasher.combine(description) }
     }
 }
 

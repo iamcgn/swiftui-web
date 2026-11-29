@@ -137,6 +137,21 @@ struct CoreDataTests {
         #expect(NSPredicate(format: "title == %@", "Dune").predicateFormat == "title == \"Dune\"")
     }
 
+    @Test func conditionalExpressionsChooseByTheirPredicateAndExpressionsKeyDictionaries() {
+        let indexed = NSExpression(forConditional: NSPredicate(format: "index == YES"),
+                                   trueExpression: NSExpression(forConstantValue: 1.0),
+                                   falseExpression: NSExpression(forKeyPath: "opacity"))
+        #expect(indexed.expressionType == .conditional)
+        #expect(indexed.expressionValue(with: ["index": true, "opacity": 0.4], context: nil) as? Double == 1.0)
+        #expect(indexed.expressionValue(with: ["index": false, "opacity": 0.4], context: nil) as? Double == 0.4)
+        #expect(indexed.predicate.predicateFormat.hasPrefix("index ==") && indexed.`true`.constantValue as? Double == 1.0 && indexed.`false`.keyPath == "opacity")
+
+        // Expressions are equal when they read the same, so a dictionary is keyed by them.
+        let colors = [NSExpression(forConstantValue: "meteoalarm"): "red", NSExpression(forKeyPath: "kind"): "blue"]
+        #expect(colors[NSExpression(forConstantValue: "meteoalarm")] == "red" && colors[NSExpression(forKeyPath: "kind")] == "blue")
+        #expect(NSExpression(forConstantValue: "a") != NSExpression(forConstantValue: "b"))
+    }
+
     @Test func sortDescriptorsSortDictionaries() {
         let rows: [[String: Any]] = [["title": "b", "n": 2], ["title": "a", "n": 2], ["title": "c", "n": 1]]
         let sorted = NSSortDescriptor._sort(rows, by: [NSSortDescriptor(key: "n", ascending: false), NSSortDescriptor(key: "title", ascending: true)])
