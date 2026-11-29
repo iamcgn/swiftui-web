@@ -60,8 +60,8 @@ final class _DispatchFileSystemSource: DispatchSourceFileSystemObject, @unchecke
     let handle: Int32
     let mask: DispatchSource.FileSystemEvent
     private let queue: DispatchQueue
-    private var handler: (@Sendable () -> Void)?
-    private var cancelHandler: (@Sendable () -> Void)?
+    private var handler: DispatchSourceHandler?
+    private var cancelHandler: DispatchSourceHandler?
     private var pending: DispatchSource.FileSystemEvent = []
     private var scheduled = false
     private var suspended = true
@@ -74,8 +74,8 @@ final class _DispatchFileSystemSource: DispatchSourceFileSystemObject, @unchecke
         self.queue = queue
     }
 
-    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { self.handler = handler }
-    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { cancelHandler = handler }
+    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { self.handler = handler }
+    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { cancelHandler = handler }
     func activate() { resume() }
     func resume() {
         guard suspended, !isCancelled else { return }
@@ -88,7 +88,7 @@ final class _DispatchFileSystemSource: DispatchSourceFileSystemObject, @unchecke
         isCancelled = true
         handler = nil
         _FileWatches.remove(self)
-        if let cancelHandler { queue.async(execute: cancelHandler) }
+        if cancelHandler != nil { queue.async { [self] in self.cancelHandler?() } }
     }
 
     /// Notes a change, and runs the handler for it (with any others since) after this turn.

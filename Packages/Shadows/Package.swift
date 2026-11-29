@@ -10,7 +10,8 @@
 // `ImageIO` (image sources over WebImageIO, and destinations), `CoreImage` (WebGraphics's WebCoreImage),
 // `MobileCoreServices` (the `kUTType` names and tag functions) and `CoreServices` (which
 // re-exports it), `SystemConfiguration` (network reachability over the browser's online state),
-// `Network` (`NWPathMonitor` over the same state),
+// `Network` (`NWPathMonitor` over the same state), `dnssd` (DNS Service Discovery, which reports
+// no daemon, and its TXT records),
 // `LocalAuthentication` (an `LAContext` that
 // reports no biometry, as on a device without it), `FoundationNetworking` (the URLSession names,
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
@@ -52,6 +53,7 @@ let package = Package(
         .library(name: "CoreServices", targets: ["CoreServices"]),
         .library(name: "SystemConfiguration", targets: ["SystemConfiguration"]),
         .library(name: "Network", targets: ["Network"]),
+        .library(name: "dnssd", targets: ["dnssd"]),
         .library(name: "LocalAuthentication", targets: ["LocalAuthentication"]),
         .library(name: "FoundationNetworking", targets: ["FoundationNetworking"]),
         .library(name: "FoundationXML", targets: ["FoundationXML"]),
@@ -218,6 +220,11 @@ let package = Package(
         ),
         .target(
             name: "MobileCoreServices",
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "dnssd",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),

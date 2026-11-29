@@ -281,10 +281,15 @@ public final class DispatchSemaphore: @unchecked Sendable {
 
 // MARK: - Timer sources
 
+/// What a source runs for an event, a cancel or a registration. As in Apple's Dispatch, it need
+/// not be `@Sendable`: the source runs it on its own queue, so a handler may capture state that
+/// lives on that queue (Thunderbird's SRV resolver captures itself).
+public typealias DispatchSourceHandler = () -> Void
+
 /// A dispatch source. Timers are the kind a page has; the rest are not made here.
 public protocol DispatchSourceProtocol: AnyObject, Sendable {
-    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?)
-    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?)
+    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?)
+    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?)
     func activate()
     func resume()
     func suspend()
@@ -293,8 +298,12 @@ public protocol DispatchSourceProtocol: AnyObject, Sendable {
 }
 
 extension DispatchSourceProtocol {
-    public func setEventHandler(handler: (@Sendable () -> Void)?) { setEventHandler(qos: .unspecified, flags: [], handler: handler) }
-    public func setCancelHandler(handler: (@Sendable () -> Void)?) { setCancelHandler(qos: .unspecified, flags: [], handler: handler) }
+    public func setEventHandler(handler: DispatchSourceHandler?) { setEventHandler(qos: .unspecified, flags: [], handler: handler) }
+    public func setCancelHandler(handler: DispatchSourceHandler?) { setCancelHandler(qos: .unspecified, flags: [], handler: handler) }
+    /// Runs `handler` for each event, as a work item.
+    public func setEventHandler(handler: DispatchWorkItem) { setEventHandler(qos: .unspecified, flags: [], handler: { handler.perform() }) }
+    /// Runs `handler` once the source is cancelled, as a work item.
+    public func setCancelHandler(handler: DispatchWorkItem) { setCancelHandler(qos: .unspecified, flags: [], handler: { handler.perform() }) }
 }
 
 /// A source that fires its handler at a deadline and then, optionally, at an interval.
@@ -358,8 +367,8 @@ public protocol DispatchSourceMemoryPressure: DispatchSourceProtocol {
 final class _DispatchMemoryPressureSource: DispatchSourceMemoryPressure, @unchecked Sendable {
     let mask: DispatchSource.MemoryPressureEvent
     private let queue: DispatchQueue
-    private var handler: (@Sendable () -> Void)?
-    private var cancelHandler: (@Sendable () -> Void)?
+    private var handler: DispatchSourceHandler?
+    private var cancelHandler: DispatchSourceHandler?
     private(set) var isCancelled = false
 
     init(mask: DispatchSource.MemoryPressureEvent, queue: DispatchQueue) {
@@ -368,8 +377,8 @@ final class _DispatchMemoryPressureSource: DispatchSourceMemoryPressure, @unchec
     }
 
     var data: DispatchSource.MemoryPressureEvent { [] }
-    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { self.handler = handler }
-    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { cancelHandler = handler }
+    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { self.handler = handler }
+    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { cancelHandler = handler }
     func activate() {}
     func resume() {}
     func suspend() {}
@@ -377,14 +386,73 @@ final class _DispatchMemoryPressureSource: DispatchSourceMemoryPressure, @unchec
         guard !isCancelled else { return }
         isCancelled = true
         handler = nil
-        if let cancelHandler { queue.async(execute: cancelHandler) }
+        if cancelHandler != nil { queue.async { [self] in self.cancelHandler?() } }
+    }
+}
+
+// MARK: - Descriptor sources
+
+extension DispatchSource {
+    /// A source for when `fileDescriptor` has bytes to read. A page's descriptors are its files
+    /// and the stand-ins of sockets it cannot open, and none of them becomes readable by itself,
+    /// so the handler never runs; the source starts suspended and cancels as Apple's does
+    /// (Thunderbird's SRV resolver waits on one and falls back to its timeout).
+    public static func makeReadSource(fileDescriptor: Int32, queue: DispatchQueue? = nil) -> any DispatchSourceRead {
+        _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
+    }
+
+    /// A source for when `fileDescriptor` can take more bytes; like a read source, it never fires.
+    public static func makeWriteSource(fileDescriptor: Int32, queue: DispatchQueue? = nil) -> any DispatchSourceWrite {
+        _DispatchDescriptorSource(handle: fileDescriptor, queue: queue ?? .main)
+    }
+}
+
+/// A source that reports when its descriptor has bytes to read.
+public protocol DispatchSourceRead: DispatchSourceProtocol {
+    /// The descriptor the source watches.
+    var handle: Int32 { get }
+    /// An estimate of the bytes ready to read (none here).
+    var data: UInt { get }
+}
+
+/// A source that reports when its descriptor can take more bytes.
+public protocol DispatchSourceWrite: DispatchSourceProtocol {
+    /// The descriptor the source watches.
+    var handle: Int32 { get }
+    /// An estimate of the room left to write (none here).
+    var data: UInt { get }
+}
+
+final class _DispatchDescriptorSource: DispatchSourceRead, DispatchSourceWrite, @unchecked Sendable {
+    let handle: Int32
+    private let queue: DispatchQueue
+    private var handler: DispatchSourceHandler?
+    private var cancelHandler: DispatchSourceHandler?
+    private(set) var isCancelled = false
+
+    init(handle: Int32, queue: DispatchQueue) {
+        self.handle = handle
+        self.queue = queue
+    }
+
+    var data: UInt { 0 }
+    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { self.handler = handler }
+    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { cancelHandler = handler }
+    func activate() {}
+    func resume() {}
+    func suspend() {}
+    func cancel() {
+        guard !isCancelled else { return }
+        isCancelled = true
+        handler = nil
+        if cancelHandler != nil { queue.async { [self] in self.cancelHandler?() } }
     }
 }
 
 final class _DispatchTimer: DispatchSourceTimer, @unchecked Sendable {
     private let queue: DispatchQueue
-    private var handler: (@Sendable () -> Void)?
-    private var cancelHandler: (@Sendable () -> Void)?
+    private var handler: DispatchSourceHandler?
+    private var cancelHandler: DispatchSourceHandler?
     private var deadline = DispatchTime.distantFuture
     private var interval = DispatchTimeInterval.never
     private var suspended = true
@@ -393,8 +461,8 @@ final class _DispatchTimer: DispatchSourceTimer, @unchecked Sendable {
 
     init(queue: DispatchQueue) { self.queue = queue }
 
-    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { self.handler = handler }
-    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: (@Sendable () -> Void)?) { cancelHandler = handler }
+    func setEventHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { self.handler = handler }
+    func setCancelHandler(qos: DispatchQoS, flags: DispatchWorkItemFlags, handler: DispatchSourceHandler?) { cancelHandler = handler }
     func _schedule(deadline: DispatchTime, repeating interval: DispatchTimeInterval) {
         self.deadline = deadline
         self.interval = interval
@@ -414,7 +482,7 @@ final class _DispatchTimer: DispatchSourceTimer, @unchecked Sendable {
         guard !isCancelled else { return }
         isCancelled = true
         generation += 1
-        if let cancelHandler { queue.async(execute: cancelHandler) }
+        if cancelHandler != nil { queue.async { [self] in self.cancelHandler?() } }
     }
 
     /// Starts a loop for the current schedule; a later schedule, suspend or cancel ends it.

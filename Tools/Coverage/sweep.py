@@ -37,7 +37,7 @@ OURS = {
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
     "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "XCTest", "simd",
     "FoundationModels",
-    "SceneKit",
+    "SceneKit", "dnssd",
 }
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -69,7 +69,7 @@ SwiftUICore GroupActivities PassKit AdSupport AppTrackingTransparency MultipeerC
 StoreKitTest XCTest Testing Charts MapKit Speech SwiftData UserNotifications WebKit SafariServices Security
 AVFoundation AVKit Combine Foundation UIKit SwiftUI CoreLocation CoreLocationUI DeveloperToolsSupport
 AppleArchive Compression SoundAnalysis AVFAudio MediaToolbox Symbols ScreenTime SensitiveContentAnalysis
-JavaScriptCore OSLog Spatial PhotosUI_Private CoreAudioKit Accessibility AccessibilitySupport MLX
+JavaScriptCore OSLog Spatial PhotosUI_Private CoreAudioKit Accessibility AccessibilitySupport MLX dnssd
 """.split())
 
 # A directory component that marks code outside the iOS app target: tests, extensions, the other
@@ -835,7 +835,8 @@ def describe_remote_packages(work: Path, keys, notes):
                 "resources": [r.get("path") for r in t.get("resources") or [] if r.get("path")],
                 "models": [], "executable": False, "macro": kind == "macro",
                 **({"c": c_kind, "public_headers": t.get("publicHeadersPath") or "include",
-                    "c_settings": c_settings(t), "exclude": t.get("exclude", [])} if c_kind else {}),
+                    "c_settings": c_settings(t), "exclude": t.get("exclude", []),
+                    "sources": t.get("sources") or []} if c_kind else {}),
             })
     # What depends on a target that is not built is not built either (its module stays missing).
     missing = {n for n in left_out if "<-" not in n}
@@ -1598,6 +1599,7 @@ WEB_PRODUCTS = [
     ("CoreServices", "Shadows"),
     ("SystemConfiguration", "Shadows"),
     ("Network", "Shadows"),
+    ("dnssd", "Shadows"),
     ("LocalAuthentication", "Shadows"),
     ("FoundationNetworking", "Shadows"),
     ("FoundationXML", "Shadows"),
@@ -1777,6 +1779,10 @@ def cmd_prepare(args):
                 if skip_objc:
                     (dest_root / "_sweep_shim.c").write_text("/* The sweep builds this Objective-C shim's headers only. */\n")
                 excludes = [e for e in t.get("exclude", []) if (dest_root / e).exists()]
+                # A target that names its sources builds those alone (swift-async-dns-resolver's
+                # c-ares builds `c-ares/src/lib`, not the tests beside it).
+                # (An Objective-C shim builds its own stand-in source, which no list names.)
+                sources = [] if skip_objc else [e for e in t.get("sources", []) if (dest_root / e).exists()]
                 quote_dirs = vendored_quote_dirs(dest_root, t["public_headers"], t["c_settings"])
                 settings = list(t["c_settings"])
                 flags = [x for d in quote_dirs for x in ("-iquote", str(d.resolve()))]
@@ -1793,6 +1799,7 @@ def cmd_prepare(args):
                     f'        .target(\n            name: "{t["module"]}",\n            dependencies: [{", ".join(json.dumps(d) for d in t["deps"])}],\n'
                     f'            path: "Sources/{t["module"]}",\n'
                     + (f'            exclude: [{", ".join(json.dumps(e) for e in excludes)}],\n' if excludes else "")
+                    + (f'            sources: [{", ".join(json.dumps(e) for e in sources)}],\n' if sources else "")
                     + f'            publicHeadersPath: {json.dumps(t["public_headers"])},\n'
                     + f'            cSettings: [{", ".join(settings)}]\n        ),'
                 )
