@@ -314,10 +314,10 @@ public class NWProtocolMetadata: @unchecked Sendable {
 }
 
 /// TCP's options and metadata.
-public final class NWProtocolTCP: NWProtocol {
+public final class NWProtocolTCP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition(name: "tcp")
 
-    public final class Options: NWProtocolOptions {
+    public final class Options: NWProtocolOptions, @unchecked Sendable {
         public var noDelay = false
         public var noPush = false
         public var noOptions = false
@@ -336,45 +336,45 @@ public final class NWProtocolTCP: NWProtocol {
         public override init() { super.init() }
     }
 
-    public final class Metadata: NWProtocolMetadata {
+    public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
         public var availableReceiveBuffer: UInt32 { 0 }
         public var availableSendBuffer: UInt32 { 0 }
     }
 }
 
 /// UDP's options and metadata.
-public final class NWProtocolUDP: NWProtocol {
+public final class NWProtocolUDP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition(name: "udp")
 
-    public final class Options: NWProtocolOptions {
+    public final class Options: NWProtocolOptions, @unchecked Sendable {
         public var preferNoChecksum = false
         public override init() { super.init() }
     }
 
-    public final class Metadata: NWProtocolMetadata {
+    public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
         public override init() { super.init() }
     }
 }
 
 /// TLS's options and metadata, over Security's `sec_protocol` objects.
-public final class NWProtocolTLS: NWProtocol {
+public final class NWProtocolTLS: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition(name: "tls")
 
-    public final class Options: NWProtocolOptions {
+    public final class Options: NWProtocolOptions, @unchecked Sendable {
         public let securityProtocolOptions: sec_protocol_options_t = sec_protocol_options_t()
         public override init() { super.init() }
     }
 
-    public final class Metadata: NWProtocolMetadata {
+    public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
         public let securityProtocolMetadata: sec_protocol_metadata_t = sec_protocol_metadata_t()
     }
 }
 
 /// IP's options and metadata.
-public final class NWProtocolIP: NWProtocol {
+public final class NWProtocolIP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition(name: "ip")
 
-    public final class Options: NWProtocolOptions {
+    public final class Options: NWProtocolOptions, @unchecked Sendable {
         public enum Version: Hashable, Sendable { case any, v4, v6 }
         public enum AddressPreference: Hashable, Sendable { case `default`, temporary, stable }
         public var version: Version = .any
@@ -390,7 +390,7 @@ public final class NWProtocolIP: NWProtocol {
     /// Explicit congestion notification on a packet.
     public enum ECN: Hashable, Sendable { case nonECT, ect0, ect1, ce }
 
-    public final class Metadata: NWProtocolMetadata {
+    public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
         public var ecn: ECN = .nonECT
         public var serviceClass: NWParameters.ServiceClass = .bestEffort
         public var hopLimit: UInt8 { 0 }
