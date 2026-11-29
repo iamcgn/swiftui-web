@@ -69,6 +69,15 @@ public func CFStringConvertNSStringEncodingToEncoding(_ encoding: UInt) -> CFStr
 /// A `CFError`'s domain, code and user info (a `CFError` is an `NSError`).
 public typealias CFErrorDomain = CFString
 public func CFErrorGetDomain(_ err: CFError!) -> CFErrorDomain! { err.domain }
+/// An error in `domain` with `code`.
+public func CFErrorCreate(_ allocator: CFAllocator!, _ domain: CFErrorDomain!, _ code: CFIndex, _ userInfo: CFDictionary!) -> CFError! {
+    NSError(domain: domain, code: code, userInfo: userInfo ?? [:])
+}
+/// The same, for a domain given as an `NSString` (Starscream's `"..." as NSString?`).
+@_disfavoredOverload
+public func CFErrorCreate(_ allocator: CFAllocator!, _ domain: NSString?, _ code: CFIndex, _ userInfo: CFDictionary!) -> CFError! {
+    CFErrorCreate(allocator, domain?.string ?? "", code, userInfo)
+}
 public func CFErrorGetCode(_ err: CFError!) -> CFIndex { err.code }
 public func CFErrorCopyUserInfo(_ err: CFError!) -> CFDictionary! { err.userInfo }
 public func CFErrorCopyDescription(_ err: CFError!) -> CFString! { err.localizedDescription }
