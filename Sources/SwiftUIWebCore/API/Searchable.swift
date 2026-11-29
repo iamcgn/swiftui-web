@@ -93,7 +93,8 @@ package struct InSearchScopeBarKey: EnvironmentKey {
 
 /// `searchFocused`: the focus state the search field's focus follows and drives, with its value
 /// read where the modifier is built (the owner's body) so a change updates the search.
-package struct _SearchFocus {
+/// Main-actor only: the binding is read and written from the search node.
+package struct _SearchFocus: @unchecked Sendable {
     package let value: Bool
     package let binding: Binding<Bool>
 }
