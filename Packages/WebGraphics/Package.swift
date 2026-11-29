@@ -97,7 +97,7 @@ let package = Package(
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // ImageIO's image destinations on wasm, which the `ImageIO` shadow re-exports (AVFoundation
-        // re-exports only WebImageIO, to keep its apps small). Apart from WebImageIO, which every
+        // only with SwiftUIWeb's ImageWriting trait, to keep its apps small). Apart from WebImageIO, which every
         // app links, because a destination writes into Foundation's NSMutableData
         // (WebFoundationFormats).
         .target(
