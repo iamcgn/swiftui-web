@@ -1172,7 +1172,14 @@ def describe_app(entry, root: Path, work: Path = None):
                     sub_apps.append((ios[0], other_base, files, ios[3], ios[4], ios[5]))
         if other_bases:
             claimed = {f for _, _, files, _, _, _ in sub_apps for f in files}
-            kept = [f for f in kept if f in members or (f not in claimed and not any(Path(f).is_relative_to(b) for b in other_bases))]
+            # A folder that no project lists (SwiftUIExperiments' loose "walk charts interaction",
+            # a second copy of another app's ContentView) belongs to none of the apps: with
+            # several projects, the app target keeps only what its own project compiles.
+            loose = [f for f in kept if f not in members and f not in claimed
+                     and not any(Path(f).is_relative_to(b) for b in other_bases)]
+            kept = [f for f in kept if f in members]
+            if loose:
+                notes.append(f"{len(loose)} Swift files in folders no project lists left out")
             left = len(other_bases) - len(sub_apps)
             notes.append(f"{len(sub_apps)} more iOS apps in their own project folders, each built as its own module"
                          + (f"; {left} other apps' folders left out" if left else ""))
