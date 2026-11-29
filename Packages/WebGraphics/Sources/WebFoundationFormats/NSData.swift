@@ -10,6 +10,32 @@ import WebFoundation
 /// A static byte buffer: the object form of `Data`.
 open class NSData: _WebNSValue, NSCopying, NSMutableCopying, @unchecked Sendable {
     var _bytes: [UInt8]
+    /// The room a mutable one was made with, which `bytes` makes writable (Starscream reads a
+    /// socket into the `bytes` of an `NSMutableData(capacity:)`).
+    var _capacity = 0
+    private var _buffer: UnsafeMutableRawPointer?
+    private var _bufferSize = 0
+
+    /// The bytes at a fixed address, valid until the data changes or is freed.
+    open var bytes: UnsafeRawPointer { UnsafeRawPointer(_pinned()) }
+
+    /// A copy of the bytes the object owns, at least as large as its capacity.
+    func _pinned() -> UnsafeMutableRawPointer {
+        let size = Swift.max(1, _bytes.count, _capacity)
+        if _buffer == nil || _bufferSize < size {
+            _buffer?.deallocate()
+            _buffer = .allocate(byteCount: size, alignment: 16)
+            _buffer!.initializeMemory(as: UInt8.self, repeating: 0, count: size)
+            _bufferSize = size
+        }
+        let buffer = _buffer!
+        _bytes.withUnsafeBytes { source in
+            if let base = source.baseAddress { buffer.copyMemory(from: base, byteCount: source.count) }
+        }
+        return buffer
+    }
+
+    deinit { _buffer?.deallocate() }
 
     public override init() {
         _bytes = []
@@ -71,6 +97,7 @@ open class NSMutableData: NSData, @unchecked Sendable {
     public convenience init?(capacity: Int) {
         self.init()
         _bytes.reserveCapacity(capacity)
+        _capacity = Swift.max(0, capacity)
     }
     public convenience init?(length: Int) {
         self.init(data: Data(count: length))

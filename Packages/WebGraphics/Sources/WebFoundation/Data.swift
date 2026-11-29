@@ -94,6 +94,8 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     /// The bytes in `range` (this value's indices) as a fresh value indexed from zero.
     public func subdata(in range: Range<Int>) -> Data { Data(bytes[(range.lowerBound - startIndex)..<(range.upperBound - startIndex)]) }
     public static func += (lhs: inout Data, rhs: Data) { lhs.append(rhs) }
+    /// The bytes from `amount` on, as a new value indexed from 0.
+    public func advanced(by amount: Int) -> Data { Data(bytes[Swift.min(Swift.max(0, amount), bytes.count)...]) }
 
     public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
         try bytes.withUnsafeBytes(body)

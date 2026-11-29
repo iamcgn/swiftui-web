@@ -3101,6 +3101,12 @@
           "status": "partial",
           "notes": "pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind.",
           "noFixture": "Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it."
+        },
+        {
+          "api": "CFHTTPMessage / CFStreamCreatePairWithSocketToHost / CFReadStream / CFWriteStream / kCFStream properties (CFNetwork), SSLContext (Security), CFErrorCreate, NSData.bytes, Data.advanced(by:)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Lil Wallet's Starscream): an HTTP message is real. It is built from a method, URL and headers or a status line, parsed from bytes as they arrive (the header is complete at its blank line), and serialized as HTTP/1.1. A page has no sockets, so a socket stream pair opens into ENETDOWN and tells its delegate on the queue it was given. Stream properties are kept as set; a Secure Transport context only keeps its peer name.",
+          "noFixture": "Nothing to draw: no socket stream can open in a browser; the sweep builds the packages that use it."
         }
       ]
     }
