@@ -51,12 +51,17 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
         update(view: view, environment: environment, force: true)
     }
 
-    package var isPresented: Bool { modifier.presentedValue ?? presentedState }
+    /// The presentation: the `isPresented` binding's, else the `searchFocused` state's, else the
+    /// node's own.
+    package var isPresented: Bool { modifier.presentedValue ?? environment._searchFocus?.value ?? presentedState }
 
     package func setPresented(_ presented: Bool) {
         guard isPresented != presented else { return }
         if let binding = modifier.isPresented {
             binding.wrappedValue = presented
+            environment._searchFocus?.binding.wrappedValue = presented
+        } else if let focus = environment._searchFocus {
+            focus.binding.wrappedValue = presented
         } else {
             presentedState = presented
         }
@@ -73,7 +78,7 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
     override package func update(view: ModifiedContent<Content, _SearchableModifier>, environment: EnvironmentValues, force: Bool) {
         var inner = environment
         let text = view.modifier.text
-        let presented = view.modifier.presentedValue ?? presentedState
+        let presented = view.modifier.presentedValue ?? environment._searchFocus?.value ?? presentedState
         inner.isSearching = presented || !text.wrappedValue.isEmpty
         inner.dismissSearch = DismissSearchAction { [weak self] in
             text.wrappedValue = ""

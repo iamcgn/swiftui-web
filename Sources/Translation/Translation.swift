@@ -6,11 +6,13 @@
 // language. A browser without a translator (Safari, Firefox, the host tests) supports no pairs:
 // every language reads as unsupported and a translation throws, as a device without the
 // languages would. The SwiftUI modifiers are in TranslationViews.swift.
+// Apple's Translation hands its importers Foundation (Gem's translator imports only Translation
+// and its own package, then uses NSCache, NSNumber and Locale), so this module re-exports it.
 #if os(WASI)
-import WebFoundation
+@_exported import WebFoundation
 import WebFoundationFormats
 #else
-import Foundation
+@_exported import Foundation
 #endif
 import TranslationHost
 
