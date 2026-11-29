@@ -20,7 +20,7 @@ extension Image {
     /// `withTintColor` tint applies only when the image is rendered as a template).
     public init(uiImage: UIImage) {
         let image: Image
-        if let drawing = uiImage.drawing {
+        if let drawing = uiImage._mirroredDrawing ?? uiImage.drawing {
             let tint = uiImage.tint.map { Color(uiColor: $0) }
             image = Image(source: .drawing(_ImageDrawing(commands: drawing.commands, size: drawing.size, scale: drawing.scale, tint: tint)), label: nil)
         } else {
