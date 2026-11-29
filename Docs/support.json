@@ -532,9 +532,9 @@
           ]
         },
         {
-          "api": "TabView (selection, own state) / tabItem / TabViewStyle (automatic)",
+          "api": "TabView (selection, own state) / tabItem / TabViewStyle (automatic) / TabRole.prominent",
           "status": "partial",
-          "notes": "The macOS tab view: a segmented bar of the tab item titles (title + 24, dividers) over a bordered box, the selected content centred beneath; press and arrow keys select; no images/badges in the bar, no iOS Tab API or page style; the Tab API (Tab with titles, images and values), badges (a red capsule on the iOS symbol), disabled tabs, tabViewStyle(.page) with the measured dots and a swipe to turn pages, the other styles accepted (2026-10-04: tabview/tab-api, ios/tabs/badges, ios/tabs/page); titles given as a LocalizedStringResource (SFSafeSymbols’ Tab(_:systemSymbol:…), 2026-11-15)",
+          "notes": "The macOS tab view: a segmented bar of the tab item titles (title + 24, dividers) over a bordered box, the selected content centred beneath; press and arrow keys select; no images/badges in the bar, no iOS Tab API or page style; the Tab API (Tab with titles, images and values), badges (a red capsule on the iOS symbol), disabled tabs, tabViewStyle(.page) with the measured dots and a swipe to turn pages, the other styles accepted (2026-10-04: tabview/tab-api, ios/tabs/badges, ios/tabs/page); titles given as a LocalizedStringResource (SFSafeSymbols’ Tab(_:systemSymbol:…), 2026-11-15); TabRole.prominent (iOS 27) is a tab drawn like the others (2026-11-29, PomPadDo)",
           "fixtures": [
             "tabview/tab-api",
             "ios/tabs/badges",
@@ -823,9 +823,9 @@
           ]
         },
         {
-          "api": "toolbar / ToolbarItem / ToolbarItemGroup / ToolbarItemPlacement / toolbar(_:for:) / toolbar(removing:)",
+          "api": "toolbar / ToolbarItem / ToolbarItemGroup / ToolbarItemPlacement / toolbar(_:for:) / toolbar(removing:) / ToolbarOverflowMenu / toolbarOverflowMenu / visibilityPriority",
           "status": "partial",
-          "notes": "Items collected on the runtime; hosts that paint window chrome draw a 52 pt bar (measured on a macOS window) with the title and 36 pt capsule platters, leading/principal/trailing by placement; toolbarBackground fills the window, navigation and tab bars (or hides their grounds), toolbarRole(.editor) leads with the title, toolbarTitleDisplayMode maps to the iOS title mode, toolbar(id:) customisation through showsByDefault, the runtime and a bar menu, sheet toolbars in a bar across the sheet (2026-10-11); on iOS the items are the nearest NavigationStack's bar pills and there is no window bar (2026-10-12, ios/sheet/nav); no real NSToolbar natively (ix-appkit). Goldens hold the content alone since the bar is window chrome (Docs/elements/Toolbar.md); toolbar(removing:) takes the split view's sidebar toggle or the title out of the bar (2026-11-18) ToolbarItemPlacement.title and .subtitle (iOS 26, Gem) lay out as principal items.",
+          "notes": "Items collected on the runtime; hosts that paint window chrome draw a 52 pt bar (measured on a macOS window) with the title and 36 pt capsule platters, leading/principal/trailing by placement; toolbarBackground fills the window, navigation and tab bars (or hides their grounds), toolbarRole(.editor) leads with the title, toolbarTitleDisplayMode maps to the iOS title mode, toolbar(id:) customisation through showsByDefault, the runtime and a bar menu, sheet toolbars in a bar across the sheet (2026-10-11); on iOS the items are the nearest NavigationStack's bar pills and there is no window bar (2026-10-12, ios/sheet/nav); no real NSToolbar natively (ix-appkit). Goldens hold the content alone since the bar is window chrome (Docs/elements/Toolbar.md); toolbar(removing:) takes the split view's sidebar toggle or the title out of the bar (2026-11-18) ToolbarItemPlacement.title and .subtitle (iOS 26, Gem) lay out as principal items.; ToolbarOverflowMenu and toolbarOverflowMenu (iOS 27) put their content behind a trailing More menu, and visibilityPriority with ToolbarItemVisibilityPriority is accepted and ordered (2026-11-29, PomPadDo)",
           "fixtures": [
             "toolbar/basic"
           ]

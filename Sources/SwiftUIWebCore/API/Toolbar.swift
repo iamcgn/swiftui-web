@@ -406,6 +406,70 @@ extension View {
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
 }
 
+// MARK: - Overflow menu and visibility priority (iOS 27)
+
+/// Content that always goes in the toolbar's overflow menu: the bar's trailing "More" button
+/// (an ellipsis) opens a menu of it.
+public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    package let content: Content
+
+    /// Creates toolbar overflow menu content.
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: Never { fatalError("ToolbarOverflowMenu has no body") }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] {
+        MainActor.assumeIsolated {
+            ToolbarItem(placement: .primaryAction) {
+                Menu { content } label: { Label("More", systemImage: "ellipsis") }
+            }._toolbarItems
+        }
+    }
+}
+
+extension View {
+    /// Adds content to the overflow menu of this view's toolbar (as a `ToolbarOverflowMenu`).
+    public func toolbarOverflowMenu<C: View>(@ViewBuilder content: () -> C) -> some View {
+        let items = content()
+        return toolbar { ToolbarOverflowMenu { items } }
+    }
+}
+
+/// The order in which toolbar items move to the overflow menu when the bar runs out of room:
+/// lower priorities move first.
+public struct ToolbarItemVisibilityPriority: Hashable, Sendable, Comparable {
+    package let rank: Double
+
+    package init(rank: Double) { self.rank = rank }
+
+    /// The system decides.
+    public static let automatic = ToolbarItemVisibilityPriority(rank: 0)
+    /// Moves to the overflow menu before the default and high priorities.
+    public static let low = ToolbarItemVisibilityPriority(rank: -1)
+    /// Moves to the overflow menu after the default and low priorities.
+    public static let high = ToolbarItemVisibilityPriority(rank: 1)
+
+    /// A priority just below `other`.
+    public init(lowerThan other: ToolbarItemVisibilityPriority) { rank = other.rank - 0.5 }
+    /// A priority just above `other`.
+    public init(higherThan other: ToolbarItemVisibilityPriority) { rank = other.rank + 0.5 }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
+}
+
+extension ToolbarContent {
+    /// Sets which items move to the overflow menu first when the bar runs out of room. The
+    /// page's bar lays every item out, so the priority is accepted and the items stay.
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some ToolbarContent { self }
+}
+
+extension CustomizableToolbarContent {
+    /// Sets the overflow priority (accepted, as above).
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { self }
+}
+
 // MARK: - Toolbar axes (iOS 27.1)
 
 /// Whether a toolbar item may move to a toolbar along the window's side.
