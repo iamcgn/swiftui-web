@@ -8,8 +8,9 @@
 //     .product(name: "Combine", package: "Shadows", condition: .when(platforms: [.wasi])),
 // `os` and `OSLog` (`Logger` over the console), `CoreGraphics` (the geometry and image types),
 // `ImageIO` (image sources over WebImageIO, and destinations), `CoreImage` (WebGraphics's WebCoreImage),
-// `MobileCoreServices` (the `kUTType` names and tag functions), `SystemConfiguration` (network
-// reachability over the browser's online state), `Network` (`NWPathMonitor` over the same state),
+// `MobileCoreServices` (the `kUTType` names and tag functions) and `CoreServices` (which
+// re-exports it), `SystemConfiguration` (network reachability over the browser's online state),
+// `Network` (`NWPathMonitor` over the same state),
 // `LocalAuthentication` (an `LAContext` that
 // reports no biometry, as on a device without it), `FoundationNetworking` (the URLSession names,
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
@@ -48,6 +49,7 @@ let package = Package(
         .library(name: "ImageIO", targets: ["ImageIO"]),
         .library(name: "CoreImage", targets: ["CoreImage"]),
         .library(name: "MobileCoreServices", targets: ["MobileCoreServices"]),
+        .library(name: "CoreServices", targets: ["CoreServices"]),
         .library(name: "SystemConfiguration", targets: ["SystemConfiguration"]),
         .library(name: "Network", targets: ["Network"]),
         .library(name: "LocalAuthentication", targets: ["LocalAuthentication"]),
@@ -217,6 +219,11 @@ let package = Package(
         .target(
             name: "MobileCoreServices",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "CoreServices",
+            dependencies: ["MobileCoreServices"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(

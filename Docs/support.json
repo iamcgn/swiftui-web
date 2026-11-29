@@ -2510,6 +2510,12 @@
           "noFixture": "Foundation API with nothing on screen; ErrorKeysAndDirectoriesTests holds it to Foundation on macOS and Linux and checks the wasm forms."
         },
         {
+          "api": "NSNumber.integerValue / unsignedIntegerValue / CoreServices",
+          "status": "full",
+          "notes": "On wasm (2026-11-29, OldOS): integerValue and unsignedIntegerValue truncate as the other accessors do; with the Objective-C runtime SDK, doubleValue, floatValue, intValue, integerValue, unsignedIntegerValue, boolValue and stringValue are @objc, so a number held as AnyObject answers them (Camera-SwiftUI's interruption reason). CoreServices re-exports MobileCoreServices' kUTType names and tag functions, which Alamofire's multipart uploads import it for outside iOS.",
+          "noFixture": "Foundation API with nothing on screen; WasmFoundationTests checks the wasm forms, and the OldOS sweep the AnyObject lookup and the CoreServices import."
+        },
+        {
           "api": "OperationQueue.addOperation / NSNumber.objCType / Locale.currency / Locale.Currency",
           "status": "partial",
           "notes": "On wasm: a block operation runs later on the main queue (the page has one thread); objCType reports q, Q, d or c by what the number holds; a locale's currency comes from its region.",
