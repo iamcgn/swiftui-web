@@ -101,7 +101,7 @@ let package = Package(
         ),
         .target(
             name: "Dispatch",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
