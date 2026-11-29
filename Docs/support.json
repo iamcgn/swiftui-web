@@ -3095,6 +3095,12 @@
           "status": "partial",
           "notes": "pf-everyday-apis (2026-11-28): a widget configuration intent without a perform() gets an empty result, as iOS's does; the chart scroll positions are accepted (charts don't scroll yet).",
           "noFixture": "OscarWeatherAPIsTests"
+        },
+        {
+          "api": "NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind.",
+          "noFixture": "Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it."
         }
       ]
     }
