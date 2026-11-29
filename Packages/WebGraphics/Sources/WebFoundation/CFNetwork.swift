@@ -141,7 +141,7 @@ public final class CFHTTPMessage: @unchecked Sendable {
             guard let colon = line.firstIndex(of: 58) else { return false }
             let name = String(decoding: line[..<colon], as: UTF8.self)
             let value = String(decoding: Self.trimmed(line[(colon + 1)...]), as: UTF8.self)
-            if let existing = index(of: name) {
+            if let existing = self.index(of: name) {
                 headers[existing].value += ", " + value
             } else {
                 headers.append((name, value))
