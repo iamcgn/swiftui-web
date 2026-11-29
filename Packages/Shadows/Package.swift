@@ -101,7 +101,7 @@ let package = Package(
         ),
         .target(
             name: "Dispatch",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -133,7 +133,8 @@ let package = Package(
             name: "os",
             // `import os.log` and the other submodules resolve through this clang module of the same
             // name (wasm only: on Apple platforms the SDK's own `os` is the one in scope).
-            dependencies: [.target(name: "OSSubmodules", condition: .when(platforms: [.wasi]))],
+            dependencies: [.target(name: "OSSubmodules", condition: .when(platforms: [.wasi])),
+                           .product(name: "WebFoundation", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(name: "OSSubmodules"),

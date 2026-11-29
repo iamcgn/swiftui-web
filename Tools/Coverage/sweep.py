@@ -1643,7 +1643,7 @@ DECL_NAME = re.compile(r'name: "([^"]+)"')
 # can re-export the Foundation shadow (it lives in Packages/Shadows, which depends on them).
 FOUNDATION_QUALIFIED = re.compile(r"(?<![\w.])Foundation\.[A-Za-z_]")
 PRODUCT_NAME = re.compile(r"\bproductName = (\"[^\"\n]*\"|[^;\s]+);")
-IMPORTS_FOUNDATION = re.compile(r"^\s*(?:@\w+\s+)*import\s+(?:\w+\s+)?Foundation\b", re.M)
+IMPORTS_FOUNDATION = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(?:\w+\s+)?Foundation\b", re.M)
 # Such a target imports the shadow implicitly, as the app's own manifest would (README, "Naming
 # Foundation"); only those targets, so Combine and the rest of what the shadow re-exports stay
 # out of files that do not see them on iOS (a package's own `Future` beside Combine's).
@@ -1679,7 +1679,104 @@ CALLS_PTHREAD = re.compile(r"(?<![\w.])pthread_[a-z_]+\s*\(")
 SEES_WASILIBC = re.compile(r"canImport\(\s*WASILibc\s*\)|^\s*(?:@\w+\s+)*import\s+WASILibc\b", re.M)
 
 
-def names_foundation_without_importing(text):
+# Modules no wasm build can import: the other platforms' C libraries.
+NOT_ON_WASM = {"Darwin", "Glibc", "Musl", "Bionic", "Android", "WinSDK", "ucrt", "CRT", "AppKit", "Cocoa"}
+CONDITION_TOKEN = re.compile(r"\s*(?:(&&|\|\||!|\(|\))|(\w+)\s*\(([^()]*)\)|(\w+))")
+
+
+def wasm_condition(condition, ios=False):
+    """Whether a `#if` condition holds in a wasm build of the sweep: True, False, or None where
+    the sweep can't tell (a package's own module in `canImport`, a compiler version, a flag)."""
+    tokens, pos = [], 0
+    condition = condition.split("//")[0].strip()
+    while pos < len(condition):
+        m = CONDITION_TOKEN.match(condition, pos)
+        if not m or m.end() == pos:
+            return None
+        pos = m.end()
+        if m.group(1):
+            tokens.append(m.group(1))
+        elif m.group(2):
+            name, arg = m.group(2), m.group(3).split(",")[0].strip()
+            if name == "os":
+                value = arg == "WASI" or (ios and arg == "iOS")
+            elif name == "arch":
+                value = arg == "wasm32"
+            elif name == "canImport":
+                value = True if arg in OURS or arg in STDLIB or arg.startswith("Foundation") else (False if arg in NOT_ON_WASM else None)
+            elif name == "targetEnvironment":
+                value = False
+            else:
+                value = None
+            tokens.append(value)
+        elif m.group(4) in ("true", "false"):
+            tokens.append(m.group(4) == "true")
+        else:
+            tokens.append(None)  # a flag (`DEBUG`)
+
+    def unary(i):
+        if i < len(tokens) and tokens[i] == "!":
+            v, i = unary(i + 1)
+            return (None if v is None else not v), i
+        if i < len(tokens) and tokens[i] == "(":
+            v, i = disjunction(i + 1)
+            return v, i + 1
+        return (tokens[i] if i < len(tokens) else None), i + 1
+
+    def conjunction(i):
+        v, i = unary(i)
+        while i < len(tokens) and tokens[i] == "&&":
+            w, i = unary(i + 1)
+            v = False if v is False or w is False else (None if v is None or w is None else True)
+        return v, i
+
+    def disjunction(i):
+        v, i = conjunction(i)
+        while i < len(tokens) and tokens[i] == "||":
+            w, i = conjunction(i + 1)
+            v = True if v is True or w is True else (None if v is None or w is None else False)
+        return v, i
+
+    value, end = disjunction(0)
+    return value if end == len(tokens) else None
+
+
+IF_DIRECTIVE = re.compile(r"^\s*#(if|elseif|else|endif)\b(.*)$")
+
+
+def wasm_active_text(text, ios=False):
+    """The text without the branches of `#if` blocks that a wasm build leaves out: those whose
+    condition is false, or that follow a branch whose condition is true. A branch whose condition
+    the sweep can't tell stays (ArgumentParser's `#else import Foundation`, under
+    `#if canImport(FoundationEssentials)`, goes)."""
+    out, stack = [], []  # each frame: [outer_active, this_branch_active, a_branch_was_true, all_false_so_far]
+    for line in text.split("\n"):
+        m = IF_DIRECTIVE.match(line)
+        if m:
+            kind, rest = m.group(1), m.group(2)
+            outer = stack[-1][1] if stack else True
+            if kind == "if":
+                v = wasm_condition(rest, ios)
+                stack.append([outer, outer and v is not False, v is True, v is False])
+            elif kind == "elseif" and stack:
+                f = stack[-1]
+                v = wasm_condition(rest, ios)
+                f[1] = f[0] and not f[2] and v is not False
+                f[2] = f[2] or v is True
+                f[3] = f[3] and v is False
+            elif kind == "else" and stack:
+                f = stack[-1]
+                f[1] = f[0] and not f[2]
+            elif kind == "endif" and stack:
+                stack.pop()
+            out.append("")
+            continue
+        out.append(line if not stack or stack[-1][1] else "")
+    return "\n".join(out)
+
+
+def names_foundation_without_importing(text, ios=False):
+    text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
@@ -1844,7 +1941,7 @@ def cmd_prepare(args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
-                foundation_name = foundation_name or names_foundation_without_importing(text)
+                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
                 if args.ios and not wraps_c:
                     text = ios_conditions(text)
                 dest.write_text(strip_imports(text, strip))
