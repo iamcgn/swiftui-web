@@ -314,7 +314,10 @@ extension DispatchSourceTimer {
     }
 }
 
-public enum DispatchSource {
+// A class, as Apple's is, so `import class Dispatch.DispatchSource` (NIOTransportServices) finds
+// it; nothing makes one, as each source is one of the `DispatchSource*` protocols.
+public final class DispatchSource {
+    private init() {}
     public struct TimerFlags: OptionSet, Sendable {
         public let rawValue: UInt
         public init(rawValue: UInt) { self.rawValue = rawValue }
