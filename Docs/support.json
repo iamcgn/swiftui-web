@@ -2408,6 +2408,12 @@
           "noFixture": "Scheduling, not a screen; WasmFoundationTests (the in-place forms), Examples/Launches' probe (a dispatched delay)."
         },
         {
+          "api": "DispatchSource.makeReadSource / makeWriteSource / DispatchSourceRead / DispatchSourceWrite / DispatchSourceHandler",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's SRV resolver): a source's event and cancel handlers are plain closures, as Apple's are, so they may capture state that is not Sendable, and they also take a work item. Read and write sources are made for any descriptor and cancel as Apple's do, but a page's descriptors never become ready by themselves, so their handlers never run.",
+          "noFixture": "Scheduling, not a screen; DispatchTests."
+        },
+        {
           "api": "FileManager / Data(contentsOf:) / Data.write(to:) on file: URLs",
           "status": "partial",
           "notes": "The app's files live in memory under `file:` URLs (`_MemoryFiles`, the store `memory:` drops already use): `FileManager.default` with `urls(for:in:)` (/Documents, /Library, caches, application support), `temporaryDirectory`, `fileExists`, `contents(atPath:)`, `createFile`, `createDirectory`, `removeItem`, `copyItem`, `moveItem`, `contentsOfDirectory`, `attributesOfItem` and `setAttributes` (size, type, creation and modification dates), `enumerator(at:)` and `enumerator(atPath:)`, `FileHandle` (read, append, seek and truncate; the standard output and error handles print to the console), `InputStream` and `OutputStream` over data, memory or a file; files outside /tmp and the caches go to the host after every write as base64 (`_hostStore`), which the browser host keeps in localStorage under `swiftuiweb.files<path>`, so a saved document is there after a reload (a few MB in all: localStorage's quota); no file coordination, and streams are synchronous (2026-11-03); Data(contentsOf:options:) takes the reading options (mappedIfSafe, uncached, alwaysMapped) and has nothing to map, the file being in memory, and UniformTypeIdentifiers' URL.appendingPathComponent(_:conformingTo:) and appendingPathExtension(for:) add the type's filename extension, or a directory's slash (2026-11-25, Mlem)",
@@ -3107,6 +3113,12 @@
           "status": "partial",
           "notes": "pf-everyday (2026-11-29, Lil Wallet's Starscream): an HTTP message is real. It is built from a method, URL and headers or a status line, parsed from bytes as they arrive (the header is complete at its blank line), and serialized as HTTP/1.1. A page has no sockets, so a socket stream pair opens into ENETDOWN and tells its delegate on the queue it was given. Stream properties are kept as set; a Secure Transport context only keeps its peer name.",
           "noFixture": "Nothing to draw: no socket stream can open in a browser; the sweep builds the packages that use it."
+        },
+        {
+          "api": "DNSServiceQueryRecord / DNSServiceBrowse / DNSServiceResolve / DNSServiceRegister / DNSServiceGetAddrInfo / TXTRecord functions / DNSServiceConstructFullName (dnssd)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's mail setup): a page has no DNS-SD daemon and cannot send a DNS query, so every operation that needs one answers kDNSServiceErr_ServiceNotRunning and leaves its reference empty, as on a system where mDNSResponder is not running. TXT records are built, read and walked, and full names are constructed with their escapes, as on Apple's platforms.",
+          "noFixture": "Nothing to draw: no lookup can run in a browser; the sweep builds the packages that use it."
         }
       ]
     }
