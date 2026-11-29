@@ -694,6 +694,15 @@ package struct ListItemTintKey: EnvironmentKey { package static let defaultValue
 package struct ListSectionSeparatorKey: LayoutValueKey { package static let defaultValue: (Visibility, VerticalEdge.Set) = (.automatic, .all) }
 package struct ListSectionSeparatorTintKey: LayoutValueKey { package static let defaultValue: (Color?, VerticalEdge.Set) = (nil, .all) }
 
+/// The margins `listSectionMargins` set around a section.
+package struct ListSectionMargins: Sendable {
+    package var edges: Edge.Set
+    package var length: CGFloat?
+    /// The gap above the section, when the top edge is set to a length.
+    package var top: CGFloat? { edges.contains(.top) ? length : nil }
+}
+private struct ListSectionMarginsKey: EnvironmentKey { static let defaultValue: ListSectionMargins? = nil }
+
 extension EnvironmentValues {
     package var _listRowSpacing: CGFloat? {
         get { self[ListRowSpacingKey.self] }
@@ -711,6 +720,11 @@ extension EnvironmentValues {
         get { self[HeaderProminenceKey.self] }
         set { self[HeaderProminenceKey.self] = newValue }
     }
+    /// `listSectionMargins`: the edges set and their length (`nil` keeps the default).
+    package var _listSectionMargins: ListSectionMargins? {
+        get { self[ListSectionMarginsKey.self] }
+        set { self[ListSectionMarginsKey.self] = newValue }
+    }
     package var _listItemTint: Color? {
         get { self[ListItemTintKey.self] }
         set { self[ListItemTintKey.self] = newValue }
@@ -726,6 +740,12 @@ extension View {
     nonisolated public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
     nonisolated public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
     nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { environment(\._listSectionSpacing, .custom(spacing)) }
+    /// Sets the margins around the sections in this view (iOS 26). A grouped list on iOS honors
+    /// the top edge: the gap above the section, its header's if it has one, becomes `length`.
+    /// Other edges are accepted without effect; a `nil` length keeps the default.
+    nonisolated public func listSectionMargins(_ edges: Edge.Set = .all, _ length: CGFloat?) -> some View {
+        environment(\._listSectionMargins, ListSectionMargins(edges: edges, length: length))
+    }
     /// Fills every other row of the lists in this view.
     nonisolated public func alternatingRowBackgrounds(_ behavior: AlternatingRowBackgroundBehavior = .enabled) -> some View {
         environment(\._alternatingRowBackgrounds, behavior)
