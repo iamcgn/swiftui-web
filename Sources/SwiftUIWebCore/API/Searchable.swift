@@ -91,7 +91,26 @@ package struct InSearchScopeBarKey: EnvironmentKey {
     package static let defaultValue = false
 }
 
+/// `searchFocused`: the focus state the search field's focus follows and drives, with its value
+/// read where the modifier is built (the owner's body) so a change updates the search.
+package struct _SearchFocus {
+    package let value: Bool
+    package let binding: Binding<Bool>
+}
+package struct SearchFocusKey: EnvironmentKey {
+    package static let defaultValue: _SearchFocus? = nil
+}
+
+/// The value an optional focus state takes when nothing it names has focus.
+private protocol _NoFocusRepresentable { static var _noFocus: Self { get } }
+extension Optional: _NoFocusRepresentable { static var _noFocus: Self { nil } }
+
 extension EnvironmentValues {
+    package var _searchFocus: _SearchFocus? {
+        get { self[SearchFocusKey.self] }
+        set { self[SearchFocusKey.self] = newValue }
+    }
+
     /// Whether the enclosing `searchable` is active: its field is presented (focused) or holds
     /// a query.
     public var isSearching: Bool {
@@ -262,6 +281,27 @@ extension _SearchCompletionModifier: ViewModifier {
 }
 
 extension View {
+    /// Binds the focus of the search field of the `searchable` this modifies (iOS 18): focusing
+    /// the field sets the state true, and setting it presents the search, as `isPresented` does.
+    nonisolated public func searchFocused(_ condition: FocusState<Bool>.Binding) -> some View {
+        environment(\._searchFocus, _SearchFocus(value: condition.wrappedValue,
+                                                 binding: Binding(get: { condition.wrappedValue }, set: { condition.wrappedValue = $0 })))
+    }
+
+    /// Binds the search field's focus to `value` of a focus state: focused, the state holds
+    /// `value`; unfocused while it does, it returns to nil (an optional state) or stays.
+    nonisolated public func searchFocused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
+        environment(\._searchFocus, _SearchFocus(value: binding.wrappedValue == value, binding: Binding(
+            get: { binding.wrappedValue == value },
+            set: { focused in
+                if focused {
+                    binding.wrappedValue = value
+                } else if binding.wrappedValue == value, let none = (V.self as? any _NoFocusRepresentable.Type)?._noFocus as? V {
+                    binding.wrappedValue = none
+                }
+            })))
+    }
+
     /// Marks this view as searchable: a search field in the window toolbar (macOS) or at the
     /// bottom of the navigation stack (iOS) edits `text`.
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {

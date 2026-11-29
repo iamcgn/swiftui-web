@@ -7,7 +7,9 @@
 // Connections and listeners (`NWConnection`, `NWListener`) need sockets a page does not have; they
 // are not here.
 #if os(WASI)
-import WebFoundation
+// Apple's Network is a clang module whose headers import Foundation and Dispatch, so an importer
+// sees both (Gem's monitor makes its DispatchQueue with only Network and Combine imported).
+@_exported import WebFoundation
 
 /// A network interface a path can use.
 public struct NWInterface: Hashable, Sendable, CustomDebugStringConvertible {

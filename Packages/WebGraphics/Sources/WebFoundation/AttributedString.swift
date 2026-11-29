@@ -281,6 +281,13 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         return nil
     }
 
+    /// The range of the first occurrence of `stringToFind` (the last with `.backwards`, ignoring
+    /// case with `.caseInsensitive`), as Foundation's `AttributedStringProtocol.range(of:options:locale:)`.
+    /// The locale is not consulted.
+    public func range<T: StringProtocol>(of stringToFind: T, options: String.CompareOptions = [], locale: Locale? = nil) -> Range<Index>? {
+        characters.range(of: stringToFind, options: options)
+    }
+
     // MARK: Attributes
 
     /// An attribute's value where the whole string has the same one, nil where it varies.
@@ -463,6 +470,12 @@ public struct AttributedSubstring: AttributedStringProtocol, Sendable, CustomStr
     public var endIndex: AttributedString.Index { range.upperBound }
     /// The slice's characters (a new string, its indices from zero).
     public var characters: AttributedString.CharacterView { String(base.characters[range]) }
+
+    /// The range of the first occurrence of `stringToFind` within the slice, in the base string's
+    /// indices (Gem highlights each match of a search, searching on after the last).
+    public func range<T: StringProtocol>(of stringToFind: T, options: String.CompareOptions = [], locale: Locale? = nil) -> Range<AttributedString.Index>? {
+        base.characters.range(of: stringToFind, options: options, range: self.range)
+    }
     public var unicodeScalars: AttributedString.UnicodeScalarView { characters.unicodeScalars }
     public var description: String { characters }
     /// The runs within the slice, cut at its ends, in the base string's indices.

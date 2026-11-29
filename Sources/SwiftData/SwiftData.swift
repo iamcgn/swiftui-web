@@ -384,6 +384,15 @@ public struct ModelConfiguration: Hashable, Sendable {
         self.init(name, schema: schema, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: allowsSave)
     }
 
+    /// The form that names the store's file (`url`): the browser keeps a store under a name, so
+    /// the configuration's name, or else the file's name without its extension, names it.
+    public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true,
+                cloudKitDatabase: CloudKitDatabase = .automatic) {
+        let file = url.lastPathComponent
+        let stem = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
+        self.init(name ?? (stem.isEmpty ? (file.isEmpty ? nil : file) : stem), schema: schema, isStoredInMemoryOnly: false, allowsSave: allowsSave)
+    }
+
     /// The app group a store lives in.
     public struct GroupContainer: Sendable, Hashable {
         package let identifier: String?
