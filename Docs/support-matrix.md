@@ -12,10 +12,10 @@ Generated from `Docs/support.json` (last edited 2026-11-16) by `scripts/gen-prog
 
 | Framework | Rows | full | partial | approximate | stub | missing |
 |---|---|---|---|---|---|---|
-| SwiftUI | 218 | 44 | 145 | 8 | 20 | 1 |
+| SwiftUI | 219 | 44 | 146 | 8 | 20 | 1 |
 | UIKit | 72 | 23 | 45 | 4 | 0 | 0 |
 | Interop | 74 | 13 | 61 | 0 | 0 | 0 |
-| **All** | **364** | 80 | 251 | 12 | 20 | 1 |
+| **All** | **365** | 80 | 252 | 12 | 20 | 1 |
 
 ## App lifecycle
 
@@ -269,6 +269,7 @@ Generated from `Docs/support.json` (last edited 2026-11-16) by `scripts/gen-prog
 | `SystemLanguageModel / LanguageModelSession / @Generable / @Guide / GeneratedContent / GenerationSchema / GenerationGuide / Instructions / Prompt / Transcript / Tool (FoundationModels)` | 🟢 partial | pf-everyday-apis (2026-11-28), for IceCubes' writing assistant and Dime: a page has no on-device model, so the default model reports unavailable (device not eligible) and supports no locale, and every respond and streamResponse fails with assetsUnavailable, which apps already handle for devices without Apple Intelligence. Everything around the model works: sessions keep their instructions in the transcript, the instructions and prompt builders, generation options, tools and their definitions, generated content with its JSON reading and writing, schemas printed as JSON Schema with their guides, and the @Generable macro on structs (with @Guide descriptions, counts, ranges and patterns, and a PartiallyGenerated form) and on enums. Not done: any generation. | — Nothing to draw: FrameworkTests FoundationModelsTests round-trip @Generable types and check the session's errors |
 | `WidgetConfigurationIntent default perform() / Charts chartScrollPosition(initialX:) / chartScrollPosition(initialY:)` | 🟢 partial | pf-everyday-apis (2026-11-28): a widget configuration intent without a perform() gets an empty result, as iOS's does; the chart scroll positions are accepted (charts don't scroll yet). | — OscarWeatherAPIsTests |
 | `NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)` | 🟢 partial | pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind. | — Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it. |
+| `CFHTTPMessage / CFStreamCreatePairWithSocketToHost / CFReadStream / CFWriteStream / kCFStream properties (CFNetwork), SSLContext (Security), CFErrorCreate, NSData.bytes, Data.advanced(by:)` | 🟢 partial | pf-everyday (2026-11-29, Lil Wallet's Starscream): an HTTP message is real. It is built from a method, URL and headers or a status line, parsed from bytes as they arrive (the header is complete at its blank line), and serialized as HTTP/1.1. A page has no sockets, so a socket stream pair opens into ENETDOWN and tells its delegate on the queue it was given. Stream properties are kept as set; a Secure Transport context only keeps its peer name. | — Nothing to draw: no socket stream can open in a browser; the sweep builds the packages that use it. |
 
 ## UIKit: views and layers
 

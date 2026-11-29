@@ -9,8 +9,10 @@
 //
 // The socket option names code written against Network's options matches on
 // (NIOTransportServices maps `TCP_NODELAY` and the rest onto `NWProtocolTCP.Options`). The C
-// library declares only `SOL_SOCKET`, `SO_TYPE` and the `IPPROTO_` levels for WASI preview 1. No socket ever takes these, so only their being distinct matters: the shared names
-// keep the numbers Linux and WASI preview 2 use, and the Darwin-only TCP names keep Darwin's.
+// library has `SOL_SOCKET`, `SO_TYPE`, the `IPPROTO_` levels and Linux's TCP names
+// (`TCP_NODELAY`, `TCP_MAXSEG`, `TCP_KEEPINTVL`, `TCP_KEEPCNT`) for WASI preview 1, so only the
+// rest are here. No socket ever takes these, so only their being distinct matters: the shared
+// names keep the numbers Linux and WASI preview 2 use, and the Darwin-only TCP names keep Darwin's.
 #if os(WASI)
 import WASILibc
 
@@ -48,15 +50,11 @@ public let SO_REUSEADDR: Int32 = 2
 public let SO_KEEPALIVE: Int32 = 9
 public let SO_REUSEPORT: Int32 = 15
 
-public let TCP_NODELAY: Int32 = 0x01
-public let TCP_MAXSEG: Int32 = 0x02
 public let TCP_NOPUSH: Int32 = 0x04
 public let TCP_NOOPT: Int32 = 0x08
 public let TCP_KEEPALIVE: Int32 = 0x10
 public let TCP_CONNECTIONTIMEOUT: Int32 = 0x20
 public let TCP_RXT_CONNDROPTIME: Int32 = 0x80
 public let TCP_RXT_FINDROP: Int32 = 0x100
-public let TCP_KEEPINTVL: Int32 = 0x101
-public let TCP_KEEPCNT: Int32 = 0x102
 public let TCP_SENDMOREACKS: Int32 = 0x103
 #endif
