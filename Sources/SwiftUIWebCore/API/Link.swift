@@ -78,12 +78,12 @@ public struct OpenURLAction: Sendable {
     @MainActor public static var systemHandler: (@MainActor (URL) -> Void)?
 
     /// Opens the URL: the custom handler decides, else the host opens it.
-    @MainActor public func callAsFunction(_ url: URL) {
+    @preconcurrency @MainActor public func callAsFunction(_ url: URL) {
         callAsFunction(url) { _ in }
     }
 
     /// Opens the URL and reports whether it could be (`false` when discarded or no host opens URLs).
-    @MainActor public func callAsFunction(_ url: URL, completion: @escaping (Bool) -> Void) {
+    @preconcurrency @MainActor public func callAsFunction(_ url: URL, completion: @escaping (Bool) -> Void) {
         var target: URL? = url
         if let handler {
             switch handler(url).kind {

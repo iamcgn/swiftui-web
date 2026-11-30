@@ -361,6 +361,11 @@ public protocol ScrollTargetBehavior {
     func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext)
 }
 
+extension ScrollTargetBehavior {
+    /// The context in which a scroll target behavior updates its target.
+    public typealias TargetContext = ScrollTargetBehaviorContext
+}
+
 /// The scroll behavior that aligns scroll targets to container-based geometry: the content
 /// settles on a page the size of the container, at most one page from where the gesture began.
 public struct PagingScrollTargetBehavior: ScrollTargetBehavior {

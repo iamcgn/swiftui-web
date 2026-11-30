@@ -314,6 +314,9 @@ public final class Runtime {
     public var onNeedsSymbolMetrics: (() -> Void)?
     /// The host's system colour chooser, when it has one (`HostedScene.colorPanelHandler`).
     public var colorPanelHandler: ((ColorPanelRequest) -> Bool)?
+    /// Where the host's answers go for requests no well of the runtime made: a hosted UIKit
+    /// tree's colour picker (`UIColorPickerViewController`). A nil colour is the chooser closing.
+    package var hostedColorPanel: (@MainActor (_ identifier: Int, _ picked: RGBA?) -> Void)?
     private var requestedSymbolMetrics = false
     /// The full catalog's layout sizes once loaded (`SystemSymbolMetricsTable.parse`), this
     /// scene's own so tests and scenes never share mutable state.

@@ -318,3 +318,122 @@ open class UIImagePickerController: UIViewController {
         }
     }
 }
+
+// MARK: - Colours
+
+/// The methods a colour picker's delegate implements (each has a default here, as UIKit's are
+/// optional).
+@preconcurrency @MainActor
+public protocol UIColorPickerViewControllerDelegate: AnyObject {
+    /// The chooser picked a colour. `continuously` is false: the hosts' choosers do not say
+    /// whether the user is still dragging, so every pick is one an app may commit.
+    func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool)
+    /// The selected colour changed (UIKit's older callback, sent with the one above).
+    func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController)
+    /// The picker closed.
+    func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController)
+}
+
+extension UIColorPickerViewControllerDelegate {
+    public func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {}
+    public func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) {}
+    public func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {}
+}
+
+/// A view controller that offers the host's colour chooser (the browser's
+/// `<input type="color">`, AppKit's colour panel; `UIKitScene.colorPanelHandler`). Presenting
+/// it opens the chooser over a clear full-screen view; each colour the chooser picks becomes
+/// `selectedColor` and goes to the delegate; the controller dismisses itself and finishes when
+/// the chooser closes or the clear view is tapped. Where the host has no chooser it dismisses
+/// at once and finishes with the colour it was given (Dime's colour sheet).
+@preconcurrency @MainActor
+open class UIColorPickerViewController: UIViewController {
+    /// No archive to decode on the web: nil, as for an archive this class cannot read.
+    public required init?(coder: NSCoder) { return nil }
+
+    open weak var delegate: (any UIColorPickerViewControllerDelegate)?
+    /// The colour the chooser opens on and the last one it picked (white until set).
+    open var selectedColor: UIColor = .white
+    /// Whether the chooser may change the opacity. The hosts' choosers pick opaque colours, so a
+    /// pick keeps the selected colour's alpha either way.
+    open var supportsAlpha = true
+    /// Whether the chooser offers an eyedropper (kept; the host's chooser decides).
+    open var supportsEyedropper = true
+    /// The identifier of the request the host is answering, while its chooser is open.
+    public private(set) var hostRequestIdentifier: Int?
+    private var finished = false
+
+    public override init(nibName: String? = nil, bundle: Bundle? = nil) {
+        super.init(nibName: nibName, bundle: bundle)
+        modalPresentationStyle = .overFullScreen
+    }
+
+    /// A clear view over the window: the host's chooser is what shows, and a tap outside it closes the picker.
+    open override func loadView() {
+        view = _ColorPickerBackdrop(picker: self, frame: UIScreen.main.bounds)
+    }
+
+    open override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard hostRequestIdentifier == nil, !finished else { return }
+        let scene = UIKitScene.shared
+        let identifier = UIKitScene.nextSemanticsIdentifier()
+        let window = viewIfLoaded?.window?.bounds ?? UIScreen.main.bounds
+        let anchor = CGRect(x: window.midX, y: window.midY, width: 0, height: 0)
+        let request = ColorPanelRequest(identifier: identifier, color: selectedColor.rgba(for: traitCollection.userInterfaceStyle), supportsOpacity: supportsAlpha, anchor: anchor)
+        hostRequestIdentifier = identifier
+        scene.colorPickers[identifier] = self
+        guard scene.colorPanelHandler?(request) == true else {
+            hostDidClose()
+            return
+        }
+    }
+
+    /// The host's chooser picked: the colour (with the selected colour's alpha) goes to the delegate.
+    func hostDidPick(_ color: RGBA) {
+        guard !finished else { return }
+        let alpha = selectedColor.rgba(for: traitCollection.userInterfaceStyle).alpha
+        selectedColor = UIColor(red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: CGFloat(alpha))
+        delegate?.colorPickerViewController(self, didSelect: selectedColor, continuously: false)
+        delegate?.colorPickerViewControllerDidSelectColor(self)
+    }
+
+    /// The host's chooser closed (or the backdrop was tapped): the picker dismisses and finishes, once.
+    func hostDidClose() {
+        guard !finished else { return }
+        finished = true
+        if let identifier = hostRequestIdentifier { UIKitScene.shared.colorPickers[identifier] = nil }
+        let finish = { [weak self] in
+            guard let self else { return }
+            self.delegate?.colorPickerViewControllerDidFinish(self)
+        }
+        guard presentingViewController != nil else { finish(); return }
+        dismiss(animated: false, completion: finish)
+    }
+}
+
+/// The picker's clear view: a tap on it closes the picker, as a tap outside UIKit's sheet does.
+final class _ColorPickerBackdrop: UIView {
+    /// No archive to decode on the web: nil, as for an archive this class cannot read.
+    required init?(coder: NSCoder) { return nil }
+
+    private weak var picker: UIColorPickerViewController?
+
+    init(picker: UIColorPickerViewController, frame: CGRect) {
+        self.picker = picker
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityLabel = "Dismiss"
+        accessibilityTraits = .button
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        picker?.hostDidClose()
+    }
+
+    override func accessibilityActivate() -> Bool {
+        picker?.hostDidClose()
+        return true
+    }
+}

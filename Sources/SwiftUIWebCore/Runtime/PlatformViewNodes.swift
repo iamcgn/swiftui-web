@@ -173,7 +173,9 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
         tree.prepare(textEngine: runtime.textEngine, assetCatalog: runtime.assetCatalog)
         tree.imageRasterizer = runtime.imageRasterizer
         tree.connectPasteboard(runtime.pasteboardBridge)
-        tree.connectHostServices(_HostServices(share: runtime.shareHandler, open: runtime.fileOpenHandler, save: runtime.fileSaveHandler))
+        tree.connectHostServices(_HostServices(share: runtime.shareHandler, open: runtime.fileOpenHandler, save: runtime.fileSaveHandler,
+                                               color: runtime.colorPanelHandler,
+                                               answerColor: { [weak runtime = self.runtime] answer in runtime?.hostedColorPanel = answer }))
     }
 
     /// Runs the representable's update with observation tracking, as a body evaluation: the
@@ -376,13 +378,19 @@ package struct WeakPlatformHost {
     package weak var node: (any _PlatformViewHosting)?
 }
 
-/// The host's sheets as a hosted tree sees them (nil where the host has none).
+/// The host's sheets as a hosted tree sees them (nil where the host has none). `color` opens
+/// the host's colour chooser; `answerColor` gives the runtime where the chooser's answers for
+/// the tree's requests go (a nil colour: it closed).
 public struct _HostServices {
     public let share: ((HostShareRequest) -> Void)?
     public let open: ((HostFileOpenRequest, _ completion: @escaping @MainActor ([HostFile]) -> Void) -> Void)?
     public let save: ((HostFile) -> Void)?
-    public init(share: ((HostShareRequest) -> Void)?, open: ((HostFileOpenRequest, _ completion: @escaping @MainActor ([HostFile]) -> Void) -> Void)?, save: ((HostFile) -> Void)?) {
+    public let color: ((ColorPanelRequest) -> Bool)?
+    public let answerColor: (@MainActor (@escaping @MainActor (_ identifier: Int, _ picked: RGBA?) -> Void) -> Void)?
+    public init(share: ((HostShareRequest) -> Void)?, open: ((HostFileOpenRequest, _ completion: @escaping @MainActor ([HostFile]) -> Void) -> Void)?, save: ((HostFile) -> Void)?,
+                color: ((ColorPanelRequest) -> Bool)? = nil, answerColor: (@MainActor (@escaping @MainActor (_ identifier: Int, _ picked: RGBA?) -> Void) -> Void)? = nil) {
         self.share = share; self.open = open; self.save = save
+        self.color = color; self.answerColor = answerColor
     }
 }
 

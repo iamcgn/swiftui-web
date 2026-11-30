@@ -69,6 +69,7 @@ public final class UIKitScene: HostedScene {
         decelerating.removeAll()
         displayLinks.removeAll()
         spinners.removeAll()
+        colorPickers.removeAll()
         // A press or a hover in flight belonged to the windows that just went (a test that
         // pressed without releasing must not turn the next test's pointer moves into drags).
         touches.dropActiveTouch()
@@ -553,8 +554,23 @@ public final class UIKitScene: HostedScene {
     /// out again (frames an app fixed with `sizeToFit` before the font arrived stay as they are).
     /// UIKit's symbols take their sizes from the built-in table (the SwiftUI runtime loads the full one).
     public var onNeedsSymbolMetrics: (() -> Void)?
-    /// A UIKit scene has no colour wells; the hook is for SwiftUI runtimes.
+    /// The host's colour chooser, which `UIColorPickerViewController` opens
+    /// (Containers/SystemSheets.swift); a hosting runtime hands its own down (SwiftUIWebUIKit).
     public var colorPanelHandler: ((ColorPanelRequest) -> Bool)?
+    /// The colour pickers the host's chooser is open for, by their request's identifier.
+    var colorPickers: [Int: UIColorPickerViewController] = [:]
+
+    /// The host's chooser picked a colour for a picker.
+    public func colorPanel(_ identifier: Int, didPick color: RGBA) {
+        colorPickers[identifier]?.hostDidPick(color)
+        setNeedsFrame()
+    }
+
+    /// The host's chooser closed: its picker dismisses and finishes.
+    public func colorPanelDidClose(_ identifier: Int) {
+        colorPickers[identifier]?.hostDidClose()
+        setNeedsFrame()
+    }
     public func symbolMetricsDidLoad(_ table: [String: [Double]]) {}
 
     public func fontsDidLoad() {
