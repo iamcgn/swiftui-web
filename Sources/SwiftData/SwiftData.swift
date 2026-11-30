@@ -418,8 +418,12 @@ public struct ModelConfiguration: Hashable, Sendable {
         public static let none = CloudKitDatabase(identifier: nil)
         public static func `private`(_ containerIdentifier: String) -> CloudKitDatabase { CloudKitDatabase(identifier: containerIdentifier) }
     }
-    public static func == (lhs: ModelConfiguration, rhs: ModelConfiguration) -> Bool { lhs.name == rhs.name && lhs.isStoredInMemoryOnly == rhs.isStoredInMemoryOnly }
-    public func hash(into hasher: inout Hasher) { hasher.combine(name) }
+    /// Configurations are equal when they name the same store: its name, where its file is, and
+    /// whether it is kept in memory.
+    public static func == (lhs: ModelConfiguration, rhs: ModelConfiguration) -> Bool {
+        lhs.name == rhs.name && lhs._storePath == rhs._storePath && lhs.isStoredInMemoryOnly == rhs.isStoredInMemoryOnly
+    }
+    public func hash(into hasher: inout Hasher) { hasher.combine(name); hasher.combine(_storePath) }
 }
 
 // MARK: - Container
