@@ -22,17 +22,33 @@ public struct EntryMacro: AccessorMacro, PeerMacro {
         return nil
     }
 
-    private static func property(of declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> (name: String, type: String, initializer: String?)? {
+    /// The property's name, its type (nil when it has none written: the key then infers it from
+    /// the default, as the property does) and its default.
+    private static func property(of declaration: some DeclSyntaxProtocol, in context: some MacroExpansionContext) throws -> (name: String, type: String?, initializer: String?)? {
         guard let variable = declaration.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
             context.diagnose(Diagnostic(node: Syntax(declaration), message: EntryMessage("'@Entry' can only be applied to a 'var' with a name")))
             return nil
         }
-        guard let type = binding.typeAnnotation?.type.trimmedDescription else {
-            context.diagnose(Diagnostic(node: Syntax(declaration), message: EntryMessage("'@Entry' needs an explicit type")))
+        let initializer = binding.initializer?.value
+        guard let type = binding.typeAnnotation?.type.trimmedDescription ?? initializer.flatMap(literalType) else {
+            if initializer != nil { return (name, nil, initializer?.trimmedDescription) }
+            context.diagnose(Diagnostic(node: Syntax(declaration), message: EntryMessage("'@Entry' needs an explicit type or a default value")))
             return nil
         }
-        return (name, type, binding.initializer?.value.trimmedDescription)
+        return (name, type, initializer?.trimmedDescription)
+    }
+
+    /// The type of a literal default (`false`, `0`, `0.5`, `"text"`), which the property has too.
+    private static func literalType(_ expression: ExprSyntax) -> String? {
+        if expression.is(BooleanLiteralExprSyntax.self) { return "Bool" }
+        if expression.is(IntegerLiteralExprSyntax.self) { return "Int" }
+        if expression.is(FloatLiteralExprSyntax.self) { return "Double" }
+        if expression.is(StringLiteralExprSyntax.self) { return "String" }
+        if let prefix = expression.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "-" {
+            return literalType(prefix.expression)
+        }
+        return nil
     }
 
     public static func expansion(of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
@@ -53,19 +69,28 @@ public struct EntryMacro: AccessorMacro, PeerMacro {
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let property = try property(of: declaration, in: context), let container = container(in: context) else { return [] }
         let key = "__Key_\(property.name)"
+        guard let type = property.type else {
+            guard !container.optional, let initializer = property.initializer else {
+                context.diagnose(Diagnostic(node: Syntax(declaration), message: EntryMessage("'@Entry' needs an explicit type")))
+                return []
+            }
+            // No type to name (`@Entry var style = Style()`): the key keeps the default as the
+            // property infers it, unchecked, as a computed one can't be written without its type.
+            return ["private struct \(raw: key): \(raw: container.key) { nonisolated(unsafe) static let defaultValue = \(raw: initializer) }"]
+        }
         if container.optional {
             // Focused values are optional and have no default.
-            return ["private struct \(raw: key): \(raw: container.key) { typealias Value = \(raw: unwrapped(property.type)) }"]
+            return ["private struct \(raw: key): \(raw: container.key) { typealias Value = \(raw: unwrapped(type)) }"]
         }
         // An optional with no initializer defaults to nil, as Apple's does (Mlem's
         // `@Entry var postContext: Post?`).
-        guard let initializer = property.initializer ?? (unwrapped(property.type) != property.type ? "nil" : nil) else {
+        guard let initializer = property.initializer ?? (unwrapped(type) != type ? "nil" : nil) else {
             context.diagnose(Diagnostic(node: Syntax(declaration), message: EntryMessage("'@Entry' needs a default value")))
             return []
         }
         // A computed default, as Apple's expansion has: a stored `static let` of a non-Sendable type
         // (a class, a closure) is shared mutable state, an error in the Swift 6 language mode.
-        return ["private struct \(raw: key): \(raw: container.key) { static var defaultValue: \(raw: property.type) { \(raw: initializer) } }"]
+        return ["private struct \(raw: key): \(raw: container.key) { static var defaultValue: \(raw: type) { \(raw: initializer) } }"]
     }
 
     /// `T?` or `Optional<T>` → `T` (focused values are declared optional).

@@ -389,6 +389,26 @@ package struct ListRowInsetsKey: LayoutValueKey {
     package static let defaultValue: EdgeInsets? = nil
 }
 
+/// Edges of a row set to lengths (`listRowInsets(.vertical, 0)`), innermost modifier first; a
+/// nil length is the list's own inset for those edges. Stacked modifiers keep every edge set,
+/// and an outer one wins only on the edges it names.
+package struct _ListRowEdgeInsets: Sendable, _StackingLayoutValue {
+    package var parts: [(edges: Edge.Set, length: CGFloat?)]
+
+    package init(edges: Edge.Set, length: CGFloat?) { parts = [(edges, length)] }
+
+    package func _stacked(over inner: Any) -> Any {
+        guard let inner = inner as? _ListRowEdgeInsets else { return self }
+        var stacked = inner
+        stacked.parts += parts
+        return stacked
+    }
+}
+
+package struct ListRowEdgeInsetsKey: LayoutValueKey {
+    package static let defaultValue: _ListRowEdgeInsets? = nil
+}
+
 package struct ListRowBackgroundKey: LayoutValueKey {
     package nonisolated(unsafe) static let defaultValue: _ListRowBackground? = nil
 }
@@ -411,6 +431,12 @@ extension View {
     /// Applies an inset to the rows in a list.
     nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View {
         layoutValue(key: ListRowInsetsKey.self, value: insets)
+    }
+
+    /// Sets `edges` of the rows' insets to `length`, or back to the list's own when it is nil;
+    /// the other edges keep theirs.
+    nonisolated public func listRowInsets(_ edges: Edge.Set = .all, _ length: CGFloat?) -> some View {
+        layoutValue(key: ListRowEdgeInsetsKey.self, value: _ListRowEdgeInsets(edges: edges, length: length))
     }
 
     /// Places a custom background view behind a list row item.

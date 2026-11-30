@@ -461,16 +461,29 @@ package final class AlignmentGuideNode<Content: View>: UnaryLayoutModifierNode<C
     }
 }
 
+/// A layout value that combines with the same key's value further in, rather than hiding it
+/// (`listRowInsets(.leading, 0).listRowInsets(.top, 0)` keeps both edges).
+package protocol _StackingLayoutValue {
+    /// This value over `inner`, the wrapped view's value for the same key.
+    func _stacked(over inner: Any) -> Any
+}
+
 @MainActor
 package final class LayoutValueNode<Content: View, K: LayoutValueKey>: UnaryLayoutModifierNode<Content, _LayoutValueModifier<K>> {
+    /// The modifier's value, stacked over `target`'s when it stacks.
+    private func ownValue<Key: LayoutValueKey>(over target: ViewNode?, for key: Key.Type) -> Key.Value? {
+        guard Key.self == K.self, let value = modifier.value as? Key.Value else { return nil }
+        guard let stacking = value as? _StackingLayoutValue, let target else { return value }
+        return stacking._stacked(over: target.layoutValue(for: key)) as? Key.Value ?? value
+    }
     override package func layoutValue<Key: LayoutValueKey>(of target: ViewNode, for key: Key.Type) -> Key.Value {
-        if Key.self == K.self, let value = modifier.value as? Key.Value { return value }
+        if let value = ownValue(over: target, for: key) { return value }
         return target.layoutValue(for: key)
     }
     override package func layoutValue<Key: LayoutValueKey>(for key: Key.Type) -> Key.Value {
         // The value is the modifier's whatever it wraps: a `NavigationLink` whose label is an
         // `EmptyView` (the hidden link under a custom list row) has no target and still activates.
-        if Key.self == K.self, let value = modifier.value as? Key.Value { return value }
+        if let value = ownValue(over: targets.first, for: key) { return value }
         guard let target = targets.first else { return Key.defaultValue }
         return layoutValue(of: target, for: key)
     }
