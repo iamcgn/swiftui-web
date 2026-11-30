@@ -201,28 +201,21 @@ public struct DynamicIslandExpandedContent<Content: View>: DynamicIslandContent 
     let regions: [_DynamicIslandRegion]
 }
 
-/// Builds the expanded Dynamic Island's regions.
+/// Builds the expanded Dynamic Island's regions. Its parts are plain lists of regions, so an `if`
+/// or `switch` among them needs no view type of its own, and the whole becomes one
+/// `DynamicIslandExpandedContent`.
 @resultBuilder
 public enum DynamicIslandExpandedContentBuilder {
-    public static func buildExpression<Content: View>(_ region: DynamicIslandExpandedRegion<Content>) -> DynamicIslandExpandedContent<Content> {
-        DynamicIslandExpandedContent(regions: [region.region])
+    public static func buildExpression<Content: View>(_ region: DynamicIslandExpandedRegion<Content>) -> [_DynamicIslandRegion] {
+        [region.region]
     }
-    public static func buildBlock() -> DynamicIslandExpandedContent<EmptyView> { DynamicIslandExpandedContent(regions: []) }
-    public static func buildBlock<each Content: View>(_ parts: repeat DynamicIslandExpandedContent<each Content>) -> DynamicIslandExpandedContent<EmptyView> {
-        var regions: [_DynamicIslandRegion] = []
-        for part in repeat each parts { regions += part.regions }
-        return DynamicIslandExpandedContent(regions: regions)
-    }
-    public static func buildOptional<Content: View>(_ part: DynamicIslandExpandedContent<Content>?) -> DynamicIslandExpandedContent<EmptyView> {
-        DynamicIslandExpandedContent(regions: part?.regions ?? [])
-    }
-    public static func buildEither<Content: View>(first part: DynamicIslandExpandedContent<Content>) -> DynamicIslandExpandedContent<EmptyView> {
-        DynamicIslandExpandedContent(regions: part.regions)
-    }
-    public static func buildEither<Content: View>(second part: DynamicIslandExpandedContent<Content>) -> DynamicIslandExpandedContent<EmptyView> {
-        DynamicIslandExpandedContent(regions: part.regions)
-    }
-    public static func buildLimitedAvailability<Content: View>(_ part: DynamicIslandExpandedContent<Content>) -> DynamicIslandExpandedContent<EmptyView> {
-        DynamicIslandExpandedContent(regions: part.regions)
+    public static func buildBlock(_ parts: [_DynamicIslandRegion]...) -> [_DynamicIslandRegion] { parts.flatMap { $0 } }
+    public static func buildOptional(_ part: [_DynamicIslandRegion]?) -> [_DynamicIslandRegion] { part ?? [] }
+    public static func buildEither(first part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
+    public static func buildEither(second part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
+    public static func buildArray(_ parts: [[_DynamicIslandRegion]]) -> [_DynamicIslandRegion] { parts.flatMap { $0 } }
+    public static func buildLimitedAvailability(_ part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
+    public static func buildFinalResult(_ regions: [_DynamicIslandRegion]) -> DynamicIslandExpandedContent<EmptyView> {
+        DynamicIslandExpandedContent(regions: regions)
     }
 }
