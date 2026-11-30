@@ -172,6 +172,9 @@ public final class NSItemProvider: @unchecked Sendable {
     #if !os(WASI)
     /// Foundation clients commonly pass NSString, as Apple's NSItemProvider requires.
     public convenience init(object: NSString) { self.init(object: object as String) }
+    #else
+    /// An item carrying a string object (`text as NSString`, as Apple's takes it).
+    public convenience init(object: _WebNSString) { self.init(object: object.string) }
     #endif
 
     public convenience init(item: Any?, typeIdentifier: String?) {

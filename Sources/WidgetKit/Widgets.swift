@@ -367,3 +367,13 @@ extension View {
         self
     }
 }
+
+/// The standard background of an accessory widget (a Lock Screen or watch complication's
+/// backdrop): here a translucent shade of the primary color that fills the widget.
+public struct AccessoryWidgetBackground: View {
+    public init() {}
+
+    public var body: some View {
+        Color.primary.opacity(0.12)
+    }
+}

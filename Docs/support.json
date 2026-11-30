@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-16",
+  "generated": "2026-11-30",
   "sections": [
     {
       "title": "App lifecycle",
@@ -2364,6 +2364,12 @@
           "status": "partial",
           "notes": "dateStyle and timeStyle (short 'M/d/yy', medium, long, full with ' at ' from medium on), dateFormat patterns with every LDML letter and quoting, setLocalizedDateFormatFromTemplate and dateFormat(fromTemplate:), date(from:) through the pattern, the symbol arrays (the standalone very short months and weekdays and the standalone quarters too, 2026-11-08); RelativeDateTimeFormatter in whole units (full, spellOut, short, abbreviated) with named days, weeks, months and years (2026-10-09); both Sendable, as Foundation's formatters are, so an app keeps one in a `static let` (2026-11-21, Hipstapaper) The symbol arrays and AM and PM symbols are implicitly unwrapped, as Foundation's are, so `formatter.monthSymbols?[i]` compiles (Dime, 2026-11-26).",
           "noFixture": "DateFormattingTests holds the patterns to Foundation on macOS; WasmFoundationTests the classes."
+        },
+        {
+          "api": "DateIntervalFormatter / Date.IntervalFormatStyle / Range<Date>.formatted / .interval",
+          "status": "partial",
+          "notes": "Each end of the range is written with the formatter's template or styles (or the style's fields) and the two are joined by an en dash between thin spaces; a year both ends share at the end is written once ('Jan 31 – Mar 31, 2026', 'January – March 2026'), and ends that read the same are written once. Foundation's finer collapsing (a shared month, 'Jan 3 – 9') is not done (pf-everyday 2026-11-30, Dime).",
+          "noFixture": "WasmFoundationTests holds the text on wasm; Foundation's own formatter is used natively."
         },
         {
           "api": "Decimal.FormatStyle / Decimal.formatted",

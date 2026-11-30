@@ -47,6 +47,28 @@ import WebDecimalFormats
         func roundingMode() -> NSDecimalNumber.RoundingMode { .up }
     }
 
+    // Dime's calculator rounds with NSDecimalRound; the decimal's own digits are kept (issue 536).
+    @Test func decimalRoundingKeepsEveryDigit() {
+        func round(_ text: String, _ scale: Int, _ mode: NSDecimalNumber.RoundingMode) -> Decimal {
+            var input = Decimal(string: text)!
+            var output = Decimal()
+            NSDecimalRound(&output, &input, scale, mode)
+            return output
+        }
+        #expect(round("10000000000000001", 0, .plain) == Decimal(string: "10000000000000001")!)
+        #expect(round("10000000000000001", 0, .plain) != round("10000000000000000", 0, .plain))
+        #expect(round("12.345", 2, .plain) == Decimal(string: "12.35")!)
+        #expect(round("-12.345", 2, .plain) == Decimal(string: "-12.35")!)
+        #expect(round("12.345", 2, .bankers) == Decimal(string: "12.34")!)
+        #expect(round("12.355", 2, .bankers) == Decimal(string: "12.36")!)
+        #expect(round("12.341", 2, .up) == Decimal(string: "12.35")!)
+        #expect(round("-12.341", 2, .down) == Decimal(string: "-12.35")!)
+        #expect(round("-12.349", 2, .up) == Decimal(string: "-12.34")!)
+        #expect(round("9.999", 2, .plain) == 10)
+        #expect(round("1250", -2, .plain) == 1300)
+        #expect(round("0.004", 2, .plain) == 0)
+    }
+
     @Test func appBehavior() {
         #expect(NSDecimalNumber(decimal: 1949 / 12).rounding(accordingToBehavior: RoundUp()).intValue == 163)
     }
