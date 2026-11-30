@@ -237,6 +237,19 @@ open class NSManagedObjectModel: CustomStringConvertible, @unchecked Sendable {
         for entity in _entities where entity.managedObjectModel == nil { entity.managedObjectModel = self }
     }
 
+    /// The model at the URL, as a function value (`urls.compactMap(NSManagedObjectModel.init(contentsOf:))`,
+    /// Dime's store snapshot): a model already registered under the URL's file name.
+    @_disfavoredOverload
+    public convenience init?(contentsOf url: URL) {
+        let file = url.lastPathComponent
+        let name = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
+        guard let model = _CDModelRegistry.model(named: name.isEmpty ? file : name, module: nil) else { return nil }
+        self.init()
+        _entities = model.entities
+        _configurations = model._configurations
+        for entity in _entities where entity.managedObjectModel == nil { entity.managedObjectModel = self }
+    }
+
     /// The model made by merging the models found (here: every generated model registered).
     open class func mergedModel(from bundles: [Bundle]?, _ fileID: String = #fileID) -> NSManagedObjectModel? {
         _CDModelRegistry.registerGenerated(module: _cdModule(fileID))

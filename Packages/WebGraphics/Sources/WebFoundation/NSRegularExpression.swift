@@ -362,6 +362,15 @@ public final class NSTextCheckingResult: @unchecked Sendable {
     public func range(withName name: String) -> NSRange { .notFound }
     public var resultType: CheckingType { type }
 
+    /// The date a data detector found (`.date` results); detectors here find links only, so nil.
+    public var date: Date? { nil }
+    /// The time zone of a found date; nil, as `date` is.
+    public var timeZone: TimeZone? { nil }
+    /// The duration of a found date range; 0, as `date` is nil.
+    public var duration: TimeInterval { 0 }
+    /// The phone number a data detector found; detectors here find links only, so nil.
+    public var phoneNumber: String? { nil }
+
     /// The kinds of result, by Foundation's raw values (`NSTextCheckingTypes` is the raw type).
     public struct CheckingType: OptionSet, Hashable, Sendable {
         public let rawValue: UInt64

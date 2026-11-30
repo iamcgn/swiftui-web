@@ -101,4 +101,29 @@ extension Decimal: @retroactive _ObjectiveCBridgeable {
         source?.decimalValue ?? 0
     }
 }
+extension Decimal {
+    /// A decimal read from text with `locale`'s decimal separator (`Decimal(string: "12,5",
+    /// locale: german)`), as Foundation's reads it; a nil locale reads a point.
+    @_disfavoredOverload
+    public init?(string: String, locale: WebFoundation.Locale?) {
+        guard let separator = locale?.decimalSeparator, separator != ".", let mark = separator.first else {
+            self.init(string: string)
+            return
+        }
+        var text = ""
+        for character in string {
+            if character == mark { text.append(".") } else if character != "." { text.append(character) } else { return nil }
+        }
+        self.init(string: text)
+    }
+}
+
+/// Rounds `number` to `scale` digits after the point with `roundingMode` (through the number's
+/// shortest double, as `NSDecimalNumber`'s arithmetic here is).
+public func NSDecimalRound(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ scale: Int, _ roundingMode: NSDecimalNumber.RoundingMode) {
+    let value = number.pointee
+    guard !value.isNaN else { result.pointee = value; return }
+    let rounded = NSDecimalNumber._round(value._double, scale: scale, mode: roundingMode)
+    result.pointee = Decimal(string: String(rounded)) ?? Decimal(rounded)
+}
 #endif
