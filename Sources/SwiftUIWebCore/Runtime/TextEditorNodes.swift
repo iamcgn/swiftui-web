@@ -124,13 +124,45 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
                     list.append(.fillRRect(CGRect(x: rect.minX + x0 - 1, y: baseline - metrics.baseline, width: x1 - x0 + 2, height: metrics.lineHeight),
                                            cornerRadius: 3, RGBA(red: 1, green: current ? 0.78 : 0.95, blue: current ? 0 : 0.4, alpha: current ? 1 : 0.7)))
                 }
-                for fragment in line.fragments where !fragment.text.isEmpty {
-                    list.append(.drawText(fragment.text, font, origin: CGPoint(x: rect.minX + fragment.x, y: baseline), color))
+                if !paintStyled(line, of: text, at: CGPoint(x: rect.minX, y: baseline), font: font, color: color, into: &list) {
+                    for fragment in line.fragments where !fragment.text.isEmpty {
+                        list.append(.drawText(fragment.text, font, origin: CGPoint(x: rect.minX + fragment.x, y: baseline), color))
+                    }
                 }
                 baseline += pitch
                 _ = number
             }
         }
+    }
+
+    /// Paints `line` in pieces, each style run in its colour and underlined where it asks, when a
+    /// rich text editor's runs reach it; false when none do (the line paints as plain text).
+    private func paintStyled(_ line: TextLayout.Line, of text: String, at origin: CGPoint, font: DisplayFont, color: RGBA,
+                             into list: inout DisplayList) -> Bool {
+        guard line.range.upperBound <= text.endIndex,
+              let first = line.fragments.first(where: { !$0.text.isEmpty }) else { return false }
+        let start = line.range.lowerBound
+        var end = line.range.upperBound
+        while end > start, text[text.index(before: end)].isNewline { end = text.index(before: end) }
+        let touching = view.styleRuns.filter { $0.range.lowerBound < end && $0.range.upperBound > start }
+        guard !touching.isEmpty else { return false }
+        var cuts = [start, end]
+        for run in touching {
+            if run.range.lowerBound > start { cuts.append(run.range.lowerBound) }
+            if run.range.upperBound < end { cuts.append(run.range.upperBound) }
+        }
+        cuts = Array(Set(cuts)).sorted()
+        for (from, to) in zip(cuts, cuts.dropFirst()) where from < to {
+            let style = touching.first { $0.range.contains(from) }
+            let pieceColor = style?.color?.resolve(in: environment) ?? color
+            let x0 = prefixWidth(text[start..<from]), x1 = prefixWidth(text[start..<to])
+            list.append(.drawText(String(text[from..<to]), font, origin: CGPoint(x: origin.x + first.x + x0, y: origin.y), pieceColor))
+            if let underline = style?.underline {
+                let lineColor = underline.color?.resolve(in: environment) ?? pieceColor
+                list.append(.fillRect(CGRect(x: origin.x + first.x + x0, y: origin.y + 1, width: x1 - x0, height: 1), lineColor))
+            }
+        }
+        return true
     }
 
     private func prefixWidth(_ prefix: Substring) -> CGFloat {
