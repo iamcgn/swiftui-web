@@ -298,9 +298,9 @@
           ]
         },
         {
-          "api": "Picker (title, string, custom label) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette) / pickerStyle / tag",
+          "api": "Picker (title, string, custom label) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette, navigationLink) / pickerStyle / tag",
           "status": "partial",
-          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem)",
+          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling)",
           "fixtures": [
             "picker/basic",
             "picker/forms",
@@ -3089,6 +3089,18 @@
           "status": "stub",
           "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued.",
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
+        },
+        {
+          "api": "HKHealthStore / HKObjectType / HKQuantityType / HKQuantityTypeIdentifier / HKUnit / HKQuantity / HKQuantitySample / HKCategorySample / HKSampleQuery / HKError (HealthKit)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-11-30, GoCycling's health sync): a page has no health store, so isHealthDataAvailable() answers false, as on an iPad without the Health app. Asking for permission, saving and deleting fail after the call returns with errorHealthDataUnavailable, authorization reads not determined, and queries find nothing. Types are equal by identifier; quantities read out in any unit of their kind (meters and miles, kilocalories and kilojoules, hours and minutes, metric prefixes). The identifiers and error codes are Apple's.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the store's answers and the unit conversions"
+        },
+        {
+          "api": "MKMapSnapshotter / MKMapSnapshotter.Options / MKMapSnapshotter.Snapshot / MKMapPointsPerMeterAtLatitude / MKMetersPerMapPointAtLatitude / MKMapView.visibleMapRect / setVisibleMapRect / mapRectThatFits (MapKit)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-11-30, GoCycling's ride share card and route map): a snapshot is drawn from Apple's map tiles, which a page can't load, so every snapshot fails after start returns with MKError.serverFailure, as Apple's does offline, and apps fall back to a card with no map. The projection's scale functions are Web Mercator's. A map view's visible map rect is its region on the projection; edge padding grows the rect by the padding's share of the view.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the failed snapshot, the scale and the visible rect"
         },
         {
           "api": "GKLocalPlayer / GKPlayer / GKAchievement / GKAchievementDescription / GKLeaderboard / GKGameCenterViewController / GKAccessPoint / GKError (GameKit)",
