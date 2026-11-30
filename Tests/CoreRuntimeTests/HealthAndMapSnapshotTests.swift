@@ -84,6 +84,14 @@ import Foundation
         map.setVisibleMapRect(rect, animated: false)
         #expect(abs(map.visibleMapRect.midX - rect.midX) < 1 && abs(map.visibleMapRect.midY - rect.midY) < 1)
         #expect(abs(map.visibleMapRect.width - rect.width) < 1)
+        // Far from the equator the rect comes back whole: its southern edge stays at 40° N.
+        let north = MKMapPoint(CLLocationCoordinate2D(latitude: 70, longitude: -15))
+        let south = MKMapPoint(CLLocationCoordinate2D(latitude: 40, longitude: 15))
+        let tall = MKMapRect(x: north.x, y: north.y, width: south.x - north.x, height: south.y - north.y)
+        map.setVisibleMapRect(tall, animated: false)
+        let shown = map.visibleMapRect
+        #expect(abs(shown.minY - tall.minY) < 1 && abs(shown.maxY - tall.maxY) < 1, "\(shown) for \(tall)")
+        #expect(abs(shown.minX - tall.minX) < 1 && abs(shown.maxX - tall.maxX) < 1)
         // Padding grows the rect by the padding's share of the view: half the view each side here.
         map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 50, left: 50, bottom: 50, right: 50), animated: false)
         #expect(abs(map.visibleMapRect.width - 2 * rect.width) < 1)

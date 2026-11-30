@@ -28,14 +28,28 @@ public func MKMetersPerMapPointAtLatitude(_ latitude: CLLocationDegrees) -> CLLo
 public func MKMetersBetweenMapPoints(_ a: MKMapPoint, _ b: MKMapPoint) -> CLLocationDistance { a.distance(to: b) }
 
 extension MKCoordinateRegion {
-    /// The region's corners on the map projection.
+    /// The map rect the region covers, centred on its projected centre as a map view shows it:
+    /// the latitudes `span` apart whose projected midpoint is the centre's, so a rect made into a
+    /// region (`init(_:)` takes the rect's projected midpoint) comes back as the same rect.
     var _mapRect: MKMapRect {
-        let topLeft = MKMapPoint(CLLocationCoordinate2D(latitude: center.latitude + span.latitudeDelta / 2,
-                                                        longitude: center.longitude - span.longitudeDelta / 2))
-        let bottomRight = MKMapPoint(CLLocationCoordinate2D(latitude: center.latitude - span.latitudeDelta / 2,
-                                                            longitude: center.longitude + span.longitudeDelta / 2))
-        return MKMapRect(x: min(topLeft.x, bottomRight.x), y: min(topLeft.y, bottomRight.y),
-                         width: abs(bottomRight.x - topLeft.x), height: abs(bottomRight.y - topLeft.y))
+        let limit = 85.05112878
+        let delta = min(span.latitudeDelta, 2 * limit)
+        let centerY = MKMapPoint(center).y
+        func y(_ latitude: Double) -> Double {
+            MKMapPoint(CLLocationCoordinate2D(latitude: max(-limit, min(limit, latitude)), longitude: 0)).y
+        }
+        // The northern edge lies between the centre and a whole span north of it; the midpoint of
+        // the two edges' map y falls as the edges move north, so halve the bracket until it closes.
+        var low = center.latitude, high = center.latitude + delta
+        for _ in 0..<64 {
+            let north = (low + high) / 2
+            if (y(north) + y(north - delta)) / 2 > centerY { low = north } else { high = north }
+        }
+        let north = (low + high) / 2
+        let top = y(north), bottom = y(north - delta)
+        let left = MKMapPoint(CLLocationCoordinate2D(latitude: 0, longitude: center.longitude - span.longitudeDelta / 2)).x
+        let right = MKMapPoint(CLLocationCoordinate2D(latitude: 0, longitude: center.longitude + span.longitudeDelta / 2)).x
+        return MKMapRect(x: min(left, right), y: min(top, bottom), width: abs(right - left), height: abs(bottom - top))
     }
 }
 
