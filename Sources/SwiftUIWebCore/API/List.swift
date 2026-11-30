@@ -389,11 +389,20 @@ package struct ListRowInsetsKey: LayoutValueKey {
     package static let defaultValue: EdgeInsets? = nil
 }
 
-/// Edges of a row set to one length (`listRowInsets(.vertical, 0)`); a nil length is the
-/// list's own inset for those edges.
-package struct _ListRowEdgeInsets: Sendable {
-    package let edges: Edge.Set
-    package let length: CGFloat?
+/// Edges of a row set to lengths (`listRowInsets(.vertical, 0)`), innermost modifier first; a
+/// nil length is the list's own inset for those edges. Stacked modifiers keep every edge set,
+/// and an outer one wins only on the edges it names.
+package struct _ListRowEdgeInsets: Sendable, _StackingLayoutValue {
+    package var parts: [(edges: Edge.Set, length: CGFloat?)]
+
+    package init(edges: Edge.Set, length: CGFloat?) { parts = [(edges, length)] }
+
+    package func _stacked(over inner: Any) -> Any {
+        guard let inner = inner as? _ListRowEdgeInsets else { return self }
+        var stacked = inner
+        stacked.parts += parts
+        return stacked
+    }
 }
 
 package struct ListRowEdgeInsetsKey: LayoutValueKey {

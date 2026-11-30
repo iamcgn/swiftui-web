@@ -135,6 +135,9 @@ private struct TestDefinition: AttributedTextFormattingDefinition {
             Text("Apple").listRowInsets(.leading, 30)._probe("leading")
             Text("Apple").listRowInsets(.leading, 40)._probe("wider")
             Text("Apple").listRowInsets(.leading, nil)._probe("reset")
+            Text("Apple").listRowInsets(.top, 20)._probe("top")
+            Text("Apple").listRowInsets(.leading, 30).listRowInsets(.top, 20)._probe("both")
+            Text("Apple").listRowInsets(.leading, 30).listRowInsets(.leading, 40)._probe("outerWins")
         })
         runtime.layout(in: CGSize(width: 320, height: 300))
         let plain = runtime.probeFrames["plain"]!, leading = runtime.probeFrames["leading"]!
@@ -145,6 +148,14 @@ private struct TestDefinition: AttributedTextFormattingDefinition {
         #expect(reset.minX == plain.minX)
         // Only the leading edge moved: the row is as tall as the plain one.
         #expect(leading.height == plain.height)
+        // Modifiers on different edges both apply; on the same edge the outer one wins.
+        let top = runtime.probeFrames["top"]!, both = runtime.probeFrames["both"]!, outerWins = runtime.probeFrames["outerWins"]!
+        // Rows centre their content, so two rows' contents are half of each row's height apart:
+        // "both" is as tall as "top" when the step down to the next row matches the step into "top".
+        #expect(both.minX == leading.minX)
+        #expect(top.minY - reset.minY == outerWins.minY - both.minY)
+        #expect(both.minY - top.minY > outerWins.minY - both.minY)
+        #expect(outerWins.minX == wider.minX)
     }
     #endif
 }

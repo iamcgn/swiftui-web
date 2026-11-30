@@ -139,7 +139,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             ? EdgeInsets(top: profile.rowPadding, leading: profile.contentInset, bottom: profile.rowPadding, trailing: profile.contentInset)
             : EdgeInsets(top: PlatformMetrics.listRowVerticalInset, leading: 0, bottom: PlatformMetrics.listRowVerticalInset, trailing: 0)
         var insets = node.layoutValue(for: ListRowInsetsKey.self) ?? standard
-        if let set = node.layoutValue(for: ListRowEdgeInsetsKey.self) {
+        for set in node.layoutValue(for: ListRowEdgeInsetsKey.self)?.parts ?? [] {
             if set.edges.contains(Edge.Set.top) { insets.top = set.length ?? standard.top }
             if set.edges.contains(Edge.Set.leading) { insets.leading = set.length ?? standard.leading }
             if set.edges.contains(Edge.Set.bottom) { insets.bottom = set.length ?? standard.bottom }
