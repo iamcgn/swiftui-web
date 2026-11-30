@@ -8,7 +8,8 @@
    and a wake pipe; a page can open neither, so each call fails with ENOSYS. */
 #ifndef SWIFTUIWEB_WASI_POSIX_COMPAT_H
 #define SWIFTUIWEB_WASI_POSIX_COMPAT_H
-#if defined(__wasi__)
+/* Assembly sources in the same target (BoringSSL ships .S files) see this header too. */
+#if defined(__wasi__) && !defined(__ASSEMBLER__)
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/socket.h>
