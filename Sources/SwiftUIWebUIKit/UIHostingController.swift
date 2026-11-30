@@ -15,8 +15,9 @@ public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
     public static let intrinsicContentSize = UIHostingControllerSizingOptions(rawValue: 2)
 }
 
-/// A UIKit view controller that manages a SwiftUI view hierarchy.
-@MainActor
+/// A UIKit view controller that manages a SwiftUI view hierarchy. `@preconcurrency`, as in
+/// SwiftUI: a Swift 5 mode app may build one outside the main actor (a warning there, not an error).
+@preconcurrency @MainActor
 open class UIHostingController<Content: View>: UIViewController {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
     public required init?(coder: NSCoder) { return nil }
