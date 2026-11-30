@@ -38,5 +38,24 @@ import WebFoundation
         #expect(NSValue(cgVector: CGVector(dx: 1, dy: 2)) == NSValue(cgVector: CGVector(dx: 1, dy: 2)))
         #expect(NSValue(cgSize: .zero).cgAffineTransformValue == .identity)
     }
+
+    @Test func aCodableKeyIsAnAttributedStringKey() {
+        // IcySky's composer tags hashtags with a key of its own, codable, cleared when its text changes.
+        var text = AttributedString("#swift")
+        text[text.startIndex..<text.endIndex][WasmPatternAttribute.self] = "hashtag"
+        #expect(text[text.startIndex..<text.endIndex][WasmPatternAttribute.self] == "hashtag")
+        #expect(WasmPatternAttribute.invalidationConditions == [.textChanged])
+        #expect(!WasmPatternAttribute.inheritedByAddedText && WasmPatternAttribute.runBoundaries == nil)
+        #expect(AttributeScopes.FoundationAttributes.LinkAttribute.inheritedByAddedText)
+        #expect(AttributedString.AttributeInvalidationCondition.attributeChanged(WasmPatternAttribute.self) != .textChanged)
+    }
 }
+
+private struct WasmPatternAttribute: CodableAttributedStringKey {
+    typealias Value = String
+    static let name = "Test.Pattern"
+    static let inheritedByAddedText = false
+    static let invalidationConditions: Set<AttributedString.AttributeInvalidationCondition>? = [.textChanged]
+}
+
 #endif

@@ -14,6 +14,11 @@ extension EnvironmentValues {
     // Optionals with no initializer default to nil (Mlem's `@Entry var postContext: Post?`).
     @Entry var entryContext: String?
     @Entry var entryHandler: ((Int) -> Void)?
+    // No type written: it comes from the default (IcySky's `@Entry public var hideMoreActions = false`).
+    @Entry var entryInferredFlag = false
+    @Entry var entryInferredCount = 2
+    @Entry var entryInferredName = "fresh"
+    @Entry var entryInferredCounter = EntryCounter()
 }
 
 /// A non-Sendable class an `@Entry` defaults to.
@@ -60,6 +65,17 @@ private struct Watcher: View {
         runtime.mount(view)
         runtime.layout(in: CGSize(width: 200, height: 100))
         return runtime
+    }
+
+    @Test func entriesWithNoTypeWrittenTakeTheirDefaultsType() {
+        var values = EnvironmentValues()
+        #expect(values.entryInferredFlag == false && values.entryInferredCount == 2 && values.entryInferredName == "fresh")
+        values.entryInferredFlag = true
+        values.entryInferredCount = 7
+        #expect(values.entryInferredFlag && values.entryInferredCount == 7)
+        let counter = EntryCounter()
+        values.entryInferredCounter = counter
+        #expect(values.entryInferredCounter === counter && EnvironmentValues().entryInferredCounter !== counter)
     }
 
     @Test func environmentAndTransactionEntries() {

@@ -389,6 +389,17 @@ package struct ListRowInsetsKey: LayoutValueKey {
     package static let defaultValue: EdgeInsets? = nil
 }
 
+/// Edges of a row set to one length (`listRowInsets(.vertical, 0)`); a nil length is the
+/// list's own inset for those edges.
+package struct _ListRowEdgeInsets: Sendable {
+    package let edges: Edge.Set
+    package let length: CGFloat?
+}
+
+package struct ListRowEdgeInsetsKey: LayoutValueKey {
+    package static let defaultValue: _ListRowEdgeInsets? = nil
+}
+
 package struct ListRowBackgroundKey: LayoutValueKey {
     package nonisolated(unsafe) static let defaultValue: _ListRowBackground? = nil
 }
@@ -411,6 +422,12 @@ extension View {
     /// Applies an inset to the rows in a list.
     nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View {
         layoutValue(key: ListRowInsetsKey.self, value: insets)
+    }
+
+    /// Sets `edges` of the rows' insets to `length`, or back to the list's own when it is nil;
+    /// the other edges keep theirs.
+    nonisolated public func listRowInsets(_ edges: Edge.Set = .all, _ length: CGFloat?) -> some View {
+        layoutValue(key: ListRowEdgeInsetsKey.self, value: _ListRowEdgeInsets(edges: edges, length: length))
     }
 
     /// Places a custom background view behind a list row item.

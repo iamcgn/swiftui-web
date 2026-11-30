@@ -1,0 +1,272 @@
+// Rich text editing (iOS 26): formatting definitions that constrain the attributes an attributed
+// string may carry, the selection of a `TextEditor` over an `AttributedString`, and the
+// visibility of the system's formatting controls. A definition is a list of value constraints,
+// each of which reads a container of attributes and sets the one attribute it owns;
+// `constrain(_:)` runs them in order. The editor on a page is the host's plain text input, so it
+// shows the text's characters, and the system formatting controls it would hide are never shown.
+
+import WebFoundation
+
+/// The types of attributed text formatting definitions.
+public enum AttributedTextFormatting {}
+
+/// Rules for the attributes text may carry in an editor: the attribute scope it uses and the
+/// value constraints its body lists.
+public protocol AttributedTextFormattingDefinition<Scope> {
+    /// The attributes the definition allows.
+    associatedtype Scope: AttributeScope
+    associatedtype Body: AttributedTextFormattingDefinition where Body.Scope == Scope
+
+    /// The definition's constraints, in the order they apply.
+    @AttributedTextFormatting.DefinitionBuilder<Scope> var body: Body { get }
+
+    /// Applies the definition's value constraints to `container`.
+    func _constrain(_ container: inout AttributeContainer)
+}
+
+extension AttributedTextFormattingDefinition {
+    public func _constrain(_ container: inout AttributeContainer) { body._constrain(&container) }
+
+    /// Applies every value constraint of the definition to `container`, in order.
+    public func constrain(_ container: inout AttributeContainer) { _constrain(&container) }
+}
+
+/// A constraint on the value of one attribute, which may read the others.
+public protocol AttributedTextValueConstraint: AttributedTextFormattingDefinition, Hashable, Sendable {
+    /// The attribute the constraint sets.
+    associatedtype AttributeKey: AttributedStringKey where AttributeKey.Value: Sendable
+
+    /// The attributes being constrained: `AttributeKey`'s value can be set, the others read.
+    typealias Attributes = AttributedTextFormatting.AttributeContainerProxy<Scope, AttributeKey>
+
+    /// Sets the attribute's value from the attributes in `container`.
+    func constrain(_ container: inout Attributes)
+}
+
+extension AttributedTextValueConstraint {
+    /// A value constraint is its own definition.
+    public var body: Self { return self }
+
+    public func _constrain(_ container: inout AttributeContainer) {
+        var proxy = Attributes(_container: container)
+        constrain(&proxy)
+        container = proxy._container
+    }
+}
+
+extension AttributedTextFormatting {
+    /// Builds a formatting definition from the definitions and constraints it lists.
+    @resultBuilder
+    public struct DefinitionBuilder<Scope: AttributeScope> {
+        public static func buildExpression<D: AttributedTextFormattingDefinition>(_ definition: D) -> AnyDefinition<Scope> where D.Scope == Scope {
+            AnyDefinition(definition)
+        }
+        public static func buildBlock(_ parts: AnyDefinition<Scope>...) -> AnyDefinition<Scope> { AnyDefinition(_parts: parts) }
+        public static func buildOptional(_ part: AnyDefinition<Scope>?) -> AnyDefinition<Scope> { part ?? AnyDefinition(_parts: []) }
+        public static func buildEither(first part: AnyDefinition<Scope>) -> AnyDefinition<Scope> { part }
+        public static func buildEither(second part: AnyDefinition<Scope>) -> AnyDefinition<Scope> { part }
+        public static func buildArray(_ parts: [AnyDefinition<Scope>]) -> AnyDefinition<Scope> { AnyDefinition(_parts: parts) }
+        public static func buildLimitedAvailability(_ part: AnyDefinition<Scope>) -> AnyDefinition<Scope> { part }
+    }
+
+    /// A formatting definition of any type, keeping its constraints in order.
+    public struct AnyDefinition<Scope: AttributeScope>: AttributedTextFormattingDefinition, @unchecked Sendable {
+        let constraints: [(inout AttributeContainer) -> Void]
+
+        public init<D: AttributedTextFormattingDefinition>(_ definition: D) where D.Scope == Scope {
+            constraints = [definition._constrain]
+        }
+
+        init(_parts parts: [AnyDefinition<Scope>]) { constraints = parts.flatMap(\.constraints) }
+
+        public var body: AnyDefinition<Scope> { return self }
+
+        public func _constrain(_ container: inout AttributeContainer) {
+            for constraint in constraints { constraint(&container) }
+        }
+    }
+
+    /// A definition that constrains no attribute.
+    public struct EmptyDefinition<Scope: AttributeScope>: AttributedTextFormattingDefinition, Sendable {
+        public init() {}
+        public var body: EmptyDefinition<Scope> { return self }
+        public func _constrain(_ container: inout AttributeContainer) {}
+    }
+
+    /// Limits one attribute to a set of values; any other value becomes `default`.
+    public struct ValueConstraint<Scope: AttributeScope, AttributeKey: AttributedStringKey>: AttributedTextValueConstraint, @unchecked Sendable
+    where AttributeKey.Value: Sendable {
+        let values: Set<AttributeKey.Value?>
+        let defaultValue: AttributeKey.Value?
+
+        public init(for keyPath: KeyPath<Scope, AttributeKey>, values: Set<AttributeKey.Value?>, default defaultValue: AttributeKey.Value?) {
+            self.values = values
+            self.defaultValue = defaultValue
+        }
+
+        public func constrain(_ container: inout Attributes) {
+            if !values.contains(container[AttributeKey.self]) { container[AttributeKey.self] = defaultValue }
+        }
+    }
+
+    /// The attributes a value constraint reads: its own attribute can be set, the others read.
+    @dynamicMemberLookup
+    public struct AttributeContainerProxy<Scope: AttributeScope, Attribute: AttributedStringKey>: @unchecked Sendable where Attribute.Value: Sendable {
+        public var _container: AttributeContainer
+
+        public init(_container container: AttributeContainer) { _container = container }
+
+        /// The constrained attribute's value.
+        public subscript(_ key: Attribute.Type) -> Attribute.Value? {
+            get { _container[Attribute.self] }
+            set { _container[Attribute.self] = newValue }
+        }
+
+        /// The constrained attribute's value (`container.foregroundColor = .purple`).
+        public subscript(dynamicMember keyPath: KeyPath<AttributeDynamicLookup, Attribute>) -> Attribute.Value? {
+            get { _container[Attribute.self] }
+            set { _container[Attribute.self] = newValue }
+        }
+
+        /// Another attribute's value, to read.
+        public subscript<K: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeDynamicLookup, K>) -> K.Value? where K.Value: Sendable {
+            _container[K.self]
+        }
+    }
+}
+
+// MARK: - Selection
+
+/// The selection of a `TextEditor` over an attributed string: an insertion point, or a range
+/// of characters.
+public struct AttributedTextSelection: Equatable, @unchecked Sendable {
+    /// Where the selection is in a text.
+    public enum Indices: Equatable, @unchecked Sendable {
+        case insertionPoint(AttributedString.Index)
+        case ranges([Range<AttributedString.Index>])
+    }
+
+    enum Storage: Equatable {
+        /// A new editor's selection: the insertion point at the end of whatever text it has.
+        case end
+        case insertionPoint(AttributedString.Index)
+        case range(Range<AttributedString.Index>)
+    }
+
+    var storage: Storage
+    var _typingAttributes: AttributeContainer?
+
+    /// The selection of a new editor: an insertion point at the end of its text.
+    public init() { storage = .end }
+
+    /// An insertion point, where typed text takes `typingAttributes`.
+    public init(insertionPoint: AttributedString.Index, typingAttributes: AttributeContainer? = nil) {
+        storage = .insertionPoint(insertionPoint)
+        _typingAttributes = typingAttributes
+    }
+
+    /// A range of characters (an insertion point when it is empty).
+    public init(range: Range<AttributedString.Index>) {
+        storage = range.isEmpty ? .insertionPoint(range.lowerBound) : .range(range)
+    }
+
+    /// Where the selection is in `text`, kept within its characters.
+    public func indices(in text: AttributedString) -> Indices {
+        switch storage {
+        case .end: return .insertionPoint(text.endIndex)
+        case .insertionPoint(let index): return .insertionPoint(min(index, text.endIndex))
+        case .range(let range):
+            let lower = min(range.lowerBound, text.endIndex), upper = min(range.upperBound, text.endIndex)
+            return lower == upper ? .insertionPoint(lower) : .ranges([lower..<upper])
+        }
+    }
+
+    /// The attributes text typed at the selection takes.
+    public func typingAttributes(in text: AttributedString) -> AttributeContainer {
+        _typingAttributes ?? AttributeContainer()
+    }
+
+    /// The selection as character offsets in `text`.
+    func _offsets(in text: AttributedString) -> Range<Int> {
+        let characters = text.characters
+        func offset(_ index: AttributedString.Index) -> Int { characters.distance(from: characters.startIndex, to: index) }
+        switch indices(in: text) {
+        case .insertionPoint(let index):
+            let at = offset(index)
+            return at..<at
+        case .ranges(let ranges):
+            guard let range = ranges.first else { return 0..<0 }
+            return offset(range.lowerBound)..<offset(range.upperBound)
+        }
+    }
+
+    /// The selection at character offsets `offsets` of `text`.
+    init(_offsets offsets: Range<Int>, in text: AttributedString) {
+        let characters = text.characters
+        let count = characters.count
+        func index(_ offset: Int) -> AttributedString.Index {
+            characters.index(characters.startIndex, offsetBy: Swift.max(0, Swift.min(offset, count)))
+        }
+        self.init(range: index(offsets.lowerBound)..<index(offsets.upperBound))
+    }
+}
+
+extension TextEditor {
+    /// Creates an editor for rich text whose selection follows (and sets) `selection`. The text
+    /// is edited as `init(text:)` edits it.
+    public init(text: Binding<AttributedString>, selection: Binding<AttributedTextSelection>) {
+        self.init(text: text)
+        self.selection = Binding<TextSelection?>(
+            get: {
+                let styled = text.wrappedValue
+                let plain = String(styled.characters)
+                let offsets = selection.wrappedValue._offsets(in: styled)
+                func index(_ offset: Int) -> String.Index {
+                    plain.index(plain.startIndex, offsetBy: Swift.max(0, Swift.min(offset, plain.count)))
+                }
+                return TextSelection(range: index(offsets.lowerBound)..<index(offsets.upperBound))
+            },
+            set: { value in
+                guard let range = value?.range else { return }
+                let styled = text.wrappedValue
+                let plain = String(styled.characters)
+                let lower = min(range.lowerBound, plain.endIndex), upper = min(range.upperBound, plain.endIndex)
+                let offsets = plain.distance(from: plain.startIndex, to: lower)..<plain.distance(from: plain.startIndex, to: upper)
+                selection.wrappedValue = AttributedTextSelection(_offsets: offsets, in: styled)
+            })
+    }
+}
+
+// MARK: - Modifiers
+
+/// Where the system shows controls for formatting text.
+public struct TextInputFormattingControlPlacement: Sendable {
+    /// A set of places for formatting controls.
+    public struct Set: OptionSet, Sendable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        /// The bar under a window's toolbar (macOS).
+        public static let accessoryBar = Set(rawValue: 1 << 0)
+        /// The context and edit menus.
+        public static let contextMenu = Set(rawValue: 1 << 1)
+        /// The font panel (macOS).
+        public static let fontPanel = Set(rawValue: 1 << 2)
+        /// The shortcuts bar (iPadOS) or bottom ornament (visionOS).
+        public static let inputAssistant = Set(rawValue: 1 << 3)
+        public static let all: Set = [.accessoryBar, .contextMenu, .fontPanel, .inputAssistant]
+        public static let `default`: Set = .all
+    }
+}
+
+extension View {
+    /// Applies `definition` to the rich text editors and attributed text inside this view.
+    nonisolated public func attributedTextFormattingDefinition<D: AttributedTextFormattingDefinition>(_ definition: D) -> some View {
+        self
+    }
+
+    /// Shows or hides the system's text formatting controls at `placement`. A page's text input
+    /// has none, so there is nothing to show.
+    nonisolated public func textInputFormattingControlVisibility(_ visibility: Visibility, for placement: TextInputFormattingControlPlacement.Set) -> some View {
+        self
+    }
+}
