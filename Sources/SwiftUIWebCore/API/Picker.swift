@@ -242,6 +242,13 @@ public struct PalettePickerStyle: PickerStyle {
     public var _kind: _PickerStyleKind { .menu }
 }
 
+/// A picker style that shows the selected option in a row that opens a list of the options
+/// (iOS); here the options open as a menu from the row, as `menu` shows them.
+public struct NavigationLinkPickerStyle: PickerStyle {
+    public init() {}
+    public var _kind: _PickerStyleKind { .menu }
+}
+
 extension PickerStyle where Self == DefaultPickerStyle {
     public static var automatic: DefaultPickerStyle { DefaultPickerStyle() }
 }
@@ -256,6 +263,9 @@ extension PickerStyle where Self == RadioGroupPickerStyle {
 }
 extension PickerStyle where Self == InlinePickerStyle {
     public static var inline: InlinePickerStyle { InlinePickerStyle() }
+}
+extension PickerStyle where Self == NavigationLinkPickerStyle {
+    public static var navigationLink: NavigationLinkPickerStyle { NavigationLinkPickerStyle() }
 }
 extension PickerStyle where Self == PalettePickerStyle {
     public static var palette: PalettePickerStyle { PalettePickerStyle() }
