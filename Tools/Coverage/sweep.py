@@ -1763,18 +1763,22 @@ IF_DIRECTIVE = re.compile(r"^\s*#(if|elseif|else|endif)\b(.*)$")
 
 def lines_starting_in_comment_or_string(lines):
     """For each line, whether it starts inside a block comment (Swift's nest) or a multi-line
-    string literal, where a `#if` is text and not a directive."""
-    flags, depth, in_multiline = [], 0, False
+    string literal, where a `#if` is text and not a directive. A raw string, opened by `#`
+    signs before its quotes, ends only at quotes followed by as many `#` signs."""
+    flags, depth, multiline = [], 0, None  # multiline: the open literal's `#` count
     for line in lines:
-        flags.append(depth > 0 or in_multiline)
-        i, n, in_string = 0, len(line), False
+        flags.append(depth > 0 or multiline is not None)
+        i, n, string = 0, len(line), None  # string: the open single-line literal's `#` count
         while i < n:
             two, three = line[i:i + 2], line[i:i + 3]
-            if in_multiline:
-                if three == '"""':
-                    in_multiline, i = False, i + 3
-                    continue
-                i += 2 if two in ('\\"', "\\\\") else 1
+            if multiline is not None:
+                close = '"""' + "#" * multiline
+                if line.startswith(close, i):
+                    multiline, i = None, i + len(close)
+                elif multiline == 0 and two in ('\\"', "\\\\"):
+                    i += 2
+                else:
+                    i += 1
             elif depth > 0:
                 if two == "/*":
                     depth, i = depth + 1, i + 2
@@ -1782,23 +1786,27 @@ def lines_starting_in_comment_or_string(lines):
                     depth, i = depth - 1, i + 2
                 else:
                     i += 1
-            elif in_string:
-                if line[i] == "\\":
+            elif string is not None:
+                close = '"' + "#" * string
+                if string == 0 and line[i] == "\\":
                     i += 2
-                elif line[i] == '"':
-                    in_string, i = False, i + 1
+                elif line.startswith(close, i):
+                    string, i = None, i + len(close)
                 else:
                     i += 1
             elif two == "//":
                 break
             elif two == "/*":
                 depth, i = 1, i + 2
-            elif three == '"""':
-                in_multiline, i = True, i + 3
-            elif line[i] == '"':
-                in_string, i = True, i + 1
             else:
-                i += 1
+                hashes = len(line[i:]) - len(line[i:].lstrip("#"))
+                j = i + hashes
+                if line.startswith('"""', j):
+                    multiline, i = hashes, j + 3
+                elif line.startswith('"', j):
+                    string, i = hashes, j + 1
+                else:
+                    i = j if hashes else i + 1
     return flags
 
 
