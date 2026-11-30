@@ -118,12 +118,63 @@ extension Decimal {
     }
 }
 
-/// Rounds `number` to `scale` digits after the point with `roundingMode` (through the number's
-/// shortest double, as `NSDecimalNumber`'s arithmetic here is).
+/// Rounds `number` to `scale` digits after the point (before it, for a negative scale) with
+/// `roundingMode`, on the decimal's own digits, so no digit is lost to a double on the way.
 public func NSDecimalRound(_ result: UnsafeMutablePointer<Decimal>, _ number: UnsafePointer<Decimal>, _ scale: Int, _ roundingMode: NSDecimalNumber.RoundingMode) {
-    let value = number.pointee
-    guard !value.isNaN else { result.pointee = value; return }
-    let rounded = NSDecimalNumber._round(value._double, scale: scale, mode: roundingMode)
-    result.pointee = Decimal(string: String(rounded)) ?? Decimal(rounded)
+    result.pointee = Decimal._rounded(number.pointee, scale: scale, mode: roundingMode)
+}
+
+extension Decimal {
+    /// `value` rounded to `scale` fraction digits, worked on its decimal spelling.
+    static func _rounded(_ value: Decimal, scale: Int, mode: NSDecimalNumber.RoundingMode) -> Decimal {
+        guard !value.isNaN, !value.isZero else { return value }
+        var text = value.description
+        let negative = text.first == "-"
+        if negative { text.removeFirst() }
+        // The digits, and how many of them come before the point.
+        var digits: [UInt8] = []
+        var whole = 0
+        var sawPoint = false
+        for character in text {
+            if character == "." { sawPoint = true; continue }
+            guard let digit = character.wholeNumberValue else {
+                // A spelling with an exponent: round through the double, as before.
+                let rounded = NSDecimalNumber._round(value._double, scale: scale, mode: mode)
+                return Decimal(string: String(rounded)) ?? Decimal(rounded)
+            }
+            digits.append(UInt8(digit))
+            if !sawPoint { whole += 1 }
+        }
+        var keep = whole + scale
+        if keep >= digits.count { return value }
+        if keep < 0 {
+            digits.insert(contentsOf: repeatElement(0, count: -keep), at: 0)
+            keep = 0
+        }
+        var kept = Array(digits[..<keep])
+        let rest = digits[keep...]
+        let restIsZero = rest.allSatisfy { $0 == 0 }
+        let first = rest.first ?? 0
+        let tailBeyondFirstIsZero = rest.dropFirst().allSatisfy { $0 == 0 }
+        let awayFromZero: Bool
+        switch mode {
+        case .plain: awayFromZero = first >= 5
+        case .bankers: awayFromZero = first > 5 || (first == 5 && (!tailBeyondFirstIsZero || (kept.last ?? 0) % 2 == 1))
+        case .down: awayFromZero = negative && !restIsZero
+        case .up: awayFromZero = !negative && !restIsZero
+        }
+        if awayFromZero {
+            var index = kept.count - 1
+            while index >= 0 {
+                if kept[index] == 9 { kept[index] = 0; index -= 1 } else { kept[index] += 1; break }
+            }
+            if index < 0 { kept.insert(1, at: 0) }
+        }
+        var spelled = kept.isEmpty ? "0" : ""
+        for digit in kept { spelled.append(Character(Unicode.Scalar(digit + 48))) }
+        guard let significand = Decimal(string: spelled) else { return value }
+        if significand.isZero { return 0 }
+        return Decimal(sign: negative ? .minus : .plus, exponent: -scale, significand: significand)
+    }
 }
 #endif
