@@ -188,6 +188,40 @@ extension Array: @retroactive _ObjectiveCBridgeable {
         return result ?? []
     }
 }
+
+/// `dictionary as NSDictionary` and `nsDictionary as? [String: String]`, as with the runtime
+/// (ObjectiveCBridging.swift): Starscream reads a `CFDictionary` of HTTP headers as an
+/// `NSDictionary`.
+extension Dictionary: @retroactive _ObjectiveCBridgeable {
+    public typealias _ObjectiveCType = _WebNSDictionary
+    public func _bridgeToObjectiveC() -> _WebNSDictionary {
+        var entries: [AnyHashable: Any] = [:]
+        entries.reserveCapacity(count)
+        for (key, value) in self { entries[AnyHashable(key)] = value }
+        return _WebNSDictionary(entries: entries)
+    }
+    public static func _forceBridgeFromObjectiveC(_ source: _WebNSDictionary, result: inout [Key: Value]?) {
+        guard _conditionallyBridgeFromObjectiveC(source, result: &result) else {
+            fatalError("a dictionary's entries are not \(Key.self): \(Value.self)")
+        }
+    }
+    public static func _conditionallyBridgeFromObjectiveC(_ source: _WebNSDictionary, result: inout [Key: Value]?) -> Bool {
+        var converted: [Key: Value] = [:]
+        converted.reserveCapacity(source.entries.count)
+        for (key, value) in source.entries {
+            guard let typedKey = (key.base as? Key) ?? (key as? Key), let typedValue = value as? Value else { result = nil; return false }
+            converted[typedKey] = typedValue
+        }
+        result = converted
+        return true
+    }
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: _WebNSDictionary?) -> [Key: Value] {
+        guard let source else { return [:] }
+        var result: [Key: Value]?
+        _forceBridgeFromObjectiveC(source, result: &result)
+        return result ?? [:]
+    }
+}
 #endif
 
 /// A static ordered collection of objects (CVCalendar's weekday symbols, SwiftyFORM's values).
