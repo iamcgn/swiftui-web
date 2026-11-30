@@ -2833,6 +2833,12 @@
           "noFixture": "No widget shows on a page: WidgetConfigurationTests draws a configuration's entry view and checks its modifiers' values."
         },
         {
+          "api": "ActivityConfiguration / ActivityViewContext / DynamicIsland / DynamicIslandExpandedRegion / ActivityFamily / activityFamily / supplementalActivityFamilies / activityBackgroundTint / activitySystemActionForegroundColor (WidgetKit)",
+          "status": "partial",
+          "notes": "A Live Activity's views, as a widget extension declares them (OscarWeather's rain radar activity, 2026-11-29). A page has no Lock Screen or Dynamic Island, so no activity is shown; a configuration keeps its Lock Screen view and its Dynamic Island (the expanded regions in order with their positions and priorities, the compact and minimal views, the keyline tint and the URL a tap opens), which draw for attributes and a state the app makes, as a preview shows them. activityBackgroundTint draws behind the view; the system action color, vertical placement, content margins and supplemental families are kept by nothing. A view reads the medium family. Tests/CoreRuntimeTests/WidgetConfigurationTests.swift.",
+          "noFixture": "No activity shows on a page: WidgetConfigurationTests draws a configuration's Lock Screen view and checks its Dynamic Island's regions."
+        },
+        {
           "api": "EKEventStore / EKEvent / EKCalendar / EKAuthorizationStatus (EventKit)",
           "status": "stub",
           "notes": "pf-small-frameworks (2026-11-09): a page cannot reach the person's calendars, so every access request answers as a person who declined (not granted, no error), the status is denied, there is no default calendar, and saving or removing an event throws eventStoreNotAuthorized, as on a device without access. Events and calendars are values an app fills, so the code that adds an event compiles and runs (Pompaddo's CalendarManager). A new calendar (2026-11-22: EKCalendar(for:eventStore:) with a source, a CGColor and its type) is a value too, the store lists no sources, and saveCalendar / removeCalendar throw as saving an event does (Clendar's Shift). Not done: reading or writing any calendar (an .ics download would be a different API); recurrence rules (EKRecurrenceRule, hasRecurrenceRules), structured locations with a CLLocation, the store-changed notification name, and events as NSObjects (2026-11-24)",
@@ -2889,7 +2895,7 @@
         {
           "api": "Activity / ActivityAttributes / ActivityContent / ActivityAuthorizationInfo (ActivityKit)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-13): a Live Activity lives on the Lock Screen and in the Dynamic Island, which a browser does not have, so a page is a device without Live Activities, as an iPad is: activities read as not enabled, a request throws ActivityAuthorizationError.unsupported, the app's list of activities is empty and the update and push token streams never yield. The attributes, content, dismissal policies, push types and alert configurations are values an app declares, so the code that starts, updates and ends an activity compiles and takes the path it takes on such a device. Not done: showing an activity anywhere (the widget extension's ActivityConfiguration is not built for the web)",
+          "notes": "pf-small-frameworks (2026-11-13): a Live Activity lives on the Lock Screen and in the Dynamic Island, which a browser does not have, so a page is a device without Live Activities, as an iPad is: activities read as not enabled, a request throws ActivityAuthorizationError.unsupported, the app's list of activities is empty and the update and push token streams never yield. The attributes, content, dismissal policies, push types and alert configurations are values an app declares, so the code that starts, updates and ends an activity compiles and takes the path it takes on such a device. Not done: showing an activity anywhere (the widget extension's ActivityConfiguration keeps its views; see its row)",
           "noFixture": "Nothing to draw: CoreRuntimeTests check the requests and the authorization"
         },
         {

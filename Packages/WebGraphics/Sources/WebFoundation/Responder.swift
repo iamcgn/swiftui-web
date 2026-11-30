@@ -106,6 +106,11 @@ extension CharacterSet: ExpressibleByArrayLiteral {
     public init(arrayLiteral elements: Unicode.Scalar...) { self.init(scalars: Set(elements)) }
 }
 
+extension CharacterSet {
+    /// The scalars of a sequence (`CharacterSet(hyphenLikeScalars)`, as `SetAlgebra` makes one).
+    public init<S: Sequence>(_ sequence: S) where S.Element == Unicode.Scalar { self.init(scalars: Set(sequence)) }
+}
+
 #endif
 
 #if !canImport(ObjectiveC) && !os(WASI)
