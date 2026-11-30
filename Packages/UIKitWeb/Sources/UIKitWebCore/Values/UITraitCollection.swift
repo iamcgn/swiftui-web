@@ -21,6 +21,12 @@ public enum UITraitEnvironmentLayoutDirection: Int, Sendable {
 }
 
 /// The reading direction of the interface (`effectiveUserInterfaceLayoutDirection`).
+/// The side edge where the system stands bars vertically (iPhone Duo's cover screen, iOS 27.1).
+/// A browser window never does, so a page's traits read `.unspecified` unless an app sets one.
+public enum UIVerticalBarEdge: Int, Sendable {
+    case unspecified, leading, trailing
+}
+
 public enum UIUserInterfaceLayoutDirection: Int, Sendable {
     case leftToRight = 0, rightToLeft = 1
 }
@@ -78,6 +84,8 @@ public struct UITraitCollection: Hashable, Sendable {
     public var displayScale: CGFloat = 2
     public var layoutDirection: UITraitEnvironmentLayoutDirection = .leftToRight
     public var preferredContentSizeCategory: UIContentSizeCategory = .large
+    /// The edge where bars stand vertically; `.unspecified` where they run along the top and bottom.
+    public var verticalBarEdge: UIVerticalBarEdge = .unspecified
     /// The values of an app's own traits (`UITraitDefinition` types), set through overrides.
     var customTraits = _UICustomTraitValues()
 
@@ -115,6 +123,7 @@ public struct UITraitCollection: Hashable, Sendable {
             if t.verticalSizeClass != .unspecified { result.verticalSizeClass = t.verticalSizeClass }
             if t.layoutDirection != .unspecified { result.layoutDirection = t.layoutDirection }
             if t.preferredContentSizeCategory != .unspecified { result.preferredContentSizeCategory = t.preferredContentSizeCategory }
+            if t.verticalBarEdge != .unspecified { result.verticalBarEdge = t.verticalBarEdge }
             result.customTraits.merge(t.customTraits)
         }
         self = result
@@ -130,6 +139,12 @@ public struct UITraitCollection: Hashable, Sendable {
         set { _current = newValue }
     }
     nonisolated(unsafe) private static var _current = UITraitCollection()
+
+    /// The traits whose change can move bars to or from a side edge: the window's size classes
+    /// and its layout direction (which edge is leading).
+    public static var systemTraitsAffectingVerticalBarEdge: [UITrait] {
+        [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self]
+    }
 
     /// Whether the appearance differs between two collections (`traitCollectionDidChange`).
     public func hasDifferentColorAppearance(comparedTo other: UITraitCollection?) -> Bool {
