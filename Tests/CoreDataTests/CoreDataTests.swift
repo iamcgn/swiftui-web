@@ -150,6 +150,25 @@ struct CoreDataTests {
         let colors = [NSExpression(forConstantValue: "meteoalarm"): "red", NSExpression(forKeyPath: "kind"): "blue"]
         #expect(colors[NSExpression(forConstantValue: "meteoalarm")] == "red" && colors[NSExpression(forKeyPath: "kind")] == "blue")
         #expect(NSExpression(forConstantValue: "a") != NSExpression(forConstantValue: "b"))
+
+        // A block nested in a conditional is still equal only to itself, so two conditionals that
+        // read alike but choose by different blocks key different entries (review issue 516).
+        let always = NSPredicate(block: { _, _ in true }), never = NSPredicate(block: { _, _ in false })
+        func choosing(_ predicate: NSPredicate) -> NSExpression {
+            NSExpression(forConditional: predicate, trueExpression: NSExpression(forConstantValue: 1),
+                         falseExpression: NSExpression(forConstantValue: 2))
+        }
+        let first = choosing(always), second = choosing(never)
+        #expect(first.expressionValue(with: nil, context: nil) as? Int == 1 && second.expressionValue(with: nil, context: nil) as? Int == 2)
+        #expect(first.description == second.description && first != second)
+        #expect(first == choosing(always))
+        var keyed = [first: "first"]
+        keyed[second] = "second"
+        #expect(keyed.count == 2 && keyed[first] == "first" && keyed[second] == "second")
+        // The same holds for a block inside a compound predicate.
+        let both = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "index == YES"), always])
+        let other = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "index == YES"), never])
+        #expect(both.predicateFormat == other.predicateFormat && both != other)
     }
 
     @Test func sortDescriptorsSortDictionaries() {

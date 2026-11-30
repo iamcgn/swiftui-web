@@ -334,6 +334,10 @@ extension HostedScene {
 /// assistive focus moved to an element (`UIAccessibility.post`).
 public enum AccessibilityEvent: Equatable, Sendable {
     case announce(String)
+    /// An announcement spoken at once, cutting off other speech (a high speech priority).
+    case urgentAnnouncement(String)
+    /// An announcement spoken only if nothing else is announced alongside it (a low priority).
+    case quietAnnouncement(String)
     case focus(Int)
     /// The layout changed; the host re-reads its overlay (it does so every frame).
     case layoutChanged

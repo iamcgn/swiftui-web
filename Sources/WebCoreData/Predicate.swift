@@ -388,6 +388,31 @@ indirect enum _PredicateNode {
         }
     }
 
+    /// Whether a block predicate or block expression sits anywhere in the tree.
+    var holdsBlock: Bool {
+        switch self {
+        case .constant: return false
+        case .and(let nodes), .or(let nodes): return nodes.contains { $0.holdsBlock }
+        case .not(let node): return node.holdsBlock
+        case .block: return true
+        case .comparison(let l, _, let r, _, _, _): return l._holdsBlock || r._holdsBlock
+        }
+    }
+
+    /// The same conditions part by part, for trees that hold blocks: two block nodes never match,
+    /// as a block is equal only to the predicate that holds it.
+    func sameAs(_ other: _PredicateNode) -> Bool {
+        switch (self, other) {
+        case (.constant(let a), .constant(let b)): return a == b
+        case (.and(let a), .and(let b)), (.or(let a), .or(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0.sameAs($1) }
+        case (.not(let a), .not(let b)): return a.sameAs(b)
+        case (.comparison(let l1, let op1, let r1, let m1, let o1, let n1), .comparison(let l2, let op2, let r2, let m2, let o2, let n2)):
+            return op1 == op2 && m1 == m2 && o1 == o2 && n1 == n2 && l1 == l2 && r1 == r2
+        default: return false
+        }
+    }
+
     var format: String {
         switch self {
         case .constant(let value): return value ? "TRUEPREDICATE" : "FALSEPREDICATE"
@@ -731,13 +756,34 @@ struct _PredicateParser {
 }
 
 /// Two expressions are equal when they read the same, as Foundation's compare their parts; a block
-/// expression is equal only to itself (MapLibre styles key dictionaries by expressions).
+/// expression is equal only to itself (MapLibre styles key dictionaries by expressions), wherever
+/// it sits, so expressions holding blocks compare part by part, each block by identity.
 extension NSExpression: Hashable {
     public static func == (lhs: NSExpression, rhs: NSExpression) -> Bool {
         if lhs === rhs { return true }
-        if case .block = lhs.kind { return false }
-        if case .block = rhs.kind { return false }
-        return lhs.description == rhs.description
+        if !lhs._holdsBlock && !rhs._holdsBlock { return lhs.description == rhs.description }
+        switch (lhs.kind, rhs.kind) {
+        case (.conditional(let p1, let t1, let f1), .conditional(let p2, let t2, let f2)):
+            return p1 == p2 && t1 == t2 && f1 == f2
+        case (.aggregate(let a), .aggregate(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0 == $1 }
+        case (.function(let n1, let a1), .function(let n2, let a2)):
+            return n1 == n2 && a1.count == a2.count && zip(a1, a2).allSatisfy { $0 == $1 }
+        default:
+            // A block, or a block against an expression of another kind.
+            return false
+        }
+    }
+
+    /// Whether a block expression or block predicate sits anywhere in the expression.
+    var _holdsBlock: Bool {
+        switch kind {
+        case .block: return true
+        case .conditional(let p, let t, let f): return p._node.holdsBlock || t._holdsBlock || f._holdsBlock
+        case .aggregate(let items): return items.contains { $0._holdsBlock }
+        case .function(_, let args): return args.contains { $0._holdsBlock }
+        case .constant, .evaluatedObject, .keyPath, .variable: return false
+        }
     }
     public func hash(into hasher: inout Hasher) {
         if case .block = kind { hasher.combine(ObjectIdentifier(self)) } else { hasher.combine(description) }
@@ -750,9 +796,8 @@ extension NSExpression: Hashable {
 extension NSPredicate: Hashable {
     public static func == (lhs: NSPredicate, rhs: NSPredicate) -> Bool {
         if lhs === rhs { return true }
-        if case .block = lhs._node { return false }
-        if case .block = rhs._node { return false }
-        return lhs.predicateFormat == rhs.predicateFormat
+        if !lhs._node.holdsBlock && !rhs._node.holdsBlock { return lhs.predicateFormat == rhs.predicateFormat }
+        return lhs._node.sameAs(rhs._node)
     }
     public func hash(into hasher: inout Hasher) {
         if case .block = _node { hasher.combine(ObjectIdentifier(self)) } else { hasher.combine(predicateFormat) }

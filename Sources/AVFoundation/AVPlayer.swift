@@ -314,12 +314,14 @@ public class AVPlayer: NSObject {
                 if self.rate != 0 { self.timeObservers[ObjectIdentifier(token)]?.call(self.currentTime()) }
             }
         }
-        timeObservers[ObjectIdentifier(token)] = _PeriodicTimeObserver(queue: queue, block: block, task: task)
+        timeObservers[ObjectIdentifier(token)] = _PeriodicTimeObserver(token: token, queue: queue, block: block, task: task)
         return token
     }
-    /// Stops the calls of the observer `observer` names (a token from `addPeriodicTimeObserver`).
+    /// Stops the calls of the observer `observer` names (a token from `addPeriodicTimeObserver`):
+    /// once this returns no call begins, not even one already queued on the observer's queue.
     public func removeTimeObserver(_ observer: Any) {
         guard let token = observer as? _TimeObserver else { return }
+        token.remove()
         timeObservers.removeValue(forKey: ObjectIdentifier(token))?.task.cancel()
     }
 
@@ -376,18 +378,25 @@ extension AVPlayer {
     }
 }
 
-/// The token a periodic time observer returns.
-final class _TimeObserver: Sendable {}
+/// The token a periodic time observer returns; it knows when its observer was removed, so a
+/// call queued before the removal does not begin after it.
+final class _TimeObserver: @unchecked Sendable {
+    private let lock = NSLock()
+    private var removed = false
+    var isRemoved: Bool { lock.lock(); defer { lock.unlock() }; return removed }
+    func remove() { lock.lock(); removed = true; lock.unlock() }
+}
 
 /// A periodic time observer: where it is called, what it calls, and the task that ticks it.
 struct _PeriodicTimeObserver {
+    let token: _TimeObserver
     let queue: DispatchQueue?
     let block: @Sendable (CMTime) -> Void
     let task: Task<Void, Never>
 
     func call(_ time: CMTime) {
         if let queue, !(queue === DispatchQueue.main || queue.label == DispatchQueue.main.label) {
-            queue.async { block(time) }
+            queue.async { [token, block] in if !token.isRemoved { block(time) } }
         } else {
             block(time)
         }

@@ -48,6 +48,27 @@ private struct CityIntent: WidgetConfigurationIntent {
         AccessibilityNotification.Announcement(AttributedString("Redeemed")).post()
         #expect(runtime.takeAccessibilityEvents() == [.announce("Invalid code"), .layoutChanged, .screenChanged, .announce("Page 2 of 5"), .announce("Redeemed")])
         #expect(runtime.takeAccessibilityEvents().isEmpty)
+
+        // The same words at different speech priorities reach the host apart (review issue 490).
+        var urgent = AttributedString("Camera active")
+        urgent[_AccessibilitySpeechAnnouncementPriorityAttribute.self] = .high
+        var quiet = AttributedString("Camera active")
+        quiet[_AccessibilitySpeechAnnouncementPriorityAttribute.self] = .low
+        AccessibilityNotification.Announcement(urgent).post()
+        AccessibilityNotification.Announcement(AttributedString("Camera active")).post()
+        AccessibilityNotification.Announcement(quiet).post()
+        AccessibilityNotification.Announcement(NSAttributedString(string: "Camera active", attributes: [
+            NSAttributedString.Key("UIAccessibilitySpeechAttributeAnnouncementPriority"): _AccessibilitySpeechAnnouncementPriorityAttribute.Priority.high,
+        ])).post()
+        #expect(runtime.takeAccessibilityEvents() == [.urgentAnnouncement("Camera active"), .announce("Camera active"),
+                                                      .quietAnnouncement("Camera active"), .urgentAnnouncement("Camera active")])
+        #if !canImport(Darwin)
+        // Apps name the attribute by its key path (Apple's own scope declares it on Darwin).
+        var named = AttributedString("Recording")
+        named.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(named).post()
+        #expect(runtime.takeAccessibilityEvents() == [.urgentAnnouncement("Recording")])
+        #endif
     }
 
     @Test func aScaledFontMultipliesItsSize() {

@@ -370,8 +370,12 @@ public struct ModelConfiguration: Hashable, Sendable {
     public let isStoredInMemoryOnly: Bool
     public let allowsSave: Bool
     public let schema: Schema?
+    /// The path of the store's file when the configuration gives one (`url`): two files in
+    /// different places are different stores, whatever their names.
+    let _storePath: String?
     public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true) {
         self.name = name ?? "default"
+        _storePath = nil
         self.schema = schema
         self.isStoredInMemoryOnly = isStoredInMemoryOnly
         self.allowsSave = allowsSave
@@ -384,13 +388,19 @@ public struct ModelConfiguration: Hashable, Sendable {
         self.init(name, schema: schema, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: allowsSave)
     }
 
-    /// The form that names the store's file (`url`): the browser keeps a store under a name, so
-    /// the configuration's name, or else the file's name without its extension, names it.
+    /// The form that names the store's file (`url`): the configuration's name, or else the
+    /// file's name without its extension, names it, and the browser keeps the store under the
+    /// file's whole path, so files with one name in different places stay apart.
     public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true,
                 cloudKitDatabase: CloudKitDatabase = .automatic) {
         let file = url.lastPathComponent
         let stem = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
-        self.init(name ?? (stem.isEmpty ? (file.isEmpty ? nil : file) : stem), schema: schema, isStoredInMemoryOnly: false, allowsSave: allowsSave)
+        self.name = name ?? (stem.isEmpty ? (file.isEmpty ? "default" : file) : stem)
+        self.schema = schema
+        isStoredInMemoryOnly = false
+        self.allowsSave = allowsSave
+        let path = url.path
+        _storePath = path.isEmpty ? nil : path
     }
 
     /// The app group a store lives in.
@@ -433,7 +443,9 @@ public final class ModelContainer: @unchecked Sendable {
     public init(for schema: Schema, configurations: [ModelConfiguration]) throws {
         self.schema = schema
         self.configurations = configurations.isEmpty ? [ModelConfiguration(schema: schema)] : configurations
-        store = try _ModelStore(name: self.configurations[0].name, schema: schema, inMemory: self.configurations[0].isStoredInMemoryOnly)
+        let first = self.configurations[0]
+        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly,
+                                formerName: first._storePath == nil ? nil : first.name)
     }
     public convenience init(for schema: Schema, configurations: ModelConfiguration...) throws { try self.init(for: schema, configurations: configurations) }
     public convenience init(for types: any PersistentModel.Type..., configurations: ModelConfiguration...) throws {
@@ -887,7 +899,9 @@ public final class _ModelStore: @unchecked Sendable {
     /// Counts the store's writes; a context whose last sync saw this generation is current.
     private(set) var generation = 0
     private var counters: [String: Int] = [:]
-    init(name: String, schema: Schema, inMemory: Bool) throws {
+    /// `formerName` is where an earlier build kept a store that is now kept under its file's
+    /// path: the store is read from there once if nothing is kept under the path yet.
+    init(name: String, schema: Schema, inMemory: Bool, formerName: String? = nil) throws {
         self.name = name
         self.schema = schema
         self.inMemory = inMemory
@@ -897,7 +911,7 @@ public final class _ModelStore: @unchecked Sendable {
         // (an in-memory stand-in would be reported as persistence that is not there).
         guard let host = Host.store else { throw SwiftDataError.storageUnavailable(name, reason: "no host storage is bound") }
         let json: String?
-        do { json = try host.load(name) } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
+        do { json = try host.load(name) ?? formerName.flatMap { try host.load($0) } } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
         guard let json else { return }   // the first open: empty
         guard let stored = _StoreCodec.decode(json, store: name) else { throw SwiftDataError.corruptStore(name) }
         // Another schema version wrote the store: no migration here, and its bytes stay as they
