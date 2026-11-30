@@ -48,8 +48,9 @@ private struct Sticker: View {
     struct Scoped: View {
         let model: Model
         var body: some View {
+            // The sun layers' shape: an animatable modifier applied in the body.
             Color.blue.animation(.linear(duration: 1)) { content in
-                content.frame(width: 40 + model.extra, height: 10)._probe("scoped")
+                content.modifier(Widen(extra: model.extra))
             }
         }
     }
@@ -124,13 +125,13 @@ private struct Sticker: View {
     @Test func animationBodyAnimatesItsModifiers() {
         let model = Model()
         let r = runtime(Scoped(model: model))
-        #expect(r.probeFrames["scoped"]?.width == 40)
+        #expect(r.probeFrames["widened"]?.width == 40)
         model.extra = 100
         r.layout(in: CGSize(width: 400, height: 200))
         tick(r, 0.5)
-        #expect(r.probeFrames["scoped"]?.width == 90)
+        #expect(r.probeFrames["widened"]?.width == 90)
         tick(r, 0.6)
-        #expect(r.probeFrames["scoped"]?.width == 140)
+        #expect(r.probeFrames["widened"]?.width == 140)
     }
 }
 #endif
