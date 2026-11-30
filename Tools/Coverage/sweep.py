@@ -332,14 +332,23 @@ QUOTED_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+/[^"\n]+)"', r
 
 
 WASI_POSIX_COMPAT = Path(__file__).resolve().parent / "wasi-posix-compat.h"
-# The calls wasi-posix-compat.h stands in for, each with what marks a package's own declaration.
-WASI_MISSING_CALLS = {"dup": re.compile(r'\bint[ \t]+dup[ \t]*\(')}
+# Headers wasi-libc leaves out for preview 1 (netdb.h, net/if.h), written from POSIX with calls
+# that fail at run time. Every sweep build puts the folder after the SDK's own (-idirafter), for
+# C targets and for the Swift targets that import them, so an SDK that ships a header keeps it.
+WASI_INCLUDE = Path(__file__).resolve().parent / "wasi-include"
+# The calls wasi-posix-compat.h stands in for; a package that declares one keeps its own.
+WASI_MISSING_CALLS = ("dup", "pipe", "socket", "connect", "bind", "listen", "sendto", "recvfrom",
+                      "getsockname", "getpeername", "setsockopt")
+# The constants it defines when the SDK has none (each behind #ifndef).
+WASI_MISSING_CONSTANTS = ("SOL_IP", "SOL_TCP", "SOL_UDP", "SOL_IPV6", "SO_REUSEADDR", "SO_ERROR",
+                          "SO_SNDBUF", "SO_RCVBUF", "SO_KEEPALIVE", "EHOSTDOWN")
 
 
 def wasi_missing_calls(root: Path):
-    """The POSIX calls wasi-libc lacks that a C target's sources make without declaring them
-    (Runestone's vendored tree-sitter calls `dup`), which wasi-posix-compat.h supplies."""
-    found = set()
+    """What a C target uses that wasi-posix-compat.h supplies: the calls it makes without
+    declaring them (Runestone's vendored tree-sitter calls `dup`, c-ares `socket` and `pipe`),
+    and "" when it names one of the constants (BoringSSL's SO_KEEPALIVE)."""
+    found, declared = set(), set()
     for f in files_under(root):
         if not (f.is_file() and f.suffix in C_SOURCES | C_HEADERS):
             continue
@@ -347,12 +356,27 @@ def wasi_missing_calls(root: Path):
             text = f.read_text(errors="replace")
         except OSError:
             continue
-        for name, declared in WASI_MISSING_CALLS.items():
-            if declared.search(text):
-                return set()
-            if re.search(rf'(?<![A-Za-z0-9_.>]){name}[ \t]*\(', text):
+        for name in WASI_MISSING_CALLS:
+            if re.search(rf'\b(?:int|ssize_t)[ \t\*]+{name}[ \t]*\(', text):
+                declared.add(name)
+            elif re.search(rf'(?<![A-Za-z0-9_.>]){name}[ \t]*\(', text):
                 found.add(name)
-    return found
+        if any(re.search(rf'\b{c}\b', text) for c in WASI_MISSING_CONSTANTS):
+            found.add("")
+    return found - declared
+
+
+def wasi_pthread_calls(root: Path) -> bool:
+    """Whether a C target starts threads (c-ares' resolver thread): wasi-libc then needs
+    _WASI_EMULATED_PTHREAD, whose calls fail at run time, and its emulation library."""
+    for f in files_under(root):
+        if f.is_file() and f.suffix in C_SOURCES:
+            try:
+                if "pthread_create" in f.read_text(errors="replace"):
+                    return True
+            except OSError:
+                pass
+    return False
 
 
 def vendored_quote_dirs(root: Path, public_headers: str, settings):
@@ -1956,7 +1980,13 @@ def cmd_prepare(args):
                 missing = wasi_missing_calls(dest_root)
                 if missing:
                     flags += ["-include", str(WASI_POSIX_COMPAT)]
-                    print(f"{t['module']}: WASI stand-ins for " + ", ".join(sorted(missing)), flush=True)
+                    flags += [f"-DSWIFTUIWEB_WASI_{name}" for name in sorted(missing) if name]
+                    print(f"{t['module']}: WASI stand-ins for "
+                          + ", ".join(sorted(n or "socket constants" for n in missing)), flush=True)
+                threads = wasi_pthread_calls(dest_root)
+                if threads:
+                    flags += ["-D_WASI_EMULATED_PTHREAD"]
+                    print(f"{t['module']}: WASI's emulated threads", flush=True)
                 if flags:
                     settings.append(f".unsafeFlags({json.dumps(flags)})")
                 decls.append(
@@ -1965,7 +1995,10 @@ def cmd_prepare(args):
                     + (f'            exclude: [{", ".join(json.dumps(e) for e in excludes)}],\n' if excludes else "")
                     + (f'            sources: [{", ".join(json.dumps(e) for e in sources)}],\n' if sources else "")
                     + f'            publicHeadersPath: {json.dumps(t["public_headers"])},\n'
-                    + f'            cSettings: [{", ".join(settings)}]\n        ),'
+                    + f'            cSettings: [{", ".join(settings)}]'
+                    + (',\n            linkerSettings: [.linkedLibrary("wasi-emulated-pthread", .when(platforms: [.wasi]))]'
+                       if threads else "")
+                    + '\n        ),'
                 )
                 continue
             # SwiftPM gives each package its own -package-name, so `package` declarations stay
@@ -2316,7 +2349,8 @@ def cmd_run(args):
 
     def build(target, timeout):
         cmd = ["swift", "build", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
-               "--swift-sdk", args.sdk, "--target", target]
+               "--swift-sdk", args.sdk, "--target", target,
+               "-Xcc", "-idirafter", "-Xcc", str(WASI_INCLUDE)]
         try:
             r = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
             out, code = r.stdout + r.stderr, r.returncode
