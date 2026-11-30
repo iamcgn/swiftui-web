@@ -133,11 +133,15 @@ private struct TestDefinition: AttributedTextFormattingDefinition {
         runtime.mount(List {
             Text("Apple")._probe("plain")
             Text("Apple").listRowInsets(.leading, 30)._probe("leading")
+            Text("Apple").listRowInsets(.leading, 40)._probe("wider")
             Text("Apple").listRowInsets(.leading, nil)._probe("reset")
         })
         runtime.layout(in: CGSize(width: 320, height: 300))
-        let plain = runtime.probeFrames["plain"]!, leading = runtime.probeFrames["leading"]!, reset = runtime.probeFrames["reset"]!
-        #expect(leading.minX == 30 && plain.minX != 30)
+        let plain = runtime.probeFrames["plain"]!, leading = runtime.probeFrames["leading"]!
+        let wider = runtime.probeFrames["wider"]!, reset = runtime.probeFrames["reset"]!
+        // The inset is measured from the list's margin, so 10 more points of it move the row 10.
+        #expect(wider.minX - leading.minX == 10)
+        #expect(leading.minX != plain.minX)
         #expect(reset.minX == plain.minX)
         // Only the leading edge moved: the row is as tall as the plain one.
         #expect(leading.height == plain.height)
