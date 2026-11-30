@@ -241,6 +241,23 @@ extension TextEditor {
 
 // MARK: - Modifiers
 
+/// The constraints of the formatting definition in effect, which an attributed editor applies
+/// to its text's runs before it paints them.
+package struct _AttributedTextFormattingConstraints: @unchecked Sendable {
+    package let constrain: (inout AttributeContainer) -> Void
+}
+
+package struct AttributedTextFormattingKey: EnvironmentKey {
+    package static let defaultValue: _AttributedTextFormattingConstraints? = nil
+}
+
+extension EnvironmentValues {
+    package var _attributedTextFormatting: _AttributedTextFormattingConstraints? {
+        get { self[AttributedTextFormattingKey.self] }
+        set { self[AttributedTextFormattingKey.self] = newValue }
+    }
+}
+
 /// Where the system shows controls for formatting text.
 public struct TextInputFormattingControlPlacement: Sendable {
     /// A set of places for formatting controls.
@@ -261,9 +278,10 @@ public struct TextInputFormattingControlPlacement: Sendable {
 }
 
 extension View {
-    /// Applies `definition` to the rich text editors and attributed text inside this view.
+    /// Applies `definition` to the rich text editors inside this view: an editor over an
+    /// attributed string paints each run with the attributes the definition's constraints give it.
     nonisolated public func attributedTextFormattingDefinition<D: AttributedTextFormattingDefinition>(_ definition: D) -> some View {
-        self
+        environment(\._attributedTextFormatting, _AttributedTextFormattingConstraints(constrain: { definition._constrain(&$0) }))
     }
 
     /// Shows or hides the system's text formatting controls at `placement`. A page's text input
