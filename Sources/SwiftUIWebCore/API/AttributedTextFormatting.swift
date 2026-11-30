@@ -128,7 +128,9 @@ extension AttributedTextFormatting {
             set { _container[Attribute.self] = newValue }
         }
 
-        /// Another attribute's value, to read.
+        /// Another attribute's value, to read. Disfavoured, so that the constrained attribute
+        /// (which can be set) is the one a member of its name means.
+        @_disfavoredOverload
         public subscript<K: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeDynamicLookup, K>) -> K.Value? where K.Value: Sendable {
             _container[K.self]
         }

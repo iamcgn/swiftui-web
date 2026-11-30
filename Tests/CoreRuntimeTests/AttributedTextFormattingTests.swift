@@ -42,6 +42,16 @@ private struct TagsArePurple: AttributedTextValueConstraint {
     }
 }
 
+/// Reads and sets its own attribute: the settable member is the one its name means.
+private struct MoodAtMostTwo: AttributedTextValueConstraint {
+    typealias Scope = AttributeScopes.FormattingTestAttributes
+    typealias AttributeKey = MoodAttribute
+
+    func constrain(_ container: inout Attributes) {
+        if let mood = container.mood, mood > 2 { container.mood = 2 }
+    }
+}
+
 private struct TestDefinition: AttributedTextFormattingDefinition {
     typealias Scope = AttributeScopes.FormattingTestAttributes
     let limitsMood: Bool
@@ -74,6 +84,11 @@ private struct TestDefinition: AttributedTextFormattingDefinition {
         TestDefinition(limitsMood: false).constrain(&plain)
         #expect(plain[ForegroundColor.self] == nil)
         #expect(plain[MoodAttribute.self] == 5)
+
+        var lively = AttributeContainer()
+        lively[MoodAttribute.self] = 7
+        MoodAtMostTwo().constrain(&lively)
+        #expect(lively[MoodAttribute.self] == 2)
 
         // An allowed value stays.
         var calm = AttributeContainer()

@@ -32,7 +32,7 @@ extension Group: ToolbarContent where Content: ToolbarContent {
         self.init(_content: content())
     }
 
-    public var body: Never { fatalError("Group has no body") }
+    public var body: Never { return fatalError("Group has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { content._toolbarItems }
 }
 
