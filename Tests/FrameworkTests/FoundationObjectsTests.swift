@@ -68,6 +68,22 @@ extension Set: _BothSetForms {}
         #endif
     }
 
+    /// Starscream's HTTP handlers: a dictionary of headers `as NSDictionary`, walked as pairs of
+    /// `Any`, and an `NSDictionary` back `as? [String: String]` (review issue 509).
+    @Test func dictionariesBridgeToNSDictionary() {
+        let headers: [String: Any] = ["Upgrade": "websocket", "Content-Length": 0]
+        let nsHeaders = headers as NSDictionary
+        #expect(nsHeaders.count == 2)
+        var strings = [String: String]()
+        for (key, value) in nsHeaders {
+            if let key = key as? String, let value = value as? String { strings[key] = value }
+        }
+        #expect(strings == ["Upgrade": "websocket"])
+        let back = NSDictionary(dictionary: ["Upgrade": "websocket"]) as? [String: String]
+        #expect(back == ["Upgrade": "websocket"])
+        #expect(nsHeaders as? [String: String] == nil)
+    }
+
     @Test func mutableDictionaries() {
         let dictionary = NSMutableDictionary()
         dictionary["name"] = "Ada"
