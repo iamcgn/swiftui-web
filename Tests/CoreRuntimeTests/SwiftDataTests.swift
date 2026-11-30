@@ -552,8 +552,7 @@ private struct QueryView<T: PersistentModel>: View {
     }
 
     @Test @MainActor func storesAtDifferentPathsWithOneFileNameStayApart() throws {
-        // Two files named default.store in different folders are two stores (review issue 493),
-        // and a store an earlier build kept under the file's name is still read once.
+        // Two files named default.store in different folders are two stores (review issue 493).
         nonisolated(unsafe) var saved: [String: String] = [:]
         _ModelStore.Host.store = (load: { saved[$0] }, save: { name, json in saved[name] = json })
         defer { _ModelStore.Host.store = nil }
@@ -573,13 +572,15 @@ private struct QueryView<T: PersistentModel>: View {
         #expect(try opened("second").mainContext.fetch(FetchDescriptor<DBModel.Currency>()).map(\.code) == ["SEK"])
         #expect(ModelConfiguration(url: URL(fileURLWithPath: "/tmp/a/default.store")) != ModelConfiguration(url: URL(fileURLWithPath: "/tmp/b/default.store")))
 
-        // An earlier build kept the store under the file's name: a fresh path reads it from there.
-        let former = "former-\(tag)"
-        let old = try ModelContainer(for: schema, configurations: [ModelConfiguration(former, schema: schema)])
-        old.mainContext.insert(DBModel.Currency(code: "NOK", symbol: "kr", name: "Norwegian krone"))
-        try old.mainContext.save()
-        let moved = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: URL(fileURLWithPath: "/tmp/moved-\(tag)/\(former).store"))])
-        #expect(try moved.mainContext.fetch(FetchDescriptor<DBModel.Currency>()).map(\.code) == ["NOK"])
+        // A store kept under the file's name alone, as a named configuration keeps it, is another
+        // store: a fresh path does not read it, however often it is opened (review issue 525).
+        let named = try ModelContainer(for: schema, configurations: [ModelConfiguration("default", schema: schema)])
+        named.mainContext.insert(DBModel.Currency(code: "NOK", symbol: "kr", name: "Norwegian krone"))
+        try named.mainContext.save()
+        for _ in 0..<2 {
+            #expect(try opened("third").mainContext.fetchCount(FetchDescriptor<DBModel.Currency>()) == 0)
+        }
+        #expect(try opened("first").mainContext.fetch(FetchDescriptor<DBModel.Currency>()).map(\.code) == ["EUR"])
     }
 
     @Test @MainActor func persistentStorageThatIsMissingOrRefusesIsAnError() throws {

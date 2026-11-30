@@ -448,8 +448,7 @@ public final class ModelContainer: @unchecked Sendable {
         self.schema = schema
         self.configurations = configurations.isEmpty ? [ModelConfiguration(schema: schema)] : configurations
         let first = self.configurations[0]
-        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly,
-                                formerName: first._storePath == nil ? nil : first.name)
+        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly)
     }
     public convenience init(for schema: Schema, configurations: ModelConfiguration...) throws { try self.init(for: schema, configurations: configurations) }
     public convenience init(for types: any PersistentModel.Type..., configurations: ModelConfiguration...) throws {
@@ -903,9 +902,7 @@ public final class _ModelStore: @unchecked Sendable {
     /// Counts the store's writes; a context whose last sync saw this generation is current.
     private(set) var generation = 0
     private var counters: [String: Int] = [:]
-    /// `formerName` is where an earlier build kept a store that is now kept under its file's
-    /// path: the store is read from there once if nothing is kept under the path yet.
-    init(name: String, schema: Schema, inMemory: Bool, formerName: String? = nil) throws {
+    init(name: String, schema: Schema, inMemory: Bool) throws {
         self.name = name
         self.schema = schema
         self.inMemory = inMemory
@@ -915,7 +912,7 @@ public final class _ModelStore: @unchecked Sendable {
         // (an in-memory stand-in would be reported as persistence that is not there).
         guard let host = Host.store else { throw SwiftDataError.storageUnavailable(name, reason: "no host storage is bound") }
         let json: String?
-        do { json = try host.load(name) ?? formerName.flatMap { try host.load($0) } } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
+        do { json = try host.load(name) } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
         guard let json else { return }   // the first open: empty
         guard let stored = _StoreCodec.decode(json, store: name) else { throw SwiftDataError.corruptStore(name) }
         // Another schema version wrote the store: no migration here, and its bytes stay as they
