@@ -135,11 +135,17 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     private func rowInsets(_ node: ViewNode) -> EdgeInsets {
-        if let insets = node.layoutValue(for: ListRowInsetsKey.self) { return insets }
-        if profile.rowPadding > 0 {
-            return EdgeInsets(top: profile.rowPadding, leading: profile.contentInset, bottom: profile.rowPadding, trailing: profile.contentInset)
+        let standard = profile.rowPadding > 0
+            ? EdgeInsets(top: profile.rowPadding, leading: profile.contentInset, bottom: profile.rowPadding, trailing: profile.contentInset)
+            : EdgeInsets(top: PlatformMetrics.listRowVerticalInset, leading: 0, bottom: PlatformMetrics.listRowVerticalInset, trailing: 0)
+        var insets = node.layoutValue(for: ListRowInsetsKey.self) ?? standard
+        for set in node.layoutValue(for: ListRowEdgeInsetsKey.self)?.parts ?? [] {
+            if set.edges.contains(Edge.Set.top) { insets.top = set.length ?? standard.top }
+            if set.edges.contains(Edge.Set.leading) { insets.leading = set.length ?? standard.leading }
+            if set.edges.contains(Edge.Set.bottom) { insets.bottom = set.length ?? standard.bottom }
+            if set.edges.contains(Edge.Set.trailing) { insets.trailing = set.length ?? standard.trailing }
         }
-        return EdgeInsets(top: PlatformMetrics.listRowVerticalInset, leading: 0, bottom: PlatformMetrics.listRowVerticalInset, trailing: 0)
+        return insets
     }
 
     /// Whether the style lays out the iOS way (rows padded, headers with their own gaps).

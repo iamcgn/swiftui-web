@@ -37,7 +37,7 @@ public struct TextSelection: Equatable, Sendable {
 /// A view that can display and edit long-form text.
 public struct TextEditor: View {
     package let text: Binding<String>
-    package let selection: Binding<TextSelection?>?
+    package var selection: Binding<TextSelection?>?
 
     /// Creates a plain text editor.
     public init(text: Binding<String>) {
@@ -302,7 +302,7 @@ extension View {
 public struct _TextEditorHost: View {
     package let text: Binding<String>
     package let value: String
-    package let selection: Binding<TextSelection?>?
+    package var selection: Binding<TextSelection?>?
     /// The selection's value as the body read it (so a change re-evaluates the node).
     package let selected: TextSelection?
     package let paintsBackground: Bool

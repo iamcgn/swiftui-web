@@ -99,7 +99,8 @@ struct _ToolbarItemEnvironment: ViewModifier, _EnvironmentModifier {
 @MainActor @preconcurrency
 public protocol ToolbarContent {
     associatedtype Body: ToolbarContent
-    var body: Body { get }
+    /// The content's items, built as a `toolbar` modifier's are.
+    @ToolbarContentBuilder var body: Body { get }
     /// The resolved items (primitive content overrides this).
     /// Nonisolated as the result builders resolve it eagerly (the conformer's `body` is main-actor
     /// isolated, like Apple's; a toolbar is built from a view body).
@@ -118,7 +119,7 @@ extension ToolbarContent {
 public protocol CustomizableToolbarContent: ToolbarContent {}
 
 extension Never: ToolbarContent {
-    public var body: Never { fatalError("Never has no body") }
+    public var body: Never { return fatalError("Never has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -144,7 +145,7 @@ public struct ToolbarItem<ID: Hashable, Content: View>: ToolbarContent, Customiz
 
     package var showsByDefault = true
 
-    public var body: Never { fatalError("ToolbarItem has no body") }
+    public var body: Never { return fatalError("ToolbarItem has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: id.map { AnyHashable($0) }, placement: placement, view: AnyView(content), isGroup: false, showsByDefault: showsByDefault)] } }
 }
 
@@ -159,7 +160,7 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent, CustomizableToolb
         self.content = content()
     }
 
-    public var body: Never { fatalError("ToolbarItemGroup has no body") }
+    public var body: Never { return fatalError("ToolbarItemGroup has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(content), isGroup: true)] } }
 }
 
@@ -168,7 +169,7 @@ public struct _ToolbarContentList: ToolbarContent, CustomizableToolbarContent {
     public typealias Body = Never
     nonisolated public let items: [_ToolbarItemData]
     nonisolated public init(items: [_ToolbarItemData]) { self.items = items }
-    public var body: Never { fatalError("_ToolbarContentList has no body") }
+    public var body: Never { return fatalError("_ToolbarContentList has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { items }
 }
 
@@ -375,7 +376,7 @@ public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
         self.placement = placement
     }
 
-    public var body: Never { fatalError("ToolbarSpacer has no body") }
+    public var body: Never { return fatalError("ToolbarSpacer has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -390,7 +391,7 @@ public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolb
         self.content = content()
     }
 
-    public var body: Never { fatalError("ToolbarTitleMenu has no body") }
+    public var body: Never { return fatalError("ToolbarTitleMenu has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -419,7 +420,7 @@ public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableTo
         self.content = content()
     }
 
-    public var body: Never { fatalError("ToolbarOverflowMenu has no body") }
+    public var body: Never { return fatalError("ToolbarOverflowMenu has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] {
         MainActor.assumeIsolated {
             ToolbarItem(placement: .primaryAction) {
