@@ -321,6 +321,13 @@ open class UITextField: UIControl {
         return CGRect(x: start.minX, y: start.minY, width: end.minX - start.minX, height: start.height)
     }
 
+    /// The rectangles the range covers: the one line's (none for an empty range). Open, as
+    /// UIKit's is, so a subclass can draw no selection (Dime's icon field returns none).
+    open func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
+        guard characterRange(range).length > 0 else { return [] }
+        return [_UITextSelectionRect(rect: firstRect(for: range))]
+    }
+
     /// How far into the text rect the first `offset` UTF-16 units reach, with the alignment's inset.
     private func caretOffset(upTo offset: Int, in rect: CGRect) -> CGFloat {
         let whole = isSecureTextEntry ? String(repeating: "•", count: (text ?? "").count) : (text ?? "")

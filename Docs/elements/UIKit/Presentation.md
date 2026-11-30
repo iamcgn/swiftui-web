@@ -107,7 +107,9 @@ handler, `UIActivityType`, `UIActivity` and `UIActivityItemSource` accepted),
 lives in WebGraphics so both frameworks share it — `allowsMultipleSelection`,
 `forExporting:`, `UIDocumentPickerDelegate`) and `UIImagePickerController` (`sourceType`,
 `isSourceTypeAvailable`, `UIImagePickerControllerDelegate` with `originalImage`, `imageURL`
-and `mediaType`). None draws a sheet of its own: presenting one asks the host from
+and `mediaType`), and `UIColorPickerViewController` (2026-11-30, Dime: `selectedColor`,
+`supportsAlpha`, `UIColorPickerViewControllerDelegate`; `HostedScene.colorPanelHandler`, the
+same chooser SwiftUI's `ColorPicker` opens). None draws a sheet of its own: presenting one asks the host from
 `viewDidAppear` and dismisses itself when the host answers. The hosts (`HostedScene`'s
 `shareHandler`, `fileOpenHandler`, `fileSaveHandler`; a hosting SwiftUI runtime hands its own
 to hosted UIKit trees through `_PlatformViewTree.connectHostServices`, and a
@@ -125,6 +127,14 @@ to hosted UIKit trees through `_PlatformViewTree.connectHostServices`, and a
   picker) and `NSSavePanel`; the picked files' own URLs reach the delegate.
 - Headless and the simulator harness: no host services, so the sheets complete uncompleted
   or cancelled at once.
+- The colour picker presents a clear full-screen view (`overFullScreen`) and asks for the
+  browser's `<input type="color">` or `NSColorPanel`. Each pick becomes `selectedColor`, with
+  the selected colour's alpha kept because neither chooser picks opacity, and reaches the
+  delegate (`continuously` is false: the choosers do not say whether the user is dragging).
+  The chooser closing, or a tap on the clear view, dismisses the picker and finishes it. In a
+  representable the runtime's chooser opens and passes the answers for requests no well made
+  to the scene (`_HostServices.color`, `answerColor`). Without a chooser the picker finishes at
+  once. `DimeUIKitTests` and `HostedSystemSheetTests` cover it.
 
 `SystemSheetTests` (the requests and completions), `HostedSystemSheetTests` (through a
 representable — a presented controller in a hosted tree now appears, so its `viewDidAppear`
