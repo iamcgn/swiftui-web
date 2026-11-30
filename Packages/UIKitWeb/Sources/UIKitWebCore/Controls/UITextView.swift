@@ -830,6 +830,25 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         return rect
     }
 
+    /// The rectangles the range covers, one for each line it touches (view coordinates). Open,
+    /// as UIKit's is, so a subclass can draw no selection at all.
+    open func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
+        let characters = characterRange(range)
+        let layout = layoutManager.laidOut()
+        guard characters.length > 0 else { return [] }
+        let end = characters.location + characters.length
+        let indices = layout.lineIndices(touching: characters)
+        return indices.enumerated().map { position, index in
+            let line = layout.lines[index].characters
+            let start = max(characters.location, line.location)
+            let stop = min(end, line.location + line.length)
+            var rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: start, length: max(0, stop - start)), in: textContainer)
+            rect.origin.x += textContainerInset.left
+            rect.origin.y += textContainerInset.top
+            return _UITextSelectionRect(rect: rect, containsStart: position == 0, containsEnd: position == indices.count - 1)
+        }
+    }
+
     /// The insertion point nearest a point in the view: before the character under it, or after
     /// when the point is past its middle.
     open func closestPosition(to point: CGPoint) -> UITextPosition? {

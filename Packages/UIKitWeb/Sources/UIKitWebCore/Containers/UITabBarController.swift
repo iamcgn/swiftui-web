@@ -118,7 +118,7 @@ open class UITabBarController: UIViewController {
                 if hasAppeared { selected.endAppearanceTransition() }
             }
             tabBar.selectedItem = selected.tabBarItem
-            delegate?.tabBarController(self, didSelect: selected)
+            delegateDidSelect(selected)
         }
         view.setNeedsLayout()
     }
@@ -143,17 +143,54 @@ open class UITabBarController: UIViewController {
     }
 }
 
+#if canImport(ObjectiveC)
+/// The methods a tab bar controller's delegate implements: an `@objc` protocol of optional
+/// methods with the Objective-C runtime, as UIKit's is, so a delegate that wraps another asks
+/// whether it implements one (`forwarded?.responds(to:)`, Dime's instant tab transition).
+@preconcurrency @MainActor
+@objc public protocol UITabBarControllerDelegate: NSObjectProtocol {
+    @objc optional func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool
+    @objc optional func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController)
+    /// An animator for a tab switch (accepted: tabs switch without a transition here).
+    @objc optional func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
+                                         to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)?
+}
+
+extension UITabBarController {
+    func delegateShouldSelect(_ viewController: UIViewController) -> Bool {
+        delegate?.tabBarController?(self, shouldSelect: viewController) ?? true
+    }
+    func delegateDidSelect(_ viewController: UIViewController) {
+        delegate?.tabBarController?(self, didSelect: viewController)
+    }
+}
+#else
 /// The methods a tab bar controller's delegate implements.
 @preconcurrency @MainActor
 public protocol UITabBarControllerDelegate: AnyObject {
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController)
+    /// An animator for a tab switch (accepted: tabs switch without a transition here).
+    func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
+                          to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)?
 }
 
 extension UITabBarControllerDelegate {
     public func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool { true }
     public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {}
+    public func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
+                                 to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? { nil }
 }
+
+extension UITabBarController {
+    func delegateShouldSelect(_ viewController: UIViewController) -> Bool {
+        delegate?.tabBarController(self, shouldSelect: viewController) ?? true
+    }
+    func delegateDidSelect(_ viewController: UIViewController) {
+        delegate?.tabBarController(self, didSelect: viewController)
+    }
+}
+#endif
 
 /// A control that displays one or more buttons in a tab bar for selecting between different
 /// subtasks, views, or modes in an app.
@@ -193,7 +230,7 @@ open class UITabBar: UIView {
         guard let items, items.indices.contains(index) else { return }
         if let controller, controller.tabControllers.indices.contains(index) {
             let target = controller.tabControllers[index]
-            guard controller.delegate?.tabBarController(controller, shouldSelect: target) ?? true else { return }
+            guard controller.delegateShouldSelect(target) else { return }
             controller.selectedIndex = index
         } else {
             selectedItem = items[index]
@@ -388,6 +425,6 @@ public final class _MoreListController: UIViewController, UITableViewDataSource,
         tableView.deselectRow(at: indexPath, animated: false)
         let controller = tabs.overflowControllers[indexPath.row]
         tabs.moreNavigationController.pushViewController(controller, animated: true)
-        tabs.delegate?.tabBarController(tabs, didSelect: controller)
+        tabs.delegateDidSelect(controller)
     }
 }

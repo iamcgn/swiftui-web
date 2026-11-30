@@ -37,12 +37,17 @@ final class RepresentableTree: _PlatformViewTree {
         scene.pasteboardSink = { bridge.set($0) }
     }
 
-    /// The host's share sheet and file panels reach the tree's system sheets.
+    /// The host's share sheet, file panels and colour chooser reach the tree's system sheets
+    /// (the chooser's answers come back through the runtime to the scene's colour pickers).
     func connectHostServices(_ services: _HostServices) {
         let scene = UIKitScene.shared
         if let share = services.share { scene.shareHandler = share }
         if let open = services.open { scene.fileOpenHandler = open }
         if let save = services.save { scene.fileSaveHandler = save }
+        if let color = services.color { scene.colorPanelHandler = color }
+        services.answerColor?({ identifier, picked in
+            if let picked { UIKitScene.shared.colorPanel(identifier, didPick: picked) } else { UIKitScene.shared.colorPanelDidClose(identifier) }
+        })
     }
     /// The runtime's rasteriser, handed to the scene for `UIImage.pngData()`.
     var imageRasterizer: ImageRasterizer?
