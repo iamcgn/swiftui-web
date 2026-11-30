@@ -755,6 +755,11 @@ def condition_allows_ios(dep, traits=None):
     return True
 
 
+def within(rel: str, prefixes) -> bool:
+    """Whether a path relative to a clone is one of `prefixes` or lies under one."""
+    return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
+
+
 def describe_remote_packages(work: Path, keys, notes):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
     `base` (its clone, relative to the work folder) and `remote` (its package key)."""
@@ -795,15 +800,24 @@ def describe_remote_packages(work: Path, keys, notes):
                 notes.append(f"package {identity}: target {t['name']} has no folder {path}")
                 left_out.add(t["name"]); continue
             excludes = [str(Path(path) / e) for e in t.get("exclude", [])]
+            # A target that lists its `sources` builds those paths alone: what else sits in its
+            # folder (examples, another platform's code) neither makes it Swift nor Objective-C.
+            declared = [str(Path(path) / d) for d in t.get("sources") or []]
+            def selected(f, declared=declared):
+                return not declared or within(str(f.relative_to(root)), declared)
             files = [str(f.relative_to(root)) for f in files_under(src, ".swift")
-                     if f.is_file() and not any(str(f.relative_to(root)).startswith(e.rstrip("/") + "/") or str(f.relative_to(root)) == e for e in excludes)
+                     if f.is_file() and not within(str(f.relative_to(root)), excludes) and selected(f)
                      and not (f.parent == root and is_manifest(f.name))]
             c_kind = None
             if not files:
-                found = [f for f in files_under(src) if f.is_file()]
-                sources = [f for f in found if f.suffix in C_SOURCES]
+                found = [f for f in files_under(src) if f.is_file()
+                         and not within(str(f.relative_to(root)), excludes)]
+                sources = [f for f in found if f.suffix in C_SOURCES and selected(f)]
                 objc = [f for f in sources if f.suffix in (".m", ".mm")]
-                has_headers = any(f.suffix in C_HEADERS for f in found)
+                # Public headers count wherever the target keeps them; others only when selected.
+                public = [str(Path(path) / (t.get("publicHeadersPath") or "include"))]
+                has_headers = any(f.suffix in C_HEADERS and (selected(f) or within(str(f.relative_to(root)), public))
+                                  for f in found)
                 if not objc and (sources or has_headers):
                     c_kind = "c"  # built as it is, by the wasm SDK's clang
                 elif objc and len(objc) <= SHIM_LIMIT and has_headers:
@@ -1081,39 +1095,6 @@ def describe_app(entry, root: Path, work: Path = None):
             })
     local_count = len(targets)
     targets.extend(remote)
-    # The CocoaPods the repository keeps checked in, each a module of its own, as Xcode builds
-    # them (Clendar's R.swift.Library and SwiftyChrono).
-    # Only the pods some file outside them imports: a pod the tests alone use stays out.
-    taken = {t["module"] for t in targets}
-    pods = checked_in_pods(root)
-    outside = set()
-    if pods:
-        for f in root.rglob("*.swift"):
-            rel = f.relative_to(root)
-            # The files the sweep compiles: not the pods themselves, nor the tests and other
-            # targets the sweep leaves out.
-            if "Pods" in rel.parts or ".build" in rel.parts or excluded(rel, extra):
-                continue
-            for line in f.read_text(errors="replace").splitlines():
-                m = IMPORT.match(line)
-                if m:
-                    outside.add(m.group(3))
-    wanted, todo = set(), [p["module"] for p in pods if p["module"] in outside]
-    by_pod = {p["module"]: p for p in pods}
-    while todo:
-        n = todo.pop()
-        if n not in wanted:
-            wanted.add(n)
-            todo.extend(by_pod[n]["deps"])
-    for p in pods:
-        if p["module"] not in wanted or p["module"] in taken or excluded_by_entry(Path(p["source_root"]) / "x", extra):
-            continue
-        targets.append({
-            "module": p["module"], "source_root": p["source_root"], "files": p["files"], "deps": p["deps"],
-            "third_party": [], "mode": p["mode"], "settings": [], "resources": [], "models": [], "intents": [],
-            "executable": False, "pod": True,
-        })
-        notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     notes.extend(remote_notes)
     # The app target: every Swift file outside the local packages and the excluded folders.
     # `project_files` also holds the files in folders whose names only suggest another target
@@ -1206,6 +1187,41 @@ def describe_app(entry, root: Path, work: Path = None):
             if f != keep:
                 app_files.remove(f)
                 notes.append(f"left out a second @main: {f}")
+    # The CocoaPods the repository keeps checked in, each a module of its own, as Xcode builds
+    # them (Clendar's R.swift.Library and SwiftyChrono).
+    # Only the pods some file the sweep compiles imports: a pod the tests alone use, or one only
+    # a file no project lists imports, stays out (issue 500). So this runs once the app targets'
+    # files are known.
+    taken = {t["module"] for t in targets}
+    pods = checked_in_pods(root)
+    outside = set()
+    if pods:
+        compiled = set(app_files) | {f for _, _, fs, _, _, _ in sub_apps for f in fs} \
+            | {f for t in targets[:local_count] for f in t["files"]}
+        for rel in sorted(compiled):
+            f = root / rel
+            if "Pods" in Path(rel).parts or not f.is_file():
+                continue
+            for line in f.read_text(errors="replace").splitlines():
+                m = IMPORT.match(line)
+                if m:
+                    outside.add(m.group(3))
+    wanted, todo = set(), [p["module"] for p in pods if p["module"] in outside]
+    by_pod = {p["module"]: p for p in pods}
+    while todo:
+        n = todo.pop()
+        if n not in wanted:
+            wanted.add(n)
+            todo.extend(by_pod[n]["deps"])
+    for p in pods:
+        if p["module"] not in wanted or p["module"] in taken or excluded_by_entry(Path(p["source_root"]) / "x", extra):
+            continue
+        targets.append({
+            "module": p["module"], "source_root": p["source_root"], "files": p["files"], "deps": p["deps"],
+            "third_party": [], "mode": p["mode"], "settings": [], "resources": [], "models": [], "intents": [],
+            "executable": False, "pod": True,
+        })
+        notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     executable_locals = [t for t in targets[:local_count] if t["executable"]]
     if not app_files and executable_locals:
         executable_locals[0]["app"] = True
@@ -1745,14 +1761,64 @@ def wasm_condition(condition, ios=False):
 IF_DIRECTIVE = re.compile(r"^\s*#(if|elseif|else|endif)\b(.*)$")
 
 
+def lines_starting_in_comment_or_string(lines):
+    """For each line, whether it starts inside a block comment (Swift's nest) or a multi-line
+    string literal, where a `#if` is text and not a directive. A raw string, opened by `#`
+    signs before its quotes, ends only at quotes followed by as many `#` signs."""
+    flags, depth, multiline = [], 0, None  # multiline: the open literal's `#` count
+    for line in lines:
+        flags.append(depth > 0 or multiline is not None)
+        i, n, string = 0, len(line), None  # string: the open single-line literal's `#` count
+        while i < n:
+            two, three = line[i:i + 2], line[i:i + 3]
+            if multiline is not None:
+                close = '"""' + "#" * multiline
+                if line.startswith(close, i):
+                    multiline, i = None, i + len(close)
+                elif multiline == 0 and two in ('\\"', "\\\\"):
+                    i += 2
+                else:
+                    i += 1
+            elif depth > 0:
+                if two == "/*":
+                    depth, i = depth + 1, i + 2
+                elif two == "*/":
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            elif string is not None:
+                close = '"' + "#" * string
+                if string == 0 and line[i] == "\\":
+                    i += 2
+                elif line.startswith(close, i):
+                    string, i = None, i + len(close)
+                else:
+                    i += 1
+            elif two == "//":
+                break
+            elif two == "/*":
+                depth, i = 1, i + 2
+            else:
+                hashes = len(line[i:]) - len(line[i:].lstrip("#"))
+                j = i + hashes
+                if line.startswith('"""', j):
+                    multiline, i = hashes, j + 3
+                elif line.startswith('"', j):
+                    string, i = hashes, j + 1
+                else:
+                    i = j if hashes else i + 1
+    return flags
+
+
 def wasm_active_text(text, ios=False):
     """The text without the branches of `#if` blocks that a wasm build leaves out: those whose
     condition is false, or that follow a branch whose condition is true. A branch whose condition
     the sweep can't tell stays (ArgumentParser's `#else import Foundation`, under
     `#if canImport(FoundationEssentials)`, goes)."""
     out, stack = [], []  # each frame: [outer_active, this_branch_active, a_branch_was_true, all_false_so_far]
-    for line in text.split("\n"):
-        m = IF_DIRECTIVE.match(line)
+    lines = text.split("\n")
+    for line, quoted in zip(lines, lines_starting_in_comment_or_string(lines)):
+        m = None if quoted else IF_DIRECTIVE.match(line)
         if m:
             kind, rest = m.group(1), m.group(2)
             outer = stack[-1][1] if stack else True
