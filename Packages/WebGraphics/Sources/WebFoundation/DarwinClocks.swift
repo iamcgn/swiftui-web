@@ -1,19 +1,26 @@
 // Darwin's clocks in nanoseconds (`clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`, Dime's lock
-// timer) on wasm: WASI's `clock_gettime` read in nanoseconds. Darwin's raw and uptime clocks are
-// WASI's monotonic clock (a page has no sleep the monotonic clock leaves out), and its
-// approximate ones are their precise ones.
+// timer) on wasm. WASI's `CLOCK_MONOTONIC` is a macro over a structure's address, which Swift
+// can't import, so the clocks read Swift's `ContinuousClock` (WASI's monotonic clock) instead.
+// Darwin's raw and uptime clocks are all that clock (a page has no sleep the monotonic clock
+// leaves out), and its approximate ones are their precise ones. The count starts one second
+// before the first read, so a read is never 0 (Darwin's answer when a clock can't be read).
 #if os(WASI)
-import WASILibc
 
-public let CLOCK_MONOTONIC_RAW: clockid_t = CLOCK_MONOTONIC
-public let CLOCK_MONOTONIC_RAW_APPROX: clockid_t = CLOCK_MONOTONIC
-public let CLOCK_UPTIME_RAW: clockid_t = CLOCK_MONOTONIC
-public let CLOCK_UPTIME_RAW_APPROX: clockid_t = CLOCK_MONOTONIC
+/// One of Darwin's clocks, as `clock_gettime_nsec_np` takes it.
+public struct _DarwinClockID: Hashable, Sendable {
+    let id: Int
+}
 
-/// The clock's time in nanoseconds, or 0 when it can't be read.
-public func clock_gettime_nsec_np(_ clock_id: clockid_t) -> UInt64 {
-    var time = timespec()
-    guard clock_gettime(clock_id, &time) == 0 else { return 0 }
-    return UInt64(time.tv_sec) * 1_000_000_000 + UInt64(time.tv_nsec)
+public let CLOCK_MONOTONIC_RAW = _DarwinClockID(id: 4)
+public let CLOCK_MONOTONIC_RAW_APPROX = _DarwinClockID(id: 5)
+public let CLOCK_UPTIME_RAW = _DarwinClockID(id: 8)
+public let CLOCK_UPTIME_RAW_APPROX = _DarwinClockID(id: 9)
+
+private let _clockOrigin = ContinuousClock.now - .seconds(1)
+
+/// The clock's time in nanoseconds.
+public func clock_gettime_nsec_np(_ clock_id: _DarwinClockID) -> UInt64 {
+    let (seconds, attoseconds) = _clockOrigin.duration(to: .now).components
+    return UInt64(max(seconds, 0)) * 1_000_000_000 + UInt64(max(attoseconds, 0) / 1_000_000_000)
 }
 #endif

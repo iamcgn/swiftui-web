@@ -63,7 +63,7 @@ open class DateIntervalFormatter: Formatter, @unchecked Sendable {
 
 extension Date {
     /// A format style that writes a range of dates.
-    public struct IntervalFormatStyle: FormatStyle, Codable, Hashable, Sendable {
+    public struct IntervalFormatStyle: WebFoundation.FormatStyle, Codable, Hashable, Sendable {
         public typealias FormatInput = Range<Date>
         public typealias FormatOutput = String
 
@@ -102,14 +102,14 @@ extension Date {
     }
 }
 
-extension FormatStyle where Self == Date.IntervalFormatStyle {
+extension WebFoundation.FormatStyle where Self == Date.IntervalFormatStyle {
     /// Writes a range of dates.
     public static var interval: Date.IntervalFormatStyle { Date.IntervalFormatStyle() }
 }
 
 extension Range where Bound == Date {
     /// The range as text, in the style.
-    public func formatted<S: FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Range<Date> { style.format(self) }
+    public func formatted<S: WebFoundation.FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Range<Date> { style.format(self) }
     /// The range as text, its dates and times in the styles.
     public func formatted(date: Date.IntervalFormatStyle.DateStyle, time: Date.IntervalFormatStyle.TimeStyle) -> String {
         Date.IntervalFormatStyle(date: date, time: time).format(self)
