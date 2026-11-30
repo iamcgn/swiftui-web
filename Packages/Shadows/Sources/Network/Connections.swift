@@ -311,6 +311,8 @@ public class NWProtocolOptions: @unchecked Sendable {
 /// The base of each protocol's metadata on a connection or message.
 public class NWProtocolMetadata: @unchecked Sendable {
     init() {}
+    /// The protocol the metadata belongs to, for looking it up by definition.
+    var _definition: NWProtocolDefinition? { nil }
 }
 
 /// TCP's options and metadata.
@@ -337,6 +339,7 @@ public final class NWProtocolTCP: NWProtocol, @unchecked Sendable {
     }
 
     public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
+        override var _definition: NWProtocolDefinition? { NWProtocolTCP.definition }
         public var availableReceiveBuffer: UInt32 { 0 }
         public var availableSendBuffer: UInt32 { 0 }
     }
@@ -352,6 +355,7 @@ public final class NWProtocolUDP: NWProtocol, @unchecked Sendable {
     }
 
     public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
+        override var _definition: NWProtocolDefinition? { NWProtocolUDP.definition }
         public override init() { super.init() }
     }
 }
@@ -366,6 +370,7 @@ public final class NWProtocolTLS: NWProtocol, @unchecked Sendable {
     }
 
     public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
+        override var _definition: NWProtocolDefinition? { NWProtocolTLS.definition }
         public let securityProtocolMetadata: sec_protocol_metadata_t = sec_protocol_metadata_t()
     }
 }
@@ -391,6 +396,7 @@ public final class NWProtocolIP: NWProtocol, @unchecked Sendable {
     public enum ECN: Hashable, Sendable { case nonECT, ect0, ect1, ce }
 
     public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
+        override var _definition: NWProtocolDefinition? { NWProtocolIP.definition }
         public var ecn: ECN = .nonECT
         public var serviceClass: NWParameters.ServiceClass = .bestEffort
         public var hopLimit: UInt8 { 0 }
@@ -541,8 +547,12 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
             protocolMetadata = metadata ?? []
         }
 
-        /// The metadata of one protocol on this message, if any.
-        public func protocolMetadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { nil }
+        /// The metadata of one protocol on this message, if any: the first the message was given
+        /// for that protocol.
+        public func protocolMetadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? {
+            for metadata in protocolMetadata where metadata._definition == definition { return metadata }
+            return nil
+        }
 
         /// A single message, complete in itself.
         public static let defaultMessage = ContentContext(identifier: "Default Message")

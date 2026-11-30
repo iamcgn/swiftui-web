@@ -25,6 +25,8 @@ public final class CanvasSceneHost {
     private var hostElementViews: [Int: (wrapper: JSObject, element: JSObject, state: HostElement)] = [:]
     /// The live region announcements are spoken from.
     private let announcer: JSObject
+    /// The assertive live region urgent announcements are spoken through.
+    private let urgentAnnouncer: JSObject
     private let bridge: JSObject
     private var width: Double = 0
     private var height: Double = 0
@@ -137,16 +139,10 @@ public final class CanvasSceneHost {
         _ = overlay.setAttribute!("aria-label", "SwiftUI content")
         _ = container.appendChild!(overlay)
         // Announcements (`UIAccessibility.post(.announcement)`) are spoken from a live region.
-        announcer = document.createElement!("div").object!
-        _ = announcer.setAttribute!("aria-live", "polite")
-        _ = announcer.setAttribute!("role", "status")
-        let announcerStyle = announcer.style.object!
-        announcerStyle.position = .string("absolute")
-        announcerStyle.width = .string("1px")
-        announcerStyle.height = .string("1px")
-        announcerStyle.overflow = .string("hidden")
-        announcerStyle.clip = .string("rect(0 0 0 0)")
+        announcer = Self.liveRegion(document: document, politeness: "polite", role: "status")
         _ = container.appendChild!(announcer)
+        urgentAnnouncer = Self.liveRegion(document: document, politeness: "assertive", role: "alert")
+        _ = container.appendChild!(urgentAnnouncer)
 
         requestedPlatform = Self.requestedPlatform(window: window, container: container)
         hasCoarsePointer = window.matchMedia?("(pointer: coarse)").object?.matches.boolean ?? false
@@ -1436,18 +1432,49 @@ public final class CanvasSceneHost {
 
     /// Speaks the announcements the scene posted (the live region's text changes; the same text
     /// twice gets a zero-width space so it is spoken again) and moves focus where asked.
+    /// Urgent announcements go to an assertive region; a quiet one is spoken only when nothing
+    /// else was announced in the same frame.
     private func deliverAccessibilityEvents() {
-        for event in scene.takeAccessibilityEvents() {
+        let events = scene.takeAccessibilityEvents()
+        let othersAnnounced = events.contains { event in
+            switch event {
+            case .announce, .urgentAnnouncement: return true
+            default: return false
+            }
+        }
+        for event in events {
             switch event {
             case .announce(let text):
-                let previous = announcer.textContent.string ?? ""
-                announcer.textContent = .string(previous == text ? text + "\u{200B}" : text)
+                Self.speak(text, in: announcer)
+            case .urgentAnnouncement(let text):
+                Self.speak(text, in: urgentAnnouncer)
+            case .quietAnnouncement(let text):
+                if !othersAnnounced { Self.speak(text, in: announcer) }
             case .focus(let identifier):
                 if let element = overlayButtons[identifier] { _ = element.focus?() }
             case .layoutChanged, .screenChanged:
                 break
             }
         }
+    }
+
+    private static func speak(_ text: String, in region: JSObject) {
+        let previous = region.textContent.string ?? ""
+        region.textContent = .string(previous == text ? text + "\u{200B}" : text)
+    }
+
+    /// A visually hidden live region screen readers speak changes of.
+    private static func liveRegion(document: JSObject, politeness: String, role: String) -> JSObject {
+        let region = document.createElement!("div").object!
+        _ = region.setAttribute!("aria-live", politeness)
+        _ = region.setAttribute!("role", role)
+        let style = region.style.object!
+        style.position = .string("absolute")
+        style.width = .string("1px")
+        style.height = .string("1px")
+        style.overflow = .string("hidden")
+        style.clip = .string("rect(0 0 0 0)")
+        return region
     }
 
     /// The overlay element for a semantics role: real controls where the browser has them

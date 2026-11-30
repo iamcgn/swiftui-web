@@ -99,6 +99,25 @@ import SwiftUI   // NSValue is WebGraphics' on wasm, which SwiftUI passes on
         player.seek(to: CMTime(seconds: 10))
         #expect(player.currentTime().seconds == 10)
     }
+
+    // A call queued on the observer's own queue before the observer is removed does not begin
+    // after the removal returns (review issue 488).
+    @Test func aCallQueuedBeforeRemovalDoesNotBegin() async {
+        let player = AVPlayer(playerItem: AVPlayerItem(url: URL(string: "https://example.com/video.mp4")!))
+        let queue = DispatchQueue(label: "observer")
+        let gate = DispatchSemaphore(value: 0)
+        let times = Times()
+        let token = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 600), queue: queue) { time in
+            times.seconds.append(time.seconds)
+        }
+        queue.async { gate.wait() }   // hold the queue
+        player.play()                 // queues the started call behind the hold
+        player.removeTimeObserver(token)
+        gate.signal()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in queue.async { done.resume() } }
+        #expect(times.seconds.isEmpty)
+        player.pause()
+    }
     #endif
 }
 
