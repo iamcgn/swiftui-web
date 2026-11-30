@@ -624,6 +624,30 @@ import WebCombine
         #expect(now < now + 1 && now < now + .milliseconds(5) && (now + .seconds(2))._delay > 1.9)
         #expect((DispatchWallTime.now() + 1)._delay > 0.9 && DispatchTimeInterval.milliseconds(1500)._seconds == 1.5)
     }
+
+    // Dime: a range of dates as text, a detector's date, Darwin's nanosecond clock.
+    @Test func dateRangesDetectedDatesAndNanosecondClocks() throws {
+        let gmt = TimeZone.gmt
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = gmt
+        let end = Date(timeIntervalSince1970: 1_775_000_000)   // 2026-03-31 23:33:20Z
+        let start = end.addingTimeInterval(-59 * 86400)          // 2026-01-31
+        var style = Date.IntervalFormatStyle(calendar: calendar, timeZone: gmt).day().month(.abbreviated).year()
+        style.locale = Locale(identifier: "en_US")
+        #expect((start..<end).formatted(style) == "Jan 31\u{2009}–\u{2009}Mar 31, 2026")
+        #expect((end..<end).formatted(style) == "Mar 31, 2026")
+        let formatter = DateIntervalFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = gmt
+        formatter.dateTemplate = "MMMMyyyy"
+        #expect(formatter.string(from: start, to: end) == "January\u{2009}–\u{2009}March 2026")
+        #expect(formatter.string(from: DateInterval(start: start, end: end)) == "January\u{2009}–\u{2009}March 2026")
+        let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        let match = try #require(detector.firstMatch(in: "see https://example.com", range: NSRange(location: 0, length: 23)))
+        #expect(match.date == nil && match.duration == 0)
+        let first = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
+        #expect(first > 0 && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= first)
+    }
 }
 
 /// The GMT instants of a year's last-Sunday-of-March and last-Sunday-of-October 01:00, as a
