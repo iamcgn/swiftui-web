@@ -705,9 +705,9 @@
           ]
         },
         {
-          "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction)",
+          "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction) / Path's own, returning Path",
           "status": "full",
-          "notes": "Combined paths from flattened geometry (edges cut at crossings, fragments classified by winding or even-odd, chained into loops with holes oriented); a circle against a square in every operation, filled and stroked, is pixel-identical to SwiftUI in Tier B/C; curves are 16-segment polygons (Docs/elements/Shape.md)",
+          "notes": "Combined paths from flattened geometry (edges cut at crossings, fragments classified by winding or even-odd, chained into loops with holes oriented); a circle against a square in every operation, filled and stroked, is pixel-identical to SwiftUI in Tier B/C; curves are 16-segment polygons (Docs/elements/Shape.md); on a Path they return a Path (iOS 17), so a shape's path(in:) can return one (OscarWeather's ticket shape, 2026-12-01)",
           "fixtures": [
             "shapebool/fills",
             "shapebool/strokes"
@@ -945,9 +945,9 @@
           ]
         },
         {
-          "api": "@FocusState (Bool, optional Hashable) / focused(_:) / focused(_:equals:) / defaultFocus / focusSection / focusScope / prefersDefaultFocus / resetFocus",
+          "api": "@FocusState (Bool, optional Hashable) / focused(_:) / focused(_:equals:) / defaultFocus / focusSection / focusScope / prefersDefaultFocus / resetFocus / @FocusedValue(_:) of an observable object / focusedValue(_:) / focusedSceneValue(_:)",
           "status": "full",
-          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04)",
+          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04); an @Observable object published by type with focusedValue(_:) or focusedSceneValue(_:) (or nil, which clears it) is read with @FocusedValue(T.self), as OscarWeather's commands find its presentation coordinator (2026-12-01)",
           "fixtures": [
             "focus/basic"
           ]
@@ -2308,7 +2308,7 @@
         {
           "api": "Data (slices, base64, ranges)",
           "status": "partial",
-          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28)",
+          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28). Data(buffer:) takes a buffer of any values and keeps its bytes in memory order (OscarWeather's Int16 radar samples, 2026-12-01)",
           "noFixture": "Bytes are not a screen; WasmFoundationTests holds the slices under Node."
         },
         {
@@ -2845,15 +2845,15 @@
           "noFixture": "Nothing new to draw: the painters already draw colour-matrix, blur and blend groups; FrameworkTests check the recordings"
         },
         {
-          "api": "WidgetCenter / WidgetFamily / TimelineEntry / Timeline (WidgetKit) / containerBackground(for: .widget)",
+          "api": "WidgetCenter / ControlCenter / WidgetFamily / TimelineEntry / Timeline (WidgetKit) / containerBackground(for: .widget)",
           "status": "stub",
-          "notes": "pf-small-frameworks (2026-10-31): an app's calls to its widgets (reloadAllTimelines, reloadTimelines(ofKind:), currentConfigurations) are accepted and report no configured widgets, since a page has no home screen; the timeline types are values, so code shared with a widget extension compiles. Widgets themselves (Widget, WidgetConfiguration) are not rendered. A widget view's `PreviewProvider` names its size with `.previewContext(WidgetPreviewContext(family:))`, which is kept (Clendar's widget previews, 2026-11-25). `containerBackground(for: .widget)` is in SwiftUI here, so widget files that import only SwiftUI find it, and draws as a background (2026-11-27, Clendar).",
+          "notes": "pf-small-frameworks (2026-10-31): an app's calls to its widgets (reloadAllTimelines, reloadTimelines(ofKind:), currentConfigurations) are accepted and report no configured widgets, since a page has no home screen; the timeline types are values, so code shared with a widget extension compiles. Widgets themselves (Widget, WidgetConfiguration) are not rendered. A widget view's `PreviewProvider` names its size with `.previewContext(WidgetPreviewContext(family:))`, which is kept (Clendar's widget previews, 2026-11-25). `containerBackground(for: .widget)` is in SwiftUI here, so widget files that import only SwiftUI find it, and draws as a background (2026-11-27, Clendar). ControlCenter (iOS 18) accepts reloadAllControls and reloadControls(ofKind:) and reports no controls (2026-12-01, OscarWeather).",
           "noFixture": "Nothing to draw: FrameworkTests call the center and build a timeline"
         },
         {
-          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable",
+          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable / #Preview(_:as:widget:timeline:) / #Preview(_:as:widget:timelineProvider:) / #Preview(_:as:using:widget:timeline:) / PreviewTimelineBuilder",
           "status": "partial",
-          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather).",
+          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather). The widget #Preview macros (2026-12-01, OscarWeather's widgets) register a gallery preview that draws the widget's view for each entry the timeline lists, or for the provider's placeholder, at the family's size; an intent the preview is set up with is kept by nothing. The providers' completions are @Sendable, as in Apple's SDK since iOS 18; a provider written without it still conforms.",
           "noFixture": "No widget shows on a page: WidgetConfigurationTests draws a configuration's entry view and checks its modifiers' values."
         },
         {
@@ -2971,9 +2971,9 @@
           "noFixture": "Nothing to draw: WebFoundationFormatsTests hold the filter to its definition for every edge style, and on macOS to Apple's vImage byte for byte"
         },
         {
-          "api": "simd_float2 / simd_float3 / simd_float4 and the other vector names, simd_dot / simd_length / simd_normalize / simd_cross / simd_mix / simd_clamp / simd_smoothstep and the other vector functions (simd)",
+          "api": "simd_float2 / simd_float3 / simd_float4 and the other vector names, simd_dot / simd_length / simd_normalize / simd_cross / simd_mix / simd_clamp / simd_smoothstep and the other vector functions (simd) / simd_double2x2 / simd_double4x4",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-28), for OscarWeather's atmosphere renderer: the simd_ and short type names over the standard library's SIMD types, and the geometric and common functions in their C spellings (simd_dot, simd_length, simd_length_squared, simd_distance, simd_normalize, simd_cross, simd_project, simd_reflect, simd_refract, simd_mix, simd_clamp, simd_min, simd_max, simd_abs, simd_step, simd_smoothstep, simd_fract, simd_sign, simd_recip, simd_rsqrt, simd_reduce_add, simd_reduce_min, simd_reduce_max and the rounding functions, for vectors and the scalar forms) and their Swift ones (dot, length, normalize, cross, mix(_:_:t:), clamp(_:min:max:), step(_:edge:), smoothstep(_:edge0:edge1:) and the rest). The 3x3 and 4x4 float matrices and the quaternions (simd_mul, simd_inverse, simd_quaternion, simd_act, simd_slerp and the rest) moved here from SceneKit, which now re-exports the same module. Not done: the double, half and non-square matrices and the integer-only vector functions.",
+          "notes": "pf-everyday-apis (2026-11-28), for OscarWeather's atmosphere renderer: the simd_ and short type names over the standard library's SIMD types, and the geometric and common functions in their C spellings (simd_dot, simd_length, simd_length_squared, simd_distance, simd_normalize, simd_cross, simd_project, simd_reflect, simd_refract, simd_mix, simd_clamp, simd_min, simd_max, simd_abs, simd_step, simd_smoothstep, simd_fract, simd_sign, simd_recip, simd_rsqrt, simd_reduce_add, simd_reduce_min, simd_reduce_max and the rounding functions, for vectors and the scalar forms) and their Swift ones (dot, length, normalize, cross, mix(_:_:t:), clamp(_:min:max:), step(_:edge:), smoothstep(_:edge0:edge1:) and the rest). The 3x3 and 4x4 float matrices and the quaternions (simd_mul, simd_inverse, simd_quaternion, simd_act, simd_slerp and the rest) moved here from SceneKit, which now re-exports the same module. The 2x2 and 4x4 double matrices with their products, transpose, determinant and inverse (2026-12-01, OscarWeather's wind particles). Not done: the 3x3 double, half and non-square matrices and the integer-only vector functions.",
           "noFixture": "Nothing to draw: WebSIMDTests hold each function to its definition, and on macOS to Apple's simd"
         },
         {

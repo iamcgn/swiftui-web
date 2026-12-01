@@ -77,6 +77,26 @@ import SwiftUIWebCore
         #expect(inside.boundingRect == CGRect(x: 50, y: 50, width: 50, height: 50))
     }
 
+    /// A path's operations give a path, so a shape's `path(in:)` returns one (OscarWeather's
+    /// ticket cuts two notches from a rounded rectangle).
+    @Test func pathsCombineIntoPaths() {
+        let difference: Path = Self.a.subtracting(Self.b)
+        #expect(abs(area(difference) - 7500) < 1e-6)
+        let union: Path = Self.a.union(Self.b)
+        #expect(union.boundingRect == CGRect(x: 0, y: 0, width: 150, height: 150))
+        let intersection: Path = Self.a.intersection(Self.b)
+        #expect(abs(area(intersection) - 2500) < 1e-6)
+        let symmetric: Path = Self.a.symmetricDifference(Self.b)
+        #expect(abs(area(symmetric) - 15000) < 1e-6)
+        let inside: Path = Self.a.lineIntersection(Self.b), outside: Path = Self.a.lineSubtraction(Self.b)
+        #expect(inside.boundingRect == CGRect(x: 50, y: 50, width: 50, height: 50))
+        #expect(outside.boundingRect == CGRect(x: 0, y: 0, width: 100, height: 100))
+        var notches = Path()
+        notches.addEllipse(in: CGRect(x: -10, y: 40, width: 20, height: 20))
+        let ticket: Path = Path(roundedRect: CGRect(x: 0, y: 0, width: 100, height: 100), cornerRadius: 14).subtracting(notches)
+        #expect(!ticket.contains(CGPoint(x: 5, y: 50)) && ticket.contains(CGPoint(x: 50, y: 50)))
+    }
+
     @MainActor @Test func shapesExposeTheOperations() {
         let shape = Rectangle().union(Circle()).intersection(Rectangle()).subtracting(Capsule()).symmetricDifference(Ellipse())
         _ = shape.path(in: CGRect(x: 0, y: 0, width: 40, height: 20))

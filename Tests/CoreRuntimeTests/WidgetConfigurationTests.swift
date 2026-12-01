@@ -96,6 +96,21 @@ private struct FamilyReader: View {
     var body: some View { Text(family == .small ? "small" : "medium") }
 }
 
+// A widget previewed at a size with the entries its timeline lists (OscarWeather's widgets), and
+// with its provider's placeholder.
+#Preview("Budget", as: .systemMedium) {
+    BudgetWidget()
+} timeline: {
+    BudgetEntry(date: Date(timeIntervalSince1970: 0), left: 80)
+    BudgetEntry(date: Date(timeIntervalSince1970: 60), left: 75)
+}
+
+#Preview(as: .systemSmall) {
+    BudgetWidget()
+} timelineProvider: {
+    BudgetProvider()
+}
+
 @Suite @MainActor struct WidgetConfigurationTests {
     @Test func aConfigurationKeepsWhatItsModifiersSet() throws {
         let info = try #require(BudgetWidget().body._widgetInfo)
@@ -172,6 +187,34 @@ private struct FamilyReader: View {
         var entries: [BudgetEntry] = []
         BudgetProvider().getTimeline(in: medium) { entries = $0.entries }
         #expect(entries.map(\.left) == [120])
+    }
+
+    /// A widget preview draws the widget's view for each entry its timeline lists, at the size.
+    @Test func aWidgetPreviewDrawsEachEntry() async {
+        #if canImport(MachO)
+        let previews = _PreviewRegistry.all.filter { $0.file.hasSuffix("WidgetConfigurationTests.swift") }
+        #expect(previews.map(\.name) == ["Budget", nil], "\(previews.map(\.displayName))")
+        #endif
+        func drawn(_ view: some View) async -> [String] {
+            let runtime = Runtime()
+            runtime.textEngine = MonospaceTextEngine()
+            runtime.mount(view)
+            var texts: [String] = []
+            for _ in 0..<50 {
+                runtime.layout(in: CGSize(width: 400, height: 600))
+                texts = runtime.render(scale: 1).commands.map(\.description).filter { $0.hasPrefix("drawText") }
+                if !texts.isEmpty { break }
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+            return texts
+        }
+        let listed = await drawn(_WidgetPreview(family: .systemMedium, widget: { BudgetWidget() }, timeline: {
+            BudgetEntry(date: Date(timeIntervalSince1970: 0), left: 80)
+            BudgetEntry(date: Date(timeIntervalSince1970: 60), left: 75)
+        }))
+        #expect(listed.contains { $0.hasPrefix("drawText(\"80 left\"") } && listed.contains { $0.hasPrefix("drawText(\"75 left\"") }, "\(listed)")
+        let provided = await drawn(_WidgetPreview(family: .systemSmall, widget: { BudgetWidget() }, timelineProvider: { BudgetProvider() }))
+        #expect(provided.contains { $0.hasPrefix("drawText(\"120 left\"") }, "\(provided)")
     }
 }
 #endif
