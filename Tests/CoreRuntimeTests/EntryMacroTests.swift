@@ -56,6 +56,18 @@ private struct Watcher: View {
     }
 }
 
+/// An observable object published by type (OscarWeather's `@FocusedValue(NowPresentationCoordinator.self)`).
+@Observable private final class Coordinator { var tab = "forecast"; init(_ tab: String) { self.tab = tab } }
+
+private struct CoordinatorWatcher: View {
+    @FocusedValue(Coordinator.self) private var coordinator
+    let log: Log
+    var body: some View {
+        let _ = log.seen.append("tab=\(coordinator?.tab ?? "none")")
+        return Text("Hi")
+    }
+}
+
 @Suite @MainActor struct EntryMacroTests {
     private static let body = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
 
@@ -123,6 +135,26 @@ private struct Watcher: View {
         #expect(runtime.moveFocus(forward: true))
         runtime.layout(in: CGSize(width: 200, height: 100))
         #expect(log.seen.last == "name=two counter=none")
+    }
+
+    @Test func focusedObjectsAreFoundByType() {
+        let log = Log()
+        let scene = Coordinator("scene"), first = Coordinator("one")
+        let none: Coordinator? = nil
+        let runtime = runtime(VStack {
+            CoordinatorWatcher(log: log)
+            Button("One") {}.focusedValue(first)
+            Button("Two") {}.focusedValue(none)
+        }.focusedSceneValue(scene))
+        // Nothing focused: the scene's object shows.
+        #expect(log.seen.last == "tab=scene")
+        #expect(runtime.moveFocus(forward: true))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(log.seen.last == "tab=one")
+        // An optional nil clears the scene's object while its view has focus.
+        #expect(runtime.moveFocus(forward: true))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(log.seen.last == "tab=none")
     }
 }
 #endif
