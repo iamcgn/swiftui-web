@@ -12,6 +12,8 @@ public struct Animation: Hashable, Sendable {
         case bezier(Double, Double, Double, Double)
         /// A spring towards the target from rest: natural frequency and damping ratio.
         case spring(omega: Double, zeta: Double, velocity: Double)
+        /// A `CustomAnimation` (`Animation.init(_:)`), evaluated over a unit change.
+        case custom(_CustomAnimationBox)
     }
 
     package var curve: Curve
@@ -148,6 +150,8 @@ public struct Animation: Hashable, Sendable {
             return Self.bezier(u, x1, y1, x2, y2)
         case .spring(let omega, let zeta, let velocity):
             return Self.spring(at: u * duration, omega: omega, zeta: zeta, velocity: velocity)
+        case .custom(let box):
+            return box.progress(at: u * duration)
         }
     }
 
