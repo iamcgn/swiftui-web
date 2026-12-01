@@ -10,6 +10,17 @@
 // thread, so it orders nothing and needs no lock of its own.
 #if os(WASI)
 import WASILibc
+// Darwin's unfair lock is declared in `os/lock.h`, so `import os` brings it (ArgumentParser's
+// `Mutex` locks one with only `os` imported). WebFoundation keeps the one definition, as Apple's
+// Foundation brings the lock too; only these names come through, not the rest of WebFoundation.
+@_exported import struct WebFoundation.os_unfair_lock_s
+@_exported import typealias WebFoundation.os_unfair_lock
+@_exported import typealias WebFoundation.os_unfair_lock_t
+@_exported import func WebFoundation.os_unfair_lock_lock
+@_exported import func WebFoundation.os_unfair_lock_unlock
+@_exported import func WebFoundation.os_unfair_lock_trylock
+@_exported import func WebFoundation.os_unfair_lock_assert_owner
+@_exported import func WebFoundation.os_unfair_lock_assert_not_owner
 
 // MARK: Levels and logs
 
@@ -522,4 +533,14 @@ public struct OSSignposter: @unchecked Sendable {
         try task()
     }
 }
+
+// MARK: Memory
+
+/// How much more memory the app may allocate before it reaches its limit (`os/proc.h`): what is
+/// left of the 4 GiB a 32-bit wasm page's memory can grow to, past the end of the heap, as far as
+/// an `Int` holds it.
+public func os_proc_available_memory() -> Int {
+    Int(clamping: UInt.max - UInt(bitPattern: sbrk(0)))
+}
+
 #endif

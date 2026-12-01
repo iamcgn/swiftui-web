@@ -524,6 +524,27 @@ open class AVCaptureDevice: NSObject, @unchecked Sendable {
     }
 }
 
+extension AVCaptureDevice {
+    /// Tracks the rotation that keeps a camera's preview and captures level with the horizon
+    /// (iOS 17). A page is held upright, so both angles are a portrait back camera's 90 degrees,
+    /// and they don't change.
+    open class RotationCoordinator: NSObject, @unchecked Sendable {
+        public let device: AVCaptureDevice
+        public let previewLayer: CALayer?
+
+        public init(device: AVCaptureDevice, previewLayer: CALayer?) {
+            self.device = device
+            self.previewLayer = previewLayer
+            super.init()
+        }
+
+        /// The angle to rotate the preview by to keep it level with the horizon.
+        open var videoRotationAngleForHorizonLevelPreview: CGFloat { 90 }
+        /// The angle to rotate captured photos and video by to keep them level with the horizon.
+        open var videoRotationAngleForHorizonLevelCapture: CGFloat { 90 }
+    }
+}
+
 /// A range of frame rates a format supports.
 open class AVFrameRateRange: NSObject, @unchecked Sendable {
     override init() {}

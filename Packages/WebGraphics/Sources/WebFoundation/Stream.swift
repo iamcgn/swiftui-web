@@ -43,10 +43,35 @@ open class Stream: _WebObjectBase, @unchecked Sendable {
 
     public override init() {}
 
+    /// The error opening ends in, for a stream that cannot open (a socket stream from
+    /// `CFStreamCreatePairWithSocketToHost`, as a page has no sockets).
+    var _openFailure: (any Error)?
+    /// The queue the delegate hears events on, set by `CFReadStreamSetDispatchQueue`; nil hears
+    /// them at once.
+    var _eventQueue: DispatchQueue?
+
     open func open() {
         guard streamStatus == .notOpen else { return }
+        if let failure = _openFailure {
+            streamStatus = .error
+            streamError = failure
+            _send(.errorOccurred)
+            return
+        }
         streamStatus = .open
-        delegate?.stream(self, handle: .openCompleted)
+        _send(.openCompleted)
+    }
+
+    /// Tells the delegate of `event`, on the stream's queue when it has one.
+    func _send(_ event: Event) {
+        guard let queue = _eventQueue else {
+            delegate?.stream(self, handle: event)
+            return
+        }
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.delegate?.stream(self, handle: event)
+        }
     }
 
     open func close() { streamStatus = .closed }

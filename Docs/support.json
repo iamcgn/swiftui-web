@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-16",
+  "generated": "2026-12-01",
   "sections": [
     {
       "title": "App lifecycle",
@@ -71,7 +71,7 @@
         {
           "api": "EnvironmentValues / EnvironmentKey / @Entry / environment(_:_:) / transformEnvironment",
           "status": "full",
-          "notes": "@Entry on EnvironmentValues, FocusedValues and Transaction extensions (SwiftUIWebMacros), with a computed default as Apple's, so non-Sendable defaults compile in Swift 6 (2026-11-22); Tier B (Chromium) within tolerance dynamicTypeSize and displayScale follow the host (iOS Safari's -apple-system-body, devicePixelRatio; 2026-10-11). an optional @Entry with no initializer defaults to nil, as Apple's (2026-11-25, Mlem)",
+          "notes": "@Entry on EnvironmentValues, FocusedValues and Transaction extensions (SwiftUIWebMacros), with a computed default as Apple's, so non-Sendable defaults compile in Swift 6 (2026-11-22); Tier B (Chromium) within tolerance dynamicTypeSize and displayScale follow the host (iOS Safari's -apple-system-body, devicePixelRatio; 2026-10-11). an optional @Entry with no initializer defaults to nil, as Apple's (2026-11-25, Mlem). An @Entry with no type written takes its default's type (2026-11-30, IcySky)",
           "fixtures": [
             "text/styles",
             "dark/text",
@@ -298,9 +298,9 @@
           ]
         },
         {
-          "api": "Picker (title, string, custom label) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette) / pickerStyle / tag",
+          "api": "Picker (title, string, custom label) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette, navigationLink) / pickerStyle / tag",
           "status": "partial",
-          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem)",
+          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling)",
           "fixtures": [
             "picker/basic",
             "picker/forms",
@@ -449,6 +449,12 @@
           ]
         },
         {
+          "api": "AttributedTextFormattingDefinition / AttributedTextValueConstraint / AttributedTextFormatting (DefinitionBuilder, AnyDefinition, EmptyDefinition, ValueConstraint, AttributeContainerProxy) / AttributedTextSelection / TextEditor(text:selection:) for AttributedString / attributedTextFormattingDefinition / textInputFormattingControlVisibility",
+          "status": "partial",
+          "notes": "iOS 26 rich text editing (IcySky's composer, 2026-11-30). A definition's value constraints run in order through constrain(_:), an if among them included, each setting its own attribute from the others it reads; ValueConstraint keeps an attribute to its allowed values. A TextEditor over an AttributedString with an AttributedTextSelection edits the characters in the host's plain text input and keeps the selection in step both ways. The editor paints each run in its foreground colour and underline after the definition in effect (attributedTextFormattingDefinition puts it in the environment), so hashtags and mentions show in their colours. Not done: the constrained attributes are shown, not written back into the binding as text is typed; other attributes (fonts, strikethrough, backgrounds) paint as plain text; AttributedTextSelection.Indices.ranges holds an array of ranges rather than a RangeSet, no init(ranges:), attributes(in:) or affinity(in:); the system formatting controls are never shown. Tests/CoreRuntimeTests/AttributedTextFormattingTests.swift. A constraint's members are looked up in its scope first, so a scope that lists SwiftUI's foregroundColor or underlineStyle under the same name, with its own dynamic lookup, means the scope's (2026-12-01).",
+          "noFixture": "Behaviour, not looks: AttributedTextFormattingTests runs the constraints, the editor's selection binding and the colours and underlines it paints."
+        },
+        {
           "api": "Table(_:columns:) / selection (single, set) / sortOrder / TableColumn<RowValue, Sort, Content, Label> (key path, custom content, Text titles) / width(_:) / width(min:ideal:max:) / KeyPathComparator / Table(of:columns:rows:) and Table(columns:rows:) with TableRow, selection and sortOrder, rows from ForEach and Section / Table(_:children:columns:) / TableColumnForEach / Group of columns / tableStyle / tableColumnHeaders / alternatingRowBackgrounds",
           "status": "partial",
           "notes": "The macOS table: 28 pt header with dividers (11 pt titles, a 1.5 pt line), sorted title bold with a chevron, 24 pt rows with alternating rounded bands and the selection band, cells 8 pt into their columns; NSTableView's column distribution measured (117 pt automatic pitch, grow/shrink/overflow regimes, fixed and flexible widths); selection by press and arrow keys (Shift extends), sorting by header presses; hidden headers (rows from 5), the bordered style (1 pt border and margins, the surplus to all but the last column, 1 pt row separators, no bands), TableRow builders, outline rows with disclosure chevrons (a press or Left/Right toggles), rows scrolling by the wheel and the keyboard selection, overflowing columns scrolling sideways, column resizing by header-divider drags (the column-resize pointer), contextMenu(forSelectionType:) on rows; the accent selection of a focused table is not painted",
@@ -532,9 +538,9 @@
           ]
         },
         {
-          "api": "TabView (selection, own state) / tabItem / TabViewStyle (automatic)",
+          "api": "TabView (selection, own state) / tabItem / TabViewStyle (automatic) / TabRole.prominent",
           "status": "partial",
-          "notes": "The macOS tab view: a segmented bar of the tab item titles (title + 24, dividers) over a bordered box, the selected content centred beneath; press and arrow keys select; no images/badges in the bar, no iOS Tab API or page style; the Tab API (Tab with titles, images and values), badges (a red capsule on the iOS symbol), disabled tabs, tabViewStyle(.page) with the measured dots and a swipe to turn pages, the other styles accepted (2026-10-04: tabview/tab-api, ios/tabs/badges, ios/tabs/page); titles given as a LocalizedStringResource (SFSafeSymbols’ Tab(_:systemSymbol:…), 2026-11-15)",
+          "notes": "The macOS tab view: a segmented bar of the tab item titles (title + 24, dividers) over a bordered box, the selected content centred beneath; press and arrow keys select; no images/badges in the bar, no iOS Tab API or page style; the Tab API (Tab with titles, images and values), badges (a red capsule on the iOS symbol), disabled tabs, tabViewStyle(.page) with the measured dots and a swipe to turn pages, the other styles accepted (2026-10-04: tabview/tab-api, ios/tabs/badges, ios/tabs/page); titles given as a LocalizedStringResource (SFSafeSymbols’ Tab(_:systemSymbol:…), 2026-11-15); TabRole.prominent (iOS 27) is a tab drawn like the others (2026-11-29, PomPadDo)",
           "fixtures": [
             "tabview/tab-api",
             "ios/tabs/badges",
@@ -556,7 +562,7 @@
         {
           "api": "ShareLink (item(s), title, custom label, Transferable items with SharePreview) / ShareAction.systemHandler",
           "status": "partial",
-          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's",
+          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's",
           "fixtures": [
             "sharelink/basic"
           ]
@@ -699,9 +705,9 @@
           ]
         },
         {
-          "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction)",
+          "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction) / Path's own, returning Path",
           "status": "full",
-          "notes": "Combined paths from flattened geometry (edges cut at crossings, fragments classified by winding or even-odd, chained into loops with holes oriented); a circle against a square in every operation, filled and stroked, is pixel-identical to SwiftUI in Tier B/C; curves are 16-segment polygons (Docs/elements/Shape.md)",
+          "notes": "Combined paths from flattened geometry (edges cut at crossings, fragments classified by winding or even-odd, chained into loops with holes oriented); a circle against a square in every operation, filled and stroked, is pixel-identical to SwiftUI in Tier B/C; curves are 16-segment polygons (Docs/elements/Shape.md); on a Path they return a Path (iOS 17), so a shape's path(in:) can return one (OscarWeather's ticket shape, 2026-12-01)",
           "fixtures": [
             "shapebool/fills",
             "shapebool/strokes"
@@ -716,9 +722,9 @@
           ]
         },
         {
-          "api": "GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), safeAreaInsets)",
+          "api": "GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), safeAreaInsets, reservedRegions(kind:)) / ReservedRegion",
           "status": "partial",
-          "notes": "The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); no anchors; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17)",
+          "notes": "The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); no anchors; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17); reservedRegions(kind:options:layoutDirectionBehavior:) with ReservedRegion, its Kind (occlusion, division) and QueryOptions returns no regions, since a page has no camera, controls or fold over it (Dime's side insets, iOS 27.1, 2026-12-01)",
           "fixtures": [
             "position/basic",
             "position/safe-area-geometry",
@@ -744,8 +750,14 @@
         {
           "api": "visualEffect / scrollTransition / VisualEffect / ScrollTransitionPhase / ScrollTransitionConfiguration / CoordinateSpace.scrollView",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. Not done: the shader effects (colorEffect, distortionEffect, layerEffect), which need Metal shaders, and the 3D rotation's perspective",
+          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. The shader effects (colorEffect, distortionEffect, layerEffect) add nothing, as Metal shaders can't run in a browser (see the Shader row). Not done: the 3D rotation's perspective",
           "noFixture": "Nothing measured yet: CoreRuntimeTests check the painted effects, the phases and the scroll fast path"
+        },
+        {
+          "api": "Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect",
+          "status": "stub",
+          "notes": "pf-everyday-apis (2026-11-28): the whole API builds: ShaderLibrary.default, bundle(_:), init(url:) and init(data:) with their functions as dynamic members (static and instance), calling a function with its arguments (float, float2 from two values, a point, a size or a vector, float3, float4, floatArray, color, colorArray, image, data, boundingRect), Shader(function:arguments:), dithersColor and Shader.UsageType. An app's shaders are Metal Shading Language, which a browser can't run, so none runs: a view under colorEffect, distortionEffect or layerEffect (or the same in a visualEffect) paints as it would without it, a shader used as a fill paints nothing, and compile(as:) throws, as it does on a device for a shader that won't compile",
+          "noFixture": "Nothing to measure: no shader runs. CoreRuntimeTests ShaderTests check the calls build, the effects leave the paint alone, a shader fill paints nothing and compile(as:) throws"
         },
         {
           "api": "Image(_:bundle:) / Image(decorative:bundle:) / Image(_:bundle:label:) from asset catalogs",
@@ -817,17 +829,17 @@
           ]
         },
         {
-          "api": "toolbar / ToolbarItem / ToolbarItemGroup / ToolbarItemPlacement / toolbar(_:for:) / toolbar(removing:)",
+          "api": "toolbar / ToolbarItem / ToolbarItemGroup / ToolbarItemPlacement / toolbar(_:for:) / toolbar(removing:) / ToolbarOverflowMenu / toolbarOverflowMenu / visibilityPriority",
           "status": "partial",
-          "notes": "Items collected on the runtime; hosts that paint window chrome draw a 52 pt bar (measured on a macOS window) with the title and 36 pt capsule platters, leading/principal/trailing by placement; toolbarBackground fills the window, navigation and tab bars (or hides their grounds), toolbarRole(.editor) leads with the title, toolbarTitleDisplayMode maps to the iOS title mode, toolbar(id:) customisation through showsByDefault, the runtime and a bar menu, sheet toolbars in a bar across the sheet (2026-10-11); on iOS the items are the nearest NavigationStack's bar pills and there is no window bar (2026-10-12, ios/sheet/nav); no real NSToolbar natively (ix-appkit). Goldens hold the content alone since the bar is window chrome (Docs/elements/Toolbar.md); toolbar(removing:) takes the split view's sidebar toggle or the title out of the bar (2026-11-18) ToolbarItemPlacement.title and .subtitle (iOS 26, Gem) lay out as principal items.",
+          "notes": "Items collected on the runtime; hosts that paint window chrome draw a 52 pt bar (measured on a macOS window) with the title and 36 pt capsule platters, leading/principal/trailing by placement; toolbarBackground fills the window, navigation and tab bars (or hides their grounds), toolbarRole(.editor) leads with the title, toolbarTitleDisplayMode maps to the iOS title mode, toolbar(id:) customisation through showsByDefault, the runtime and a bar menu, sheet toolbars in a bar across the sheet (2026-10-11); on iOS the items are the nearest NavigationStack's bar pills and there is no window bar (2026-10-12, ios/sheet/nav); no real NSToolbar natively (ix-appkit). Goldens hold the content alone since the bar is window chrome (Docs/elements/Toolbar.md); toolbar(removing:) takes the split view's sidebar toggle or the title out of the bar (2026-11-18) ToolbarItemPlacement.title and .subtitle (iOS 26, Gem) lay out as principal items.; ToolbarOverflowMenu and toolbarOverflowMenu (iOS 27) put their content behind a trailing More menu, and visibilityPriority with ToolbarItemVisibilityPriority is accepted and ordered (2026-11-29, PomPadDo)",
           "fixtures": [
             "toolbar/basic"
           ]
         },
         {
-          "api": "searchable (text, isPresented, tokens, prompt) / isSearching / dismissSearch / searchSuggestions / searchCompletion / searchScopes / searchPresentationToolbarBehavior",
+          "api": "searchable (text, isPresented, tokens, prompt) / isSearching / dismissSearch / searchSuggestions / searchCompletion / searchScopes / searchPresentationToolbarBehavior / searchFocused",
           "status": "partial",
-          "notes": "macOS: a search field at the trailing end of the window toolbar when the host paints chrome (a magnifier, token tags and a plain text field in a 36 pt capsule), an approximate scope row under the bar and a suggestion menu under the field while presented. iOS 26: the field in a 46 pt capsule at the bottom of the navigation stack; presented (the field's focus or an isPresented binding), the bar hides, a cancel circle appears, suggestions replace the content as an accent-coloured plain list and an active scope bar takes a 44 pt band at the top; tokens as grey tags; completions set the query or add a token; isSearching follows the presentation; suggestedTokens, searchToolbarBehavior(.minimize) and navigationBarDrawer accepted (Docs/elements/Toolbar.md, 2026-10-04); the suggestedTokens forms, with or without isPresented, take the tokens and show suggestions through searchSuggestions (2026-11-18); SearchFieldPlacement.toolbarPrincipal (iOS 26) lands where every placement does (2026-11-25)",
+          "notes": "macOS: a search field at the trailing end of the window toolbar when the host paints chrome (a magnifier, token tags and a plain text field in a 36 pt capsule), an approximate scope row under the bar and a suggestion menu under the field while presented. iOS 26: the field in a 46 pt capsule at the bottom of the navigation stack; presented (the field's focus or an isPresented binding), the bar hides, a cancel circle appears, suggestions replace the content as an accent-coloured plain list and an active scope bar takes a 44 pt band at the top; tokens as grey tags; completions set the query or add a token; isSearching follows the presentation; suggestedTokens, searchToolbarBehavior(.minimize) and navigationBarDrawer accepted (Docs/elements/Toolbar.md, 2026-10-04); the suggestedTokens forms, with or without isPresented, take the tokens and show suggestions through searchSuggestions (2026-11-18); SearchFieldPlacement.toolbarPrincipal (iOS 26) lands where every placement does (2026-11-25); searchFocused (a Bool focus state, or equals: a value, returning an optional state to nil) follows and drives the presentation like isPresented (2026-11-29, Gem)",
           "fixtures": [
             "toolbar/searchable",
             "ios/search/basic",
@@ -933,9 +945,9 @@
           ]
         },
         {
-          "api": "@FocusState (Bool, optional Hashable) / focused(_:) / focused(_:equals:) / defaultFocus / focusSection / focusScope / prefersDefaultFocus / resetFocus",
+          "api": "@FocusState (Bool, optional Hashable) / focused(_:) / focused(_:equals:) / defaultFocus / focusSection / focusScope / prefersDefaultFocus / resetFocus / @FocusedValue(_:) of an observable object / focusedValue(_:) / focusedSceneValue(_:)",
           "status": "full",
-          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04)",
+          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04); an @Observable object published by type with focusedValue(_:) or focusedSceneValue(_:) (or nil, which clears it) is read with @FocusedValue(T.self), as OscarWeather's commands find its presentation coordinator (2026-12-01)",
           "fixtures": [
             "focus/basic"
           ]
@@ -1021,7 +1033,7 @@
         {
           "api": "onTapGesture",
           "status": "partial",
-          "notes": "Single tap via the pointer arena; count ignored; Tier B (Chromium) within tolerance",
+          "notes": "Single tap via the pointer arena; count ignored; Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
           "fixtures": [
             "gesture/basic"
           ]
@@ -1099,9 +1111,9 @@
           ]
         },
         {
-          "api": "listRowInsets / listRowBackground / listRowSeparator / listRowSeparatorTint",
+          "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, bottom separator visibility and tint (top edge ignored); apply per element through a ForEach or Section",
+          "notes": "Per-row insets, edge-to-edge background, bottom separator visibility and tint (top edge ignored); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
           "fixtures": [
             "list/modifiers"
           ]
@@ -1366,9 +1378,15 @@
           ]
         },
         {
+          "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:)",
+          "status": "partial",
+          "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather).",
+          "noFixture": "Motion between two stills; CustomAnimationTests hold its frames on the headless clock."
+        },
+        {
           "api": "draggable / dropDestination / Transferable (Proxy, Codable, Data, File representations) / ForEach.dropDestination / onInsert / exportableToServices",
           "status": "partial",
-          "notes": "In-app drags: a press that moves 4 pt lifts the payload (view or preview painted under the pointer), destinations under the pointer are targeted, release delivers the values and drop point; String/Data/URL transferable, proxy, data and file conversions between types. Across the app boundary (2026-10-11): the browser host hands the lifted payload to an HTML5 drag (DataTransfer text under its MIME type, bytes as base64, files as DownloadURL, the preview as the drag image) and takes drags from other pages and apps (types target the destinations before the data arrives, files read as bytes); the AppKit host runs an NSDraggingSession and registers for dragged types (built, not driven by a test). FileRepresentation with synchronous closures; a dropped file is a temporary file (a memory: URL on wasm, read by Data(contentsOf:)). A drop between a List's ForEach rows (dropDestination(for:action:) with the offset, onInsert) paints an insertion line. exportableToServices is accepted without effect; no importsItemProviders (Docs/elements/DragDrop.md) CodableRepresentation also takes the app's own encoder and decoder (any TopLevelEncoder and TopLevelDecoder of Data, 2026-11-22, RevenueCat's debug export).",
+          "notes": "In-app drags: a press that moves 4 pt lifts the payload (view or preview painted under the pointer), destinations under the pointer are targeted, release delivers the values and drop point; String/Data/URL transferable, proxy, data and file conversions between types. Across the app boundary (2026-10-11): the browser host hands the lifted payload to an HTML5 drag (DataTransfer text under its MIME type, bytes as base64, files as DownloadURL, the preview as the drag image) and takes drags from other pages and apps (types target the destinations before the data arrives, files read as bytes); the AppKit host runs an NSDraggingSession and registers for dragged types (built, not driven by a test). FileRepresentation with synchronous closures; a dropped file is a temporary file (a memory: URL on wasm, read by Data(contentsOf:)). A drop between a List's ForEach rows (dropDestination(for:action:) with the offset, onInsert) paints an insertion line. exportableToServices is accepted without effect; no importsItemProviders (Docs/elements/DragDrop.md) CodableRepresentation also takes the app's own encoder and decoder (any TopLevelEncoder and TopLevelDecoder of Data, 2026-11-22, RevenueCat's debug export). A DataRepresentation with an async exporter (Apple's form; IceCubes' fetched media image) is kept for an export that can wait; drags, copies and share links, which hand the payload on at once, skip it. DataRepresentation(importedContentType:importing:) imports only (pf-everyday 2026-11-28).",
           "fixtures": [
             "dragdrop/basic",
             "dragdrop/external"
@@ -1491,6 +1509,12 @@
           "status": "approximate",
           "notes": "pf-system-environment (2026-11-16): a page cannot tell whether VoiceOver, Switch Control, button shapes, Always On or screen capture are on, so these read as an iPhone with them off (animated images play, the legibility weight is regular, the window appears active); pixelLength is one over the display scale. The styling modifiers set their values for the views beneath to read; badges, held buttons, spring loading, dynamic range, labels and menu order draw the standard way.",
           "noFixture": "Values, not a screen; CoreRuntimeTests (SystemEnvironmentTests) read the defaults and the values the modifiers set."
+        },
+        {
+          "api": "AccessibilityNotification (Announcement / LayoutChanged / ScreenChanged / PageScrolled .post()) / listSectionMargins(_:_:) / Font.scaled(by:) / GraphicsContext.Shading.color(_:white:opacity:) / bare keyframes in KeyframesBuilder",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28, OscarWeather): a posted notification joins the queue the host drains each frame (an announcement or a page scrolled speaks through the live region; a layout or screen change as UIAccessibility.post's). An announcement's accessibilitySpeechAnnouncementPriority, from an AttributedString or UIKit's NSAttributedString key, reaches the host (2026-11-30, issue 490): high speaks through an assertive live region, low only when nothing else was announced that frame; whether an assertive region cuts off speech already under way is the screen reader's choice. listSectionMargins honors the top edge on iOS grouped lists (the gap above the section or its header); other edges are accepted without effect. Font.scaled(by:) multiplies the resolved size and stops following Dynamic Type. Bare keyframes written one after another join into one track over the value itself.",
+          "noFixture": "OscarWeatherAPIsTests, AnimatorTests, ListTests"
         }
       ]
     },
@@ -1557,6 +1581,12 @@
           "status": "partial",
           "notes": "The protocols compile everywhere; on the native macOS host the real NSView joins the window over the painted content at its node's frame (sized by its fitting size, moved with the layout, removed on unmount); the browser, Linux and headless hosts lay the representable out as an empty view of its size (no AppKitWeb: the view class exists only where AppKit does); open: safe-area layout options, views in presentation windows, hover and focus across the seam, NSHostingView",
           "noFixture": "The native host's NSView draws itself over the painted content, outside the goldens; other hosts show nothing there (NSViewRepresentableTests and AppKitRepresentableTests cover the sizing and the hosting)"
+        },
+        {
+          "api": "UITraitBridgedEnvironmentKey",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value doesn't yet cross between a hosting controller's traits and its SwiftUI environment; the key's default value is what views see.",
+          "noFixture": "Nothing to draw: the protocol only has to compile"
         }
       ]
     },
@@ -1567,7 +1597,7 @@
         {
           "api": "Traits: overrideUserInterfaceStyle, traitOverrides, traitCollectionDidChange, registerForTraitChanges, size classes",
           "status": "full",
-          "notes": "A view's or view controller's overrideUserInterfaceStyle and traitOverrides turn a subtree dark or light (the nearest wins); every override, the window's, the host's scheme and the host's size reach traitCollectionDidChange and the iOS 17 registerForTraitChanges observers on views and view controllers; the idiom and size classes follow the host's size",
+          "notes": "A view's or view controller's overrideUserInterfaceStyle and traitOverrides turn a subtree dark or light (the nearest wins); every override, the window's, the host's scheme and the host's size reach traitCollectionDidChange and the iOS 17 registerForTraitChanges observers on views and view controllers; the idiom and size classes follow the host's size; iOS 27.1's verticalBarEdge (UIVerticalBarEdge) reads .unspecified, as a browser window never stands bars on a side edge, and systemTraitsAffectingVerticalBarEdge names the size classes and layout direction, so a probe registered for it re-reads the edge (Dime's tab bar, 2026-11-30)",
           "fixtures": [
             "uikit/view/traits"
           ]
@@ -1669,7 +1699,7 @@
         {
           "api": "UIButton",
           "status": "full",
-          "notes": "System, custom, tinted, gray, filled and configured buttons sized to fit, titles, images beside or above titles, subtitles, the button sizes, the pressed and disabled looks, iOS 26's corners, UIAction / addAction, configuration update handlers, menus, preferred symbol configurations by state (2026-11-14: the weight drawn, a point size scaling the measured 17-point glyph, an assumption); open: attributed titles, activity indicators (accepted)",
+          "notes": "System, custom, tinted, gray, filled and configured buttons sized to fit, titles, images beside or above titles, subtitles, the button sizes, the pressed and disabled looks, iOS 26's corners, UIAction / addAction, the systemButton(with:target:action:) and systemButton(with: primaryAction) class factories (a subclass makes itself), configuration update handlers, menus, preferred symbol configurations by state (2026-11-14: the weight drawn, a point size scaling the measured 17-point glyph, an assumption); open: attributed titles, activity indicators (accepted)",
           "fixtures": [
             "uikit/button/basic",
             "uikit/button/looks",
@@ -1689,7 +1719,7 @@
         {
           "api": "UITextField",
           "status": "full",
-          "notes": "Rounded-rect, line and bezel borders measured, the text's baseline on the pixel grid, the clear button (shown by mode, clearing through the delegate), left and right views, attributed placeholders, keyboard, return, autocapitalization, autocorrection and content types reaching the input element, delegate callbacks, editingChanged through UIAction, text through the substrate's input overlay; open: multi-run attributedText, adjustsFontSizeToFitWidth",
+          "notes": "Rounded-rect, line and bezel borders measured, the text's baseline on the pixel grid, the clear button (shown by mode, clearing through the delegate), left and right views, attributed placeholders, keyboard, return, autocapitalization, autocorrection and content types reaching the input element, delegate callbacks, editingChanged through UIAction, text through the substrate's input overlay; open: multi-run attributedText, adjustsFontSizeToFitWidth. UITextField and UITextView post their text-did-begin, -change and -end editing notifications (OldOS's keyboard, 2026-11-28)",
           "fixtures": [
             "uikit/controls/basic",
             "uikit/controls/intrinsic",
@@ -2055,9 +2085,9 @@
           ]
         },
         {
-          "api": "UIActivityViewController / UIDocumentPickerViewController / UIImagePickerController (the host's share sheet, file chooser and saver)",
+          "api": "UIActivityViewController / UIDocumentPickerViewController / UIImagePickerController / UIColorPickerViewController (the host's share sheet, file chooser, saver and colour chooser)",
           "status": "partial",
-          "notes": "Presenting one asks the host — Web Share, a file input (image/* for photos) and downloads in the browser; NSSharingServicePicker and the open and save panels natively — and completes when it answers (uncompleted or cancelled where the host has nothing); hosted UIKit trees share the SwiftUI host's services; open: an app's own activities, the chosen activity, directories, PHPickerViewController, printing",
+          "notes": "Presenting one asks the host — Web Share, a file input (image/* for photos) and downloads in the browser; NSSharingServicePicker and the open and save panels natively — and completes when it answers (uncompleted or cancelled where the host has nothing); a colour picker opens the browser's colour input or NSColorPanel over a clear full-screen view, its picks reach the delegate and it finishes when the chooser closes or the view is tapped (2026-11-30, Dime); hosted UIKit trees share the SwiftUI host's services; open: opacity in the hosts' choosers, an app's own activities, the chosen activity, directories, PHPickerViewController, printing",
           "fixtures": [
             "uikit/sheets/pickers"
           ]
@@ -2065,7 +2095,7 @@
         {
           "api": "UIMenu / UIAction / UIDeferredMenuElement menus (UIButton.menu, showsMenuAsPrimaryAction, changesSelectionAsPrimaryAction, UIBarButtonItem(menu:), UIContextMenuInteraction, UIEditMenuInteraction)",
           "status": "approximate",
-          "notes": "Menus open as a floating card under their source (a tap with showsMenuAsPrimaryAction, a long press otherwise, a bar platter tap), with headers, inline sections, submenus in place, states, destructive and disabled rows; context menus on a long press with the preview above the card; edit menus as a capsule bar; the iOS 26 card is unmeasured (the harness cannot open menus) (Docs/elements/UIKit/Menus.md)",
+          "notes": "Menus open as a floating card under their source (a tap with showsMenuAsPrimaryAction, a long press otherwise, a bar platter tap), with headers, inline sections, submenus in place, states, destructive and disabled rows; context menus on a long press with the preview above the card, and a tap on the preview commits it through the delegate's commit animator (2026-11-29, Gem); edit menus as a capsule bar; the iOS 26 card is unmeasured (the harness cannot open menus) (Docs/elements/UIKit/Menus.md)",
           "noFixture": "The harness cannot open a menu on the simulator (UIKit presents a button's menu or a context menu only from a real touch), so the open card has no golden; MenuTests cover the behaviour."
         }
       ]
@@ -2162,7 +2192,7 @@
         {
           "api": "UIImage / UIImageView (catalog images, symbols, data, rendering modes, tints, content modes, animation)",
           "status": "full",
-          "notes": "Catalog images by name at the paint scale, SF Symbol stand-ins with configurations, images from PNG or JPEG data (pngData / jpegData give the bytes back), template rendering and tints verified on image views, every content mode and clipping measured, animated images and animationImages cycling on the scene's clock with a repeat count; open: symbol layers, rendered-image tinting when drawn by UIImageView, UIImage(contentsOfFile:), orientation, cap insets on image views, formats beyond PNG and JPEG",
+          "notes": "Catalog images by name at the paint scale, SF Symbol stand-ins with configurations, images from PNG or JPEG data (pngData / jpegData give the bytes back), template rendering and tints verified on image views, every content mode and clipping measured, animated images and animationImages cycling on the scene's clock with a repeat count; open: symbol layers, rendered-image tinting when drawn by UIImageView, UIImage(contentsOfFile:), orientation, cap insets on image views, formats beyond PNG and JPEG. withHorizontallyFlippedOrientation() gives the mirrored orientation (.left to .leftMirrored, as Apple documents) and image views, drawing and SwiftUI's Image(uiImage:) paint the picture mirrored: left to right, or top to bottom for a quarter-turned image, as the same pixels show on iOS (OldOS, 2026-11-28)",
           "fixtures": [
             "uikit/imageview/modes",
             "uikit/imageview/tints",
@@ -2278,7 +2308,7 @@
         {
           "api": "Data (slices, base64, ranges)",
           "status": "partial",
-          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09)",
+          "notes": "A byte array with Foundation's surface; a slice keeps its indices (data[2..<4].startIndex is 2, Data(slice) starts at zero), range(of:), base64 with line options; bytes compare and hash alone (2026-10-09). A slice takes a range of any integer type, as data[offset...] with an Int64 offset (Mlem's Nuke video assets, 2026-11-28). Data(buffer:) takes a buffer of any values and keeps its bytes in memory order (OscarWeather's Int16 radar samples, 2026-12-01)",
           "noFixture": "Bytes are not a screen; WasmFoundationTests holds the slices under Node."
         },
         {
@@ -2342,6 +2372,12 @@
           "noFixture": "DateFormattingTests holds the patterns to Foundation on macOS; WasmFoundationTests the classes."
         },
         {
+          "api": "DateIntervalFormatter / Date.IntervalFormatStyle / Range<Date>.formatted / .interval",
+          "status": "partial",
+          "notes": "Each end of the range is written with the formatter's template or styles (or the style's fields) and the two are joined by an en dash between thin spaces; a year both ends share at the end is written once ('Jan 31 – Mar 31, 2026', 'January – March 2026'), and ends that read the same are written once. Foundation's finer collapsing (a shared month, 'Jan 3 – 9') is not done (pf-everyday 2026-11-30, Dime).",
+          "noFixture": "WasmFoundationTests holds the text on wasm; Foundation's own formatter is used natively."
+        },
+        {
           "api": "Decimal.FormatStyle / Decimal.formatted",
           "status": "partial",
           "notes": "Decimal.FormatStyle with its Percent and Currency styles, the .number, .percent and .currency(code:) shorthands, precision and grouping, and .formatted(); the value goes through its exact text to the shared number core, so digits past a Double's 15 or 16 are rounded. English output in every locale. On wasm it comes with `import Foundation` only when the app enables Shadows' DecimalFormatting trait, which Tools/Traits/traits.py asks of an app that names Decimal (decision 0024); not done: NSDecimalNumber, parsing strategies (2026-11-01)",
@@ -2388,6 +2424,12 @@
           "status": "partial",
           "notes": "There is no Dispatch on wasm: `main` and `global()` run `async` work on the main actor after the current turn through the host's executor, `asyncAfter` with monotonic and wall deadlines through `Task.sleep`, `sync` in place, groups notify when their count reaches zero, work items cancel; `DispatchData` with Dispatch's initialisers, appends, copies, `enumerateBytes`, `subdata(in:)` and `region(location:)` over one region of bytes; the no-copy initialisers copy the bytes and release the caller's buffer once the last copy of the value is gone, a custom block on its queue (2026-11-23, SwiftNIO's ByteBuffer conversions in Thunderbird); no concurrency (one thread), no barriers or semaphores (2026-10-12)",
           "noFixture": "Scheduling, not a screen; WasmFoundationTests (the in-place forms), Examples/Launches' probe (a dispatched delay)."
+        },
+        {
+          "api": "DispatchSource.makeReadSource / makeWriteSource / DispatchSourceRead / DispatchSourceWrite / DispatchSourceHandler",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's SRV resolver): a source's event and cancel handlers are plain closures, as Apple's are, so they may capture state that is not Sendable, and they also take a work item. Read and write sources are made for any descriptor and cancel as Apple's do, but a page's descriptors never become ready by themselves, so their handlers never run.",
+          "noFixture": "Scheduling, not a screen; DispatchTests."
         },
         {
           "api": "FileManager / Data(contentsOf:) / Data.write(to:) on file: URLs",
@@ -2492,6 +2534,12 @@
           "noFixture": "Foundation API with nothing on screen; ErrorKeysAndDirectoriesTests holds it to Foundation on macOS and Linux and checks the wasm forms."
         },
         {
+          "api": "NSNumber.integerValue / unsignedIntegerValue / CoreServices",
+          "status": "full",
+          "notes": "On wasm (2026-11-29, OldOS): integerValue and unsignedIntegerValue truncate as the other accessors do; with the Objective-C runtime SDK, doubleValue, floatValue, intValue, integerValue, unsignedIntegerValue, boolValue and stringValue are @objc, so a number held as AnyObject answers them (Camera-SwiftUI's interruption reason). CoreServices re-exports MobileCoreServices' kUTType names and tag functions, which Alamofire's multipart uploads import it for outside iOS.",
+          "noFixture": "Foundation API with nothing on screen; WasmFoundationTests checks the wasm forms, and the OldOS sweep the AnyObject lookup and the CoreServices import."
+        },
+        {
           "api": "OperationQueue.addOperation / NSNumber.objCType / Locale.currency / Locale.Currency",
           "status": "partial",
           "notes": "On wasm: a block operation runs later on the main queue (the page has one thread); objCType reports q, Q, d or c by what the number holds; a locale's currency comes from its region.",
@@ -2544,6 +2592,12 @@
           "status": "partial",
           "notes": "On wasm: a page can't ask for Face ID, Touch ID or the device passcode, so a context reports biometryType none, canEvaluatePolicy answers false with biometryNotAvailable (passcodeNotSet for the owner policy), and evaluatePolicy replies false with the same error on the main queue's next turn, or throws in its async form. Apps take their path for a device without biometry. LAError matches its codes in catch and case patterns and bridges to NSError in its own domain (2026-11-06).",
           "noFixture": "Nothing to show: every evaluation fails, which the app handles as on a device without biometry."
+        },
+        {
+          "api": "Vision: VNImageRequestHandler / VNSequenceRequestHandler / VNRecognizeTextRequest / VNDetectTextRectanglesRequest / VNDetectBarcodesRequest / VNDetectFaceRectanglesRequest / VNDetectRectanglesRequest / observations / VNImageRectForNormalizedRect",
+          "status": "partial",
+          "notes": "On wasm (Dime's receipt scanner): a page has no models for text, barcodes, faces or rectangles, so perform throws Vision's unsupportedRequest error in VNErrorDomain, each request's completion handler gets the same error, and results stay nil, as when Apple's Vision can't run a request on a device. Apps take the error path they already have. The requests keep their settings, results are typed per request (VNRecognizeTextRequest's are VNRecognizedTextObservation), the observation classes carry their boxes and corners, the barcode symbologies are listed, and the normalised and image coordinate conversions compute their answers (2026-12-01).",
+          "noFixture": "Nothing to show: every request fails, which the app handles as an analysis that couldn't run; the sweep builds Dime against it."
         },
         {
           "api": "Keychain internet passwords (kSecAttrProtocol, Port, Path, SecurityDomain, AuthenticationType) / SecAccessControl / kSecUseAuthenticationUI / CFErrorGetDomain, GetCode, CopyUserInfo",
@@ -2640,6 +2694,12 @@
           "status": "partial",
           "notes": "On wasm (pf-everyday, 2026-11-26, OldOS's UIImageColors and settings): NSMutableArray is a kind of NSArray that adds, inserts, removes (by index, object, range or array), replaces, exchanges and sorts in place by a comparator, equal elements keeping their order; an index out of bounds stops, as Foundation raises. NSMutableSet adds, removes, unions, subtracts and intersects; NSCountedSet counts each distinct object (count(for:)) and keeps a member until it has been removed as many times. Arrays and sets give an NSEnumerator (objectEnumerator, reverseObjectEnumerator), arrays sortedArray(comparator:), enumerateObjects and indexOfObject(passingTest:). kCFNull is NSNull, CFDataGetBytePtr copies the bytes into memory that lasts until 16 later calls. A page has one bundle (main) and no frameworks; the change notifications are named and never posted, as a page's clock, zone and locale do not change under it.",
           "noFixture": "Foundation API with nothing on screen; FrameworkTests MutableCollectionsTests holds the answers to Foundation on macOS and Linux"
+        },
+        {
+          "api": "CGPoint / CGSize / CGRect Codable",
+          "status": "full",
+          "notes": "pf-everyday-apis (2026-11-28): on wasm, encoded as Foundation's: a point [x, y], a size [width, height], a rectangle [[x, y], [width, height]].",
+          "noFixture": "OscarWeatherAPIsTests"
         }
       ]
     },
@@ -2785,16 +2845,22 @@
           "noFixture": "Nothing new to draw: the painters already draw colour-matrix, blur and blend groups; FrameworkTests check the recordings"
         },
         {
-          "api": "WidgetCenter / WidgetFamily / TimelineEntry / Timeline (WidgetKit) / containerBackground(for: .widget)",
+          "api": "WidgetCenter / ControlCenter / WidgetFamily / TimelineEntry / Timeline (WidgetKit) / containerBackground(for: .widget)",
           "status": "stub",
-          "notes": "pf-small-frameworks (2026-10-31): an app's calls to its widgets (reloadAllTimelines, reloadTimelines(ofKind:), currentConfigurations) are accepted and report no configured widgets, since a page has no home screen; the timeline types are values, so code shared with a widget extension compiles. Widgets themselves (Widget, WidgetConfiguration) are not rendered. A widget view's `PreviewProvider` names its size with `.previewContext(WidgetPreviewContext(family:))`, which is kept (Clendar's widget previews, 2026-11-25). `containerBackground(for: .widget)` is in SwiftUI here, so widget files that import only SwiftUI find it, and draws as a background (2026-11-27, Clendar).",
+          "notes": "pf-small-frameworks (2026-10-31): an app's calls to its widgets (reloadAllTimelines, reloadTimelines(ofKind:), currentConfigurations) are accepted and report no configured widgets, since a page has no home screen; the timeline types are values, so code shared with a widget extension compiles. Widgets themselves (Widget, WidgetConfiguration) are not rendered. A widget view's `PreviewProvider` names its size with `.previewContext(WidgetPreviewContext(family:))`, which is kept (Clendar's widget previews, 2026-11-25). `containerBackground(for: .widget)` is in SwiftUI here, so widget files that import only SwiftUI find it, and draws as a background (2026-11-27, Clendar). ControlCenter (iOS 18) accepts reloadAllControls and reloadControls(ofKind:) and reports no controls (2026-12-01, OscarWeather).",
           "noFixture": "Nothing to draw: FrameworkTests call the center and build a timeline"
         },
         {
-          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable",
+          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable / #Preview(_:as:widget:timeline:) / #Preview(_:as:widget:timelineProvider:) / #Preview(_:as:using:widget:timeline:) / PreviewTimelineBuilder",
           "status": "partial",
-          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather).",
+          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather). The widget #Preview macros (2026-12-01, OscarWeather's widgets) register a gallery preview that draws the widget's view for each entry the timeline lists, or for the provider's placeholder, at the family's size; an App Intent provider is asked for its timeline with the preview's intent, so two previews with different intents show different entries (issue 542). The providers' completions are @Sendable, as in Apple's SDK since iOS 18; a provider written without it still conforms.",
           "noFixture": "No widget shows on a page: WidgetConfigurationTests draws a configuration's entry view and checks its modifiers' values."
+        },
+        {
+          "api": "ActivityConfiguration / ActivityViewContext / DynamicIsland / DynamicIslandExpandedRegion / ActivityFamily / activityFamily / supplementalActivityFamilies / activityBackgroundTint / activitySystemActionForegroundColor (WidgetKit)",
+          "status": "partial",
+          "notes": "A Live Activity's views, as a widget extension declares them (OscarWeather's rain radar activity, 2026-11-29). A page has no Lock Screen or Dynamic Island, so no activity is shown; a configuration keeps its Lock Screen view and its Dynamic Island (the expanded regions in order with their positions and priorities, the compact and minimal views, the keyline tint and the URL a tap opens), which draw for attributes and a state the app makes, as a preview shows them. activityBackgroundTint draws behind the view; the system action color, vertical placement, content margins and supplemental families are kept by nothing. A view reads the medium family. Tests/CoreRuntimeTests/WidgetConfigurationTests.swift.",
+          "noFixture": "No activity shows on a page: WidgetConfigurationTests draws a configuration's Lock Screen view and checks its Dynamic Island's regions."
         },
         {
           "api": "EKEventStore / EKEvent / EKCalendar / EKAuthorizationStatus (EventKit)",
@@ -2853,7 +2919,7 @@
         {
           "api": "Activity / ActivityAttributes / ActivityContent / ActivityAuthorizationInfo (ActivityKit)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-13): a Live Activity lives on the Lock Screen and in the Dynamic Island, which a browser does not have, so a page is a device without Live Activities, as an iPad is: activities read as not enabled, a request throws ActivityAuthorizationError.unsupported, the app's list of activities is empty and the update and push token streams never yield. The attributes, content, dismissal policies, push types and alert configurations are values an app declares, so the code that starts, updates and ends an activity compiles and takes the path it takes on such a device. Not done: showing an activity anywhere (the widget extension's ActivityConfiguration is not built for the web)",
+          "notes": "pf-small-frameworks (2026-11-13): a Live Activity lives on the Lock Screen and in the Dynamic Island, which a browser does not have, so a page is a device without Live Activities, as an iPad is: activities read as not enabled, a request throws ActivityAuthorizationError.unsupported, the app's list of activities is empty and the update and push token streams never yield. The attributes, content, dismissal policies, push types and alert configurations are values an app declares, so the code that starts, updates and ends an activity compiles and takes the path it takes on such a device. Not done: showing an activity anywhere (the widget extension's ActivityConfiguration keeps its views; see its row)",
           "noFixture": "Nothing to draw: CoreRuntimeTests check the requests and the authorization"
         },
         {
@@ -2889,13 +2955,13 @@
         {
           "api": "AVAssetImageGenerator (generateCGImagesAsynchronously, image(at:), maximumSize, cancelAllCGImageGeneration) / NSValue(time:) (AVFoundation)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-14), for Kingfisher's video thumbnails: the browser loads the asset's URL in a hidden video element, seeks to each asked time and draws that frame, scaled down to fit maximumSize, one request at a time in order; each answer carries the time asked, the frame as an image, the time the frame is from and the result. A movie the browser cannot play (or one from another site without CORS) fails with AVError.decodeFailed, and cancelling answers what is pending as cancelled. AVFoundation re-exports ImageIO's image sources; writing an image (CGImageDestination) needs import ImageIO, which Apple's AVFoundation brings with it, so Kingfisher's thumbnail JPEG writer still misses those three calls. Not done: copyCGImage(at:actualTime:) throws, as the browser answers only later; the time tolerances and aperture modes are kept but the browser picks the frame it shows.",
+          "notes": "pf-small-frameworks (2026-11-14), for Kingfisher's video thumbnails: the browser loads the asset's URL in a hidden video element, seeks to each asked time and draws that frame, scaled down to fit maximumSize, one request at a time in order; each answer carries the time asked, the frame as an image, the time the frame is from and the result. A movie the browser cannot play (or one from another site without CORS) fails with AVError.decodeFailed, and cancelling answers what is pending as cancelled. AVFoundation re-exports ImageIO's image sources, and its destinations (CGImageDestination, for Kingfisher's thumbnail JPEG writer) when the app enables SwiftUIWeb's ImageWriting trait, which Tools/Traits/traits.py asks of an app or package that names CGImageDestination (decision 0024, 2026-11-29). Not done: copyCGImage(at:actualTime:) throws, as the browser answers only later; the time tolerances and aperture modes are kept but the browser picks the frame it shows.",
           "noFixture": "Nothing to draw: CoreRuntimeTests drive the generator through a stand-in video and check the order, sizes, times, failures and cancelling"
         },
         {
           "api": "AVAsset.load(.duration / .tracks / .isPlayable) / loadTracks(withMediaType:) / AVAssetTrack / AVPlayerItem.seek(to:toleranceBefore:toleranceAfter:) / currentTime() / AVQueuePlayer(playerItem:) / CMTime.timescale (AVFoundation)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-19), for Mlem's video view: the browser loads the asset's metadata in a hidden video element once per asset, giving its length (.invalid when the browser cannot tell, .indefinite for a live stream), a video track at the picture's size and an audio track for its sound; a browser that does not report sound (Chrome without its audio tracks list) is taken to have some, so sound controls show. A movie that fails to load, or no host, throws AVError.fileFormatNotRecognized. A seek of the item or the player moves VideoPlayer's video element on its next render, and the completion handler hears afterwards on the main actor; the player's currentTime() reads the item's. CMTimes compare by seconds, whatever their timescales. Not done: the host does not report the playhead back yet, so currentTime() is the last seek, not where playback is, and a seek's handler hears that the seek was made rather than that the browser finished it; tolerances are kept but the browser seeks exactly.",
+          "notes": "pf-small-frameworks (2026-11-19), for Mlem's video view: the browser loads the asset's metadata in a hidden video element once per asset, giving its length (.invalid when the browser cannot tell, .indefinite for a live stream), a video track at the picture's size and an audio track for its sound; a browser that does not report sound (Chrome without its audio tracks list) is taken to have some, so sound controls show. A movie that fails to load, or no host, throws AVError.fileFormatNotRecognized. A seek of the item or the player moves VideoPlayer's video element on its next render, and the completion handler hears afterwards on the main actor; the player's currentTime() reads the item's. CMTimes compare by seconds, whatever their timescales. currentTime() keeps the item's own clock (2026-11-28, issue 473): the last seek, moved on at the player's rate since, and addPeriodicTimeObserver calls its handler every interval while the player plays and when its rate or item changes, on the queue given (the main queue when nil), until removeTimeObserver; a call already queued when the observer is removed does not begin (2026-11-30, issue 488). Not done: the host does not report the playhead back yet, so the clock doesn't see buffering stalls or the element's own scrubbing, and a seek's handler hears that the seek was made rather than that the browser finished it; tolerances are kept but the browser seeks exactly.",
           "noFixture": "Nothing to draw: CoreRuntimeTests load assets through a stand-in metadata read and check the length, tracks, one read per asset, failures, seeks and the queue player; FrameworksTests check that a seek reaches VideoPlayer's element"
         },
         {
@@ -2903,6 +2969,12 @@
           "status": "partial",
           "notes": "pf-small-frameworks (2026-11-14), for Kingfisher's blur processor: the box filter over 8-bit pixels with each edge style (extend, background colour, truncated kernel, copy in place), regions of interest and kvImageLeaveAlphaUnchanged, rounded as vImage rounds (the macOS tests compare the bytes with Apple's). Not done: the rest of vImage and vDSP, BLAS and LAPACK.",
           "noFixture": "Nothing to draw: WebFoundationFormatsTests hold the filter to its definition for every edge style, and on macOS to Apple's vImage byte for byte"
+        },
+        {
+          "api": "simd_float2 / simd_float3 / simd_float4 and the other vector names, simd_dot / simd_length / simd_normalize / simd_cross / simd_mix / simd_clamp / simd_smoothstep and the other vector functions (simd) / simd_double2x2 / simd_double4x4",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28), for OscarWeather's atmosphere renderer: the simd_ and short type names over the standard library's SIMD types, and the geometric and common functions in their C spellings (simd_dot, simd_length, simd_length_squared, simd_distance, simd_normalize, simd_cross, simd_project, simd_reflect, simd_refract, simd_mix, simd_clamp, simd_min, simd_max, simd_abs, simd_step, simd_smoothstep, simd_fract, simd_sign, simd_recip, simd_rsqrt, simd_reduce_add, simd_reduce_min, simd_reduce_max and the rounding functions, for vectors and the scalar forms) and their Swift ones (dot, length, normalize, cross, mix(_:_:t:), clamp(_:min:max:), step(_:edge:), smoothstep(_:edge0:edge1:) and the rest). The 3x3 and 4x4 float matrices and the quaternions (simd_mul, simd_inverse, simd_quaternion, simd_act, simd_slerp and the rest) moved here from SceneKit, which now re-exports the same module. The 2x2 and 4x4 double matrices with their products, transpose, determinant and inverse (2026-12-01, OscarWeather's wind particles). Not done: the 3x3 double, half and non-square matrices and the integer-only vector functions.",
+          "noFixture": "Nothing to draw: WebSIMDTests hold each function to its definition, and on macOS to Apple's simd"
         },
         {
           "api": "XCTFail / XCTestCase / XCTestObservation / XCTestObservationCenter (XCTest, outside tests)",
@@ -3039,8 +3111,20 @@
         {
           "api": "sqlite3_open / sqlite3_prepare_v2 / sqlite3_step / sqlite3_bind_* / sqlite3_column_* / sqlite3_exec (SQLite3)",
           "status": "partial",
-          "notes": "pf-everyday (2026-11-28, IceCubes' SQLite.swift cache, GRDB in BreadBuddy, Dime's store): SQLite 3.53.4's own amalgamation, built for WASI as SQLite builds itself there (no loadable extensions, no threads, no shared-memory WAL), with FTS3/4/5, R*Tree, dbstat, column metadata and snapshots on as in Apple's build. The tests check in-memory databases; a file database goes through the page's WASI file system, which this has not been checked against.",
-          "noFixture": "Nothing to draw; SQLite3Tests runs the same calls against SwiftUIWeb's SQLite on Linux and WASI and against Apple's on macOS"
+          "notes": "pf-everyday (2026-12-01, IceCubes' SQLite.swift cache, GRDB in BreadBuddy, Dime's store): SQLite 3.53.4 from the Swift project's swift-toolchain-sqlite package, pinned to 1.0.13 and kept out of this repository, so only an app that uses the SQLite3 product downloads it. It is SQLite as it comes, built for WASI as SQLite builds itself there (no loadable extensions, no threads, no shared-memory WAL); unlike Apple's build it has no full-text search, R*Tree or column metadata. The tests check in-memory databases; a file database goes through the page's WASI file system, which this has not been checked against.",
+          "noFixture": "Nothing to draw; SQLite3Tests runs the same calls on Linux, macOS and WASI"
+        },
+        {
+          "api": "HKHealthStore / HKObjectType / HKQuantityType / HKQuantityTypeIdentifier / HKUnit / HKQuantity / HKQuantitySample / HKCategorySample / HKSampleQuery / HKError (HealthKit)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-11-30, GoCycling's health sync): a page has no health store, so isHealthDataAvailable() answers false, as on an iPad without the Health app. Asking for permission, saving and deleting fail after the call returns with errorHealthDataUnavailable, authorization reads not determined, and queries find nothing. Types are equal by identifier; quantities read out in any unit of their kind (meters and miles, kilocalories and kilojoules, hours and minutes, metric prefixes). The identifiers and error codes are Apple's.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the store's answers and the unit conversions"
+        },
+        {
+          "api": "MKMapSnapshotter / MKMapSnapshotter.Options / MKMapSnapshotter.Snapshot / MKMapPointsPerMeterAtLatitude / MKMetersPerMapPointAtLatitude / MKMapView.visibleMapRect / setVisibleMapRect / mapRectThatFits (MapKit)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-11-30, GoCycling's ride share card and route map): a snapshot is drawn from Apple's map tiles, which a page can't load, so every snapshot fails after start returns with MKError.serverFailure, as Apple's does offline, and apps fall back to a card with no map. The projection's scale functions are Web Mercator's. A map view's visible map rect is its region on the projection; edge padding grows the rect by the padding's share of the view.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the failed snapshot, the scale and the visible rect"
         },
         {
           "api": "GKLocalPlayer / GKPlayer / GKAchievement / GKAchievementDescription / GKLeaderboard / GKGameCenterViewController / GKAccessPoint / GKError (GameKit)",
@@ -3053,6 +3137,36 @@
           "status": "partial",
           "notes": "pf-everyday (2026-11-26, OldOS's photo viewer, Mlem's NukeVideo): a view whose layerClass is AVPlayerLayer shows its player's item as the host's <video> element in the view's frame, as VideoPlayer does but without controls, following play, pause, rate, muting, looping and seeks (the layer repaints when the observable player changes). isReadyForDisplay says whether the player has an item; videoRect is the layer's bounds, as the picture's size isn't reported back; videoGravity sets how the element fills its frame (fit, fill, or stretch, as CSS object-fit).",
           "noFixture": "The element is the host's; CoreRuntimeTests GameCenterAndPlayerLayerTests checks the element the layer asks for"
+        },
+        {
+          "api": "SystemLanguageModel / LanguageModelSession / @Generable / @Guide / GeneratedContent / GenerationSchema / GenerationGuide / Instructions / Prompt / Transcript / Tool (FoundationModels)",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28), for IceCubes' writing assistant and Dime: a page has no on-device model, so the default model reports unavailable (device not eligible) and supports no locale, and every respond and streamResponse fails with assetsUnavailable, which apps already handle for devices without Apple Intelligence. Everything around the model works: sessions keep their instructions in the transcript, the instructions and prompt builders, generation options, tools and their definitions, generated content with its JSON reading and writing, schemas printed as JSON Schema with their guides, and the @Generable macro on structs (with @Guide descriptions, counts, ranges and patterns, and a PartiallyGenerated form) and on enums. Not done: any generation.",
+          "noFixture": "Nothing to draw: FrameworkTests FoundationModelsTests round-trip @Generable types and check the session's errors"
+        },
+        {
+          "api": "WidgetConfigurationIntent default perform() / Charts chartScrollPosition(initialX:) / chartScrollPosition(initialY:)",
+          "status": "partial",
+          "notes": "pf-everyday-apis (2026-11-28): a widget configuration intent without a perform() gets an empty result, as iOS's does; the chart scroll positions are accepted (charts don't scroll yet).",
+          "noFixture": "OscarWeatherAPIsTests"
+        },
+        {
+          "api": "NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind.",
+          "noFixture": "Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it."
+        },
+        {
+          "api": "CFHTTPMessage / CFStreamCreatePairWithSocketToHost / CFReadStream / CFWriteStream / kCFStream properties (CFNetwork), SSLContext (Security), CFErrorCreate, NSData.bytes, Data.advanced(by:)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Lil Wallet's Starscream): an HTTP message is real. It is built from a method, URL and headers or a status line, parsed from bytes as they arrive (the header is complete at its blank line), and serialized as HTTP/1.1. A page has no sockets, so a socket stream pair opens into ENETDOWN and tells its delegate on the queue it was given. Stream properties are kept as set; a Secure Transport context only keeps its peer name.",
+          "noFixture": "Nothing to draw: no socket stream can open in a browser; the sweep builds the packages that use it."
+        },
+        {
+          "api": "DNSServiceQueryRecord / DNSServiceBrowse / DNSServiceResolve / DNSServiceRegister / DNSServiceGetAddrInfo / TXTRecord functions / DNSServiceConstructFullName (dnssd)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-11-29, Thunderbird's mail setup): a page has no DNS-SD daemon and cannot send a DNS query, so every operation that needs one answers kDNSServiceErr_ServiceNotRunning and leaves its reference empty, as on a system where mDNSResponder is not running. TXT records are built, read and walked, and full names are constructed with their escapes, as on Apple's platforms.",
+          "noFixture": "Nothing to draw: no lookup can run in a browser; the sweep builds the packages that use it."
         }
       ]
     }

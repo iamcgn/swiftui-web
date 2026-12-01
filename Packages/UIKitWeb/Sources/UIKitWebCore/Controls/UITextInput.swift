@@ -129,10 +129,17 @@ public protocol UITextInput: UIKeyInput {
 /// The selection rectangle `selectionRects(for:)` returns by default.
 final class _UITextSelectionRect: UITextSelectionRect {
     private let _rect: CGRect
-    init(rect: CGRect) { _rect = rect; super.init() }
+    private let _containsStart: Bool
+    private let _containsEnd: Bool
+    init(rect: CGRect, containsStart: Bool = true, containsEnd: Bool = true) {
+        _rect = rect
+        _containsStart = containsStart
+        _containsEnd = containsEnd
+        super.init()
+    }
     override var rect: CGRect { _rect }
-    override var containsStart: Bool { true }
-    override var containsEnd: Bool { true }
+    override var containsStart: Bool { _containsStart }
+    override var containsEnd: Bool { _containsEnd }
 }
 
 extension UITextInput {

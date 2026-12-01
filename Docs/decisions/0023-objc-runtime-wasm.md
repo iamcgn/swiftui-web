@@ -183,3 +183,9 @@ fbb333cf with a clean tree.
   toolset, makes the step a no-op.
 - `#selector`-based `UIKeyCommand`s do nothing on builds without the runtime; the closure
   form works everywhere.
+- With the runtime, `UIView.init()` and `UIViewController.init()` are `@objc dynamic`, as
+  UIKit's `-init` is sent as a message. swift-objc-wasm patch 0005 then lets a metatype value
+  construct with them (`View()` on a `UIView`-constrained generic in Runestone, `T()` on a view
+  controller type in SwiftyFORM), and the subclass's initializer runs. A compiler without that
+  patch still asks for `required` there, as before. Without the runtime they stay
+  vtable-dispatched, and decision 0014 still keeps `UIResponder.init()` non-required.

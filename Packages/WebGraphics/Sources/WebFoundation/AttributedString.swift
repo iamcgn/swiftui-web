@@ -12,6 +12,13 @@ import FoundationEssentials
 public protocol AttributedStringKey {
     associatedtype Value: Hashable & Sendable
     static var name: String { get }
+    /// Where a run of this attribute must end (a paragraph, a character); nil when anywhere.
+    static var runBoundaries: AttributedString.AttributeRunBoundaries? { get }
+    /// Whether text added next to a run takes its value (true unless the key says otherwise).
+    static var inheritedByAddedText: Bool { get }
+    /// The changes that clear the attribute from a run (its text changing, another attribute
+    /// changing); nil when none does.
+    static var invalidationConditions: Set<AttributedString.AttributeInvalidationCondition>? { get }
     /// `object`, an `NSAttributedString` attribute's value, as this key's value (an underline
     /// style's raw number as the style); nil when it is not one.
     static func _webValue(of object: Any) -> _AttributeValue?
@@ -281,6 +288,13 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
         return nil
     }
 
+    /// The range of the first occurrence of `stringToFind` (the last with `.backwards`, ignoring
+    /// case with `.caseInsensitive`), as Foundation's `AttributedStringProtocol.range(of:options:locale:)`.
+    /// The locale is not consulted.
+    public func range<T: StringProtocol>(of stringToFind: T, options: String.CompareOptions = [], locale: Locale? = nil) -> Range<Index>? {
+        characters.range(of: stringToFind, options: options)
+    }
+
     // MARK: Attributes
 
     /// An attribute's value where the whole string has the same one, nil where it varies.
@@ -463,6 +477,12 @@ public struct AttributedSubstring: AttributedStringProtocol, Sendable, CustomStr
     public var endIndex: AttributedString.Index { range.upperBound }
     /// The slice's characters (a new string, its indices from zero).
     public var characters: AttributedString.CharacterView { String(base.characters[range]) }
+
+    /// The range of the first occurrence of `stringToFind` within the slice, in the base string's
+    /// indices (Gem highlights each match of a search, searching on after the last).
+    public func range<T: StringProtocol>(of stringToFind: T, options: String.CompareOptions = [], locale: Locale? = nil) -> Range<AttributedString.Index>? {
+        base.characters.range(of: stringToFind, options: options, range: self.range)
+    }
     public var unicodeScalars: AttributedString.UnicodeScalarView { characters.unicodeScalars }
     public var description: String { characters }
     /// The runs within the slice, cut at its ends, in the base string's indices.
@@ -606,7 +626,70 @@ extension AttributeScopes.FoundationAttributes: AttributeScope {
     }
 }
 
+extension AttributedString {
+    /// Where the runs of an attribute end: at the end of each paragraph, or after a character.
+    public struct AttributeRunBoundaries: Hashable, Sendable {
+        let _character: Character?
+        public static var paragraph: AttributeRunBoundaries { AttributeRunBoundaries(_character: nil) }
+        public static func character(_ character: Character) -> AttributeRunBoundaries { AttributeRunBoundaries(_character: character) }
+    }
+
+    /// A change that clears an attribute from the run it is on.
+    public struct AttributeInvalidationCondition: Hashable, Sendable {
+        /// The name of the attribute whose change clears it; nil for a change of the text.
+        let _attributeName: String?
+        /// The run's characters change.
+        public static let textChanged = AttributeInvalidationCondition(_attributeName: nil)
+        /// The run's value of `key` changes.
+        public static func attributeChanged<T: AttributedStringKey>(_ key: T.Type) -> AttributeInvalidationCondition {
+            AttributeInvalidationCondition(_attributeName: T.name)
+        }
+    }
+}
+
+/// A key whose values can be encoded with an attributed string.
+public protocol EncodableAttributedStringKey: AttributedStringKey {
+    static func encode(_ value: Value, to encoder: any Encoder) throws
+}
+
+/// A key whose values can be decoded with an attributed string.
+public protocol DecodableAttributedStringKey: AttributedStringKey {
+    static func decode(from decoder: any Decoder) throws -> Value
+}
+
+/// A key whose values can be encoded and decoded with an attributed string.
+public typealias CodableAttributedStringKey = EncodableAttributedStringKey & DecodableAttributedStringKey
+
+/// A key that Markdown's `^[text](name: value)` attributes can set.
+public protocol MarkdownDecodableAttributedStringKey: AttributedStringKey {
+    static var markdownName: String { get }
+    static func decodeMarkdown(from decoder: any Decoder) throws -> Value
+}
+
+extension EncodableAttributedStringKey where Value: Encodable {
+    public static func encode(_ value: Value, to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
+extension DecodableAttributedStringKey where Value: Decodable {
+    public static func decode(from decoder: any Decoder) throws -> Value {
+        try decoder.singleValueContainer().decode(Value.self)
+    }
+}
+
+extension MarkdownDecodableAttributedStringKey where Value: Decodable {
+    public static func decodeMarkdown(from decoder: any Decoder) throws -> Value {
+        try decoder.singleValueContainer().decode(Value.self)
+    }
+}
+
 extension AttributedStringKey {
+    public static var runBoundaries: AttributedString.AttributeRunBoundaries? { nil }
+    public static var inheritedByAddedText: Bool { true }
+    public static var invalidationConditions: Set<AttributedString.AttributeInvalidationCondition>? { nil }
+
     /// `object` as this key's value, when it is one.
     public static func _webValue(of object: Any) -> _AttributeValue? {
         (object as? Value).map { _AttributeValue($0) }
@@ -652,6 +735,26 @@ extension AttributedString {
             add(run.range, run.attributes)
         }
         if covered < units.count { add(NSRange(location: covered, length: units.count - covered), [:]) }
+    }
+}
+
+extension String.Index {
+    /// The attributed string's index at the position of `sourcePosition` in a string with the
+    /// same characters (its `String(characters)`), or nil when that position is outside `target`
+    /// or not at the start of one of its characters. An attributed string's indices are its
+    /// characters' own here, so the position carries over as it is.
+    public init?<S: AttributedStringProtocol>(_ sourcePosition: String.Index, within target: S) {
+        guard target.startIndex <= sourcePosition, sourcePosition <= target.endIndex else { return nil }
+        let whole: String
+        if let string = target as? AttributedString {
+            whole = string.characters
+        } else if let substring = target as? AttributedSubstring {
+            whole = substring.base.characters
+        } else {
+            whole = AttributedString(target).characters
+        }
+        guard let index = String.Index(sourcePosition, within: whole) else { return nil }
+        self = index
     }
 }
 

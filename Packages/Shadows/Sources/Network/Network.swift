@@ -4,10 +4,12 @@
 // exactly when the page is online, over an unnamed wired interface (a page cannot tell Wi-Fi from
 // cellular), neither expensive nor constrained. A started monitor hears each online or offline
 // change on its queue, and the current path once at start, as Apple's does.
-// Connections and listeners (`NWConnection`, `NWListener`) need sockets a page does not have; they
-// are not here.
+// Connections and listeners (`NWConnection`, `NWListener`, Connections.swift) need sockets a page
+// does not have: they are all there, and behave as on a device with no route anywhere.
 #if os(WASI)
-import WebFoundation
+// Apple's Network is a clang module whose headers import Foundation and Dispatch, so an importer
+// sees both (Gem's monitor makes its DispatchQueue with only Network and Combine imported).
+@_exported import WebFoundation
 
 /// A network interface a path can use.
 public struct NWInterface: Hashable, Sendable, CustomDebugStringConvertible {

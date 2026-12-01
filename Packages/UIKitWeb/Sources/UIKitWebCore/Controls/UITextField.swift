@@ -130,6 +130,17 @@ open class UITextField: UIControl {
         set { storedInputAccessoryView = newValue }
     }
 
+    /// The field's text changed: its editing-changed targets run and the text-did-change
+    /// notification goes out, as UIKit posts it for observers of every field.
+    private func editingChanged() {
+        sendActions(for: .editingChanged)
+        NotificationCenter.default.post(name: UITextField.textDidChangeNotification, object: self)
+    }
+
+    nonisolated public static let textDidBeginEditingNotification = Notification.Name("UITextFieldTextDidBeginEditingNotification")
+    nonisolated public static let textDidChangeNotification = Notification.Name("UITextFieldTextDidChangeNotification")
+    nonisolated public static let textDidEndEditingNotification = Notification.Name("UITextFieldTextDidEndEditingNotification")
+
     @discardableResult
     override open func becomeFirstResponder() -> Bool {
         guard !isFirstResponder else { return true }
@@ -139,6 +150,7 @@ open class UITextField: UIControl {
         setNeedsDisplay()
         delegate?.textFieldDidBeginEditing(self)
         sendActions(for: .editingDidBegin)
+        NotificationCenter.default.post(name: UITextField.textDidBeginEditingNotification, object: self)
         return true
     }
 
@@ -150,6 +162,7 @@ open class UITextField: UIControl {
         setNeedsDisplay()
         delegate?.textFieldDidEndEditing(self)
         sendActions(for: .editingDidEnd)
+        NotificationCenter.default.post(name: UITextField.textDidEndEditingNotification, object: self)
         return true
     }
 
@@ -169,7 +182,7 @@ open class UITextField: UIControl {
     func clear() {
         guard delegate?.textFieldShouldClear(self) ?? true else { return }
         text = ""
-        sendActions(for: .editingChanged)
+        editingChanged()
         delegate?.textFieldDidChangeSelection(self)
     }
 
@@ -178,7 +191,7 @@ open class UITextField: UIControl {
         keepsSelection = true
         text = newText
         keepsSelection = false
-        sendActions(for: .editingChanged)
+        editingChanged()
         delegate?.textFieldDidChangeSelection(self)
     }
 
@@ -195,13 +208,13 @@ open class UITextField: UIControl {
         guard isEnabled, let text, !text.isEmpty else { return }
         UIPasteboard.general.string = text
         self.text = ""
-        sendActions(for: .editingChanged)
+        editingChanged()
     }
 
     override open func paste(_ sender: Any?) {
         guard isEnabled, let string = UIPasteboard.general.string else { return }
         text = (text ?? "") + string
-        sendActions(for: .editingChanged)
+        editingChanged()
     }
 
     /// The host's element moved its caret or selection (UTF-16 offsets).
@@ -287,7 +300,7 @@ open class UITextField: UIControl {
         selection = NSRange(location: caret, length: 0)
         pendingSelection = selection
         inputDelegate?.textDidChange(self)
-        sendActions(for: .editingChanged)
+        editingChanged()
         delegate?.textFieldDidChangeSelection(self)
     }
 
@@ -306,6 +319,13 @@ open class UITextField: UIControl {
         guard characters.length > 0 else { return start }
         let end = caretRect(for: UITextPosition(offset: characters.location + characters.length))
         return CGRect(x: start.minX, y: start.minY, width: end.minX - start.minX, height: start.height)
+    }
+
+    /// The rectangles the range covers: the one line's (none for an empty range). Open, as
+    /// UIKit's is, so a subclass can draw no selection (Dime's icon field returns none).
+    open func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
+        guard characterRange(range).length > 0 else { return [] }
+        return [_UITextSelectionRect(rect: firstRect(for: range))]
     }
 
     /// How far into the text rect the first `offset` UTF-16 units reach, with the alignment's inset.

@@ -190,6 +190,51 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     /// The configuration the image was made with.
     public var configuration: Configuration? { symbolConfiguration }
 
+    /// The image with the mirrored orientation: the same pixels, `.up` turned to `.upMirrored`,
+    /// `.left` to `.leftMirrored` and back (OldOS's album reflections). As on iOS, an upright
+    /// image then shows mirrored left to right, and a quarter-turned one top to bottom, since
+    /// its pixels' mirror is turned the other way up.
+    public func withHorizontallyFlippedOrientation() -> UIImage {
+        let flipped: Orientation
+        switch imageOrientation {
+        case .up: flipped = .upMirrored
+        case .down: flipped = .downMirrored
+        case .left: flipped = .leftMirrored
+        case .right: flipped = .rightMirrored
+        case .upMirrored: flipped = .up
+        case .downMirrored: flipped = .down
+        case .leftMirrored: flipped = .left
+        case .rightMirrored: flipped = .right
+        }
+        let copy = UIImage(name: name, isSystemSymbol: isSystemSymbol, renderingMode: renderingMode, scale: scale, size: size, tint: tint, symbolConfiguration: symbolConfiguration, drawing: drawing, data: data, pixelSize: pixelSize, images: images, duration: duration, orientation: flipped, cgImage: madeFromCGImage)
+            .keepingPlacement(of: self)
+        // What is drawn stays this image's picture; the mirror between the two orientations is
+        // its own inverse, so a second flip takes it off.
+        let quarterTurned = [.left, .right, .leftMirrored, .rightMirrored].contains(imageOrientation)
+        copy._shownMirror = _shownMirror == nil ? (quarterTurned ? .topToBottom : .leftToRight) : nil
+        return copy
+    }
+
+    /// How the shown picture is mirrored from what the image's pixels and orientation draw
+    /// (`withHorizontallyFlippedOrientation()`); the painters draw inside the mirror.
+    public private(set) var _shownMirror: _ImageMirror?
+
+    /// The image's picture drawn inside its mirror, for a mirrored image with a recording or
+    /// file to draw (SwiftUI's `Image(uiImage:)` shows it); nil otherwise.
+    public var _mirroredDrawing: UIImageDrawing? {
+        guard let mirror = _shownMirror else { return nil }
+        let bounds = CGRect(origin: .zero, size: size)
+        let content: [DisplayCommand]
+        if let drawing {
+            content = drawing.commands(in: bounds)
+        } else if data != nil {
+            content = [.drawImage(ImageDraw(file: name, scale: scale, pixelSize: pixelSize, rect: bounds))]
+        } else {
+            return nil
+        }
+        return UIImageDrawing(commands: [.save, .concat(mirror.transform(in: bounds))] + content + [.restore], size: size, scale: drawing?.scale ?? scale)
+    }
+
     public func withRenderingMode(_ mode: RenderingMode) -> UIImage {
         UIImage(name: name, isSystemSymbol: isSystemSymbol, renderingMode: mode, scale: scale, size: size, tint: tint, symbolConfiguration: symbolConfiguration, drawing: drawing, data: data, pixelSize: pixelSize, images: images, duration: duration, orientation: imageOrientation, cgImage: madeFromCGImage)
             .keepingPlacement(of: self)
@@ -225,6 +270,7 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     private func keepingPlacement(of source: UIImage) -> UIImage {
         alignmentRectInsets = source.alignmentRectInsets
         flipsForRightToLeftLayoutDirection = source.flipsForRightToLeftLayoutDirection
+        _shownMirror = source._shownMirror
         return self
     }
 
@@ -262,7 +308,7 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     /// Images are equal when they draw the same: the same catalog image or symbol, rendering
     /// mode, size and tint, the same recording and as many frames.
     func drawsTheSame(as other: UIImage) -> Bool {
-        name == other.name && isSystemSymbol == other.isSystemSymbol && renderingMode == other.renderingMode && size == other.size && tint == other.tint && drawing === other.drawing && images?.count == other.images?.count
+        name == other.name && isSystemSymbol == other.isSystemSymbol && renderingMode == other.renderingMode && size == other.size && tint == other.tint && drawing === other.drawing && images?.count == other.images?.count && _shownMirror == other._shownMirror
     }
     #if canImport(ObjectiveC)
     public override func isEqual(_ object: Any?) -> Bool { (object as? UIImage).map(drawsTheSame(as:)) ?? false }
@@ -455,6 +501,17 @@ open class UIImageView: UIView, ClockAnimating, UIAccessibilityContentSizeCatego
     /// without one), its bytes, or the catalog's variant for the scale (controls draw their
     /// images through this: a slider's end images).
     static func paint(_ image: UIImage, in rect: CGRect, tint: RGBA?, scale: CGFloat, style: UIUserInterfaceStyle, into list: inout DisplayList) {
+        guard let mirror = image._shownMirror else {
+            paintPicture(image, in: rect, tint: tint, scale: scale, style: style, into: &list)
+            return
+        }
+        list.append(.save)
+        list.append(.concat(mirror.transform(in: rect)))
+        paintPicture(image, in: rect, tint: tint, scale: scale, style: style, into: &list)
+        list.append(.restore)
+    }
+
+    private static func paintPicture(_ image: UIImage, in rect: CGRect, tint: RGBA?, scale: CGFloat, style: UIUserInterfaceStyle, into list: inout DisplayList) {
         if let drawing = image.drawing {
             for command in drawing.commands(in: rect) { list.append(command) }
             return
@@ -510,3 +567,16 @@ extension UIImage: Hashable {
     public func hash(into hasher: inout Hasher) { hasher.combine(name) }
 }
 #endif
+
+/// A mirror of an image's shown picture onto itself (`UIImage.withHorizontallyFlippedOrientation()`).
+public enum _ImageMirror: Sendable {
+    case leftToRight, topToBottom
+
+    /// The mirror of `rect` onto itself.
+    public func transform(in rect: CGRect) -> CGAffineTransform {
+        switch self {
+        case .leftToRight: return CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: rect.minX + rect.maxX, ty: 0)
+        case .topToBottom: return CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)
+        }
+    }
+}

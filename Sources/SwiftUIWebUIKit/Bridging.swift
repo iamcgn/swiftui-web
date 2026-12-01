@@ -20,7 +20,7 @@ extension Image {
     /// `withTintColor` tint applies only when the image is rendered as a template).
     public init(uiImage: UIImage) {
         let image: Image
-        if let drawing = uiImage.drawing {
+        if let drawing = uiImage._mirroredDrawing ?? uiImage.drawing {
             let tint = uiImage.tint.map { Color(uiColor: $0) }
             image = Image(source: .drawing(_ImageDrawing(commands: drawing.commands, size: drawing.size, scale: drawing.scale, tint: tint)), label: nil)
         } else {
@@ -165,4 +165,15 @@ extension ProjectionTransform {
         m21 = m.m21; m22 = m.m22; m23 = m.m24
         m31 = m.m41; m32 = m.m42; m33 = m.m44
     }
+}
+
+/// An environment key whose value is also a UIKit trait (iOS 17): `read(from:)` gives the value
+/// from a trait collection and `write(to:value:)` sets it in traits. Here the conformance builds
+/// and both calls work when the app makes them, but the value doesn't yet cross between a
+/// hosting controller's traits and its SwiftUI environment by itself: each side keeps its own.
+public protocol UITraitBridgedEnvironmentKey: EnvironmentKey {
+    /// The key's value in `traitCollection`.
+    static func read(from traitCollection: UITraitCollection) -> Self.Value
+    /// Sets `value` in `mutableTraits`.
+    static func write(to mutableTraits: inout any UIMutableTraits, value: Self.Value)
 }

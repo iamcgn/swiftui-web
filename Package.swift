@@ -60,6 +60,7 @@ let package = Package(
         .library(name: "PDFKit", targets: ["PDFKit"]),
         .library(name: "CoreSpotlight", targets: ["CoreSpotlight"]),
         .library(name: "NaturalLanguage", targets: ["NaturalLanguage"]),
+        .library(name: "FoundationModels", targets: ["FoundationModels"]),
         .library(name: "QuickLook", targets: ["QuickLook"]),
         .library(name: "LinkPresentation", targets: ["LinkPresentation"]),
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
@@ -68,6 +69,7 @@ let package = Package(
         .library(name: "WatchConnectivity", targets: ["WatchConnectivity"]),
         .library(name: "SQLite3", targets: ["SQLite3"]),
         .library(name: "GameKit", targets: ["GameKit"]),
+        .library(name: "HealthKit", targets: ["HealthKit"]),
         .library(name: "StoreKit", targets: ["StoreKit"]),
         .library(name: "AppIntents", targets: ["AppIntents"]),
         .library(name: "WebKit", targets: ["WebKit"]),
@@ -84,6 +86,7 @@ let package = Package(
         .trait(name: "CoreData", description: "`import SwiftUI` re-exports WebCoreData on wasm (`@FetchRequest`, `FetchedResults`), as Apple's SwiftUI declares them."),
         .trait(name: "FoundationFormats", description: "`import SwiftUI` re-exports WebFoundationFormats on wasm (`DateComponentsFormatter`, `ByteCountFormatter`, list and duration formatting), as Apple's SwiftUI re-exports Foundation."),
         .trait(name: "DecimalFormatting", description: "Charts plots `Decimal` values on wasm (`.value(\"Price\", price)` with a `Decimal` price)."),
+        .trait(name: "ImageWriting", description: "`import AVFoundation` (and so AVKit) re-exports ImageIO's image destinations on wasm (`CGImageDestinationCreateWithData`), as Apple's AVFoundation re-exports ImageIO."),
     ],
     dependencies: [
         // The graphics substrate shared with UIKitWeb (decision 0014), and UIKitWeb itself: the
@@ -93,6 +96,9 @@ let package = Package(
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
         // Only for the `#Preview` macro plugin (expands to nothing); SwiftPM uses prebuilt libraries.
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "601.0.1"),
+        // SQLite's C library for the SQLite3 module, kept out of this repository: SwiftPM fetches
+        // it only for an app that uses the SQLite3 product. Exact, so every build has the same SQLite.
+        .package(url: "https://github.com/swiftlang/swift-toolchain-sqlite", exact: "1.0.13"),
     ],
     targets: [
         .target(
@@ -122,7 +128,7 @@ let package = Package(
         .target(name: "CoreLocation", dependencies: ["CoreLocationHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Scene graphs drawn by projecting their triangles on the CPU, far to near, with flat shading.
-        .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
+        .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Audio (AVFAudio, which the browser host links), and the player and the camera (AVFoundation,
         // which re-exports AVFAudio as Apple's does). The camera's preview is a CALayer (UIKitWebCore's);
@@ -135,7 +141,8 @@ let package = Package(
         .target(name: "AVCaptureHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "AVFoundation", dependencies: ["AVFAudio", "AVCaptureHost", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "UIKitWebCore", package: "UIKitWeb"),
                                                 .product(name: "WebCoreImage", package: "WebGraphics"),
-                                                .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
+                                                .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi])),
+                                                .product(name: "WebImageDestination", package: "WebGraphics", condition: .when(platforms: [.wasi], traits: ["ImageWriting"]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "AVKit", dependencies: ["SwiftUI", "AVFoundation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "SwiftDataHost", swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -174,7 +181,7 @@ let package = Package(
         .target(name: "CryptoKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreHaptics", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Its preview context conforms to SwiftUI's `PreviewContext`, as Apple's does.
-        .target(name: "WidgetKit", dependencies: ["SwiftUI", "Intents", "AppIntents", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "WidgetKit", dependencies: ["SwiftUI", "SwiftUIWebMacros", "Intents", "AppIntents", "ActivityKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Siri's shortcut, interaction and preference types, and the Add to Siri button and sheets.
         .target(name: "Intents", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "IntentsUI", dependencies: ["Intents", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -252,6 +259,19 @@ let package = Package(
         // The language of a text, told by its script and, for Latin text, by its common words.
         .target(name: "NaturalLanguage", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // The on-device language model's API (iOS 26): the model reports itself unavailable, as
+        // a browser has none, and requests fail as on a device whose model isn't ready.
+        // `@Generable` and `@Guide` are host-compiled macros.
+        .target(name: "FoundationModels", dependencies: ["FoundationModelsMacros", .product(name: "WebFoundation", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .macro(
+            name: "FoundationModelsMacros",
+            dependencies: [
+                .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+                .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            ],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         // Quick Look's SwiftUI preview: a sheet that shows the file at a URL.
         .target(name: "QuickLook", dependencies: ["SwiftUI"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Link metadata: the record share sheets take, and a page's title read from its markup.
@@ -269,18 +289,20 @@ let package = Package(
         // A paired Apple Watch: none, as a page has no watch to talk to.
         .target(name: "WatchConnectivity", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
-        // Apple's SQLite3 module: SQLite's amalgamation (Sources/SQLite3/README.md), with what Apple's
-        // build turns on. Depend on it on Linux and WASI only; Apple's SDK has its own.
-        .target(name: "SQLite3",
-                cSettings: [.define("SQLITE_ENABLE_FTS3"), .define("SQLITE_ENABLE_FTS3_PARENTHESIS"), .define("SQLITE_ENABLE_FTS4"),
-                            .define("SQLITE_ENABLE_FTS5"), .define("SQLITE_ENABLE_RTREE"), .define("SQLITE_ENABLE_COLUMN_METADATA"),
-                            .define("SQLITE_ENABLE_SNAPSHOT"), .define("SQLITE_ENABLE_DBSTAT_VTAB")]),
+        // Apple's SQLite3 module: SQLite's own C library, from the Swift project's SQLite package
+        // (pinned above), which only an app that uses SQLite3 downloads (Sources/SQLite3/README.md).
+        .target(name: "SQLite3", dependencies: [.product(name: "SwiftToolchainCSQLite", package: "swift-toolchain-sqlite")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Health data: none, as a page has no health store. Its queries take an `NSPredicate`.
+        .target(name: "HealthKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
+                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // Game Center: no one is signed in, as a page has no Game Center account.
         .target(name: "GameKit", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "SpeechRecognitionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "Speech", dependencies: ["SpeechRecognitionHost", "AVFAudio", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "WebKit", dependencies: ["SwiftUI"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "WebKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // In-app purchases with an empty store (no products load on the web) and its SwiftUI views.
         .target(
             name: "StoreKit",
@@ -365,7 +387,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
         ),
@@ -379,10 +401,10 @@ let package = Package(
         ),
         // JavaScriptCore on its own: under Node (the wasm tests) against its real engine; natively,
         // where there is no engine, that no context is made.
-        // SQLite3 on its own: SwiftUIWeb's on Linux and WASI (under Node), Apple's on macOS.
+        // SQLite3 on its own, on every platform (WASI under Node).
         .testTarget(
             name: "SQLite3Tests",
-            dependencies: [.target(name: "SQLite3", condition: .when(platforms: [.linux, .wasi]))],
+            dependencies: ["SQLite3"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .testTarget(
@@ -426,7 +448,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "NaturalLanguage", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
         ),
         .testTarget(

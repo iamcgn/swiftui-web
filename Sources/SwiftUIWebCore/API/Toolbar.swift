@@ -99,7 +99,8 @@ struct _ToolbarItemEnvironment: ViewModifier, _EnvironmentModifier {
 @MainActor @preconcurrency
 public protocol ToolbarContent {
     associatedtype Body: ToolbarContent
-    var body: Body { get }
+    /// The content's items, built as a `toolbar` modifier's are.
+    @ToolbarContentBuilder var body: Body { get }
     /// The resolved items (primitive content overrides this).
     /// Nonisolated as the result builders resolve it eagerly (the conformer's `body` is main-actor
     /// isolated, like Apple's; a toolbar is built from a view body).
@@ -118,7 +119,7 @@ extension ToolbarContent {
 public protocol CustomizableToolbarContent: ToolbarContent {}
 
 extension Never: ToolbarContent {
-    public var body: Never { fatalError("Never has no body") }
+    public var body: Never { return fatalError("Never has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -144,7 +145,7 @@ public struct ToolbarItem<ID: Hashable, Content: View>: ToolbarContent, Customiz
 
     package var showsByDefault = true
 
-    public var body: Never { fatalError("ToolbarItem has no body") }
+    public var body: Never { return fatalError("ToolbarItem has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: id.map { AnyHashable($0) }, placement: placement, view: AnyView(content), isGroup: false, showsByDefault: showsByDefault)] } }
 }
 
@@ -159,7 +160,7 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent, CustomizableToolb
         self.content = content()
     }
 
-    public var body: Never { fatalError("ToolbarItemGroup has no body") }
+    public var body: Never { return fatalError("ToolbarItemGroup has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(content), isGroup: true)] } }
 }
 
@@ -168,7 +169,7 @@ public struct _ToolbarContentList: ToolbarContent, CustomizableToolbarContent {
     public typealias Body = Never
     nonisolated public let items: [_ToolbarItemData]
     nonisolated public init(items: [_ToolbarItemData]) { self.items = items }
-    public var body: Never { fatalError("_ToolbarContentList has no body") }
+    public var body: Never { return fatalError("_ToolbarContentList has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { items }
 }
 
@@ -375,7 +376,7 @@ public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
         self.placement = placement
     }
 
-    public var body: Never { fatalError("ToolbarSpacer has no body") }
+    public var body: Never { return fatalError("ToolbarSpacer has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -390,7 +391,7 @@ public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolb
         self.content = content()
     }
 
-    public var body: Never { fatalError("ToolbarTitleMenu has no body") }
+    public var body: Never { return fatalError("ToolbarTitleMenu has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
@@ -404,6 +405,70 @@ extension ToolbarTitleMenu where Content == EmptyView {
 extension View {
     /// Configures the toolbar title menu (see `ToolbarTitleMenu`: the title shows no menu here).
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+}
+
+// MARK: - Overflow menu and visibility priority (iOS 27)
+
+/// Content that always goes in the toolbar's overflow menu: the bar's trailing "More" button
+/// (an ellipsis) opens a menu of it.
+public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    package let content: Content
+
+    /// Creates toolbar overflow menu content.
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: Never { return fatalError("ToolbarOverflowMenu has no body") }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] {
+        MainActor.assumeIsolated {
+            ToolbarItem(placement: .primaryAction) {
+                Menu { content } label: { Label("More", systemImage: "ellipsis") }
+            }._toolbarItems
+        }
+    }
+}
+
+extension View {
+    /// Adds content to the overflow menu of this view's toolbar (as a `ToolbarOverflowMenu`).
+    public func toolbarOverflowMenu<C: View>(@ViewBuilder content: () -> C) -> some View {
+        let items = content()
+        return toolbar { ToolbarOverflowMenu { items } }
+    }
+}
+
+/// The order in which toolbar items move to the overflow menu when the bar runs out of room:
+/// lower priorities move first.
+public struct ToolbarItemVisibilityPriority: Hashable, Sendable, Comparable {
+    package let rank: Double
+
+    package init(rank: Double) { self.rank = rank }
+
+    /// The system decides.
+    public static let automatic = ToolbarItemVisibilityPriority(rank: 0)
+    /// Moves to the overflow menu before the default and high priorities.
+    public static let low = ToolbarItemVisibilityPriority(rank: -1)
+    /// Moves to the overflow menu after the default and low priorities.
+    public static let high = ToolbarItemVisibilityPriority(rank: 1)
+
+    /// A priority just below `other`.
+    public init(lowerThan other: ToolbarItemVisibilityPriority) { rank = other.rank - 0.5 }
+    /// A priority just above `other`.
+    public init(higherThan other: ToolbarItemVisibilityPriority) { rank = other.rank + 0.5 }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
+}
+
+extension ToolbarContent {
+    /// Sets which items move to the overflow menu first when the bar runs out of room. The
+    /// page's bar lays every item out, so the priority is accepted and the items stay.
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some ToolbarContent { self }
+}
+
+extension CustomizableToolbarContent {
+    /// Sets the overflow priority (accepted, as above).
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { self }
 }
 
 // MARK: - Toolbar axes (iOS 27.1)

@@ -424,37 +424,7 @@ package final class ButtonHostNode: LayoutNode<_ButtonHost>, _Interactive {
     }
 
     package var semantics: SemanticsNode {
-        // The texts inside, else the images' labels: a system symbol reads as its description
-        // ("plus" → "Add", as SwiftUI labels an image-only button); an `accessibilityLabel`
-        // inside stands for what it wraps.
-        func labels(under node: ViewNode) -> [String] {
-            if let attributed = node as? any _AccessibilityAttributing {
-                // Hidden says nothing (a label's icon beside its title); an outer modifier's
-                // answer wins, as in the elements, so an icon-only style's un-hiding counts.
-                if attributed.attributes.hidden == true { return [] }
-                if let label = attributed.attributes.label { return [label] }
-                if attributed.attributes.hidden == false { return labelsIgnoringHidden(under: node) }
-            }
-            if let text = node as? TextNode { return [text.view.resolvedString] }
-            if let image = node as? ImageNode {
-                guard !image.view.isDecorative, let label = image.view.label else { return [] }
-                if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
-                return [label]
-            }
-            return node.structuralChildren.flatMap { labels(under: $0) }
-        }
-        func labelsIgnoringHidden(under node: ViewNode) -> [String] {
-            if let attributed = node as? any _AccessibilityAttributing, let label = attributed.attributes.label { return [label] }
-            if let text = node as? TextNode { return [text.view.resolvedString] }
-            if let image = node as? ImageNode {
-                guard !image.view.isDecorative, let label = image.view.label else { return [] }
-                if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
-                return [label]
-            }
-            return node.structuralChildren.flatMap { labelsIgnoringHidden(under: $0) }
-        }
-        let label = labels(under: child).joined(separator: " ")
-        return SemanticsNode(role: .button, label: label, frame: frameInRoot, identifier: identifier)
+        SemanticsNode(role: .button, label: _accessibleLabel(of: child), frame: frameInRoot, identifier: identifier)
     }
 }
 
@@ -503,4 +473,39 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
 @MainActor
 package final class PlainSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _PlainSpacingModifier> {
     override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
+}
+
+/// What a control's label reads as to assistive technologies: the texts inside, else the
+/// images' labels; a system symbol reads as its description ("plus" → "Add", as SwiftUI labels
+/// an image-only button); an `accessibilityLabel` inside stands for what it wraps (an
+/// icon-only label's title, as in a toolbar's More menu).
+@MainActor
+package func _accessibleLabel(of child: ViewNode) -> String {
+    func labels(under node: ViewNode) -> [String] {
+        if let attributed = node as? any _AccessibilityAttributing {
+            // Hidden says nothing (a label's icon beside its title); an outer modifier's
+            // answer wins, as in the elements, so an icon-only style's un-hiding counts.
+            if attributed.attributes.hidden == true { return [] }
+            if let label = attributed.attributes.label { return [label] }
+            if attributed.attributes.hidden == false { return labelsIgnoringHidden(under: node) }
+        }
+        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let image = node as? ImageNode {
+            guard !image.view.isDecorative, let label = image.view.label else { return [] }
+            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
+            return [label]
+        }
+        return node.structuralChildren.flatMap { labels(under: $0) }
+    }
+    func labelsIgnoringHidden(under node: ViewNode) -> [String] {
+        if let attributed = node as? any _AccessibilityAttributing, let label = attributed.attributes.label { return [label] }
+        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let image = node as? ImageNode {
+            guard !image.view.isDecorative, let label = image.view.label else { return [] }
+            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
+            return [label]
+        }
+        return node.structuralChildren.flatMap { labelsIgnoringHidden(under: $0) }
+    }
+    return labels(under: child).joined(separator: " ")
 }

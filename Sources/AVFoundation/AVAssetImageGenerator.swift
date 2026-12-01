@@ -10,11 +10,15 @@
 #if os(WASI)
 import WebFoundation
 // Apple's AVFoundation re-exports ImageIO. Here it re-exports the image sources (WebImageIO, which
-// every app links anyway) but not the destinations: those bring Foundation's NSMutableData module,
-// about 800 KB that every app using AVFoundation would carry (the Gallery's size gate). A file
-// that writes images with only AVKit imported (Kingfisher's video thumbnail JPEG) needs
-// `import ImageIO`.
+// every app links anyway), and the destinations only with SwiftUIWeb's `ImageWriting` trait
+// (decision 0024): they bring Foundation's NSMutableData module, about 800 KB that every app using
+// AVFoundation would otherwise carry (the Gallery's size gate). Tools/Traits/traits.py asks for
+// the trait when an app's code, or a package's, names `CGImageDestination` (Kingfisher's video
+// thumbnail JPEG, written with only Foundation, AVKit and UniformTypeIdentifiers imported).
 @_exported import WebImageIO
+#if ImageWriting
+@_exported import WebImageDestination
+#endif
 #else
 import Foundation
 #endif

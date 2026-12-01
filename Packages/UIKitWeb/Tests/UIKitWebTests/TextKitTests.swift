@@ -95,6 +95,19 @@ import WebGraphics
                 == CGRect(x: 47.5, y: 8, width: 42.5, height: 20.5))
     }
 
+    @Test func selectionRectsCoverEachLineOfTheRange() {
+        // "bbbb c" runs from the first line onto the second: one rectangle for each line, the
+        // first holding the start and the last the end.
+        let view = textView("aaaa bbbb cccc", width: 100)
+        let range = UITextRange(start: UITextPosition(offset: 5), end: UITextPosition(offset: 12))
+        let rects = view.selectionRects(for: range)
+        #expect(rects.count == 2)
+        #expect(rects.first?.rect == view.firstRect(for: range))
+        #expect(rects.last?.rect.minY == 28.5)
+        #expect(rects.map(\.containsStart) == [true, false] && rects.map(\.containsEnd) == [false, true])
+        #expect(view.selectionRects(for: UITextRange(start: UITextPosition(offset: 3), end: UITextPosition(offset: 3))).isEmpty)
+    }
+
     @Test func storageEditsShowInTheView() {
         let view = textView("Hello world", width: 200)
         let listener = StorageListener()

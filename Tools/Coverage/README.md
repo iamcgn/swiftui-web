@@ -95,7 +95,12 @@ tree-sitter reaches that way) is found in the package's own copy, through `-iquo
 target that calls a POSIX function wasi-libc leaves out because WASI can't do it (`dup`,
 which the same tree-sitter calls from a debug printer) gets `wasi-posix-compat.h`
 force-included: the call builds and fails at run time with `ENOSYS`, as upstream tree-sitter's
-WASI build does. A target that declares the function itself is left alone. A package's errors count toward the first app of its batch
+WASI build does. The same goes for the socket calls and wake pipe c-ares and BoringSSL open
+(`socket`, `connect`, `pipe` and the like) and the socket options preview 1 has no numbers for.
+A target that declares a function itself keeps its own. One that starts threads builds with
+wasi-libc's emulated threads, whose calls fail too. `wasi-include` holds `netdb.h` and `net/if.h`,
+which preview 1 leaves out, with lookups that find nothing; every build searches it after the
+SDK's own headers. A package's errors count toward the first app of its batch
 that pins it, and show in the report with the package's name before the file.
 
 ## Which SDK

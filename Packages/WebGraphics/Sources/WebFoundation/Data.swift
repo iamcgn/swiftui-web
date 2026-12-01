@@ -34,6 +34,9 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     }
     public init(buffer: UnsafeBufferPointer<UInt8>) { bytes = Array(buffer) }
     public init(buffer: UnsafeMutableBufferPointer<UInt8>) { bytes = Array(buffer) }
+    /// The bytes of a buffer of any values, in memory order (an `[Int16]`'s, two bytes each).
+    public init<SourceType>(buffer: UnsafeBufferPointer<SourceType>) { bytes = Array(UnsafeRawBufferPointer(buffer)) }
+    public init<SourceType>(buffer: UnsafeMutableBufferPointer<SourceType>) { bytes = Array(UnsafeRawBufferPointer(buffer)) }
     public init(_ buffer: UnsafeRawBufferPointer) { bytes = Array(buffer) }
 
     public var endIndex: Int { startIndex + bytes.count }
@@ -58,6 +61,26 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
         set { bytes.replaceSubrange((bounds.lowerBound - startIndex)..<(bounds.upperBound - startIndex), with: newValue.bytes) }
     }
 
+    /// A slice over a range of any integer type, as Foundation's takes one (an asset loader's
+    /// `data[request.requestedOffset...]`, whose offsets are `Int64`: Nuke's video assets).
+    public subscript<R: RangeExpression>(_ rangeExpression: R) -> Data where R.Bound: FixedWidthInteger {
+        get { self[_indices(of: rangeExpression)] }
+        set { self[_indices(of: rangeExpression)] = newValue }
+    }
+
+    // The range in this value's Int indices. A partial range's missing end is this value's own, so
+    // `data[UInt8(250)...]` on 300 bytes is 250..<300 even though UInt8 can't hold 300. Bounds
+    // convert with checked conversion, as Foundation's do: one that isn't an Int index traps.
+    private func _indices<R: RangeExpression>(of rangeExpression: R) -> Range<Int> where R.Bound: FixedWidthInteger {
+        if let range = rangeExpression as? Range<R.Bound> { return Int(range.lowerBound)..<Int(range.upperBound) }
+        if let range = rangeExpression as? ClosedRange<R.Bound> { return Int(range.lowerBound)..<(Int(range.upperBound) + 1) }
+        if let range = rangeExpression as? PartialRangeFrom<R.Bound> { return Int(range.lowerBound)..<endIndex }
+        if let range = rangeExpression as? PartialRangeUpTo<R.Bound> { return startIndex..<Int(range.upperBound) }
+        if let range = rangeExpression as? PartialRangeThrough<R.Bound> { return startIndex..<(Int(range.upperBound) + 1) }
+        let range = rangeExpression.relative(to: R.Bound(startIndex)..<R.Bound(endIndex))
+        return Int(range.lowerBound)..<Int(range.upperBound)
+    }
+
     public mutating func replaceSubrange<C: Collection>(_ subrange: Range<Int>, with newElements: C) where C.Element == UInt8 {
         bytes.replaceSubrange((subrange.lowerBound - startIndex)..<(subrange.upperBound - startIndex), with: newElements)
     }
@@ -74,6 +97,8 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     /// The bytes in `range` (this value's indices) as a fresh value indexed from zero.
     public func subdata(in range: Range<Int>) -> Data { Data(bytes[(range.lowerBound - startIndex)..<(range.upperBound - startIndex)]) }
     public static func += (lhs: inout Data, rhs: Data) { lhs.append(rhs) }
+    /// The bytes from `amount` on, as a new value indexed from 0.
+    public func advanced(by amount: Int) -> Data { Data(bytes[Swift.min(Swift.max(0, amount), bytes.count)...]) }
 
     public func withUnsafeBytes<R>(_ body: (UnsafeRawBufferPointer) throws -> R) rethrows -> R {
         try bytes.withUnsafeBytes(body)

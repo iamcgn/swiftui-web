@@ -32,11 +32,12 @@ OURS = {
     "SwiftUI", "UIKit", "Foundation", "Combine", "Security", "SafariServices", "Charts", "MapKit",
     "CoreLocation", "AVFoundation", "AVFAudio", "AVKit", "Speech", "SwiftData", "UserNotifications", "WebKit",
     "os", "OSLog", "CoreGraphics", "UniformTypeIdentifiers", "CoreData", "CryptoKit", "CoreHaptics", "CoreImage", "WidgetKit", "StoreKit", "AppIntents", "Intents", "IntentsUI",
-    "Dispatch", "CoreFoundation", "ImageIO", "MobileCoreServices", "SystemConfiguration",
+    "Dispatch", "CoreFoundation", "ImageIO", "MobileCoreServices", "CoreServices", "SystemConfiguration",
     "LocalAuthentication", "FoundationNetworking", "FoundationXML", "CommonCrypto", "AudioToolbox", "EventKit", "EventKitUI", "Contacts",
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
-    "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "SQLite3", "XCTest",
-    "SceneKit",
+    "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
+    "FoundationModels",
+    "SceneKit", "dnssd", "Vision",
 }
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -68,7 +69,7 @@ SwiftUICore GroupActivities PassKit AdSupport AppTrackingTransparency MultipeerC
 StoreKitTest XCTest Testing Charts MapKit Speech SwiftData UserNotifications WebKit SafariServices Security
 AVFoundation AVKit Combine Foundation UIKit SwiftUI CoreLocation CoreLocationUI DeveloperToolsSupport
 AppleArchive Compression SoundAnalysis AVFAudio MediaToolbox Symbols ScreenTime SensitiveContentAnalysis
-JavaScriptCore OSLog Spatial PhotosUI_Private CoreAudioKit Accessibility AccessibilitySupport MLX
+JavaScriptCore OSLog Spatial PhotosUI_Private CoreAudioKit Accessibility AccessibilitySupport MLX dnssd
 """.split())
 
 # A directory component that marks code outside the iOS app target: tests, extensions, the other
@@ -367,14 +368,23 @@ QUOTED_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+/[^"\n]+)"', r
 
 
 WASI_POSIX_COMPAT = Path(__file__).resolve().parent / "wasi-posix-compat.h"
-# The calls wasi-posix-compat.h stands in for, each with what marks a package's own declaration.
-WASI_MISSING_CALLS = {"dup": re.compile(r'\bint[ \t]+dup[ \t]*\(')}
+# Headers wasi-libc leaves out for preview 1 (netdb.h, net/if.h), written from POSIX with calls
+# that fail at run time. Every sweep build puts the folder after the SDK's own (-idirafter), for
+# C targets and for the Swift targets that import them, so an SDK that ships a header keeps it.
+WASI_INCLUDE = Path(__file__).resolve().parent / "wasi-include"
+# The calls wasi-posix-compat.h stands in for; a package that declares one keeps its own.
+WASI_MISSING_CALLS = ("dup", "pipe", "socket", "connect", "bind", "listen", "sendto", "recvfrom",
+                      "getsockname", "getpeername", "setsockopt")
+# The constants it defines when the SDK has none (each behind #ifndef).
+WASI_MISSING_CONSTANTS = ("SOL_IP", "SOL_TCP", "SOL_UDP", "SOL_IPV6", "SO_REUSEADDR", "SO_ERROR",
+                          "SO_SNDBUF", "SO_RCVBUF", "SO_KEEPALIVE", "EHOSTDOWN")
 
 
 def wasi_missing_calls(root: Path):
-    """The POSIX calls wasi-libc lacks that a C target's sources make without declaring them
-    (Runestone's vendored tree-sitter calls `dup`), which wasi-posix-compat.h supplies."""
-    found = set()
+    """What a C target uses that wasi-posix-compat.h supplies: the calls it makes without
+    declaring them (Runestone's vendored tree-sitter calls `dup`, c-ares `socket` and `pipe`),
+    and "" when it names one of the constants (BoringSSL's SO_KEEPALIVE)."""
+    found, declared = set(), set()
     for f in files_under(root):
         if not (f.is_file() and f.suffix in C_SOURCES | C_HEADERS):
             continue
@@ -382,12 +392,27 @@ def wasi_missing_calls(root: Path):
             text = f.read_text(errors="replace")
         except OSError:
             continue
-        for name, declared in WASI_MISSING_CALLS.items():
-            if declared.search(text):
-                return set()
-            if re.search(rf'(?<![A-Za-z0-9_.>]){name}[ \t]*\(', text):
+        for name in WASI_MISSING_CALLS:
+            if re.search(rf'\b(?:int|ssize_t)[ \t\*]+{name}[ \t]*\(', text):
+                declared.add(name)
+            elif re.search(rf'(?<![A-Za-z0-9_.>]){name}[ \t]*\(', text):
                 found.add(name)
-    return found
+        if any(re.search(rf'\b{c}\b', text) for c in WASI_MISSING_CONSTANTS):
+            found.add("")
+    return found - declared
+
+
+def wasi_pthread_calls(root: Path) -> bool:
+    """Whether a C target starts threads (c-ares' resolver thread): wasi-libc then needs
+    _WASI_EMULATED_PTHREAD, whose calls fail at run time, and its emulation library."""
+    for f in files_under(root):
+        if f.is_file() and f.suffix in C_SOURCES:
+            try:
+                if "pthread_create" in f.read_text(errors="replace"):
+                    return True
+            except OSError:
+                pass
+    return False
 
 
 def vendored_quote_dirs(root: Path, public_headers: str, settings):
@@ -790,6 +815,11 @@ def condition_allows_ios(dep, traits=None):
     return True
 
 
+def within(rel: str, prefixes) -> bool:
+    """Whether a path relative to a clone is one of `prefixes` or lies under one."""
+    return any(rel == p.rstrip("/") or rel.startswith(p.rstrip("/") + "/") for p in prefixes)
+
+
 def describe_remote_packages(work: Path, keys, notes):
     """The targets of the cloned packages, in the shape describe_app gives local ones, each with
     `base` (its clone, relative to the work folder) and `remote` (its package key)."""
@@ -802,7 +832,13 @@ def describe_remote_packages(work: Path, keys, notes):
         dumps[identity] = dump
     products = {}  # product name -> (identity, target names)
     for identity, dump in dumps.items():
+        kinds = {t["name"]: t["type"] for t in dump.get("targets", [])}
         for prod in dump.get("products", []):
+            # A product of system library targets alone (CSQLite 0.0.3's `/usr/include/sqlite3.h`)
+            # vends nothing the wasm build has: a target that asks for it is built without it, as
+            # before the plan resolved it, so its own errors still count.
+            if prod.get("targets") and all(kinds.get(n) == "system" for n in prod["targets"]):
+                continue
             if "library" in json.dumps(prod.get("type") or {}):
                 products.setdefault(prod["name"], (identity, prod.get("targets", [])))
     targets, left_out = [], set()
@@ -837,15 +873,24 @@ def describe_remote_packages(work: Path, keys, notes):
                 notes.append(f"package {identity}: target {t['name']} has no folder {path}")
                 left_out.add(t["name"]); continue
             excludes = [str(Path(path) / e) for e in t.get("exclude", [])]
+            # A target that lists its `sources` builds those paths alone: what else sits in its
+            # folder (examples, another platform's code) neither makes it Swift nor Objective-C.
+            declared = [str(Path(path) / d) for d in t.get("sources") or []]
+            def selected(f, declared=declared):
+                return not declared or within(str(f.relative_to(root)), declared)
             files = [str(f.relative_to(root)) for f in files_under(src, ".swift")
-                     if f.is_file() and not any(str(f.relative_to(root)).startswith(e.rstrip("/") + "/") or str(f.relative_to(root)) == e for e in excludes)
+                     if f.is_file() and not within(str(f.relative_to(root)), excludes) and selected(f)
                      and not (f.parent == root and is_manifest(f.name))]
             c_kind = None
             if not files:
-                found = [f for f in files_under(src) if f.is_file()]
-                sources = [f for f in found if f.suffix in C_SOURCES]
+                found = [f for f in files_under(src) if f.is_file()
+                         and not within(str(f.relative_to(root)), excludes)]
+                sources = [f for f in found if f.suffix in C_SOURCES and selected(f)]
                 objc = [f for f in sources if f.suffix in (".m", ".mm")]
-                has_headers = any(f.suffix in C_HEADERS for f in found)
+                # Public headers count wherever the target keeps them; others only when selected.
+                public = [str(Path(path) / (t.get("publicHeadersPath") or "include"))]
+                has_headers = any(f.suffix in C_HEADERS and (selected(f) or within(str(f.relative_to(root)), public))
+                                  for f in found)
                 if not objc and (sources or has_headers):
                     c_kind = "c"  # built as it is, by the wasm SDK's clang
                 elif objc and len(objc) <= SHIM_LIMIT and has_headers:
@@ -877,7 +922,8 @@ def describe_remote_packages(work: Path, keys, notes):
                 "resources": [r.get("path") for r in t.get("resources") or [] if r.get("path")],
                 "models": [], "executable": False, "macro": kind == "macro",
                 **({"c": c_kind, "public_headers": t.get("publicHeadersPath") or "include",
-                    "c_settings": c_settings(t), "exclude": t.get("exclude", [])} if c_kind else {}),
+                    "c_settings": c_settings(t), "exclude": t.get("exclude", []),
+                    "sources": t.get("sources") or []} if c_kind else {}),
             })
     # What depends on a target that is not built is not built either (its module stays missing).
     missing = {n for n in left_out if "<-" not in n}
@@ -1039,10 +1085,20 @@ def openapi_inputs(root: Path, extra, beside):
         hits = [f.relative_to(root) for f in root.rglob("*") if pattern.match(f.name) and f.is_file()
                 and not any(part in (".build", ".git", "Pods", "Carthage", PACKAGES_DIR) for part in f.relative_to(root).parts)
                 and not excluded(f.relative_to(root), extra)]
-        hits = [h for h in hits if homes.get(h.parent)]
-        return str(max(hits, key=lambda h: (homes[h.parent], -len(h.parts)))) if hits else None
-    doc, config = found(OPENAPI_DOC), found(OPENAPI_CONFIG)
-    return [doc, config] if doc and config else []
+        return [h for h in hits if homes.get(h.parent)]
+    # The document beside the most of the target's files, and its config: the one in its own
+    # folder, else the only one there is (the plugin takes a target's single config wherever it
+    # sits). With several elsewhere, which one goes with the document can't be told (a server's
+    # beside a client's), so none is taken.
+    docs = found(OPENAPI_DOC)
+    if not docs:
+        return []
+    doc = max(docs, key=lambda h: (homes[h.parent], -len(h.parts)))
+    configs = found(OPENAPI_CONFIG)
+    beside_doc = sorted(str(c) for c in configs if c.parent == doc.parent)
+    if beside_doc:
+        return [str(doc), beside_doc[0]]
+    return [str(doc), str(configs[0])] if len(configs) == 1 else []
 
 
 def describe_app(entry, root: Path, work: Path = None):
@@ -1112,36 +1168,6 @@ def describe_app(entry, root: Path, work: Path = None):
             })
     local_count = len(targets)
     targets.extend(remote)
-    # The CocoaPods the repository keeps checked in, each a module of its own, as Xcode builds
-    # them (Clendar's R.swift.Library and SwiftyChrono).
-    # Only the pods some file outside them imports: a pod the tests alone use stays out.
-    taken = {t["module"] for t in targets}
-    pods = checked_in_pods(root)
-    outside = set()
-    if pods:
-        for f in root.rglob("*.swift"):
-            if "Pods" in f.relative_to(root).parts or ".build" in f.relative_to(root).parts:
-                continue
-            for line in f.read_text(errors="replace").splitlines():
-                m = IMPORT.match(line)
-                if m:
-                    outside.add(m.group(3))
-    wanted, todo = set(), [p["module"] for p in pods if p["module"] in outside]
-    by_pod = {p["module"]: p for p in pods}
-    while todo:
-        n = todo.pop()
-        if n not in wanted:
-            wanted.add(n)
-            todo.extend(by_pod[n]["deps"])
-    for p in pods:
-        if p["module"] not in wanted or p["module"] in taken or excluded_by_entry(Path(p["source_root"]) / "x", extra):
-            continue
-        targets.append({
-            "module": p["module"], "source_root": p["source_root"], "files": p["files"], "deps": p["deps"],
-            "third_party": [], "mode": p["mode"], "settings": [], "resources": [], "models": [], "intents": [],
-            "executable": False, "pod": True,
-        })
-        notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     notes.extend(remote_notes)
     # The app target: every Swift file outside the local packages and the excluded folders.
     # `project_files` also holds the files in folders whose names only suggest another target
@@ -1201,7 +1227,14 @@ def describe_app(entry, root: Path, work: Path = None):
                     sub_apps.append((ios[0], other_base, files, ios[3], ios[4], ios[5]))
         if other_bases:
             claimed = {f for _, _, files, _, _, _ in sub_apps for f in files}
-            kept = [f for f in kept if f in members or (f not in claimed and not any(Path(f).is_relative_to(b) for b in other_bases))]
+            # A folder that no project lists (SwiftUIExperiments' loose "walk charts interaction",
+            # a second copy of another app's ContentView) belongs to none of the apps: with
+            # several projects, the app target keeps only what its own project compiles.
+            loose = [f for f in kept if f not in members and f not in claimed
+                     and not any(Path(f).is_relative_to(b) for b in other_bases)]
+            kept = [f for f in kept if f in members]
+            if loose:
+                notes.append(f"{len(loose)} Swift files in folders no project lists left out")
             left = len(other_bases) - len(sub_apps)
             notes.append(f"{len(sub_apps)} more iOS apps in their own project folders, each built as its own module"
                          + (f"; {left} other apps' folders left out" if left else ""))
@@ -1227,6 +1260,41 @@ def describe_app(entry, root: Path, work: Path = None):
             if f != keep:
                 app_files.remove(f)
                 notes.append(f"left out a second @main: {f}")
+    # The CocoaPods the repository keeps checked in, each a module of its own, as Xcode builds
+    # them (Clendar's R.swift.Library and SwiftyChrono).
+    # Only the pods some file the sweep compiles imports: a pod the tests alone use, or one only
+    # a file no project lists imports, stays out (issue 500). So this runs once the app targets'
+    # files are known.
+    taken = {t["module"] for t in targets}
+    pods = checked_in_pods(root)
+    outside = set()
+    if pods:
+        compiled = set(app_files) | {f for _, _, fs, _, _, _ in sub_apps for f in fs} \
+            | {f for t in targets[:local_count] for f in t["files"]}
+        for rel in sorted(compiled):
+            f = root / rel
+            if "Pods" in Path(rel).parts or not f.is_file():
+                continue
+            for line in f.read_text(errors="replace").splitlines():
+                m = IMPORT.match(line)
+                if m:
+                    outside.add(m.group(3))
+    wanted, todo = set(), [p["module"] for p in pods if p["module"] in outside]
+    by_pod = {p["module"]: p for p in pods}
+    while todo:
+        n = todo.pop()
+        if n not in wanted:
+            wanted.add(n)
+            todo.extend(by_pod[n]["deps"])
+    for p in pods:
+        if p["module"] not in wanted or p["module"] in taken or excluded_by_entry(Path(p["source_root"]) / "x", extra):
+            continue
+        targets.append({
+            "module": p["module"], "source_root": p["source_root"], "files": p["files"], "deps": p["deps"],
+            "third_party": [], "mode": p["mode"], "settings": [], "resources": [], "models": [], "intents": [],
+            "executable": False, "pod": True,
+        })
+        notes.append(f"checked-in pod {p['source_root']}: module {p['module']}, {len(p['files'])} files")
     executable_locals = [t for t in targets[:local_count] if t["executable"]]
     if not app_files and executable_locals:
         executable_locals[0]["app"] = True
@@ -1602,6 +1670,7 @@ WEB_PRODUCTS = [
     ("WatchConnectivity", "SwiftUIWeb"),
     ("SQLite3", "SwiftUIWeb"),
     ("GameKit", "SwiftUIWeb"),
+    ("HealthKit", "SwiftUIWeb"),
     ("SceneKit", "SwiftUIWeb"),
     ("UIKit", "UIKitWeb"),
     ("Foundation", "Shadows"),
@@ -1618,9 +1687,12 @@ WEB_PRODUCTS = [
     ("CoreFoundation", "Shadows"),
     ("ImageIO", "Shadows"),
     ("MobileCoreServices", "Shadows"),
+    ("CoreServices", "Shadows"),
     ("SystemConfiguration", "Shadows"),
     ("Network", "Shadows"),
+    ("dnssd", "Shadows"),
     ("LocalAuthentication", "Shadows"),
+    ("Vision", "Shadows"),
     ("FoundationNetworking", "Shadows"),
     ("FoundationXML", "Shadows"),
     ("CommonCrypto", "Shadows"),
@@ -1628,6 +1700,8 @@ WEB_PRODUCTS = [
     ("zlib", "Shadows"),
     ("CoreText", "Shadows"),
     ("Accelerate", "Shadows"),
+    ("simd", "Shadows"),
+    ("FoundationModels", "SwiftUIWeb"),
     ("XCTest", "Shadows"),
 ]
 
@@ -1661,7 +1735,7 @@ DECL_NAME = re.compile(r'name: "([^"]+)"')
 # can re-export the Foundation shadow (it lives in Packages/Shadows, which depends on them).
 FOUNDATION_QUALIFIED = re.compile(r"(?<![\w.])Foundation\.[A-Za-z_]")
 PRODUCT_NAME = re.compile(r"\bproductName = (\"[^\"\n]*\"|[^;\s]+);")
-IMPORTS_FOUNDATION = re.compile(r"^\s*(?:@\w+\s+)*import\s+(?:\w+\s+)?Foundation\b", re.M)
+IMPORTS_FOUNDATION = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(?:\w+\s+)?Foundation\b", re.M)
 # Such a target imports the shadow implicitly, as the app's own manifest would (README, "Naming
 # Foundation"); only those targets, so Combine and the rest of what the shadow re-exports stay
 # out of files that do not see them on iOS (a package's own `Future` beside Combine's).
@@ -1697,7 +1771,154 @@ CALLS_PTHREAD = re.compile(r"(?<![\w.])pthread_[a-z_]+\s*\(")
 SEES_WASILIBC = re.compile(r"canImport\(\s*WASILibc\s*\)|^\s*(?:@\w+\s+)*import\s+WASILibc\b", re.M)
 
 
-def names_foundation_without_importing(text):
+# Modules no wasm build can import: the other platforms' C libraries.
+NOT_ON_WASM = {"Darwin", "Glibc", "Musl", "Bionic", "Android", "WinSDK", "ucrt", "CRT", "AppKit", "Cocoa"}
+CONDITION_TOKEN = re.compile(r"\s*(?:(&&|\|\||!|\(|\))|(\w+)\s*\(([^()]*)\)|(\w+))")
+
+
+def wasm_condition(condition, ios=False):
+    """Whether a `#if` condition holds in a wasm build of the sweep: True, False, or None where
+    the sweep can't tell (a package's own module in `canImport`, a compiler version, a flag)."""
+    tokens, pos = [], 0
+    condition = condition.split("//")[0].strip()
+    while pos < len(condition):
+        m = CONDITION_TOKEN.match(condition, pos)
+        if not m or m.end() == pos:
+            return None
+        pos = m.end()
+        if m.group(1):
+            tokens.append(m.group(1))
+        elif m.group(2):
+            name, arg = m.group(2), m.group(3).split(",")[0].strip()
+            if name == "os":
+                value = arg == "WASI" or (ios and arg == "iOS")
+            elif name == "arch":
+                value = arg == "wasm32"
+            elif name == "canImport":
+                value = True if arg in OURS or arg in STDLIB or arg.startswith("Foundation") else (False if arg in NOT_ON_WASM else None)
+            elif name == "targetEnvironment":
+                value = False
+            else:
+                value = None
+            tokens.append(value)
+        elif m.group(4) in ("true", "false"):
+            tokens.append(m.group(4) == "true")
+        else:
+            tokens.append(None)  # a flag (`DEBUG`)
+
+    def unary(i):
+        if i < len(tokens) and tokens[i] == "!":
+            v, i = unary(i + 1)
+            return (None if v is None else not v), i
+        if i < len(tokens) and tokens[i] == "(":
+            v, i = disjunction(i + 1)
+            return v, i + 1
+        return (tokens[i] if i < len(tokens) else None), i + 1
+
+    def conjunction(i):
+        v, i = unary(i)
+        while i < len(tokens) and tokens[i] == "&&":
+            w, i = unary(i + 1)
+            v = False if v is False or w is False else (None if v is None or w is None else True)
+        return v, i
+
+    def disjunction(i):
+        v, i = conjunction(i)
+        while i < len(tokens) and tokens[i] == "||":
+            w, i = conjunction(i + 1)
+            v = True if v is True or w is True else (None if v is None or w is None else False)
+        return v, i
+
+    value, end = disjunction(0)
+    return value if end == len(tokens) else None
+
+
+IF_DIRECTIVE = re.compile(r"^\s*#(if|elseif|else|endif)\b(.*)$")
+
+
+def lines_starting_in_comment_or_string(lines):
+    """For each line, whether it starts inside a block comment (Swift's nest) or a multi-line
+    string literal, where a `#if` is text and not a directive. A raw string, opened by `#`
+    signs before its quotes, ends only at quotes followed by as many `#` signs."""
+    flags, depth, multiline = [], 0, None  # multiline: the open literal's `#` count
+    for line in lines:
+        flags.append(depth > 0 or multiline is not None)
+        i, n, string = 0, len(line), None  # string: the open single-line literal's `#` count
+        while i < n:
+            two, three = line[i:i + 2], line[i:i + 3]
+            if multiline is not None:
+                close = '"""' + "#" * multiline
+                if line.startswith(close, i):
+                    multiline, i = None, i + len(close)
+                elif multiline == 0 and two in ('\\"', "\\\\"):
+                    i += 2
+                else:
+                    i += 1
+            elif depth > 0:
+                if two == "/*":
+                    depth, i = depth + 1, i + 2
+                elif two == "*/":
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            elif string is not None:
+                close = '"' + "#" * string
+                if string == 0 and line[i] == "\\":
+                    i += 2
+                elif line.startswith(close, i):
+                    string, i = None, i + len(close)
+                else:
+                    i += 1
+            elif two == "//":
+                break
+            elif two == "/*":
+                depth, i = 1, i + 2
+            else:
+                hashes = len(line[i:]) - len(line[i:].lstrip("#"))
+                j = i + hashes
+                if line.startswith('"""', j):
+                    multiline, i = hashes, j + 3
+                elif line.startswith('"', j):
+                    string, i = hashes, j + 1
+                else:
+                    i = j if hashes else i + 1
+    return flags
+
+
+def wasm_active_text(text, ios=False):
+    """The text without the branches of `#if` blocks that a wasm build leaves out: those whose
+    condition is false, or that follow a branch whose condition is true. A branch whose condition
+    the sweep can't tell stays (ArgumentParser's `#else import Foundation`, under
+    `#if canImport(FoundationEssentials)`, goes)."""
+    out, stack = [], []  # each frame: [outer_active, this_branch_active, a_branch_was_true, all_false_so_far]
+    lines = text.split("\n")
+    for line, quoted in zip(lines, lines_starting_in_comment_or_string(lines)):
+        m = None if quoted else IF_DIRECTIVE.match(line)
+        if m:
+            kind, rest = m.group(1), m.group(2)
+            outer = stack[-1][1] if stack else True
+            if kind == "if":
+                v = wasm_condition(rest, ios)
+                stack.append([outer, outer and v is not False, v is True, v is False])
+            elif kind == "elseif" and stack:
+                f = stack[-1]
+                v = wasm_condition(rest, ios)
+                f[1] = f[0] and not f[2] and v is not False
+                f[2] = f[2] or v is True
+                f[3] = f[3] and v is False
+            elif kind == "else" and stack:
+                f = stack[-1]
+                f[1] = f[0] and not f[2]
+            elif kind == "endif" and stack:
+                stack.pop()
+            out.append("")
+            continue
+        out.append(line if not stack or stack[-1][1] else "")
+    return "\n".join(out)
+
+
+def names_foundation_without_importing(text, ios=False):
+    text = wasm_active_text(text, ios)
     if IMPORTS_FOUNDATION.search(text):
         return False
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
@@ -1805,6 +2026,10 @@ def cmd_prepare(args):
                 if skip_objc:
                     (dest_root / "_sweep_shim.c").write_text("/* The sweep builds this Objective-C shim's headers only. */\n")
                 excludes = [e for e in t.get("exclude", []) if (dest_root / e).exists()]
+                # A target that names its sources builds those alone (swift-async-dns-resolver's
+                # c-ares builds `c-ares/src/lib`, not the tests beside it).
+                # (An Objective-C shim builds its own stand-in source, which no list names.)
+                sources = [] if skip_objc else [e for e in t.get("sources", []) if (dest_root / e).exists()]
                 quote_dirs = vendored_quote_dirs(dest_root, t["public_headers"], t["c_settings"])
                 settings = list(t["c_settings"])
                 flags = [x for d in quote_dirs for x in ("-iquote", str(d.resolve()))]
@@ -1814,15 +2039,25 @@ def cmd_prepare(args):
                 missing = wasi_missing_calls(dest_root)
                 if missing:
                     flags += ["-include", str(WASI_POSIX_COMPAT)]
-                    print(f"{t['module']}: WASI stand-ins for " + ", ".join(sorted(missing)), flush=True)
+                    flags += [f"-DSWIFTUIWEB_WASI_{name}" for name in sorted(missing) if name]
+                    print(f"{t['module']}: WASI stand-ins for "
+                          + ", ".join(sorted(n or "socket constants" for n in missing)), flush=True)
+                threads = wasi_pthread_calls(dest_root)
+                if threads:
+                    flags += ["-D_WASI_EMULATED_PTHREAD"]
+                    print(f"{t['module']}: WASI's emulated threads", flush=True)
                 if flags:
                     settings.append(f".unsafeFlags({json.dumps(flags)})")
                 decls.append(
                     f'        .target(\n            name: "{t["module"]}",\n            dependencies: [{", ".join(json.dumps(d) for d in t["deps"])}],\n'
                     f'            path: "Sources/{t["module"]}",\n'
                     + (f'            exclude: [{", ".join(json.dumps(e) for e in excludes)}],\n' if excludes else "")
+                    + (f'            sources: [{", ".join(json.dumps(e) for e in sources)}],\n' if sources else "")
                     + f'            publicHeadersPath: {json.dumps(t["public_headers"])},\n'
-                    + f'            cSettings: [{", ".join(settings)}]\n        ),'
+                    + f'            cSettings: [{", ".join(settings)}]'
+                    + (',\n            linkerSettings: [.linkedLibrary("wasi-emulated-pthread", .when(platforms: [.wasi]))]'
+                       if threads else "")
+                    + '\n        ),'
                 )
                 continue
             # SwiftPM gives each package its own -package-name, so `package` declarations stay
@@ -1865,7 +2100,7 @@ def cmd_prepare(args):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
-                foundation_name = foundation_name or names_foundation_without_importing(text)
+                foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
                 if args.ios and not wraps_c:
                     text = ios_conditions(text)
                 dest.write_text(strip_imports(text, strip))
@@ -2173,7 +2408,8 @@ def cmd_run(args):
 
     def build(target, timeout):
         cmd = ["swift", "build", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
-               "--swift-sdk", args.sdk, "--target", target]
+               "--swift-sdk", args.sdk, "--target", target,
+               "-Xcc", "-idirafter", "-Xcc", str(WASI_INCLUDE)]
         try:
             r = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
             out, code = r.stdout + r.stderr, r.returncode

@@ -466,3 +466,19 @@ import Foundation
     }
 }
 #endif
+
+@Suite struct DataBufferTests {
+    /// A buffer of any values gives its bytes in memory order, as Foundation's does
+    /// (OscarWeather's synthetic radar packs `Int16` samples).
+    @Test func buffersOfAnyValuesGiveTheirBytes() {
+        var samples: [Int16] = [70, -40, 0x0102]
+        let ours = samples.withUnsafeBufferPointer { WebFoundation.Data(buffer: $0) }
+        let theirs = samples.withUnsafeBufferPointer { Foundation.Data(buffer: $0) }
+        #expect(Array(ours) == Array(theirs))
+        #expect(ours.count == 6)
+        let mutable = samples.withUnsafeMutableBufferPointer { WebFoundation.Data(buffer: $0) }
+        #expect(Array(mutable) == Array(theirs))
+        let words: [UInt32] = [1, 0xFFFF_FFFF]
+        #expect(Array(words.withUnsafeBufferPointer { WebFoundation.Data(buffer: $0) }) == Array(words.withUnsafeBufferPointer { Foundation.Data(buffer: $0) }))
+    }
+}

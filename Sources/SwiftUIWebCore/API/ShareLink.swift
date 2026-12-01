@@ -37,6 +37,25 @@ public struct _ShareItem: Equatable, Sendable {
         }
         return nil
     }
+
+    /// For an item with nothing to hand on at once: its first exporter that waits (a
+    /// `DataRepresentation` with an `async` closure, such as IceCubes' fetched media), run when
+    /// the link is tapped. Nil when the item has none.
+    @MainActor package static func pending<T: Transferable>(_ value: T) -> (@MainActor () async -> _ShareItem?)? {
+        for exporter in _TransferItem(value).exporters {
+            guard let asyncExport = exporter.asyncExport else { continue }
+            let type = exporter.contentType ?? .data
+            // The exporter reads its own copy of the item, and the link touches it no more.
+            nonisolated(unsafe) let item = value
+            return {
+                guard let data = await asyncExport(item) as? Data else { return nil }
+                if type == .url, let url = String(data: data, encoding: .utf8) { return _ShareItem(.url(url)) }
+                if type == .utf8PlainText || type == .plainText, let text = String(data: data, encoding: .utf8) { return _ShareItem(.text(text)) }
+                return _ShareItem(.data(data, type: type))
+            }
+        }
+        return nil
+    }
 }
 
 /// What a share link asks the host to share: the items, the subject and message, and the
@@ -140,22 +159,32 @@ extension SharePreview where Image == Never, Icon == Never {
     public init<S: StringProtocol>(_ title: S) { self.init(Text(title)) }
 }
 
-/// A share link's subject, message and preview title, in one box: three `Text?` fields held
-/// inline made `ShareLink`'s copy and assign witnesses about 60 KB of every bundle. Equatable,
-/// so a re-render compares the texts and not the box.
-private final class _ShareTexts: Equatable, Sendable {
+/// One item a share link prepares when tapped, and its place among all the link's items.
+package struct _PendingShareItem: Sendable {
+    package let position: Int
+    package let prepare: @MainActor () async -> _ShareItem?
+}
+
+/// A share link's subject, message and preview title, and the items it prepares when tapped,
+/// in one box: three `Text?` fields held inline made `ShareLink`'s copy and assign witnesses
+/// about 60 KB of every bundle. Equatable, so a re-render compares the texts and not the box;
+/// items still to prepare can't be compared, so a link with any always differs.
+private final class _ShareTexts: Equatable, @unchecked Sendable {
     let subject: Text?
     let message: Text?
     let previewTitle: Text?
+    let pending: [_PendingShareItem]
 
-    init(subject: Text?, message: Text?, previewTitle: Text?) {
+    init(subject: Text?, message: Text?, previewTitle: Text?, pending: [_PendingShareItem]) {
         self.subject = subject
         self.message = message
         self.previewTitle = previewTitle
+        self.pending = pending
     }
 
     static func == (lhs: _ShareTexts, rhs: _ShareTexts) -> Bool {
-        lhs.subject == rhs.subject && lhs.message == rhs.message && lhs.previewTitle == rhs.previewTitle
+        lhs.pending.isEmpty && rhs.pending.isEmpty
+            && lhs.subject == rhs.subject && lhs.message == rhs.message && lhs.previewTitle == rhs.previewTitle
     }
 }
 
@@ -168,9 +197,10 @@ public struct ShareLink<Label: View>: View {
     package var message: Text? { texts.message }
     package var previewTitle: Text? { texts.previewTitle }
 
-    package init(shareItems: [_ShareItem], subject: Text?, message: Text?, previewTitle: Text?, label: Label) {
+    package init(shareItems: [_ShareItem], pendingItems: [_PendingShareItem] = [], subject: Text?, message: Text?,
+                 previewTitle: Text?, label: Label) {
         items = shareItems
-        texts = _ShareTexts(subject: subject, message: message, previewTitle: previewTitle)
+        texts = _ShareTexts(subject: subject, message: message, previewTitle: previewTitle, pending: pendingItems)
         self.label = label
     }
 
@@ -187,14 +217,26 @@ public struct ShareLink<Label: View>: View {
     /// Creates an instance that shares `Transferable` items with a preview for each.
     @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil,
                                                                        preview: (I) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
-        self.init(shareItems: items.compactMap { _ShareItem($0) }, subject: subject, message: message,
+        var ready: [_ShareItem] = []
+        var pending: [_PendingShareItem] = []
+        for item in items {
+            if let shareItem = _ShareItem(item) {
+                ready.append(shareItem)
+            } else if let later = _ShareItem.pending(item) {
+                pending.append(_PendingShareItem(position: ready.count + pending.count, prepare: later))
+            }
+        }
+        self.init(shareItems: ready, pendingItems: pending, subject: subject, message: message,
                   previewTitle: items.first.map { preview($0).title }, label: label())
     }
 
     /// Creates an instance that shares a `Transferable` item with a preview.
     @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil,
                                                                        preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
-        self.init(shareItems: [_ShareItem(item)].compactMap { $0 }, subject: subject, message: message, previewTitle: preview.title, label: label())
+        let ready = _ShareItem(item)
+        let later = ready == nil ? _ShareItem.pending(item) : nil
+        self.init(shareItems: ready.map { [$0] } ?? [], pendingItems: later.map { [_PendingShareItem(position: 0, prepare: $0)] } ?? [], subject: subject, message: message,
+                  previewTitle: preview.title, label: label())
     }
 
     public init(item: URL, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
@@ -208,7 +250,25 @@ public struct ShareLink<Label: View>: View {
 
     public var body: some View {
         let request = _ShareRequest(items: items, subject: subject?.resolvedString, message: message?.resolvedString, previewTitle: previewTitle?.resolvedString)
-        return Button(action: { ShareAction.share(request) }) { label }
+        // Items whose data is prepared when the link is tapped (an exporter that waits).
+        let pendingItems = texts.pending
+        return Button(action: {
+            guard !pendingItems.isEmpty else { ShareAction.share(request); return }
+            // Prepare the waiting items first, then share them all in the order they were given:
+            // each goes back to its place, less the places of earlier ones that came to nothing.
+            Task { @MainActor in
+                var prepared = request
+                var missing = 0
+                for pending in pendingItems {
+                    if let item = await pending.prepare() {
+                        prepared.items.insert(item, at: min(pending.position - missing, prepared.items.count))
+                    } else {
+                        missing += 1
+                    }
+                }
+                ShareAction.share(prepared)
+            }
+        }) { label }
     }
 }
 

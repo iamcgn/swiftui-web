@@ -29,7 +29,7 @@ public struct VideoPlayer<VideoOverlay: View>: View {
             if let player, let item = player.currentItem {
                 _HostElementAnchor(kind: .video(url: item.url.absoluteString, playing: player.rate != 0, muted: player.isMuted, loops: player.loops,
                                                 controls: player.showsControls, rate: Double(player.rate),
-                                                seek: item.currentTime().seconds, seeks: item.seeks), identity: ObjectIdentifier(player))
+                                                seek: item.seekTarget, seeks: item.seeks), identity: ObjectIdentifier(player))
             }
             overlay
         }

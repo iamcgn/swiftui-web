@@ -21,9 +21,17 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         self.frame = frame
     }
 
+    #if canImport(ObjectiveC)
+    /// Sent as a message, as UIKit's `-init` is, so a metatype constructs the subclass it names
+    /// (Runestone's `View()` on a `UIView`-constrained generic; swift-objc-wasm patch 0005).
+    @objc public dynamic convenience override init() {
+        self.init(frame: .zero)
+    }
+    #else
     public convenience override init() {
         self.init(frame: .zero)
     }
+    #endif
 
     /// A view from an archive. The web has no storyboards or nibs, so there is never one to
     /// read: the view is a zero-size one, as `init(frame: .zero)` makes. UIKit's own subclasses
@@ -655,19 +663,38 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         bounds.contains(point)
     }
 
-    public private(set) var gestureRecognizers: [UIGestureRecognizer]?
+    private var storedGestureRecognizers: [UIGestureRecognizer]?
+
+    /// The recognizers attached to the view (nil when there are none). Setting it, as UIKit
+    /// allows, detaches the recognizers the new array leaves out and attaches the ones it adds
+    /// (Dime removes its pan by name with `gestureRecognizers?.removeAll(where:)`).
+    open var gestureRecognizers: [UIGestureRecognizer]? {
+        get { storedGestureRecognizers }
+        set {
+            var kept: [UIGestureRecognizer] = []
+            for recognizer in newValue ?? [] where !kept.contains(where: { $0 === recognizer }) { kept.append(recognizer) }
+            for old in storedGestureRecognizers ?? [] where !kept.contains(where: { $0 === old }) && old.view === self {
+                old.view = nil
+            }
+            storedGestureRecognizers = kept.isEmpty ? nil : kept
+            for recognizer in kept where recognizer.view !== self {
+                recognizer.view?.removeGestureRecognizer(recognizer)
+                recognizer.view = self
+            }
+        }
+    }
     /// The interactions (Events/Hover.swift).
     var storedInteractions: [any UIInteraction] = []
 
     open func addGestureRecognizer(_ recognizer: UIGestureRecognizer) {
         recognizer.view?.removeGestureRecognizer(recognizer)
-        gestureRecognizers = (gestureRecognizers ?? []) + [recognizer]
+        storedGestureRecognizers = (storedGestureRecognizers ?? []) + [recognizer]
         recognizer.view = self
     }
 
     open func removeGestureRecognizer(_ recognizer: UIGestureRecognizer) {
-        gestureRecognizers?.removeAll { $0 === recognizer }
-        if gestureRecognizers?.isEmpty == true { gestureRecognizers = nil }
+        storedGestureRecognizers?.removeAll { $0 === recognizer }
+        if storedGestureRecognizers?.isEmpty == true { storedGestureRecognizers = nil }
         recognizer.view = nil
     }
 

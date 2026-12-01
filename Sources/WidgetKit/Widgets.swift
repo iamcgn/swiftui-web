@@ -273,16 +273,17 @@ public struct TimelineProviderContext: Sendable {
     }
 }
 
-/// A type that tells WidgetKit when to update a widget's display.
+/// A type that tells WidgetKit when to update a widget's display. The completions are
+/// `@Sendable`, as in Apple's SDK since iOS 18: a provider may call them from any task.
 public protocol TimelineProvider {
     associatedtype Entry: TimelineEntry
     typealias Context = TimelineProviderContext
     /// An entry to show while the widget's data loads.
     func placeholder(in context: Context) -> Entry
     /// The entry the widget gallery shows.
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void)
+    func getSnapshot(in context: Context, completion: @escaping @Sendable (Entry) -> Void)
     /// The entries to show, and when to ask again.
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void)
+    func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<Entry>) -> Void)
 }
 
 /// A timeline provider for a widget the person sets up with a SiriKit intent.
@@ -291,8 +292,8 @@ public protocol IntentTimelineProvider {
     associatedtype Intent: INIntent
     typealias Context = TimelineProviderContext
     func placeholder(in context: Context) -> Entry
-    func getSnapshot(for configuration: Intent, in context: Context, completion: @escaping (Entry) -> Void)
-    func getTimeline(for configuration: Intent, in context: Context, completion: @escaping (Timeline<Entry>) -> Void)
+    func getSnapshot(for configuration: Intent, in context: Context, completion: @escaping @Sendable (Entry) -> Void)
+    func getTimeline(for configuration: Intent, in context: Context, completion: @escaping @Sendable (Timeline<Entry>) -> Void)
 }
 
 /// A timeline provider for a widget the person sets up with an app intent.
@@ -365,5 +366,15 @@ extension View {
     /// draws widgets in full color, so the view keeps its own colors.
     nonisolated public func widgetAccentable(_ accentable: Bool = true) -> some View {
         self
+    }
+}
+
+/// The standard background of an accessory widget (a Lock Screen or watch complication's
+/// backdrop): here a translucent shade of the primary color that fills the widget.
+public struct AccessoryWidgetBackground: View {
+    public init() {}
+
+    public var body: some View {
+        Color.primary.opacity(0.12)
     }
 }

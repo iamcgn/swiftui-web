@@ -19,6 +19,9 @@ extension UIView {
             timing = UICubicTimingParameters(controlPoint1: CGPoint(x: x1, y: y1), controlPoint2: CGPoint(x: x2, y: y2))
         case let .spring(_, zeta, velocity):
             timing = UISpringTimingParameters(dampingRatio: CGFloat(zeta), initialVelocity: CGVector(dx: 0, dy: velocity))
+        case .custom:
+            // UIKit plays a custom animation's span with its default ease.
+            timing = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.42, y: 0), controlPoint2: CGPoint(x: 0.58, y: 1))
         }
         var options: UIView.AnimationOptions = []
         if animation.repeatCount == 0 { options.insert(.repeat) }

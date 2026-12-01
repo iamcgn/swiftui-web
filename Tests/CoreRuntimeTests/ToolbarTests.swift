@@ -8,6 +8,18 @@ import SwiftUIWebHeadless
 @MainActor private final class Counter { var taps = 0 }
 
 /// Toolbar items returned in a `Group` (Mlem's `MarkAllAsReadButton`).
+/// A custom content type whose body lists its items with no `Group`, as a `toolbar` closure does.
+private struct ListedItems: ToolbarContent {
+    let showsShare: Bool
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} }
+        if showsShare {
+            ToolbarItem(placement: .primaryAction) { Button("Share") {} }
+        }
+        ToolbarItem(placement: .confirmationAction) { Button("Post") {} }
+    }
+}
+
 private struct GroupedItems: ToolbarContent {
     var body: some ToolbarContent {
         Group {
@@ -54,6 +66,13 @@ private struct GroupedItems: ToolbarContent {
             runtime.pointerUp(at: CGPoint(x: frame.midX, y: frame.midY))
         }
         #expect(counter.taps == 1)
+    }
+
+    @Test func aCustomContentsBodyListsItsItems() {
+        let runtime = runtime(Color.red.toolbar { ListedItems(showsShare: false) })
+        #expect(runtime.toolbarItems.map(\.placement) == [.cancellationAction, .confirmationAction])
+        #expect(runtime.semanticsTree().contains { $0.label == "Post" })
+        #expect(ListedItems(showsShare: true)._toolbarItems.count == 3)
     }
 
     @Test func groupedItemsJoinTheBar() {

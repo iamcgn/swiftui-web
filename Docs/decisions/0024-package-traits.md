@@ -65,3 +65,15 @@ re-exports all of Foundation, so apps name them in files that import only SwiftU
 Examples' accessibility helpers). SwiftUIWeb declares a third trait, `FoundationFormats`, with
 which `import SwiftUI` re-exports WebFoundationFormats on wasm. `traits.py` asks for it when an
 app's code names one of the module's types or styles. Counter still enables none of them.
+
+## Later: `ImageWriting` (2026-11-29)
+Apple's AVFoundation re-exports ImageIO, so Kingfisher writes its video thumbnail JPEG with
+`CGImageDestinationCreateWithData` in a file that imports only Foundation, AVKit and
+UniformTypeIdentifiers. Here AVFoundation re-exports ImageIO's image sources (WebImageIO), which
+every app links anyway, but not the destinations (WebImageDestination): those bring
+WebFoundationFormats' NSMutableData, about 800 KB brotli that the gallery, which links AVKit
+for `VideoPlayer` and sits about 160 KB under its 4 MB budget, cannot carry. SwiftUIWeb
+declares a fourth trait, `ImageWriting`, with which `import AVFoundation` re-exports
+WebImageDestination on wasm. `traits.py` asks for it when an app's code or a package's names a
+`CGImageDestination` function or key, since such an app links WebImageDestination already. The
+gallery and Counter do not name one, so their bundles are unchanged.

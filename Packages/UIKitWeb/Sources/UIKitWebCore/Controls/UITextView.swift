@@ -205,12 +205,17 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         set { storedInputAccessoryView = newValue }
     }
 
+    nonisolated public static let textDidBeginEditingNotification = Notification.Name("UITextViewTextDidBeginEditingNotification")
+    nonisolated public static let textDidChangeNotification = Notification.Name("UITextViewTextDidChangeNotification")
+    nonisolated public static let textDidEndEditingNotification = Notification.Name("UITextViewTextDidEndEditingNotification")
+
     @discardableResult
     override open func becomeFirstResponder() -> Bool {
         guard !isFirstResponder else { return true }
         guard textViewDelegate?.textViewShouldBeginEditing(self) ?? true, super.becomeFirstResponder() else { return false }
         setNeedsDisplay()
         textViewDelegate?.textViewDidBeginEditing(self)
+        NotificationCenter.default.post(name: UITextView.textDidBeginEditingNotification, object: self)
         return true
     }
 
@@ -220,6 +225,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         guard textViewDelegate?.textViewShouldEndEditing(self) ?? true, super.resignFirstResponder() else { return false }
         setNeedsDisplay()
         textViewDelegate?.textViewDidEndEditing(self)
+        NotificationCenter.default.post(name: UITextView.textDidEndEditingNotification, object: self)
         return true
     }
 
@@ -243,6 +249,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         text = newText
         selectedRange = NSRange(location: newText.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
         textViewDelegate?.textViewDidChangeSelection(self)
     }
 
@@ -276,6 +283,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         }
         selectedRange = NSRange(location: start + replacement.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
     }
 
     override open func copy(_ sender: Any?) {
@@ -820,6 +828,25 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         rect.origin.x += textContainerInset.left
         rect.origin.y += textContainerInset.top
         return rect
+    }
+
+    /// The rectangles the range covers, one for each line it touches (view coordinates). Open,
+    /// as UIKit's is, so a subclass can draw no selection at all.
+    open func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
+        let characters = characterRange(range)
+        let layout = layoutManager.laidOut()
+        guard characters.length > 0 else { return [] }
+        let end = characters.location + characters.length
+        let indices = layout.lineIndices(touching: characters)
+        return indices.enumerated().map { position, index in
+            let line = layout.lines[index].characters
+            let start = max(characters.location, line.location)
+            let stop = min(end, line.location + line.length)
+            var rect = layoutManager.boundingRect(forGlyphRange: NSRange(location: start, length: max(0, stop - start)), in: textContainer)
+            rect.origin.x += textContainerInset.left
+            rect.origin.y += textContainerInset.top
+            return _UITextSelectionRect(rect: rect, containsStart: position == 0, containsEnd: position == indices.count - 1)
+        }
     }
 
     /// The insertion point nearest a point in the view: before the character under it, or after

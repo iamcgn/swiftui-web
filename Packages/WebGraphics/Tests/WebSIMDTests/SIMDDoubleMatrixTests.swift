@@ -1,0 +1,64 @@
+// The double-precision matrices (WebSIMD's SIMDDoubleMatrices.swift): products, transposes,
+// determinants and inverses worked by hand, a projection's round trip as OscarWeather's wind
+// particles make it, and on macOS every one matches Apple's simd for the same matrices.
+import Testing
+import WebSIMD
+#if canImport(simd)
+import simd
+#endif
+
+@Suite struct SIMDDoubleMatrixTests {
+    static let m4 = WebSIMD.simd_double4x4(SIMD4(2, 0, 1, 0), SIMD4(1, 3, 0, 0), SIMD4(0, 1, 4, 0), SIMD4(5, -2, 1, 1))
+    static let m2 = WebSIMD.simd_double2x2(SIMD2(3, 1), SIMD2(2, 4))
+
+    private func near(_ x: Double, _ y: Double) -> Bool { Swift.abs(x - y) <= 1e-9 * Swift.max(1, Swift.abs(y)) }
+    private func near(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> Bool { (0..<4).allSatisfy { near(x[$0], y[$0]) } }
+    private func near(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> Bool { near(x.x, y.x) && near(x.y, y.y) }
+
+    @Test func twoByTwoWorksByHand() {
+        let m = Self.m2
+        #expect(m.determinant == 10)
+        #expect(m * SIMD2(1, 1) == SIMD2(5, 5))
+        #expect(m.transpose == WebSIMD.simd_double2x2(SIMD2(3, 2), SIMD2(1, 4)))
+        let identity = m * m.inverse
+        #expect(near(identity.columns.0, SIMD2(1, 0)) && near(identity.columns.1, SIMD2(0, 1)))
+        #expect(WebSIMD.simd_double2x2(SIMD2(1, 2), SIMD2(2, 4)).inverse == WebSIMD.simd_double2x2(), "a singular matrix")
+    }
+
+    @Test func fourByFourWorksByHand() {
+        let m = Self.m4
+        // det = 2·(3·4 − 1·0) − 1·(0·4 − 1·1) + 0 = 24 + 1 = 25, along the first row of the
+        // upper-left 3x3 block (the fourth row is 0 0 0 1).
+        #expect(near(m.determinant, 25))
+        let identity = m * m.inverse
+        for c in 0..<4 { #expect(near(identity[c], SIMD4((0..<4).map { $0 == c ? 1.0 : 0.0 }))) }
+        // A point projects and comes back through the inverse.
+        let point = SIMD4<Double>(0.5, -2, 3, 1)
+        #expect(near(m.inverse * (m * point), point))
+        #expect(m.transpose.transpose == m)
+        #expect(WebSIMD.simd_mul(m, point) == m * point)
+    }
+
+    #if canImport(simd)
+    @Test func everyOperationMatchesApplesSimd() {
+        let w4 = Self.m4
+        let a4 = simd.simd_double4x4(w4.columns.0, w4.columns.1, w4.columns.2, w4.columns.3)
+        let point = SIMD4<Double>(0.5, -2, 3, 1)
+        #expect(near(w4.determinant, a4.determinant))
+        for c in 0..<4 {
+            #expect(near(w4.inverse[c], a4.inverse[c]))
+            #expect(near(w4.transpose[c], a4.transpose[c]))
+            #expect(near((w4 * w4)[c], (a4 * a4)[c]))
+        }
+        #expect(near(w4 * point, a4 * point))
+        #expect(near(point * w4, point * a4))
+        let w2 = Self.m2
+        let a2 = simd.simd_double2x2(w2.columns.0, w2.columns.1)
+        #expect(near(w2.determinant, a2.determinant))
+        for c in 0..<2 {
+            #expect(near(w2.inverse[c], a2.inverse[c]))
+            #expect(near((w2 * w2)[c], (a2 * a2)[c]))
+        }
+    }
+    #endif
+}

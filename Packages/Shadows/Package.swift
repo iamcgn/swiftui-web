@@ -8,14 +8,17 @@
 //     .product(name: "Combine", package: "Shadows", condition: .when(platforms: [.wasi])),
 // `os` and `OSLog` (`Logger` over the console), `CoreGraphics` (the geometry and image types),
 // `ImageIO` (image sources over WebImageIO, and destinations), `CoreImage` (WebGraphics's WebCoreImage),
-// `MobileCoreServices` (the `kUTType` names and tag functions), `SystemConfiguration` (network
-// reachability over the browser's online state), `Network` (`NWPathMonitor` over the same state),
+// `MobileCoreServices` (the `kUTType` names and tag functions) and `CoreServices` (which
+// re-exports it), `SystemConfiguration` (network reachability over the browser's online state),
+// `Network` (`NWPathMonitor` over the same state), `dnssd` (DNS Service Discovery, which reports
+// no daemon, and its TXT records),
 // `LocalAuthentication` (an `LAContext` that
-// reports no biometry, as on a device without it), `FoundationNetworking` (the URLSession names,
+// reports no biometry, as on a device without it), `Vision` (the requests and observations, whose
+// handler reports that a page can't run them), `FoundationNetworking` (the URLSession names,
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
 // `UniformTypeIdentifiers` (`UTType`), `CommonCrypto` (the C digest and HMAC functions over
 // SwiftUIWeb's CryptoKit), `Compression` and `zlib` (the coders over WebFoundationFormats' formats),
-// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter),
+// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter), `simd` (the vector names and functions over the standard library's SIMD types),
 // `XCTest` (`XCTFail` and the test observation names that libraries use outside tests)
 // are here for the same reason as the rest, and so is
 // `CoreData` (WebCoreData; the app's models go through SwiftUIWeb's CoreDataModel plugin). With
@@ -48,9 +51,12 @@ let package = Package(
         .library(name: "ImageIO", targets: ["ImageIO"]),
         .library(name: "CoreImage", targets: ["CoreImage"]),
         .library(name: "MobileCoreServices", targets: ["MobileCoreServices"]),
+        .library(name: "CoreServices", targets: ["CoreServices"]),
         .library(name: "SystemConfiguration", targets: ["SystemConfiguration"]),
         .library(name: "Network", targets: ["Network"]),
+        .library(name: "dnssd", targets: ["dnssd"]),
         .library(name: "LocalAuthentication", targets: ["LocalAuthentication"]),
+        .library(name: "Vision", targets: ["Vision"]),
         .library(name: "FoundationNetworking", targets: ["FoundationNetworking"]),
         .library(name: "FoundationXML", targets: ["FoundationXML"]),
         .library(name: "UniformTypeIdentifiers", targets: ["UniformTypeIdentifiers"]),
@@ -61,6 +67,7 @@ let package = Package(
         .library(name: "Compression", targets: ["Compression"]),
         .library(name: "zlib", targets: ["zlib"]),
         .library(name: "Accelerate", targets: ["Accelerate"]),
+        .library(name: "simd", targets: ["simd"]),
         .library(name: "CoreText", targets: ["CoreText"]),
         .library(name: "Symbols", targets: ["Symbols"]),
         .library(name: "XCTest", targets: ["XCTest"]),
@@ -96,7 +103,7 @@ let package = Package(
         ),
         .target(
             name: "Dispatch",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -128,7 +135,8 @@ let package = Package(
             name: "os",
             // `import os.log` and the other submodules resolve through this clang module of the same
             // name (wasm only: on Apple platforms the SDK's own `os` is the one in scope).
-            dependencies: [.target(name: "OSSubmodules", condition: .when(platforms: [.wasi]))],
+            dependencies: [.target(name: "OSSubmodules", condition: .when(platforms: [.wasi])),
+                           .product(name: "WebFoundation", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(name: "OSSubmodules"),
@@ -193,6 +201,11 @@ let package = Package(
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
+            name: "simd",
+            dependencies: [.product(name: "WebSIMD", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
             name: "CoreText",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics"),
                            .product(name: "UIKitWebCore", package: "UIKitWeb", condition: .when(platforms: [.wasi]))],
@@ -200,7 +213,7 @@ let package = Package(
         ),
         .target(
             name: "Network",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["Security", .product(name: "WebFoundation", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -209,8 +222,23 @@ let package = Package(
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
+            name: "Vision",
+            dependencies: ["ImageIO", "CoreImage", .product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
             name: "MobileCoreServices",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "dnssd",
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "CoreServices",
+            dependencies: ["MobileCoreServices"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(

@@ -34,14 +34,16 @@ extension Runtime: HostedScene {
     public var pointerCursor: String? { pointerStyle?.css }
 
     /// The host's colour chooser picked for a well: the well sets its binding.
+    /// (A hosted UIKit tree's picker hears of the requests no well made.)
     public func colorPanel(_ identifier: Int, didPick color: RGBA) {
-        guard let well = colorWell(identifier) else { return }
+        guard let well = colorWell(identifier) else { hostedColorPanel?(identifier, color); return }
         well.panelDidPick(color)
     }
 
     /// The host's colour chooser closed: the well is no longer active.
     public func colorPanelDidClose(_ identifier: Int) {
-        colorWell(identifier)?.panelDidClose()
+        guard let well = colorWell(identifier) else { hostedColorPanel?(identifier, nil); return }
+        well.panelDidClose()
     }
 
     private func colorWell(_ identifier: Int) -> ColorWellNode? {

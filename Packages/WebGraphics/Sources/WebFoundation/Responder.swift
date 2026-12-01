@@ -106,6 +106,11 @@ extension CharacterSet: ExpressibleByArrayLiteral {
     public init(arrayLiteral elements: Unicode.Scalar...) { self.init(scalars: Set(elements)) }
 }
 
+extension CharacterSet {
+    /// The scalars of a sequence (`CharacterSet(hyphenLikeScalars)`, as `SetAlgebra` makes one).
+    public init<S: Sequence>(_ sequence: S) where S.Element == Unicode.Scalar { self.init(scalars: Set(sequence)) }
+}
+
 #endif
 
 #if !canImport(ObjectiveC) && !os(WASI)
@@ -167,6 +172,9 @@ public final class NSItemProvider: @unchecked Sendable {
     #if !os(WASI)
     /// Foundation clients commonly pass NSString, as Apple's NSItemProvider requires.
     public convenience init(object: NSString) { self.init(object: object as String) }
+    #else
+    /// An item carrying a string object (`text as NSString`, as Apple's takes it).
+    public convenience init(object: _WebNSString) { self.init(object: object.string) }
     #endif
 
     public convenience init(item: Any?, typeIdentifier: String?) {

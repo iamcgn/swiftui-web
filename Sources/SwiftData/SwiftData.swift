@@ -370,8 +370,12 @@ public struct ModelConfiguration: Hashable, Sendable {
     public let isStoredInMemoryOnly: Bool
     public let allowsSave: Bool
     public let schema: Schema?
+    /// The path of the store's file when the configuration gives one (`url`): two files in
+    /// different places are different stores, whatever their names.
+    let _storePath: String?
     public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true) {
         self.name = name ?? "default"
+        _storePath = nil
         self.schema = schema
         self.isStoredInMemoryOnly = isStoredInMemoryOnly
         self.allowsSave = allowsSave
@@ -382,6 +386,21 @@ public struct ModelConfiguration: Hashable, Sendable {
     public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true,
                 groupContainer: GroupContainer = .automatic, cloudKitDatabase: CloudKitDatabase) {
         self.init(name, schema: schema, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: allowsSave)
+    }
+
+    /// The form that names the store's file (`url`): the configuration's name, or else the
+    /// file's name without its extension, names it, and the browser keeps the store under the
+    /// file's whole path, so files with one name in different places stay apart.
+    public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true,
+                cloudKitDatabase: CloudKitDatabase = .automatic) {
+        let file = url.lastPathComponent
+        let stem = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
+        self.name = name ?? (stem.isEmpty ? (file.isEmpty ? "default" : file) : stem)
+        self.schema = schema
+        isStoredInMemoryOnly = false
+        self.allowsSave = allowsSave
+        let path = url.path
+        _storePath = path.isEmpty ? nil : path
     }
 
     /// The app group a store lives in.
@@ -399,8 +418,12 @@ public struct ModelConfiguration: Hashable, Sendable {
         public static let none = CloudKitDatabase(identifier: nil)
         public static func `private`(_ containerIdentifier: String) -> CloudKitDatabase { CloudKitDatabase(identifier: containerIdentifier) }
     }
-    public static func == (lhs: ModelConfiguration, rhs: ModelConfiguration) -> Bool { lhs.name == rhs.name && lhs.isStoredInMemoryOnly == rhs.isStoredInMemoryOnly }
-    public func hash(into hasher: inout Hasher) { hasher.combine(name) }
+    /// Configurations are equal when they name the same store: its name, where its file is, and
+    /// whether it is kept in memory.
+    public static func == (lhs: ModelConfiguration, rhs: ModelConfiguration) -> Bool {
+        lhs.name == rhs.name && lhs._storePath == rhs._storePath && lhs.isStoredInMemoryOnly == rhs.isStoredInMemoryOnly
+    }
+    public func hash(into hasher: inout Hasher) { hasher.combine(name); hasher.combine(_storePath) }
 }
 
 // MARK: - Container
@@ -424,7 +447,8 @@ public final class ModelContainer: @unchecked Sendable {
     public init(for schema: Schema, configurations: [ModelConfiguration]) throws {
         self.schema = schema
         self.configurations = configurations.isEmpty ? [ModelConfiguration(schema: schema)] : configurations
-        store = try _ModelStore(name: self.configurations[0].name, schema: schema, inMemory: self.configurations[0].isStoredInMemoryOnly)
+        let first = self.configurations[0]
+        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly)
     }
     public convenience init(for schema: Schema, configurations: ModelConfiguration...) throws { try self.init(for: schema, configurations: configurations) }
     public convenience init(for types: any PersistentModel.Type..., configurations: ModelConfiguration...) throws {

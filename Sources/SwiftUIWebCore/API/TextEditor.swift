@@ -37,7 +37,9 @@ public struct TextSelection: Equatable, Sendable {
 /// A view that can display and edit long-form text.
 public struct TextEditor: View {
     package let text: Binding<String>
-    package let selection: Binding<TextSelection?>?
+    package var selection: Binding<TextSelection?>?
+    /// The attributed string a rich text editor edits, whose runs it paints in their colours.
+    package var styled: Binding<AttributedString>?
 
     /// Creates a plain text editor.
     public init(text: Binding<String>) {
@@ -55,6 +57,28 @@ public struct TextEditor: View {
                                 text.wrappedValue = Self.editing(text.wrappedValue, to: value)
                             })
         selection = nil
+        styled = text
+    }
+
+    /// The runs of `styled` that paint differently from plain text, after `formatting`'s
+    /// constraints: their ranges in `plain` (the same characters) and their colour and underline.
+    static func styleRuns(_ styled: AttributedString, in plain: String,
+                          formatting: _AttributedTextFormattingConstraints?) -> [_EditorStyleRun] {
+        var runs: [_EditorStyleRun] = []
+        var index = plain.startIndex
+        for run in styled.runs {
+            let count = styled[run.range].characters.count
+            let start = index
+            let end = plain.index(index, offsetBy: count, limitedBy: plain.endIndex) ?? plain.endIndex
+            index = end
+            var attributes = run.attributes
+            formatting?.constrain(&attributes)
+            let color = attributes[_SwiftUIForegroundColorAttribute.self]
+            let underline = attributes[_SwiftUIUnderlineStyleAttribute.self]
+            guard start < end, color != nil || underline != nil else { continue }
+            runs.append(_EditorStyleRun(range: start..<end, color: color, underline: underline))
+        }
+        return runs
     }
 
     /// `styled` with its characters changed to `value`: the characters the two share at the
@@ -80,6 +104,7 @@ public struct TextEditor: View {
     }
 
     @Environment(\.textEditorStyle) private var style
+    @Environment(\._attributedTextFormatting) private var formatting
     @Environment(\._scrollContentBackground) private var contentBackground
     @Environment(\._findNavigatorPresented) private var findPresented
     @Environment(\._findDisabled) private var findDisabled
@@ -94,10 +119,11 @@ public struct TextEditor: View {
         let selected = selection?.wrappedValue
         let presented = !findDisabled && findPresented?.wrappedValue == true
         let matches = presented ? _FindBar.matches(of: findQuery, in: value) : []
+        let runs = styled.map { Self.styleRuns($0.wrappedValue, in: value, formatting: formatting) } ?? []
         ZStack(alignment: .top) {
             _TextEditorHost(text: text, value: value, selection: selection, selected: selected, paintsBackground: contentBackground != .hidden && style._paintsBackground,
                             topInset: presented ? (replacing ? 2 * _FindBar.height : _FindBar.height) : 0,
-                            highlights: matches, currentMatch: matches.indices.contains(match) ? match : nil)
+                            highlights: matches, currentMatch: matches.indices.contains(match) ? match : nil, styleRuns: runs)
             if presented {
                 _FindBar(query: $findQuery, replacement: $replaceQuery, replacing: $replacing, match: $match, matchCount: matches.count,
                          done: { findPresented?.wrappedValue = false },
@@ -298,11 +324,18 @@ extension View {
     }
 }
 
+/// A run of a rich text editor's text that paints in its own colour or with an underline.
+package struct _EditorStyleRun: Equatable, @unchecked Sendable {
+    package let range: Range<String.Index>
+    package let color: Color?
+    package let underline: Text.LineStyle?
+}
+
 /// The primitive (`TextEditorNode`).
 public struct _TextEditorHost: View {
     package let text: Binding<String>
     package let value: String
-    package let selection: Binding<TextSelection?>?
+    package var selection: Binding<TextSelection?>?
     /// The selection's value as the body read it (so a change re-evaluates the node).
     package let selected: TextSelection?
     package let paintsBackground: Bool
@@ -311,9 +344,11 @@ public struct _TextEditorHost: View {
     /// The find navigator's matches, highlighted in the text; the current one stronger.
     package let highlights: [Range<String.Index>]
     package let currentMatch: Int?
+    /// A rich text editor's runs that paint in their own colour or underlined.
+    package let styleRuns: [_EditorStyleRun]
 
     package init(text: Binding<String>, value: String, selection: Binding<TextSelection?>? = nil, selected: TextSelection? = nil, paintsBackground: Bool,
-                 topInset: CGFloat = 0, highlights: [Range<String.Index>] = [], currentMatch: Int? = nil) {
+                 topInset: CGFloat = 0, highlights: [Range<String.Index>] = [], currentMatch: Int? = nil, styleRuns: [_EditorStyleRun] = []) {
         self.text = text
         self.value = value
         self.selection = selection
@@ -322,6 +357,7 @@ public struct _TextEditorHost: View {
         self.topInset = topInset
         self.highlights = highlights
         self.currentMatch = currentMatch
+        self.styleRuns = styleRuns
     }
 
     public typealias Body = Never

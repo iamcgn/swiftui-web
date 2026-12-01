@@ -1,5 +1,5 @@
-// SQLite's C API through `import SQLite3`: SwiftUIWeb's amalgamation on Linux and WASI (where
-// these run under Node), Apple's on macOS, so the same calls are checked against both.
+// SQLite's C API through `import SQLite3`: the SQLite that SwiftUIWeb's SQLite3 module brings
+// (the Swift project's package), on Linux, macOS and WASI (where these run under Node).
 import Testing
 import SQLite3
 
@@ -82,13 +82,9 @@ private final class Database {
         #expect(try db.column("SELECT n FROM t") == ["2"])
     }
 
-    @Test func searchesFullTextAndJSON() throws {
+    @Test func readsJSON() throws {
         let db = try Database()
-        #expect(db.exec("CREATE VIRTUAL TABLE docs USING fts5(body)") == SQLITE_OK)
-        #expect(db.exec("INSERT INTO docs VALUES ('the quick brown fox'), ('lazy dogs sleep')") == SQLITE_OK)
-        #expect(try db.column("SELECT body FROM docs WHERE docs MATCH 'quick'") == ["the quick brown fox"])
-        #expect(db.exec("CREATE VIRTUAL TABLE old USING fts4(body)") == SQLITE_OK)
-        #expect(db.exec("CREATE VIRTUAL TABLE boxes USING rtree(id, minX, maxX)") == SQLITE_OK)
         #expect(try db.column("SELECT json_extract('{\"a\":[1,2,3]}', '$.a[1]')") == ["2"])
+        #expect(try db.column("SELECT json_array_length('[1,2,3]')") == ["3"])
     }
 }

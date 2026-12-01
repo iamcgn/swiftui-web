@@ -206,6 +206,32 @@ private final class Box: @unchecked Sendable {
     }
     #endif
 
+    // Thunderbird's SRV resolver: a read source on a descriptor, whose handlers capture the
+    // resolver that keeps it. Whether the source fires depends on the descriptor; its cancel
+    // handler runs once it is cancelled. (That a handler may capture a resolver that is not
+    // Sendable, as Apple's may, the sweep's build of Thunderbird checks.)
+    @Test func descriptorSourcesTakeHandlersThatCaptureTheirOwner() async {
+        final class Resolver: @unchecked Sendable {
+            let events = Box()
+            var source: (any DispatchSourceRead)?
+        }
+        let resolver = Resolver()
+        let source = DispatchSource.makeReadSource(fileDescriptor: 0, queue: DispatchQueue(label: "read"))
+        resolver.source = source
+        source.setEventHandler { resolver.events.append(0); resolver.source?.cancel() }
+        source.setCancelHandler { resolver.events.append(-1) }
+        #expect(source.handle == 0)
+        source.resume()
+        source.cancel()
+        #expect(source.isCancelled)
+        for _ in 0..<400 where !resolver.events.values.contains(-1) { await pause() }
+        #expect(resolver.events.values.last == -1)
+        let write = DispatchSource.makeWriteSource(fileDescriptor: 1, queue: .main)
+        #expect(write.handle == 1)
+        write.resume()
+        write.cancel()
+    }
+
     // SwiftNIO's ByteBuffer conversions: made from a buffer, appended to, copied out by count,
     // by range and into a typed buffer, and walked region by region.
     @Test func dispatchDataHoldsCopiesAndAppendsBytes() {

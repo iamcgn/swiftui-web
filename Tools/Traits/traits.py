@@ -8,8 +8,11 @@ the SwiftUIWeb and Shadows packages. `Decimal`'s formatting (`.formatted(.curren
 in WebDecimalFormats, which the `Foundation` shadow re-exports only with the `DecimalFormatting`
 trait on Shadows; the same trait on SwiftUIWeb makes Charts plot a `Decimal`. `DateComponentsFormatter`, `ByteCountFormatter`, `MeasurementFormatter`, the list, duration and
 measurement styles, and `NSKeyedArchiver`, `NSKeyedUnarchiver` and `NSKeyedArchiveRootObjectKey` live in WebFoundationFormats, which `import Foundation` always re-exports and `import
-SwiftUI` re-exports with the `FoundationFormats` trait on SwiftUIWeb. Every other app's bundle
-leaves them out (decision 0006's size budget).
+SwiftUI` re-exports with the `FoundationFormats` trait on SwiftUIWeb. ImageIO's image
+destinations (`CGImageDestinationCreateWithData`) live in WebImageDestination, which `import
+ImageIO` always brings and `import AVFoundation` (so `import AVKit`) re-exports with the
+`ImageWriting` trait on SwiftUIWeb, as Apple's AVFoundation re-exports ImageIO. Every other app's
+bundle leaves them out (decision 0006's size budget).
 
     Tools/Traits/traits.py <app-dir>                       # the traits it needs, with the evidence
     Tools/Traits/traits.py <app-dir> --check Package.swift # warn when the manifest leaves one off
@@ -43,6 +46,11 @@ FORMATS_NAMES = re.compile(
     r"|containerURL\(forSecurityApplicationGroupIdentifier:"
 )
 
+# What makes an app need ImageIO's destinations where it imports only AVFoundation or AVKit: a
+# destination's name. An app that writes images links WebImageDestination anyway, wherever its
+# files reach it from; the trait makes AVFoundation re-export it too.
+IMAGE_WRITING_NAMES = re.compile(r"\bCGImageDestination\w*|\bkCGImageDestination\w+")
+
 # Each trait: what makes an app need it, and the packages the app enables it on.
 TRAITS = {
     "CoreData": (CORE_DATA_NAMES, ("SwiftUIWeb", "Shadows"), "uses Core Data",
@@ -51,6 +59,8 @@ TRAITS = {
                           "files that import Foundation will not see Decimal.formatted or Decimal.FormatStyle, and Charts will not plot a Decimal"),
     "FoundationFormats": (FORMATS_NAMES, ("SwiftUIWeb",), "uses Foundation's extra formatting",
                           "files that import only SwiftUI will not see DateComponentsFormatter, ByteCountFormatter, measurement or list formatting, or NSKeyedArchiver"),
+    "ImageWriting": (IMAGE_WRITING_NAMES, ("SwiftUIWeb",), "writes image files",
+                     "files that import only AVFoundation or AVKit will not see CGImageDestination"),
 }
 
 

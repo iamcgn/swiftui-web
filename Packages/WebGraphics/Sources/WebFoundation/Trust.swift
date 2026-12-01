@@ -71,6 +71,9 @@ public func SecCertificateCreateWithData(_ allocator: CFAllocator?, _ data: CFDa
 public func SecCertificateCopyData(_ certificate: SecCertificate) -> CFData { certificate.data }
 
 public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy { SecPolicy(kind: "ssl", hostname: hostname) }
+/// The same, for a host name given as an `NSString` (Starscream's `domain as NSString?`).
+@_disfavoredOverload
+public func SecPolicyCreateSSL(_ server: Bool, _ hostname: NSString?) -> SecPolicy { SecPolicyCreateSSL(server, hostname?.string) }
 public func SecPolicyCreateBasicX509() -> SecPolicy { SecPolicy(kind: "x509") }
 public func SecPolicyCreateRevocation(_ revocationFlags: CFOptionFlags) -> SecPolicy? { SecPolicy(kind: "revocation") }
 
@@ -136,6 +139,48 @@ public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<S
 
 public func SecTrustGetTrustResult(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus {
     result.pointee = .invalid
+    return 0
+}
+
+// MARK: - Secure Transport
+
+public enum SSLProtocolSide: Int32, Sendable { case serverSide, clientSide }
+public enum SSLConnectionType: Int32, Sendable { case streamType, datagramType }
+
+/// A Secure Transport session, which a TLS socket stream hands out as its
+/// `kCFStreamPropertySSLContext`. A page's connections are the browser's, so one here only
+/// keeps the peer name it is given.
+public final class SSLContext: @unchecked Sendable {
+    let side: SSLProtocolSide
+    var peerDomainName: [CChar] = []
+    init(side: SSLProtocolSide) { self.side = side }
+}
+
+public func SSLCreateContext(_ alloc: CFAllocator?, _ protocolSide: SSLProtocolSide, _ connectionType: SSLConnectionType) -> SSLContext? {
+    SSLContext(side: protocolSide)
+}
+
+/// Sets the name the peer's certificate is checked against.
+@discardableResult
+public func SSLSetPeerDomainName(_ context: SSLContext, _ peerName: UnsafePointer<CChar>?, _ peerNameLen: Int) -> OSStatus {
+    context.peerDomainName = peerName.map { Array(UnsafeBufferPointer(start: $0, count: max(0, peerNameLen))) } ?? []
+    return 0
+}
+
+/// How many bytes the peer name takes.
+@discardableResult
+public func SSLGetPeerDomainNameLength(_ context: SSLContext, _ peerNameLen: UnsafeMutablePointer<Int>) -> OSStatus {
+    peerNameLen.pointee = context.peerDomainName.count
+    return 0
+}
+
+/// Copies the peer name into `peerName`, at most `peerNameLen` bytes, and sets how many it copied.
+@discardableResult
+public func SSLGetPeerDomainName(_ context: SSLContext, _ peerName: UnsafeMutablePointer<CChar>,
+                                 _ peerNameLen: UnsafeMutablePointer<Int>) -> OSStatus {
+    let count = min(peerNameLen.pointee, context.peerDomainName.count)
+    for index in 0..<max(0, count) { peerName[index] = context.peerDomainName[index] }
+    peerNameLen.pointee = max(0, count)
     return 0
 }
 #endif

@@ -135,11 +135,17 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     private func rowInsets(_ node: ViewNode) -> EdgeInsets {
-        if let insets = node.layoutValue(for: ListRowInsetsKey.self) { return insets }
-        if profile.rowPadding > 0 {
-            return EdgeInsets(top: profile.rowPadding, leading: profile.contentInset, bottom: profile.rowPadding, trailing: profile.contentInset)
+        let standard = profile.rowPadding > 0
+            ? EdgeInsets(top: profile.rowPadding, leading: profile.contentInset, bottom: profile.rowPadding, trailing: profile.contentInset)
+            : EdgeInsets(top: PlatformMetrics.listRowVerticalInset, leading: 0, bottom: PlatformMetrics.listRowVerticalInset, trailing: 0)
+        var insets = node.layoutValue(for: ListRowInsetsKey.self) ?? standard
+        for set in node.layoutValue(for: ListRowEdgeInsetsKey.self)?.parts ?? [] {
+            if set.edges.contains(Edge.Set.top) { insets.top = set.length ?? standard.top }
+            if set.edges.contains(Edge.Set.leading) { insets.leading = set.length ?? standard.leading }
+            if set.edges.contains(Edge.Set.bottom) { insets.bottom = set.length ?? standard.bottom }
+            if set.edges.contains(Edge.Set.trailing) { insets.trailing = set.length ?? standard.trailing }
         }
-        return EdgeInsets(top: PlatformMetrics.listRowVerticalInset, leading: 0, bottom: PlatformMetrics.listRowVerticalInset, trailing: 0)
+        return insets
     }
 
     /// Whether the style lays out the iOS way (rows padded, headers with their own gaps).
@@ -159,6 +165,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         let last = elements.indices.last
         // iOS: a first section that opens with a header starts at its header's gap, not the top inset.
         if iOSLayout, let first = elements.first, first.kind == .header { y = 0 }
+        // `listSectionMargins(.top, length)` on a first section without a header: its card starts there.
+        if iOSLayout, let first = elements.first, first.kind == .row, let top = first.node.environment._listSectionMargins?.top { y = top }
         for index in elements.indices {
             var element = elements[index]
             if index > 0, element.isSectionStart {
@@ -169,10 +177,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     // card (ios/representable/form); headers and footers carry their own gaps.
                     // A custom section spacing is that gap itself, `.compact` 12
                     // (ios/list/sectionspacing, ios/list/compact).
-                    switch environment._listSectionSpacing {
-                    case .custom(let spacing)?: y += spacing
-                    case .compact?: y += PlatformMetrics.listGroupedCompactSectionSpacing
-                    default: y += profile.topInset
+                    // `listSectionMargins(.top, length)` on the section is that gap itself.
+                    if let top = element.node.environment._listSectionMargins?.top {
+                        y += top
+                    } else {
+                        switch environment._listSectionSpacing {
+                        case .custom(let spacing)?: y += spacing
+                        case .compact?: y += PlatformMetrics.listGroupedCompactSectionSpacing
+                        default: y += profile.topInset
+                        }
                     }
                 }
             } else if iOSLayout, index > 0, element.kind == .row, elements[index - 1].kind == .row, let spacing = environment._listRowSpacing {
@@ -195,6 +208,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     default: break
                     }
                 }
+                // `listSectionMargins(.top, length)`: the header text starts that far below.
+                if let margin = element.node.environment._listSectionMargins?.top { top = margin }
                 let size = element.node.sizeThatFits(ProposedViewSize(width: nil, height: nil))
                 element.contentFrame = CGRect(x: profile.margin + profile.contentInset, y: y + top,
                                               width: min(size.width, contentWidth - 2 * profile.contentInset), height: size.height)

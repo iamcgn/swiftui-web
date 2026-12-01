@@ -173,6 +173,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case aggregate([NSExpression])
         case function(String, [NSExpression])
         case block(([String: Any]) -> Any?)
+        case conditional(NSPredicate, NSExpression, NSExpression)
     }
 
     let kind: Kind
@@ -190,6 +191,11 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         self.init(kind: .function(name, parameters.compactMap { $0 as? NSExpression }))
     }
     public class func expressionForEvaluatedObject() -> NSExpression { NSExpression(kind: .evaluatedObject) }
+    /// The value of `trueExpression` for an object that satisfies `predicate`, and of
+    /// `falseExpression` for one that does not (`TERNARY(predicate, true, false)`).
+    public convenience init(forConditional predicate: NSPredicate, trueExpression: NSExpression, falseExpression: NSExpression) {
+        self.init(kind: .conditional(predicate, trueExpression, falseExpression))
+    }
 
     public var expressionType: ExpressionType {
         switch kind {
@@ -200,6 +206,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .aggregate: return .aggregate
         case .function: return .function
         case .block: return .block
+        case .conditional: return .conditional
         }
     }
     public var constantValue: Any? { if case .constant(let v) = kind { return v }; return nil }
@@ -208,6 +215,12 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
     public var function: String { if case .function(let f, _) = kind { return f }; return "" }
     public var arguments: [NSExpression]? { if case .function(_, let a) = kind { return a }; return nil }
     public var collection: Any { if case .aggregate(let items) = kind { return items }; return [] }
+    /// A conditional expression's predicate (one that is always true for another expression).
+    public var predicate: NSPredicate { if case .conditional(let p, _, _) = kind { return p }; return NSPredicate(value: true) }
+    /// A conditional expression's value when its predicate holds.
+    public var `true`: NSExpression { if case .conditional(_, let t, _) = kind { return t }; return self }
+    /// A conditional expression's value when its predicate does not hold.
+    public var `false`: NSExpression { if case .conditional(_, _, let f) = kind { return f }; return self }
 
     /// The expression's value for the object.
     open func expressionValue(with object: Any?, context: [String: Any]?) -> Any? {
@@ -225,6 +238,9 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
             let values = args.map { $0._value(object, variables: variables) }
             return _cdFunction(name, values)
         case .block(let block): return block(variables)
+        case .conditional(let predicate, let yes, let no):
+            let chosen = predicate.evaluate(with: object, substitutionVariables: variables) ? yes : no
+            return chosen._value(object, variables: variables)
         }
     }
 
@@ -245,6 +261,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .aggregate(let items): return "{" + items.map(\.description).joined(separator: ", ") + "}"
         case .function(let name, let args): return name + "(" + args.map(\.description).joined(separator: ", ") + ")"
         case .block: return "BLOCK"
+        case .conditional(let p, let t, let f): return "TERNARY(\(p.predicateFormat), \(t.description), \(f.description))"
         }
     }
 
@@ -368,6 +385,31 @@ indirect enum _PredicateNode {
         case .not(let node): return .not(node.substituting(variables))
         case .comparison(let l, let op, let r, let m, let o, let n): return .comparison(l.substituting(variables), op, r.substituting(variables), m, o, negateAll: n)
         default: return self
+        }
+    }
+
+    /// Whether a block predicate or block expression sits anywhere in the tree.
+    var holdsBlock: Bool {
+        switch self {
+        case .constant: return false
+        case .and(let nodes), .or(let nodes): return nodes.contains { $0.holdsBlock }
+        case .not(let node): return node.holdsBlock
+        case .block: return true
+        case .comparison(let l, _, let r, _, _, _): return l._holdsBlock || r._holdsBlock
+        }
+    }
+
+    /// The same conditions part by part, for trees that hold blocks: two block nodes never match,
+    /// as a block is equal only to the predicate that holds it.
+    func sameAs(_ other: _PredicateNode) -> Bool {
+        switch (self, other) {
+        case (.constant(let a), .constant(let b)): return a == b
+        case (.and(let a), .and(let b)), (.or(let a), .or(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0.sameAs($1) }
+        case (.not(let a), .not(let b)): return a.sameAs(b)
+        case (.comparison(let l1, let op1, let r1, let m1, let o1, let n1), .comparison(let l2, let op2, let r2, let m2, let o2, let n2)):
+            return op1 == op2 && m1 == m2 && o1 == o2 && n1 == n2 && l1 == l2 && r1 == r2
+        default: return false
         }
     }
 
@@ -713,15 +755,49 @@ struct _PredicateParser {
     }
 }
 
+/// Two expressions are equal when they read the same, as Foundation's compare their parts; a block
+/// expression is equal only to itself (MapLibre styles key dictionaries by expressions), wherever
+/// it sits, so expressions holding blocks compare part by part, each block by identity.
+extension NSExpression: Hashable {
+    public static func == (lhs: NSExpression, rhs: NSExpression) -> Bool {
+        if lhs === rhs { return true }
+        if !lhs._holdsBlock && !rhs._holdsBlock { return lhs.description == rhs.description }
+        switch (lhs.kind, rhs.kind) {
+        case (.conditional(let p1, let t1, let f1), .conditional(let p2, let t2, let f2)):
+            return p1 == p2 && t1 == t2 && f1 == f2
+        case (.aggregate(let a), .aggregate(let b)):
+            return a.count == b.count && zip(a, b).allSatisfy { $0 == $1 }
+        case (.function(let n1, let a1), .function(let n2, let a2)):
+            return n1 == n2 && a1.count == a2.count && zip(a1, a2).allSatisfy { $0 == $1 }
+        default:
+            // A block, or a block against an expression of another kind.
+            return false
+        }
+    }
+
+    /// Whether a block expression or block predicate sits anywhere in the expression.
+    var _holdsBlock: Bool {
+        switch kind {
+        case .block: return true
+        case .conditional(let p, let t, let f): return p._node.holdsBlock || t._holdsBlock || f._holdsBlock
+        case .aggregate(let items): return items.contains { $0._holdsBlock }
+        case .function(_, let args): return args.contains { $0._holdsBlock }
+        case .constant, .evaluatedObject, .keyPath, .variable: return false
+        }
+    }
+    public func hash(into hasher: inout Hasher) {
+        if case .block = kind { hasher.combine(ObjectIdentifier(self)) } else { hasher.combine(description) }
+    }
+}
+
 /// Two predicates are equal when they state the same conditions, read by their format, as
 /// Foundation's are; a block predicate is equal only to itself (Umbrella's `CDListQuery`
 /// configuration is `Equatable`).
 extension NSPredicate: Hashable {
     public static func == (lhs: NSPredicate, rhs: NSPredicate) -> Bool {
         if lhs === rhs { return true }
-        if case .block = lhs._node { return false }
-        if case .block = rhs._node { return false }
-        return lhs.predicateFormat == rhs.predicateFormat
+        if !lhs._node.holdsBlock && !rhs._node.holdsBlock { return lhs.predicateFormat == rhs.predicateFormat }
+        return lhs._node.sameAs(rhs._node)
     }
     public func hash(into hasher: inout Hasher) {
         if case .block = _node { hasher.combine(ObjectIdentifier(self)) } else { hasher.combine(predicateFormat) }

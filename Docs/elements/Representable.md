@@ -32,7 +32,9 @@ the UIKit labels' strings are measured by a real `UILabel` into `uikit/text-metr
 `Sources/SwiftUIWebUIKit/UIHostingController.swift`: `init(rootView:)`, `rootView` (setting it
 re-mounts), `sizeThatFits(in:)`, `sizingOptions` (`preferredContentSize` sets the controller's
 preferred size from the ideal size), `safeAreaRegions` (with `.container` the view's safe area,
-a navigation or tab bar's, is the content's: `Runtime.safeAreaInsets`; see below). The controller's view is a
+a navigation or tab bar's, is the content's: `Runtime.safeAreaInsets`; see below). As in SwiftUI the class is
+`@preconcurrency @MainActor`, so a Swift 5 mode app that builds one outside the main actor (GoCycling's
+ride share image) gets a warning, not an error (`Tests/LanguageMode5Fixtures/NonisolatedHostingRender.swift`). The controller's view is a
 `_UIHostingView` running its own `Runtime` in the iOS profile on a `systemBackground` ground:
 `layoutSubviews` lays the runtime out in the bounds, `sizeThatFits` proposes the size (a fitting
 size or nothing counts as unspecified, so the intrinsic size is the content's ideal size),
