@@ -1924,27 +1924,70 @@ def names_foundation_without_importing(text, ios=False):
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
 
 
-def render_manifest(parts, drops=None):
+def render_manifest(parts, drops=None, adds=None):
     """The sweep package's manifest from prepare's parts, with `drops` ({module: dependencies})
-    taken out of those targets' dependencies (a package target that did not build). Each target is
-    its own statement: one `targets: [...]` literal holding every package's targets is more than
-    the manifest's type checker will take in reasonable time."""
-    drops = drops or {}
+    taken out of those targets' dependencies (a package target that did not build) and `adds`
+    ({module: dependencies}) put in. Each target is its own statement: one `targets: [...]`
+    literal holding every package's targets is more than the manifest's type checker will take
+    in reasonable time."""
+    drops, adds = drops or {}, adds or {}
     out = []
     for d in parts["decls"]:
         m = DECL_NAME.search(d)
         gone = drops.get(m.group(1), ()) if m else ()
-        if gone:
+        added = [n for n in (adds.get(m.group(1), ()) if m else ()) if n not in gone]
+        if gone or added:
             lines = d.split("\n")
             for i, line in enumerate(lines):
                 if line.strip().startswith("dependencies:"):
                     for n in gone:
                         q = json.dumps(n)
                         line = line.replace(q + ", ", "").replace(", " + q, "").replace(q, "")
+                    line = add_dependencies(line, added)
                     lines[i] = line
             d = "\n".join(lines)
         out.append("targets.append(\n" + d.strip().rstrip(",") + "\n)")
     return parts["head"] + "\n".join(out) + "\n" + parts["tail"]
+
+
+def add_dependencies(line, names):
+    """A target's `dependencies:` line with `names` put in, in each form prepare writes: a list
+    (a C target), `web + ([...] as [Target.Dependency])`, or `web` alone (a Swift target)."""
+    names = [n for n in names if json.dumps(n) not in line]
+    if not names:
+        return line
+    quoted = ", ".join(json.dumps(n) for n in names)
+    if "as [Target.Dependency])" in line:
+        head, tail = line.rsplit("] as [Target.Dependency])", 1)
+        sep = "" if head.rstrip().endswith("[") else ", "
+        return f"{head}{sep}{quoted}] as [Target.Dependency]){tail}"
+    m = re.match(r"^(\s*dependencies: )(webOnWasm|web)(,?)\s*$", line)
+    if m:
+        return f"{m.group(1)}{m.group(2)} + ([{quoted}] as [Target.Dependency]){m.group(3)}"
+    m = re.match(r"^(\s*dependencies: \[)(.*)(\],?)\s*$", line)
+    if m:
+        sep = ", " if m.group(2).strip() else ""
+        return f"{m.group(1)}{m.group(2)}{sep}{quoted}{m.group(3)}"
+    return line
+
+
+def kept_dependencies(blocked, deps_of, failed):
+    """What building a target without the packages in `blocked` must still depend on: everything
+    those packages depend on, all the way down, that did build. A module the target imports
+    through a package it no longer names (swift-markdown's through EmojiText, through DesignSystem)
+    is still in the build folder, and its C modules' maps reach the compiler only through a
+    dependency (else "missing required modules: 'cmark_gfm'")."""
+    kept, seen, stack = [], set(), list(blocked)
+    while stack:
+        n = stack.pop()
+        for d in deps_of.get(n, ()):
+            if d in seen:
+                continue
+            seen.add(d)
+            if d not in failed:
+                kept.append(d)
+            stack.append(d)
+    return sorted(kept)
 
 
 IOS_CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
@@ -2405,6 +2448,7 @@ def cmd_run(args):
     parts_file = pkg / "manifest.json"
     parts = json.loads(parts_file.read_text()) if parts_file.exists() else None
     drops = {}  # module -> the dependencies it is built without (package targets that failed)
+    adds = {}  # module -> what those dependencies brought in that did build, named directly
 
     def build(target, timeout):
         cmd = ["swift", "build", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
@@ -2446,7 +2490,10 @@ def cmd_run(args):
                 # taken out as the sweep takes out any module that does not exist on wasm, so its
                 # own errors still count (an app is never hidden behind a package's failure).
                 drops[t["module"]] = sorted(set(drops.get(t["module"], [])) | set(blocked))
-                (pkg / "Package.swift").write_text(render_manifest(parts, drops))
+                deps_of = {x["module"]: x["deps"] for x in app["targets"] if not x.get("skip")}
+                kept = [d for d in kept_dependencies(blocked, deps_of, failed) if d in deps_of]
+                adds[t["module"]] = sorted(set(adds.get(t["module"], [])) | set(kept))
+                (pkg / "Package.swift").write_text(render_manifest(parts, drops, adds))
                 strips[app["name"]] = sorted(set(strips[app["name"]]) | set(blocked))
                 rewrite_sources(mapping, work, app["name"], set(strips[app["name"]]), ios)
             code, out = build(t["module"], 2400)
