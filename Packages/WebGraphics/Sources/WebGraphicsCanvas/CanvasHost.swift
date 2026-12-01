@@ -383,11 +383,24 @@ public final class CanvasSceneHost {
                                            underlinePosition: entry.underlinePosition.number ?? 0, underlineThickness: entry.underlineThickness.number ?? 0)
             }
         }
+        var data: [String: [DataVariant]] = [:]
+        if let sets = manifest.data.object, let names = JSObject.global.Object.function!.keys!(sets).object {
+            for index in 0..<Int(names.length.number ?? 0) {
+                guard let name = names[index].string, let set = sets[dynamicMember: name].object,
+                      let variants = set.variants.object else { continue }
+                var entries: [DataVariant] = []
+                for v in 0..<Int(variants.length.number ?? 0) {
+                    guard let variant = variants[v].object, let base64 = variant.base64.string else { continue }
+                    entries.append(DataVariant(idiom: variant.idiom.string ?? "universal", base64: base64, typeIdentifier: variant.typeIdentifier.string))
+                }
+                data[name] = entries
+            }
+        }
         var localizations: [String] = []
         if let list = manifest.localizations.object {
             for index in 0..<Int(list.length.number ?? 0) { if let tag = list[index].string { localizations.append(tag) } }
         }
-        return AssetCatalog(images: images, colors: colors, fonts: fonts, localizations: localizations, sourceLanguage: manifest.sourceLanguage.string)
+        return AssetCatalog(images: images, colors: colors, fonts: fonts, localizations: localizations, sourceLanguage: manifest.sourceLanguage.string, data: data)
     }
 
     /// Loads the catalog's font files as `FontFace`s under their PostScript and family names,

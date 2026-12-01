@@ -124,6 +124,11 @@ public protocol UITextInput: UIKeyInput {
     var tokenizer: any UITextInputTokenizer { get }
     /// The rectangles that cover a range (one per line); the range's first rectangle by default.
     func selectionRects(for range: UITextRange) -> [UITextSelectionRect]
+    /// The floating cursor (a long press on the keyboard drags the caret through the text): by
+    /// default the caret follows the point to its closest position, and ending leaves it there.
+    func beginFloatingCursor(at point: CGPoint)
+    func updateFloatingCursor(at point: CGPoint)
+    func endFloatingCursor()
 }
 
 /// The selection rectangle `selectionRects(for:)` returns by default.
@@ -147,6 +152,12 @@ extension UITextInput {
         let rect = firstRect(for: range)
         return rect.isNull ? [] : [_UITextSelectionRect(rect: rect)]
     }
+    public func beginFloatingCursor(at point: CGPoint) { updateFloatingCursor(at: point) }
+    public func updateFloatingCursor(at point: CGPoint) {
+        guard let position = closestPosition(to: point) else { return }
+        selectedTextRange = textRange(from: position, to: position)
+    }
+    public func endFloatingCursor() {}
     public var markedTextRange: UITextRange? { nil }
     public func setMarkedText(_ markedText: String?, selectedRange: NSRange) {}
     public func unmarkText() {}
