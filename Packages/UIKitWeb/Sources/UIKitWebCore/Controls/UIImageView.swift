@@ -276,19 +276,34 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
 
     /// The image as PNG data: the bytes an image made from PNG data holds, else a recorded
     /// drawing rasterised by the host (nil without a host rasteriser, and for catalog images
-    /// and symbols, whose files the host already has).
-    @preconcurrency @MainActor
+    /// and symbols, whose files the host already has). Callable from any context, as Apple's
+    /// is (OscarWeather encodes images off the main actor): the host rasterises on the main
+    /// actor, which a wasm page's one thread always is.
     public func pngData() -> Data? {
         if let data, name.hasPrefix("data:image/png") { return data }
-        guard let drawing, let rasterizer = UIKitScene.shared.imageRasterizer else { return nil }
+        guard let drawing else { return nil }
         var list = DisplayList()
         for command in drawing.commands { list.append(command) }
-        return rasterizer(list, drawing.size, drawing.scale)
+        let size = drawing.size, scale = drawing.scale
+        return Self.onMainActor { [list] () -> Data? in
+            guard let rasterizer = UIKitScene.shared.imageRasterizer else { return nil }
+            return rasterizer(list, size, scale)
+        }
+    }
+
+    /// Runs `body` on the main actor from any context: at once on the main thread (always, on
+    /// wasm), else by waiting for the main queue.
+    private static func onMainActor<T: Sendable>(_ body: @MainActor () -> T) -> T {
+        #if os(WASI)
+        return MainActor.assumeIsolated(body)
+        #else
+        if Thread.isMainThread { return MainActor.assumeIsolated(body) }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(body) }
+        #endif
     }
 
     /// JPEG is not made in this substrate: an image made from JPEG data returns its bytes,
-    /// another its PNG data, the quality ignored.
-    @preconcurrency @MainActor
+    /// another its PNG data, the quality ignored. Callable from any context, as `pngData()` is.
     public func jpegData(compressionQuality: CGFloat) -> Data? {
         if let data, name.hasPrefix("data:image/jpeg") { return data }
         return pngData()

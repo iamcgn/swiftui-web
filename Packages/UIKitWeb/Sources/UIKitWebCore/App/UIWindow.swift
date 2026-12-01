@@ -167,6 +167,8 @@ public final class UIApplication: UIResponder {
     public var keyWindow: UIWindow? { UIKitScene.shared.windows.first { $0.isKeyWindow } }
     public var isIdleTimerDisabled = false
     public var applicationState: State = .active
+    /// Whether files under data protection can be read: a page has no device lock, so always.
+    public var isProtectedDataAvailable: Bool { true }
     /// The content size category (Dynamic Type) the app's text follows.
     public var preferredContentSizeCategory: UIContentSizeCategory { UIKitScene.shared.preferredContentSizeCategory }
     /// The direction the app lays out in: the screen's trait collection's.
