@@ -67,6 +67,7 @@ let package = Package(
         .library(name: "MediaPlayer", targets: ["MediaPlayer"]),
         .library(name: "CoreTelephony", targets: ["CoreTelephony"]),
         .library(name: "WatchConnectivity", targets: ["WatchConnectivity"]),
+        .library(name: "SQLite3", targets: ["SQLite3"]),
         .library(name: "GameKit", targets: ["GameKit"]),
         .library(name: "HealthKit", targets: ["HealthKit"]),
         .library(name: "StoreKit", targets: ["StoreKit"]),
@@ -95,6 +96,9 @@ let package = Package(
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
         // Only for the `#Preview` macro plugin (expands to nothing); SwiftPM uses prebuilt libraries.
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "601.0.1"),
+        // SQLite's C library for the SQLite3 module, kept out of this repository: SwiftPM fetches
+        // it only for an app that uses the SQLite3 product. Exact, so every build has the same SQLite.
+        .package(url: "https://github.com/swiftlang/swift-toolchain-sqlite", exact: "1.0.13"),
     ],
     targets: [
         .target(
@@ -285,6 +289,10 @@ let package = Package(
         // A paired Apple Watch: none, as a page has no watch to talk to.
         .target(name: "WatchConnectivity", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Apple's SQLite3 module: SQLite's own C library, from the Swift project's SQLite package
+        // (pinned above), which only an app that uses SQLite3 downloads (Sources/SQLite3/README.md).
+        .target(name: "SQLite3", dependencies: [.product(name: "SwiftToolchainCSQLite", package: "swift-toolchain-sqlite")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // Health data: none, as a page has no health store. Its queries take an `NSPredicate`.
         .target(name: "HealthKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
@@ -393,6 +401,12 @@ let package = Package(
         ),
         // JavaScriptCore on its own: under Node (the wasm tests) against its real engine; natively,
         // where there is no engine, that no context is made.
+        // SQLite3 on its own, on every platform (WASI under Node).
+        .testTarget(
+            name: "SQLite3Tests",
+            dependencies: ["SQLite3"],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         .testTarget(
             name: "JavaScriptCoreTests",
             dependencies: ["JavaScriptCore", .product(name: "WebFoundation", package: "WebGraphics")],

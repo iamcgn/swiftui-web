@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30",
+  "generated": "2026-12-01",
   "sections": [
     {
       "title": "App lifecycle",
@@ -3107,6 +3107,12 @@
           "status": "stub",
           "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued.",
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
+        },
+        {
+          "api": "sqlite3_open / sqlite3_prepare_v2 / sqlite3_step / sqlite3_bind_* / sqlite3_column_* / sqlite3_exec (SQLite3)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-01, IceCubes' SQLite.swift cache, GRDB in BreadBuddy, Dime's store): SQLite 3.53.4 from the Swift project's swift-toolchain-sqlite package, pinned to 1.0.13 and kept out of this repository, so only an app that uses the SQLite3 product downloads it. It is SQLite as it comes, built for WASI as SQLite builds itself there (no loadable extensions, no threads, no shared-memory WAL); unlike Apple's build it has no full-text search, R*Tree or column metadata. The tests check in-memory databases; a file database goes through the page's WASI file system, which this has not been checked against.",
+          "noFixture": "Nothing to draw; SQLite3Tests runs the same calls on Linux, macOS and WASI"
         },
         {
           "api": "HKHealthStore / HKObjectType / HKQuantityType / HKQuantityTypeIdentifier / HKUnit / HKQuantity / HKQuantitySample / HKCategorySample / HKSampleQuery / HKError (HealthKit)",
