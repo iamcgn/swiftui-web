@@ -6,13 +6,17 @@
 import Testing
 import WebFoundation
 
+#if !canImport(Darwin)
 /// A value type with a class counterpart, as GRDB's `DatabaseValueConvertible` defaults expect.
+/// (On Apple's platforms the protocol also asks for Objective-C bridging, which only Foundation's
+/// own value types have, so the test there uses `Date`.)
 private struct Celsius: ReferenceConvertible {
     typealias ReferenceType = NSNumber
     var degrees: Int
     var description: String { "\(degrees)°" }
     var debugDescription: String { "Celsius(\(degrees))" }
 }
+#endif
 
 /// Reads a buffer with `String(bytesNoCopy:...)` without its deprecation in Foundation (GRDB
 /// still calls it, and warnings are errors here).
@@ -43,9 +47,13 @@ extension NSString {
 
 @Suite struct GRDBFoundationTests {
     @Test func aValueNamesItsReferenceType() {
+        #if canImport(Darwin)
+        #expect(referenceName(Date(timeIntervalSince1970: 0)) == "NSDate")
+        #else
         let warm = Celsius(degrees: 21)
         #expect(referenceName(warm) == "NSNumber")
         #expect(warm == Celsius(degrees: 21) && warm.description == "21°")
+        #endif
     }
 
     #if !os(Linux)
