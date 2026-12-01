@@ -53,6 +53,34 @@ private struct MoodAtMostTwo: AttributedTextValueConstraint {
     }
 }
 
+extension AttributeScopes {
+    /// A scope that lists SwiftUI's colour under SwiftUI's name, as IcySky's composer does.
+    fileprivate struct ComposerLikeAttributes: AttributeScope {
+        let tag: TagAttribute
+        let foregroundColor: AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute
+    }
+}
+
+extension AttributeDynamicLookup {
+    fileprivate subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.ComposerLikeAttributes, T>) -> T {
+        self[T.self]
+    }
+}
+
+/// `foregroundColor` is both SwiftUI's and the scope's name: the scope's is the one meant.
+private struct ComposerTagsArePurple: AttributedTextValueConstraint {
+    typealias Scope = AttributeScopes.ComposerLikeAttributes
+    typealias AttributeKey = ForegroundColor
+
+    func constrain(_ container: inout Attributes) {
+        if container.tag != nil {
+            container.foregroundColor = .purple
+        } else {
+            container.foregroundColor = nil
+        }
+    }
+}
+
 private struct TestDefinition: AttributedTextFormattingDefinition {
     typealias Scope = AttributeScopes.FormattingTestAttributes
     let limitsMood: Bool
@@ -96,6 +124,16 @@ private struct TestDefinition: AttributedTextFormattingDefinition {
         calm[MoodAttribute.self] = 2
         TestDefinition(limitsMood: true).constrain(&calm)
         #expect(calm[MoodAttribute.self] == 2)
+
+        // A scope naming SwiftUI's colour itself, with its own dynamic lookup (IcySky's composer).
+        var hashtag = AttributeContainer()
+        hashtag[TagAttribute.self] = "hashtag"
+        ComposerTagsArePurple().constrain(&hashtag)
+        #expect(hashtag[ForegroundColor.self] == .purple)
+        var untagged = AttributeContainer()
+        untagged[ForegroundColor.self] = .red
+        ComposerTagsArePurple().constrain(&untagged)
+        #expect(untagged[ForegroundColor.self] == nil)
     }
 
     @Test func anAttributedSelectionFollowsTheEditor() throws {

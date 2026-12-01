@@ -122,14 +122,31 @@ extension AttributedTextFormatting {
             set { _container[Attribute.self] = newValue }
         }
 
-        /// The constrained attribute's value (`container.foregroundColor = .purple`).
+        /// The constrained attribute's value, named through the scope (`container.foregroundColor
+        /// = .purple` where the scope lists `foregroundColor`). A member is looked up in the scope
+        /// first: a scope that lists a SwiftUI key under SwiftUI's name, with its own dynamic lookup
+        /// (IcySky's composer), would otherwise name it twice through `AttributeDynamicLookup`.
+        public subscript(dynamicMember keyPath: KeyPath<Scope, Attribute>) -> Attribute.Value? {
+            get { _container[Attribute.self] }
+            set { _container[Attribute.self] = newValue }
+        }
+
+        /// Another of the scope's attributes, to read.
+        public subscript<K: AttributedStringKey>(dynamicMember keyPath: KeyPath<Scope, K>) -> K.Value? where K.Value: Sendable {
+            _container[K.self]
+        }
+
+        /// The constrained attribute's value, by any name `AttributeDynamicLookup` knows: for an
+        /// attribute outside the scope. Disfavoured, so that the scope's name wins.
+        @_disfavoredOverload
         public subscript(dynamicMember keyPath: KeyPath<AttributeDynamicLookup, Attribute>) -> Attribute.Value? {
             get { _container[Attribute.self] }
             set { _container[Attribute.self] = newValue }
         }
 
-        /// Another attribute's value, to read. Disfavoured, so that the constrained attribute
-        /// (which can be set) is the one a member of its name means.
+        /// Another attribute's value, to read, by any name `AttributeDynamicLookup` knows.
+        /// Disfavoured, and generic, so that the constrained attribute (which can be set) is the
+        /// one a member of its name means.
         @_disfavoredOverload
         public subscript<K: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeDynamicLookup, K>) -> K.Value? where K.Value: Sendable {
             _container[K.self]
