@@ -13,7 +13,8 @@
 // `Network` (`NWPathMonitor` over the same state), `dnssd` (DNS Service Discovery, which reports
 // no daemon, and its TXT records),
 // `LocalAuthentication` (an `LAContext` that
-// reports no biometry, as on a device without it), `FoundationNetworking` (the URLSession names,
+// reports no biometry, as on a device without it), `Vision` (the requests and observations, whose
+// handler reports that a page can't run them), `FoundationNetworking` (the URLSession names,
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
 // `UniformTypeIdentifiers` (`UTType`), `CommonCrypto` (the C digest and HMAC functions over
 // SwiftUIWeb's CryptoKit), `Compression` and `zlib` (the coders over WebFoundationFormats' formats),
@@ -55,6 +56,7 @@ let package = Package(
         .library(name: "Network", targets: ["Network"]),
         .library(name: "dnssd", targets: ["dnssd"]),
         .library(name: "LocalAuthentication", targets: ["LocalAuthentication"]),
+        .library(name: "Vision", targets: ["Vision"]),
         .library(name: "FoundationNetworking", targets: ["FoundationNetworking"]),
         .library(name: "FoundationXML", targets: ["FoundationXML"]),
         .library(name: "UniformTypeIdentifiers", targets: ["UniformTypeIdentifiers"]),
@@ -217,6 +219,11 @@ let package = Package(
         .target(
             name: "LocalAuthentication",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "Vision",
+            dependencies: ["ImageIO", "CoreImage", .product(name: "WebFoundation", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
