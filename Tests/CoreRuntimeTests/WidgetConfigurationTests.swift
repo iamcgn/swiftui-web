@@ -8,6 +8,7 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 import WidgetKit
 import ActivityKit
+import AppIntents
 
 #if !os(WASI)
 private struct BudgetEntry: TimelineEntry {
@@ -24,6 +25,35 @@ private struct BudgetProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (BudgetEntry) -> Void) { completion(placeholder(in: context)) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<BudgetEntry>) -> Void) {
         completion(Timeline(entries: [placeholder(in: context)], policy: .atEnd))
+    }
+}
+
+private struct CityIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource { "City" }
+    var city = "Default"
+    init() {}
+    init(city: String) { self.city = city }
+}
+
+private struct CityEntry: TimelineEntry {
+    let date: Date
+    let city: String
+}
+
+/// Its placeholder names no city; its snapshot and timeline name the intent's.
+private struct CityProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> CityEntry { CityEntry(date: Date(timeIntervalSince1970: 0), city: "Nowhere") }
+    func snapshot(for configuration: CityIntent, in context: Context) async -> CityEntry {
+        CityEntry(date: Date(timeIntervalSince1970: 0), city: configuration.city)
+    }
+    func timeline(for configuration: CityIntent, in context: Context) async -> Timeline<CityEntry> {
+        Timeline(entries: [await snapshot(for: configuration, in: context)], policy: .atEnd)
+    }
+}
+
+private struct CityWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "City", intent: CityIntent.self, provider: CityProvider()) { Text("in \($0.city)") }
     }
 }
 
@@ -111,6 +141,12 @@ private struct FamilyReader: View {
     BudgetProvider()
 }
 
+#Preview("Paris", as: .systemSmall, using: CityIntent(city: "Paris")) {
+    CityWidget()
+} timelineProvider: {
+    CityProvider()
+}
+
 @Suite @MainActor struct WidgetConfigurationTests {
     @Test func aConfigurationKeepsWhatItsModifiersSet() throws {
         let info = try #require(BudgetWidget().body._widgetInfo)
@@ -193,7 +229,7 @@ private struct FamilyReader: View {
     @Test func aWidgetPreviewDrawsEachEntry() async {
         #if canImport(MachO)
         let previews = _PreviewRegistry.all.filter { $0.file.hasSuffix("WidgetConfigurationTests.swift") }
-        #expect(previews.map(\.name) == ["Budget", nil], "\(previews.map(\.displayName))")
+        #expect(previews.map(\.name) == ["Budget", nil, "Paris"], "\(previews.map(\.displayName))")
         #endif
         func drawn(_ view: some View) async -> [String] {
             let runtime = Runtime()
@@ -215,6 +251,13 @@ private struct FamilyReader: View {
         #expect(listed.contains { $0.hasPrefix("drawText(\"80 left\"") } && listed.contains { $0.hasPrefix("drawText(\"75 left\"") }, "\(listed)")
         let provided = await drawn(_WidgetPreview(family: .systemSmall, widget: { BudgetWidget() }, timelineProvider: { BudgetProvider() }))
         #expect(provided.contains { $0.hasPrefix("drawText(\"120 left\"") }, "\(provided)")
+        // An App Intent provider is asked with the preview's intent, not for its placeholder (issue 542).
+        let paris = await drawn(_WidgetPreview(family: .systemSmall, intent: CityIntent(city: "Paris"), widget: { CityWidget() },
+                                               timelineProvider: { CityProvider() }))
+        let rome = await drawn(_WidgetPreview(family: .systemSmall, intent: CityIntent(city: "Rome"), widget: { CityWidget() },
+                                              timelineProvider: { CityProvider() }))
+        #expect(paris.contains { $0.hasPrefix("drawText(\"in Paris\"") }, "\(paris)")
+        #expect(rome.contains { $0.hasPrefix("drawText(\"in Rome\"") }, "\(rome)")
     }
 }
 #endif

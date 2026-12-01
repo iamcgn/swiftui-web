@@ -114,12 +114,18 @@ public struct _WidgetPreview: View {
         self.init(family: family, widget: widget, timeline: timeline)
     }
 
+    /// The provider's timeline for the intent, so previews of one widget with different
+    /// intents show each intent's entries (its snapshot when the timeline is empty).
     public init<W: Widget, Provider: AppIntentTimelineProvider>(family: WidgetFamily, intent: Provider.Intent, widget: @escaping @MainActor @Sendable () -> W,
                                                                 timelineProvider: @escaping @MainActor @Sendable () -> Provider) {
         self.family = family
         configuration = { widget().body }
         let context = TimelineProviderContext(family: family)
-        load = { [timelineProvider().placeholder(in: context)] }
+        load = {
+            let entries: [any TimelineEntry] = await timelineProvider().timeline(for: intent, in: context).entries
+            if !entries.isEmpty { return entries }
+            return [await timelineProvider().snapshot(for: intent, in: context)]
+        }
     }
 
     public var body: some View {
