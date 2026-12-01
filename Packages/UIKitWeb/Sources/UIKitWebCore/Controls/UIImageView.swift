@@ -88,12 +88,17 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     /// is 40 points wide); nil for bytes of another kind. The painters load it as a data URL,
     /// upright (a JPEG's EXIF orientation applied, so its size is the turned one). An animated
     /// file shows as the browser shows it.
-    public convenience init?(data: Data, scale: CGFloat = 1) {
+    public convenience init?(data: Data, scale: CGFloat) {
         guard let info = _ImageFileInfo(data) else { return nil }
         let file = "data:\(info.kind.mimeType);base64," + data.base64EncodedString()
         let pixels = CGSize(width: info.uprightPixelSize.width, height: info.uprightPixelSize.height)
         self.init(name: file, isSystemSymbol: false, scale: scale, size: CGSize(width: pixels.width / scale, height: pixels.height / scale), data: data, pixelSize: pixels)
     }
+
+    /// An image from PNG, JPEG, GIF or WebP bytes at scale 1, as `init?(data:scale:)` makes it.
+    /// Its own initializer, as Apple's is, so `UIImage.init(data:)` names it as a function
+    /// (OscarWeather's `data.flatMap(UIImage.init(data:))`); a defaulted `scale:` wouldn't.
+    public convenience init?(data: Data) { self.init(data: data, scale: 1) }
 
     /// An image from the file at `path` (PNG, JPEG, GIF or WebP), at the scale its name gives
     /// ("icon@2x.png" is 2); nil when the file can't be read or isn't an image.

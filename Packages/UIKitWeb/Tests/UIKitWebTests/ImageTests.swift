@@ -27,6 +27,10 @@ import Foundation
         let image = try #require(UIImage(data: png))
         #expect(image.size == CGSize(width: 4, height: 4) && image.scale == 1)
         #expect(UIImage(data: png, scale: 2)?.size == CGSize(width: 2, height: 2))
+        // `UIImage.init(data:)` as a function value, as OscarWeather's webcams map their data.
+        let made: (Data) -> UIImage? = UIImage.init(data:)
+        #expect(Optional(png).flatMap(UIImage.init(data:))?.size == CGSize(width: 4, height: 4))
+        #expect(made(Data([1, 2, 3])) == nil)
         #expect(image.pngData() == png && image.jpegData(compressionQuality: 0.8) == png)
         #expect(image.name.hasPrefix("data:image/png;base64,"))
         // A JPEG header: SOI, an APP0 segment, then a baseline frame of 300 × 200.
