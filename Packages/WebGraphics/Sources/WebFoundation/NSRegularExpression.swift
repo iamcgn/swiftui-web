@@ -33,7 +33,9 @@ public class _WebNSString: _WebObjectBase, ExpressibleByStringLiteral, @unchecke
         return units
     }
 
-    public init(string: String) {
+    /// Required, so `self.init(string:)` on any string class's metatype makes one (GRDB's
+    /// `NSString.fromDatabaseValue`), as it does with Foundation's Objective-C initializer.
+    public required init(string: String) {
         self.string = string
         super.init()
     }
@@ -265,6 +267,17 @@ public final class NSRegularExpression: @unchecked Sendable {
         }
         out += utf16[cursor...]
         return String(decoding: out, as: UTF16.self)
+    }
+
+    /// Replaces every match in the mutable string with the template, in place, and answers how
+    /// many it replaced (GRDB's inflections).
+    @discardableResult
+    public func replaceMatches(in string: NSMutableString, options: MatchingOptions = [], range: NSRange, withTemplate templ: String) -> Int {
+        let count = numberOfMatches(in: string.string, options: options, range: range)
+        if count > 0 {
+            string.string = stringByReplacingMatches(in: string.string, options: options, range: range, withTemplate: templ)
+        }
+        return count
     }
 
     public func replacementString(for result: NSTextCheckingResult, in string: String, offset: Int, template templ: String) -> String {

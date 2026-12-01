@@ -1,0 +1,76 @@
+// The Foundation calls GRDB makes beside SQLite's own (issue 549): numbers and strings made from
+// a class's metatype, a decimal's text in the POSIX locale, regular-expression replacement in a
+// mutable string, strings read from a buffer SQLite owns, and `ReferenceConvertible` as a
+// constraint. The answers are Apple's, and the cases run against Foundation on macOS and Linux
+// too, so the wasm forms (WebFoundation) answer as Foundation's do.
+import Testing
+import WebFoundation
+
+/// A value type with a class counterpart, as GRDB's `DatabaseValueConvertible` defaults expect.
+private struct Celsius: ReferenceConvertible {
+    typealias ReferenceType = NSNumber
+    var degrees: Int
+    var description: String { "\(degrees)°" }
+    var debugDescription: String { "Celsius(\(degrees))" }
+}
+
+private func referenceName<T: ReferenceConvertible>(_ value: T) -> String {
+    "\(T.ReferenceType.self)"
+}
+
+#if !os(Linux)
+// GRDB makes these from `Self` in its `NSNumber` and `NSString` conformances (not on Linux).
+extension NSNumber {
+    fileprivate static func _grdbMake(_ value: Int64) -> Self { self.init(value: value) }
+    fileprivate static func _grdbMake(_ value: Double) -> Self { self.init(value: value) }
+}
+
+extension NSString {
+    fileprivate static func _grdbMake(_ string: String) -> Self { self.init(string: string) }
+}
+#endif
+
+@Suite struct GRDBFoundationTests {
+    @Test func aValueNamesItsReferenceType() {
+        let warm = Celsius(degrees: 21)
+        #expect(referenceName(warm) == "NSNumber")
+        #expect(warm == Celsius(degrees: 21) && warm.description == "21°")
+    }
+
+    #if !os(Linux)
+    @Test func numbersAndStringsComeFromTheirMetatypes() {
+        #expect(NSNumber._grdbMake(Int64(42)).int64Value == 42)
+        #expect(NSNumber._grdbMake(2.5).doubleValue == 2.5)
+        #expect(NSString._grdbMake("bread").substring(from: 0) == "bread")
+        let mutable = NSMutableString._grdbMake("dough")
+        mutable.append("!")
+        #expect(mutable.substring(from: 0) == "dough!")
+    }
+    #endif
+
+    @Test func numbersPrintWithoutALocale() {
+        #expect(NSNumber(value: 1.5).description(withLocale: nil) == "1.5")
+        #expect(NSNumber(value: Int64(-7)).description(withLocale: nil) == "-7")
+    }
+
+    @Test func aRegularExpressionReplacesInPlace() {
+        // The wasm build matches on the host's engine, which a test host may lack.
+        guard let plural = try? NSRegularExpression(pattern: "(ox)$", options: [.caseInsensitive]) else { return }
+        let word = NSMutableString(string: "ox")
+        let count = plural.replaceMatches(in: word, options: [], range: NSRange(location: 0, length: word.length), withTemplate: "$1en")
+        #expect(count == 1 && word.substring(from: 0) == "oxen")
+
+        let none = NSMutableString(string: "bread")
+        #expect(plural.replaceMatches(in: none, options: [], range: NSRange(location: 0, length: none.length), withTemplate: "$1en") == 0)
+        #expect(none.substring(from: 0) == "bread")
+    }
+
+    @Test func aStringReadsABufferItDoesNotOwn() {
+        var bytes: [UInt8] = Array("sourdough starter".utf8)
+        let first = bytes.withUnsafeMutableBytes { buffer in
+            String(bytesNoCopy: buffer.baseAddress!, length: 9, encoding: .utf8, freeWhenDone: false)
+        }
+        #expect(first == "sourdough")
+        #expect(bytes.count == 17)
+    }
+}
