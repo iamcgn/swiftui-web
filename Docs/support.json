@@ -1830,7 +1830,7 @@
         {
           "api": "NSDataAsset(name:) / NSDataAsset(name:bundle:): name, data, typeIdentifier",
           "status": "full",
-          "notes": "A data set of the app's asset catalogs (2026-12-01, Dime's What's New notes): scripts/assets.py carries each .dataset file's bytes in the manifest as base64, so data is there at once and from any context, as on iOS; the idiom's file is taken, else the universal one; the type identifier is the set's, else public.data; a name the catalogs lack answers nil. A data set file over 1 MiB is left out of the manifest with a warning, so it answers nil too.",
+          "notes": "A data set of the app's asset catalogs (2026-12-01, Dime's What's New notes): scripts/assets.py carries each .dataset file's bytes in the manifest as base64, so data is there at once and from any context, as on iOS; the iPhone file on a page narrower than 500 points and the iPad file on a wider one is taken (Xcode's iphone and ipad idioms, #540), else the universal one; the type identifier is the set's, else public.data; a name the catalogs lack answers nil. A data set file over 1 MiB is left out of the manifest with a warning, so it answers nil too.",
           "noFixture": "Data sets carry bytes, not pixels: DataAssetTests holds the manifest, the lookup by name and idiom, and Dime's reader."
         },
         {

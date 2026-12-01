@@ -24,8 +24,10 @@ open class NSDataAsset: UIObjectBase, @unchecked Sendable {
     }
 
     /// The data set by name: the page has one bundle, the app's, so every bundle reads its catalog.
+    /// The file for the page's idiom (`iphone` narrower than 500 points, else `ipad`) is taken
+    /// before the universal one.
     public init?(name: NSDataAsset.Name, bundle: Bundle) {
-        guard let variant = UIKitScene._catalog.data(named: name), let bytes = Data(base64Encoded: variant.base64) else { return nil }
+        guard let variant = UIKitScene._catalog.data(named: name, idiom: UIKitScene._catalogIdiom), let bytes = Data(base64Encoded: variant.base64) else { return nil }
         self.name = name
         data = bytes
         typeIdentifier = variant.typeIdentifier ?? "public.data"

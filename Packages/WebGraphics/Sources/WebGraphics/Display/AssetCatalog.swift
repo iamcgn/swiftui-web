@@ -172,8 +172,9 @@ public struct AssetCatalog: Sendable, Equatable {
 
     public func image(named name: String) -> CatalogImage? { images[name] }
 
-    /// The data set's file for an idiom: the idiom's own, else the universal one, else the first.
-    public func data(named name: String, idiom: String = "phone") -> DataVariant? {
+    /// The data set's file for an idiom as Xcode's Contents.json names it (`iphone`, `ipad`):
+    /// the idiom's own, else the universal one, else the first.
+    public func data(named name: String, idiom: String = "iphone") -> DataVariant? {
         guard let variants = data[name] else { return nil }
         return variants.first { $0.idiom == idiom } ?? variants.first { $0.idiom == "universal" } ?? variants.first
     }

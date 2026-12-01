@@ -190,6 +190,9 @@ public final class UIKitScene: HostedScene {
     /// The catalog as the image and colour initializers read it: Apple's `UIImage(named:)` and
     /// `UIColor(named:)` are callable from any context, and a wasm page has one thread.
     nonisolated(unsafe) static var _catalog: AssetCatalog = .empty
+    /// The catalog idiom (`iphone` or `ipad`, as Xcode's Contents.json writes it) that the
+    /// host size gives, for `NSDataAsset`, which is callable from any context too.
+    nonisolated(unsafe) static var _catalogIdiom = "iphone"
     public var imageLoader: (any _ImageLoading)?
     /// Rasterises a recorded drawing for `UIImage.pngData()` (installed by hosts that can).
     public var imageRasterizer: ImageRasterizer?
@@ -283,6 +286,7 @@ public final class UIKitScene: HostedScene {
     /// harness holds them).
     static func applySizeClasses(for size: CGSize) {
         UIScreen.main.traitCollection.userInterfaceIdiom = size.width < 500 ? .phone : .pad
+        _catalogIdiom = size.width < 500 ? "iphone" : "ipad"
         UIScreen.main.traitCollection.horizontalSizeClass = size.width < 500 ? .compact : .regular
         UIScreen.main.traitCollection.verticalSizeClass = size.height < 400 ? .compact : .regular
     }

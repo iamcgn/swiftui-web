@@ -12,7 +12,8 @@ import UIKit
     static let manifest = """
     {"version": 1, "images": {}, "colors": {}, "fonts": {},
      "data": {"WhatsNew": {"variants": [{"idiom": "universal", "base64": "W3siaWQiOiJhIn1d", "typeIdentifier": "public.json"}]},
-              "Model": {"variants": [{"idiom": "pad", "base64": "UEFE"}, {"idiom": "universal", "base64": "QU5Z"}]}}}
+              "Model": {"variants": [{"idiom": "universal", "base64": "QU5Z"}, {"idiom": "iphone", "base64": "UEhPTkU="}, {"idiom": "ipad", "base64": "UEFE"}]},
+              "Shared": {"variants": [{"idiom": "universal", "base64": "QU5Z"}]}}}
     """
 
     /// Dime's reader: a static, nonisolated initializer.
@@ -36,10 +37,18 @@ import UIKit
         #expect(asset.name == "WhatsNew" && asset.typeIdentifier == "public.json")
         #expect(String(decoding: asset.data, as: UTF8.self) == #"[{"id":"a"}]"#)
         #expect(Notes.load().map(\.id) == ["a"])
-        // A set without a type reads as plain data; the phone takes the universal file, not the pad's.
-        let model = try #require(NSDataAsset(name: "Model", bundle: .main))
-        #expect(model.typeIdentifier == "public.data" && String(decoding: model.data, as: UTF8.self) == "ANY")
-        #expect(catalog.data(named: "Model", idiom: "pad")?.base64 == "UEFE")
+        // A set without a type reads as plain data. The idioms are Xcode's (`iphone`, `ipad`), as
+        // scripts/assets.py copies them from Contents.json: a phone-sized page takes the iPhone
+        // file and a wider one the iPad file, each before the universal one (#540).
+        UIKitScene.applySizeClasses(for: CGSize(width: 390, height: 844))
+        let phone = try #require(NSDataAsset(name: "Model", bundle: .main))
+        #expect(phone.typeIdentifier == "public.data" && String(decoding: phone.data, as: UTF8.self) == "PHONE")
+        UIKitScene.applySizeClasses(for: CGSize(width: 1024, height: 768))
+        #expect(NSDataAsset(name: "Model").map { String(decoding: $0.data, as: UTF8.self) } == "PAD")
+        #expect(NSDataAsset(name: "Shared").map { String(decoding: $0.data, as: UTF8.self) } == "ANY")
+        UIKitScene.applySizeClasses(for: CGSize(width: 320, height: 480))
+        #expect(catalog.data(named: "Model")?.base64 == "UEhPTkU=" && catalog.data(named: "Model", idiom: "ipad")?.base64 == "UEFE")
+        #expect(catalog.data(named: "Model", idiom: "mac")?.base64 == "QU5Z")
         #expect(NSDataAsset(name: "Missing") == nil)
     }
 
