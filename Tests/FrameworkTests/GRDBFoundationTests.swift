@@ -14,6 +14,17 @@ private struct Celsius: ReferenceConvertible {
     var debugDescription: String { "Celsius(\(degrees))" }
 }
 
+/// Reads a buffer with `String(bytesNoCopy:...)` without its deprecation in Foundation (GRDB
+/// still calls it, and warnings are errors here).
+private protocol NoCopyReading {
+    init?(bytesNoCopy bytes: UnsafeMutableRawPointer, length: Int, encoding: String.Encoding, freeWhenDone: Bool)
+}
+extension String: NoCopyReading {}
+
+private func readNoCopy<T: NoCopyReading>(_ type: T.Type, _ bytes: UnsafeMutableRawPointer, length: Int) -> T? {
+    T(bytesNoCopy: bytes, length: length, encoding: .utf8, freeWhenDone: false)
+}
+
 private func referenceName<T: ReferenceConvertible>(_ value: T) -> String {
     "\(T.ReferenceType.self)"
 }
@@ -68,7 +79,7 @@ extension NSString {
     @Test func aStringReadsABufferItDoesNotOwn() {
         var bytes: [UInt8] = Array("sourdough starter".utf8)
         let first = bytes.withUnsafeMutableBytes { buffer in
-            String(bytesNoCopy: buffer.baseAddress!, length: 9, encoding: .utf8, freeWhenDone: false)
+            readNoCopy(String.self, buffer.baseAddress!, length: 9)
         }
         #expect(first == "sourdough")
         #expect(bytes.count == 17)
