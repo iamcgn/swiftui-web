@@ -291,16 +291,29 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
         }
     }
 
-    /// Runs `body` on the main actor from any context: at once on the main thread (always, on
-    /// wasm), else by waiting for the main queue.
+    /// Runs `body` on the main actor from any context: at once when already on the main queue
+    /// (always, on wasm), else by waiting for it. The main queue is told apart by a queue-specific
+    /// mark, not by the thread: on Linux the main queue can drain on a worker thread, and a sync
+    /// onto the queue already running would trap.
     private static func onMainActor<T: Sendable>(_ body: @MainActor () -> T) -> T {
         #if os(WASI)
         return MainActor.assumeIsolated(body)
         #else
-        if Thread.isMainThread { return MainActor.assumeIsolated(body) }
+        if Thread.isMainThread || DispatchQueue.getSpecific(key: mainQueueMark.key) != nil {
+            return MainActor.assumeIsolated(body)
+        }
         return DispatchQueue.main.sync { MainActor.assumeIsolated(body) }
         #endif
     }
+
+    #if !os(WASI)
+    /// Marks the main queue once, so code running on it is known from any thread.
+    private static let mainQueueMark: MainQueueMark = {
+        let mark = MainQueueMark()
+        DispatchQueue.main.setSpecific(key: mark.key, value: true)
+        return mark
+    }()
+    #endif
 
     /// JPEG is not made in this substrate: an image made from JPEG data returns its bytes,
     /// another its PNG data, the quality ignored. Callable from any context, as `pngData()` is.
@@ -595,3 +608,10 @@ public enum _ImageMirror: Sendable {
         }
     }
 }
+
+#if !os(WASI)
+/// The key for `UIImage`'s main-queue mark.
+private final class MainQueueMark: @unchecked Sendable {
+    let key = DispatchSpecificKey<Bool>()
+}
+#endif
