@@ -1597,7 +1597,7 @@
         {
           "api": "Traits: overrideUserInterfaceStyle, traitOverrides, traitCollectionDidChange, registerForTraitChanges, size classes",
           "status": "full",
-          "notes": "A view's or view controller's overrideUserInterfaceStyle and traitOverrides turn a subtree dark or light (the nearest wins); every override, the window's, the host's scheme and the host's size reach traitCollectionDidChange and the iOS 17 registerForTraitChanges observers on views and view controllers; the idiom and size classes follow the host's size",
+          "notes": "A view's or view controller's overrideUserInterfaceStyle and traitOverrides turn a subtree dark or light (the nearest wins); every override, the window's, the host's scheme and the host's size reach traitCollectionDidChange and the iOS 17 registerForTraitChanges observers on views and view controllers; the idiom and size classes follow the host's size; iOS 27.1's verticalBarEdge (UIVerticalBarEdge) reads .unspecified, as a browser window never stands bars on a side edge, and systemTraitsAffectingVerticalBarEdge names the size classes and layout direction, so a probe registered for it re-reads the edge (Dime's tab bar, 2026-11-30)",
           "fixtures": [
             "uikit/view/traits"
           ]
