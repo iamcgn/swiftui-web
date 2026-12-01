@@ -2466,6 +2466,10 @@ def cmd_run(args):
 
 
 def main():
+    # A job log is a pipe, where Python holds prints back until the buffer fills or the step
+    # ends: a batch that builds for half an hour would show nothing until its last line. Each
+    # line goes out as it is printed, so the log follows the sweep target by target.
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan"); p.add_argument("--corpus", required=True); p.add_argument("--work", required=True)
