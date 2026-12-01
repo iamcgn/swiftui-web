@@ -576,6 +576,26 @@ struct CoreDataTests {
         #expect(deleted != nil)
     }
 
+    // Dime merges only what its widget saved: it filters the history by the transaction's
+    // author, a key path it names with `#keyPath` where there is an Objective-C runtime.
+    @Test func historyFiltersByAuthor() throws {
+        let container = try container()
+        let context = container.viewContext
+        let token = container.persistentStoreCoordinator.currentPersistentHistoryToken(fromStores: nil)
+        #if canImport(ObjectiveC)
+        let key = #keyPath(NSPersistentHistoryTransaction.author)
+        #else
+        let key = "author"
+        #endif
+        #expect(key == "author")
+        let request = NSPersistentHistoryChangeRequest.fetchHistory(after: token)
+        let fetch = try #require(NSPersistentHistoryTransaction.fetchRequest)
+        fetch.predicate = NSPredicate(format: "%K == %@", key, "widget")
+        request.fetchRequest = fetch
+        let result = try context.execute(request) as? NSPersistentHistoryResult
+        #expect((result?.result as? [NSPersistentHistoryTransaction])?.isEmpty == true)
+    }
+
     // An app checks a store's metadata before it loads it (Dime's migration check): a store that
     // exists answers its type and identifier, and a URL with no store there throws.
     @Test func storeMetadataNeedsAStoreThere() throws {

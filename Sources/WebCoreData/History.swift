@@ -82,10 +82,19 @@ open class NSPersistentHistoryTransaction: NSObject, @unchecked Sendable {
     public let timestamp: Date
     public let changes: [NSPersistentHistoryChange]?
     public let storeID: String
+    // `@objc` where there is a runtime, as Core Data's are, so `#keyPath` names them in a
+    // history fetch's predicate (Dime filters its widget's writes by author).
+    #if canImport(ObjectiveC)
+    @objc public let bundleID: String
+    @objc public let processID: String
+    @objc public let contextName: String?
+    @objc public let author: String?
+    #else
     public let bundleID: String
     public let processID: String
     public let contextName: String?
     public let author: String?
+    #endif
     public let token: NSPersistentHistoryToken
     public let transactionNumber: Int64
 
