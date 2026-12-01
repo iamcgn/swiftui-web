@@ -362,10 +362,14 @@ public struct _TransferItem {
         #if os(WASI)
         return _MemoryFiles.store(data, name: name)
         #else
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("swiftui-web-drops-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+        // A folder of its own for each file, so two drops (or pickers) of files with the same
+        // name don't write over each other, and a reader never sees a half-written file.
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("swiftui-web-drops-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(name)
-        try? data.write(to: url)
+        try? data.write(to: url, options: .atomic)
         return url
         #endif
     }

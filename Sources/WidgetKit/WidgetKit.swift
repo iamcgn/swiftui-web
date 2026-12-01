@@ -65,6 +65,32 @@ public final class WidgetCenter: @unchecked Sendable {
     public func invalidateConfigurationRecommendations() {}
 }
 
+/// A control the user has added to Control Center, the Lock Screen or the Action button.
+public struct ControlInfo: Sendable, CustomStringConvertible {
+    /// The control's kind, as its configuration names it.
+    public let kind: String
+
+    public var description: String { "ControlInfo(kind: \(kind))" }
+}
+
+/// The app's way to tell its controls that their values changed (iOS 18). A page has no Control
+/// Center, so there are no controls to reload: every reload is accepted and none is configured.
+public struct ControlCenter: Sendable {
+    /// The shared center.
+    public static let shared = ControlCenter()
+
+    private init() {}
+
+    /// Reloads every control the app has (none on the web).
+    public func reloadAllControls() {}
+
+    /// Reloads the controls of one kind (none on the web).
+    public func reloadControls(ofKind kind: String) {}
+
+    /// The controls the user has added: none on the web.
+    public func currentControls() async throws -> [ControlInfo] { [] }
+}
+
 /// A type that specifies the date to display a widget, and, optionally, its relevance.
 public protocol TimelineEntry {
     /// The date for WidgetKit to render the widget.

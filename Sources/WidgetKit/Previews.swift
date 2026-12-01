@@ -1,11 +1,149 @@
-// WidgetKit's preview context (Docs/support.json, "WidgetKit"): a `PreviewProvider` for a
-// widget's view names the size it previews, `.previewContext(WidgetPreviewContext(family:))`.
-// The gallery shows the view as it lays out, so the family is kept, not applied.
+// WidgetKit's previews (Docs/support.json, "WidgetKit"): a `PreviewProvider` for a widget's view
+// names the size it previews, `.previewContext(WidgetPreviewContext(family:))`, and the
+// `#Preview(_:as:widget:timeline:)` macros preview the widget itself, with the entries a timeline
+// builder lists or a provider's placeholder, optionally set up with an app intent. The gallery
+// draws the widget's view for each entry at the family's size, one under another.
 import SwiftUI
+import AppIntents
 
 /// The widget size a preview shows a widget's view at.
 public struct WidgetPreviewContext: PreviewContext, Sendable {
     public let family: WidgetFamily
 
     public init(family: WidgetFamily) { self.family = family }
+}
+
+// MARK: - The preview macros
+
+/// Previews a widget at a size, with the entries its timeline lists.
+@freestanding(declaration)
+public macro Preview<W: Widget, Entry: TimelineEntry>(
+    _ name: String? = nil, as family: WidgetFamily, widget: @escaping @MainActor () -> W,
+    @PreviewTimelineBuilder<Entry> timeline: @escaping @MainActor () async -> [Entry]
+) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
+
+/// Previews a widget at a size, with the entries a timeline provider gives.
+@freestanding(declaration)
+public macro Preview<W: Widget, Provider: TimelineProvider>(
+    _ name: String? = nil, as family: WidgetFamily, widget: @escaping @MainActor () -> W,
+    timelineProvider: @escaping @MainActor () -> Provider
+) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
+
+/// Previews a widget set up with an app intent, with the entries its timeline lists.
+@freestanding(declaration)
+public macro Preview<W: Widget, Intent: WidgetConfigurationIntent, Entry: TimelineEntry>(
+    _ name: String? = nil, as family: WidgetFamily, using intent: Intent, widget: @escaping @MainActor () -> W,
+    @PreviewTimelineBuilder<Entry> timeline: @escaping @MainActor () async -> [Entry]
+) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
+
+/// Previews a widget set up with an app intent, with the entries its provider gives.
+@freestanding(declaration)
+public macro Preview<W: Widget, Provider: AppIntentTimelineProvider>(
+    _ name: String? = nil, as family: WidgetFamily, using intent: Provider.Intent, widget: @escaping @MainActor () -> W,
+    timelineProvider: @escaping @MainActor () -> Provider
+) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
+
+/// Builds a preview's timeline: each entry it lists, and arrays of them, in order.
+@resultBuilder
+public struct PreviewTimelineBuilder<Entry: TimelineEntry> {
+    public static func buildExpression(_ entry: Entry) -> [Entry] { [entry] }
+    public static func buildExpression(_ entries: [Entry]) -> [Entry] { entries }
+    public static func buildBlock(_ components: [Entry]...) -> [Entry] { components.flatMap { $0 } }
+    public static func buildOptional(_ component: [Entry]?) -> [Entry] { component ?? [] }
+    public static func buildEither(first component: [Entry]) -> [Entry] { component }
+    public static func buildEither(second component: [Entry]) -> [Entry] { component }
+    public static func buildArray(_ components: [[Entry]]) -> [Entry] { components.flatMap { $0 } }
+    public static func buildLimitedAvailability(_ component: [Entry]) -> [Entry] { component }
+}
+
+// MARK: - What the macros expand to
+
+/// A configuration that draws a view for an entry of its provider's kind.
+public protocol _EntryViewConfiguration {
+    @MainActor func _entryView(for entry: any TimelineEntry) -> AnyView?
+}
+
+extension StaticConfiguration: _EntryViewConfiguration {
+    @MainActor public func _entryView(for entry: any TimelineEntry) -> AnyView? { _view(for: entry).map { AnyView($0) } }
+}
+
+extension IntentConfiguration: _EntryViewConfiguration {
+    @MainActor public func _entryView(for entry: any TimelineEntry) -> AnyView? { _view(for: entry).map { AnyView($0) } }
+}
+
+extension AppIntentConfiguration: _EntryViewConfiguration {
+    @MainActor public func _entryView(for entry: any TimelineEntry) -> AnyView? { _view(for: entry).map { AnyView($0) } }
+}
+
+extension _ConditionalWidgetConfiguration: _EntryViewConfiguration {
+    @MainActor public func _entryView(for entry: any TimelineEntry) -> AnyView? {
+        switch content {
+        case .first(let first): (first as? any _EntryViewConfiguration)?._entryView(for: entry)
+        case .second(let second): (second as? any _EntryViewConfiguration)?._entryView(for: entry)
+        }
+    }
+}
+
+/// A widget preview's content: the widget's view for each entry, at the family's size, in the
+/// family's environment.
+public struct _WidgetPreview: View {
+    let family: WidgetFamily
+    let configuration: @MainActor @Sendable () -> any WidgetConfiguration
+    let load: @MainActor @Sendable () async -> [any TimelineEntry]
+    @State private var entries: [any TimelineEntry]?
+
+    public init<W: Widget, Entry: TimelineEntry>(family: WidgetFamily, widget: @escaping @MainActor @Sendable () -> W,
+                                                 @PreviewTimelineBuilder<Entry> timeline: @escaping @MainActor @Sendable () async -> [Entry]) {
+        self.family = family
+        configuration = { widget().body }
+        load = { await timeline() }
+    }
+
+    public init<W: Widget, Provider: TimelineProvider>(family: WidgetFamily, widget: @escaping @MainActor @Sendable () -> W,
+                                                       timelineProvider: @escaping @MainActor @Sendable () -> Provider) {
+        self.family = family
+        configuration = { widget().body }
+        let context = TimelineProviderContext(family: family)
+        load = { [timelineProvider().placeholder(in: context)] }
+    }
+
+    public init<W: Widget, Intent: WidgetConfigurationIntent, Entry: TimelineEntry>(
+        family: WidgetFamily, intent: Intent, widget: @escaping @MainActor @Sendable () -> W,
+        @PreviewTimelineBuilder<Entry> timeline: @escaping @MainActor @Sendable () async -> [Entry]
+    ) {
+        self.init(family: family, widget: widget, timeline: timeline)
+    }
+
+    /// The provider's timeline for the intent, so previews of one widget with different
+    /// intents show each intent's entries (its snapshot when the timeline is empty).
+    public init<W: Widget, Provider: AppIntentTimelineProvider>(family: WidgetFamily, intent: Provider.Intent, widget: @escaping @MainActor @Sendable () -> W,
+                                                                timelineProvider: @escaping @MainActor @Sendable () -> Provider) {
+        self.family = family
+        configuration = { widget().body }
+        let context = TimelineProviderContext(family: family)
+        load = {
+            let entries: [any TimelineEntry] = await timelineProvider().timeline(for: intent, in: context).entries
+            if !entries.isEmpty { return entries }
+            return [await timelineProvider().snapshot(for: intent, in: context)]
+        }
+    }
+
+    public var body: some View {
+        let size = TimelineProviderContext.size(of: family)
+        let configuration = configuration() as? any _EntryViewConfiguration
+        let shown = (entries ?? []).enumerated().map { (offset: $0.offset, view: configuration?._entryView(for: $0.element)) }
+        ScrollView {
+            VStack(spacing: 16) {
+                ForEach(shown, id: \.offset) { item in
+                    (item.view ?? AnyView(Color.clear))
+                        .frame(width: size.width, height: size.height)
+                        .background(Color.primary.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: family.rawValue >= WidgetFamily.accessoryCorner.rawValue ? 12 : 22))
+                }
+            }
+            .padding()
+        }
+        .environment(\.widgetFamily, family)
+        .task { entries = await load() }
+    }
 }

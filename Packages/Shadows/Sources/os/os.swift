@@ -533,4 +533,14 @@ public struct OSSignposter: @unchecked Sendable {
         try task()
     }
 }
+
+// MARK: Memory
+
+/// How much more memory the app may allocate before it reaches its limit (`os/proc.h`): what is
+/// left of the 4 GiB a 32-bit wasm page's memory can grow to, past the end of the heap, as far as
+/// an `Int` holds it.
+public func os_proc_available_memory() -> Int {
+    Int(clamping: UInt.max - UInt(bitPattern: sbrk(0)))
+}
+
 #endif

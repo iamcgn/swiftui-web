@@ -34,6 +34,9 @@ public struct Data: Hashable, Sendable, Codable, CustomStringConvertible, Custom
     }
     public init(buffer: UnsafeBufferPointer<UInt8>) { bytes = Array(buffer) }
     public init(buffer: UnsafeMutableBufferPointer<UInt8>) { bytes = Array(buffer) }
+    /// The bytes of a buffer of any values, in memory order (an `[Int16]`'s, two bytes each).
+    public init<SourceType>(buffer: UnsafeBufferPointer<SourceType>) { bytes = Array(UnsafeRawBufferPointer(buffer)) }
+    public init<SourceType>(buffer: UnsafeMutableBufferPointer<SourceType>) { bytes = Array(UnsafeRawBufferPointer(buffer)) }
     public init(_ buffer: UnsafeRawBufferPointer) { bytes = Array(buffer) }
 
     public var endIndex: Int { startIndex + bytes.count }

@@ -95,3 +95,38 @@ extension Shape {
         _LineClippedShape(a: self, b: other, keepInside: false, otherEOFill: eoFill)
     }
 }
+
+// MARK: - Path operations
+
+extension Path {
+    /// A path covering this path's area or `other`'s (iOS 17): a path, where `Shape`'s returns a
+    /// shape, so a shape's `path(in:)` can return it (OscarWeather's ticket subtracts its notches).
+    public func union(_ other: Path, eoFill: Bool = false) -> Path {
+        combined(.union, with: other, eoFill: eoFill, otherEOFill: eoFill)
+    }
+
+    /// A path covering the area both this path and `other` cover.
+    public func intersection(_ other: Path, eoFill: Bool = false) -> Path {
+        combined(.intersection, with: other, eoFill: eoFill, otherEOFill: eoFill)
+    }
+
+    /// A path covering this path's area with `other`'s removed.
+    public func subtracting(_ other: Path, eoFill: Bool = false) -> Path {
+        combined(.subtraction, with: other, eoFill: eoFill, otherEOFill: eoFill)
+    }
+
+    /// A path covering the area exactly one of this path and `other` covers.
+    public func symmetricDifference(_ other: Path, eoFill: Bool = false) -> Path {
+        combined(.symmetricDifference, with: other, eoFill: eoFill, otherEOFill: eoFill)
+    }
+
+    /// The parts of this path's outline inside `other`, as open lines.
+    public func lineIntersection(_ other: Path, eoFill: Bool = false) -> Path {
+        lineClipped(by: other, keepInside: true, otherEOFill: eoFill)
+    }
+
+    /// The parts of this path's outline outside `other`, as open lines.
+    public func lineSubtraction(_ other: Path, eoFill: Bool = false) -> Path {
+        lineClipped(by: other, keepInside: false, otherEOFill: eoFill)
+    }
+}

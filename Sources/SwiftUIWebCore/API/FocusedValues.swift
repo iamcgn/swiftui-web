@@ -2,6 +2,8 @@
 // view's subtree, `focusedSceneValue` from anywhere; `@FocusedValue` and `@FocusedBinding`
 // read them, following keyboard focus.
 
+import Observation
+
 /// A protocol for identifier types used when publishing and observing focused values.
 public protocol FocusedValueKey {
     associatedtype Value
@@ -17,23 +19,38 @@ public struct FocusedValues {
         get { values[ObjectIdentifier(key)] as? K.Value }
         set { values[ObjectIdentifier(key)] = newValue }
     }
+
+    /// The observable object of a type that a view published with `focusedValue(_:)` or
+    /// `focusedSceneValue(_:)`.
+    package subscript<T: AnyObject & Observable>(objectType objectType: T.Type) -> T? {
+        get { values[ObjectIdentifier(objectType)] as? T }
+        set { values[ObjectIdentifier(objectType)] = newValue }
+    }
 }
 
 /// A property wrapper for observing values from the focused view or one of its ancestors.
 @propertyWrapper
 public struct FocusedValue<Value>: DynamicProperty {
-    package let keyPath: KeyPath<FocusedValues, Value?>
+    package let read: (FocusedValues) -> Value?
     package var resolved: Value?
 
     public init(_ keyPath: KeyPath<FocusedValues, Value?>) {
-        self.keyPath = keyPath
+        read = { $0[keyPath: keyPath] }
     }
 
     public var wrappedValue: Value? { resolved }
 
     @MainActor public mutating func _install(in node: ViewNode, slot: inout AnyObject?) {
         node.runtime.registerFocusedValueObserver(node)
-        resolved = node.runtime.focusedValues[keyPath: keyPath]
+        resolved = read(node.runtime.focusedValues)
+    }
+}
+
+extension FocusedValue where Value: AnyObject & Observable {
+    /// Reads the observable object of this type that the focused view, one of its ancestors or
+    /// the scene published (`focusedValue(_:)`, `focusedSceneValue(_:)`).
+    public init(_ objectType: Value.Type) {
+        read = { $0[objectType: objectType] }
     }
 }
 
@@ -108,5 +125,26 @@ extension View {
 
     nonisolated public func focusedSceneValue<T>(_ keyPath: WritableKeyPath<FocusedValues, T?>, _ value: T?) -> some View {
         modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[keyPath: keyPath] = value }, scene: true))
+    }
+
+    /// Publishes an observable object for `@FocusedValue(T.self)` while focus is in this view.
+    nonisolated public func focusedValue<T: AnyObject & Observable>(_ object: T) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[objectType: T.self] = object }, scene: false))
+    }
+
+    /// Publishes an optional observable object for `@FocusedValue(T.self)`: nil clears it.
+    nonisolated public func focusedValue<T: AnyObject & Observable>(_ object: T?) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[objectType: T.self] = object }, scene: false))
+    }
+
+    /// Publishes an observable object for `@FocusedValue(T.self)` while the scene is focused,
+    /// whatever view has focus.
+    nonisolated public func focusedSceneValue<T: AnyObject & Observable>(_ object: T) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[objectType: T.self] = object }, scene: true))
+    }
+
+    /// Publishes an optional observable object for the scene: nil clears it.
+    nonisolated public func focusedSceneValue<T: AnyObject & Observable>(_ object: T?) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[objectType: T.self] = object }, scene: true))
     }
 }
