@@ -281,19 +281,47 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
 
     /// The image as PNG data: the bytes an image made from PNG data holds, else a recorded
     /// drawing rasterised by the host (nil without a host rasteriser, and for catalog images
-    /// and symbols, whose files the host already has).
-    @preconcurrency @MainActor
+    /// and symbols, whose files the host already has). Callable from any context, as Apple's
+    /// is (OscarWeather encodes images off the main actor): the host rasterises on the main
+    /// actor, which a wasm page's one thread always is.
     public func pngData() -> Data? {
         if let data, name.hasPrefix("data:image/png") { return data }
-        guard let drawing, let rasterizer = UIKitScene.shared.imageRasterizer else { return nil }
+        guard let drawing else { return nil }
         var list = DisplayList()
         for command in drawing.commands { list.append(command) }
-        return rasterizer(list, drawing.size, drawing.scale)
+        let size = drawing.size, scale = drawing.scale
+        return Self.onMainActor { [list] () -> Data? in
+            guard let rasterizer = UIKitScene.shared.imageRasterizer else { return nil }
+            return rasterizer(list, size, scale)
+        }
     }
 
+    /// Runs `body` on the main actor from any context: at once when already on the main queue
+    /// (always, on wasm), else by waiting for it. The main queue is told apart by a queue-specific
+    /// mark, not by the thread: on Linux the main queue can drain on a worker thread, and a sync
+    /// onto the queue already running would trap.
+    private static func onMainActor<T: Sendable>(_ body: @MainActor () -> T) -> T {
+        #if os(WASI)
+        return MainActor.assumeIsolated(body)
+        #else
+        if Thread.isMainThread || DispatchQueue.getSpecific(key: mainQueueMark.key) != nil {
+            return MainActor.assumeIsolated(body)
+        }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(body) }
+        #endif
+    }
+
+    #if !os(WASI)
+    /// Marks the main queue once, so code running on it is known from any thread.
+    private static let mainQueueMark: MainQueueMark = {
+        let mark = MainQueueMark()
+        DispatchQueue.main.setSpecific(key: mark.key, value: true)
+        return mark
+    }()
+    #endif
+
     /// JPEG is not made in this substrate: an image made from JPEG data returns its bytes,
-    /// another its PNG data, the quality ignored.
-    @preconcurrency @MainActor
+    /// another its PNG data, the quality ignored. Callable from any context, as `pngData()` is.
     public func jpegData(compressionQuality: CGFloat) -> Data? {
         if let data, name.hasPrefix("data:image/jpeg") { return data }
         return pngData()
@@ -585,3 +613,10 @@ public enum _ImageMirror: Sendable {
         }
     }
 }
+
+#if !os(WASI)
+/// The key for `UIImage`'s main-queue mark.
+private final class MainQueueMark: @unchecked Sendable {
+    let key = DispatchSpecificKey<Bool>()
+}
+#endif
