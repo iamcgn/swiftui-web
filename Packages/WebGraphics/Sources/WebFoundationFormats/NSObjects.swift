@@ -595,6 +595,11 @@ public final class NSTimeZone: NSObject, _WebValueObject, @unchecked Sendable {
 }
 extension TimeZone: _WebObjectBridged { public typealias _ObjectiveCType = NSTimeZone }
 
+#if canImport(ObjectiveC)
+/// An index path as an object: WebFoundation's with the Objective-C runtime (IndexPath.swift),
+/// which bridges it there so UIKitWebCore's `@objc` methods can take one.
+extension NSIndexPath: _WebValueObject {}
+#else
 /// An index path as an object.
 public final class NSIndexPath: NSObject, _WebValueObject, @unchecked Sendable {
     public let _webValue: IndexPath
@@ -615,6 +620,7 @@ public final class NSIndexPath: NSObject, _WebValueObject, @unchecked Sendable {
     public override var hash: Int { _webValue.hashValue }
 }
 extension IndexPath: _WebObjectBridged { public typealias _ObjectiveCType = NSIndexPath }
+#endif
 
 /// An index set as an object.
 public final class NSIndexSet: NSObject, _WebValueObject, @unchecked Sendable {
