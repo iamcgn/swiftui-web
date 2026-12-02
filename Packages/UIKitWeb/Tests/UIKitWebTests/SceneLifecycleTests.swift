@@ -130,6 +130,11 @@ final class TestSceneDelegate: UIResponder, UIWindowSceneDelegate {
         var opened: Bool?
         UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) { opened = $0 }
         #expect(opened == false && !UIApplication.shared.canOpenURL(URL(string: UIApplication.openSettingsURLString)!))
+        // A universal-links-only open has no installed app to open into (Clendar falls back).
+        opened = nil
+        UIApplication.shared.open(URL(string: "https://example.com/event")!, options: [.universalLinksOnly: true]) { opened = $0 }
+        #expect(opened == false)
+        #expect(UIApplication.OpenExternalURLOptionsKey.universalLinksOnly.rawValue == "UIApplicationOpenURLOptionUniversalLinksOnly")
     }
 
     #if canImport(ObjectiveC)
