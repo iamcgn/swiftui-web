@@ -35,9 +35,38 @@ public struct IndexPath: Hashable, Sendable, Comparable, ExpressibleByArrayLiter
 }
 
 #if canImport(ObjectiveC)
-// With an Objective-C runtime (decision 0023) an index path bridges as itself in a value object
-// (ObjectiveCBridging.swift), as Foundation's bridges to `NSIndexPath`, so an `@objc` method can
-// take one (the table view data source's `cellForRowAt`).
-extension IndexPath: _ObjectiveCBridgeable, _WebValueBridged { public typealias _ObjectiveCType = _WebNSValue }
+/// An index path as an object, Foundation's `NSIndexPath`. With an Objective-C runtime (decision
+/// 0023) it lives here, beside the value it bridges, so `UIKitWebCore` (which imports only
+/// WebFoundation) can declare `@objc` methods that take an index path: the table view data
+/// source's `cellForRowAt`. Without the runtime it is WebFoundationFormats' (NSObjects.swift).
+public final class NSIndexPath: NSObject, @unchecked Sendable {
+    public let _webValue: IndexPath
+    public init(_webValue: IndexPath) {
+        self._webValue = _webValue
+        super.init()
+    }
+    public convenience init(index: Int) { self.init(_webValue: IndexPath(index: index)) }
+    public convenience init(indexes: [Int]) { self.init(_webValue: IndexPath(indexes: indexes)) }
+    public convenience init(row: Int, section: Int) { self.init(_webValue: IndexPath(indexes: [section, row])) }
+    public convenience init(item: Int, section: Int) { self.init(_webValue: IndexPath(indexes: [section, item])) }
+    public var length: Int { _webValue.count }
+    public func index(atPosition position: Int) -> Int { _webValue[position] }
+    public var section: Int { _webValue.count > 0 ? _webValue[0] : NSNotFound }
+    public var row: Int { _webValue.count > 1 ? _webValue[1] : NSNotFound }
+    public var item: Int { row }
+    public override func isEqual(_ object: Any?) -> Bool { (object as? NSIndexPath)?._webValue == _webValue }
+    public override var hash: Int { _webValue.hashValue }
+}
+
+extension IndexPath: _ObjectiveCBridgeable {
+    public typealias _ObjectiveCType = NSIndexPath
+    public func _bridgeToObjectiveC() -> NSIndexPath { NSIndexPath(_webValue: self) }
+    public static func _forceBridgeFromObjectiveC(_ source: NSIndexPath, result: inout IndexPath?) { result = source._webValue }
+    public static func _conditionallyBridgeFromObjectiveC(_ source: NSIndexPath, result: inout IndexPath?) -> Bool {
+        result = source._webValue
+        return true
+    }
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSIndexPath?) -> IndexPath { source!._webValue }
+}
 #endif
 #endif
