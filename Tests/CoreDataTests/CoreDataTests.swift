@@ -544,6 +544,24 @@ struct CoreDataTests {
         #expect(try books(container.viewContext).first?.title == "Edited")
     }
 
+    /// Dime waits on the coordinator's queue before it reads the loaded stores.
+    @Test func coordinatorRunsWorkOnItsQueue() async throws {
+        let container = try container()
+        let coordinator = container.persistentStoreCoordinator
+        let loaded = await withCheckedContinuation { continuation in
+            coordinator.perform { continuation.resume(returning: !coordinator.persistentStores.isEmpty) }
+        }
+        #expect(loaded)
+        var ran = false
+        coordinator.performAndWait { ran = true }
+        #expect(ran)
+        #expect(coordinator.performAndWait { coordinator.persistentStores.count } == 1)
+        // The async form returns the block's value and rethrows its error (issue 553).
+        #expect(await coordinator.perform { coordinator.persistentStores.count } == 1)
+        struct Failed: Error {}
+        await #expect(throws: Failed.self) { try await coordinator.perform { () throws -> Int in throw Failed() } }
+    }
+
     @Test func batchDeletesRemoveStoreRows() throws {
         let container = try container()
         let context = container.viewContext

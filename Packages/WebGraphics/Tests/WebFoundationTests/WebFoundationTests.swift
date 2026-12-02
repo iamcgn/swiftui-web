@@ -341,6 +341,41 @@ import Foundation
         }
     }
 
+    // Dime's chart labels: `.number.notation(.compactName)` with and without a precision, and
+    // the scientific notation, written as Foundation's ICU styles write them.
+    @Test func notationsMatchFoundation() {
+        let locale = Locale(identifier: "en_US")
+        let values = [0.0, 0.1234, 1.234, 12.34, 999.0, 999.9, 1000.0, 1234.0, 1500.0, 9999.0, 12345.0, 99_999.0,
+                      123_456.0, 999_950.0, 1_500_000.0, 2_345_678_901.0, 7.5e12, -1234.0, -0.5]
+        var compact = _NumberFormatting()
+        compact.notation = .compactName
+        var scientific = _NumberFormatting()
+        scientific.notation = .scientific
+        for value in values {
+            #expect(compact.format(value) == value.formatted(.number.notation(.compactName).locale(locale)), "\(value): \(compact.format(value))")
+            #expect(scientific.format(value) == value.formatted(.number.notation(.scientific).locale(locale)), "\(value): \(scientific.format(value))")
+            for digits in [0, 1] {
+                var fixed = compact
+                fixed.minimumFractionDigits = digits
+                fixed.maximumFractionDigits = digits
+                let expected = value.formatted(.number.notation(.compactName).precision(.fractionLength(digits)).locale(locale))
+                #expect(fixed.format(value) == expected, "\(value) \(digits): \(fixed.format(value))")
+            }
+        }
+        // Past 2^53 an integer keeps its own digits in a notation too (issue 558).
+        var exact = scientific
+        exact.minimumSignificantDigits = 1
+        exact.maximumSignificantDigits = 17
+        for integer: Int64 in [10_000_000_000_000_001, 10_000_000_000_000_000, 9_007_199_254_740_993, -9_223_372_036_854_775_807] {
+            #expect(exact.format(integer) == integer.formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(locale)), "\(integer): \(exact.format(integer))")
+        }
+        #expect(exact.format(Int64(10_000_000_000_000_001)) != exact.format(Int64(10_000_000_000_000_000)))
+        for integer in [0, 7, 999, 1000, 1234, 15_000, 123_456, -98_765, 1_000_000] {
+            #expect(compact.format(integer) == integer.formatted(.number.notation(.compactName).locale(locale)), "\(integer): \(compact.format(integer))")
+            #expect(scientific.format(integer) == integer.formatted(.number.notation(.scientific).locale(locale)), "\(integer): \(scientific.format(integer))")
+        }
+    }
+
     @Test func parsesLikeFoundation() {
         let core = _NumberFormatting()
         #expect(core.parse("1,234") == 1234)

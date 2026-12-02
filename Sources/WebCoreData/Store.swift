@@ -402,6 +402,22 @@ open class NSPersistentStoreCoordinator: @unchecked Sendable {
 
     open func url(for store: NSPersistentStore) -> URL { store.url ?? URL(fileURLWithPath: "/dev/null") }
 
+    // MARK: Running work
+
+    /// Runs the block (at once here; Core Data runs it on the coordinator's queue).
+    open func perform(_ block: @escaping () -> Void) { block() }
+
+    /// Runs the block and returns when it has run.
+    open func performAndWait(_ block: () -> Void) { block() }
+
+    /// Runs the block and returns its value.
+    public func performAndWait<T>(_ block: () throws -> T) rethrows -> T { try block() }
+
+    /// Runs the block on the coordinator and returns its value, or rethrows its error.
+    nonisolated(nonsending) public func perform<T>(_ block: @escaping () throws -> T) async rethrows -> T {
+        try block()
+    }
+
     /// Deletes the store's rows (its file, on Core Data).
     open func destroyPersistentStore(at url: URL, ofType storeType: String, options: [AnyHashable: Any]? = nil) throws {
         let description = NSPersistentStoreDescription(url: url)
