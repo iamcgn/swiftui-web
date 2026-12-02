@@ -21,6 +21,12 @@
 // Core Image: UIKit's headers import it, so `import UIKit` names CIImage and CIFilter (Nuke's
 // processors) and UIImage's `ciImage` (CoreImageBridges.swift).
 @_exported import WebCoreImage
+#if FoundationFormats
+// The `FoundationFormats` trait (decision 0024): the rest of Foundation, which Apple's UIKit
+// re-exports, for a file that imports only UIKit and names `NSCountedSet` or `NSMutableArray`
+// (UIImageColors, which EhPanda pins). Off by default, as it adds to the bundle (decision 0006).
+@_exported import WebFoundationFormats
+#endif
 #else
 // Linux: Foundation, and WebFoundation's stand-ins for what it lacks (`NSItemProvider`).
 @_exported import Foundation

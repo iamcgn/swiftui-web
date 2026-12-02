@@ -28,7 +28,8 @@ cd "$PKG"
 # or Foundation needs the CoreData trait on its SwiftUIWeb and Shadows dependencies; an app that
 # names Decimal needs the DecimalFormatting trait on Shadows for Decimal.formatted and on
 # SwiftUIWeb for plotting one in Charts; one that names DateComponentsFormatter or the like needs
-# FoundationFormats on SwiftUIWeb; one that names CGImageDestination needs ImageWriting on
+# FoundationFormats on SwiftUIWeb (and on UIKitWeb, for a file that imports only UIKit and names
+# NSCountedSet or NSMutableArray); one that names CGImageDestination needs ImageWriting on
 # SwiftUIWeb, so `import AVFoundation` brings the destinations as Apple's does.
 python3 "$ROOT/Tools/Traits/traits.py" . --check Package.swift || true
 # The 4 MB wasm stack (wasm-ld defaults to 64 KB) is set per package in Package.swift (linkerSettings).

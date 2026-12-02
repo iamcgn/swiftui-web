@@ -2287,7 +2287,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(name: "SwiftUIWeb", path: "{root}"{traits_for("SwiftUIWeb")}),
-        .package(name: "UIKitWeb", path: "{root}/Packages/UIKitWeb"),
+        .package(name: "UIKitWeb", path: "{root}/Packages/UIKitWeb"{traits_for("UIKitWeb")}),
         .package(name: "Shadows", path: "{root}/Packages/Shadows"{traits_for("Shadows")}),{syntax_dependency}
     ],
     targets: targets

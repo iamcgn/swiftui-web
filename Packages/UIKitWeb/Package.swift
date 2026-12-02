@@ -29,6 +29,11 @@ let package = Package(
         .library(name: "UIKitFixtureKit", targets: ["UIKitFixtureKit"]),
         .library(name: "UIKitFixtures", targets: ["UIKitFixtures"]),
     ],
+    // Opt-in parts of the `UIKit` module (decision 0024), off by default so the UIKit counter's
+    // bundle stays as it is (decision 0006); Tools/Traits/traits.py says which an app needs.
+    traits: [
+        .trait(name: "FoundationFormats", description: "`import UIKit` re-exports WebFoundationFormats on wasm (`NSCountedSet`, `NSMutableArray`, `DateComponentsFormatter`), as Apple's UIKit re-exports Foundation."),
+    ],
     dependencies: [
         .package(path: "../WebGraphics"),
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
@@ -47,6 +52,8 @@ let package = Package(
                 .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi])),
                 // Apple's UIKit brings Core Image with it (CoreImageBridges.swift).
                 .product(name: "WebCoreImage", package: "WebGraphics"),
+                // The `FoundationFormats` trait: the rest of Foundation, which Apple's UIKit re-exports.
+                .product(name: "WebFoundationFormats", package: "WebGraphics", condition: .when(platforms: [.wasi], traits: ["FoundationFormats"])),
                 .product(name: "JavaScriptEventLoop", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
                 // `import UIKit.UIImage` and the other per-header submodules resolve through this
                 // clang module of the same name (wasm only: elsewhere the API is reached as `UIKit`).

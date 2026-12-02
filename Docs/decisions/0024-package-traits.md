@@ -77,3 +77,12 @@ declares a fourth trait, `ImageWriting`, with which `import AVFoundation` re-exp
 WebImageDestination on wasm. `traits.py` asks for it when an app's code or a package's names a
 `CGImageDestination` function or key, since such an app links WebImageDestination already. The
 gallery and Counter do not name one, so their bundles are unchanged.
+
+## Later: `FoundationFormats` on UIKitWeb (2026-12-02)
+Apple's UIKit re-exports Foundation too, so a package file that imports only UIKit names
+Foundation's mutable object collections: UIImageColors, which EhPanda pins, counts an image's
+colours in an `NSCountedSet` and sorts them in an `NSMutableArray`. Those live in
+WebFoundationFormats beside the formatters, so UIKitWeb declares the same `FoundationFormats`
+trait, with which `import UIKit` re-exports the module on wasm. `traits.py` asks for it on both
+SwiftUIWeb and UIKitWeb, and counts `NSCountedSet`, `NSMutableArray`, `NSMutableSet` and
+`NSEnumerator` among the names that need it. The UIKit counter enables none, as before.
