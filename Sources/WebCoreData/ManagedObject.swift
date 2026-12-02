@@ -16,16 +16,30 @@
 #endif
 import WebCombine
 
+#if os(WASI) && canImport(ObjectiveC)
+/// A type that a fetch request can return: managed objects, their IDs, counts and dictionaries.
+/// With the Objective-C runtime (decision 0023) it is an Objective-C protocol, as Core Data's
+/// is, so `any NSFetchRequestResult` conforms to it and a generic fetch helper takes an
+/// `NSFetchRequest<NSFetchRequestResult>` (Dime's store reset); a dictionary result is then an
+/// `NSDictionary`, as on Apple's platforms.
+@objc public protocol NSFetchRequestResult: NSObjectProtocol {}
+
+extension NSNumber: NSFetchRequestResult {}
+extension _WebNSDictionary: NSFetchRequestResult {}
+#else
 /// A type that a fetch request can return: managed objects, their IDs, counts and dictionaries.
 public protocol NSFetchRequestResult {}
 
 extension NSNumber: NSFetchRequestResult {}
 extension Dictionary: NSFetchRequestResult {}
+#endif
 
 // MARK: - NSManagedObjectID
 
 /// A compact, universal identifier for a managed object.
-public final class NSManagedObjectID: NSFetchRequestResult, Hashable, CustomStringConvertible, @unchecked Sendable {
+/// Rooted as `NSManagedObject` is (below): an `NSObject` with the Objective-C runtime, so it is a
+/// fetch result there too.
+public final class NSManagedObjectID: _NSManagedObjectRoot, NSFetchRequestResult, @unchecked Sendable {
     /// The entity of the object the ID names.
     public let entity: NSEntityDescription
     let _number: Int
@@ -41,6 +55,7 @@ public final class NSManagedObjectID: NSFetchRequestResult, Hashable, CustomStri
         isTemporaryID = temporary
         _storeID = storeID
         persistentStore = store
+        super.init()
     }
 
     nonisolated(unsafe) private static var nextTemporary = 0
@@ -59,17 +74,37 @@ public final class NSManagedObjectID: NSFetchRequestResult, Hashable, CustomStri
         URL(string: "x-coredata://\(_storeID.isEmpty ? "temporary" : _storeID)/\(_key)")!
     }
 
-    public static func == (lhs: NSManagedObjectID, rhs: NSManagedObjectID) -> Bool {
-        lhs === rhs || (lhs._number == rhs._number && lhs.isTemporaryID == rhs.isTemporaryID
-            && lhs._entityName == rhs._entityName && lhs._storeID == rhs._storeID)
+    func _names(_ other: NSManagedObjectID) -> Bool {
+        self === other || (_number == other._number && isTemporaryID == other.isTemporaryID
+            && _entityName == other._entityName && _storeID == other._storeID)
     }
-    public func hash(into hasher: inout Hasher) {
+    var _idHash: Int {
+        var hasher = Hasher()
         hasher.combine(_entityName)
         hasher.combine(_number)
         hasher.combine(isTemporaryID)
+        return hasher.finalize()
     }
-    public var description: String { "<\(uriRepresentation().absoluteString)>" }
+    var _idDescription: String { "<\(uriRepresentation().absoluteString)>" }
+
+    // Equality and the description: NSObject's overrides with the runtime, Hashable's without.
+    #if os(WASI) && canImport(ObjectiveC)
+    public override func isEqual(_ object: Any?) -> Bool {
+        guard let other = object as? NSManagedObjectID else { return false }
+        return _names(other)
+    }
+    public override var hash: Int { _idHash }
+    public override var description: String { _idDescription }
+    #else
+    public static func == (lhs: NSManagedObjectID, rhs: NSManagedObjectID) -> Bool { lhs._names(rhs) }
+    public func hash(into hasher: inout Hasher) { hasher.combine(_idHash) }
+    public var description: String { _idDescription }
+    #endif
 }
+
+#if !(os(WASI) && canImport(ObjectiveC))
+extension NSManagedObjectID: Hashable, CustomStringConvertible {}
+#endif
 
 // MARK: - NSManagedObject
 
