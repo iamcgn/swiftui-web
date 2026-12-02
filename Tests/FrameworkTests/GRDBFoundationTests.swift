@@ -92,4 +92,14 @@ extension NSString {
         #expect(first == "sourdough")
         #expect(bytes.count == 17)
     }
+
+    // OpenCC's wrapper (issue 560): a C string's UTF-8, and nil for bytes that are not UTF-8.
+    @Test func aStringReadsUTF8FromACString() {
+        let text = "粗麵包 sourdough"
+        #expect(text.withCString { String(utf8String: $0) } == text)
+        let invalid: [CChar] = [CChar(bitPattern: 0xC3), 0x28, 0]
+        #expect(invalid.withUnsafeBufferPointer { String(utf8String: $0.baseAddress!) } == nil)
+        #expect(String(utf8String: [0x72, 0x79, 0x65, 0, 0x21]) == "rye")
+        #expect(String(utf8String: invalid) == nil)
+    }
 }

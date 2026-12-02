@@ -228,6 +228,15 @@ extension String {
         guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes.prefix { $0 != 0 }), as: core) else { return nil }
         self = text
     }
+    /// A NUL-terminated C string's UTF-8, nil when it is not valid UTF-8 (OpenCC's Swift wrapper,
+    /// through EhPanda, reads its converter's output this way).
+    public init?(utf8String bytes: UnsafePointer<CChar>) {
+        self.init(validatingCString: bytes)
+    }
+    /// The same from an array, read up to its first NUL.
+    public init?(utf8String bytes: [CChar]) {
+        self.init(validating: bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
 
     /// The core's bytes for this string (the public forms are ambiguous inside the module).
     private func _bytes(_ encoding: Encoding) -> [UInt8]? {
