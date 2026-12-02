@@ -7,6 +7,15 @@
 // access a picked file's URL asks for (always granted: the URL names the app's own copy).
 #if os(WASI)
 
+// MARK: - Reference conversion
+
+/// A value type with a class counterpart it bridges to (`Date` and `NSDate`, `URL` and `NSURL` on
+/// Apple's platforms). Here no value type names one, so generic code constrained to it (GRDB's
+/// `DatabaseValueConvertible` defaults) compiles and applies to nothing.
+public protocol ReferenceConvertible: CustomStringConvertible, CustomDebugStringConvertible, Hashable {
+    associatedtype ReferenceType: AnyObject
+}
+
 // MARK: - The keychain's host
 
 /// What a host provides the Security module's keychain (Packages/Shadows): durable storage

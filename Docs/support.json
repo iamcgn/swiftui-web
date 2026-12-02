@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30",
+  "generated": "2026-12-01",
   "sections": [
     {
       "title": "App lifecycle",
@@ -2857,9 +2857,9 @@
           "noFixture": "Nothing to draw: FrameworkTests call the center and build a timeline"
         },
         {
-          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable / #Preview(_:as:widget:timeline:) / #Preview(_:as:widget:timelineProvider:) / #Preview(_:as:using:widget:timeline:) / PreviewTimelineBuilder",
+          "api": "Widget / WidgetBundle / WidgetConfiguration / StaticConfiguration / IntentConfiguration / AppIntentConfiguration / TimelineProvider / IntentTimelineProvider / AppIntentTimelineProvider / TimelineProviderContext / configurationDisplayName / description / supportedFamilies / contentMarginsDisabled / widgetURL / widgetFamily / widgetRenderingMode / showsWidgetContainerBackground / widgetContentMargins / widgetAccentable / WidgetAccentedRenderingMode / Image.widgetAccentedRenderingMode / #Preview(_:as:widget:timeline:) / #Preview(_:as:widget:timelineProvider:) / #Preview(_:as:using:widget:timeline:) / PreviewTimelineBuilder",
           "status": "partial",
-          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather). The widget #Preview macros (2026-12-01, OscarWeather's widgets) register a gallery preview that draws the widget's view for each entry the timeline lists, or for the provider's placeholder, at the family's size; an App Intent provider is asked for its timeline with the preview's intent, so two previews with different intents show different entries (issue 542). The providers' completions are @Sendable, as in Apple's SDK since iOS 18; a provider written without it still conforms.",
+          "notes": "A widget extension's own types (Dime's widgets, which share the app's target), so its files compile with the app. A page has no home screen, so nothing asks a provider for a timeline and @main on a widget or bundle starts nothing; a configuration keeps its kind, its modifiers' values (gallery name, description, sizes, margins) and its entry view, which draws for an entry of its provider's kind as a preview shows it. widgetURL is kept by nothing (no widget to tap). Tests/CoreRuntimeTests/WidgetConfigurationTests.swift. The environment a widget view reads is a small widget's in full color, with its container background and 16 pt margins; widgetAccentable keeps the view's colors (2026-11-28, OscarWeather), and so does an image's widgetAccentedRenderingMode (2026-12-01, OscarWeather's radar widget). The widget #Preview macros (2026-12-01, OscarWeather's widgets) register a gallery preview that draws the widget's view for each entry the timeline lists, or for the provider's placeholder, at the family's size; an App Intent provider is asked for its timeline with the preview's intent, so two previews with different intents show different entries (issue 542). The providers' completions are @Sendable, as in Apple's SDK since iOS 18; a provider written without it still conforms.",
           "noFixture": "No widget shows on a page: WidgetConfigurationTests draws a configuration's entry view and checks its modifiers' values."
         },
         {
@@ -3113,6 +3113,18 @@
           "status": "stub",
           "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued.",
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
+        },
+        {
+          "api": "sqlite3_open / sqlite3_prepare_v2 / sqlite3_step / sqlite3_bind_* / sqlite3_column_* / sqlite3_exec (SQLite3)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-01, IceCubes' SQLite.swift cache, GRDB in BreadBuddy, Dime's store): SQLite 3.53.4 from the Swift project's swift-toolchain-sqlite package, pinned to 1.0.13 and kept out of this repository, so only an app that uses the SQLite3 product downloads it. It is SQLite as it comes, built for WASI as SQLite builds itself there (no loadable extensions, no threads, no shared-memory WAL); unlike Apple's build it has no full-text search, R*Tree or column metadata. The tests check in-memory databases; a file database goes through the page's WASI file system, which this has not been checked against.",
+          "noFixture": "Nothing to draw; SQLite3Tests runs the same calls on Linux, macOS and WASI"
+        },
+        {
+          "api": "ReferenceConvertible / NSNumber and NSString made from Self / NSNumber.description(withLocale:) / NSRegularExpression.replaceMatches(in:options:range:withTemplate:) / String(bytesNoCopy:length:encoding:freeWhenDone:)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-01, GRDB in BreadBuddy, issue 549): the Foundation calls GRDB makes around SQLite on wasm. ReferenceConvertible is the protocol alone, since no value type here names a class it bridges to, so code constrained to it compiles and applies to nothing. NSNumber's integer and double initializers and NSString's init(string:) are required, so `self.init` on a metatype makes one. Numbers print the same in every locale. replaceMatches edits the mutable string in place and counts the matches. bytesNoCopy copies the bytes, since a Swift string owns its storage. Not done: GRDB's CGFloat conformance repeats its Double one, because CGFloat is Double on wasm (decision 0006).",
+          "noFixture": "Nothing to draw; GRDBFoundationTests runs the same calls on Linux, macOS and WASI"
         },
         {
           "api": "HKHealthStore / HKObjectType / HKQuantityType / HKQuantityTypeIdentifier / HKUnit / HKQuantity / HKQuantitySample / HKCategorySample / HKSampleQuery / HKError (HealthKit)",
