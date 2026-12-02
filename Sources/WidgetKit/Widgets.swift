@@ -369,6 +369,25 @@ extension View {
     }
 }
 
+/// How an image in an accented widget is drawn: in the accent color, desaturated, both, or in its
+/// own full color.
+public struct WidgetAccentedRenderingMode: Hashable, Sendable, CustomStringConvertible {
+    let name: String
+    public static let accented = WidgetAccentedRenderingMode(name: "accented")
+    public static let desaturated = WidgetAccentedRenderingMode(name: "desaturated")
+    public static let accentedDesaturated = WidgetAccentedRenderingMode(name: "accentedDesaturated")
+    public static let fullColor = WidgetAccentedRenderingMode(name: "fullColor")
+    public var description: String { name }
+}
+
+extension Image {
+    /// Chooses how the image is drawn when the system tints the widget. A page draws widgets in
+    /// full color, so the image keeps its own colors whichever mode it asks for.
+    public func widgetAccentedRenderingMode(_ renderingMode: WidgetAccentedRenderingMode?) -> Image {
+        self
+    }
+}
+
 /// The standard background of an accessory widget (a Lock Screen or watch complication's
 /// backdrop): here a translucent shade of the primary color that fills the widget.
 public struct AccessoryWidgetBackground: View {

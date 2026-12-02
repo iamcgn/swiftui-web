@@ -189,3 +189,11 @@ fbb333cf with a clean tree.
   controller type in SwiftyFORM), and the subclass's initializer runs. A compiler without that
   patch still asks for `required` there, as before. Without the runtime they stay
   vtable-dispatched, and decision 0014 still keeps `UIResponder.init()` non-required.
+- 2026-12-01, building the SDK here: `.github/workflows/objc-sdk-build.yml` builds a
+  swift-objc-wasm commit on the self-hosted laptop-sweep Mac (the patched host compiler,
+  libobjc-wasm, the wasm stdlib with interop, the artifactbundle), runs that repo's runtime,
+  compiler, portability and end-to-end checks, and keeps the bundle with its checksum and
+  release notes as an artifact and in `~/swift-objc-wasm-releases/<version>` on the Mac. It
+  reuses the Mac's swift-source build tree, so a new patch rebuilds only what it touches.
+  Coverage's `unreleased` input sweeps with such a bundle before it is released; CI and the
+  other workflows move to a version once its release exists.

@@ -153,6 +153,7 @@ package enum _TextEncoding: Hashable, Sendable {
 
 #if os(WASI)
 import FoundationEssentials
+import WASILibc
 
 extension String.Encoding {
     /// The core's encoding, nil for the legacy ones the bundle does not carry.
@@ -212,6 +213,15 @@ extension String {
     }
     public init?(bytes: __shared ArraySlice<UInt8>, encoding: Encoding) {
         guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes), as: core) else { return nil }
+        self = text
+    }
+    /// The string the `length` bytes at `bytes` spell in `encoding`. The bytes are copied (a
+    /// Swift string owns its storage); with `freeWhenDone` the buffer is freed, as Foundation's
+    /// frees it when the string goes (GRDB's collations read SQLite's buffers this way).
+    public init?(bytesNoCopy bytes: UnsafeMutableRawPointer, length: Int, encoding: Encoding, freeWhenDone: Bool) {
+        let copy = Array(UnsafeRawBufferPointer(start: bytes, count: length))
+        if freeWhenDone { WASILibc.free(bytes) }
+        guard let core = encoding._core, let text = _TextEncoding.decode(copy, as: core) else { return nil }
         self = text
     }
     public init?(cString bytes: [UInt8], encoding: Encoding) {

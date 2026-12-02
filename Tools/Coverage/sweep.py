@@ -35,7 +35,7 @@ OURS = {
     "Dispatch", "CoreFoundation", "ImageIO", "MobileCoreServices", "CoreServices", "SystemConfiguration",
     "LocalAuthentication", "FoundationNetworking", "FoundationXML", "CommonCrypto", "AudioToolbox", "EventKit", "EventKitUI", "Contacts",
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
-    "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "XCTest", "simd",
+    "CoreText", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
     "FoundationModels",
     "SceneKit", "dnssd", "Vision",
 }
@@ -306,6 +306,42 @@ C_HEADERS = {".h", ".hh", ".hpp", ".inc", ".def", ".modulemap"}
 # An Objective-C target this small is a shim (swift-navigation's UIKitNavigationShim): its headers
 # stand in for it so the Swift targets above it still build. A bigger one (Firebase) is left out.
 SHIM_LIMIT = 4
+
+
+def links_system_sqlite(folder: Path):
+    """Whether a system library target's module map links SQLite (GRDB's `GRDBSQLite`, the
+    `CSQLite` of older SQLite.swift): Apple's SDK has it, and SwiftUIWeb's SQLite3 stands in."""
+    mm = folder / "module.modulemap"
+    try:
+        text = mm.read_text(errors="replace")
+    except OSError:
+        return False
+    return re.search(r'\blink\s+"sqlite3"', text) is not None
+
+
+def sqlite_stand_in(src: Path, dest_root: Path):
+    """A system SQLite target's folder as a C target over SwiftUIWeb's SQLite3: its module map and
+    headers under include/ (the map without `[system]` and `link`, a header it names by an absolute
+    path, `/usr/include/sqlite3.h`, as a local one that includes `<sqlite3.h>`), and an empty
+    source so SwiftPM builds the target."""
+    include = dest_root / "include"
+    include.mkdir(parents=True, exist_ok=True)
+    for f in src.iterdir():
+        if f.is_file() and f.suffix in C_HEADERS:
+            shutil.copy2(f, include / f.name)
+    text = (src / "module.modulemap").read_text(errors="replace")
+    text = re.sub(r"\s*\[system\]", "", text)
+    text = re.sub(r'^\s*link\s+"[^"]*"\s*$\n?', "", text, flags=re.M)
+
+    def local(m):
+        if not m.group(1).startswith("/"):
+            return m.group(0)
+        name = "_sweep_" + Path(m.group(1)).name
+        (include / name).write_text(f"#include <{Path(m.group(1)).name}>\n")
+        return f'header "{name}"'
+    text = re.sub(r'header\s+"([^"]+)"', local, text)
+    (include / "module.modulemap").write_text(text)
+    (dest_root / "_sweep_shim.c").write_text("/* The sweep builds this system SQLite module over SwiftUIWeb's SQLite3. */\n")
 
 
 def c_settings(target):
@@ -813,6 +849,19 @@ def describe_remote_packages(work: Path, keys, notes):
         traits = default_traits(dump)
         for t in dump["targets"]:
             kind = t["type"]
+            # A system library package from before targets (tools 4.0, as CSQLite 0.0.3) keeps its
+            # module map at its root.
+            system_path = t.get("path") or (f"Sources/{t['name']}" if (root / "Sources" / t["name"]).is_dir() else ".")
+            if kind == "system" and links_system_sqlite(root / system_path):
+                # The system library is SQLite: its module stands in over SwiftUIWeb's SQLite3.
+                notes.append(f"package {identity}: system target {t['name']} built over SwiftUIWeb's SQLite3")
+                targets.append({
+                    "module": t["name"], "source_root": system_path, "files": [],
+                    "base": f"{PACKAGES_DIR}/{key}", "remote": key, "deps": [], "syntax": [], "third_party": [],
+                    "mode": "v5", "settings": [], "resources": [], "models": [], "executable": False, "macro": False,
+                    "c": "sqlite", "public_headers": "include", "c_settings": [], "exclude": [],
+                })
+                continue
             if kind not in ("regular", "macro"):
                 if kind in ("binary", "system", "plugin"):
                     left_out.add(t["name"])
@@ -1619,6 +1668,7 @@ WEB_PRODUCTS = [
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),
+    ("SQLite3", "SwiftUIWeb"),
     ("GameKit", "SwiftUIWeb"),
     ("HealthKit", "SwiftUIWeb"),
     ("SceneKit", "SwiftUIWeb"),
@@ -1874,27 +1924,70 @@ def names_foundation_without_importing(text, ios=False):
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
 
 
-def render_manifest(parts, drops=None):
+def render_manifest(parts, drops=None, adds=None):
     """The sweep package's manifest from prepare's parts, with `drops` ({module: dependencies})
-    taken out of those targets' dependencies (a package target that did not build). Each target is
-    its own statement: one `targets: [...]` literal holding every package's targets is more than
-    the manifest's type checker will take in reasonable time."""
-    drops = drops or {}
+    taken out of those targets' dependencies (a package target that did not build) and `adds`
+    ({module: dependencies}) put in. Each target is its own statement: one `targets: [...]`
+    literal holding every package's targets is more than the manifest's type checker will take
+    in reasonable time."""
+    drops, adds = drops or {}, adds or {}
     out = []
     for d in parts["decls"]:
         m = DECL_NAME.search(d)
         gone = drops.get(m.group(1), ()) if m else ()
-        if gone:
+        added = [n for n in (adds.get(m.group(1), ()) if m else ()) if n not in gone]
+        if gone or added:
             lines = d.split("\n")
             for i, line in enumerate(lines):
                 if line.strip().startswith("dependencies:"):
                     for n in gone:
                         q = json.dumps(n)
                         line = line.replace(q + ", ", "").replace(", " + q, "").replace(q, "")
+                    line = add_dependencies(line, added)
                     lines[i] = line
             d = "\n".join(lines)
         out.append("targets.append(\n" + d.strip().rstrip(",") + "\n)")
     return parts["head"] + "\n".join(out) + "\n" + parts["tail"]
+
+
+def add_dependencies(line, names):
+    """A target's `dependencies:` line with `names` put in, in each form prepare writes: a list
+    (a C target), `web + ([...] as [Target.Dependency])`, or `web` alone (a Swift target)."""
+    names = [n for n in names if json.dumps(n) not in line]
+    if not names:
+        return line
+    quoted = ", ".join(json.dumps(n) for n in names)
+    if "as [Target.Dependency])" in line:
+        head, tail = line.rsplit("] as [Target.Dependency])", 1)
+        sep = "" if head.rstrip().endswith("[") else ", "
+        return f"{head}{sep}{quoted}] as [Target.Dependency]){tail}"
+    m = re.match(r"^(\s*dependencies: )(webOnWasm|web)(,?)\s*$", line)
+    if m:
+        return f"{m.group(1)}{m.group(2)} + ([{quoted}] as [Target.Dependency]){m.group(3)}"
+    m = re.match(r"^(\s*dependencies: \[)(.*)(\],?)\s*$", line)
+    if m:
+        sep = ", " if m.group(2).strip() else ""
+        return f"{m.group(1)}{m.group(2)}{sep}{quoted}{m.group(3)}"
+    return line
+
+
+def kept_dependencies(blocked, deps_of, failed):
+    """What building a target without the packages in `blocked` must still depend on: everything
+    those packages depend on, all the way down, that did build. A module the target imports
+    through a package it no longer names (swift-markdown's through EmojiText, through DesignSystem)
+    is still in the build folder, and its C modules' maps reach the compiler only through a
+    dependency (else "missing required modules: 'cmark_gfm'")."""
+    kept, seen, stack = [], set(), list(blocked)
+    while stack:
+        n = stack.pop()
+        for d in deps_of.get(n, ()):
+            if d in seen:
+                continue
+            seen.add(d)
+            if d not in failed:
+                kept.append(d)
+            stack.append(d)
+    return sorted(kept)
 
 
 IOS_CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
@@ -1956,6 +2049,14 @@ def cmd_prepare(args):
             declared.add(t["module"])
             clone_dir = work / (t.get("base") or app["name"])
             dest_root = pkg / "Sources" / t["module"]
+            if t.get("c") == "sqlite":
+                sqlite_stand_in(clone_dir / t["source_root"], dest_root)
+                decls.append(
+                    f'        .target(\n            name: "{t["module"]}",\n'
+                    f'            dependencies: [.product(name: "SQLite3", package: "SwiftUIWeb")],\n'
+                    f'            path: "Sources/{t["module"]}",\n            publicHeadersPath: "include"\n        ),'
+                )
+                continue
             if t.get("c"):
                 # A C target: its folder as it is (an Objective-C shim: without its .m files, plus
                 # an empty source so the target has one), built by the SDK's clang.
@@ -2347,6 +2448,7 @@ def cmd_run(args):
     parts_file = pkg / "manifest.json"
     parts = json.loads(parts_file.read_text()) if parts_file.exists() else None
     drops = {}  # module -> the dependencies it is built without (package targets that failed)
+    adds = {}  # module -> what those dependencies brought in that did build, named directly
 
     def build(target, timeout):
         cmd = ["swift", "build", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
@@ -2388,7 +2490,10 @@ def cmd_run(args):
                 # taken out as the sweep takes out any module that does not exist on wasm, so its
                 # own errors still count (an app is never hidden behind a package's failure).
                 drops[t["module"]] = sorted(set(drops.get(t["module"], [])) | set(blocked))
-                (pkg / "Package.swift").write_text(render_manifest(parts, drops))
+                deps_of = {x["module"]: x["deps"] for x in app["targets"] if not x.get("skip")}
+                kept = [d for d in kept_dependencies(blocked, deps_of, failed) if d in deps_of]
+                adds[t["module"]] = sorted(set(adds.get(t["module"], [])) | set(kept))
+                (pkg / "Package.swift").write_text(render_manifest(parts, drops, adds))
                 strips[app["name"]] = sorted(set(strips[app["name"]]) | set(blocked))
                 rewrite_sources(mapping, work, app["name"], set(strips[app["name"]]), ios)
             code, out = build(t["module"], 2400)
@@ -2466,6 +2571,10 @@ def cmd_run(args):
 
 
 def main():
+    # A job log is a pipe, where Python holds prints back until the buffer fills or the step
+    # ends: a batch that builds for half an hour would show nothing until its last line. Each
+    # line goes out as it is printed, so the log follows the sweep target by target.
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan"); p.add_argument("--corpus", required=True); p.add_argument("--work", required=True)
