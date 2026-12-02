@@ -221,9 +221,11 @@ public final class UIApplication: UIResponder {
     private var nextBackgroundTask = 0
 
     /// Opens a URL with the host (a new tab in the browser). The settings URL
-    /// (`openSettingsURLString`) has nothing to open in a page: the completion says so.
+    /// (`openSettingsURLString`) has nothing to open in a page, nor has a universal-links-only
+    /// open, there being no installed app: the completion says so.
     public func open(_ url: URL, options: [OpenExternalURLOptionsKey: Any] = [:], completionHandler: ((Bool) -> Void)? = nil) {
-        guard url.absoluteString != Self.openSettingsURLString, url.absoluteString != Self.openNotificationSettingsURLString else {
+        guard url.absoluteString != Self.openSettingsURLString, url.absoluteString != Self.openNotificationSettingsURLString,
+              options[.universalLinksOnly] as? Bool != true else {
             completionHandler?(false)
             return
         }
@@ -289,6 +291,9 @@ public final class UIApplication: UIResponder {
     public struct OpenExternalURLOptionsKey: Hashable, Sendable, RawRepresentable {
         public let rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
+        /// With `true`, the URL opens only as a universal link into an installed app. A page has
+        /// no installed apps, so such an open reports `false` and the app falls back (Clendar).
+        public static let universalLinksOnly = OpenExternalURLOptionsKey(rawValue: "UIApplicationOpenURLOptionUniversalLinksOnly")
     }
 }
 
