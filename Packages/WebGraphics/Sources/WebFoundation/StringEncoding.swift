@@ -228,6 +228,12 @@ extension String {
         guard let core = encoding._core, let text = _TextEncoding.decode(Array(bytes.prefix { $0 != 0 }), as: core) else { return nil }
         self = text
     }
+    /// The text a NUL-terminated C string's bytes spell in `encoding`, nil when they spell none
+    /// (SwiftyBeaver reads the label `__dispatch_queue_get_label` answers this way, issue 564).
+    public init?(cString bytes: UnsafePointer<CChar>, encoding: Encoding) {
+        let length = Int(strlen(bytes))
+        self.init(cString: Array(UnsafeRawBufferPointer(start: bytes, count: length)), encoding: encoding)
+    }
     /// A NUL-terminated C string's UTF-8, nil when it is not valid UTF-8 (OpenCC's Swift wrapper,
     /// through EhPanda, reads its converter's output this way).
     public init?(utf8String bytes: UnsafePointer<CChar>) {

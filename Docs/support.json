@@ -3139,6 +3139,12 @@
           "noFixture": "Nothing to draw; GRDBFoundationTests runs the same calls on Linux, macOS and WASI"
         },
         {
+          "api": "String(cString:encoding:) (a C string's pointer)",
+          "status": "full",
+          "notes": "pf-everyday (2026-12-02, SwiftyBeaver in EhPanda, issue 564): the text a NUL-terminated C string's bytes spell in the encoding, nil when they spell none; the array form was already there.",
+          "noFixture": "Nothing to draw; EhPandaFoundationTests runs the same calls on Linux, macOS and WASI"
+        },
+        {
           "api": "__dispatch_queue_get_label (a queue's label, or the running queue's for nil, as a C string)",
           "status": "full",
           "notes": "pf-everyday (2026-12-02, SwiftyBeaver in EhPanda): the label as a NUL-terminated C string that lives as long as the queue; nil asks for the queue whose work is running, the main queue's outside any.",
