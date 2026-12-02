@@ -150,8 +150,10 @@ public struct _NumberFormatting: Hashable, Sendable {
                     shown.maximumSignificantDigits = 2
                 }
             }
-            let text = shown.format(scaled)
+            var text = shown.format(scaled)
             if index < units.count - 1, Self.shownMagnitude(text) >= 1000 { index += 1; continue }
+            // ICU's compact form keeps the minus on a negative value that rounds to zero ("-0").
+            if value < 0, signDisplay == .automatic, text.first != "-" { text = "-" + text }
             return text + suffixes[index]
         }
     }
