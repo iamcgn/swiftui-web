@@ -402,17 +402,29 @@ def wasi_missing_calls(root: Path):
     return found - declared
 
 
-def wasi_pthread_calls(root: Path) -> bool:
-    """Whether a C target starts threads (c-ares' resolver thread): wasi-libc then needs
-    _WASI_EMULATED_PTHREAD, whose calls fail at run time, and its emulation library."""
+# What wasi-libc emulates only on request: a C target that uses one builds with its define and
+# links its library. Threads (c-ares' resolver thread) whose calls fail at run time; mmap (OpenCC's
+# dictionaries, through EhPanda) as a read into memory, as sys/mman.h's #error asks.
+WASI_EMULATIONS = (
+    ("pthread", re.compile(r"\bpthread_create\b")),
+    ("mman", re.compile(r"\b(?:mmap|munmap|MAP_FAILED)\b|<sys/mman\.h>")),
+)
+
+
+def wasi_emulations(root: Path):
+    """The wasi-libc emulations (WASI_EMULATIONS' names) a C target's sources call for."""
+    found = []
+    texts = []
     for f in files_under(root):
-        if f.is_file() and f.suffix in C_SOURCES:
+        if f.is_file() and f.suffix in C_SOURCES | C_HEADERS:
             try:
-                if "pthread_create" in f.read_text(errors="replace"):
-                    return True
+                texts.append(f.read_text(errors="replace"))
             except OSError:
                 pass
-    return False
+    for name, pattern in WASI_EMULATIONS:
+        if any(pattern.search(t) for t in texts):
+            found.append(name)
+    return found
 
 
 def vendored_quote_dirs(root: Path, public_headers: str, settings):
@@ -2085,10 +2097,10 @@ def cmd_prepare(args):
                     flags += [f"-DSWIFTUIWEB_WASI_{name}" for name in sorted(missing) if name]
                     print(f"{t['module']}: WASI stand-ins for "
                           + ", ".join(sorted(n or "socket constants" for n in missing)), flush=True)
-                threads = wasi_pthread_calls(dest_root)
-                if threads:
-                    flags += ["-D_WASI_EMULATED_PTHREAD"]
-                    print(f"{t['module']}: WASI's emulated threads", flush=True)
+                emulations = wasi_emulations(dest_root)
+                if emulations:
+                    flags += [f"-D_WASI_EMULATED_{name.upper()}" for name in emulations]
+                    print(f"{t['module']}: WASI's emulated " + ", ".join(emulations), flush=True)
                 if flags:
                     settings.append(f".unsafeFlags({json.dumps(flags)})")
                 decls.append(
@@ -2098,8 +2110,9 @@ def cmd_prepare(args):
                     + (f'            sources: [{", ".join(json.dumps(e) for e in sources)}],\n' if sources else "")
                     + f'            publicHeadersPath: {json.dumps(t["public_headers"])},\n'
                     + f'            cSettings: [{", ".join(settings)}]'
-                    + (',\n            linkerSettings: [.linkedLibrary("wasi-emulated-pthread", .when(platforms: [.wasi]))]'
-                       if threads else "")
+                    + (',\n            linkerSettings: ['
+                       + ", ".join(f'.linkedLibrary("wasi-emulated-{name}", .when(platforms: [.wasi]))' for name in emulations)
+                       + ']' if emulations else "")
                     + '\n        ),'
                 )
                 continue
