@@ -16,7 +16,7 @@ is rasterised at 1×, 2× and 3× with `sips` as Xcode's actool does (skipped wi
 `sips` is missing). Slicing metadata (`resizing`) becomes `capInsets` and `tilesCenter` on the set.
 Unsupported: symbol sets, sprite atlases, high-contrast and Display P3 variants (recorded but
 ignored by the runtime), data sets, app icons. Each is reported on stderr."""
-import argparse, json, re, shutil, struct, subprocess, sys
+import argparse, base64, json, re, shutil, struct, subprocess, sys
 from pathlib import Path
 
 SKIPPED_DIRS = {".build", "node_modules", ".git", ".swiftpm"}
@@ -113,6 +113,7 @@ class Catalog:
         self.out = out
         self.images = {}
         self.colors = {}
+        self.data = {}
 
     def read(self, root):
         self.root = root
@@ -125,7 +126,8 @@ class Catalog:
             elif child.suffix == ".colorset": self.colorset(child, prefix + child.stem)
             elif child.suffix in (".appiconset", ".launchimage", ".brandassets", ".imagestack", ".cubetextureset", ".textureset"):
                 pass
-            elif child.suffix in (".symbolset", ".dataset", ".spriteatlas"):
+            elif child.suffix == ".dataset": self.dataset(child, prefix + child.stem)
+            elif child.suffix in (".symbolset", ".spriteatlas"):
                 warn(f"{child.relative_to(self.root.parent)}: {child.suffix[1:]} is not supported")
             elif child.suffix == "":
                 properties = read_contents(child).get("properties", {})
@@ -202,6 +204,26 @@ class Catalog:
             if resizing.get("center", {}).get("mode") == "tile": image["tilesCenter"] = True
         self.images[name] = image
 
+    def dataset(self, directory, name):
+        # NSDataAsset reads a data set's bytes synchronously, and a page can't read a file beside it
+        # that way, so the bytes travel inside the manifest (base64); a set past DATA_LIMIT is left
+        # out (NSDataAsset(name:) then answers nil, as for an unknown name).
+        doc = read_contents(directory)
+        variants = []
+        for entry in doc.get("data", []):
+            filename = entry.get("filename")
+            if not filename: continue
+            path = directory / filename
+            if not path.is_file():
+                warn(f"{name}: missing {filename}"); continue
+            data = path.read_bytes()
+            if len(data) > DATA_LIMIT:
+                warn(f"{name}: {filename} is {len(data)} bytes, over the {DATA_LIMIT}-byte limit for data sets"); continue
+            variant = {"idiom": entry.get("idiom", "universal"), "base64": base64.b64encode(data).decode("ascii")}
+            if entry.get("universal-type-identifier"): variant["typeIdentifier"] = entry["universal-type-identifier"]
+            variants.append(variant)
+        if variants: self.data[name] = {"variants": variants}
+
     def colorset(self, directory, name):
         doc = read_contents(directory)
         variants = []
@@ -245,6 +267,8 @@ class Catalog:
 
 
 FONT_SUFFIXES = {".ttf", ".otf"}
+# The largest data set file carried in the manifest (base64 grows it by a third).
+DATA_LIMIT = 1 << 20
 
 
 def font_tables(data):
@@ -388,6 +412,7 @@ def main():
     localizations = find_localizations(source)
     manifest = {"version": 1, "catalogs": [p.name for p in catalogs],
                 "images": dict(sorted(catalog.images.items())), "colors": dict(sorted(catalog.colors.items())),
+                "data": dict(sorted(catalog.data.items())),
                 "fonts": dict(sorted(fonts.items())),
                 "localizations": localizations["languages"], "sourceLanguage": localizations["source"]}
     text = json.dumps(manifest, indent=2, sort_keys=True)
@@ -399,7 +424,7 @@ def main():
         # `base` resolves image files relative to this script's own URL, wherever the page lives.
         Path(args.js).write_text("(function(){var s=document.currentScript;var base=s&&s.src?s.src.replace(/[^/]*$/,''):'';"
                                  "var m=" + json.dumps(manifest, separators=(",", ":")) + ";m.base=base;window.__swiftuiwebAssets=m;})();\n")
-    print(f"assets: {len(catalog.images)} image set(s), {len(catalog.colors)} colour set(s) from {len(catalogs)} catalog(s), {len(fonts)} font(s)", file=sys.stderr)
+    print(f"assets: {len(catalog.images)} image set(s), {len(catalog.colors)} colour set(s), {len(catalog.data)} data set(s) from {len(catalogs)} catalog(s), {len(fonts)} font(s)", file=sys.stderr)
 
 
 if __name__ == "__main__":

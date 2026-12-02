@@ -56,9 +56,18 @@ extension AssetCatalog {
             let underlinePosition: Double?
             let underlineThickness: Double?
         }
+        struct DataEntry: Decodable {
+            let idiom: String?
+            let base64: String
+            let typeIdentifier: String?
+        }
+        struct DataSet: Decodable {
+            let variants: [DataEntry]
+        }
         let images: [String: ImageSet]
         let colors: [String: ColorSet]
         let fonts: [String: FontEntry]?
+        let data: [String: DataSet]?
     }
 
     public init(manifestData data: Data) throws {
@@ -85,7 +94,11 @@ extension AssetCatalog {
                                        capHeight: entry.capHeight ?? 0, xHeight: entry.xHeight ?? 0,
                                        underlinePosition: entry.underlinePosition ?? 0, underlineThickness: entry.underlineThickness ?? 0)
         }
-        self.init(images: images, colors: colors, fonts: fonts)
+        var data: [String: [DataVariant]] = [:]
+        for (name, set) in document.data ?? [:] {
+            data[name] = set.variants.map { DataVariant(idiom: $0.idiom ?? "universal", base64: $0.base64, typeIdentifier: $0.typeIdentifier) }
+        }
+        self.init(images: images, colors: colors, fonts: fonts, data: data)
     }
 
     public init(contentsOf url: URL) throws {

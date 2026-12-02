@@ -1824,8 +1824,14 @@
         {
           "api": "UITextField's UITextInput: selectedTextRange, positions and ranges, insertText / deleteBackward, caretRect / firstRect",
           "status": "partial",
-          "notes": "A text field's selection is the one the browser's input element keeps, as the element reports it (UTF-16 offsets as positions, textFieldDidChangeSelection and the input delegate told); setting selectedTextRange moves the element's caret or selection; a text the app sets puts the caret at its end; insertText and deleteBackward edit at the selection and report .editingChanged; the caret and a range's rectangle follow the text's layout on its line; open: marked text, closestPosition(to:)",
+          "notes": "A text field's selection is the one the browser's input element keeps, as the element reports it (UTF-16 offsets as positions, textFieldDidChangeSelection and the input delegate told); setting selectedTextRange moves the element's caret or selection; a text the app sets puts the caret at its end; insertText and deleteBackward edit at the selection and report .editingChanged; the caret and a range's rectangle follow the text's layout on its line; open: marked text, closestPosition(to:); the floating cursor (beginFloatingCursor / updateFloatingCursor / endFloatingCursor) moves the caret to the closest position and ending leaves it there, so a field that ends one it never began (Dime's emoji field) is unchanged (2026-12-01)",
           "noFixture": "The selection is the browser's own: NavigationBindingsTests holds the positions, the host's reports and the app's edits."
+        },
+        {
+          "api": "NSDataAsset(name:) / NSDataAsset(name:bundle:): name, data, typeIdentifier",
+          "status": "full",
+          "notes": "A data set of the app's asset catalogs (2026-12-01, Dime's What's New notes): scripts/assets.py carries each .dataset file's bytes in the manifest as base64, so data is there at once and from any context, as on iOS; the iPhone file on a page narrower than 500 points and the iPad file on a wider one is taken (Xcode's iphone and ipad idioms, #540), else the universal one; the type identifier is the set's, else public.data; a name the catalogs lack answers nil. A data set file over 1 MiB is left out of the manifest with a warning, so it answers nil too.",
+          "noFixture": "Data sets carry bytes, not pixels: DataAssetTests holds the manifest, the lookup by name and idiom, and Dime's reader."
         },
         {
           "api": "UIFont",

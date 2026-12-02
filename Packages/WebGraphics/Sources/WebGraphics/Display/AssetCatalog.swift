@@ -125,20 +125,38 @@ public struct FontResource: Hashable, Sendable {
     }
 }
 
+/// One file of a data set (`NSDataAsset`): its bytes as base64, as the manifest carries them, so
+/// they can be read at once; the idiom picks among a set's files as for images.
+public struct DataVariant: Hashable, Sendable {
+    public var idiom: String
+    public var base64: String
+    /// The file's uniform type identifier, when the set names one (`public.json`).
+    public var typeIdentifier: String?
+
+    public init(idiom: String = "universal", base64: String, typeIdentifier: String? = nil) {
+        self.idiom = idiom
+        self.base64 = base64
+        self.typeIdentifier = typeIdentifier
+    }
+}
+
 /// Every image and colour set of an app's catalogs, keyed by name (`Folder/name` for
 /// namespaced folders), and the font files it bundles, keyed by PostScript name.
 public struct AssetCatalog: Sendable, Equatable {
     public var images: [String: CatalogImage]
     public var colors: [String: [ColorVariant]]
     public var fonts: [String: FontResource]
+    /// The data sets (`NSDataAsset`), keyed by name like images.
+    public var data: [String: [DataVariant]]
     /// The languages the app's string catalogs and `.lproj` folders hold (`Bundle.localizations`),
     /// and the catalogs' source language (`Bundle.developmentLocalization`).
     public var localizations: [String]
     public var sourceLanguage: String?
 
     public init(images: [String: CatalogImage] = [:], colors: [String: [ColorVariant]] = [:], fonts: [String: FontResource] = [:],
-                localizations: [String] = [], sourceLanguage: String? = nil) {
+                localizations: [String] = [], sourceLanguage: String? = nil, data: [String: [DataVariant]] = [:]) {
         self.images = images
+        self.data = data
         self.colors = colors
         self.fonts = fonts
         self.localizations = localizations
@@ -153,6 +171,13 @@ public struct AssetCatalog: Sendable, Equatable {
     public static let empty = AssetCatalog()
 
     public func image(named name: String) -> CatalogImage? { images[name] }
+
+    /// The data set's file for an idiom as Xcode's Contents.json names it (`iphone`, `ipad`):
+    /// the idiom's own, else the universal one, else the first.
+    public func data(named name: String, idiom: String = "iphone") -> DataVariant? {
+        guard let variants = data[name] else { return nil }
+        return variants.first { $0.idiom == idiom } ?? variants.first { $0.idiom == "universal" } ?? variants.first
+    }
 
     /// The colour set's value for a colour scheme, with the same idiom and appearance rules as
     /// images; `nil` when the name is unknown.
