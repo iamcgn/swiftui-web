@@ -33,4 +33,11 @@ public struct IndexPath: Hashable, Sendable, Comparable, ExpressibleByArrayLiter
     public static func += (lhs: inout IndexPath, rhs: IndexPath) { lhs.append(rhs) }
     public var description: String { "[" + indexes.map(String.init).joined(separator: ", ") + "]" }
 }
+
+#if canImport(ObjectiveC)
+// With an Objective-C runtime (decision 0023) an index path bridges as itself in a value object
+// (ObjectiveCBridging.swift), as Foundation's bridges to `NSIndexPath`, so an `@objc` method can
+// take one (the table view data source's `cellForRowAt`).
+extension IndexPath: _ObjectiveCBridgeable, _WebValueBridged { public typealias _ObjectiveCType = _WebNSValue }
+#endif
 #endif

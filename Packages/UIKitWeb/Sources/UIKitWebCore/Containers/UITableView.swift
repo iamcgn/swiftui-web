@@ -18,6 +18,46 @@ extension IndexPath {
     public var section: Int { get { self[0] } set { self[0] = newValue } }
 }
 
+#if canImport(ObjectiveC)
+/// The methods that an object adopts to manage data and provide cells for a table view: an
+/// `@objc` protocol of optional methods with the Objective-C runtime, as UIKit's is, so code that
+/// reads a table's data source asks whether it implements one (`dataSource.numberOfSections?(in:
+/// self) ?? 0`, SwiftyFORM's previous/next field navigation).
+@preconcurrency @MainActor
+@objc public protocol UITableViewDataSource: NSObjectProtocol {
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell
+    @objc optional func numberOfSections(in tableView: UITableView) -> Int
+    @objc optional func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String?
+    @objc optional func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String?
+    @objc optional func tableView(_ tableView: UITableView, canEditRowAt indexPath: IndexPath) -> Bool
+    @objc optional func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath)
+    @objc optional func tableView(_ tableView: UITableView, canMoveRowAt indexPath: IndexPath) -> Bool
+    @objc optional func tableView(_ tableView: UITableView, moveRowAt sourceIndexPath: IndexPath, to destinationIndexPath: IndexPath)
+    @objc optional func sectionIndexTitles(for tableView: UITableView) -> [String]?
+    @objc optional func tableView(_ tableView: UITableView, sectionForSectionIndexTitle title: String, at index: Int) -> Int
+}
+
+/// What the table asks of its data source, with UIKit's answer for a method it doesn't implement.
+extension UITableViewDataSource {
+    func _webSections(in tableView: UITableView) -> Int { numberOfSections?(in: tableView) ?? 1 }
+    func _webTitleForHeader(_ tableView: UITableView, _ section: Int) -> String? { self.tableView?(tableView, titleForHeaderInSection: section) ?? nil }
+    func _webTitleForFooter(_ tableView: UITableView, _ section: Int) -> String? { self.tableView?(tableView, titleForFooterInSection: section) ?? nil }
+    func _webCanEdit(_ tableView: UITableView, _ indexPath: IndexPath) -> Bool { self.tableView?(tableView, canEditRowAt: indexPath) ?? true }
+    func _webCommit(_ tableView: UITableView, _ style: UITableViewCell.EditingStyle, _ indexPath: IndexPath) {
+        self.tableView?(tableView, commit: style, forRowAt: indexPath)
+    }
+    /// Without `canMoveRowAt`, a row shows the reorder control when the source implements `moveRowAt`, as UIKit's does.
+    func _webCanMove(_ tableView: UITableView, _ indexPath: IndexPath) -> Bool {
+        self.tableView?(tableView, canMoveRowAt: indexPath) ?? responds(to: #selector(UITableViewDataSource.tableView(_:moveRowAt:to:)))
+    }
+    func _webMove(_ tableView: UITableView, _ source: IndexPath, _ destination: IndexPath) { self.tableView?(tableView, moveRowAt: source, to: destination) }
+    func _webIndexTitles(_ tableView: UITableView) -> [String]? { sectionIndexTitles?(for: tableView) ?? nil }
+    func _webSection(_ tableView: UITableView, _ title: String, _ index: Int) -> Int {
+        self.tableView?(tableView, sectionForSectionIndexTitle: title, at: index) ?? index
+    }
+}
+#else
 /// The methods that an object adopts to manage data and provide cells for a table view.
 @preconcurrency @MainActor
 public protocol UITableViewDataSource: AnyObject {
@@ -45,6 +85,21 @@ extension UITableViewDataSource {
     public func sectionIndexTitles(for tableView: UITableView) -> [String]? { nil }
     public func tableView(_ tableView: UITableView, sectionForSectionIndexTitle title: String, at index: Int) -> Int { index }
 }
+
+extension UITableViewDataSource {
+    func _webSections(in tableView: UITableView) -> Int { numberOfSections(in: tableView) }
+    func _webTitleForHeader(_ tableView: UITableView, _ section: Int) -> String? { self.tableView(tableView, titleForHeaderInSection: section) }
+    func _webTitleForFooter(_ tableView: UITableView, _ section: Int) -> String? { self.tableView(tableView, titleForFooterInSection: section) }
+    func _webCanEdit(_ tableView: UITableView, _ indexPath: IndexPath) -> Bool { self.tableView(tableView, canEditRowAt: indexPath) }
+    func _webCommit(_ tableView: UITableView, _ style: UITableViewCell.EditingStyle, _ indexPath: IndexPath) {
+        self.tableView(tableView, commit: style, forRowAt: indexPath)
+    }
+    func _webCanMove(_ tableView: UITableView, _ indexPath: IndexPath) -> Bool { self.tableView(tableView, canMoveRowAt: indexPath) }
+    func _webMove(_ tableView: UITableView, _ source: IndexPath, _ destination: IndexPath) { self.tableView(tableView, moveRowAt: source, to: destination) }
+    func _webIndexTitles(_ tableView: UITableView) -> [String]? { sectionIndexTitles(for: tableView) }
+    func _webSection(_ tableView: UITableView, _ title: String, _ index: Int) -> Int { self.tableView(tableView, sectionForSectionIndexTitle: title, at: index) }
+}
+#endif
 
 /// Methods for managing selections, configuring section headers and footers, deleting and
 /// reordering cells, and performing other actions in a table view.
@@ -297,7 +352,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     open func indexPath(for cell: UITableViewCell) -> IndexPath? { visibleCellsByPath.first { $0.value === cell }?.key }
     open func rectForRow(at indexPath: IndexPath) -> CGRect { rowFrames[indexPath] ?? .zero }
     open func indexPathForRow(at point: CGPoint) -> IndexPath? { rowFrames.first { $0.value.contains(point) }?.key }
-    open var numberOfSections: Int { dataSource?.numberOfSections(in: self) ?? 0 }
+    open var numberOfSections: Int { dataSource?._webSections(in: self) ?? 0 }
     open func numberOfRows(inSection section: Int) -> Int { dataSource?.tableView(self, numberOfRowsInSection: section) ?? 0 }
 
     // MARK: Selection
@@ -341,9 +396,9 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     }
 
     private func configureEditing(of cell: UITableViewCell, at path: IndexPath) {
-        let editable = dataSource?.tableView(self, canEditRowAt: path) ?? false
+        let editable = dataSource?._webCanEdit(self, path) ?? false
         cell.editingStyle = editable ? (tableDelegate?.tableView(self, editingStyleForRowAt: path) ?? .delete) : .none
-        cell.canMove = editable && (dataSource?.tableView(self, canMoveRowAt: path) ?? false)
+        cell.canMove = editable && (dataSource?._webCanMove(self, path) ?? false)
         cell.setEditing(isEditing && editable, animated: false)
     }
 
@@ -390,12 +445,12 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     /// An editable row without a trailing configuration deletes with a "Delete" button, as
     /// UIKit's `commit editingStyle` path does.
     private func defaultDeleteActions(for path: IndexPath) -> UISwipeActionsConfiguration? {
-        guard dataSource?.tableView(self, canEditRowAt: path) ?? false,
+        guard dataSource?._webCanEdit(self, path) ?? false,
               (tableDelegate?.tableView(self, editingStyleForRowAt: path) ?? .delete) == .delete else { return nil }
         let title = tableDelegate?.tableView(self, titleForDeleteConfirmationButtonForRowAt: path) ?? "Delete"
         let delete = UIContextualAction(style: .destructive, title: title) { [weak self] _, _, done in
             guard let self else { return }
-            dataSource?.tableView(self, commit: .delete, forRowAt: path)
+            dataSource?._webCommit(self, .delete, path)
             done(true)
         }
         return UISwipeActionsConfiguration(actions: [delete])
@@ -453,7 +508,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
             let target = reorderTarget ?? origin
             reorderingRow = nil
             reorderTarget = nil
-            if target != origin { dataSource?.tableView(self, moveRowAt: origin, to: target) }
+            if target != origin { dataSource?._webMove(self, origin, target) }
             var update = BatchUpdateMapping(oldCounts: (0..<(rowCounts.keys.max().map { $0 + 1 } ?? 0)).map { rowCounts[$0] ?? 0 })
             update.moves = [origin: target]
             let retained = update.retained()
@@ -483,7 +538,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
         guard let cell = visibleCellsByPath[path] else { return }
         switch cell.editingStyle {
         case .insert:
-            dataSource?.tableView(self, commit: .insert, forRowAt: path)
+            dataSource?._webCommit(self, .insert, path)
         case .delete:
             if swipedRow == path { closeSwipe(animated: true); return }
             closeSwipe(animated: true)
@@ -725,7 +780,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
         rowCounts.removeAll()
         guard let dataSource else { contentSize = .zero; return }
         // The index strip's presence first: rows built below lay out beside it.
-        let titles = dataSource.sectionIndexTitles(for: self) ?? []
+        let titles = dataSource._webIndexTitles(self) ?? []
         sectionIndex.titles = titles
         sectionIndex.isHidden = titles.isEmpty
 
@@ -736,10 +791,10 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
             header.frame = CGRect(x: 0, y: y, width: width, height: header.frame.height)
             y += header.frame.height
         }
-        let sections = dataSource.numberOfSections(in: self)
+        let sections = dataSource._webSections(in: self)
         for section in 0..<sections {
-            let headerTitle = dataSource.tableView(self, titleForHeaderInSection: section)
-            let footerTitle = dataSource.tableView(self, titleForFooterInSection: section)
+            let headerTitle = dataSource._webTitleForHeader(self, section)
+            let footerTitle = dataSource._webTitleForFooter(self, section)
             let customHeader = tableDelegate?.tableView(self, viewForHeaderInSection: section)
             // The header: the plain style pads 22 above a titled first header; grouped sections
             // start under a 55.5 tall header (a first one) or 38 (later ones), untitled grouped
@@ -854,7 +909,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     /// Scrolls so the section the index title names starts at the top.
     func jumpToIndexTitle(_ title: String, at index: Int) {
         guard let dataSource else { return }
-        let section = dataSource.tableView(self, sectionForSectionIndexTitle: title, at: index)
+        let section = dataSource._webSection(self, title, index)
         guard section >= 0 else { return }
         let target = headerNaturalFrames[section]?.minY ?? rowFrames[IndexPath(row: 0, section: section)]?.minY ?? 0
         let maxOffset = max(0, contentSize.height - bounds.height)
@@ -1081,7 +1136,12 @@ open class UITableViewCell: UIView {
     public enum AccessoryType: Int, Sendable { case none = 0, disclosureIndicator, detailDisclosureButton, checkmark, detailButton }
     public enum SelectionStyle: Int, Sendable { case none = 0, blue, gray, `default` }
     public enum SeparatorStyle: Int, Sendable { case none = 0, singleLine }
+    #if canImport(ObjectiveC)
+    /// `@objc`, as UIKit's is, so a data source's `commit` method is an Objective-C method.
+    @objc public enum EditingStyle: Int, Sendable { case none = 0, delete, insert }
+    #else
     public enum EditingStyle: Int, Sendable { case none = 0, delete, insert }
+    #endif
 
     /// The style the cell was made with. Internal, as UIKit has no such property, so a subclass
     /// may declare a `style` of its own (SwiftyFORM's precision slider cell).
