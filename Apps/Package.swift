@@ -38,7 +38,7 @@ let package = Package(
     dependencies: [
         .package(name: "SwiftUIWeb", path: "..", traits: ["FoundationFormats", "DecimalFormatting"]),
         .package(name: "Shadows", path: "../Packages/Shadows", traits: ["DecimalFormatting"]),
-        .package(name: "UIKitWeb", path: "../Packages/UIKitWeb"),
+        .package(name: "UIKitWeb", path: "../Packages/UIKitWeb", traits: ["FoundationFormats"]),
         // Direct dependency so the PackageToJS command plugin (`swift package js`) is available here.
         .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.49.0"),
     ],

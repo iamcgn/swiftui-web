@@ -157,8 +157,11 @@ public final class DispatchQueue: Hashable, @unchecked Sendable {
     public let label: String
     public let qos: DispatchQoS
     private var specifics: [ObjectIdentifier: Any] = [:]
-    /// The queue whose work is running, for `getSpecific(key:)`.
-    nonisolated(unsafe) private static var current: DispatchQueue?
+    /// The queue whose work is running, for `getSpecific(key:)` and `__dispatch_queue_get_label(nil)`.
+    nonisolated(unsafe) fileprivate static var current: DispatchQueue?
+    /// The label as a C string, made the first time `__dispatch_queue_get_label` asks for it and
+    /// kept while the queue lives, as Dispatch keeps a queue's label.
+    private var cLabel: UnsafeMutablePointer<CChar>?
 
     public init(label: String, qos: DispatchQoS = .unspecified, attributes: Attributes = [], autoreleaseFrequency: AutoreleaseFrequency = .inherit, target: DispatchQueue? = nil) {
         self.label = label
@@ -166,6 +169,22 @@ public final class DispatchQueue: Hashable, @unchecked Sendable {
     }
 
     public enum AutoreleaseFrequency: Sendable { case inherit, workItem, never }
+
+    deinit {
+        if let cLabel {
+            cLabel.deallocate()
+        }
+    }
+
+    /// The label as a NUL-terminated C string that stays valid while the queue lives.
+    fileprivate var labelCString: UnsafePointer<CChar> {
+        if let cLabel { return UnsafePointer(cLabel) }
+        let bytes = label.utf8CString
+        let copy = UnsafeMutablePointer<CChar>.allocate(capacity: bytes.count)
+        bytes.withUnsafeBufferPointer { copy.initialize(from: $0.baseAddress!, count: $0.count) }
+        cLabel = copy
+        return UnsafePointer(copy)
+    }
 
     // Equal by identity, as a queue (a dispatch object) is: packages key their stores by one.
     public static func == (lhs: DispatchQueue, rhs: DispatchQueue) -> Bool { lhs === rhs }
@@ -236,6 +255,15 @@ public final class DispatchQueue: Hashable, @unchecked Sendable {
             work()
         }
     }
+}
+
+/// The label of `queue`, or of the queue whose work is running when `queue` is nil (C's
+/// `DISPATCH_CURRENT_QUEUE_LABEL`), as a C string that lives as long as the queue: Dispatch's
+/// `dispatch_queue_get_label`, which Swift names `__dispatch_queue_get_label` on Apple platforms.
+/// SwiftyBeaver names the thread a message was logged on with it. Work outside any queue's runs
+/// on the page's one thread, the main queue's.
+public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
+    (queue ?? DispatchQueue.current ?? DispatchQueue.main).labelCString
 }
 
 public final class DispatchGroup: @unchecked Sendable {

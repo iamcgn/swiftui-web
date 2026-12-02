@@ -7,8 +7,8 @@ module and the `Foundation` shadow re-export only when the app enables the `Core
 the SwiftUIWeb and Shadows packages. `Decimal`'s formatting (`.formatted(.currency(code:))`) lives
 in WebDecimalFormats, which the `Foundation` shadow re-exports only with the `DecimalFormatting`
 trait on Shadows; the same trait on SwiftUIWeb makes Charts plot a `Decimal`. `DateComponentsFormatter`, `ByteCountFormatter`, `MeasurementFormatter`, the list, duration and
-measurement styles, and `NSKeyedArchiver`, `NSKeyedUnarchiver` and `NSKeyedArchiveRootObjectKey` live in WebFoundationFormats, which `import Foundation` always re-exports and `import
-SwiftUI` re-exports with the `FoundationFormats` trait on SwiftUIWeb. ImageIO's image
+measurement styles, `NSKeyedArchiver`, `NSKeyedUnarchiver` and `NSKeyedArchiveRootObjectKey`, and the mutable object collections (`NSCountedSet`, `NSMutableArray`) live in WebFoundationFormats, which `import Foundation` always re-exports and `import
+SwiftUI` and `import UIKit` re-export with the `FoundationFormats` trait on SwiftUIWeb and UIKitWeb. ImageIO's image
 destinations (`CGImageDestinationCreateWithData`) live in WebImageDestination, which `import
 ImageIO` always brings and `import AVFoundation` (so `import AVKit`) re-exports with the
 `ImageWriting` trait on SwiftUIWeb, as Apple's AVFoundation re-exports ImageIO. Every other app's
@@ -37,11 +37,12 @@ CORE_DATA_NAMES = re.compile(
 # Decimal already links Foundation's Decimal; the formatting adds little beside it.
 DECIMAL_NAMES = re.compile(r"\bDecimal\b")
 
-# What makes an app need Foundation's extra formatting where it imports only SwiftUI: a name
-# WebFoundationFormats declares. `import Foundation` re-exports the module anyway; the trait makes
-# `import SwiftUI` re-export it too, as Apple's SwiftUI re-exports Foundation.
+# What makes an app need Foundation's extra formatting where it imports only SwiftUI or UIKit: a
+# name WebFoundationFormats declares. `import Foundation` re-exports the module anyway; the trait
+# makes `import SwiftUI` and `import UIKit` re-export it too, as Apple's re-export Foundation
+# (UIImageColors counts colours in an `NSCountedSet` with only `import UIKit`).
 FORMATS_NAMES = re.compile(
-    r"\b(?:DateComponentsFormatter|ByteCountFormatter|MeasurementFormatter|MeasurementFormatUnitUsage|NSCalendar|ListFormatStyle|currencyCode|currencySymbol|NSKeyedArchiver|NSKeyedUnarchiver|NSKeyedArchiveRootObjectKey)\b"
+    r"\b(?:NSCountedSet|NSMutableArray|NSMutableSet|NSEnumerator|DateComponentsFormatter|ByteCountFormatter|MeasurementFormatter|MeasurementFormatUnitUsage|NSCalendar|ListFormatStyle|currencyCode|currencySymbol|NSKeyedArchiver|NSKeyedUnarchiver|NSKeyedArchiveRootObjectKey)\b"
     r"|\.list\(type:|\.measurement\(width:|\.units\(allowed:|\.time\(pattern:|\bLocale\.(?:Language|LanguageCode|Region|Script)\b"
     r"|containerURL\(forSecurityApplicationGroupIdentifier:"
 )
@@ -57,8 +58,8 @@ TRAITS = {
                  "files that import only SwiftUI or Foundation will not see @FetchRequest or NSPredicate"),
     "DecimalFormatting": (DECIMAL_NAMES, ("Shadows", "SwiftUIWeb"), "uses Decimal",
                           "files that import Foundation will not see Decimal.formatted or Decimal.FormatStyle, and Charts will not plot a Decimal"),
-    "FoundationFormats": (FORMATS_NAMES, ("SwiftUIWeb",), "uses Foundation's extra formatting",
-                          "files that import only SwiftUI will not see DateComponentsFormatter, ByteCountFormatter, measurement or list formatting, or NSKeyedArchiver"),
+    "FoundationFormats": (FORMATS_NAMES, ("SwiftUIWeb", "UIKitWeb"), "uses Foundation's extra formatting",
+                          "files that import only SwiftUI or UIKit will not see DateComponentsFormatter, ByteCountFormatter, measurement or list formatting, NSKeyedArchiver, or NSCountedSet and NSMutableArray"),
     "ImageWriting": (IMAGE_WRITING_NAMES, ("SwiftUIWeb",), "writes image files",
                      "files that import only AVFoundation or AVKit will not see CGImageDestination"),
 }
