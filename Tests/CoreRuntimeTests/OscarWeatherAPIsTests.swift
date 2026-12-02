@@ -68,6 +68,11 @@ private final class SyncDelegate: NSObject, WCSessionDelegate, @unchecked Sendab
         #expect(values.widgetRenderingMode == .accented && values.widgetRenderingMode.description == "accented")
         #expect(values.widgetFamily == .accessoryRectangular)
         _ = Text("12°").widgetAccentable().environment(\.widgetRenderingMode, .vibrant)
+        // The radar widget's image asks to be desaturated and tinted; a page keeps its colors.
+        let modes: [WidgetAccentedRenderingMode?] = [.accented, .desaturated, .accentedDesaturated, .fullColor, nil]
+        #expect(modes.compactMap { $0?.description } == ["accented", "desaturated", "accentedDesaturated", "fullColor"])
+        let radar: Image = Image(systemName: "cloud.rain").widgetAccentedRenderingMode(.accentedDesaturated)
+        _ = radar.resizable().widgetAccentable()
     }
 
     @Test func aPageHasNoPairedWatchToSyncWith() async throws {

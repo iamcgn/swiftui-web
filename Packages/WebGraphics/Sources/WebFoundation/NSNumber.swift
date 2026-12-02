@@ -21,13 +21,13 @@ open class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
     public init(value: Int8) { storage = .int(Int64(value)) }
     public init(value: Int16) { storage = .int(Int64(value)) }
     public init(value: Int32) { storage = .int(Int64(value)) }
-    public init(value: Int64) { storage = .int(value) }
+    public required init(value: Int64) { storage = .int(value) }
     public init(value: UInt) { storage = .uint(UInt64(value)) }
     public init(value: UInt8) { storage = .uint(UInt64(value)) }
     public init(value: UInt16) { storage = .uint(UInt64(value)) }
     public init(value: UInt32) { storage = .uint(UInt64(value)) }
     public init(value: UInt64) { storage = .uint(value) }
-    public init(value: Double) { storage = .double(value) }
+    public required init(value: Double) { storage = .double(value) }
     public init(value: Float) { storage = .double(Double(value)) }
     public init(value: Bool) { storage = .bool(value) }
 
@@ -184,6 +184,12 @@ extension NSNumber {
     public var stringValue: String { description }
 }
 #endif
+
+extension NSNumber {
+    /// The number as text. Numbers print the same in every locale here (decimal point, no
+    /// grouping), as Foundation's do with `nil` or the POSIX locale (GRDB stores decimals so).
+    public func description(withLocale locale: Any?) -> String { description }
+}
 
 #if !canImport(ObjectiveC)
 extension NSNumber: Hashable, CustomStringConvertible {
