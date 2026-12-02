@@ -1,8 +1,7 @@
 // Foundation members apps reach for that FoundationEssentials lacks on wasm (decision 0021,
 // the Ember app): `JSONSerialization` over the JSON parser and writer the coders use,
 // `trimmingCharacters(in:)` over the `CharacterSet` stand-in, the byte-count format style
-// (`.byteCount(style:)`, as ICU's en_US: "1.2 MB", "Zero KB"), the compact-name notation on
-// integers ("1.2K", "3.4M", as ICU's short compact form), and a file URL's resource values
+// (`.byteCount(style:)`, as ICU's en_US: "1.2 MB", "Zero KB"), and a file URL's resource values
 // (size, modification date, directory) from the in-memory file system, and the security-scoped
 // access a picked file's URL asks for (always granted: the URL names the app's own copy).
 #if os(WASI)
@@ -212,85 +211,7 @@ extension BinaryInteger {
     public func formatted(_ style: ByteCountFormatStyle) -> String { style.format(Int64(self)) }
 }
 
-// MARK: - Compact notation
-
-extension NumberFormatStyleConfiguration {
-    /// How large numbers are written.
-    public struct Notation: Hashable, Sendable {
-        package enum Kind: Hashable, Sendable { case automatic, compactName, scientific }
-        package let kind: Kind
-        public static let automatic = Notation(kind: .automatic)
-        public static let compactName = Notation(kind: .compactName)
-        public static let scientific = Notation(kind: .scientific)
-    }
-}
-
-extension _NumberFormatting {
-    /// The number in ICU's short compact form: 1200 → "1.2K", 3_400_000 → "3.4M", 999 unchanged;
-    /// two significant digits under ten of a unit, otherwise whole units.
-    public func formatCompact(_ value: Double) -> String {
-        let magnitude = abs(value)
-        guard magnitude >= 1000 else { return format(value) }
-        let units: [(Double, String)] = [(1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")]
-        for (scale, suffix) in units where magnitude >= scale {
-            var scaled = magnitude / scale
-            var formatting = _NumberFormatting()
-            formatting.maximumFractionDigits = scaled < 10 ? 1 : 0
-            formatting.usesGrouping = false
-            var text = formatting.format(scaled)
-            // Rounding up to the next unit (999.6K → "1M").
-            if let rounded = Double(text), rounded >= 1000, let next = units.first(where: { $0.0 == scale * 1000 }) {
-                scaled = rounded / 1000
-                text = formatting.format(scaled)
-                return (value < 0 ? "-" : "") + text + next.1
-            }
-            return (value < 0 ? "-" : "") + text + suffix
-        }
-        return format(value)
-    }
-}
-
-extension IntegerFormatStyle {
-    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> _CompactIntegerFormatStyle<Value> {
-        _CompactIntegerFormatStyle(core: core, notation: notation)
-    }
-}
-
-/// An integer style with a notation chosen (`.number.notation(.compactName)`).
-public struct _CompactIntegerFormatStyle<Value: BinaryInteger>: FormatStyle, Hashable, Sendable {
-    public var core: _NumberFormatting
-    public var notation: NumberFormatStyleConfiguration.Notation
-    public func format(_ value: Value) -> String {
-        switch notation.kind {
-        case .compactName: return core.formatCompact(Double(value))
-        case .scientific:
-            let magnitude = Double(value)
-            guard magnitude != 0 else { return "0E0" }
-            let exponent = Int(magnitude.magnitude.log10().rounded(.down))
-            var formatting = core
-            formatting.maximumFractionDigits = 3
-            formatting.usesGrouping = false
-            return formatting.format(magnitude / Double(exponent).pow10) + "E" + String(exponent)
-        case .automatic: return core.format(value)
-        }
-    }
-    public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
-    public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-}
-
-extension Double {
-    fileprivate func log10() -> Double {
-        var value = self, count = 0.0
-        while value >= 10 { value /= 10; count += 1 }
-        while value < 1 && value > 0 { value *= 10; count -= 1 }
-        return count
-    }
-    fileprivate var pow10: Double {
-        var result = 1.0
-        if self >= 0 { for _ in 0..<Int(self) { result *= 10 } } else { for _ in 0..<Int(-self) { result /= 10 } }
-        return result
-    }
-}
+// The compact-name and scientific notations are in FormatStyle.swift, on every number style.
 
 // MARK: - Resource values
 

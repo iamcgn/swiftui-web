@@ -526,12 +526,6 @@ extension _NumberFormatting {
         return copy
     }
 
-    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> _NumberFormatting {
-        var copy = self
-        copy.notation = notation.notation
-        return copy
-    }
-
     public func rounded(rule: FloatingPointRoundingRule, increment: Double?) -> _NumberFormatting {
         var copy = self
         copy.roundingRule = rule
@@ -550,7 +544,7 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
     public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
     public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
-    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core = core.notation(notation); return copy }
+    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
     public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Int? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment.map(Double.init)); return copy }
 
     /// The integer as a percentage (7 → "7%").
@@ -587,7 +581,7 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
     public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
     public func sign(strategy: NumberFormatStyleConfiguration.SignDisplayStrategy) -> Self { var copy = self; copy.core = core.sign(strategy: strategy); return copy }
-    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core = core.notation(notation); return copy }
+    public func notation(_ notation: NumberFormatStyleConfiguration.Notation) -> Self { var copy = self; copy.core.notation = notation.notation; return copy }
     public func rounded(rule: FloatingPointRoundingRule = .toNearestOrEven, increment: Double? = nil) -> Self { var copy = self; copy.core = core.rounded(rule: rule, increment: increment); return copy }
 
     /// The value as a percentage (0.25 → "25%").
