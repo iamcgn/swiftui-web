@@ -557,7 +557,7 @@ struct CoreDataTests {
         #expect(ran)
         #expect(coordinator.performAndWait { coordinator.persistentStores.count } == 1)
         // The async form returns the block's value and rethrows its error (issue 553).
-        #expect(try await coordinator.perform { coordinator.persistentStores.count } == 1)
+        #expect(await coordinator.perform { coordinator.persistentStores.count } == 1)
         struct Failed: Error {}
         await #expect(throws: Failed.self) { try await coordinator.perform { () throws -> Int in throw Failed() } }
     }
