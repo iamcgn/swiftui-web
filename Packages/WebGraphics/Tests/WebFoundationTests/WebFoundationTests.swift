@@ -362,6 +362,14 @@ import Foundation
                 #expect(fixed.format(value) == expected, "\(value) \(digits): \(fixed.format(value))")
             }
         }
+        // Past 2^53 an integer keeps its own digits in a notation too (issue 558).
+        var exact = scientific
+        exact.minimumSignificantDigits = 1
+        exact.maximumSignificantDigits = 17
+        for integer: Int64 in [10_000_000_000_000_001, 10_000_000_000_000_000, 9_007_199_254_740_993, -9_223_372_036_854_775_807] {
+            #expect(exact.format(integer) == integer.formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(locale)), "\(integer): \(exact.format(integer))")
+        }
+        #expect(exact.format(Int64(10_000_000_000_000_001)) != exact.format(Int64(10_000_000_000_000_000)))
         for integer in [0, 7, 999, 1000, 1234, 15_000, 123_456, -98_765, 1_000_000] {
             #expect(compact.format(integer) == integer.formatted(.number.notation(.compactName).locale(locale)), "\(integer): \(compact.format(integer))")
             #expect(scientific.format(integer) == integer.formatted(.number.notation(.scientific).locale(locale)), "\(integer): \(scientific.format(integer))")

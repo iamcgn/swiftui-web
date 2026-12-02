@@ -83,6 +83,9 @@ extension Locale: CurrencyNaming {}
         #expect(magnitude.formatted(.number.notation(.compactName).precision(.fractionLength(magnitude < 10_000 ? 1 : 0)).locale(english)) == "1.5K")
         #expect(25_400.0.formatted(.number.notation(.compactName).precision(.fractionLength(0)).locale(english)) == "25K")
         #expect(1234.formatted(.number.notation(.scientific).locale(english)) == "1.234E3")
+        // An integer past 2^53 keeps its digits (issue 558).
+        #expect(Int64(10_000_000_000_000_001).formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(english)) == "1.0000000000000001E16")
+        #expect(Int64(10_000_000_000_000_000).formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(english)) == "1E16")
     }
 
     @Test func lists() {

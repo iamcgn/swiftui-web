@@ -73,8 +73,9 @@ public struct _NumberFormatting: Hashable, Sendable {
         if style == .decimal {
             switch notation {
             case .automatic: break
-            case .compactName: return formatCompact(value)
-            case .scientific: return formatScientific(value)
+            case .compactName, .scientific:
+                let (digits, exponent) = Self.decimalDigits(abs(value))
+                return formatNotation(digits: digits, exponent: exponent, negative: value < 0)
             }
         }
         if let increment = roundingIncrement, increment > 0 {
@@ -98,6 +99,12 @@ public struct _NumberFormatting: Hashable, Sendable {
         // ICU rounds the shortest decimal representation (2.675 → "2.68"), not the binary value.
         var (digits, exponent) = Self.decimalDigits(abs(value))
         if case .percent = style { exponent += 2 }
+        return formatFraction(digits: digits, exponent: exponent, negative: value < 0)
+    }
+
+    /// Decimal digits `0.d₁d₂… × 10^exponent` (already in percent for a percentage) at the
+    /// style's fraction digits.
+    private func formatFraction(digits: [UInt8], exponent: Int, negative isNegative: Bool) -> String {
         let range = fractionRange
         var integer: [UInt8] = exponent > 0 ? Array(digits.prefix(exponent)) : []
         while integer.count < max(0, exponent) { integer.append(0) }
@@ -108,7 +115,7 @@ public struct _NumberFormatting: Hashable, Sendable {
             let restNonZero = fraction[(range.upperBound + 1)...].contains { $0 != 0 }
             fraction.removeSubrange(range.upperBound...)
             let lastKept = range.upperBound > 0 ? fraction[range.upperBound - 1] : (integer.last ?? 0)
-            if Self.roundsUp(next: next, restNonZero: restNonZero, lastKept: lastKept, rule: roundingRule, negative: value < 0) {
+            if Self.roundsUp(next: next, restNonZero: restNonZero, lastKept: lastKept, rule: roundingRule, negative: isNegative) {
                 Self.increment(&integer, &fraction)
             }
         }
@@ -117,7 +124,7 @@ public struct _NumberFormatting: Hashable, Sendable {
         while integer.count > 1, integer.first == 0 { integer.removeFirst() }
         var integerPart = integer.isEmpty ? "0" : integer.map { String($0) }.joined()
         if usesGrouping { integerPart = Self.grouped(integerPart) }
-        let negative = value < 0 && (integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
+        let negative = isNegative && (integer.contains { $0 != 0 } || fraction.contains { $0 != 0 })
         return assemble(integer: integerPart, fraction: fraction.map { String($0) }.joined(), negative: negative)
     }
 
@@ -127,33 +134,55 @@ public struct _NumberFormatting: Hashable, Sendable {
             && maximumSignificantDigits == nil && roundingIncrement == nil
     }
 
+    /// Decimal digits `0.d₁d₂… × 10^exponent` in the style's notation, worked on the digits so an
+    /// integer past 2^53 keeps every one (issue 558).
+    private func formatNotation(digits: [UInt8], exponent: Int, negative: Bool) -> String {
+        switch notation {
+        case .automatic: return formatPlain(digits: digits, exponent: exponent, negative: negative)
+        case .compactName: return formatCompact(digits: digits, exponent: exponent, negative: negative)
+        case .scientific: return formatScientific(digits: digits, exponent: exponent, negative: negative)
+        }
+    }
+
+    /// The digits at the style's precision, with no notation.
+    private func formatPlain(digits: [UInt8], exponent: Int, negative: Bool) -> String {
+        var plain = self
+        plain.notation = .automatic
+        if let increment = roundingIncrement, increment > 0 {
+            // An increment rounds a Double, as the plain style does.
+            var text = digits.isEmpty ? "0" : "0." + digits.map { String($0) }.joined()
+            text += "e" + String(exponent)
+            return plain.format((Double(text) ?? 0) * (negative ? -1 : 1))
+        }
+        if let minimum = minimumSignificantDigits {
+            return plain.formatSignificant(digits: digits, exponent: exponent, negative: negative, minimum: minimum, maximum: maximumSignificantDigits)
+        }
+        return plain.formatFraction(digits: digits, exponent: exponent, negative: negative)
+    }
+
     /// The value in en_US compact notation: divided by the largest of a thousand, a million, a
     /// billion and a trillion it reaches, with K, M, B or T after it. Without a precision, ICU
     /// keeps two significant digits but never drops a whole digit ("1.2K", "12K", "123K"); a
     /// value that rounds up to a thousand of one unit is written in the next ("1M").
-    private func formatCompact(_ value: Double) -> String {
-        let units: [Double] = [1, 1e3, 1e6, 1e9, 1e12]
+    private func formatCompact(digits: [UInt8], exponent: Int, negative: Bool) -> String {
         let suffixes = ["", "K", "M", "B", "T"]
-        let magnitude = abs(value)
-        var index = 0
-        while index < units.count - 1, magnitude >= units[index + 1] { index += 1 }
-        var plain = self
-        plain.notation = .automatic
+        // Whole digits: the exponent of a value at least 1 (1000 is 0.1 × 10^4).
+        var index = digits.isEmpty ? 0 : min(suffixes.count - 1, max(0, (exponent - 1) / 3))
         while true {
-            let scaled = value / units[index]
-            var shown = plain
+            let scaled = exponent - 3 * index
+            var shown = self
             if hasDefaultPrecision {
-                if abs(scaled) >= 10 {
+                if !digits.isEmpty, scaled >= 2 {
                     shown.maximumFractionDigits = 0
                 } else {
                     shown.minimumSignificantDigits = 1
                     shown.maximumSignificantDigits = 2
                 }
             }
-            var text = shown.format(scaled)
-            if index < units.count - 1, Self.shownMagnitude(text) >= 1000 { index += 1; continue }
+            var text = shown.formatPlain(digits: digits, exponent: scaled, negative: negative)
+            if index < suffixes.count - 1, Self.shownWholeDigits(text) > 3 { index += 1; continue }
             // ICU's compact form keeps the minus on a negative value that rounds to zero ("-0").
-            if value < 0, signDisplay == .automatic, text.first != "-" { text = "-" + text }
+            if negative, !digits.isEmpty, signDisplay == .automatic, text.first != "-" { text = "-" + text }
             return text + suffixes[index]
         }
     }
@@ -161,32 +190,28 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// The value as a mantissa from 1 up to 10 and its power of ten, en_US style ("1.234E3",
     /// "1.5E-3", "0E0"); the mantissa follows the style's precision, six fraction digits at most
     /// by default, and is never grouped.
-    private func formatScientific(_ value: Double) -> String {
-        let (digits, exponent) = Self.decimalDigits(abs(value))
+    private func formatScientific(digits: [UInt8], exponent: Int, negative: Bool) -> String {
         var plain = self
-        plain.notation = .automatic
         plain.usesGrouping = false
-        guard let first = digits.first else { return plain.format(0.0) + "E0" }
-        var mantissaText = String(first)
-        if digits.count > 1 { mantissaText += "." + digits.dropFirst().map { String($0) }.joined() }
+        guard !digits.isEmpty else { return plain.formatPlain(digits: [], exponent: 0, negative: false) + "E0" }
+        var text = plain.formatPlain(digits: digits, exponent: 1, negative: negative)
         var power = exponent - 1
-        var mantissa = (Double(mantissaText) ?? 0) * (value < 0 ? -1 : 1)
-        var text = plain.format(mantissa)
-        if Self.shownMagnitude(text) >= 10 {
+        if Self.shownWholeDigits(text) > 1 {
             // 9.9999999 rounds to "10": write it as the next power instead.
             power += 1
-            mantissa /= 10
-            text = plain.format(mantissa)
+            text = plain.formatPlain(digits: digits, exponent: 0, negative: negative)
         }
         return text + "E" + String(power)
     }
 
-    /// The size of the number a formatted text shows (its digits and point; signs, grouping and
-    /// suffixes ignored).
-    private static func shownMagnitude(_ text: String) -> Double {
-        var cleaned = ""
-        for character in text where character.isNumber || character == "." { cleaned.append(character) }
-        return Double(cleaned) ?? 0
+    /// How many whole digits a formatted text shows (grouping, signs and suffixes ignored).
+    private static func shownWholeDigits(_ text: String) -> Int {
+        var count = 0
+        for character in text {
+            if character == "." { break }
+            if character.isNumber { count += 1 }
+        }
+        return count
     }
 
     /// Whether dropping digits from `next` on (the rest non-zero or not) rounds the last kept
@@ -337,8 +362,13 @@ public struct _NumberFormatting: Hashable, Sendable {
     }
 
     public func format<I: BinaryInteger>(_ value: I) -> String {
-        // The notations work on the value's size, which a Double holds closely enough.
-        if style == .decimal, notation != .automatic { return format(Double(value)) }
+        if style == .decimal, notation != .automatic {
+            // The integer's own digits, not a Double's 53 bits (issue 558).
+            var digits = String(value.magnitude).compactMap { $0.wholeNumberValue.map(UInt8.init) }
+            let exponent = digits == [0] ? 0 : digits.count
+            while let last = digits.last, last == 0 { digits.removeLast() }
+            return formatNotation(digits: digits, exponent: exponent, negative: value < 0)
+        }
         if let minimum = minimumSignificantDigits, roundingIncrement == nil {
             // The integer's own digits, not a Double's 53 bits; an integer percentage is already
             // in percent (7 → "7%"), so it isn't scaled.
