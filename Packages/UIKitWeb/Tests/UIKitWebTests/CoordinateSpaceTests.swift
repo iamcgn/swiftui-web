@@ -27,6 +27,11 @@ import UIKit
         #expect(accessory.convert(CGPoint.zero, to: space) == CGPoint(x: 10, y: 30))
         #expect(accessory.convert(CGPoint.zero, to: container) == CGPoint(x: 10, y: 30))
         #expect(container.convert(CGRect(x: 1, y: 1, width: 2, height: 2), from: space) == CGRect(x: 1, y: 1, width: 2, height: 2))
+
+        // A window scene's coordinate space is the screen's.
+        let scene = UIWindowScene(session: UISceneSession())
+        #expect(scene.coordinateSpace.bounds == CGRect(x: 0, y: 0, width: 320, height: 480))
+        #expect(accessory.convert(accessory.bounds, to: scene.coordinateSpace) == CGRect(x: 30, y: 130, width: 50, height: 40))
     }
 
     @Test func anInputViewController() {
