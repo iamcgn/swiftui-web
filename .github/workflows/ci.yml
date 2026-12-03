@@ -401,7 +401,8 @@ jobs:
   diag578:
     needs: pick
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
+    # The candidate SDK (v0.1.5, not released) is only on the laptop-sweep Mac.
+    runs-on: [self-hosted, laptop-sweep]
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true }   # Apps/upstream: the apps of decision 0021 at their pins
@@ -457,11 +458,13 @@ jobs:
       # Speech (decision 0022) runs in the runner's installed Google Chrome, sandbox on, from a
       # persistent profile; the on-device components (SODA and the en-US pack, 219 MB from
       # Google) are cached per Chrome version so the download happens once, not per run.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.3, decision 0023)
+      - name: "DIAG 578 — the candidate Objective-C runtime SDK v0.1.5 (patch swift/0007), from this Mac"
         run: |
           . ~/.swiftly/env.sh
-          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.3/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 319919bbbe5c2b4e9329ba562fa71dd64131dd6d683b50abfafd2492b5e1e5af
+          bundle="$HOME/swift-objc-wasm-releases/v0.1.5/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz"
+          cat "$(dirname "$bundle")/checksum.txt"
+          swift sdk remove swift-6.3.3-RELEASE_wasm-objc 2>/dev/null || true
+          swift sdk install "$bundle"
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: "DIAG 578 — a wasm-opt that only copies (the linker's and the packager's)"
@@ -469,24 +472,15 @@ jobs:
           mkdir -p .build/nowasmopt
           printf '%s\n' '#!/bin/bash' 'in=""; out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) in="$1"; shift;; esac; done' 'echo "wasm-opt shim: $in -> $out"; [ "$in" -ef "$out" ] || cp "$in" "$out"' > .build/nowasmopt/wasm-opt
           chmod +x .build/nowasmopt/wasm-opt
-      - name: "DIAG 578 — -Osize, no -internalize-at-link (no wasm-opt, names kept)"
-        continue-on-error: true
+      - name: "DIAG 578 — SwiftUI-2048's release build as the landing page makes it, in Chromium (v0.1.5)"
         run: |
           . ~/.swiftly/env.sh
-          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_INTERNALIZE=0 SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
           ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
           python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-nointernal) 2>&1 | tee .build/2048-probe.txt || true
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-release-v015)
           kill %1 || true
-          # The instruction the trap names, with the 60 before it (wabt's disassembly has offsets).
-          brew list --formula wabt >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install wabt
-          OFF=$(grep -o 'layoutSubtreeIfNeeded[^)]*:0x[0-9a-f]*' .build/2048-probe.txt | head -1 | sed 's/.*:0x//')
-          echo "trap offset: $OFF"
-          wasm-objdump -d Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm > .build/2048.objdump || true
-          grep -n -B60 -A2 "^ 0*$OFF:" .build/2048.objdump | cut -c1-160 || true
-          grep -n "^ *- type\[2\]\|^ - type\[2\]" .build/2048.objdump | head -2 || true
-          wasm-objdump -x -j Type Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm | sed -n '1,8p' || true
       - name: Stop this job's local servers
         if: always() && runner.environment == 'self-hosted'
         run: scripts/ci-stop-local-servers.sh
