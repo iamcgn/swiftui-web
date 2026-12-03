@@ -260,9 +260,9 @@ extension Published.Publisher: Publisher {
     /// object is known; `$property` from inside the object).
     @MainActor public func _subscribe(_ receive: @escaping @MainActor (Value) -> Void,
                                       _ complete: @escaping @MainActor (Subscribers.Completion<Never>) -> Void) -> AnyCancellable {
-        guard let object = object as? any ObservableObject, let read = read else { return AnyCancellable {} }
+        guard let object = object, let read = read else { return AnyCancellable {} }
         receive(read())
-        return object.objectWillChange.subscribe { Task { @MainActor in receive(read()) } }
+        return _publishedChanges(of: object).subscribe { Task { @MainActor in receive(read()) } }
     }
 }
 

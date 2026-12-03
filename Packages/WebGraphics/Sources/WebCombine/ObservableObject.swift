@@ -63,19 +63,30 @@ private struct WeakObject {
     weak var object: AnyObject?
 }
 
+/// The publisher kept for an object by identity, created on first access.
+private func keptPublisher(for object: AnyObject) -> ObservableObjectPublisher {
+    nonisolated(unsafe) let object = object
+    return MainActor.assumeIsolated {
+        let key = ObjectIdentifier(object)
+        if let entry = objectPublishers[key], entry.object.object === object { return entry.publisher }
+        if objectPublishers.count > 64 { objectPublishers = objectPublishers.filter { $0.value.object.object != nil } }
+        let publisher = ObservableObjectPublisher()
+        objectPublishers[key] = (WeakObject(object: object), publisher)
+        return publisher
+    }
+}
+
+/// The publisher a `@Published` property of `object` announces its changes on: the object's
+/// `objectWillChange` when it is an `ObservableObject`, otherwise one kept for the object, as
+/// Combine lets `@Published` sit in any class (2026-12-03, TCA's `Logger`).
+func _publishedChanges(of object: AnyObject) -> ObservableObjectPublisher {
+    if let observable = object as? any ObservableObject { return observable.objectWillChange }
+    return keptPublisher(for: object)
+}
+
 extension ObservableObject {
     /// The default publisher: one per object, created on first access.
-    public var objectWillChange: ObservableObjectPublisher {
-        nonisolated(unsafe) let object = self
-        return MainActor.assumeIsolated {
-            let key = ObjectIdentifier(object)
-            if let entry = objectPublishers[key], entry.object.object === object { return entry.publisher }
-            if objectPublishers.count > 64 { objectPublishers = objectPublishers.filter { $0.value.object.object != nil } }
-            let publisher = ObservableObjectPublisher()
-            objectPublishers[key] = (WeakObject(object: object), publisher)
-            return publisher
-        }
-    }
+    public var objectWillChange: ObservableObjectPublisher { keptPublisher(for: self) }
 }
 
 // MARK: - Published
@@ -112,7 +123,7 @@ public struct Published<Value> {
         set {}
     }
 
-    public static subscript<EnclosingSelf: ObservableObject>(
+    public static subscript<EnclosingSelf: AnyObject>(
         _enclosingInstance object: EnclosingSelf,
         wrapped wrappedKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Value>,
         storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>
@@ -120,12 +131,12 @@ public struct Published<Value> {
         get { object[keyPath: storageKeyPath].stored }
         set {
             nonisolated(unsafe) let target = object
-            MainActor.assumeIsolated { target.objectWillChange.send() }
+            MainActor.assumeIsolated { _publishedChanges(of: target).send() }
             object[keyPath: storageKeyPath].stored = newValue
         }
     }
 
-    public static subscript<EnclosingSelf: ObservableObject>(
+    public static subscript<EnclosingSelf: AnyObject>(
         _enclosingInstance object: EnclosingSelf,
         projected projectedKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Publisher>,
         storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>

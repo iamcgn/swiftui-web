@@ -107,6 +107,23 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         #expect(changes == 3)
     }
 
+    /// Combine lets `@Published` sit in a class that is not an `ObservableObject`, as TCA's
+    /// `Logger` does: the property stores and reads, and `$property` still publishes its values.
+    @Test func publishedInAPlainClass() async {
+        final class Log {
+            @Published var lines: [String] = []
+        }
+        let log = Log()
+        var seen: [[String]] = []
+        let s = log.$lines.sink { seen.append($0) }
+        log.lines.append("a")
+        log.lines = ["a", "b"]
+        #expect(log.lines == ["a", "b"])
+        for _ in 0..<20 where seen.count < 3 { await Task.yield() }
+        #expect(seen.first == [] && seen.last == ["a", "b"])
+        s.cancel()
+    }
+
     @Test func transformingAndFilteringOperators() {
         let subject = PassthroughSubject<Int, Never>()
         var out: [String] = []
