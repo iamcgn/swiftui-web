@@ -3151,6 +3151,12 @@
           "noFixture": "Nothing to draw; EhPandaFoundationTests runs the same calls on macOS against Apple's Dispatch"
         },
         {
+          "api": "uncheckedUseMainSerialExecutor (ConcurrencyExtras' switch, left out of that package on WASI)",
+          "status": "full",
+          "notes": "pf-everyday (2026-12-03, TCA's TestStore in CriticalMaps and OnlineStoreTCA): WebFoundation declares it on wasm, disfavoured so a ConcurrencyExtras that declares it too wins; one thread runs one job at a time in order, so the switch only records its value.",
+          "noFixture": "Nothing to draw; MainSerialExecutorTests runs it under Node"
+        },
+        {
           "api": "import UIKit re-exports Foundation's mutable object collections (NSCountedSet, NSMutableArray) with the FoundationFormats trait",
           "status": "full",
           "notes": "pf-everyday (2026-12-02, UIImageColors in EhPanda, decision 0024): UIKitWeb's FoundationFormats trait makes `import UIKit` re-export WebFoundationFormats on wasm, as Apple's UIKit re-exports Foundation; traits.py asks for it.",
