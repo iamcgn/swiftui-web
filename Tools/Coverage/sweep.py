@@ -2344,7 +2344,10 @@ let package = Package(
 
 ERROR = re.compile(r"^(/[^:\n]+\.swift):(\d+):(\d+): error: (.+)$", re.MULTILINE)
 NO_MODULE = re.compile(r"no such module '([^']+)'")
-UNATTRIBUTED = re.compile(r"^(.*\berror: .+)$", re.MULTILINE)
+# The compiler quotes the source under a diagnostic as "345 |     code" lines; a quoted line that
+# holds `error: Error` (a delegate's parameter) is not a diagnostic, and taking it hid Gem's crash.
+SOURCE_EXCERPT = re.compile(r"^\s*\d*\s*\|")
+UNATTRIBUTED = re.compile(r"^(?!\s*\d*\s*\|)(.*\berror: .+)$", re.MULTILINE)
 ERROR_LINE = re.compile(r"^(/[^:\n]+\.swift):(\d+):(\d+): error: (.+)$")
 NOTE_LINE = re.compile(r"^/[^:\n]+:\d+:\d+: note: .+$")
 OTHER_DIAGNOSTIC = re.compile(r"^/[^:\n]+:\d+:\d+: (?:error|warning): ")
@@ -2360,7 +2363,7 @@ def crash_tail(out: str, keep: int = 40, last: int = 20) -> str:
     """What a module that failed with none of its errors in the app keeps for the log: the lines
     that name a crash (at most `keep` of them) and then the output's last `last` lines."""
     lines = out.splitlines()
-    named = [n for n, line in enumerate(lines) if CRASH_LINE.search(line)][:keep]
+    named = [n for n, line in enumerate(lines) if CRASH_LINE.search(line) and not SOURCE_EXCERPT.match(line)][:keep]
     picked = sorted(set(named) | set(range(max(0, len(lines) - last), len(lines))))
     text, previous = [], -1
     for n in picked:
