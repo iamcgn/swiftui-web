@@ -4,9 +4,10 @@
 // it out on WASI, where it can't look up the runtime's enqueue hook with `dlsym`, so TCA stopped
 // building on wasm and every module of an app behind it (CriticalMaps, OnlineStoreTCA) with it.
 //
-// On wasm there is one thread and the global executor runs one job at a time, the main actor's
-// among them, in the order they are enqueued: the work is already serial and deterministic, which
-// is all the switch asks for. So here it only records its value, for whoever reads it back.
+// Here it only records its value, for whoever reads it back. On wasm one thread runs one job at a
+// time, so the work is already serial, but the executor does not keep the jobs in the order they
+// were enqueued, as the main serial executor would: TCA's own tests can see a different order.
+// What an app runs never reads the switch (TestStore is for tests), so its screens build and run.
 //
 // Disfavoured, so a ConcurrencyExtras that comes to declare it on WASI too is the one a file
 // importing both reaches, not an ambiguity.

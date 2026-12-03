@@ -3152,8 +3152,8 @@
         },
         {
           "api": "uncheckedUseMainSerialExecutor (ConcurrencyExtras' switch, left out of that package on WASI)",
-          "status": "full",
-          "notes": "pf-everyday (2026-12-03, TCA's TestStore in CriticalMaps and OnlineStoreTCA): WebFoundation declares it on wasm, disfavoured so a ConcurrencyExtras that declares it too wins; one thread runs one job at a time in order, so the switch only records its value.",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-03, TCA's TestStore in CriticalMaps and OnlineStoreTCA): WebFoundation declares it on wasm, disfavoured so a ConcurrencyExtras that declares it too wins. It only records its value: jobs run one at a time on the one thread but not in the order they were enqueued, so TCA's tests can see a different order; an app's own code never reads it.",
           "noFixture": "Nothing to draw; MainSerialExecutorTests runs it under Node"
         },
         {
