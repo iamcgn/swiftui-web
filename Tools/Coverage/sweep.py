@@ -2009,6 +2009,31 @@ def kept_dependencies(blocked, deps_of, failed, macros=()):
     return sorted(kept)
 
 
+def host_only(targets):
+    """The targets only macros use, directly or through each other: a package's macro support
+    library (CasePathsMacrosSupport, under TCA's macro) and what that alone imports. They build
+    for the host, as the macro's dependencies; no wasm code imports them, so the sweep gives them
+    no row of their own. Built for wasm there, CasePathsMacrosSupport took swift-syntax with it
+    and failed with "missing required modules: 'WebNSRange', 'WebObjCBlocks'" under the
+    Objective-C runtime SDK, a failed row in every app with TCA."""
+    by_module = {t["module"]: t for t in targets}
+    used_by_macros, pending = set(), [d for t in targets if t.get("macro") for d in t["deps"]]
+    while pending:
+        m = pending.pop()
+        if m in by_module and m not in used_by_macros and not by_module[m].get("macro"):
+            used_by_macros.add(m)
+            pending += by_module[m]["deps"]
+    # Anything a wasm target uses, all the way down, builds for wasm too.
+    for_wasm, pending = set(), [t["module"] for t in targets if not t.get("macro") and t["module"] not in used_by_macros]
+    while pending:
+        m = pending.pop()
+        for d in by_module.get(m, {}).get("deps", ()):
+            if d in by_module and d not in for_wasm and not by_module[d].get("macro"):
+                for_wasm.add(d)
+                pending.append(d)
+    return used_by_macros - for_wasm
+
+
 IOS_CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
 IOS_OS = re.compile(r"\bos\(\s*iOS\s*\)")
 
@@ -2493,8 +2518,11 @@ def cmd_run(args):
         if app.get("batch") != args.batch:
             continue
         status, failed = [], set()
-        # Macro targets build for the host as their users' dependencies, not on their own.
-        for t in topo([t for t in app["targets"] if not t.get("skip") and not t.get("macro")]):
+        # Macro targets build for the host as their users' dependencies, not on their own, and
+        # so do the libraries only macros use.
+        live = [t for t in app["targets"] if not t.get("skip")]
+        for_host_only = host_only(live)
+        for t in topo([t for t in live if not t.get("macro") and t["module"] not in for_host_only]):
             blocked = [d for d in t["deps"] if d in failed]
             if t["module"] in built:
                 # A package target another app of the batch built already: the same result.
