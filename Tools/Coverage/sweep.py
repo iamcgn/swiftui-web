@@ -1983,17 +1983,24 @@ def add_dependencies(line, names):
     return line
 
 
-def kept_dependencies(blocked, deps_of, failed):
+def kept_dependencies(blocked, deps_of, failed, macros=()):
     """What building a target without the packages in `blocked` must still depend on: everything
     those packages depend on, all the way down, that did build. A module the target imports
     through a package it no longer names (swift-markdown's through EmojiText, through DesignSystem)
     is still in the build folder, and its C modules' maps reach the compiler only through a
-    dependency (else "missing required modules: 'cmark_gfm'")."""
+    dependency (else "missing required modules: 'cmark_gfm'").
+
+    A macro (`macros`) is neither kept nor walked: wasm code never imports one, and the libraries
+    it uses (CasePathsMacrosSupport, under TCA's macro) build for the host. Named as a wasm
+    target's dependencies they built for wasm as well, and every target behind CriticalMaps'
+    TCA failed with "missing required modules: 'WebNSRange', 'WebObjCBlocks'" under the
+    Objective-C runtime SDK."""
+    macros = set(macros)
     kept, seen, stack = [], set(), list(blocked)
     while stack:
         n = stack.pop()
         for d in deps_of.get(n, ()):
-            if d in seen:
+            if d in seen or d in macros:
                 continue
             seen.add(d)
             if d not in failed:
@@ -2504,7 +2511,8 @@ def cmd_run(args):
                 # own errors still count (an app is never hidden behind a package's failure).
                 drops[t["module"]] = sorted(set(drops.get(t["module"], [])) | set(blocked))
                 deps_of = {x["module"]: x["deps"] for x in app["targets"] if not x.get("skip")}
-                kept = [d for d in kept_dependencies(blocked, deps_of, failed) if d in deps_of]
+                macros = {x["module"] for x in app["targets"] if x.get("macro")}
+                kept = [d for d in kept_dependencies(blocked, deps_of, failed, macros) if d in deps_of]
                 adds[t["module"]] = sorted(set(adds.get(t["module"], [])) | set(kept))
                 (pkg / "Package.swift").write_text(render_manifest(parts, drops, adds))
                 strips[app["name"]] = sorted(set(strips[app["name"]]) | set(blocked))
