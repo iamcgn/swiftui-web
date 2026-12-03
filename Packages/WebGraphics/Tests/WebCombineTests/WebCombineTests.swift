@@ -97,7 +97,7 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         let b = model.$count.sink { values.append($0) }
         model.count = 1
         model.count = 2
-        #expect(changes == 2 && values.first == 0)   // the current value first; later ones arrive after the change
+        #expect(changes == 2 && values == [0, 1, 2])   // the current value first, then each assigned value
         a.cancel(); b.cancel()
         var set = Set<AnyCancellable>()
         model.objectWillChange.sink { changes += 1 }.store(in: &set)
@@ -109,7 +109,7 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
 
     /// Combine lets `@Published` sit in a class that is not an `ObservableObject`, as TCA's
     /// `Logger` does: the property stores and reads, and `$property` still publishes its values.
-    @Test func publishedInAPlainClass() async {
+    @Test func publishedInAPlainClass() {
         final class Log {
             @Published var lines: [String] = []
         }
@@ -119,9 +119,43 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         log.lines.append("a")
         log.lines = ["a", "b"]
         #expect(log.lines == ["a", "b"])
-        for _ in 0..<20 where seen.count < 3 { await Task.yield() }
-        #expect(seen.first == [] && seen.last == ["a", "b"])
+        #expect(seen == [[], ["a"], ["a", "b"]])
         s.cancel()
+    }
+
+    /// `$property` publishes only its own property's writes, each value as it is assigned and
+    /// before the storage changes, as Combine's does (issue 576).
+    @Test func publishedPublishesOnlyItsOwnWrites() {
+        final class Pair {
+            @Published var first = 0
+            @Published var second = 0
+        }
+        let pair = Pair()
+        var firsts: [Int] = []
+        var storedWhenSent: [Int] = []
+        let a = pair.$first.sink { firsts.append($0); storedWhenSent.append(pair.first) }
+        pair.second = 1
+        #expect(firsts == [0])
+        pair.first = 1
+        pair.first = 2
+        #expect(firsts == [0, 1, 2] && storedWhenSent == [0, 0, 1] && pair.first == 2)
+        a.cancel()
+        pair.first = 3
+        #expect(firsts == [0, 1, 2])
+
+        final class Model: ObservableObject {
+            @Published var name = ""
+            @Published var count = 0
+        }
+        let model = Model()
+        var names: [String] = []
+        var changes = 0
+        let b = model.$name.sink { names.append($0) }
+        let c = model.objectWillChange.sink { changes += 1 }
+        model.count = 5
+        model.name = "x"
+        #expect(names == ["", "x"] && changes == 2)
+        b.cancel(); c.cancel()
     }
 
     @Test func transformingAndFilteringOperators() {

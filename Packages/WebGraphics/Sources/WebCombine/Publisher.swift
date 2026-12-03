@@ -256,13 +256,13 @@ extension ObservableObjectPublisher: Publisher {
 extension Published.Publisher: Publisher {
     public typealias Output = Value
     public typealias Failure = Never
-    /// The property's value after each change of its object (the current value first, when the
-    /// object is known; `$property` from inside the object).
+    /// The property's current value, then each value assigned to it, as it is set (only this
+    /// property's writes; `$property` from inside the object).
     @MainActor public func _subscribe(_ receive: @escaping @MainActor (Value) -> Void,
                                       _ complete: @escaping @MainActor (Subscribers.Completion<Never>) -> Void) -> AnyCancellable {
-        guard let object = object, let read = read else { return AnyCancellable {} }
+        guard let read = read, let changes = changes else { return AnyCancellable {} }
         receive(read())
-        return _publishedChanges(of: object).subscribe { Task { @MainActor in receive(read()) } }
+        return changes.subscribers.add(receive, complete)
     }
 }
 
