@@ -477,30 +477,16 @@ jobs:
           ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
           python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-nointernal) || true
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-nointernal) 2>&1 | tee .build/2048-probe.txt || true
           kill %1 || true
-          wasm-dis Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm -o .build/2048.wat || true
-          awk 'f&&/^ \(func /{exit} /^ \(func .*layoutSubtreeIfNeeded/{f=1} f' .build/2048.wat | grep -E "call|func " | head -80 || true
-      - name: "DIAG 578 — -Onone with -internalize-at-link (no wasm-opt, names kept)"
-        continue-on-error: true
-        run: |
-          . ~/.swiftly/env.sh
-          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_RELEASE_OPT=-Onone SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
-          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
-          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-onone-internal) || true
-          kill %1 || true
-      - name: "DIAG 578 — -Onone, no -internalize-at-link (no wasm-opt, names kept)"
-        continue-on-error: true
-        run: |
-          . ~/.swiftly/env.sh
-          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_RELEASE_OPT=-Onone SWIFTUIWEB_INTERNALIZE=0 SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
-          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
-          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-onone) || true
-          kill %1 || true
+          # The instruction the trap names, with the 60 before it (wabt's disassembly has offsets).
+          brew list --formula wabt >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install wabt
+          OFF=$(grep -o 'layoutSubtreeIfNeeded[^)]*:0x[0-9a-f]*' .build/2048-probe.txt | head -1 | sed 's/.*:0x//')
+          echo "trap offset: $OFF"
+          wasm-objdump -d Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm > .build/2048.objdump || true
+          grep -n -B60 -A2 "^ 0*$OFF:" .build/2048.objdump | cut -c1-160 || true
+          grep -n "^ *- type\[2\]\|^ - type\[2\]" .build/2048.objdump | head -2 || true
+          wasm-objdump -x -j Type Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm | sed -n '1,8p' || true
       - name: Stop this job's local servers
         if: always() && runner.environment == 'self-hosted'
         run: scripts/ci-stop-local-servers.sh
