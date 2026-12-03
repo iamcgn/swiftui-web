@@ -201,6 +201,48 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         r.cancel()
     }
 
+    /// Dime builds a status from `Publishers.CombineLatest3` over three `@Published` values.
+    @Test func combiningThreeAndFourPublishers() {
+        let a = CurrentValueSubject<Int, Never>(1), b = PassthroughSubject<String, Never>(), c = CurrentValueSubject<Bool, Never>(false)
+        var three: [String] = []
+        let l3 = Publishers.CombineLatest3(a, b, c).sink { three.append("\($0)\($1)\($2)") }
+        b.send("x"); c.send(true); a.send(2)
+        #expect(three == ["1xfalse", "1xtrue", "2xtrue"])
+        l3.cancel()
+
+        let d = CurrentValueSubject<Int, Never>(9)
+        var four: [Int] = []
+        let l4 = a.combineLatest(c, d, CurrentValueSubject<Int, Never>(100)) { x, y, z, w in x + (y ? 10 : 0) + z + w }.sink { four.append($0) }
+        d.send(0)
+        #expect(four == [121, 112])
+        l4.cancel()
+
+        var done = false
+        let p = PassthroughSubject<Int, Never>(), q = PassthroughSubject<Int, Never>(), r = PassthroughSubject<Int, Never>()
+        var latest: [Int] = []
+        let l = p.combineLatest(q, r) { $0 + $1 + $2 }.sink(receiveCompletion: { _ in done = true }, receiveValue: { latest.append($0) })
+        p.send(1); q.send(2); r.send(3); q.send(20)
+        p.send(completion: .finished); q.send(completion: .finished)
+        #expect(!done)
+        r.send(completion: .finished)
+        #expect(latest == [6, 24] && done)
+        l.cancel()
+
+        var zipped: [String] = []
+        let u = PassthroughSubject<Int, Never>(), v = PassthroughSubject<String, Never>(), w = PassthroughSubject<Bool, Never>()
+        let z = Publishers.Zip3(u, v, w).sink { zipped.append("\($0)\($1)\($2)") }
+        u.send(1); u.send(2); v.send("a"); w.send(true); v.send("b"); w.send(false)
+        #expect(zipped == ["1atrue", "2bfalse"])
+        z.cancel()
+
+        var merged: [Int] = []
+        let m1 = PassthroughSubject<Int, Never>(), m2 = PassthroughSubject<Int, Never>(), m3 = PassthroughSubject<Int, Never>()
+        let m = Publishers.Merge3(m1, m2, m3).sink { merged.append($0) }
+        m3.send(3); m1.send(1); m2.send(2)
+        #expect(merged == [3, 1, 2])
+        m.cancel()
+    }
+
     @Test func errorsFuturesAndSharing() {
         var out: [Int] = []
         var ends: [String] = []

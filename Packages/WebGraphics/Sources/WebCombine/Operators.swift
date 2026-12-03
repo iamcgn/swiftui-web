@@ -293,6 +293,49 @@ extension Publisher {
     public func combineLatest<P: Publisher, T>(_ other: P, _ transform: @escaping @MainActor (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
         combineLatest(other).map(transform)
     }
+    public func combineLatest<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
+        where P.Failure == Failure, Q.Failure == Failure {
+        Publishers.CombineLatest3(self, p, q).pipe
+    }
+    public func combineLatest<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping @MainActor (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+        where P.Failure == Failure, Q.Failure == Failure {
+        combineLatest(p, q).map(transform)
+    }
+    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
+        where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
+        Publishers.CombineLatest4(self, p, q, r).pipe
+    }
+    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping @MainActor (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+        where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
+        combineLatest(p, q, r).map(transform)
+    }
+    public func zip<P: Publisher, T>(_ other: P, _ transform: @escaping @MainActor (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
+        zip(other).map(transform)
+    }
+    public func zip<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
+        where P.Failure == Failure, Q.Failure == Failure {
+        zip(p).zip(q).map { ($0.0.0, $0.0.1, $0.1) }
+    }
+    public func zip<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping @MainActor (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+        where P.Failure == Failure, Q.Failure == Failure {
+        zip(p, q).map(transform)
+    }
+    public func zip<P: Publisher, Q: Publisher, R: Publisher>(_ p: P, _ q: Q, _ r: R) -> _Pipe<(Output, P.Output, Q.Output, R.Output), Failure>
+        where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
+        zip(p).zip(q).zip(r).map { ($0.0.0.0, $0.0.0.1, $0.0.1, $0.1) }
+    }
+    public func zip<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping @MainActor (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+        where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
+        zip(p, q, r).map(transform)
+    }
+    public func merge<P: Publisher, Q: Publisher>(with p: P, _ q: Q) -> _Pipe<Output, Failure>
+        where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure {
+        Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher()]).pipe
+    }
+    public func merge<P: Publisher, Q: Publisher, R: Publisher>(with p: P, _ q: Q, _ r: R) -> _Pipe<Output, Failure>
+        where P.Output == Output, P.Failure == Failure, Q.Output == Output, Q.Failure == Failure, R.Output == Output, R.Failure == Failure {
+        Publishers.MergeMany([eraseToAnyPublisher(), p.eraseToAnyPublisher(), q.eraseToAnyPublisher(), r.eraseToAnyPublisher()]).pipe
+    }
     public func zip<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
         _Pipe { receive, complete in
             let a = _State<[Output]>([]), b = _State<[P.Output]>([])
@@ -626,6 +669,117 @@ public enum Publishers {
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
             pipe.subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher that receives and combines the latest elements from three publishers.
+    public struct CombineLatest3<A: Publisher, B: Publisher, C: Publisher>: Publisher
+        where A.Failure == B.Failure, B.Failure == C.Failure {
+        public typealias Output = (A.Output, B.Output, C.Output)
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public init(_ a: A, _ b: B, _ c: C) { self.a = a; self.b = b; self.c = c }
+        var pipe: _Pipe<Output, Failure> { CombineLatest(CombineLatest(a, b), c).map { ($0.0.0, $0.0.1, $0.1) } }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            pipe.subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher that receives and combines the latest elements from four publishers.
+    public struct CombineLatest4<A: Publisher, B: Publisher, C: Publisher, D: Publisher>: Publisher
+        where A.Failure == B.Failure, B.Failure == C.Failure, C.Failure == D.Failure {
+        public typealias Output = (A.Output, B.Output, C.Output, D.Output)
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public let d: D
+        public init(_ a: A, _ b: B, _ c: C, _ d: D) { self.a = a; self.b = b; self.c = c; self.d = d }
+        var pipe: _Pipe<Output, Failure> {
+            CombineLatest(CombineLatest(CombineLatest(a, b), c), d).map { ($0.0.0.0, $0.0.0.1, $0.0.1, $0.1) }
+        }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            pipe.subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher that pairs up elements from two publishers in order.
+    public struct Zip<A: Publisher, B: Publisher>: Publisher where A.Failure == B.Failure {
+        public typealias Output = (A.Output, B.Output)
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public init(_ a: A, _ b: B) { self.a = a; self.b = b }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            a.zip(b).subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher that groups elements from three publishers in order.
+    public struct Zip3<A: Publisher, B: Publisher, C: Publisher>: Publisher
+        where A.Failure == B.Failure, B.Failure == C.Failure {
+        public typealias Output = (A.Output, B.Output, C.Output)
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public init(_ a: A, _ b: B, _ c: C) { self.a = a; self.b = b; self.c = c }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            a.zip(b, c).subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher that groups elements from four publishers in order.
+    public struct Zip4<A: Publisher, B: Publisher, C: Publisher, D: Publisher>: Publisher
+        where A.Failure == B.Failure, B.Failure == C.Failure, C.Failure == D.Failure {
+        public typealias Output = (A.Output, B.Output, C.Output, D.Output)
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public let d: D
+        public init(_ a: A, _ b: B, _ c: C, _ d: D) { self.a = a; self.b = b; self.c = c; self.d = d }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            a.zip(b, c, d).subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher created by applying the merge function to three upstream publishers.
+    public struct Merge3<A: Publisher, B: Publisher, C: Publisher>: Publisher
+        where A.Output == B.Output, B.Output == C.Output, A.Failure == B.Failure, B.Failure == C.Failure {
+        public typealias Output = A.Output
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public init(_ a: A, _ b: B, _ c: C) { self.a = a; self.b = b; self.c = c }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            a.merge(with: b, c).subscribe(receive, complete)
+        }
+    }
+
+    /// A publisher created by applying the merge function to four upstream publishers.
+    public struct Merge4<A: Publisher, B: Publisher, C: Publisher, D: Publisher>: Publisher
+        where A.Output == B.Output, B.Output == C.Output, C.Output == D.Output,
+              A.Failure == B.Failure, B.Failure == C.Failure, C.Failure == D.Failure {
+        public typealias Output = A.Output
+        public typealias Failure = A.Failure
+        public let a: A
+        public let b: B
+        public let c: C
+        public let d: D
+        public init(_ a: A, _ b: B, _ c: C, _ d: D) { self.a = a; self.b = b; self.c = c; self.d = d }
+        @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
+                                          _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
+            a.merge(with: b, c, d).subscribe(receive, complete)
         }
     }
 
