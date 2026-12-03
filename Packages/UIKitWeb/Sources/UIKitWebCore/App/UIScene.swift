@@ -47,6 +47,9 @@ open class UIScene: UIResponder {
 @preconcurrency @MainActor
 open class UIWindowScene: UIScene {
     public var screen: UIScreen { UIScreen.main }
+    /// The scene's coordinate space: the screen's, as the page's window fills it (Dime's
+    /// scene delegate measures the scene's bounds with it).
+    public var coordinateSpace: any UICoordinateSpace { screen.coordinateSpace }
     /// The windows attached to the scene (every window of the host).
     public var windows: [UIWindow] { UIKitScene.shared.windows.filter { $0.windowScene === self } }
     public var keyWindow: UIWindow? { windows.first { $0.isKeyWindow } }
