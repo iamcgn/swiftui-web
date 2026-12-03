@@ -22,7 +22,7 @@ on:
       version:
         description: "The release the bundle is for (names the artifact, the folder on the Mac and the notes)"
         type: string
-        default: v0.1.3
+        default: v0.1.5
 permissions:
   contents: read
 concurrency:
