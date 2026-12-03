@@ -48,6 +48,8 @@ NO_MODHASH=(-Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen)
 if [[ $DEBUG == 1 ]]; then
   swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
 else
+  # SWIFTUIWEB_DEBUG_INFO=name keeps the function names in a release bundle, so a trap's stack
+  # names the functions (the shipped bundle has none).
   # `-internalize-at-link`: without it the compiler marks every public declaration as used, so
   # the linker keeps each library's whole public surface whether or not the app calls it (an
   # unused `NSString.draw(at:)` shipped in Counter). With it, public symbols are ordinary ones
@@ -55,7 +57,7 @@ else
   # line, so nothing outside the bundle can need them (decision 0006: Counter 3,145,362 →
   # 3,050,901 bytes brotli).
   swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
-    -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn
+    -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn ${SWIFTUIWEB_DEBUG_INFO:+--debug-info-format "$SWIFTUIWEB_DEBUG_INFO"}
 fi
 # Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus
 # the image files in the bundle; index.html includes the script before the module.
