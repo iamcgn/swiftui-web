@@ -346,31 +346,6 @@ jobs:
           python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048)
-      # DIAGNOSIS (issue 578, not for merge): the landing page's release build of 2048 traps
-      # with "function signature mismatch". A release build with names, with and without wasm-opt.
-      - name: DIAG 578 — SwiftUI-2048 release build with names, in Chromium
-        continue-on-error: true
-        run: |
-          . ~/.swiftly/env.sh
-          SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
-          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/
-          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-release) || true
-          kill %1 || true
-      - name: DIAG 578 — the same release build packaged without wasm-opt, in Chromium
-        continue-on-error: true
-        run: |
-          . ~/.swiftly/env.sh
-          mkdir -p .build/nowasmopt
-          printf '%s\n' '#!/bin/bash' 'in=""; out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) in="$1"; shift;; esac; done' 'echo "wasm-opt shim: $in -> $out"; cp "$in" "$out"' > .build/nowasmopt/wasm-opt
-          chmod +x .build/nowasmopt/wasm-opt
-          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
-          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/
-          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-release-noopt) || true
-          kill %1 || true
       # PomPadDo (SwiftData, a TabView of typed Tabs, a sheet, a focus timer) is built with the same
       # runtime SDK: it is an iOS app whose `#if os(iOS)` code is the app (decision 0025).
       - name: Apps — PomPadDo compiles for wasm from its unmodified sources (SwiftData models and queries, typed Tabs, #colorLiteral; the runtime SDK)
@@ -420,3 +395,120 @@ jobs:
         if: always() && runner.environment == 'self-hosted'
         run: scripts/ci-stop-local-servers.sh
 
+  # DIAGNOSIS (issue 578, not for merge): the landing page's release build of 2048 traps with
+  # "function signature mismatch"; its debug build runs. The release build with each of its
+  # differences from the debug one taken away in turn.
+  diag578:
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }   # Apps/upstream: the apps of decision 0021 at their pins
+      # A self-hosted runner keeps the machine between jobs: servers an earlier job left on this
+      # job's ports would answer in place of its own (scripts/ci-stop-local-servers.sh).
+      - name: Stop local servers earlier jobs left
+        if: runner.environment == 'self-hosted'
+        run: scripts/ci-stop-local-servers.sh
+      # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
+      # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
+      - name: Pick this job's local ports
+        run: scripts/ci-pick-ports.sh 8765 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786
+      - name: Install toolchain and wasm SDK
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          for f in swiftly binaryen brotli; do brew list --formula "$f" >/dev/null 2>&1 || brew install "$f"; done
+          [ -f ~/.swiftly/env.sh ] || swiftly init --assume-yes --skip-install --no-modify-profile
+          . ~/.swiftly/env.sh
+          swiftly install $SWIFT_VERSION --use --assume-yes
+          swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+      - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
+        # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
+        # Xcode 27's macOS 27 SDK, so on the laptop the swiftly builds use an older macOS SDK, with
+        # Xcode's toolchain bin first on PATH for its linker. GitHub's macos-15 needs neither.
+        if: runner.environment == 'self-hosted'
+        run: |
+          XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+          if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
+          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
+            if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          done
+          echo "::error::No macOS 15 or 26 SDK on the laptop-sweep Mac; Swift 6.3.3 crashes on the macOS 27 SDK. Label the pull request hosted-ci to run on GitHub's Macs."
+          exit 1
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install --with-deps chromium
+      - name: Software GL in Chromium on the laptop-sweep Mac, as on GitHub's macOS runners
+        # The Mac's GPU would turn the WebGL painter on; the probes and goldens expect Canvas2D.
+        if: runner.environment == 'self-hosted'
+        run: |
+          # GitHub won't take NODE_OPTIONS through GITHUB_ENV, so a `node` ahead of the real one
+          # on PATH loads the preload (it does nothing outside the Playwright scripts).
+          real=$(command -v node)
+          mkdir -p "$RUNNER_TEMP/softgl-bin"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          chmod +x "$RUNNER_TEMP/softgl-bin/node"
+          echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
+          echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
+      # Speech (decision 0022) runs in the runner's installed Google Chrome, sandbox on, from a
+      # persistent profile; the on-device components (SODA and the en-US pack, 219 MB from
+      # Google) are cached per Chrome version so the download happens once, not per run.
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.3, decision 0023)
+        run: |
+          . ~/.swiftly/env.sh
+          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.3/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 319919bbbe5c2b4e9329ba562fa71dd64131dd6d683b50abfafd2492b5e1e5af
+          scripts/objc-sdk/add-api-notes.sh
+          swift sdk list
+      - name: "DIAG 578 — a wasm-opt that only copies (the linker's and the packager's)"
+        run: |
+          mkdir -p .build/nowasmopt
+          printf '%s\n' '#!/bin/bash' 'in=""; out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) in="$1"; shift;; esac; done' 'echo "wasm-opt shim: $in -> $out"; [ "$in" -ef "$out" ] || cp "$in" "$out"' > .build/nowasmopt/wasm-opt
+          chmod +x .build/nowasmopt/wasm-opt
+      - name: "DIAG 578 — release, no wasm-opt, names kept"
+        continue-on-error: true
+        run: |
+          . ~/.swiftly/env.sh
+          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_DEBUG_INFO=name SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
+          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-noopt) || true
+          kill %1 || true
+      - name: "DIAG 578 — release, no wasm-opt, no -internalize-at-link"
+        continue-on-error: true
+        run: |
+          . ~/.swiftly/env.sh
+          PATH="$PWD/.build/nowasmopt:$PATH" SWIFTUIWEB_INTERNALIZE=0 SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
+          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-noopt-nointernal) || true
+          kill %1 || true
+      - name: "DIAG 578 — release with wasm-opt, no -internalize-at-link"
+        continue-on-error: true
+        run: |
+          . ~/.swiftly/env.sh
+          SWIFTUIWEB_INTERNALIZE=0 SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
+          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-nointernal) || true
+          kill %1 || true
+      - name: "DIAG 578 — release with wasm-opt, -O in place of -Osize"
+        continue-on-error: true
+        run: |
+          . ~/.swiftly/env.sh
+          SWIFTUIWEB_RELEASE_OPT=-O SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          ls -la Apps/.build/wasm/plugins/PackageToJS/outputs/Package/SwiftUI2048.wasm
+          python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-O) || true
+          kill %1 || true
+      - name: Stop this job's local servers
+        if: always() && runner.environment == 'self-hosted'
+        run: scripts/ci-stop-local-servers.sh

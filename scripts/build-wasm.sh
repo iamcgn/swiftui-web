@@ -56,8 +56,11 @@ else
   # that `--gc-sections` drops when nothing references them. An executable is the end of the
   # line, so nothing outside the bundle can need them (decision 0006: Counter 3,145,362 →
   # 3,050,901 bytes brotli).
-  swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
-    -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn ${SWIFTUIWEB_DEBUG_INFO:+--debug-info-format "$SWIFTUIWEB_DEBUG_INFO"}
+  # DIAG 578: SWIFTUIWEB_RELEASE_OPT and SWIFTUIWEB_INTERNALIZE=0 vary the release flags.
+  INTERNALIZE=(-Xswiftc -Xfrontend -Xswiftc -internalize-at-link)
+  [[ "${SWIFTUIWEB_INTERNALIZE:-1}" == 0 ]] && INTERNALIZE=()
+  swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc "${SWIFTUIWEB_RELEASE_OPT:--Osize}" "${NO_MODHASH[@]}" \
+    "${INTERNALIZE[@]}" js $PRODUCT_FLAG --use-cdn ${SWIFTUIWEB_DEBUG_INFO:+--debug-info-format "$SWIFTUIWEB_DEBUG_INFO"}
 fi
 # Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus
 # the image files in the bundle; index.html includes the script before the module.
