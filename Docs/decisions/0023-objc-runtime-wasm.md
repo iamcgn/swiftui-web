@@ -5,7 +5,12 @@ Status: **the SDK is published and CI builds and plays the unmodified 2048 with 
 [v0.1.1](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.1)
 (`swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz`, sha256
 `d493aecef947d8a8a4d224264ace14d28a423677d949bcd756838c3080638328`, 659 MB), installed by URL and
-checksum in `ci.yml`'s browser job (2026-10-17).
+checksum in `ci.yml`'s browser job (2026-10-17). Since 2026-12-03 every workflow pins
+[v0.1.3](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.3) (sha256
+`319919bbbe5c2b4e9329ba562fa71dd64131dd6d683b50abfafd2492b5e1e5af`, 659 MB). Its compiler
+patches accept a metatype `T()` on an `@objc dynamic` init (Clendar's SwiftyFORM, GistHub's
+Runestone) and fix the IceCubes Env crash. An objc --ios sweep against the same main went from
+8,938 errors to 8,383.
 
 ## The requirement
 
