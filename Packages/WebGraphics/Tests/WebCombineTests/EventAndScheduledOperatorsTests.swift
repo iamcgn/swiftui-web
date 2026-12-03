@@ -187,4 +187,40 @@ private final class StepScheduler: Scheduler, @unchecked Sendable {
         let delayed: _Pipe<Int, Never> = Just(1).delay(for: 0.01, scheduler: StepScheduler())
         _ = delayed
     }
+
+    @Test func plainClosuresFromNonisolatedCode() {
+        let log = EventLog()
+        let subject = PassthroughSubject<Int, Never>()
+        var values: [Int] = []
+        var finished = false
+        let subscription = eventsPipeline(subject, log)
+            .sink(receiveCompletion: { _ in finished = true }, receiveValue: { values.append($0) })
+        subject.send(1)
+        subject.send(-2)
+        subject.send(3)
+        subject.send(completion: .finished)
+        #expect(values == [10, 30])
+        #expect(finished)
+        #expect(log.events == ["subscribed", "output 1", "output -2", "output 3", "finished"])
+        subscription.cancel()
+    }
+}
+
+/// State a nonisolated caller captures, as the Composable Architecture's test store does.
+private final class EventLog {
+    var events: [String] = []
+}
+
+/// Combine's operator closures are plain: nonisolated code hands them closures that capture
+/// state that isn't `Sendable` (TCA's `TestStore` and its deprecated `receive(on:)` shims).
+private func eventsPipeline(_ upstream: PassthroughSubject<Int, Never>, _ log: EventLog) -> AnyPublisher<Int, Never> {
+    upstream
+        .handleEvents(receiveSubscription: { _ in log.events.append("subscribed") },
+                      receiveOutput: { log.events.append("output \($0)") },
+                      receiveCompletion: { _ in log.events.append("finished") },
+                      receiveCancel: { log.events.append("cancelled") })
+        .filter { value in value > 0 && !log.events.isEmpty }
+        .flatMap { value in Just(value).map { $0 * 10 } }
+        .compactMap { value in log.events.isEmpty ? nil : value }
+        .eraseToAnyPublisher()
 }

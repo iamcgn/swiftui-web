@@ -66,15 +66,17 @@ extension Publisher {
 
     // MARK: Transforming
 
-    public func map<T>(_ transform: @escaping @MainActor (Output) -> T) -> _Pipe<T, Failure> {
-        _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ receive(transform($0)) }, complete) }
+    public func map<T>(_ transform: @escaping (Output) -> T) -> _Pipe<T, Failure> {
+        nonisolated(unsafe) let transform = transform
+        return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ receive(transform($0)) }, complete) }
     }
     public func map<T>(_ keyPath: KeyPath<Output, T>) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let keyPath = keyPath
         return map { $0[keyPath: keyPath] }
     }
-    public func tryMap<T>(_ transform: @escaping @MainActor (Output) throws -> T) -> _Pipe<T, any Error> {
-        _Pipe { receive, complete in
+    public func tryMap<T>(_ transform: @escaping (Output) throws -> T) -> _Pipe<T, any Error> {
+        nonisolated(unsafe) let transform = transform
+        return _Pipe { receive, complete in
             let done = _State(false)
             let upstream = self._subscribeOnMain({ value in
                 guard !done.value else { return }
@@ -100,11 +102,13 @@ extension Publisher {
         nonisolated(unsafe) let encoder = encoder
         return tryMap { try encoder.encode($0) }
     }
-    public func compactMap<T>(_ transform: @escaping @MainActor (Output) -> T?) -> _Pipe<T, Failure> {
-        _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if let value = transform($0) { receive(value) } }, complete) }
+    public func compactMap<T>(_ transform: @escaping (Output) -> T?) -> _Pipe<T, Failure> {
+        nonisolated(unsafe) let transform = transform
+        return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if let value = transform($0) { receive(value) } }, complete) }
     }
-    public func scan<T>(_ initial: T, _ nextPartial: @escaping @MainActor (T, Output) -> T) -> _Pipe<T, Failure> {
-        _Pipe { receive, complete in
+    public func scan<T>(_ initial: T, _ nextPartial: @escaping (T, Output) -> T) -> _Pipe<T, Failure> {
+        nonisolated(unsafe) let nextPartial = nextPartial
+        return _Pipe { receive, complete in
             let accumulated = _State(initial)
             return self._subscribeOnMain({ accumulated.value = nextPartial(accumulated.value, $0); receive(accumulated.value) }, complete)
         }
@@ -123,8 +127,9 @@ extension Publisher {
             })
         }
     }
-    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping @MainActor (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
-        _Pipe { receive, complete in
+    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
+        nonisolated(unsafe) let transform = transform
+        return _Pipe { receive, complete in
             let inner = _State<[AnyCancellable]>([])
             let upstream = self._subscribeOnMain({ value in
                 inner.value.append(transform(value)._subscribeOnMain(receive, { completion in
@@ -147,8 +152,9 @@ extension Publisher {
 
     // MARK: Filtering
 
-    public func filter(_ isIncluded: @escaping @MainActor (Output) -> Bool) -> _Pipe<Output, Failure> {
-        _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if isIncluded($0) { receive($0) } }, complete) }
+    public func filter(_ isIncluded: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+        nonisolated(unsafe) let isIncluded = isIncluded
+        return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if isIncluded($0) { receive($0) } }, complete) }
     }
     /// Apple's takes a plain closure, which TCA's `ViewStore` hands it from nonisolated code; it
     /// runs on the main actor with the rest of the pipe.
@@ -165,7 +171,7 @@ extension Publisher {
     }
     public func removeDuplicates() -> _Pipe<Output, Failure> where Output: Equatable { removeDuplicates(by: { $0 == $1 }) }
     public func first() -> _Pipe<Output, Failure> { prefix(1) }
-    public func first(where predicate: @escaping @MainActor (Output) -> Bool) -> _Pipe<Output, Failure> { filter(predicate).prefix(1) }
+    public func first(where predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> { filter(predicate).prefix(1) }
     public func last() -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let kept = _State<Output?>(nil)
@@ -181,8 +187,9 @@ extension Publisher {
             return self._subscribeOnMain({ seen.value += 1; if seen.value > count { receive($0) } }, complete)
         }
     }
-    public func drop(while predicate: @escaping @MainActor (Output) -> Bool) -> _Pipe<Output, Failure> {
-        _Pipe { receive, complete in
+    public func drop(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+        nonisolated(unsafe) let predicate = predicate
+        return _Pipe { receive, complete in
             let dropping = _State(true)
             return self._subscribeOnMain({ if dropping.value && predicate($0) { return }; dropping.value = false; receive($0) }, complete)
         }
@@ -203,8 +210,9 @@ extension Publisher {
             return AnyCancellable { upstream.value?.cancel() }
         }
     }
-    public func prefix(while predicate: @escaping @MainActor (Output) -> Bool) -> _Pipe<Output, Failure> {
-        _Pipe { receive, complete in
+    public func prefix(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+        nonisolated(unsafe) let predicate = predicate
+        return _Pipe { receive, complete in
             let done = _State(false)
             let upstream = _State<AnyCancellable?>(nil)
             upstream.value = self._subscribeOnMain({ value in
@@ -226,8 +234,9 @@ extension Publisher {
 
     // MARK: Errors
 
-    public func mapError<E: Error>(_ transform: @escaping @MainActor (Failure) -> E) -> _Pipe<Output, E> {
-        _Pipe(policy: _demandPolicy) { receive, complete in
+    public func mapError<E: Error>(_ transform: @escaping (Failure) -> E) -> _Pipe<Output, E> {
+        nonisolated(unsafe) let transform = transform
+        return _Pipe(policy: _demandPolicy) { receive, complete in
             self._subscribeOnMain(receive) { completion in
                 switch completion {
                 case .finished: complete(.finished)
@@ -247,8 +256,9 @@ extension Publisher {
             }
         }
     }
-    public func `catch`<P: Publisher>(_ handler: @escaping @MainActor (Failure) -> P) -> _Pipe<Output, P.Failure> where P.Output == Output {
-        _Pipe { receive, complete in
+    public func `catch`<P: Publisher>(_ handler: @escaping (Failure) -> P) -> _Pipe<Output, P.Failure> where P.Output == Output {
+        nonisolated(unsafe) let handler = handler
+        return _Pipe { receive, complete in
             let fallback = _State<AnyCancellable?>(nil)
             let upstream = self._subscribeOnMain(receive) { completion in
                 switch completion {
@@ -290,14 +300,14 @@ extension Publisher {
     public func combineLatest<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
         Publishers.CombineLatest(self, other).pipe
     }
-    public func combineLatest<P: Publisher, T>(_ other: P, _ transform: @escaping @MainActor (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
+    public func combineLatest<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
         combineLatest(other).map(transform)
     }
     public func combineLatest<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         Publishers.CombineLatest3(self, p, q).pipe
     }
-    public func combineLatest<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping @MainActor (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+    public func combineLatest<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         combineLatest(p, q).map(transform)
     }
@@ -305,18 +315,18 @@ extension Publisher {
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         Publishers.CombineLatest4(self, p, q, r).pipe
     }
-    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping @MainActor (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+    public func combineLatest<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         combineLatest(p, q, r).map(transform)
     }
-    public func zip<P: Publisher, T>(_ other: P, _ transform: @escaping @MainActor (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
+    public func zip<P: Publisher, T>(_ other: P, _ transform: @escaping (Output, P.Output) -> T) -> _Pipe<T, Failure> where P.Failure == Failure {
         zip(other).map(transform)
     }
     public func zip<P: Publisher, Q: Publisher>(_ p: P, _ q: Q) -> _Pipe<(Output, P.Output, Q.Output), Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         zip(p).zip(q).map { ($0.0.0, $0.0.1, $0.1) }
     }
-    public func zip<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping @MainActor (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
+    public func zip<P: Publisher, Q: Publisher, T>(_ p: P, _ q: Q, _ transform: @escaping (Output, P.Output, Q.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure {
         zip(p, q).map(transform)
     }
@@ -324,7 +334,7 @@ extension Publisher {
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         zip(p).zip(q).zip(r).map { ($0.0.0.0, $0.0.0.1, $0.0.1, $0.1) }
     }
-    public func zip<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping @MainActor (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
+    public func zip<P: Publisher, Q: Publisher, R: Publisher, T>(_ p: P, _ q: Q, _ r: R, _ transform: @escaping (Output, P.Output, Q.Output, R.Output) -> T) -> _Pipe<T, Failure>
         where P.Failure == Failure, Q.Failure == Failure, R.Failure == Failure {
         zip(p, q, r).map(transform)
     }
@@ -470,11 +480,11 @@ extension Publisher {
     /// subscription handed to `receiveSubscription` cancels this one; the closure publishers
     /// deliver without counting demand, so `receiveRequest` hears one `.unlimited`, as a
     /// `sink`'s request would be.
-    public func handleEvents(receiveSubscription: (@MainActor (any Subscription) -> Void)? = nil,
-                             receiveOutput: (@MainActor (Output) -> Void)? = nil,
-                             receiveCompletion: (@MainActor (Subscribers.Completion<Failure>) -> Void)? = nil,
-                             receiveCancel: (@MainActor () -> Void)? = nil,
-                             receiveRequest: (@MainActor (Subscribers.Demand) -> Void)? = nil) -> Publishers.HandleEvents<Self> {
+    public func handleEvents(receiveSubscription: ((any Subscription) -> Void)? = nil,
+                             receiveOutput: ((Output) -> Void)? = nil,
+                             receiveCompletion: ((Subscribers.Completion<Failure>) -> Void)? = nil,
+                             receiveCancel: (() -> Void)? = nil,
+                             receiveRequest: ((Subscribers.Demand) -> Void)? = nil) -> Publishers.HandleEvents<Self> {
         Publishers.HandleEvents(upstream: self, receiveSubscription: receiveSubscription, receiveOutput: receiveOutput,
                                 receiveCompletion: receiveCompletion, receiveCancel: receiveCancel, receiveRequest: receiveRequest)
     }
@@ -874,8 +884,8 @@ public final class Future<Output, Failure: Error>: Publisher, @unchecked Sendabl
 public struct Deferred<DeferredPublisher: Publisher>: Publisher {
     public typealias Output = DeferredPublisher.Output
     public typealias Failure = DeferredPublisher.Failure
-    public let createPublisher: @MainActor () -> DeferredPublisher
-    public init(createPublisher: @escaping @MainActor () -> DeferredPublisher) { self.createPublisher = createPublisher }
+    public let createPublisher: () -> DeferredPublisher
+    public init(createPublisher: @escaping () -> DeferredPublisher) { self.createPublisher = createPublisher }
     @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                       _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
         createPublisher()._subscribeOnMain(receive, complete)
