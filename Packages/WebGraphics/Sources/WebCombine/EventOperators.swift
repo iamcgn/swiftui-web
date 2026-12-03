@@ -11,18 +11,18 @@ extension Publishers {
         public typealias Failure = Upstream.Failure
 
         public let upstream: Upstream
-        public var receiveSubscription: (@MainActor (any Subscription) -> Void)?
-        public var receiveOutput: (@MainActor (Upstream.Output) -> Void)?
-        public var receiveCompletion: (@MainActor (Subscribers.Completion<Upstream.Failure>) -> Void)?
-        public var receiveCancel: (@MainActor () -> Void)?
-        public var receiveRequest: (@MainActor (Subscribers.Demand) -> Void)?
+        public var receiveSubscription: ((any Subscription) -> Void)?
+        public var receiveOutput: ((Upstream.Output) -> Void)?
+        public var receiveCompletion: ((Subscribers.Completion<Upstream.Failure>) -> Void)?
+        public var receiveCancel: (() -> Void)?
+        public var receiveRequest: ((Subscribers.Demand) -> Void)?
 
         public init(upstream: Upstream,
-                    receiveSubscription: (@MainActor (any Subscription) -> Void)? = nil,
-                    receiveOutput: (@MainActor (Upstream.Output) -> Void)? = nil,
-                    receiveCompletion: (@MainActor (Subscribers.Completion<Upstream.Failure>) -> Void)? = nil,
-                    receiveCancel: (@MainActor () -> Void)? = nil,
-                    receiveRequest: (@MainActor (Subscribers.Demand) -> Void)? = nil) {
+                    receiveSubscription: ((any Subscription) -> Void)? = nil,
+                    receiveOutput: ((Upstream.Output) -> Void)? = nil,
+                    receiveCompletion: ((Subscribers.Completion<Upstream.Failure>) -> Void)? = nil,
+                    receiveCancel: (() -> Void)? = nil,
+                    receiveRequest: ((Subscribers.Demand) -> Void)? = nil) {
             self.upstream = upstream
             self.receiveSubscription = receiveSubscription
             self.receiveOutput = receiveOutput
@@ -35,7 +35,7 @@ extension Publishers {
 
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            let onOutput = self.receiveOutput, onCompletion = self.receiveCompletion, onCancel = self.receiveCancel
+            nonisolated(unsafe) let onOutput = self.receiveOutput, onCompletion = self.receiveCompletion, onCancel = self.receiveCancel
             let ended = _State(false)
             let upstreamLink = _State<AnyCancellable?>(nil)
             let cancellable = AnyCancellable {
@@ -121,13 +121,13 @@ extension Publishers {
 /// subscription, and a request is reported to `receiveRequest`.
 final class _EventsSubscription: Subscription, @unchecked Sendable {
     private let cancellable: AnyCancellable
-    private let receiveRequest: (@MainActor (Subscribers.Demand) -> Void)?
-    init(cancellable: AnyCancellable, receiveRequest: (@MainActor (Subscribers.Demand) -> Void)?) {
+    private let receiveRequest: ((Subscribers.Demand) -> Void)?
+    init(cancellable: AnyCancellable, receiveRequest: ((Subscribers.Demand) -> Void)?) {
         self.cancellable = cancellable
         self.receiveRequest = receiveRequest
     }
     func request(_ demand: Subscribers.Demand) {
-        let report = self.receiveRequest
+        nonisolated(unsafe) let report = self.receiveRequest
         MainActor.assumeIsolated { report?(demand) }
     }
     func cancel() { cancellable.cancel() }
