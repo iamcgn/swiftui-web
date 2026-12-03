@@ -388,6 +388,20 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         a.cancel(); b.cancel()
     }
     #endif
+
+    #if !canImport(Darwin)
+    /// combine-schedulers' timer names a Darwin-only `Lock`; without Darwin, Combine declares one.
+    @Test func lockForCombineSchedulersTimer() {
+        let lock = Lock()
+        lock.lock()
+        #expect(!lock.tryLock())
+        lock.unlock()
+        #expect(lock.tryLock())
+        lock.cleanupLock()
+        #expect(lock.tryLock())
+        lock.unlock()
+    }
+    #endif
 }
 
 struct NSErrorLike: Error { var code: Int }
