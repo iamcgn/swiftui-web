@@ -91,11 +91,19 @@ extension ObservableObject {
 
 // MARK: - Published
 
+/// The subscribers of one `@Published` property's `$property` publisher, kept by reference so
+/// every copy of the wrapper's storage shares them.
+final class _PublishedChanges<Value>: @unchecked Sendable {
+    let subscribers = _Subscribers<Value, Never>()
+}
+
 /// A type that publishes a property marked with an attribute: setting the wrapped value sends
-/// the enclosing object's `objectWillChange` before the assignment.
+/// the enclosing object's `objectWillChange`, then the new value to the property's own
+/// publisher, before the assignment, as Combine's does.
 @propertyWrapper
 public struct Published<Value> {
     private var stored: Value
+    private let changes = _PublishedChanges<Value>()
 
     public init(wrappedValue: Value) { stored = wrappedValue }
     public init(initialValue: Value) { stored = initialValue }
@@ -107,19 +115,20 @@ public struct Published<Value> {
         set { fatalError() }
     }
 
-    /// The property's publisher (`$property`): the enclosing object's `objectWillChange` for now.
+    /// The property's publisher (`$property`): its current value, then each value assigned to
+    /// this property alone, delivered as it is set (before the storage changes).
     public struct Publisher {
-        package let object: AnyObject?
         /// Reads the property's current value (set when the object is known).
-        package var read: (() -> Value)?
-        package init(object: AnyObject?, read: (() -> Value)? = nil) {
-            self.object = object
+        let read: (() -> Value)?
+        let changes: _PublishedChanges<Value>?
+        init(read: (() -> Value)? = nil, changes: _PublishedChanges<Value>? = nil) {
             self.read = read
+            self.changes = changes
         }
     }
 
     public var projectedValue: Publisher {
-        get { Publisher(object: nil) }
+        get { Publisher() }
         set {}
     }
 
@@ -132,6 +141,7 @@ public struct Published<Value> {
         set {
             nonisolated(unsafe) let target = object
             MainActor.assumeIsolated { _publishedChanges(of: target).send() }
+            object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
             object[keyPath: storageKeyPath].stored = newValue
         }
     }
@@ -143,7 +153,8 @@ public struct Published<Value> {
     ) -> Publisher {
         get {
             nonisolated(unsafe) let object = object
-            return Publisher(object: object, read: { object[keyPath: storageKeyPath].stored })
+            return Publisher(read: { object[keyPath: storageKeyPath].stored },
+                             changes: object[keyPath: storageKeyPath].changes)
         }
         set {}
     }
