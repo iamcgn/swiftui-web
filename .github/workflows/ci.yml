@@ -325,15 +325,15 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node simpletodo-probe.mjs "http://127.0.0.1:${PORT_8785}/index.html?platform=ios" --out ../.build/apps/simpletodo)
       # SwiftUI-2048 needs `@objc`/`#selector`, which the stock wasm SDK cannot compile: it is
-      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.3
+      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.5
       # release, pinned by URL and checksum; its own patched compilers over the same swiftly
       # 6.3.3 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
       # the other apps keep building with the stock SDK.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.3, decision 0023)
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.5, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.3/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 319919bbbe5c2b4e9329ba562fa71dd64131dd6d683b50abfafd2492b5e1e5af
+          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.5/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 74ede0fc83d194f65faec69396c602fd2ca01f79d247a230533b1099303841e6
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
@@ -346,6 +346,19 @@ jobs:
           python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048)
+      # The landing page ships 2048 as a release build (-Osize, -internalize-at-link, wasm-opt),
+      # and the optimizer changes what reaches the Objective-C runtime: issue 578 was a message to
+      # a nil view controller that only an optimized build sends. So CI plays the release build too.
+      - name: Apps — SwiftUI-2048's release build, as the landing page ships it, in Chromium (the same flows)
+        id: swiftui2048release
+        run: |
+          . ~/.swiftly/env.sh
+          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          # The debug step's server on this port still serves Apps; start one if it is gone.
+          curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null || { python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 & }
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:${PORT_8775}/index.html?platform=ios" --out ../.build/apps/2048-release)
+          test -s .build/apps/2048-release/report.json
       # PomPadDo (SwiftData, a TabView of typed Tabs, a sheet, a focus timer) is built with the same
       # runtime SDK: it is an iOS app whose `#if os(iOS)` code is the app (decision 0025).
       - name: Apps — PomPadDo compiles for wasm from its unmodified sources (SwiftData models and queries, typed Tabs, #colorLiteral; the runtime SDK)

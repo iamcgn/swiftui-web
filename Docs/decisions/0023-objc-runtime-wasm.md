@@ -10,7 +10,15 @@ checksum in `ci.yml`'s browser job (2026-10-17). Since 2026-12-03 every workflow
 `319919bbbe5c2b4e9329ba562fa71dd64131dd6d683b50abfafd2492b5e1e5af`, 659 MB). Its compiler
 patches accept a metatype `T()` on an `@objc dynamic` init (Clendar's SwiftyFORM, GistHub's
 Runestone) and fix the IceCubes Env crash. An objc --ios sweep against the same main went from
-8,938 errors to 8,383.
+8,938 errors to 8,383. Since 2026-12-04 every workflow pins
+[v0.1.5](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.5) (sha256
+`74ede0fc83d194f65faec69396c602fd2ca01f79d247a230533b1099303841e6`, 659 MB). It adds patch 0006
+(an isolated deinit of a generic class, which crashed IceCubes' MediaUI and Gem), turns off
+the frontend's AST verifier (which only debug compilers run, and which aborted on the
+ComposableArchitecture apps), and adds patch 0007: a message to nil in an optimized build
+answers zero through a nil IMP of the call's own type, where it used to trap on WebAssembly's
+indirect-call type check (issue 578, the release-built 2048 demo). An objc --ios sweep of main
+on v0.1.4 (v0.1.5 without 0007) went from 8,563 errors to 7,059.
 
 ## The requirement
 
