@@ -2175,6 +2175,8 @@ def cmd_prepare(args):
                 continue
             used = set()
             foundation_name = False
+            package_bundle = False
+            declares_module = False
             wraps_c = bool(t.get("remote")) and any((t["remote"], d) in c_targets for d in t["deps"])
             for f in t["files"]:
                 rel = Path(f).relative_to(t["source_root"]) if t["source_root"] != "." else Path(f)
@@ -2189,6 +2191,8 @@ def cmd_prepare(args):
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
                 foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
+                package_bundle = package_bundle or "Bundle.module" in text
+                declares_module = declares_module or re.search(r"\bstatic\s+(?:var|let)\s+module\b", text) is not None
                 if args.ios and not wraps_c:
                     text = ios_conditions(text)
                 dest.write_text(strip_imports(text, strip))
@@ -2209,6 +2213,15 @@ def cmd_prepare(args):
             resource_rules = [(r, "process") for r in t["resources"]]
             if not resource_rules and not t.get("app"):
                 resource_rules = [(r, "copy") for r in auto_resources(clone_dir / t["source_root"])]
+            # An app's code that reaches `Bundle.module` only when built as a package (SwiftGen's
+            # `#if SWIFT_PACKAGE`) would find another module's internal accessor, as the sweep
+            # builds the app as a package: a placeholder resource gives the app one of its own
+            # (EhPanda's generated strings). Not for an app that declares its own `module`.
+            if t.get("app") and package_bundle and not declares_module and not resource_rules:
+                placeholder = dest_root / "_SweepBundle" / "README.txt"
+                placeholder.parent.mkdir(parents=True, exist_ok=True)
+                placeholder.write_text("The sweep's placeholder resource, so the app has its own Bundle.module.\n")
+                resources.append('.copy("_SweepBundle")')
             for r, rule in resource_rules:
                 src = clone_dir / t["source_root"] / r
                 if src.exists():

@@ -1,9 +1,11 @@
 // The SwiftUI forms EhPanda calls: the iOS 13 slider with its label last, the text-label
 // navigation links over an `isActive` binding (and the `tag:selection:` ones beside them), and
-// `Color.init` named bare over UIKit colours.
+// `Color.init` named bare over UIKit colours, and a canvas drawing through `withCGContext`.
 import Testing
 import SwiftUI
 import SwiftUIWebCore
+import SwiftUIWebUIKit
+import WebGraphics
 
 #if !os(WASI)
 @Suite @MainActor struct EhPandaAPIsTests {
@@ -65,5 +67,23 @@ import SwiftUIWebCore
         #expect(mapped == colors.map { Color(uiColor: $0) })
         #expect(Color(UIColor.red) == Color(uiColor: .red))
     }
+
+    #if !canImport(CoreGraphics)
+    /// EhPanda's Live Text highlights: shadowed fills drawn through `withCGContext` land in the
+    /// canvas, with the shadow's group closed.
+    @Test func aCanvasDrawsThroughACGContext() {
+        let recorder = _GraphicsRecorder(environment: EnvironmentValues(), textEngine: ZeroTextEngine(), scale: 2)
+        let context = GraphicsContext(recorder: recorder)
+        context.withCGContext { cgContext in
+            cgContext.setShadow(offset: .zero, blur: 15)
+            cgContext.fill(CGRect(x: 1, y: 2, width: 10, height: 20))
+        }
+        let commands = recorder.list.commands
+        #expect(commands.contains { if case .fillRect = $0 { return true }; if case .fillPath = $0 { return true }; return false })
+        let opened = commands.filter { if case .beginShadow = $0 { return true }; if case .beginGroup = $0 { return true }; return false }.count
+        let closed = commands.filter { if case .endGroup = $0 { return true }; return false }.count
+        #expect(opened > 0 && opened == closed)
+    }
+    #endif
 }
 #endif

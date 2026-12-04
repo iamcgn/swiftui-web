@@ -439,6 +439,7 @@ open class NSURLRequest: NSObject, @unchecked Sendable {
     open var httpMethod: String? { _webValue.httpMethod }
     open var allHTTPHeaderFields: [String: String]? { _webValue.allHTTPHeaderFields }
     open var httpBody: Data? { _webValue.httpBody }
+    open var httpBodyStream: InputStream? { _webValue.httpBodyStream }
     open var mainDocumentURL: URL? { _webValue.mainDocumentURL }
     open var httpShouldHandleCookies: Bool { _webValue.httpShouldHandleCookies }
     open var allowsCellularAccess: Bool { _webValue.allowsCellularAccess }
@@ -473,6 +474,10 @@ open class NSMutableURLRequest: NSURLRequest, @unchecked Sendable {
     open override var httpBody: Data? {
         get { _webValue.httpBody }
         set { _webValue.httpBody = newValue }
+    }
+    open override var httpBodyStream: InputStream? {
+        get { _webValue.httpBodyStream }
+        set { _webValue.httpBodyStream = newValue }
     }
     open override var mainDocumentURL: URL? {
         get { _webValue.mainDocumentURL }
