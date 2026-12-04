@@ -226,8 +226,9 @@ extension VNTypedRequestResults {
     }
 }
 
-/// An analysis to perform on an image.
-open class VNRequest: VNRequestResults {
+/// An analysis to perform on an image. An `NSObject`, as Apple's is, so requests are equatable by
+/// identity (EhPanda's `processingRequests.firstIndex(of: request)`).
+open class VNRequest: _WebObjectBase, VNRequestResults {
     public var _observations: [VNObservation]?
     public let completionHandler: VNRequestCompletionHandler?
     public var revision = 1
@@ -238,12 +239,14 @@ open class VNRequest: VNRequestResults {
     open class var defaultRevision: Int { 1 }
     open class var currentRevision: Int { 1 }
 
-    public init() {
+    public override init() {
         completionHandler = nil
+        super.init()
     }
 
     public init(completionHandler: VNRequestCompletionHandler?) {
         self.completionHandler = completionHandler
+        super.init()
     }
 
     /// Stops the request; one that has not run keeps no results.
@@ -254,6 +257,13 @@ open class VNRequest: VNRequestResults {
         completionHandler?(self, error)
     }
 }
+
+#if !canImport(ObjectiveC)
+// Without the Objective-C runtime the base is a plain class: equal when the same request.
+extension VNRequest: Equatable {
+    public static func == (lhs: VNRequest, rhs: VNRequest) -> Bool { lhs === rhs }
+}
+#endif
 
 /// A request on an image, limited to a region of it.
 open class VNImageBasedRequest: VNRequest {

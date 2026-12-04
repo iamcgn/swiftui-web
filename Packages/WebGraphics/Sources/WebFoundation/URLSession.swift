@@ -182,6 +182,8 @@ public struct URLRequest: Hashable, Sendable {
     public var httpShouldUsePipelining = false
     public var allowsConstrainedNetworkAccess = true
     public var allowsExpensiveNetworkAccess = true
+    /// The properties URL protocols set on the request (`URLProtocol.setProperty(_:forKey:in:)`).
+    public var _protocolProperties = _URLProtocolProperties()
 
     public init(url: URL, cachePolicy: CachePolicy = .useProtocolCachePolicy, timeoutInterval: TimeInterval = 60) {
         self.url = url
@@ -201,6 +203,15 @@ public struct URLRequest: Hashable, Sendable {
     public mutating func addValue(_ value: String, forHTTPHeaderField field: String) {
         if let existing = self.value(forHTTPHeaderField: field) { setValue(existing + "," + value, forHTTPHeaderField: field) } else { setValue(value, forHTTPHeaderField: field) }
     }
+}
+
+/// The properties URL protocols keep on a request, by key. They ride along with the request but
+/// are not part of what makes two requests equal.
+public struct _URLProtocolProperties: Hashable, @unchecked Sendable {
+    public var values: [String: Any] = [:]
+    public init() {}
+    public static func == (lhs: Self, rhs: Self) -> Bool { true }
+    public func hash(into hasher: inout Hasher) {}
 }
 
 /// The metadata associated with the response to a URL load request. An `NSObject` under the

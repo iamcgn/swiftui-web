@@ -490,6 +490,19 @@ open class NSMutableURLRequest: NSURLRequest, @unchecked Sendable {
     open func addValue(_ value: String, forHTTPHeaderField field: String) { _webValue.addValue(value, forHTTPHeaderField: field) }
 }
 
+extension URLProtocol {
+    /// Sets a property on a request, which `property(forKey:in:)` reads back from it and from
+    /// the requests made from it (EhPanda's domain-fronting protocol marks the requests it handles).
+    public class func setProperty(_ value: Any, forKey key: String, in request: NSMutableURLRequest) {
+        request._webValue._protocolProperties.values[key] = value
+    }
+
+    /// Removes a property a protocol set on a request.
+    public class func removeProperty(forKey key: String, in request: NSMutableURLRequest) {
+        request._webValue._protocolProperties.values[key] = nil
+    }
+}
+
 /// `request as NSURLRequest` and `mutableRequest as URLRequest`, as on Apple platforms.
 extension URLRequest: _ObjectiveCBridgeable {
     public typealias _ObjectiveCType = NSURLRequest
