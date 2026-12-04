@@ -69,6 +69,10 @@ be fetched stays empty.
   day the plan runs, a branch's head or the newest release tag that every requirement on that
   package allows (the app's and its packages'), and so are the packages it names in turn; a
   package no release satisfies is noted and not built; the plan job resolves them once, so every shard builds the same revisions;
+- a pod a `Podfile.lock` locks that the repository does not keep checked in under `Pods/` (what
+  `pod install` would fetch: Clendar's TPInAppReceipt and its ASN1Swift) is built from its
+  source repository at the locked version's tag, read from the pod's trunk podspec, when that
+  repository is also a Swift package; one that is not stays out, as before;
 - every target passes `-package-name` with the package it came from (a pinned package's identity,
   or the app's), so `package` declarations stay inside their own package as they do in a real
   build, though the sweep puts every target into one generated package;
