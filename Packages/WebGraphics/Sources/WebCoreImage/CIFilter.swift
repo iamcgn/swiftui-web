@@ -133,7 +133,7 @@ open class CIFilter: CustomStringConvertible, NSCopying {
         case let v as Double: return v
         case let v as Float: return Double(v)
         case let v as Int: return Double(v)
-        #if !os(WASI)
+        #if !os(WASI) || canImport(ObjectiveC)
         case let v as CGFloat: return Double(v)
         #endif
         case let v as NSNumber: return v.doubleValue

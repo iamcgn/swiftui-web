@@ -41,7 +41,7 @@ extension Float: VectorArithmetic {
     public var magnitudeSquared: Double { Double(self * self) }
 }
 
-#if !os(WASI)
+#if !os(WASI) || canImport(ObjectiveC)   // CGFloat is Double only on the stock wasm SDK (decision 0027)
 extension CGFloat: VectorArithmetic {
     public mutating func scale(by rhs: Double) { self *= CGFloat(rhs) }
     public var magnitudeSquared: Double { Double(self * self) }
@@ -157,6 +157,6 @@ extension Animatable where Self: VectorArithmetic {
 
 extension Double: Animatable {}
 extension Float: Animatable {}
-#if !os(WASI)   // CGFloat is Double on wasm (the CoreGraphics shim)
+#if !os(WASI) || canImport(ObjectiveC)   // CGFloat is Double only on the stock wasm SDK (decision 0027)
 extension CGFloat: Animatable {}
 #endif

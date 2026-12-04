@@ -158,7 +158,7 @@ func _plottable<P: Plottable>(_ type: P.Type, from value: _PlotValue) -> P? {
         if let d = n as? P.PrimitivePlottable { return P(primitivePlottable: d) }
         if P.PrimitivePlottable.self == Int.self, let i = Int(exactly: n) as? P.PrimitivePlottable { return P(primitivePlottable: i) }
         if P.PrimitivePlottable.self == Float.self, let f = Float(n) as? P.PrimitivePlottable { return P(primitivePlottable: f) }
-        #if !os(WASI)
+        #if !os(WASI) || canImport(ObjectiveC)
         if P.PrimitivePlottable.self == CGFloat.self, let f = CGFloat(n) as? P.PrimitivePlottable { return P(primitivePlottable: f) }
         #endif
         return nil
