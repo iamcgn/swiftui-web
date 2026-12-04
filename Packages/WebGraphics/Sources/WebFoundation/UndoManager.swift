@@ -184,7 +184,7 @@ open class UndoManager: NSObject, @unchecked Sendable {
     }
 
     /// Closes the group a registration opened by itself, then undoes the top step.
-    @MainActor open func undo() {
+    @preconcurrency @MainActor open func undo() {
         if groupsByEvent, openGroups.count == 1 { endUndoGrouping() }
         guard openGroups.isEmpty else { return }
         undoNestedGroup()
@@ -193,7 +193,7 @@ open class UndoManager: NSObject, @unchecked Sendable {
     /// Undoes the last group: the top step, or, while a group is open, the group that last
     /// closed inside it. Its actions run newest first, and what they register becomes the step
     /// `redo()` performs.
-    @MainActor open func undoNestedGroup() {
+    @preconcurrency @MainActor open func undoNestedGroup() {
         let group: Group
         if let open = openGroups.last {
             guard case .group(let nested)? = open.items.last else { return }
@@ -212,7 +212,7 @@ open class UndoManager: NSObject, @unchecked Sendable {
     }
 
     /// Performs the step the last undo registered.
-    @MainActor open func redo() {
+    @preconcurrency @MainActor open func redo() {
         guard openGroups.isEmpty, let group = redoStack.popLast() else { return }
         post(.NSUndoManagerCheckpoint)
         post(.NSUndoManagerWillRedoChange)

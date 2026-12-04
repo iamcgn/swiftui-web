@@ -240,6 +240,10 @@ import WebCombine
         #expect(bundle.url(forResource: "a", withExtension: nil, subdirectory: "sounds")?.relativeString == "assets/sounds/a")
         #expect(bundle.url(forResource: nil, withExtension: "wav") == nil)
         #expect(bundle.path(forResource: "a", ofType: "wav", inDirectory: "sounds") == "assets/sounds/a.wav")
+        // R.swift's string tables: no localization is the plain lookup, one names its `.lproj`.
+        #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: nil)?.relativeString == "assets/Localizable.strings")
+        #expect(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "vi")?.relativeString == "assets/vi.lproj/Localizable.strings")
+        #expect(bundle.path(forResource: "a", ofType: "wav", inDirectory: "sounds", forLocalization: "en") == "assets/sounds/en.lproj/a.wav")
         #expect(bundle.paths(forResourcesOfType: "cer", inDirectory: nil).isEmpty)
         #expect(Bundle.main.bundlePath == "/" && Bundle(url: URL(fileURLWithPath: "/x")) != nil)
         #expect(bundle.localizedString(forKey: "Hello", value: nil, table: nil) == "Hello")

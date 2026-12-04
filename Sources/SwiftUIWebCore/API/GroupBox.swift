@@ -16,6 +16,13 @@ public struct GroupBox<Label: View, Content: View>: View {
         self.content = content()
     }
 
+    /// Creates a group box with a label view given first (the iOS 14 form, deprecated there in
+    /// favour of `init(content:label:)`; Clendar's event rows use it).
+    public init(label: Label, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.content = content()
+    }
+
     public var body: some View {
         let configuration = GroupBoxStyleConfiguration(
             label: GroupBoxStyleConfiguration.Label(view: label.map { AnyView($0) } ?? AnyView(EmptyView()), isEmpty: label == nil),
