@@ -28,6 +28,7 @@ on:
       - Docs/todo.json
       - scripts/assets.py
       - Apps/**
+      - Playwright/2048-probe.mjs
       - .github/workflows/landing.yml
   pull_request:
     paths:
@@ -47,6 +48,7 @@ on:
       - Docs/todo.json
       - scripts/assets.py
       - Apps/**
+      - Playwright/2048-probe.mjs
       - .github/workflows/landing.yml
   workflow_dispatch:
 concurrency:
@@ -89,6 +91,19 @@ jobs:
           restore-keys: landing-wasm-${{ runner.os }}-${{ env.SWIFT_VERSION }}-
       - name: Build the site
         run: . ~/.swiftly/env.sh && scripts/build-landing.sh
+      # The site's own 2048 bundle, played before it is published: issue 578 was a blank board
+      # that only the release build the landing page ships showed, so the deploy checks the
+      # bundle it is about to publish, not just CI's build of the app.
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Playwright
+        run: cd Playwright && npm install && npx playwright install --with-deps chromium
+      - name: The site's SwiftUI-2048 in Chromium (the delegate launches, two starting tiles, swipes move them, ⌘N starts a new game)
+        run: |
+          test -f Examples/Landing/dist/apps/2048/index.html || { echo "::error::the site has no /apps/2048/ (its build failed)"; exit 1; }
+          python3 -m http.server 8790 --bind 127.0.0.1 --directory Examples/Landing/dist >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/apps/2048/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:8790/apps/2048/index.html?platform=ios" --out ../.build/apps/2048-site)
       - name: Publish gh-pages
         if: github.event_name != 'pull_request'
         env:
