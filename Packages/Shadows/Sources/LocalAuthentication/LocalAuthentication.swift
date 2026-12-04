@@ -2,8 +2,11 @@
 // passcode it can ask for, so a context reports that no biometry is available: `canEvaluatePolicy`
 // answers false with `LAError.biometryNotAvailable` (or `.passcodeNotSet` for the owner policy) and
 // `evaluatePolicy` replies false with the same error, on a later turn as Apple's does. Apps then
-// take the path they already have for a device without biometry.
+// take the path they already have for a device without biometry. Like Apple's, it brings
+// Foundation in with it: a file that imports only it and the Composable Architecture names
+// `NSError`, `URL` and `ByteCountFormatter` (EhPanda's authorization client and settings).
 #if os(WASI)
+@_exported import Foundation
 import WebFoundation
 
 public let LAErrorDomain = "com.apple.LocalAuthentication"

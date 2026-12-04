@@ -67,7 +67,12 @@ const orderly = (line, name) => {
   if (finalAt && first && finalAt < first) problems.push(`${name}: final at ${finalAt} ms before the first result at ${first} ms`);
 };
 
-const first = await run('speech=speech-one.wav', hasFinal, 15 * 60 * 1000);   // the pack's download, the first time
+// The pack's download, the first time. Right after Chrome installs it, the first recognition
+// on that page can end with no words (a run whose cache missed: "install en-US true", then
+// final=[] with no partials), so this run only readies the pack and the measured cases follow.
+const warmUp = await run('speech=speech-one.wav', hasFinal, 15 * 60 * 1000);
+console.log('warm-up:', warmUp);
+const first = await run('speech=speech-one.wav', hasFinal, 60000);
 console.log('one:', first);
 if (!/auth=authorized available=true/.test(first)) problems.push(`one: not authorised/available: "${first}"`);
 let transcript = field(first, 'final');

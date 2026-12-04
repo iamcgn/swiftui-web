@@ -218,7 +218,7 @@ let package = Package(
         ),
         .target(
             name: "LocalAuthentication",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["Foundation", .product(name: "WebFoundation", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
