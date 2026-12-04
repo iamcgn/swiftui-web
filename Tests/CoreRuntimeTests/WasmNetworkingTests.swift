@@ -134,6 +134,54 @@ import WebFoundation
         #expect(request.httpBodyStream == nil && request != copy)
     }
 
+    /// A bound body stream whose writer pauses isn't finished (issue 596): the request waits and
+    /// sends every byte once the writer closes, and one cancelled while it waits never goes out.
+    @Test func aBoundBodyStreamIsSentWhole() {
+        final class Outcome: @unchecked Sendable { var body: Data?; var code: URLError.Code?; var done = false }
+        let echo = Echo(); echo.install(); defer { _WebHTTPHost.send = nil }
+        var input: InputStream?
+        var output: OutputStream?
+        Stream.getBoundStreams(withBufferSize: 4, inputStream: &input, outputStream: &output)
+        guard let input, let output else { Issue.record("no streams"); return }
+        output.open()
+        #expect(output.write(Array("abc".utf8), maxLength: 3) == 3)
+        var request = URLRequest(url: URL(string: "https://api.example/upload")!)
+        request.httpMethod = "POST"
+        request.httpBodyStream = input
+        let outcome = Outcome()
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            outcome.body = data
+            outcome.code = (error as? URLError)?.code
+            outcome.done = true
+        }.resume()
+        #expect(echo.sent.isEmpty && !outcome.done)
+        #expect(output.write(Array("defgh".utf8), maxLength: 5) == 4)
+        #expect(output.write(Array("h".utf8), maxLength: 1) == 1)
+        #expect(echo.sent.isEmpty && !outcome.done)
+        output.close()
+        #expect(echo.sent.count == 1 && echo.sent.last?.body == Array("abcdefgh".utf8) && echo.sent.last?.method == "POST")
+        #expect(outcome.done && outcome.code == nil && outcome.body == Data("ok".utf8))
+
+        var idleInput: InputStream?
+        var idleOutput: OutputStream?
+        Stream.getBoundStreams(withBufferSize: 4, inputStream: &idleInput, outputStream: &idleOutput)
+        guard let idleInput, let idleOutput else { Issue.record("no streams"); return }
+        idleOutput.open()
+        var waiting = URLRequest(url: URL(string: "https://api.example/idle")!)
+        waiting.httpMethod = "POST"
+        waiting.httpBodyStream = idleInput
+        let cancelled = Outcome()
+        let task = URLSession.shared.dataTask(with: waiting) { _, _, error in
+            cancelled.code = (error as? URLError)?.code
+            cancelled.done = true
+        }
+        task.resume()
+        #expect(echo.sent.count == 1 && !cancelled.done)
+        task.cancel()
+        idleOutput.close()
+        #expect(echo.sent.count == 1 && cancelled.done && cancelled.code == .cancelled)
+    }
+
     @Test func boundStreamsCarryWritesToTheirInput() {
         var input: InputStream?
         var output: OutputStream?

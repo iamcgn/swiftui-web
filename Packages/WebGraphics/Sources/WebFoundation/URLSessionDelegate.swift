@@ -553,7 +553,7 @@ extension URLSession {
     /// fails before it is sent (a bad URL) reports on the next turn.
     private func delegated<Kind: URLSessionTask>(_ request: URLRequest,
                                                  as make: (Int, URLRequest, @escaping @Sendable () -> _WebURLSession.Task) -> Kind,
-                                                 failure: URLError? = nil, body: (@Sendable (Kind) -> Data?)? = nil,
+                                                 failure: URLError? = nil, body: (@Sendable (Kind, @escaping @Sendable (Data?) -> Void) -> Void)? = nil,
                                                  report: @escaping @Sendable (Kind, Data?, URLResponse?, (any Error)?) -> Void) -> Kind {
         let made = _Box<Kind?>(nil)
         let task = makeTask(request, as: make, failure: failure, body: body) { data, response, error in
@@ -605,13 +605,15 @@ extension URLSession {
     func streamedUpload(_ request: URLRequest) -> URLSessionUploadTask {
         let counted = _Box(0)
         let uploading = Self.uploading(request, nil)
-        return delegated(uploading, as: URLSessionUploadTask.init(identifier:request:start:), body: { [self] task in
-            guard let delegate = _asTask(_delegate) else { return nil }
-            let stream = _Box<InputStream?>(nil)
-            _askBodyStream(delegate, task) { stream.value = $0 }
-            guard let body = stream.value.map(Self.readAll) else { return nil }
-            counted.value = body.count
-            return body
+        return delegated(uploading, as: URLSessionUploadTask.init(identifier:request:start:), body: { [self] task, done in
+            guard let delegate = _asTask(_delegate) else { return done(nil) }
+            _askBodyStream(delegate, task) { stream in
+                guard let stream else { return done(nil) }
+                Self.readBody(stream) { body in
+                    counted.value = body.count
+                    done(body)
+                }
+            }
         }) { [self] task, data, response, error in
             if response != nil, let delegate = _asTask(_delegate) {
                 let sent = Int64(counted.value)
@@ -621,18 +623,27 @@ extension URLSession {
         }
     }
 
-    /// Every byte left in `stream`.
-    static func readAll(_ stream: InputStream) -> Data {
+    /// Every byte of `stream`, handed to `done` once the stream ends. A bound stream whose writer
+    /// is still open is read again at its next write: a pause isn't the end, and Foundation sends
+    /// the whole stream, never a short body.
+    static func readBody(_ stream: InputStream, _ done: @escaping @Sendable (Data) -> Void) {
         stream.open()
-        defer { stream.close() }
-        var body = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while true {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            body.append(contentsOf: buffer[0..<count])
+        let body = _Box(Data())
+        func pump() {
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count > 0 {
+                    body.value.append(contentsOf: buffer[0..<count])
+                    continue
+                }
+                if count == 0, stream._waitForBytes(pump) { return }
+                break
+            }
+            stream.close()
+            done(body.value)
         }
-        return body
+        pump()
     }
 
     /// Tells the delegate what a task received: the response (where the delegate may cancel),

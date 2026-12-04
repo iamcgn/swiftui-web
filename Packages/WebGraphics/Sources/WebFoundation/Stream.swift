@@ -112,7 +112,14 @@ final class _StreamPipe: @unchecked Sendable {
     let capacity: Int
     var bytes: [UInt8] = []
     var closed = false
+    /// A reader waiting for more: run once, at the writer's next write or close.
+    var waiter: (() -> Void)?
     init(capacity: Int) { self.capacity = capacity }
+    func changed() {
+        let waiting = waiter
+        waiter = nil
+        waiting?()
+    }
 }
 
 public final class InputStream: Stream, @unchecked Sendable {
@@ -166,6 +173,14 @@ public final class InputStream: Stream, @unchecked Sendable {
             delegate?.stream(self, handle: .endEncountered)
         }
         return max(0, count)
+    }
+
+    /// Whether a `read` that returned 0 only means a bound stream's writer hasn't written yet
+    /// (it is still open); `resume` then runs at its next write or close.
+    func _waitForBytes(_ resume: @escaping () -> Void) -> Bool {
+        guard let pipe, !pipe.closed, pipe.bytes.isEmpty, streamStatus == .open else { return false }
+        pipe.waiter = resume
+        return true
     }
 
     /// No direct buffer access: callers fall back to `read(_:maxLength:)`.
@@ -225,6 +240,7 @@ public final class OutputStream: Stream, @unchecked Sendable {
     public override func close() {
         pipe?.closed = true
         super.close()
+        pipe?.changed()
     }
 
     public var hasSpaceAvailable: Bool {
@@ -238,6 +254,7 @@ public final class OutputStream: Stream, @unchecked Sendable {
         if let pipe {
             let count = max(0, min(len, pipe.capacity - pipe.bytes.count))
             pipe.bytes.append(contentsOf: UnsafeBufferPointer(start: buffer, count: count))
+            if count > 0 { pipe.changed() }
             return count
         }
         let count = max(0, min(len, capacity - written.count))

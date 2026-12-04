@@ -117,16 +117,34 @@ public final class _WebURLSession: @unchecked Sendable {
     @discardableResult
     public func send(url: String, method: String?, headers: [String: String]?, body: [UInt8]?, timeout: Double?,
                      completion: @escaping @Sendable (Outcome) -> Void) -> Task {
+        send(url: url, method: method, headers: headers, timeout: timeout, gatheringBody: { $0(body) }, completion: completion)
+    }
+
+    /// As `send(url:method:headers:body:timeout:completion:)`, with the body handed over later
+    /// through `gatheringBody` (a body stream whose writer hasn't finished). A task cancelled
+    /// before its body is ready never goes out.
+    @discardableResult
+    public func send(url: String, method: String?, headers: [String: String]?, timeout: Double?,
+                     gatheringBody: (@escaping @Sendable ([UInt8]?) -> Void) -> Void,
+                     completion: @escaping @Sendable (Outcome) -> Void) -> Task {
         let task = Task(identifier: nextIdentifier, completion: completion)
         nextIdentifier += 1
         tasks.append(task)
+        gatheringBody { [self] body in
+            guard !task.isFinished else { return }
+            dispatch(task, url: url, method: method, headers: headers, body: body, timeout: timeout)
+        }
+        return task
+    }
+
+    private func dispatch(_ task: Task, url: String, method: String?, headers: [String: String]?, body: [UInt8]?, timeout: Double?) {
         var merged = configuration.httpAdditionalHeaders
         for (key, value) in headers ?? [:] { merged[key] = value }
         let request = _WebHTTPRequest(url: url, method: (method ?? "GET").uppercased(), headers: merged, body: body,
                                       timeout: timeout ?? configuration.timeoutIntervalForRequest)
         guard let send = _WebHTTPHost.send else {
             task.finish(.failure(.unreachable("no network host")))
-            return task
+            return
         }
         task.hostTask = send(request) { result in
             switch result {
@@ -134,7 +152,6 @@ public final class _WebURLSession: @unchecked Sendable {
             case .failure(let failure): task.finish(.failure(failure))
             }
         }
-        return task
     }
 
     /// Ends every task in flight with `.cancelled`.
@@ -192,8 +209,12 @@ public struct URLRequest: Hashable, Sendable {
     }
     var _httpBody: Data?
     var _httpBodyStream: _URLRequestBodyStream?
-    /// What the request sends: its body, or its stream's bytes.
-    var _sentBody: Data? { _httpBody ?? _httpBodyStream.map { URLSession.readAll($0.stream) } }
+    /// Hands `done` what the request sends: its body, or its stream's bytes once the stream ends.
+    func _gatherBody(_ done: @escaping @Sendable (Data?) -> Void) {
+        if let body = _httpBody { return done(body) }
+        guard let stream = _httpBodyStream?.stream else { return done(nil) }
+        URLSession.readBody(stream) { done($0) }
+    }
     public var allowsCellularAccess = true
     public var httpShouldHandleCookies = true
     public var networkServiceType: NetworkServiceType = .default
@@ -794,7 +815,7 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
     func makeTask<Kind: URLSessionTask>(_ request: URLRequest,
                                         as make: (Int, URLRequest, @escaping @Sendable () -> _WebURLSession.Task) -> Kind,
                                         failure: URLError? = nil,
-                                        body: (@Sendable (Kind) -> Data?)? = nil,
+                                        body: (@Sendable (Kind, @escaping @Sendable (Data?) -> Void) -> Void)? = nil,
                                         completionHandler: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void) -> Kind {
         let identifier = nextTaskIdentifier
         nextTaskIdentifier += 1
@@ -810,9 +831,11 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
         let core = self.core
         let timeout = request.timeoutInterval == 60 ? nil : request.timeoutInterval
         task = make(identifier, request) {
-            let sent = body.map { $0(task) } ?? request._sentBody
-            return core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields,
-                             body: sent.map { Array($0) }, timeout: timeout) { outcome in
+            core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields, timeout: timeout,
+                      gatheringBody: { send in
+                          let sent: @Sendable (Data?) -> Void = { send($0.map { Array($0) }) }
+                          if let body { body(task, sent) } else { request._gatherBody(sent) }
+                      }) { outcome in
                 switch Self.outcome(outcome, for: url) {
                 case .success(let (data, response)):
                     task.finished(response: response, error: nil)
@@ -925,7 +948,8 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Data, URLResponse), Error>) in
                 if inFlight.value.cancelled { continuation.resume(throwing: URLError(.cancelled)); return }
                 inFlight.value.task = core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields,
-                                                body: request._sentBody.map { Array($0) }, timeout: request.timeoutInterval == 60 ? nil : request.timeoutInterval) { outcome in
+                                                timeout: request.timeoutInterval == 60 ? nil : request.timeoutInterval,
+                                                gatheringBody: { send in request._gatherBody { send($0.map { Array($0) }) } }) { outcome in
                     switch Self.outcome(outcome, for: url) {
                     case .success(let pair): continuation.resume(returning: pair)
                     case .failure(let error): continuation.resume(throwing: error)
