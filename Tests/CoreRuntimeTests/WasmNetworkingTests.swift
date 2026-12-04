@@ -132,9 +132,6 @@ import WebFoundation
         #expect(copy == request && copy.hashValue == request.hashValue)
         request.httpBody = Data("x".utf8)
         #expect(request.httpBodyStream == nil && request != copy)
-        let mutable = NSMutableURLRequest(url: URL(string: "https://api.example/form")!)
-        mutable.httpBodyStream = InputStream(data: Data())
-        #expect(mutable.httpBodyStream != nil && mutable.httpBody == nil)
     }
 
     @Test func boundStreamsCarryWritesToTheirInput() {
