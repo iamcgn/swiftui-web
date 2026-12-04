@@ -54,7 +54,8 @@ import UIKit
     @Test func aStringIsSecureCoding() {
         let identifier = "com.example.add-event"
         let info: [String: any NSSecureCoding] = ["id": identifier as NSSecureCoding]
-        #expect(info["id"] as? String == identifier)
+        // A String on wasm, an NSString where strings bridge: either describes itself.
+        #expect("\(info["id"]!)" == identifier)
         #expect(type(of: info["id"]!).supportsSecureCoding)
     }
 }
