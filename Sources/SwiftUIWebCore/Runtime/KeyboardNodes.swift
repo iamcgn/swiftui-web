@@ -87,13 +87,42 @@ package final class KeyboardShortcutNode<Content: View>: UnaryLayoutModifierNode
 /// `focusable`: transparent to layout; a focusable element in the overlay whose descendants stay
 /// their own elements; a press focuses it.
 @MainActor
-package final class FocusableNode<Content: View>: UnaryLayoutModifierNode<Content, _FocusableModifier>, _Interactive, _FocusOnly {
+package final class FocusableNode<Content: View>: UnaryLayoutModifierNode<Content, _FocusableModifier>, _Interactive, _FocusOnly, _FocusBoxObserving {
     package let identifier: Int
+    /// Whether this view has focus: its content reads it as `isFocused` (the nearest focusable
+    /// ancestor's, so an inner focusable answers for its own content).
+    private var hasFocus = false
+    /// The environment last passed down, for the incoming one it was made from, so an update
+    /// with nothing new hands the content the same generation.
+    private var passed: (incoming: EnvironmentValues, outgoing: EnvironmentValues)?
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _FocusableModifier>>) {
         nextKeyboardIdentifier += 1
         identifier = nextKeyboardIdentifier
         super.init(context)
+        runtime.registerFocusBox(self)
+    }
+
+    override package func update(view: ModifiedContent<Content, _FocusableModifier>, environment: EnvironmentValues, force: Bool) {
+        let outgoing: EnvironmentValues
+        if let passed, passed.incoming.generation == environment.generation, passed.outgoing.isFocused == hasFocus {
+            outgoing = passed.outgoing
+        } else if environment.isFocused == hasFocus {
+            outgoing = environment
+        } else {
+            var changed = environment
+            changed.isFocused = hasFocus
+            outgoing = changed
+        }
+        passed = (environment, outgoing)
+        super.update(view: view, environment: outgoing, force: force)
+    }
+
+    package func focusDidChange(to focused: Int?) {
+        let now = focused == identifier
+        guard now != hasFocus else { return }
+        hasFocus = now
+        invalidate()
     }
 
     package func pressBegan() {}

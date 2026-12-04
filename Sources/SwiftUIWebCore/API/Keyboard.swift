@@ -247,8 +247,8 @@ package struct IsFocusedKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Whether the nearest focusable ancestor has focus. Read only, as Apple's; nothing on the
-    /// web sets it yet, so it reads `false` (Clendar's widget rows style themselves by it).
+    /// Whether the nearest focusable ancestor has focus: `true` inside a `focusable` view while
+    /// it holds focus (Clendar's pinned widget row grows then). Read only, as Apple's.
     public package(set) var isFocused: Bool {
         get { self[IsFocusedKey.self] }
         set { self[IsFocusedKey.self] = newValue }
