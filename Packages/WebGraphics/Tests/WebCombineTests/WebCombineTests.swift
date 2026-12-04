@@ -224,7 +224,7 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         let r = retried.sink(receiveCompletion: { _ in }, receiveValue: { retriedValues.append($0) })
         #expect(retriedValues == [3] && attempts == 3)
         r.cancel()
-        let caught: Publishers.Catch<Fail<Int, Failure>, Just<Int>> = Fail(error: .bad).catch { _ in Just(0) }
+        let caught: Publishers.Catch<Fail<Int, Failure>, Just<Int>> = Fail<Int, Failure>(error: .bad).catch { _ in Just(0) }
         let unfailing: Publishers.AssertNoFailure<Just<Int>> = Just(1).assertNoFailure()
         let firstOne: Publishers.First<Just<Int>> = Just(1).first()
         let printed: Publishers.Print<Just<Int>> = Just(1).print()
