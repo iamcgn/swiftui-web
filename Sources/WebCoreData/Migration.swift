@@ -102,6 +102,8 @@ open class NSMappingModel: @unchecked Sendable {
             mapping.sourceEntityName = name
             mappings.append(mapping)
         }
+        let model = NSMappingModel()
+        model.entityMappings = mappings
         return model
     }
 
