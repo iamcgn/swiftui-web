@@ -396,7 +396,7 @@
           ]
         },
         {
-          "api": "onKeyPress (keys, characters, phases) / onMoveCommand / onExitCommand / onDeleteCommand / onCommand / onCopyCommand / onCutCommand / onPasteCommand / keyboardShortcut / focusable / KeyEquivalent / EventModifiers / KeyPress",
+          "api": "onKeyPress (keys, characters, phases) / onMoveCommand / onExitCommand / onDeleteCommand / onCommand / onCopyCommand / onCutCommand / onPasteCommand / keyboardShortcut / focusable / isFocused / KeyEquivalent / EventModifiers / KeyPress",
           "status": "full",
           "notes": "Key presses (down, repeat and up) dispatched from the focused view outwards, then the responder commands (the edit keys as selectors; copy, cut and paste through NSItemProviders), menus, shortcuts and Escape; general focus with the measured AppKit ring; list arrow keys, Shift ranges, type-to-select and ⌘/⇧ clicks; menu keyboard navigation (highlight looks unverified)",
           "fixtures": [
