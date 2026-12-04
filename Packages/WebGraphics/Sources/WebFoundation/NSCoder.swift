@@ -67,4 +67,15 @@ public protocol NSSecureCoding: NSCoding {
     static var supportsSecureCoding: Bool { get }
 }
 
+/// A string archives as an NSString does, and `string as NSSecureCoding` compiles as it does where
+/// strings bridge to NSString (Clendar keeps a quick action's identifier in its user info that way).
+extension String: NSSecureCoding {
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode(self, forKey: "NS.string") }
+    public init?(coder: NSCoder) {
+        guard let string = coder.decodeObject(forKey: "NS.string") as? String else { return nil }
+        self = string
+    }
+}
+
 #endif
