@@ -117,6 +117,26 @@ import WebFoundation
         #expect(delegate.events == ["created", "sent 3", "data hello", "complete 0"])
     }
 
+    /// A request's body stream is read to its end and sent (EhPanda reads it back for its
+    /// domain-fronting requests); setting either body clears the other.
+    @Test func aBodyStreamIsSentAsTheBody() async throws {
+        let echo = Echo(); echo.install(); defer { _WebHTTPHost.send = nil }
+        var request = URLRequest(url: URL(string: "https://api.example/form")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data("old".utf8)
+        request.httpBodyStream = InputStream(data: Data("a=1&b=2".utf8))
+        #expect(request.httpBody == nil && request.httpBodyStream != nil)
+        _ = try await URLSession.shared.data(for: request)
+        #expect(echo.sent.last?.body == Array("a=1&b=2".utf8))
+        let copy = request
+        #expect(copy == request && copy.hashValue == request.hashValue)
+        request.httpBody = Data("x".utf8)
+        #expect(request.httpBodyStream == nil && request != copy)
+        let mutable = NSMutableURLRequest(url: URL(string: "https://api.example/form")!)
+        mutable.httpBodyStream = InputStream(data: Data())
+        #expect(mutable.httpBodyStream != nil && mutable.httpBody == nil)
+    }
+
     @Test func boundStreamsCarryWritesToTheirInput() {
         var input: InputStream?
         var output: OutputStream?
