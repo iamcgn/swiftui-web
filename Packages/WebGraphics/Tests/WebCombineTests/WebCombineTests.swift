@@ -213,6 +213,26 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         n.cancel()
         _ = failing
 
+        // EhPanda's `func genericRetry() -> Publishers.Retry<Self> { retry(3) }`: the name is the
+        // pipe `retry` returns, which subscribes again after each failure.
+        var attempts = 0
+        let retried: Publishers.Retry<Deferred<AnyPublisher<Int, Failure>>> = Deferred { () -> AnyPublisher<Int, Failure> in
+            attempts += 1
+            return attempts < 3 ? Fail(error: .bad).eraseToAnyPublisher() : Just(attempts).setFailureType(to: Failure.self).eraseToAnyPublisher()
+        }.retry(3)
+        var retriedValues: [Int] = []
+        let r = retried.sink(receiveCompletion: { _ in }, receiveValue: { retriedValues.append($0) })
+        #expect(retriedValues == [3] && attempts == 3)
+        r.cancel()
+        let caught: Publishers.Catch<Fail<Int, Failure>, Just<Int>> = Fail(error: .bad).catch { _ in Just(0) }
+        let unfailing: Publishers.AssertNoFailure<Just<Int>> = Just(1).assertNoFailure()
+        let firstOne: Publishers.First<Just<Int>> = Just(1).first()
+        let printed: Publishers.Print<Just<Int>> = Just(1).print()
+        var others: [Int] = []
+        let o = caught.merge(with: unfailing, firstOne, printed).sink { others.append($0) }
+        #expect(others == [0, 1, 1, 1])
+        o.cancel()
+
         var keyed: [Int] = []
         struct Item { var size: Int }
         let k = [Item(size: 4), Item(size: 5)].publisher.map(\.size).sink { keyed.append($0) }

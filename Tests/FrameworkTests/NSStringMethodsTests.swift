@@ -107,4 +107,23 @@ import WebFoundation
         #expect(NSString.path(withComponents: ["/", "tmp", "scratch.tiff"]) == "/tmp/scratch.tiff")
         #expect(ns("/nonexistent/./a/../b").standardizingPath == "/nonexistent/b")
     }
+
+    /// `String.enumerateLines` (EhPanda's line count): each line without its terminator, a
+    /// carriage return and line feed together ending one, no empty line after a final
+    /// terminator, and `stop` ending the walk.
+    @Test func enumeratingLines() {
+        func lines<S: StringProtocol>(_ string: S, upTo limit: Int = .max) -> [String] {
+            var seen: [String] = []
+            string.enumerateLines { line, stop in
+                seen.append(line)
+                if seen.count == limit { stop = true }
+            }
+            return seen
+        }
+        #expect(lines("one\ntwo\r\nthree\rfour\u{2028}five") == ["one", "two", "three", "four", "five"])
+        #expect(lines("a\n\nb\n") == ["a", "", "b"])
+        #expect(lines("") == [])
+        #expect(lines("x\ny\nz", upTo: 2) == ["x", "y"])
+        #expect(lines("a tail\nend".dropFirst(2)) == ["tail", "end"])
+    }
 }

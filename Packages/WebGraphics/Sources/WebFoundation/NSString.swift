@@ -289,6 +289,37 @@ extension StringProtocol {
         return nil
     }
 }
+
+extension StringProtocol {
+    /// Calls `body` with each line, without its terminator, in order, until `body` sets `stop`.
+    /// Lines end where `NSString`'s do: a line feed, a carriage return, the two together, NEL,
+    /// or the Unicode line and paragraph separators. A terminator at the very end starts no
+    /// empty last line (EhPanda counts the lines of a settings page this way).
+    public func enumerateLines(invoking body: @escaping (_ line: String, _ stop: inout Bool) -> Void) {
+        var line = String.UnicodeScalarView()
+        var stop = false
+        var previousWasReturn = false
+        var pending = false
+        for scalar in unicodeScalars {
+            if scalar == "\n" && previousWasReturn {
+                previousWasReturn = false
+                continue
+            }
+            previousWasReturn = scalar == "\r"
+            switch scalar.value {
+            case 0x0A, 0x0D, 0x85, 0x2028, 0x2029:
+                body(String(line), &stop)
+                if stop { return }
+                line = String.UnicodeScalarView()
+                pending = false
+            default:
+                line.append(scalar)
+                pending = true
+            }
+        }
+        if pending { body(String(line), &stop) }
+    }
+}
 #endif
 
 // The string object from bytes, and Foundation's guess at the bytes' encoding (OpenGraph reads a

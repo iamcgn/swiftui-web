@@ -9,7 +9,10 @@ extension Color {
         self.init(storage: .dynamic(light: uiColor.light, dark: uiColor.dark))
     }
 
-    /// The older spelling, without the argument label.
+    /// The older spelling, without the argument label. Disfavoured, so a bare `Color.init` over
+    /// UIKit colours (EhPanda's `[UIColor].map(Color.init)`) names `init(uiColor:)` and is not
+    /// ambiguous between the two.
+    @_disfavoredOverload
     public init(_ uiColor: UIColor) { self.init(uiColor: uiColor) }
 }
 

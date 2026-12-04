@@ -47,6 +47,25 @@ public final class HTTPCookie: @unchecked Sendable, Hashable, CustomStringConver
         sameSitePolicy = (properties[.sameSitePolicy] as? String).map(HTTPCookieStringPolicy.init(rawValue:))
     }
 
+    /// An empty cookie, as `NSObject`'s `init()` makes one: no name, value, domain or
+    /// properties (EhPanda's cookie client falls back to it when its properties make none).
+    public init() {
+        properties = nil
+        name = ""
+        value = ""
+        domain = ""
+        path = ""
+        expiresDate = nil
+        isSecure = false
+        isHTTPOnly = false
+        isSessionOnly = true
+        comment = nil
+        commentURL = nil
+        portList = nil
+        version = 0
+        sameSitePolicy = nil
+    }
+
     private static func flag(_ value: Any?) -> Bool {
         if let string = value as? String { return string.uppercased() == "TRUE" || string == "1" }
         return value as? Bool ?? false
