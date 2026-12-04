@@ -18,7 +18,14 @@ the frontend's AST verifier (which only debug compilers run, and which aborted o
 ComposableArchitecture apps), and adds patch 0007: a message to nil in an optimized build
 answers zero through a nil IMP of the call's own type, where it used to trap on WebAssembly's
 indirect-call type check (issue 578, the release-built 2048 demo). An objc --ios sweep of main
-on v0.1.4 (v0.1.5 without 0007) went from 8,563 errors to 7,059.
+on v0.1.4 (v0.1.5 without 0007) went from 8,563 errors to 7,059. Since 2026-12-04 every workflow pins
+[v0.1.6](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.6) (sha256
+`79e29e04c101ba77a1e960e42b16b3806c5e18d5ce28b991e840af969657b898`). It adds patch 0008: on
+wasm, where iOS availability is inactive, a declaration obsoleted on iOS yields in name lookup to
+one of the same name that is not, as it does on an iPhone past the obsoleting version
+(PerceptionCore's `Bindable` and SwiftUI's in the ComposableArchitecture apps); and patch 0009:
+an `@IBAction` takes zero to two parameters, as on iOS (Clendar). An objc --ios sweep of main
+on v0.1.6 went from 5,334 errors to 5,019 (EhPanda 533 to 262).
 
 ## The requirement
 
