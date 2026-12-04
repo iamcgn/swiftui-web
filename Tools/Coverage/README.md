@@ -73,6 +73,10 @@ be fetched stays empty.
   `pod install` would fetch: Clendar's TPInAppReceipt and its ASN1Swift) is built from its
   source repository at the locked version's tag, read from the pod's trunk podspec, when that
   repository is also a Swift package; one that is not stays out, as before;
+- a target with no `path` is read from the folder SwiftPM would use: its name under the
+  package's first source root (`Sources`, `Source`, `src` or `srcs`, so SwiftyJSON's and
+  SwiftLint's `Source` folders count), matched without regard to case as on the Mac that builds
+  the apps (ASN1Swift keeps its target in `Sources/asn1swift`);
 - every target passes `-package-name` with the package it came from (a pinned package's identity,
   or the app's), so `package` declarations stay inside their own package as they do in a real
   build, though the sweep puts every target into one generated package;

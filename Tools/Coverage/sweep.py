@@ -88,6 +88,25 @@ EXCLUDE_DIR = re.compile(
 AUTO_RESOURCE_SUFFIXES = (".xcstrings", ".lproj", ".xcassets", ".storyboard", ".xib")
 
 
+# SwiftPM looks for a target with no `path` in the first of these folders the package has.
+SOURCE_ROOTS = ("Sources", "Source", "src", "srcs")
+
+
+def target_folder(root, name):
+    """The folder SwiftPM builds a target with no `path` from, relative to the package root: its
+    name under the package's source root (`Sources`, or `Source` as SwiftyJSON and SwiftLint keep
+    it). The apps build on APFS, which ignores case, so a folder that differs from the target's
+    name only in case (ASN1Swift's `Sources/asn1swift`) is the target's folder there too."""
+    base = next((d for d in SOURCE_ROOTS if (root / d).is_dir()), "Sources")
+    if (root / base / name).is_dir():
+        return f"{base}/{name}"
+    if (root / base).is_dir():
+        for child in sorted((root / base).iterdir()):
+            if child.is_dir() and child.name.lower() == name.lower():
+                return f"{base}/{child.name}"
+    return f"{base}/{name}"
+
+
 def files_under(root, suffix=""):
     """The files under `root` ending in `suffix`, sorted, into symlinked folders too: SwiftPM reads
     a target's sources through them (swift-issue-reporting 2 links its package-support types into
@@ -942,7 +961,8 @@ def describe_remote_packages(work: Path, keys, notes):
             kind = t["type"]
             # A system library package from before targets (tools 4.0, as CSQLite 0.0.3) keeps its
             # module map at its root.
-            system_path = t.get("path") or (f"Sources/{t['name']}" if (root / "Sources" / t["name"]).is_dir() else ".")
+            system_path = t.get("path") or (target_folder(root, t["name"])
+                                            if (root / target_folder(root, t["name"])).is_dir() else ".")
             if kind == "system" and links_system_sqlite(root / system_path):
                 # The system library is SQLite: its module stands in over SwiftUIWeb's SQLite3.
                 notes.append(f"package {identity}: system target {t['name']} built over SwiftUIWeb's SQLite3")
@@ -958,7 +978,7 @@ def describe_remote_packages(work: Path, keys, notes):
                     left_out.add(t["name"])
                     notes.append(f"package {identity}: {kind} target {t['name']} not built")
                 continue
-            path = t.get("path") or f"Sources/{t['name']}"
+            path = t.get("path") or target_folder(root, t["name"])
             src = root / path
             if not src.is_dir():
                 notes.append(f"package {identity}: target {t['name']} has no folder {path}")
@@ -1223,7 +1243,7 @@ def describe_app(entry, root: Path, work: Path = None):
                 if t["type"] == "macro":
                     notes.append(f"{p['dir']}: macro target {t['name']} not built")
                 continue
-            path = t.get("path") or f"Sources/{t['name']}"
+            path = t.get("path") or target_folder(root / p["dir"], t["name"])
             src = Path(p["dir"]) / path
             if not (root / src).is_dir():
                 notes.append(f"{p['dir']}: target {t['name']} has no folder {path}")
