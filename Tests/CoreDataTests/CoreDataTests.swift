@@ -11,7 +11,9 @@
 // batch deletes, the store's JSON round trip, and `@FetchRequest` / `@SectionedFetchRequest`
 // views following inserts and saves.
 //
-// Not proven here: SQL semantics, faulting, migrations, the host's storage (the native test
+// Migrations run over an inferred mapping (and one with a value expression).
+//
+// Not proven here: SQL semantics, faulting, compiled mapping models, the host's storage (the native test
 // process shares `_ModelStore.Host` with the SwiftData tests, so it is not set here).
 import Testing
 import SwiftUI
@@ -474,6 +476,92 @@ struct CoreDataTests {
         #expect(try books(try container(store: live).viewContext).map(\.title) == ["Dune"])
         // The source keeps its own.
         #expect(try books(source.viewContext).map(\.title) == ["Dune"])
+    }
+
+    @Test func migratingAStoreCopiesItsObjectsByTheInferredMapping() throws {
+        let old = uniqueName("Old")
+        let source = try container(store: old)
+        let context = source.viewContext
+        let herbert = author("Frank Herbert", in: context)
+        let dune = book("Dune", pages: 412, rating: 4.5, author: herbert, in: context)
+        let ebook = Ebook(context: context)
+        ebook.title = "Children of Dune"
+        ebook.fileSize = 2048
+        ebook.author = herbert
+        let chapters = ["One", "Two", "Three"].map { title -> Chapter in
+            let chapter = Chapter(context: context)
+            chapter.title = title
+            return chapter
+        }
+        dune.setValue(chapters, forKey: "chapters")
+        let tag = Tag(context: context)
+        tag.name = "SF"
+        dune.setValue([tag], forKey: "tags")
+        try context.save()
+
+        // No compiled mapping model; the inferred one copies every entity by name.
+        let model = _SwiftUIWebCoreDataModel_Library.model
+        #expect(NSMappingModel(from: [Bundle.main], forSourceModel: model, destinationModel: model) == nil)
+        let mapping = try NSMappingModel.inferredMappingModel(forSourceModel: model, destinationModel: model)
+        #expect(!mapping.entityMappings.isEmpty && mapping.entityMappings.allSatisfy { $0.mappingType == .copyEntityMappingType })
+        let bookMapping = try #require(mapping.entityMappingsByName["BookToBook"])
+        #expect(bookMapping.attributeMappings?.contains { $0.name == "title" } == true)
+        #expect(bookMapping.relationshipMappings?.contains { $0.name == "chapters" } == true)
+        #expect(NSManagedObjectModel.mergedModel(from: [Bundle.main], forStoreMetadata: [:]) != nil)
+
+        let sourceURL = try #require(source.persistentStoreDescriptions.first?.url)
+        let new = uniqueName("New")
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(new + ".sqlite")
+        let manager = NSMigrationManager(sourceModel: model, destinationModel: model)
+        try manager.migrateStore(from: sourceURL, sourceType: NSSQLiteStoreType, options: nil, with: mapping,
+                                 toDestinationURL: destinationURL, destinationType: NSSQLiteStoreType, destinationOptions: nil)
+        #expect(manager.migrationProgress == 1)
+        // Book's mapping took Dune alone; the Ebook went through Ebook's own mapping.
+        #expect(manager.destinationInstances(forEntityMappingName: "BookToBook", sourceInstances: nil).count == 1)
+        #expect(manager.destinationInstances(forEntityMappingName: "EbookToEbook", sourceInstances: nil).count == 1)
+
+        let migrated = try books(try container(store: new).viewContext)
+        #expect(migrated.map(\.title) == ["Children of Dune", "Dune"])
+        let copy = try #require(migrated.last)
+        #expect(copy !== dune && copy.pages == 412 && copy.rating == 4.5)
+        #expect(copy.author?.name == "Frank Herbert" && copy.author?.books?.count == 2)
+        #expect(copy.chapters?.array.compactMap { ($0 as? Chapter)?.title } == ["One", "Two", "Three"])
+        #expect(copy.tags?.count == 1)
+        #expect((migrated.first as? Ebook)?.fileSize == 2048)
+        // The source store keeps its own rows.
+        #expect(try books(source.viewContext).count == 2)
+
+        // A value expression gives a property its value in place of the source's.
+        let renaming = try NSMappingModel.inferredMappingModel(forSourceModel: model, destinationModel: model)
+        renaming.entityMappingsByName["AuthorToAuthor"]?.attributeMappings?.first(where: { $0.name == "name" })?.valueExpression =
+            NSExpression(forConstantValue: "F. Herbert")
+        let renamed = uniqueName("Renamed")
+        try NSMigrationManager(sourceModel: model, destinationModel: model).migrateStore(
+            from: sourceURL, sourceType: NSSQLiteStoreType, options: nil, with: renaming,
+            toDestinationURL: sourceURL.deletingLastPathComponent().appendingPathComponent(renamed + ".sqlite"),
+            destinationType: NSSQLiteStoreType, destinationOptions: nil)
+        #expect(try books(try container(store: renamed).viewContext).compactMap { $0.author?.name } == ["F. Herbert", "F. Herbert"])
+
+        // A store that is not there throws the missing-file error.
+        let missing = sourceURL.deletingLastPathComponent().appendingPathComponent(uniqueName("Missing") + ".sqlite")
+        var failure: (any Error)?
+        do {
+            try NSMigrationManager(sourceModel: model, destinationModel: model).migrateStore(
+                from: missing, sourceType: NSSQLiteStoreType, options: nil, with: nil,
+                toDestinationURL: destinationURL, destinationType: NSSQLiteStoreType, destinationOptions: nil)
+        } catch { failure = error }
+        #expect(code(of: failure) == NSFileReadNoSuchFileError)
+    }
+
+    @Test func inferredMappingsAddAndRemoveEntities() throws {
+        let model = _SwiftUIWebCoreDataModel_Library.model
+        let empty = NSManagedObjectModel()
+        let removing = try NSMappingModel.inferredMappingModel(forSourceModel: model, destinationModel: empty)
+        #expect(removing.entityMappings.count == model.entities.count)
+        #expect(removing.entityMappings.allSatisfy { $0.mappingType == .removeEntityMappingType && $0.destinationEntityName == nil })
+        let adding = try NSMappingModel.inferredMappingModel(forSourceModel: empty, destinationModel: model)
+        #expect(adding.entityMappings.allSatisfy { $0.mappingType == .addEntityMappingType && $0.sourceEntityName == nil })
+        #expect(adding.entityMappingsByName["AddBook"]?.destinationEntityName == "Book")
     }
 
     @Test func storeRowsRoundTripThroughJSON() throws {

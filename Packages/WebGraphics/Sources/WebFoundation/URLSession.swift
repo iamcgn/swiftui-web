@@ -174,7 +174,26 @@ public struct URLRequest: Hashable, Sendable {
     public var timeoutInterval: TimeInterval
     public var httpMethod: String? = "GET"
     public var allHTTPHeaderFields: [String: String]?
-    public var httpBody: Data?
+    /// The body sent. Setting it clears `httpBodyStream`, as setting that clears this.
+    public var httpBody: Data? {
+        get { _httpBody }
+        set {
+            _httpBody = newValue
+            if newValue != nil { _httpBodyStream = nil }
+        }
+    }
+    /// The body as a stream, read to its end when the request is sent.
+    public var httpBodyStream: InputStream? {
+        get { _httpBodyStream?.stream }
+        set {
+            _httpBodyStream = newValue.map(_URLRequestBodyStream.init)
+            if newValue != nil { _httpBody = nil }
+        }
+    }
+    var _httpBody: Data?
+    var _httpBodyStream: _URLRequestBodyStream?
+    /// What the request sends: its body, or its stream's bytes.
+    var _sentBody: Data? { _httpBody ?? _httpBodyStream.map { URLSession.readAll($0.stream) } }
     public var allowsCellularAccess = true
     public var httpShouldHandleCookies = true
     public var networkServiceType: NetworkServiceType = .default
@@ -212,6 +231,13 @@ public struct _URLProtocolProperties: Hashable, @unchecked Sendable {
     public init() {}
     public static func == (lhs: Self, rhs: Self) -> Bool { true }
     public func hash(into hasher: inout Hasher) {}
+}
+
+/// A request's body stream, compared by identity so the request stays `Hashable`.
+struct _URLRequestBodyStream: Hashable, Sendable {
+    let stream: InputStream
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.stream === rhs.stream }
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(stream)) }
 }
 
 /// The metadata associated with the response to a URL load request. An `NSObject` under the
@@ -795,7 +821,7 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
         let core = self.core
         let timeout = request.timeoutInterval == 60 ? nil : request.timeoutInterval
         task = make(identifier, request) {
-            let sent = body.map { $0(task) } ?? request.httpBody
+            let sent = body.map { $0(task) } ?? request._sentBody
             return core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields,
                              body: sent.map { Array($0) }, timeout: timeout) { outcome in
                 switch Self.outcome(outcome, for: url) {
@@ -910,7 +936,7 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Data, URLResponse), Error>) in
                 if inFlight.value.cancelled { continuation.resume(throwing: URLError(.cancelled)); return }
                 inFlight.value.task = core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields,
-                                                body: request.httpBody.map { Array($0) }, timeout: request.timeoutInterval == 60 ? nil : request.timeoutInterval) { outcome in
+                                                body: request._sentBody.map { Array($0) }, timeout: request.timeoutInterval == 60 ? nil : request.timeoutInterval) { outcome in
                     switch Self.outcome(outcome, for: url) {
                     case .success(let pair): continuation.resume(returning: pair)
                     case .failure(let error): continuation.resume(throwing: error)
