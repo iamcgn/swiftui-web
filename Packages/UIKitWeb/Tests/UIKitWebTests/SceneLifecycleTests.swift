@@ -10,6 +10,12 @@ import WebFoundation
 import Foundation
 #endif
 
+// The lifecycle notification names are nonisolated, as UIKit's are: a global initialized off
+// the main actor reads them (the Composable Architecture keeps two such globals).
+let foregroundNoteOffMain: Notification.Name? = { UIApplication.willEnterForegroundNotification }()
+let terminateNoteOffMain: Notification.Name? = { UIApplication.willTerminateNotification }()
+let sceneForegroundNoteOffMain: Notification.Name? = { UIScene.willEnterForegroundNotification }()
+
 @MainActor final class LifecycleLog {
     var events: [String] = []
     static let current = LifecycleLog()
@@ -208,5 +214,11 @@ final class TestSceneDelegate: UIResponder, UIWindowSceneDelegate {
         #expect(seen.map(\.0) == [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillShowNotification,
                                   UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification], "\(seen.map(\.0))")
         #expect(seen[1].1 == keyboard && seen[3].1 == CGRect(x: 0, y: screen.maxY, width: screen.width, height: 300))
+    }
+
+    @Test func lifecycleNotificationNamesReadOffTheMainActor() {
+        #expect(foregroundNoteOffMain?.rawValue == "UIApplicationWillEnterForegroundNotification")
+        #expect(terminateNoteOffMain?.rawValue == "UIApplicationWillTerminateNotification")
+        #expect(sceneForegroundNoteOffMain?.rawValue == "UISceneWillEnterForegroundNotification")
     }
 }
