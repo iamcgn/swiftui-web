@@ -5,6 +5,7 @@
 // Foundation can't bridge a request object with `as`, and has no CFNetwork).
 import Testing
 import WebFoundation
+import WebFoundationFormats
 
 #if canImport(Darwin) || os(WASI)
 @Test func aURLProtocolPropertyRidesOnTheRequest() {
