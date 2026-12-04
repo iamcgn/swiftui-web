@@ -57,7 +57,8 @@ import SwiftUIWebCore
         #expect(selection == nil)
     }
 
-    /// EhPanda's card colours: `[UIColor].map(Color.init)` names `init(uiColor:)`.
+    /// EhPanda's card colours: `[UIColor].map(Color.init)` is not ambiguous, and `Color(.label)`
+    /// stays UIKit's label colour (AssetSymbolsTests).
     @Test func aBareColorInitializerOverUIKitColors() {
         let colors: [UIColor] = [.red, UIColor(red: 0, green: 0.5, blue: 1, alpha: 1)]
         let mapped: [Color] = colors.map(Color.init)
