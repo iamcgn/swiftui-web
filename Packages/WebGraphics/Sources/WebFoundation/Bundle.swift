@@ -91,6 +91,20 @@ open class Bundle: _WebObjectBase, @unchecked Sendable {
         if let ext, !ext.isEmpty { path += "." + ext }
         return URL(string: path)
     }
+    /// A resource for one localization: in its `<localization>.lproj` folder, or beside the
+    /// others when `localization` is nil (R.swift's string-table lookup).
+    public func url(forResource name: String?, withExtension ext: String?, subdirectory: String?, localization localizationName: String?) -> URL? {
+        guard let localizationName, !localizationName.isEmpty else {
+            return url(forResource: name, withExtension: ext, subdirectory: subdirectory)
+        }
+        var folder = localizationName + ".lproj"
+        if let subdirectory, !subdirectory.isEmpty { folder = subdirectory + "/" + folder }
+        return url(forResource: name, withExtension: ext, subdirectory: folder)
+    }
+    public func path(forResource name: String?, ofType ext: String?, inDirectory subpath: String?, forLocalization localizationName: String?) -> String? {
+        url(forResource: name, withExtension: ext, subdirectory: subpath, localization: localizationName)?.relativeString
+    }
+    public func urls(forResourcesWithExtension ext: String?, subdirectory: String?, localization localizationName: String?) -> [URL]? { [] }
     public func path(forResource name: String?, ofType ext: String?) -> String? {
         url(forResource: name, withExtension: ext)?.relativeString
     }

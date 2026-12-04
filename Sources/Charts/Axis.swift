@@ -283,7 +283,7 @@ package struct _AxisConfiguration {
     package var visibility: Visibility = .automatic
     package var marks: [AxisMarks]? = nil
     package var label: AnyView? = nil
-    package var labelPosition: AxisMarkPosition = .automatic
+    package var labelPosition: AnnotationPosition = .automatic
 }
 
 /// The part of the plot's width or height a position scale maps onto.
@@ -392,23 +392,24 @@ extension View {
         return _chart { $0.yAxis.marks = marks }
     }
 
-    /// Titles for the axes.
-    public func chartXAxisLabel(_ label: String, position: AxisMarkPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
+    /// Titles for the axes, placed by an annotation position (`.topLeading` puts the y title
+    /// above the axis, as GoCycling's speed unit is).
+    public func chartXAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
         return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position }
     }
 
-    public func chartXAxisLabel<V: View>(position: AxisMarkPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+    public func chartXAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         let view = AnyView(content())
         return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position }
     }
 
-    public func chartYAxisLabel(_ label: String, position: AxisMarkPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
+    public func chartYAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
         return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position }
     }
 
-    public func chartYAxisLabel<V: View>(position: AxisMarkPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+    public func chartYAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         let view = AnyView(content())
         return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position }
     }

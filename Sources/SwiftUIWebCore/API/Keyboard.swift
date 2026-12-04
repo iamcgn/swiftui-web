@@ -239,3 +239,18 @@ extension View {
         modifier(_FocusableModifier(isFocusable: isFocusable))
     }
 }
+
+// MARK: - isFocused
+
+package struct IsFocusedKey: EnvironmentKey {
+    package static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the nearest focusable ancestor has focus. Read only, as Apple's; nothing on the
+    /// web sets it yet, so it reads `false` (Clendar's widget rows style themselves by it).
+    public package(set) var isFocused: Bool {
+        get { self[IsFocusedKey.self] }
+        set { self[IsFocusedKey.self] = newValue }
+    }
+}
