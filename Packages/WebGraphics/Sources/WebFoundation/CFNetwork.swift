@@ -15,6 +15,11 @@ public struct _CFReturn<Value> {
     let value: Value
     public func takeRetainedValue() -> Value { value }
     public func takeUnretainedValue() -> Value { value }
+    // `Unmanaged`'s reference counting, which a value here doesn't need: EhPanda's
+    // `CFHTTPMessageCopyRequestURL(self)?.autorelease().takeUnretainedValue()`.
+    public func retain() -> _CFReturn<Value> { self }
+    public func release() {}
+    public func autorelease() -> _CFReturn<Value> { self }
 }
 
 extension _CFReturn: Sendable where Value: Sendable {}

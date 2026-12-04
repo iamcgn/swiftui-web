@@ -75,8 +75,10 @@ open class URLProtocol: NSObject, @unchecked Sendable {
         registered.removeAll { $0 == id }
     }
 
-    /// A property a protocol set on the request. Foundation keeps them inside its request
-    /// object; a `URLRequest` here is a plain value with none.
-    open class func property(forKey key: String, in request: URLRequest) -> Any? { nil }
+    /// A property a protocol set on the request, which keeps it as Foundation's request object
+    /// does; nil when none was set under the key.
+    open class func property(forKey key: String, in request: URLRequest) -> Any? {
+        request._protocolProperties.values[key]
+    }
 }
 #endif

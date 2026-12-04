@@ -67,6 +67,47 @@ open class UIWindowScene: UIScene {
         public var isInteractivelyResizing: Bool { false }
         init(interfaceOrientation: UIInterfaceOrientation) { self.interfaceOrientation = interfaceOrientation }
     }
+
+    /// What a scene asks of its geometry; each platform's preferences are a subclass.
+    @preconcurrency @MainActor
+    open class GeometryPreferences {
+        public init() {}
+
+        /// An iPhone or iPad scene's preferences: the orientations it may take.
+        @preconcurrency @MainActor
+        public final class iOS: GeometryPreferences {
+            public var interfaceOrientations: UIInterfaceOrientationMask
+            public init(interfaceOrientations: UIInterfaceOrientationMask) {
+                self.interfaceOrientations = interfaceOrientations
+                super.init()
+            }
+            public convenience override init() { self.init(interfaceOrientations: .all) }
+        }
+    }
+
+    /// Asks for new geometry. A page cannot turn its own window, so the request is declined:
+    /// the error handler, when given, hears `UISceneError.geometryRequestUnsupported`, as on
+    /// an iPhone asked for an orientation it doesn't support (EhPanda's reader asks for portrait).
+    public func requestGeometryUpdate(_ geometryPreferences: GeometryPreferences, errorHandler: ((any Error) -> Void)? = nil) {
+        errorHandler?(UISceneError(.geometryRequestUnsupported))
+    }
+}
+
+/// An error a scene reports.
+public struct UISceneError: Error, Hashable, Sendable {
+    public enum Code: Int, Hashable, Sendable {
+        case multipleScenesNotSupported = 0
+        case requestDenied = 1
+        case geometryRequestUnsupported = 100
+        case geometryRequestDenied = 101
+    }
+    public static let errorDomain = "UISceneErrorDomain"
+    public let code: Code
+    public init(_ code: Code) { self.code = code }
+    public static var multipleScenesNotSupported: Code { .multipleScenesNotSupported }
+    public static var requestDenied: Code { .requestDenied }
+    public static var geometryRequestUnsupported: Code { .geometryRequestUnsupported }
+    public static var geometryRequestDenied: Code { .geometryRequestDenied }
 }
 
 /// A scene's session: its role and identity.
