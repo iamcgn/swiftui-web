@@ -26,6 +26,13 @@ one of the same name that is not, as it does on an iPhone past the obsoleting ve
 (PerceptionCore's `Bindable` and SwiftUI's in the ComposableArchitecture apps); and patch 0009:
 an `@IBAction` takes zero to two parameters, as on iOS (Clendar). An objc --ios sweep of main
 on v0.1.6 went from 5,334 errors to 5,019 (EhPanda 533 to 262).
+Since 2026-12-05 every workflow pins
+[v0.1.7](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.7) (sha256
+`1b70143f12e239998f8940d4fae9c12943f1d848f2f5c6e7514ca38894db3653`). It adds patch 0010:
+CGFloat may also live in a module named `WebCGFloat`, which converts to and from Double
+implicitly (SE-0307), bridges trivially, and is what a C `typedef double CGFloat` imports as
+when no CoreGraphics module is loaded (decision 0027: WebGraphics' CGFloat struct, for GRDB and
+PureSwiftUI, which overload on both).
 
 ## The requirement
 
