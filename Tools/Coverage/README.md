@@ -15,7 +15,8 @@ apps out.
 `apple-symbols.sh` extracts symbol graphs from the iOS SDK of the newest Xcode on a macOS runner,
 one folder per framework (SwiftUI and SwiftUICore first, then the frameworks this package ships a
 module for, then the ones apps import most). The `ours` job builds every product an app links for
-wasm with `-emit-symbol-graph`. `surface.py` reduces each side to keys: a declaration's path with
+wasm with `-emit-symbol-graph`, and reads the graphs of SwiftUIWeb's own modules and of every
+module an app can import (the sweep's list, shadows included). `surface.py` reduces each side to keys: a declaration's path with
 its argument labels, `View.padding(_:_:)`, `Button.init(_:action:)`, `ScrollViewReader`.
 
 What a key does and does not say:
