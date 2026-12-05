@@ -26,7 +26,7 @@ import UIKit
         }
     }
 
-    final class Listener: UITextViewDelegate {
+    final class Listener: NSObject, UITextViewDelegate {
         var opened: [URL] = []
         var allows = true
         var selections = 0

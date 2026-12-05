@@ -444,8 +444,8 @@ open class CALayer: CALayerBase {
 
     private static func number(_ value: Any?) -> CGFloat? {
         switch value {
-        #if !os(WASI)
-        case let v as CGFloat: return v   // CoreGraphics' own type off wasm
+        #if !os(WASI) || canImport(ObjectiveC)
+        case let v as CGFloat: return v   // its own type but on the stock wasm SDK (decision 0027)
         #endif
         case let v as Double: return CGFloat(v)
         case let v as Float: return CGFloat(v)

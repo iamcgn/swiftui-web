@@ -56,7 +56,7 @@ public enum _PlotValue: Hashable, Sendable {
 
 extension Double: PrimitivePlottableProtocol { public var _plotValue: _PlotValue { .number(self) } }
 extension Float: PrimitivePlottableProtocol { public var _plotValue: _PlotValue { .number(Double(self)) } }
-#if !os(WASI)   // on wasm CGFloat is Double (WebGraphics)
+#if !os(WASI) || canImport(ObjectiveC)   // CGFloat is Double only on the stock wasm SDK (decision 0027)
 extension CGFloat: PrimitivePlottableProtocol { public var _plotValue: _PlotValue { .number(Double(self)) } }
 #endif
 extension Int: PrimitivePlottableProtocol { public var _plotValue: _PlotValue { .number(Double(self)) } }
