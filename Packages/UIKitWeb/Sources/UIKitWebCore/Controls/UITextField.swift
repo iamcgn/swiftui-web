@@ -89,6 +89,7 @@ open class UITextField: UIControl {
     open var smartQuotesType: UITextSmartQuotesType = .default
     open var smartDashesType: UITextSmartDashesType = .default
     open var smartInsertDeleteType: UITextSmartInsertDeleteType = .default
+    open var inlinePredictionType: UITextInlinePredictionType = .default
     open var keyboardAppearance: UIKeyboardAppearance = .default
     open var enablesReturnKeyAutomatically = false
     open var textContentType: UITextContentType?

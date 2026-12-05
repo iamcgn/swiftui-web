@@ -148,6 +148,36 @@ private final class Answers: @unchecked Sendable {
         #expect(answers.calls.allSatisfy { $0.error == nil && $0.width == nil })
     }
 
+    @Test func oneFrameComesWithItsTimeOrItsError() async {
+        StandInVideo.install()
+        defer { _AVFrameHost.frame = nil }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: movie))
+        let answers = Answers()
+        // IceCubes' video preview: the first frame, for `.zero`.
+        generator.generateCGImageAsynchronously(for: .zero) { image, actual, error in
+            answers.calls.append((0, image?.width, actual.seconds, error == nil ? .succeeded : .failed, error))
+        }
+        generator.generateCGImageAsynchronously(for: CMTime(seconds: 2, preferredTimescale: 600)) { image, actual, error in
+            answers.calls.append((2, image?.width, actual.seconds, error == nil ? .succeeded : .failed, error))
+        }
+        #expect(StandInVideo.requests.map(\.seconds) == [0])
+        StandInVideo.answer(StandInVideo.frame(at: 0))
+        StandInVideo.answer(nil)
+        #expect(answers.calls.count == 2)
+        #expect(answers.calls[0].width == 4 && answers.calls[0].error == nil)
+        #expect(abs(answers.calls[0].actual - 0.02) < 0.000_1)
+        #expect(answers.calls[1].width == nil)
+        #expect((answers.calls[1].error as? AVError)?.code == .decodeFailed)
+        // A cancelled request is answered with an error too, never with no image and no error.
+        generator.generateCGImageAsynchronously(for: .zero) { image, actual, error in
+            answers.calls.append((0, image?.width, actual.seconds, .cancelled, error))
+        }
+        generator.cancelAllCGImageGeneration()
+        for _ in 0..<10 where answers.calls.count < 3 { await Task.yield() }
+        #expect(answers.calls.count == 3)
+        #expect(answers.calls[2].error is CancellationError)
+    }
+
     @Test func timesTravelInValues() {
         #expect(NSValue(time: CMTime(seconds: 4.25, preferredTimescale: 600)).timeValue.seconds == 4.25)
         #expect(CMTime.positiveInfinity.seconds == .infinity)

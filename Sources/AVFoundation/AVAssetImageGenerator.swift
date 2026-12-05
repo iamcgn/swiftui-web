@@ -97,6 +97,19 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Reads the frame at `requestedTime` and calls `handler` once with it and the time it is from,
+    /// or with the error (a cancelled request's is `CancellationError`).
+    open func generateCGImageAsynchronously(for requestedTime: CMTime,
+                                            completionHandler handler: @escaping @Sendable (CGImage?, CMTime, (any Error)?) -> Void) {
+        enqueue(requestedTime) { answer in
+            if answer.result == .succeeded, let image = answer.image {
+                handler(image, answer.actualTime, nil)
+            } else {
+                handler(nil, answer.actualTime, answer.error ?? CancellationError())
+            }
+        }
+    }
+
     /// The frame at `time`, and the time it is from.
     open func image(at time: CMTime) async throws -> (image: CGImage, actualTime: CMTime) {
         let answer = await withCheckedContinuation { (continuation: CheckedContinuation<Answer, Never>) in

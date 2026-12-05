@@ -70,6 +70,9 @@ public enum UITextSpellCheckingType: Int, Sendable { case `default` = 0, no, yes
 public enum UITextSmartQuotesType: Int, Sendable { case `default` = 0, no, yes }
 public enum UITextSmartDashesType: Int, Sendable { case `default` = 0, no, yes }
 public enum UITextSmartInsertDeleteType: Int, Sendable { case `default` = 0, no, yes }
+/// Whether the keyboard offers inline completions (iOS 17). A page has no such suggestions, so it
+/// is kept for the app.
+public enum UITextInlinePredictionType: Int, Sendable { case `default` = 0, no, yes }
 
 /// The keyboard's appearance (a page cannot style the person's keyboard; it is kept).
 public enum UIKeyboardAppearance: Int, Sendable {
