@@ -15,9 +15,15 @@ public final class SecCertificate: Hashable, @unchecked Sendable {
     public func hash(into hasher: inout Hasher) { hasher.combine(data) }
 }
 
-/// A key. None is read out of a certificate here, so none exists unless an app keeps one.
+/// A key: the bytes and attributes an app made it from (`SecKeyCreateWithData`). None is read
+/// out of a certificate here, and none is generated.
 public final class SecKey: Hashable, @unchecked Sendable {
-    private init() {}
+    let data: Data
+    let attributes: CFDictionary
+    init(data: Data, attributes: CFDictionary) {
+        self.data = data
+        self.attributes = attributes
+    }
     public static func == (lhs: SecKey, rhs: SecKey) -> Bool { lhs === rhs }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
@@ -61,7 +67,22 @@ public let kSecRevocationRequirePositiveResponse: CFOptionFlags = 1 << 3
 public let kSecRevocationNetworkAccessDisabled: CFOptionFlags = 1 << 4
 public let kSecRevocationUseAnyAvailableMethod: CFOptionFlags = kSecRevocationOCSPMethod | kSecRevocationCRLMethod
 
-private let unimplemented: OSStatus = -4
+// MARK: - Result codes (Security's, here so that UIKit and Foundation both reach them)
+
+public let errSecSuccess: OSStatus = 0
+public let errSecUnimplemented: OSStatus = -4
+public let errSecParam: OSStatus = -50
+public let errSecAllocate: OSStatus = -108
+public let errSecNotAvailable: OSStatus = -25291
+public let errSecDuplicateItem: OSStatus = -25299
+public let errSecItemNotFound: OSStatus = -25300
+public let errSecInteractionNotAllowed: OSStatus = -25308
+public let errSecDecode: OSStatus = -26275
+public let errSecAuthFailed: OSStatus = -25293
+public let errSecMissingEntitlement: OSStatus = -34018
+public let errSecInvalidValue: OSStatus = -67694
+
+private let unimplemented: OSStatus = errSecUnimplemented
 
 /// A certificate from DER data; nil for empty data.
 public func SecCertificateCreateWithData(_ allocator: CFAllocator?, _ data: CFData) -> SecCertificate? {
@@ -140,6 +161,150 @@ public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<S
 public func SecTrustGetTrustResult(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus {
     result.pointee = .invalid
     return 0
+}
+
+// MARK: - Keys (ASN1Swift's PKCS #7 digests, TPInAppReceipt's receipt signature check)
+//
+// An app can make a key from its external representation and read it back. A page has no
+// cryptography service to sign, verify, encrypt or decrypt with one, so those answer failure with
+// an unimplemented error, as trust evaluation does: a receipt or signature never checks out.
+
+/// An algorithm a key signs, verifies, encrypts or exchanges with, by Apple's identifier.
+public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
+    public let rawValue: CFString
+    public init(rawValue: CFString) { self.rawValue = rawValue }
+    public init(_ rawValue: CFString) { self.rawValue = rawValue }
+
+    public static let rsaSignatureRaw = SecKeyAlgorithm("algid:sign:RSA:raw")
+    public static let rsaSignatureDigestPKCS1v15Raw = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15")
+    public static let rsaSignatureDigestPKCS1v15SHA1 = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15:SHA1")
+    public static let rsaSignatureDigestPKCS1v15SHA224 = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15:SHA224")
+    public static let rsaSignatureDigestPKCS1v15SHA256 = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15:SHA256")
+    public static let rsaSignatureDigestPKCS1v15SHA384 = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15:SHA384")
+    public static let rsaSignatureDigestPKCS1v15SHA512 = SecKeyAlgorithm("algid:sign:RSA:digest-PKCS1v15:SHA512")
+    public static let rsaSignatureMessagePKCS1v15SHA1 = SecKeyAlgorithm("algid:sign:RSA:message-PKCS1v15:SHA1")
+    public static let rsaSignatureMessagePKCS1v15SHA224 = SecKeyAlgorithm("algid:sign:RSA:message-PKCS1v15:SHA224")
+    public static let rsaSignatureMessagePKCS1v15SHA256 = SecKeyAlgorithm("algid:sign:RSA:message-PKCS1v15:SHA256")
+    public static let rsaSignatureMessagePKCS1v15SHA384 = SecKeyAlgorithm("algid:sign:RSA:message-PKCS1v15:SHA384")
+    public static let rsaSignatureMessagePKCS1v15SHA512 = SecKeyAlgorithm("algid:sign:RSA:message-PKCS1v15:SHA512")
+    public static let rsaSignatureDigestPSSSHA1 = SecKeyAlgorithm("algid:sign:RSA:digest-PSS:SHA1:SHA1:20")
+    public static let rsaSignatureDigestPSSSHA256 = SecKeyAlgorithm("algid:sign:RSA:digest-PSS:SHA256:SHA256:32")
+    public static let rsaSignatureDigestPSSSHA384 = SecKeyAlgorithm("algid:sign:RSA:digest-PSS:SHA384:SHA384:48")
+    public static let rsaSignatureDigestPSSSHA512 = SecKeyAlgorithm("algid:sign:RSA:digest-PSS:SHA512:SHA512:64")
+    public static let rsaSignatureMessagePSSSHA1 = SecKeyAlgorithm("algid:sign:RSA:message-PSS:SHA1:SHA1:20")
+    public static let rsaSignatureMessagePSSSHA256 = SecKeyAlgorithm("algid:sign:RSA:message-PSS:SHA256:SHA256:32")
+    public static let rsaSignatureMessagePSSSHA384 = SecKeyAlgorithm("algid:sign:RSA:message-PSS:SHA384:SHA384:48")
+    public static let rsaSignatureMessagePSSSHA512 = SecKeyAlgorithm("algid:sign:RSA:message-PSS:SHA512:SHA512:64")
+    public static let ecdsaSignatureRFC4754 = SecKeyAlgorithm("algid:sign:ECDSA:RFC4754")
+    public static let ecdsaSignatureDigestX962 = SecKeyAlgorithm("algid:sign:ECDSA:digest-X962")
+    public static let ecdsaSignatureDigestX962SHA1 = SecKeyAlgorithm("algid:sign:ECDSA:digest-X962:SHA1")
+    public static let ecdsaSignatureDigestX962SHA256 = SecKeyAlgorithm("algid:sign:ECDSA:digest-X962:SHA256")
+    public static let ecdsaSignatureDigestX962SHA384 = SecKeyAlgorithm("algid:sign:ECDSA:digest-X962:SHA384")
+    public static let ecdsaSignatureDigestX962SHA512 = SecKeyAlgorithm("algid:sign:ECDSA:digest-X962:SHA512")
+    public static let ecdsaSignatureMessageX962SHA1 = SecKeyAlgorithm("algid:sign:ECDSA:message-X962:SHA1")
+    public static let ecdsaSignatureMessageX962SHA256 = SecKeyAlgorithm("algid:sign:ECDSA:message-X962:SHA256")
+    public static let ecdsaSignatureMessageX962SHA384 = SecKeyAlgorithm("algid:sign:ECDSA:message-X962:SHA384")
+    public static let ecdsaSignatureMessageX962SHA512 = SecKeyAlgorithm("algid:sign:ECDSA:message-X962:SHA512")
+    public static let rsaEncryptionRaw = SecKeyAlgorithm("algid:encrypt:RSA:raw")
+    public static let rsaEncryptionPKCS1 = SecKeyAlgorithm("algid:encrypt:RSA:PKCS1")
+    public static let rsaEncryptionOAEPSHA1 = SecKeyAlgorithm("algid:encrypt:RSA:OAEP:SHA1")
+    public static let rsaEncryptionOAEPSHA256 = SecKeyAlgorithm("algid:encrypt:RSA:OAEP:SHA256")
+    public static let rsaEncryptionOAEPSHA384 = SecKeyAlgorithm("algid:encrypt:RSA:OAEP:SHA384")
+    public static let rsaEncryptionOAEPSHA512 = SecKeyAlgorithm("algid:encrypt:RSA:OAEP:SHA512")
+    public static let eciesEncryptionStandardX963SHA256AESGCM = SecKeyAlgorithm("algid:encrypt:ECIES:ECDH:KDFX963:SHA256:AESGCM")
+    public static let eciesEncryptionCofactorX963SHA256AESGCM = SecKeyAlgorithm("algid:encrypt:ECIES:ECDHC:KDFX963:SHA256:AESGCM")
+    public static let ecdhKeyExchangeStandard = SecKeyAlgorithm("algid:keyexchange:ECDH")
+    public static let ecdhKeyExchangeCofactor = SecKeyAlgorithm("algid:keyexchange:ECDHC")
+}
+
+/// What a key is for in `SecKeyIsAlgorithmSupported`.
+public enum SecKeyOperationType: Int32, Sendable {
+    case sign = 0, verify = 1, encrypt = 2, decrypt = 3, keyExchange = 4
+}
+
+// The key attributes an app passes `SecKeyCreateWithData` and the keychain, by their C names.
+public let kSecAttrKeyClass: CFString = "kcls"
+public let kSecAttrKeyClassPublic: CFString = "0"
+public let kSecAttrKeyClassPrivate: CFString = "1"
+public let kSecAttrKeyClassSymmetric: CFString = "2"
+public let kSecAttrKeyType: CFString = "type"
+public let kSecAttrKeyTypeRSA: CFString = "42"
+public let kSecAttrKeyTypeEC: CFString = "73"
+public let kSecAttrKeyTypeECSECPrimeRandom: CFString = "73"
+public let kSecAttrKeySizeInBits: CFString = "bsiz"
+public let kSecAttrEffectiveKeySize: CFString = "esiz"
+public let kSecAttrApplicationTag: CFString = "atag"
+public let kSecAttrApplicationLabel: CFString = "klbl"
+public let kSecAttrIsPermanent: CFString = "perm"
+public let kSecAttrCanSign: CFString = "sign"
+public let kSecAttrCanVerify: CFString = "vrfy"
+public let kSecAttrCanEncrypt: CFString = "encr"
+public let kSecAttrCanDecrypt: CFString = "decr"
+public let kSecAttrTokenID: CFString = "tkid"
+public let kSecAttrTokenIDSecureEnclave: CFString = "com.apple.setoken"
+public let kSecPrivateKeyAttrs: CFString = "private"
+public let kSecPublicKeyAttrs: CFString = "public"
+
+private func keyError(_ message: String) -> CFError {
+    NSError(domain: NSOSStatusErrorDomain, code: Int(errSecUnimplemented), userInfo: [NSLocalizedDescriptionKey: message])
+}
+
+private func fail(_ error: UnsafeMutablePointer<Unmanaged<CFError>?>?, _ message: String) {
+    error?.pointee = Unmanaged.passRetained(keyError(message))
+}
+
+/// A key from its external representation (PKCS #1 for RSA, X9.63 for elliptic curves); nil for
+/// empty data or attributes without a key type and class.
+public func SecKeyCreateWithData(_ keyData: CFData, _ attributes: CFDictionary,
+                                 _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
+    guard !keyData.isEmpty, attributes[kSecAttrKeyType] != nil, attributes[kSecAttrKeyClass] != nil else {
+        error?.pointee = Unmanaged.passRetained(NSError(domain: NSOSStatusErrorDomain, code: Int(errSecParam), userInfo: nil))
+        return nil
+    }
+    return SecKey(data: keyData, attributes: attributes)
+}
+
+/// No key is generated here.
+public func SecKeyCreateRandomKey(_ parameters: CFDictionary, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
+    fail(error, "A page can’t generate keys.")
+    return nil
+}
+
+public func SecKeyCopyExternalRepresentation(_ key: SecKey, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { key.data }
+public func SecKeyCopyAttributes(_ key: SecKey) -> CFDictionary? { key.attributes }
+/// No public key is derived from a private one here.
+public func SecKeyCopyPublicKey(_ key: SecKey) -> SecKey? {
+    key.attributes[kSecAttrKeyClass] as? String == kSecAttrKeyClassPublic ? key : nil
+}
+public func SecKeyGetBlockSize(_ key: SecKey) -> Int {
+    (key.attributes[kSecAttrKeySizeInBits] as? Int).map { $0 / 8 } ?? key.data.count
+}
+/// No algorithm is carried out here.
+public func SecKeyIsAlgorithmSupported(_ key: SecKey, _ operation: SecKeyOperationType, _ algorithm: SecKeyAlgorithm) -> Bool { false }
+
+/// Not verified: a page has no service to check a signature with, so none checks out.
+public func SecKeyVerifySignature(_ key: SecKey, _ algorithm: SecKeyAlgorithm, _ signedData: CFData, _ signature: CFData,
+                                  _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Bool {
+    fail(error, "A page can’t verify signatures.")
+    return false
+}
+
+public func SecKeyCreateSignature(_ key: SecKey, _ algorithm: SecKeyAlgorithm, _ dataToSign: CFData,
+                                  _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? {
+    fail(error, "A page can’t sign.")
+    return nil
+}
+
+public func SecKeyCreateEncryptedData(_ key: SecKey, _ algorithm: SecKeyAlgorithm, _ plaintext: CFData,
+                                      _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? {
+    fail(error, "A page can’t encrypt with a key.")
+    return nil
+}
+
+public func SecKeyCreateDecryptedData(_ key: SecKey, _ algorithm: SecKeyAlgorithm, _ ciphertext: CFData,
+                                      _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? {
+    fail(error, "A page can’t decrypt with a key.")
+    return nil
 }
 
 // MARK: - Secure Transport

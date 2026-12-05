@@ -187,18 +187,8 @@ public func SecRandomCopyBytes(_ rnd: SecRandomRef?, _ count: Int, _ bytes: Unsa
 
 // MARK: - Result codes
 
-public let errSecSuccess: OSStatus = 0
-public let errSecUnimplemented: OSStatus = -4
-public let errSecParam: OSStatus = -50
-public let errSecAllocate: OSStatus = -108
-public let errSecNotAvailable: OSStatus = -25291
-public let errSecDuplicateItem: OSStatus = -25299
-public let errSecItemNotFound: OSStatus = -25300
-public let errSecInteractionNotAllowed: OSStatus = -25308
-public let errSecDecode: OSStatus = -26275
-public let errSecAuthFailed: OSStatus = -25293
-public let errSecMissingEntitlement: OSStatus = -34018
-public let errSecInvalidValue: OSStatus = -67694
+// `errSecSuccess` and the other codes are WebFoundation's (Trust.swift), so that a file that
+// imports only UIKit names them, as Apple's UIKit does through Foundation.
 
 /// A human-readable string for the result code.
 public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMutableRawPointer?) -> CFString? {
