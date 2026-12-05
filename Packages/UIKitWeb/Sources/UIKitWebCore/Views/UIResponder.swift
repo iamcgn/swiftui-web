@@ -118,7 +118,9 @@ open class UIResponder: UIResponderBase {
         // The styling actions do nothing here: a responder handles one only when its class
         // implements it, so ⌘B reaches `pressesBegan` everywhere else.
         if UIResponder._stylingActions.contains(action) {
-            return class_getMethodImplementation(type(of: self), action) != class_getMethodImplementation(UIResponder.self, action)
+            // `IMP` is a C function pointer on wasm (not Equatable): compare the addresses.
+            let implementation = { (cls: AnyClass) in unsafeBitCast(class_getMethodImplementation(cls, action), to: Int.self) }
+            return implementation(type(of: self)) != implementation(UIResponder.self)
         }
         return responds(to: action)
         #else
