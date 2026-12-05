@@ -36,8 +36,15 @@ redeclaration on wasm:
 
 ## Evidence
 
-To fill in from the v0.1.7 sweep and the size gate: GRDB and BreadBuddy, OldOS's PureSwiftUI,
-and Counter's brotli size before and after.
+From the Objective-C runtime sweep at the change (SDK v0.1.7, PR 608), against main before it:
+
+- BreadBuddy 28 errors to 0: GRDB 11 to 0, the app module 17 to 0.
+- OldOS 892 to 824: PureSwiftUI 84 to 15.
+- GistHub went up, all in Runestone: `kern as NSNumber` needs the CGFloat to NSNumber bridge
+  that Double has. PR 616 gives the struct that bridge (`_WebNumberBridged`, and
+  `CGFloat(truncating:)`).
+- Counter's brotli size: 3,241,838 bytes before, 3,247,213 after (budget 4,194,304); 3,239,850
+  after PR 616.
 
 ## Consequences
 
