@@ -62,6 +62,33 @@ import SwiftUIWebHeadless
         #expect((Text("a") + Text("b")).resolvedString == "ab")
     }
 
+    @Test func localizedStringKeyKeepsInterpolatedTexts() {
+        let plain: LocalizedStringKey = "Count: \(3)"
+        #expect(plain.parts == nil)
+
+        let styled = Text("Hello \(Text("world").bold())!")
+        #expect(styled.resolvedString == "Hello world!")
+        guard case .concatenated(let parts) = styled.storage else { Issue.record("not concatenated"); return }
+        #expect(parts.count == 3)
+        #expect(parts[1].modifiers.bold)
+
+        let end = Date(timeIntervalSince1970: 1_000_000)
+        let timer = Text("Ends in \(end, style: .timer)")
+        #expect(timer.isLive)
+        #expect(!Text("Ends \(end, style: .date)").isLive)
+        #expect(Text("\(Image(systemName: "star")) Favourite").resolvedString == " Favourite")
+    }
+
+    @Test func imageRendererPublishesChanges() {
+        let renderer = ImageRenderer(content: Text("Hi"))
+        var changes = 0
+        let subscription = renderer.objectWillChange.sink { changes += 1 }
+        renderer.scale = 2
+        renderer.content = Text("Hello")
+        #expect(changes == 2)
+        subscription.cancel()
+    }
+
     @Test func textMeasuresAndCentres() {
         let (_, f) = frames(Text("Hello")._probe("t"))
         #expect(f["t"] == CGRect(x: 84.5, y: 40.75, width: 31, height: 18.5))
