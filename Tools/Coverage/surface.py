@@ -16,12 +16,19 @@ iOS. Deprecated symbols are kept and marked.
 """
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from sweep import OURS  # noqa: E402
 
 IOS_DOMAINS = {"iOS", "iPadOS", "*"}
 # The modules an app sees through SwiftUIWeb on wasm; a build's graphs also hold its packages'
-# (swift-syntax, JavaScriptKit), which are not API an app reaches for.
-OUR_MODULES = {
+# (swift-syntax, JavaScriptKit), which are not API an app reaches for. The set is SwiftUIWeb's own
+# modules below plus every module an app can import (sweep.OURS), so the shadows count too:
+# `LocalAuthentication`, `os` and `OSLog`, `UniformTypeIdentifiers` and the rest read 0% or less
+# than they have when only this list was read.
+OUR_MODULES = OURS | {
     "SwiftUI", "SwiftUIWebCore", "SwiftUIWebUIKit", "SwiftUIWebCanvas", "Charts", "MapKit", "CoreLocation",
     "AVFoundation", "AVFAudio", "AVKit", "Speech", "SwiftData", "UserNotifications", "UserNotificationsHost", "WebKit", "UIKit", "UIKitWebCore",
     "WebFoundation", "SwiftFoundation", "WebFoundationFormats", "WebDecimalFormats", "WebCombine", "WebGraphics", "Foundation", "Combine", "Security", "SafariServices",
