@@ -11,8 +11,23 @@ collections pin its geometry at rest).
 `isPagingEnabled`, `showsVerticalScrollIndicator` / `Horizontal`, `indicatorStyle`,
 `flashScrollIndicators`, `decelerationRate`, `isDragging`, `isDecelerating`,
 `panGestureRecognizer`, `delegate` (`scrollViewDidScroll`, `WillBeginDragging`,
-`DidEndDragging(willDecelerate:)`, `DidEndDecelerating`, `DidEndScrollingAnimation`). Wheel
+`WillEndDragging(withVelocity:targetContentOffset:)`, `DidEndDragging(willDecelerate:)`,
+`WillBeginDecelerating`, `DidEndDecelerating`, `DidEndScrollingAnimation`,
+`DidChangeAdjustedContentInset`, and the zoom and scroll-to-top methods). Wheel
 scrolling from the host reaches the innermost scroll view that can move.
+
+## The delegate (2026-12-05)
+
+- With the Objective-C runtime `UIScrollViewDelegate` is an `@objc` protocol of optional
+  methods refining `NSObjectProtocol`, as UIKit's is: a delegate that forwards asks whether the
+  other implements a method (`delegate?.scrollViewDidScroll?(scrollView)`), and an `@objc`
+  protocol can refine it (GistHub's `ImageScrollViewDelegate`). Elsewhere the methods have
+  empty defaults.
+- When a drag ends, `scrollViewWillEndDragging` hears the content's velocity in points per
+  millisecond (positive as the offset grows) and the offset it will rest at: the edge it was
+  pulled past, the page or snap it points at, or where momentum would carry it
+  (velocity / 1000 / (1 - rate) further). A target the delegate moves is where the content
+  settles, after `DidEndDragging(willDecelerate: true)` and `WillBeginDecelerating`.
 
 ## Momentum, bounce, paging and indicators (2026-09-11)
 

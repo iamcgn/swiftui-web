@@ -108,7 +108,7 @@ let package = Package(
         ),
         .target(
             name: "CoreFoundation",
-            dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCGFloat", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -147,7 +147,7 @@ let package = Package(
         ),
         .target(
             name: "CoreGraphics",
-            dependencies: [.product(name: "WebGraphics", package: "WebGraphics")],
+            dependencies: [.product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebCGFloat", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(

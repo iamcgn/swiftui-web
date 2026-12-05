@@ -109,7 +109,7 @@ import WebGraphicsNative
 }
 
 @MainActor
-private final class Listener: UITextViewDelegate {
+private final class Listener: NSObject, UITextViewDelegate {
     var began = 0, changed = 0, ended = 0
     func textViewDidBeginEditing(_ textView: UITextView) { began += 1 }
     func textViewDidChange(_ textView: UITextView) { changed += 1 }

@@ -7,7 +7,8 @@
 // `CGPath`) comes with UIKit and SwiftUI as before.
 #if os(WASI)
 @_exported import WASILibc
-@_exported import typealias WebGraphics.CGFloat
+// CGFloat and its C maths overloads (decision 0027).
+@_exported import WebCGFloat
 #if canImport(ObjectiveC)
 // The C structs with the runtime (WebGraphics's Geometry/CGTypes.swift).
 @_exported import struct WebCGGeometry.CGPoint

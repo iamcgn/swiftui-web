@@ -181,7 +181,7 @@ extension _VisualEffectStep {
     }
 
     func interpolated(to other: _VisualEffectStep, by t: Double) -> _VisualEffectStep {
-        // Local functions can't overload (CGFloat is Double on some platforms), so each has its own name.
+        // Local functions can't overload, so each has its own name.
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
         func mixLength(_ x: CGFloat, _ y: CGFloat) -> CGFloat { x + (y - x) * CGFloat(t) }
         func mixSize(_ x: CGSize, _ y: CGSize) -> CGSize { CGSize(width: mixLength(x.width, y.width), height: mixLength(x.height, y.height)) }

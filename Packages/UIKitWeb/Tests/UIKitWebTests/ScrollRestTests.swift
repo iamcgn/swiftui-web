@@ -5,7 +5,7 @@ import Testing
 import UIKit
 @testable import UIKitWebCore
 
-@MainActor private final class Zoomer: UIScrollViewDelegate {
+@MainActor private final class Zoomer: NSObject, UIScrollViewDelegate {
     let view: UIView
     var zooms = 0
     var began = 0, ended: [CGFloat] = []
