@@ -1,7 +1,7 @@
 # 0027 — CGFloat is its own type on wasm
 
 Date: 2026-12-04
-Status: proposed (waits on swift-objc-wasm patch 0010, SDK v0.1.7)
+Status: accepted (with swift-objc-wasm patch 0010, SDK v0.1.7)
 
 ## Context
 
