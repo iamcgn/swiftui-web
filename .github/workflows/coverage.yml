@@ -239,6 +239,20 @@ jobs:
             --commit "$GITHUB_SHA" --md coverage.md --json coverage.json
           cat coverage.md >> "$GITHUB_STEP_SUMMARY"
           cat coverage.md
+      # Every module's missing keys, one group per module, in the log only: the report's tables
+      # give counts, and sessions that read logs can't download the report artifact.
+      - name: Missing keys by module (log only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          missing = json.load(open("coverage.json")).get("missing", {}) if os.path.exists("coverage.json") else {}
+          for module, keys in sorted(missing.items()):
+              print(f"::group::{module} missing {len(keys)}")
+              for k in keys:
+                  print(f"{module}\t{k}")
+              print("::endgroup::")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: report

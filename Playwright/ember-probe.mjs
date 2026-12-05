@@ -87,9 +87,10 @@ page.on('console', m => {
   }
   problems.push('console: ' + text.slice(0, 300));
 });
-// The painted texts, each with its font family and position.
+// The painted texts, each with its font family and position. The display list does not escape
+// quotes, so a live title with a `"` in it is matched greedily up to the font that follows it.
 const drawn = () => page.evaluate(() => window.__swiftuiwebDebug.displayList().filter(c => c.startsWith('drawText')).map(c => {
-  const m = c.match(/^drawText\("([^"]*)" (\S+) [\d.]+ w\d+ at ([-\d.]+),([-\d.]+)/);
+  const m = c.match(/^drawText\("(.*)" (\S+) [\d.]+ w\d+ at ([-\d.]+),([-\d.]+)/);
   return m ? { text: m[1], font: m[2], x: +m[3], y: +m[4] } : { text: c.match(/"([^"]*)"/)?.[1] ?? c, font: '?', x: 0, y: 0 };
 }));
 const texts = async () => (await drawn()).map(d => d.text);

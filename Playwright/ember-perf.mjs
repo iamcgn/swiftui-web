@@ -19,7 +19,7 @@ await page.evaluate(() => {
   const tick = () => { const n = window.__swiftuiwebDebug.frameCount(); if (n !== last) { last = n; const p = window.__swiftuiwebDebug.framePhases(); window.__frames.push({ n, t: performance.now(), ...p, total: window.__swiftuiwebDebug.frameMillis() }); } requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 });
-const drawn = () => page.evaluate(() => window.__swiftuiwebDebug.displayList().filter(c => c.startsWith('drawText')).map(c => { const m = c.match(/^drawText\("([^"]*)" (\S+) [\d.]+ w\d+ at ([-\d.]+),([-\d.]+)/); return m ? { text: m[1], x: +m[3], y: +m[4] } : { text: (c.match(/"([^"]*)"/) || [])[1] || '', x: 0, y: 0 }; }));
+const drawn = () => page.evaluate(() => window.__swiftuiwebDebug.displayList().filter(c => c.startsWith('drawText')).map(c => { const m = c.match(/^drawText\("(.*)" (\S+) [\d.]+ w\d+ at ([-\d.]+),([-\d.]+)/); return m ? { text: m[1], x: +m[3], y: +m[4] } : { text: (c.match(/"([^"]*)"/) || [])[1] || '', x: 0, y: 0 }; }));
 const texts = async () => (await drawn()).map(d => d.text);
 const settle = async (ready, tries = 120) => { let t = await texts(); for (let i = 0; i < tries && !ready(t); i++) { await page.waitForTimeout(250); t = await texts(); } return t; };
 const tapText = async (text, dx = 10, dy = -6) => { const hit = (await drawn()).find(d => d.text === text); if (!hit) throw new Error('no text ' + text); await page.touchscreen.tap(hit.x + dx, hit.y + dy); };

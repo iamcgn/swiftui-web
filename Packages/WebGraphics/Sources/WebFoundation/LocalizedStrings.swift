@@ -144,4 +144,13 @@ public struct LocalizedStringResource: Hashable, Sendable, Codable, CustomString
         try container.encode(bundle, forKey: .bundle)
     }
 }
+
+extension LocalizedStringResource.BundleDescription {
+    /// The current module's resource bundle: `LocalizedStringResource("key", defaultValue: "…",
+    /// bundle: .module)` in a package. SwiftPM writes this member into each package target only
+    /// when it builds for an Apple platform; here a target's strings resolve like the main
+    /// bundle's (see `resolved`), so it is `.main`. A target that declares its own `module`
+    /// shadows this one.
+    public static var module: Self { .main }
+}
 #endif
