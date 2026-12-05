@@ -267,7 +267,7 @@ private final class StorageListener: NSTextStorageDelegate {
 }
 
 @MainActor
-private final class ChangeListener: UITextViewDelegate {
+private final class ChangeListener: NSObject, UITextViewDelegate {
     var changed = 0
     func textViewDidChange(_ textView: UITextView) { changed += 1 }
 }
