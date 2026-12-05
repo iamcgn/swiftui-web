@@ -136,10 +136,13 @@ open class CLLocationManager: NSObject {
     }
     open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) async throws {}
 
-    private func requestAuthorization() {
-        guard Self.status == .notDetermined else { return }
+    private func requestAuthorization() { Self.requestBrowserAuthorization() }
+
+    /// Asks the browser once, if it hasn't answered (a manager's request or a service session).
+    static func requestBrowserAuthorization() {
+        guard status == .notDetermined else { return }
         guard let locate = _CoreLocationHost.locate else {
-            Self.answer = .denied
+            answer = .denied
             Task { @MainActor in CLLocationManager.authorizationMayHaveChanged() }
             return
         }
@@ -242,6 +245,13 @@ open class CLLocationManager: NSObject {
     }
     open func disallowDeferredLocationUpdates() {}
 
+    /// A page has no location push service extension: starting fails as on an unsupported platform.
+    open func startMonitoringLocationPushes(completion: ((Data?, (any Error)?) -> Void)?) {
+        completion?(nil, CLLocationPushServiceError(.unsupportedPlatform))
+    }
+    open func startMonitoringLocationPushes() async throws -> Data { throw CLLocationPushServiceError(.unsupportedPlatform) }
+    open func stopMonitoringLocationPushes() {}
+
     // MARK: State shared by every manager
 
     /// The answer a request got, for a browser whose permission can't be read.
@@ -276,17 +286,22 @@ open class CLLocationManager: NSObject {
         }
     }
 
-    /// Forgets the shared answer, location and managers (tests start each case from here).
+    /// Forgets the shared answer, location, managers, sessions and monitors' records (tests start
+    /// each case from here).
     package static func _resetForTesting() {
         answer = .notDetermined
         lastLocation = nil
         managers.removeAll()
+        CLServiceSession.live.removeAll()
+        CLMonitor.saved.removeAll()
     }
 
-    /// Tells each manager whose authorization changed.
+    /// Tells each manager whose authorization changed, and each service session.
     static func authorizationMayHaveChanged() {
         managers.removeAll { $0.value == nil }
         for box in managers { box.value?.reportAuthorization(force: false) }
+        CLServiceSession.live.removeAll { $0.session == nil }
+        for box in CLServiceSession.live { box.session?.authorizationChanged() }
     }
 
     // MARK: Per manager
@@ -429,21 +444,24 @@ public struct CLLocationUpdate: Sendable {
         locationUnavailable = unavailable
     }
 
-    public struct LiveConfiguration: Sendable {
+    public struct LiveConfiguration: Hashable, Sendable {
+        let name: String
         let highAccuracy: Bool
-        public static let `default` = LiveConfiguration(highAccuracy: true)
-        public static let automotiveNavigation = LiveConfiguration(highAccuracy: true)
-        public static let otherNavigation = LiveConfiguration(highAccuracy: true)
-        public static let fitness = LiveConfiguration(highAccuracy: true)
-        public static let airborne = LiveConfiguration(highAccuracy: true)
+        public static let `default` = LiveConfiguration(name: "default", highAccuracy: true)
+        public static let automotiveNavigation = LiveConfiguration(name: "automotiveNavigation", highAccuracy: true)
+        public static let otherNavigation = LiveConfiguration(name: "otherNavigation", highAccuracy: true)
+        public static let fitness = LiveConfiguration(name: "fitness", highAccuracy: true)
+        public static let airborne = LiveConfiguration(name: "airborne", highAccuracy: true)
     }
 
     /// The browser's positions as they change, for as long as the sequence is iterated.
     public struct Updates: AsyncSequence, Sendable {
         public typealias Element = CLLocationUpdate
+        public typealias AsyncIterator = Iterator
         let configuration: LiveConfiguration
 
         public struct Iterator: AsyncIteratorProtocol {
+            public typealias Element = CLLocationUpdate
             var base: AsyncStream<CLLocationUpdate>.Iterator
             public mutating func next() async throws -> CLLocationUpdate? { await base.next() }
         }
