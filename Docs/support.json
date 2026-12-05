@@ -2462,9 +2462,9 @@
           "noFixture": "Not a screen; WasmDarwinSurfaceTests."
         },
         {
-          "api": "OSLogStore (scope:, local()) / OSLogPosition / getEntries(with:at:matching:) / OSLogEntry / OSLogEntryLog (level, subsystem, category, formatString)",
+          "api": "OSLogStore (scope:, local()) / OSLogPosition / getEntries(with:at:matching:) / OSLogEntry / OSLogEntryLog (level, subsystem, category, formatString) / OSLogEntryFromProcess / OSLogEntryWithPayload / OSLogMessageComponent / OSLogEntryActivity / OSLogEntrySignpost / OSLogEntryBoundary / OSLogStore(url:)",
           "status": "partial",
-          "notes": "On wasm the store reads back what the page itself wrote through `Logger` and `os_log` (its newest 5,000 messages, either scope, the page being one process): from a date or an interval before the newest entry, oldest first or reversed with `.reverse`, matching a predicate on subsystem, category, composedMessage, level or date when the app has the CoreData trait that brings NSPredicate; levels map as Apple's store reports them (notice for the default type); no log archives or signposts (2026-11-18)",
+          "notes": "On wasm the store reads back what the page itself wrote through `Logger` and `os_log` (its newest 5,000 messages, either scope, the page being one process): from a date or an interval before the newest entry, oldest first or reversed with `.reverse`, matching a predicate on subsystem, category, composedMessage, level or date when the app has the CoreData trait that brings NSPredicate; levels map as Apple's store reports them (notice for the default type); no log archives or signposts (2026-11-18). 2026-12-05: an entry's components split an `os_log` format string into literal runs and placeholders, with each argument read back from the message as a number or string; a `Logger` message is one literal run. The activity, signpost and boundary entry classes exist for code that switches over entries, but a page's store holds none, and `OSLogStore(url:)` fails as a missing archive",
           "noFixture": "Not a screen; checked by compiling Harbour's debug log screen in the coverage sweep."
         },
         {
