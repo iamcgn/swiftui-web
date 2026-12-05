@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "WebDecimalFormats", targets: ["WebDecimalFormats"]),
         .library(name: "WebCombine", targets: ["WebCombine"]),
         .library(name: "WebGraphics", targets: ["WebGraphics"]),
+        .library(name: "WebCGFloat", targets: ["WebCGFloat"]),
         .library(name: "WebImageIO", targets: ["WebImageIO"]),
         .library(name: "WebImageDestination", targets: ["WebImageDestination"]),
         .library(name: "WebCoreImage", targets: ["WebCoreImage"]),
@@ -84,9 +85,16 @@ let package = Package(
             dependencies: ["WebFoundation"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
+        // CGFloat as its own type on wasm (decision 0027), in a module of its own with nothing
+        // below it, so the Objective-C runtime SDK's compiler can find it by name (patch 0010)
+        // for SE-0307's Double conversions and for importing C's `CGFloat`.
+        .target(
+            name: "WebCGFloat",
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
         .target(
             name: "WebGraphics",
-            dependencies: ["WebFoundation", "WebCGGeometry"],
+            dependencies: ["WebFoundation", "WebCGFloat", "WebCGGeometry"],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // ImageIO's image sources on wasm (the `ImageIO` shadow re-exports it, Packages/Shadows):

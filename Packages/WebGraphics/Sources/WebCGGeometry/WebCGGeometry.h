@@ -9,17 +9,22 @@
 
 #define WEB_CG_SENDABLE __attribute__((swift_attr("@Sendable")))
 
-/// A point in a two-dimensional coordinate system (`CGFloat` is a `double` on wasm).
+/// CoreGraphics's floating-point type. An SDK whose compiler knows CGFloat's home on wasm
+/// (swift-objc-wasm patch 0010) imports it as WebCGFloat's `CGFloat` struct, as Darwin's
+/// importer maps CoreGraphics's typedef; an older one imports these fields as `Double`.
+typedef double CGFloat;
+
+/// A point in a two-dimensional coordinate system.
 struct WEB_CG_SENDABLE CGPoint {
-    double x;
-    double y;
+    CGFloat x;
+    CGFloat y;
 };
 typedef struct CGPoint CGPoint;
 
 /// A width and a height.
 struct WEB_CG_SENDABLE CGSize {
-    double width;
-    double height;
+    CGFloat width;
+    CGFloat height;
 };
 typedef struct CGSize CGSize;
 

@@ -1,14 +1,14 @@
 // Geometry types (decision 0006). Apple platforms use CoreGraphics; Linux keeps Foundation's
 // CGFloat, CGPoint, CGSize and CGRect, with the missing CoreGraphics APIs supplied below.
 // wasm gets all the declarations so the core never links Foundation's 12 MB of ICU data.
-// Its CGFloat is a Double alias; native platforms retain their existing CGFloat type.
+// Its CGFloat is WebCGFloat's struct (decision 0027); native platforms retain their existing CGFloat type.
 #if !canImport(CoreGraphics) && !os(WASI)
 import Foundation
 #endif
 
 #if os(WASI)
 
-public typealias CGFloat = Double
+@_exported import WebCGFloat
 
 #if canImport(ObjectiveC)
 // With the Objective-C runtime the three are C structs (WebCGGeometry's header), as

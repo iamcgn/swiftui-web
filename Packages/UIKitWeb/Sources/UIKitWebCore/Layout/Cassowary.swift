@@ -56,8 +56,9 @@ struct LinearExpression {
 
     static func - (lhs: LinearExpression, rhs: Double) -> LinearExpression { lhs + (-rhs) }
 
-    // Where CGFloat is its own type (Apple platforms); on wasm and Linux it is Double.
-    #if canImport(CoreGraphics) && !os(WASI)
+    // Where CGFloat is its own type: Apple platforms, and wasm with the Objective-C runtime SDK
+    // (decision 0027). On Linux and the stock wasm SDK these would be ambiguous or redeclared.
+    #if (canImport(CoreGraphics) && !os(WASI)) || (os(WASI) && canImport(ObjectiveC))
     static func + (lhs: LinearExpression, rhs: CGFloat) -> LinearExpression { lhs + Double(rhs) }
     static func - (lhs: LinearExpression, rhs: CGFloat) -> LinearExpression { lhs + Double(-rhs) }
     static func * (lhs: LinearExpression, rhs: CGFloat) -> LinearExpression { lhs * Double(rhs) }
