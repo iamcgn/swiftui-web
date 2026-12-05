@@ -16,7 +16,7 @@ import Foundation
 
 /// An object that creates images from SwiftUI views.
 @MainActor
-public final class ImageRenderer<Content: View>: ObservableObject {
+public final class ImageRenderer<Content: View>: WebCombine.ObservableObject {
     /// The view the renderer draws.
     public var content: Content { willSet { objectWillChange.send() } }
     /// The size proposed to the content; unspecified gives its ideal size.
