@@ -6,6 +6,18 @@ import Testing
 import WebFoundation
 
 @Suite(.serialized) struct WasmFoundationObjectsTests {
+    @Test func mutableStringEditsTheAttributedString() {
+        let bold = NSAttributedString.Key("Bold")
+        let text = NSMutableAttributedString(string: "hello world", attributes: [bold: true])
+        text.mutableString.insert("big ", at: 6)
+        #expect(text.string == "hello big world")
+        #expect(text.attribute(bold, at: 7, effectiveRange: nil) as? Bool == true)
+        let characters = text.mutableString
+        characters.append("!")
+        characters.deleteCharacters(in: NSRange(location: 0, length: 6))
+        #expect(text.string == "big world!" && characters.string == "big world!")
+    }
+
     @Test func attributedStringsEditAndCompare() {
         let bold = NSAttributedString.Key("Bold")
         let text = NSMutableAttributedString(string: "hello world")
