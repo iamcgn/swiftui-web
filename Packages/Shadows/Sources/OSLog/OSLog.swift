@@ -305,7 +305,7 @@ public final class OSLogStore: @unchecked Sendable {
     /// A log archive's store. A page has no files from a Mac's `log collect` to read, so this
     /// fails as a missing archive does.
     public init(url: URL) throws {
-        throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: url])
+        throw CocoaError(.fileReadNoSuchFile)
     }
 
     /// The store of the page's own messages.
