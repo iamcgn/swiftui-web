@@ -42,6 +42,24 @@ open class NSParagraphStyle: @unchecked Sendable {
     public internal(set) var tabStops: [NSTextTab] = (1...12).map { NSTextTab(textAlignment: .left, location: CGFloat($0) * 28) }
     public internal(set) var defaultTabInterval: CGFloat = 0
     public internal(set) var baseWritingDirection: NSWritingDirection = .natural
+    /// Space after the paragraph's last line.
+    public internal(set) var paragraphSpacing: CGFloat = 0
+    /// Space before the paragraph's first line.
+    public internal(set) var paragraphSpacingBefore: CGFloat = 0
+    /// Indent of the paragraph's first line from the leading margin.
+    public internal(set) var firstLineHeadIndent: CGFloat = 0
+    /// Indent of the paragraph's other lines from the leading margin.
+    public internal(set) var headIndent: CGFloat = 0
+    /// Trailing margin: from the leading margin when positive, from the trailing edge when zero or negative.
+    public internal(set) var tailIndent: CGFloat = 0
+    /// Multiplier for the natural line height (0 keeps it).
+    public internal(set) var lineHeightMultiple: CGFloat = 0
+    /// Smallest line height (0 for no minimum).
+    public internal(set) var minimumLineHeight: CGFloat = 0
+    /// Largest line height (0 for no maximum).
+    public internal(set) var maximumLineHeight: CGFloat = 0
+    /// How eagerly lines hyphenate, 0 to 1.
+    public internal(set) var hyphenationFactor: CGFloat = 0
     public init() {}
     public static var `default`: NSParagraphStyle { NSParagraphStyle() }
     public func mutableCopy() -> Any {
@@ -52,6 +70,15 @@ open class NSParagraphStyle: @unchecked Sendable {
         copy.tabStops = tabStops
         copy.defaultTabInterval = defaultTabInterval
         copy.baseWritingDirection = baseWritingDirection
+        copy.paragraphSpacing = paragraphSpacing
+        copy.paragraphSpacingBefore = paragraphSpacingBefore
+        copy.firstLineHeadIndent = firstLineHeadIndent
+        copy.headIndent = headIndent
+        copy.tailIndent = tailIndent
+        copy.lineHeightMultiple = lineHeightMultiple
+        copy.minimumLineHeight = minimumLineHeight
+        copy.maximumLineHeight = maximumLineHeight
+        copy.hyphenationFactor = hyphenationFactor
         return copy
     }
 }
@@ -63,6 +90,15 @@ open class NSMutableParagraphStyle: NSParagraphStyle, @unchecked Sendable {
     open override var tabStops: [NSTextTab] { get { super.tabStops } set { super.tabStops = newValue } }
     open override var defaultTabInterval: CGFloat { get { super.defaultTabInterval } set { super.defaultTabInterval = newValue } }
     open override var baseWritingDirection: NSWritingDirection { get { super.baseWritingDirection } set { super.baseWritingDirection = newValue } }
+    open override var paragraphSpacing: CGFloat { get { super.paragraphSpacing } set { super.paragraphSpacing = newValue } }
+    open override var paragraphSpacingBefore: CGFloat { get { super.paragraphSpacingBefore } set { super.paragraphSpacingBefore = newValue } }
+    open override var firstLineHeadIndent: CGFloat { get { super.firstLineHeadIndent } set { super.firstLineHeadIndent = newValue } }
+    open override var headIndent: CGFloat { get { super.headIndent } set { super.headIndent = newValue } }
+    open override var tailIndent: CGFloat { get { super.tailIndent } set { super.tailIndent = newValue } }
+    open override var lineHeightMultiple: CGFloat { get { super.lineHeightMultiple } set { super.lineHeightMultiple = newValue } }
+    open override var minimumLineHeight: CGFloat { get { super.minimumLineHeight } set { super.minimumLineHeight = newValue } }
+    open override var maximumLineHeight: CGFloat { get { super.maximumLineHeight } set { super.maximumLineHeight = newValue } }
+    open override var hyphenationFactor: CGFloat { get { super.hyphenationFactor } set { super.hyphenationFactor = newValue } }
 }
 
 /// A shadow for drawn text (`NSAttributedString.Key.shadow`): its offset, blur and colour.

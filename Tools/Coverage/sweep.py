@@ -88,6 +88,25 @@ EXCLUDE_DIR = re.compile(
 AUTO_RESOURCE_SUFFIXES = (".xcstrings", ".lproj", ".xcassets", ".storyboard", ".xib")
 
 
+# SwiftPM looks for a target with no `path` in the first of these folders the package has.
+SOURCE_ROOTS = ("Sources", "Source", "src", "srcs")
+
+
+def target_folder(root, name):
+    """The folder SwiftPM builds a target with no `path` from, relative to the package root: its
+    name under the package's source root (`Sources`, or `Source` as SwiftyJSON and SwiftLint keep
+    it). The apps build on APFS, which ignores case, so a folder that differs from the target's
+    name only in case (ASN1Swift's `Sources/asn1swift`) is the target's folder there too."""
+    base = next((d for d in SOURCE_ROOTS if (root / d).is_dir()), "Sources")
+    if (root / base / name).is_dir():
+        return f"{base}/{name}"
+    if (root / base).is_dir():
+        for child in sorted((root / base).iterdir()):
+            if child.is_dir() and child.name.lower() == name.lower():
+                return f"{base}/{child.name}"
+    return f"{base}/{name}"
+
+
 def files_under(root, suffix=""):
     """The files under `root` ending in `suffix`, sorted, into symlinked folders too: SwiftPM reads
     a target's sources through them (swift-issue-reporting 2 links its package-support types into
@@ -521,6 +540,85 @@ def resolved_pins(root: Path, extra):
     return pins
 
 
+# CocoaPods a Podfile.lock names but the repository doesn't keep checked in (Clendar's
+# TPInAppReceipt, added after its Pods folder was last committed) are what `pod install` would
+# fetch. A pod whose source repository is also a Swift package is built from that package at the
+# locked version's tag, as an app moved to SwiftPM would take it; a pod without a Package.swift
+# stays out, as before.
+
+POD_LINE = re.compile(r'^  - "?([^\s/"(]+)(?:/[^\s("]*)?"? \(([^)=<>~ ]+)\)')
+
+
+def lockfile_pod_pins(root: Path, extra, taken, notes):
+    """{identity: pin} for the pods every Podfile.lock of the app locks that its checked-in Pods
+    folder lacks and no Package.resolved already pins."""
+    pins = {}
+    for lock in sorted(root.rglob("Podfile.lock"), key=lambda p: (len(p.parts), str(p))):
+        rel = lock.relative_to(root)
+        if excluded(rel, extra) or ".build" in rel.parts:
+            continue
+        pods_dir = lock.parent / "Pods"
+        checked_in = {d.name for d in pods_dir.iterdir() if d.is_dir()} if pods_dir.is_dir() else set()
+        in_pods, seen = False, set()
+        for line in lock.read_text(errors="replace").splitlines():
+            if line.startswith("PODS:"):
+                in_pods = True
+                continue
+            if in_pods and line and not line.startswith(" "):
+                break
+            m = POD_LINE.match(line) if in_pods else None
+            if not m or m.group(1) in seen or m.group(1) in checked_in:
+                continue
+            seen.add(m.group(1))
+            pin = pod_pin(m.group(1), m.group(2), notes)
+            if pin:
+                identity = pin["repo"].split("/")[1].lower()
+                if identity not in taken and identity not in pins:
+                    pins[identity] = pin
+                    notes.append(f"pod {m.group(1)} {m.group(2)}: built from {pin['repo']} at {pin['revision'][:12]}")
+    return pins
+
+
+def pod_pin(name, version, notes):
+    """The GitHub source of one pod version, from its podspec in the trunk Specs repository (or
+    the trunk CDN that mirrors it), with its tag resolved to a commit; None (and a note) when that
+    can't be read."""
+    import hashlib
+    import urllib.request
+    shard = "/".join(hashlib.md5(name.encode()).hexdigest()[:3])
+    path = f"Specs/{shard}/{name}/{version}/{name}.podspec.json"
+    spec, error = None, None
+    for url in (f"https://raw.githubusercontent.com/CocoaPods/Specs/master/{path}", f"https://cdn.cocoapods.org/{path}"):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                spec = json.loads(r.read())
+            break
+        except Exception as e:
+            error = e
+    if spec is None:
+        notes.append(f"pod {name} {version}: no podspec on trunk ({str(error)[:80]})")
+        return None
+    source = spec.get("source") or {}
+    repo = github_repo(source.get("git") or "")
+    ref = source.get("commit") or source.get("tag")
+    if not repo or not ref:
+        notes.append(f"pod {name} {version}: source is not a GitHub tag or commit")
+        return None
+    revision = ref if re.fullmatch(r"[0-9a-f]{40}", ref) else None
+    if revision is None:
+        r = sh(["git", "ls-remote", f"https://github.com/{repo}.git", f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}"],
+               check=False, timeout=120)
+        refs = {}
+        for line in r.stdout.splitlines() if r.returncode == 0 else []:
+            sha, _, refname = line.partition("\t")
+            refs[refname] = sha
+        revision = refs.get(f"refs/tags/{ref}^{{}}") or refs.get(f"refs/tags/{ref}")
+    if not revision:
+        notes.append(f"pod {name} {version}: tag {ref} not found in {repo}")
+        return None
+    return {"url": f"https://github.com/{repo}.git", "repo": repo, "revision": revision}
+
+
 def package_key(identity, pin):
     return f"{identity}@{pin['revision'][:12]}"
 
@@ -863,7 +961,8 @@ def describe_remote_packages(work: Path, keys, notes):
             kind = t["type"]
             # A system library package from before targets (tools 4.0, as CSQLite 0.0.3) keeps its
             # module map at its root.
-            system_path = t.get("path") or (f"Sources/{t['name']}" if (root / "Sources" / t["name"]).is_dir() else ".")
+            system_path = t.get("path") or (target_folder(root, t["name"])
+                                            if (root / target_folder(root, t["name"])).is_dir() else ".")
             if kind == "system" and links_system_sqlite(root / system_path):
                 # The system library is SQLite: its module stands in over SwiftUIWeb's SQLite3.
                 notes.append(f"package {identity}: system target {t['name']} built over SwiftUIWeb's SQLite3")
@@ -879,7 +978,7 @@ def describe_remote_packages(work: Path, keys, notes):
                     left_out.add(t["name"])
                     notes.append(f"package {identity}: {kind} target {t['name']} not built")
                 continue
-            path = t.get("path") or f"Sources/{t['name']}"
+            path = t.get("path") or target_folder(root, t["name"])
             src = root / path
             if not src.is_dir():
                 notes.append(f"package {identity}: target {t['name']} has no folder {path}")
@@ -1121,6 +1220,8 @@ def describe_app(entry, root: Path, work: Path = None):
     pins = resolved_pins(root, extra) if work else {}
     remote_notes = []
     if work:
+        pins.update(lockfile_pod_pins(root, extra, set(pins), remote_notes))
+    if work:
         pins = declared_pins(work, root, extra, packages, pins, remote_notes)
     remote, remote_names_by_product = describe_remote_packages(work, fetch_packages(work, pins), remote_notes) if pins else ([], {})
     pkg_dirs = [Path(p["dir"]) for p in packages]
@@ -1142,7 +1243,7 @@ def describe_app(entry, root: Path, work: Path = None):
                 if t["type"] == "macro":
                     notes.append(f"{p['dir']}: macro target {t['name']} not built")
                 continue
-            path = t.get("path") or f"Sources/{t['name']}"
+            path = t.get("path") or target_folder(root / p["dir"], t["name"])
             src = Path(p["dir"]) / path
             if not (root / src).is_dir():
                 notes.append(f"{p['dir']}: target {t['name']} has no folder {path}")

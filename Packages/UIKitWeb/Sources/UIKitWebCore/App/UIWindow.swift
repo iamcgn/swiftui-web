@@ -41,8 +41,11 @@ open class UIWindow: UIView {
     /// The scene the window belongs to (the host's one scene; `UIWindow(windowScene:)` sets it).
     public var windowScene: UIWindowScene? = UIKitScene.shared.windowScene
 
-    public convenience init(windowScene: UIWindowScene) {
-        self.init(frame: windowScene.screen.bounds)
+    /// A designated initializer, as UIKit's is, so a subclass's own initializer can call it on
+    /// `super` (Dime's toast window).
+    public init(windowScene: UIWindowScene) {
+        super.init(frame: windowScene.screen.bounds)
+        isOpaque = true
         self.windowScene = windowScene
     }
 
