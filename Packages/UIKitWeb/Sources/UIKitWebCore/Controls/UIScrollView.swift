@@ -5,12 +5,58 @@
 // the content moves (3 pt bars 3 in from the edges and the ends, black at 35 %, uikit/textview).
 import WebFoundation   // NSCoder, for init?(coder:)
 
+#if canImport(ObjectiveC)
+/// The methods a scroll view's delegate implements: an `@objc` protocol of optional methods
+/// with the Objective-C runtime, as UIKit's is, so a delegate that forwards to another asks
+/// whether it implements one (`delegate?.scrollViewDidScroll?(scrollView)`) and an `@objc`
+/// protocol can refine it (GistHub's `ImageScrollViewDelegate`).
+@preconcurrency @MainActor
+@objc public protocol UIScrollViewDelegate: NSObjectProtocol {
+    @objc optional func scrollViewDidScroll(_ scrollView: UIScrollView)
+    @objc optional func scrollViewWillBeginDragging(_ scrollView: UIScrollView)
+    @objc optional func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>)
+    @objc optional func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool)
+    @objc optional func scrollViewWillBeginDecelerating(_ scrollView: UIScrollView)
+    @objc optional func scrollViewDidEndDecelerating(_ scrollView: UIScrollView)
+    @objc optional func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView)
+    @objc optional func viewForZooming(in scrollView: UIScrollView) -> UIView?
+    @objc optional func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?)
+    @objc optional func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat)
+    @objc optional func scrollViewDidZoom(_ scrollView: UIScrollView)
+    @objc optional func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool
+    @objc optional func scrollViewDidScrollToTop(_ scrollView: UIScrollView)
+    @objc optional func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView)
+}
+
+/// What the scroll view tells and asks its delegate, with UIKit's answer for a method it
+/// doesn't implement.
+extension UIScrollViewDelegate {
+    func _webDidScroll(_ scrollView: UIScrollView) { scrollViewDidScroll?(scrollView) }
+    func _webWillBeginDragging(_ scrollView: UIScrollView) { scrollViewWillBeginDragging?(scrollView) }
+    func _webWillEndDragging(_ scrollView: UIScrollView, velocity: CGPoint, target: UnsafeMutablePointer<CGPoint>) {
+        scrollViewWillEndDragging?(scrollView, withVelocity: velocity, targetContentOffset: target)
+    }
+    func _webDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { scrollViewDidEndDragging?(scrollView, willDecelerate: willDecelerate) }
+    func _webWillBeginDecelerating(_ scrollView: UIScrollView) { scrollViewWillBeginDecelerating?(scrollView) }
+    func _webDidEndDecelerating(_ scrollView: UIScrollView) { scrollViewDidEndDecelerating?(scrollView) }
+    func _webDidEndScrollingAnimation(_ scrollView: UIScrollView) { scrollViewDidEndScrollingAnimation?(scrollView) }
+    func _webViewForZooming(_ scrollView: UIScrollView) -> UIView? { viewForZooming?(in: scrollView) ?? nil }
+    func _webWillBeginZooming(_ scrollView: UIScrollView, _ view: UIView?) { scrollViewWillBeginZooming?(scrollView, with: view) }
+    func _webDidEndZooming(_ scrollView: UIScrollView, _ view: UIView?, _ scale: CGFloat) { scrollViewDidEndZooming?(scrollView, with: view, atScale: scale) }
+    func _webDidZoom(_ scrollView: UIScrollView) { scrollViewDidZoom?(scrollView) }
+    func _webShouldScrollToTop(_ scrollView: UIScrollView) -> Bool { scrollViewShouldScrollToTop?(scrollView) ?? true }
+    func _webDidScrollToTop(_ scrollView: UIScrollView) { scrollViewDidScrollToTop?(scrollView) }
+    func _webDidChangeAdjustedContentInset(_ scrollView: UIScrollView) { scrollViewDidChangeAdjustedContentInset?(scrollView) }
+}
+#else
 /// The methods a scroll view's delegate implements.
 @preconcurrency @MainActor
 public protocol UIScrollViewDelegate: AnyObject {
     func scrollViewDidScroll(_ scrollView: UIScrollView)
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView)
+    func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>)
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool)
+    func scrollViewWillBeginDecelerating(_ scrollView: UIScrollView)
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView)
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView)
     func viewForZooming(in scrollView: UIScrollView) -> UIView?
@@ -19,12 +65,15 @@ public protocol UIScrollViewDelegate: AnyObject {
     func scrollViewDidZoom(_ scrollView: UIScrollView)
     func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool
     func scrollViewDidScrollToTop(_ scrollView: UIScrollView)
+    func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView)
 }
 
 extension UIScrollViewDelegate {
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {}
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {}
+    public func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {}
     public func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {}
+    public func scrollViewWillBeginDecelerating(_ scrollView: UIScrollView) {}
     public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {}
     public func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {}
     public func viewForZooming(in scrollView: UIScrollView) -> UIView? { nil }
@@ -33,7 +82,29 @@ extension UIScrollViewDelegate {
     public func scrollViewDidZoom(_ scrollView: UIScrollView) {}
     public func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool { true }
     public func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {}
+    public func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView) {}
 }
+
+/// What the scroll view tells and asks its delegate (every method has a default here).
+extension UIScrollViewDelegate {
+    func _webDidScroll(_ scrollView: UIScrollView) { scrollViewDidScroll(scrollView) }
+    func _webWillBeginDragging(_ scrollView: UIScrollView) { scrollViewWillBeginDragging(scrollView) }
+    func _webWillEndDragging(_ scrollView: UIScrollView, velocity: CGPoint, target: UnsafeMutablePointer<CGPoint>) {
+        scrollViewWillEndDragging(scrollView, withVelocity: velocity, targetContentOffset: target)
+    }
+    func _webDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) { scrollViewDidEndDragging(scrollView, willDecelerate: willDecelerate) }
+    func _webWillBeginDecelerating(_ scrollView: UIScrollView) { scrollViewWillBeginDecelerating(scrollView) }
+    func _webDidEndDecelerating(_ scrollView: UIScrollView) { scrollViewDidEndDecelerating(scrollView) }
+    func _webDidEndScrollingAnimation(_ scrollView: UIScrollView) { scrollViewDidEndScrollingAnimation(scrollView) }
+    func _webViewForZooming(_ scrollView: UIScrollView) -> UIView? { viewForZooming(in: scrollView) }
+    func _webWillBeginZooming(_ scrollView: UIScrollView, _ view: UIView?) { scrollViewWillBeginZooming(scrollView, with: view) }
+    func _webDidEndZooming(_ scrollView: UIScrollView, _ view: UIView?, _ scale: CGFloat) { scrollViewDidEndZooming(scrollView, with: view, atScale: scale) }
+    func _webDidZoom(_ scrollView: UIScrollView) { scrollViewDidZoom(scrollView) }
+    func _webShouldScrollToTop(_ scrollView: UIScrollView) -> Bool { scrollViewShouldScrollToTop(scrollView) }
+    func _webDidScrollToTop(_ scrollView: UIScrollView) { scrollViewDidScrollToTop(scrollView) }
+    func _webDidChangeAdjustedContentInset(_ scrollView: UIScrollView) { scrollViewDidChangeAdjustedContentInset(scrollView) }
+}
+#endif
 
 /// A view that allows the scrolling and zooming of its contained views.
 @preconcurrency @MainActor
@@ -146,6 +217,7 @@ open class UIScrollView: UIView {
         appliedAdjustedInset = adjusted
         contentOffset = clamped(offset)
         setNeedsLayout()
+        delegate?._webDidChangeAdjustedContentInset(self)
     }
 
     override open func safeAreaInsetsDidChange() {
@@ -186,7 +258,7 @@ open class UIScrollView: UIView {
     }
     private var _zoomScale: CGFloat = 1
 
-    private var zoomView: UIView? { delegate?.viewForZooming(in: self) }
+    private var zoomView: UIView? { delegate?._webViewForZooming(self) }
 
     /// Scales the zoom view to `scale` (within the limits) and sizes the content to it; the
     /// offset stays where it is, clamped to the new content.
@@ -196,7 +268,7 @@ open class UIScrollView: UIView {
         guard clamped != _zoomScale || view.transform.isIdentity != (clamped == 1) else { return }
         _zoomScale = clamped
         applyZoom(to: view)
-        delegate?.scrollViewDidZoom(self)
+        delegate?._webDidZoom(self)
     }
 
     private func applyZoom(to view: UIView) {
@@ -227,7 +299,7 @@ open class UIScrollView: UIView {
                 isZooming = true
                 pinchStartScale = _zoomScale
                 pinchAnchor = CGPoint(x: (contentOffset.x + centre.x) / _zoomScale, y: (contentOffset.y + centre.y) / _zoomScale)
-                delegate?.scrollViewWillBeginZooming(self, with: view)
+                delegate?._webWillBeginZooming(self, view)
             }
             let scale = min(max(pinchStartScale * pinch.scale, minimumZoomScale), maximumZoomScale)
             guard scale != _zoomScale else { return }
@@ -235,10 +307,10 @@ open class UIScrollView: UIView {
             applyZoom(to: view)
             // The content point under the fingers stays under them.
             contentOffset = clamped(CGPoint(x: pinchAnchor.x * scale - centre.x, y: pinchAnchor.y * scale - centre.y))
-            delegate?.scrollViewDidZoom(self)
+            delegate?._webDidZoom(self)
         case .ended, .cancelled, .failed:
             isZooming = false
-            delegate?.scrollViewDidEndZooming(self, with: view, atScale: _zoomScale)
+            delegate?._webDidEndZooming(self, view, _zoomScale)
         default: break
         }
     }
@@ -249,11 +321,11 @@ open class UIScrollView: UIView {
     /// delegate allow it; false when nothing moved.
     @discardableResult
     func scrollToTop(animated: Bool = true) -> Bool {
-        guard scrollsToTop, delegate?.scrollViewShouldScrollToTop(self) ?? true else { return false }
+        guard scrollsToTop, delegate?._webShouldScrollToTop(self) ?? true else { return false }
         let top = CGPoint(x: contentOffset.x, y: -adjustedContentInset.top)
         guard top != contentOffset else { return false }
         setContentOffset(top, animated: animated)
-        delegate?.scrollViewDidScrollToTop(self)
+        delegate?._webDidScrollToTop(self)
         return true
     }
 
@@ -307,7 +379,7 @@ open class UIScrollView: UIView {
             guard newValue != bounds.origin else { return }
             bounds.origin = newValue
             layoutIndicators()
-            delegate?.scrollViewDidScroll(self)
+            delegate?._webDidScroll(self)
             // A navigation controller above collapses or expands its large title.
             var responder: UIResponder? = next
             while let current = responder {
@@ -419,7 +491,7 @@ open class UIScrollView: UIView {
 
     open func setContentOffset(_ offset: CGPoint, animated: Bool) {
         contentOffset = clamped(offset)
-        if animated { delegate?.scrollViewDidEndScrollingAnimation(self) }
+        if animated { delegate?._webDidEndScrollingAnimation(self) }
     }
 
     open func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
@@ -499,7 +571,7 @@ open class UIScrollView: UIView {
             panStartOffset = contentOffset
             isDragging = true
             showIndicators()
-            delegate?.scrollViewWillBeginDragging(self)
+            delegate?._webWillBeginDragging(self)
             // `.onDrag` and `.interactive` dismiss the keyboard as the drag starts (the
             // interactive mode's finger-tracking dismissal is not modelled).
             if keyboardDismissMode != .none, let responder = UIKitScene.shared.firstResponder, responder !== self { _ = responder.resignFirstResponder() }
@@ -519,35 +591,48 @@ open class UIScrollView: UIView {
                 // the control (or back at its top).
                 let triggered = pan.state == .ended && pullDistance >= UIRefreshControl.threshold
                 pullDistance = 0
-                delegate?.scrollViewDidEndDragging(self, willDecelerate: false)
+                delegate?._webDidEndDragging(self, willDecelerate: false)
                 if triggered { refreshControl.triggerFromPull() }
                 settle(to: clamped(contentOffset), duration: 0.4)
                 return
             }
-            if resting != contentOffset {
-                // Past an edge: spring back, no momentum.
-                delegate?.scrollViewDidEndDragging(self, willDecelerate: false)
-                settle(to: resting, duration: 0.4)
-                return
-            }
-            if let snapTarget {
-                delegate?.scrollViewDidEndDragging(self, willDecelerate: false)
-                settle(to: clamped(snapTarget(contentOffset, velocity)), duration: 0.3)
-                return
-            }
-            if isPagingEnabled {
+            // Where the drag comes to rest: the edge it was pulled past, the snap or the page it
+            // points at, or where momentum would carry it. The delegate may move that target
+            // (`scrollViewWillEndDragging`, with UIKit's velocity: the content's, in points per
+            // millisecond), and the content then settles there instead.
+            let snap = snapTarget.map { clamped($0(contentOffset, velocity)) }
+            var page: CGPoint?
+            if snap == nil, isPagingEnabled {
                 // Snap to the page the drag and its velocity point at.
                 let width = bounds.width, height = bounds.height
                 var target = contentOffset
                 if width > 0 { target.x = ((contentOffset.x - velocity.x * 0.1) / width).rounded() * width }
                 if height > 0 { target.y = ((contentOffset.y - velocity.y * 0.1) / height).rounded() * height }
-                delegate?.scrollViewDidEndDragging(self, willDecelerate: false)
-                settle(to: clamped(target), duration: 0.3)
-                return
+                page = clamped(target)
             }
             let carries = pan.state == .ended && (abs(velocity.x) > 50 || abs(velocity.y) > 50)
-            delegate?.scrollViewDidEndDragging(self, willDecelerate: carries)
+            let target = resting != contentOffset ? resting : snap ?? page
+                ?? (carries ? projectedRest(velocity: CGPoint(x: -velocity.x, y: -velocity.y)) : contentOffset)
+            if let moved = delegateTarget(target, velocity: velocity) {
+                delegate?._webDidEndDragging(self, willDecelerate: true)
+                delegate?._webWillBeginDecelerating(self)
+                settle(to: moved, duration: 0.4)
+                return
+            }
+            if resting != contentOffset {
+                // Past an edge: spring back, no momentum.
+                delegate?._webDidEndDragging(self, willDecelerate: false)
+                settle(to: resting, duration: 0.4)
+                return
+            }
+            if let target = snap ?? page {
+                delegate?._webDidEndDragging(self, willDecelerate: false)
+                settle(to: target, duration: 0.3)
+                return
+            }
+            delegate?._webDidEndDragging(self, willDecelerate: carries)
             if carries {
+                delegate?._webWillBeginDecelerating(self)
                 momentum = CGPoint(x: -velocity.x, y: -velocity.y)
                 UIKitScene.shared.beginDecelerating(self)
             } else {
@@ -555,6 +640,26 @@ open class UIScrollView: UIView {
             }
         default: break
         }
+    }
+
+    /// Where momentum at `velocity` (points per second, the content's) would bring the offset to
+    /// rest: the velocity keeps `decelerationRate` of itself per millisecond, so the content
+    /// travels velocity / 1000 / (1 - rate) more points, clamped to the content.
+    private func projectedRest(velocity: CGPoint) -> CGPoint {
+        let travel = 1 / (1000 * (1 - Double(decelerationRate.rawValue)))
+        return clamped(CGPoint(x: contentOffset.x + velocity.x * travel, y: contentOffset.y + velocity.y * travel))
+    }
+
+    /// Hands the delegate the offset a drag will come to rest at (`target`) and the pan's
+    /// `velocity` (the finger's, in points per second); the offset it moved the target to,
+    /// clamped, or nil when it left the target alone.
+    private func delegateTarget(_ target: CGPoint, velocity: CGPoint) -> CGPoint? {
+        guard let delegate else { return nil }
+        var proposed = target
+        withUnsafeMutablePointer(to: &proposed) { pointer in
+            delegate._webWillEndDragging(self, velocity: CGPoint(x: -velocity.x / 1000, y: -velocity.y / 1000), target: pointer)
+        }
+        return proposed == target ? nil : clamped(proposed)
     }
 
     /// Animates the offset to `target` (the spring back from an edge, a page snap) and fades
@@ -565,7 +670,7 @@ open class UIScrollView: UIView {
         }, completion: { [weak self] _ in
             guard let self else { return }
             self.layoutIndicators()
-            self.delegate?.scrollViewDidEndDecelerating(self)
+            self.delegate?._webDidEndDecelerating(self)
             self.fadeIndicators()
         })
     }
@@ -574,7 +679,7 @@ open class UIScrollView: UIView {
     func stopMomentum() {
         guard momentum != nil else { return }
         momentum = nil
-        delegate?.scrollViewDidEndDecelerating(self)
+        delegate?._webDidEndDecelerating(self)
         fadeIndicators()
     }
 
@@ -588,7 +693,7 @@ open class UIScrollView: UIView {
         velocity = CGPoint(x: velocity.x * factor, y: velocity.y * factor)
         if hitEdge || (abs(velocity.x) < 4 && abs(velocity.y) < 4) {
             momentum = nil
-            delegate?.scrollViewDidEndDecelerating(self)
+            delegate?._webDidEndDecelerating(self)
             fadeIndicators()
             return false
         }
