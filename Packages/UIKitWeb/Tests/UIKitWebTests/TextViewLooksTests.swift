@@ -163,8 +163,11 @@ import WebGraphics
     /// all of it has the style already), or the text typed next when nothing is selected.
     @Test func stylingEditsTheSelectionWhenAllowed() {
         let (scene, root) = window()
-        #if !canImport(AppKit)
-        scene.textEngine = SyntheticTextEngine()   // the recorded engine lays out only recorded text
+        // The recorded engine lays out only recorded text.
+        #if canImport(AppKit)
+        scene.textEngine = CoreTextEngine()
+        #else
+        scene.textEngine = SyntheticTextEngine()
         #endif
         let view = UITextView(frame: CGRect(x: 16, y: 16, width: 288, height: 60))
         view.font = .systemFont(ofSize: 17)
@@ -208,6 +211,8 @@ import WebGraphics
         // ⌘B reaches the text view through the Format menu while it edits.
         view.selectedRange = NSRange(location: 0, length: 4)
         view.becomeFirstResponder()
+        UIMenuSystem.main.setNeedsRebuild()   // built at launch; no app launched here
+        UIMenuSystem.main.rebuildIfNeeded()
         #expect(view.canPerformAction(#selector(UIResponder.toggleBoldface(_:)), withSender: nil))
         #expect(!root.canPerformAction(#selector(UIResponder.toggleBoldface(_:)), withSender: nil))
         #expect(scene.keyDown(KeyEvent(key: KeyEquivalent("b"), characters: "b", modifiers: .command)))
