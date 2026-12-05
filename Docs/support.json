@@ -2600,9 +2600,9 @@
           "noFixture": "Foundation API with nothing on screen; XMLParserTests holds the events to Foundation on macOS and Linux, and the Launches app compiles both import forms in CI."
         },
         {
-          "api": "LocalAuthentication: LAContext / LAPolicy / LAError / LABiometryType",
+          "api": "LocalAuthentication: LAContext / LAPolicy / LAError / LABiometryType / LARight / LARightStore / LAPersistedRight / LAEnvironment / LADomainState",
           "status": "partial",
-          "notes": "On wasm: a page can't ask for Face ID, Touch ID or the device passcode, so a context reports biometryType none, canEvaluatePolicy answers false with biometryNotAvailable (passcodeNotSet for the owner policy), and evaluatePolicy replies false with the same error on the main queue's next turn, or throws in its async form. Apps take their path for a device without biometry. LAError matches its codes in catch and case patterns and bridges to NSError in its own domain (2026-11-06).",
+          "notes": "On wasm: a page can't ask for Face ID, Touch ID or the device passcode, so a context reports biometryType none, canEvaluatePolicy answers false with biometryNotAvailable (passcodeNotSet for the owner policy), and evaluatePolicy replies false with the same error on the main queue's next turn, or throws in its async form. Apps take their path for a device without biometry. LAError matches its codes in catch and case patterns and bridges to NSError in its own domain (2026-11-06). 2026-12-05: iOS 16's rights fail the same way (authorize and checkCanAuthorize throw, and a saved right's key and secret fail as an unauthorized right's do; the store keeps saved rights while the page is open), iOS 18's LAEnvironment has no biometry or companion and a passcode that isn't set, LAContext.domainState has nothing to hash, the companion policies and error are the watch ones' new names, and the C constants (kLAPolicy..., kLAError..., kLABiometryType...) match the Swift values.",
           "noFixture": "Nothing to show: every evaluation fails, which the app handles as on a device without biometry."
         },
         {
