@@ -185,13 +185,19 @@ import UIKit
         #expect(view.runs.filter { bold($0.font) }.map(\.text).joined() == "Make this")
         view.toggleBoldface(nil)
         #expect(!view.runs.contains { bold($0.font) })
+        let fills = { scene.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .fillRect(let rect, _) = command { return rect } else { return nil }
+        } }
+        let before = fills()
         view.selectedRange = NSRange(location: 10, length: 4)
         view.toggleUnderline(nil)
         #expect(view.runs.last?.text == "bold" && view.runs.last?.underlined == true)
-        let lines = scene.render(scale: 2).commands.compactMap { command -> CGRect? in
-            if case .fillRect(let rect, _) = command, rect.height <= 1.5, rect.width > 20 { return rect } else { return nil }
-        }
-        #expect(lines.count == 1 && lines.first.map { $0.minY > 16 && $0.width > 25 } == true)
+        // The render adds one line under "bold": from where the word starts, below its baseline.
+        let added = fills().filter { !before.contains($0) }
+        let word = texts(scene.render(scale: 2)).first { $0.0 == "bold" }
+        #expect(added.count == 1, "added: \(added)")
+        #expect(added.first.map { line in word.map { line.minX == $0.1.x && line.minY > $0.1.y } == true && line.height >= 1 } == true,
+                "added: \(added), word: \(String(describing: word))")
         // Nothing selected: the text typed next is italic.
         view.selectedRange = NSRange(location: 0, length: 0)
         view.toggleItalics(nil)
