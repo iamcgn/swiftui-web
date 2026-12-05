@@ -231,6 +231,27 @@ import WebFoundation
         #expect(SecTrustEvaluate(trust, &result) != 0 && result == .otherError)
     }
 
+    /// TPInAppReceipt's receipt check: a key made from its bytes is kept, but a signature never
+    /// verifies, since a page has nothing to verify it with.
+    @Test func aKeyIsKeptButSignaturesDoNotVerify() {
+        let attributes: [String: Any] = [kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+                                         kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
+                                         kSecAttrKeySizeInBits as String: 2048]
+        #expect(SecKeyCreateWithData(Data() as CFData, attributes as CFDictionary, nil) == nil)
+        guard let key = SecKeyCreateWithData(Data([0x30, 0x03]) as CFData, attributes as CFDictionary, nil) else {
+            Issue.record("no key"); return
+        }
+        #expect(SecKeyCopyExternalRepresentation(key, nil) == Data([0x30, 0x03]))
+        #expect(SecKeyGetBlockSize(key) == 256 && SecKeyCopyPublicKey(key) == key)
+        let algorithm = SecKeyAlgorithm.rsaSignatureMessagePKCS1v15SHA256
+        #expect(algorithm.rawValue == "algid:sign:RSA:message-PKCS1v15:SHA256")
+        #expect(!SecKeyIsAlgorithmSupported(key, .verify, algorithm))
+        var error: Unmanaged<CFError>?
+        #expect(!SecKeyVerifySignature(key, algorithm, Data([1]) as CFData, Data([2]) as CFData, &error))
+        #expect(error?.takeRetainedValue().code == Int(errSecUnimplemented))
+        #expect(errSecSuccess == 0)
+    }
+
     @Test func onlineStateComesFromTheHost() {
         nonisolated(unsafe) var online = false
         _WebNetworkStatus.isOnline = { online }
