@@ -206,10 +206,15 @@ jobs:
           gh auth status --hostname github.com >/dev/null 2>&1 || { echo "::error::gh on this Mac is not signed in to github.com, and there is no SWIFT_OBJC_WASM_RELEASE_TOKEN secret"; exit 1; }
           dest="$HOME/swift-objc-wasm-releases/$VERSION_NAME"
           [ "$(shasum -a 256 "$dest/$OBJC_SDK.artifactbundle.tar.gz" | cut -d' ' -f1)" = "$CHECKSUM" ] || { echo "::error::the archive in $dest is not the one this build checked"; exit 1; }
-          gh release create "$VERSION_NAME" "$dest/$OBJC_SDK.artifactbundle.tar.gz" --repo iamcgn/swift-objc-wasm \
-            --target "$main" --title "$VERSION_NAME" --notes-file "$dest/release-notes.md" --latest
-          digest=$(gh api "repos/iamcgn/swift-objc-wasm/releases/tags/$VERSION_NAME" --jq ".assets[] | select(.name == \"$OBJC_SDK.artifactbundle.tar.gz\") | .digest")
-          [ "$digest" = "sha256:$CHECKSUM" ] || { echo "::error::the uploaded archive's digest ($digest) is not the build's sha256:$CHECKSUM"; exit 1; }
+          # A draft first: it only becomes the latest release (and makes its tag) once the
+          # uploaded archive's digest is the build's, so a bad upload leaves the last release latest.
+          url=$(gh release create "$VERSION_NAME" "$dest/$OBJC_SDK.artifactbundle.tar.gz" --repo iamcgn/swift-objc-wasm \
+            --target "$main" --title "$VERSION_NAME" --notes-file "$dest/release-notes.md" --draft)
+          id=$(gh api "repos/iamcgn/swift-objc-wasm/releases?per_page=30" --jq ".[] | select(.draft and .html_url == \"$url\") | .id")
+          [ -n "$id" ] || { echo "::error::the draft release $url is not in swift-objc-wasm's releases"; exit 1; }
+          digest=$(gh api "repos/iamcgn/swift-objc-wasm/releases/$id" --jq ".assets[] | select(.name == \"$OBJC_SDK.artifactbundle.tar.gz\") | .digest")
+          [ "$digest" = "sha256:$CHECKSUM" ] || { echo "::error::the uploaded archive's digest ($digest) is not the build's sha256:$CHECKSUM; $VERSION_NAME stays a draft ($url)"; exit 1; }
+          gh api -X PATCH "repos/iamcgn/swift-objc-wasm/releases/$id" -F draft=false -f make_latest=true --jq '.html_url'
           say "Published $VERSION_NAME as swift-objc-wasm's latest release at ${main:0:8}; the uploaded archive's sha256 matches ($CHECKSUM)."
         env:
           RELEASE_TOKEN: ${{ secrets.SWIFT_OBJC_WASM_RELEASE_TOKEN }}
