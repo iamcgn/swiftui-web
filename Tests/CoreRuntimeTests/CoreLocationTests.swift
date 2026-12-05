@@ -1,6 +1,7 @@
 // CoreLocation (pf-corelocation) against a fake browser: authorization as the browser's prompt
 // and permission, the one-shot request, updates with a distance filter, circular regions
-// entered and left, live updates, and the geocoder's no-service answer. Without a host:
+// entered and left, live updates, CLMonitor's conditions, the iOS 18 sessions' diagnostics,
+// and the geocoder's no-service answer. Without a host:
 // location services are off, a request answers denied and updates fail.
 import Testing
 import CoreLocation
@@ -240,6 +241,96 @@ import CoreLocation
         // Leaving the loop ends the browser's watch.
         await settled { Browser.watches.isEmpty }
         #expect(Browser.watches.isEmpty && Browser.cleared.count == 1)
+    }
+
+    @Test func aMonitorReportsCircularConditionsFromTheBrowsersPositions() async {
+        Browser.install()
+        CLLocationManager._resetForTesting()
+        let monitor = await CLMonitor("places")
+        let home = CLMonitor.CircularGeographicCondition(center: CLLocationCoordinate2D(latitude: 0, longitude: 0), radius: 1000)
+        await monitor.add(home, identifier: "home")
+        await monitor.add(CLMonitor.BeaconIdentityCondition(uuid: UUID(), major: 1), identifier: "beacon")
+        #expect(await monitor.identifiers == ["home", "beacon"] && Browser.watches.count == 1)
+        var seen: [CLMonitor.Event] = []
+        for await event in await monitor.events {
+            seen.append(event)
+            if seen.count == 1 { Browser.move(to: 0, 0.005) }
+            if seen.count == 2 { Browser.move(to: 0, 0.02) }
+            if seen.count == 3 { break }
+        }
+        // A page has no beacons; the circle is entered, then left.
+        #expect(seen.map(\.identifier) == ["beacon", "home", "home"])
+        #expect(seen[0].conditionUnsupported && seen[0].state == .unknown)
+        #expect(seen[1].state == .satisfied && seen[2].state == .unsatisfied && !seen[2].authorizationDenied)
+        #expect(await monitor.record(for: "home")?.lastEvent.state == .unsatisfied)
+        #expect(await monitor.record(for: "home")?.condition is CLMonitor.CircularGeographicCondition)
+        // Made again with the same name, a monitor finds the conditions.
+        let again = await CLMonitor("places")
+        #expect(await again.identifiers == ["home", "beacon"])
+        await again.remove("home")
+        await monitor.remove("home")
+        #expect(await monitor.identifiers == ["beacon"])
+        #expect(await monitor.record(for: "home") == nil)
+        await settled { Browser.watches.isEmpty }
+        #expect(Browser.watches.isEmpty)
+    }
+
+    @Test func aMonitorWithoutAHostSaysLocationIsDenied() async {
+        Browser.remove()
+        CLLocationManager._resetForTesting()
+        let monitor = await CLMonitor("offline")
+        await monitor.add(CLMonitor.CircularGeographicCondition(center: CLLocationCoordinate2D(latitude: 0, longitude: 0), radius: 50),
+                          identifier: "spot", assuming: .unsatisfied)
+        for await event in await monitor.events {
+            #expect(event.identifier == "spot" && event.authorizationDenied && event.authorizationDeniedGlobally && event.state == .unsatisfied)
+            break
+        }
+    }
+
+    @Test func aServiceSessionAsksTheBrowserAndReportsItsAnswer() async {
+        Browser.install()
+        CLLocationManager._resetForTesting()
+        let session = CLServiceSession(authorization: .whenInUse)
+        #expect(Browser.requests.count == 1)
+        var seen: [CLServiceSession.Diagnostic] = []
+        for await diagnostic in session.diagnostics {
+            seen.append(diagnostic)
+            if seen.count == 1 {
+                Browser.state = "denied"
+                Browser.answerRequest(.failure(.denied))
+            }
+            if seen.count == 2 { break }
+        }
+        #expect(seen.first?.authorizationRequestInProgress == true && seen.first?.authorizationDenied == false)
+        #expect(seen.last?.authorizationDenied == true && seen.last?.authorizationDeniedGlobally == false)
+        session.invalidate()
+        Browser.remove()
+        CLLocationManager._resetForTesting()
+        let background = CLBackgroundActivitySession()
+        for await diagnostic in background.diagnostics {
+            #expect(diagnostic.authorizationDenied && diagnostic.authorizationDeniedGlobally)
+            break
+        }
+        background.invalidate()
+    }
+
+    @Test func conditionsEncodeAndPushesAreUnsupported() async throws {
+        let circle = CLMonitor.CircularGeographicCondition(center: CLLocationCoordinate2D(latitude: 1, longitude: 2), radius: 30)
+        let decoded = try JSONDecoder().decode(CLMonitor.CircularGeographicCondition.self, from: JSONEncoder().encode(circle))
+        #expect(decoded.center == circle.center && decoded.radius == 30)
+        let beacon = CLMonitor.BeaconIdentityCondition(uuid: UUID(), major: 3, minor: 4)
+        let decodedBeacon = try JSONDecoder().decode(CLMonitor.BeaconIdentityCondition.self, from: JSONEncoder().encode(beacon))
+        #expect(decodedBeacon.uuid == beacon.uuid && decodedBeacon.major == 3 && decodedBeacon.minor == 4)
+        do {
+            _ = try await CLLocationManager().startMonitoringLocationPushes()
+            Issue.record("location pushes started in a page")
+        } catch {
+            #expect((error as? CLLocationPushServiceError)?.code == .unsupportedPlatform)
+        }
+        #expect(CLLocationPushServiceError(.unsupportedPlatform).errorCode == 4 && CLLocationPushServiceError.errorDomain == CLLocationPushServiceErrorDomain)
+        #expect(CLMonitor.Event.State.unsatisfied.rawValue == 2 && CLServiceSession.AuthorizationRequirement.always != .whenInUse)
+        #expect(CLLocationUpdate.LiveConfiguration.fitness == .fitness && CLLocationUpdate.LiveConfiguration.fitness != .airborne)
+        #expect(CLError(.regionMonitoringFailure).alternateRegion == nil)
     }
 
     @Test func theGeocoderHasNoServiceAndCancels() async {

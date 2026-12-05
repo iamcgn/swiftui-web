@@ -52,6 +52,7 @@ public enum CLRegionState: Int, Sendable {
 // MARK: - Errors
 
 public let kCLErrorDomain = "kCLErrorDomain"
+public let kCLErrorUserInfoAlternateRegionKey = "alternateRegion"
 
 /// A CoreLocation error, as Swift sees Apple's `CLError`: a code in `kCLErrorDomain`.
 public struct CLError: CustomNSError, Hashable, @unchecked Sendable {
@@ -88,6 +89,8 @@ public struct CLError: CustomNSError, Hashable, @unchecked Sendable {
     public static var errorDomain: String { kCLErrorDomain }
     public var errorCode: Int { code.rawValue }
     public var errorUserInfo: [String: Any] { userInfo }
+    /// The region a failed monitoring request could watch instead, when the error names one.
+    public var alternateRegion: CLRegion? { userInfo[kCLErrorUserInfoAlternateRegionKey] as? CLRegion }
 
     public static func == (lhs: CLError, rhs: CLError) -> Bool { lhs.code == rhs.code }
     public func hash(into hasher: inout Hasher) { hasher.combine(code) }
