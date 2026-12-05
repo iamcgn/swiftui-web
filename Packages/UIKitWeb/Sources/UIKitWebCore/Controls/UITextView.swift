@@ -311,6 +311,77 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         selectedRange = NSRange(location: 0, length: (text ?? "").utf16.count)
     }
 
+    // MARK: Styling edits (allowsEditingTextAttributes)
+
+    /// Whether the person may style the text: with it, `toggleBoldface(_:)`, `toggleItalics(_:)`
+    /// and `toggleUnderline(_:)` (the Format menu's Bold, Italic and Underline, ⌘B, ⌘I and ⌘U) style the selection,
+    /// or the text typed next when nothing is selected. Off by default, as in UIKit.
+    open var allowsEditingTextAttributes = false
+
+    #if canImport(ObjectiveC)
+    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if UIResponder._stylingActions.contains(action) { return allowsEditingTextAttributes && isEditable }
+        return super.canPerformAction(action, withSender: sender)
+    }
+    #endif
+
+    override open func toggleBoldface(_ sender: Any?) { toggleTrait(.traitBold) }
+    override open func toggleItalics(_ sender: Any?) { toggleTrait(.traitItalic) }
+
+    override open func toggleUnderline(_ sender: Any?) {
+        guard allowsEditingTextAttributes, isEditable else { return }
+        let underlined = { (attributes: [NSAttributedString.Key: Any]) in ((attributes[.underlineStyle] as? Int) ?? 0) != 0 }
+        restyle { attributes, adding in
+            if adding { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue } else { attributes[.underlineStyle] = nil }
+        } adding: { !$0.allSatisfy(underlined) }
+    }
+
+    /// Toggles a font trait: added to all of the selection unless all of it has it already.
+    private func toggleTrait(_ trait: UIFontDescriptor.SymbolicTraits) {
+        guard allowsEditingTextAttributes, isEditable else { return }
+        let font = { (attributes: [NSAttributedString.Key: Any]) in (attributes[.font] as? UIFont) ?? self.resolvedFont }
+        restyle { attributes, adding in
+            let current = font(attributes)
+            var traits = current.fontDescriptor.symbolicTraits
+            if adding { traits.insert(trait) } else { traits.remove(trait) }
+            if let descriptor = current.fontDescriptor.withSymbolicTraits(traits) {
+                attributes[.font] = UIFont(descriptor: descriptor, size: current.pointSize)
+            }
+        } adding: { !$0.allSatisfy { font($0).fontDescriptor.symbolicTraits.contains(trait) } }
+    }
+
+    /// Applies `change` to each run of the selection's attributes, or to the typing attributes
+    /// when nothing is selected; `adding` decides from the attributes as they are whether the
+    /// style goes on or comes off. The delegate hears a change to the text.
+    private func restyle(_ change: (inout [NSAttributedString.Key: Any], Bool) -> Void,
+                         adding: ([[NSAttributedString.Key: Any]]) -> Bool) {
+        let length = (text ?? "").utf16.count
+        let start = max(0, min(selectedRange.location, length))
+        let range = NSRange(location: start, length: max(0, min(selectedRange.location + selectedRange.length, length) - start))
+        guard range.length > 0 else {
+            var attributes = typingAttributes
+            change(&attributes, adding([attributes]))
+            typingAttributes = attributes
+            return
+        }
+        let edited = NSMutableAttributedString(attributedString: attributedText)
+        var pieces: [(NSRange, [NSAttributedString.Key: Any])] = []
+        edited.enumerateAttributes(in: range, options: []) { attributes, piece, _ in pieces.append((piece, attributes)) }
+        let on = adding(pieces.map(\.1))
+        for (piece, attributes) in pieces {
+            var restyled = attributes
+            if restyled[.font] == nil { restyled[.font] = resolvedFont }
+            if restyled[.foregroundColor] == nil, let textColor { restyled[.foregroundColor] = textColor }
+            change(&restyled, on)
+            edited.setAttributes(restyled, range: piece)
+        }
+        let selection = selectedRange
+        attributedText = edited
+        selectedRange = selection
+        textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
+    }
+
     // MARK: Runs
 
     /// One run of the text with its font, colour and link.
@@ -319,6 +390,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         var font: UIFont
         var color: UIColor?
         var link: URL?
+        /// The run's `.underlineStyle` is set (any style draws one single line).
+        var underlined = false
     }
 
     /// The text's runs: the attributed string's (its `.font`, `.foregroundColor` and `.link`),
@@ -331,7 +404,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
                 let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
                 let link = (attributes[.link] as? URL) ?? (attributes[.link] as? String).flatMap { URL(string: $0) }
-                result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? resolvedFont, color: attributes[.foregroundColor] as? UIColor, link: link))
+                result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? resolvedFont, color: attributes[.foregroundColor] as? UIColor, link: link,
+                                  underlined: ((attributes[.underlineStyle] as? Int) ?? 0) != 0))
             }
         } else if let text, !text.isEmpty {
             result = [Run(text: text, font: resolvedFont, color: nil)]
@@ -343,13 +417,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             var plain = ""
             for word in Self.split(run.text) {
                 if let url = Self.detectedURL(in: word) {
-                    if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color)); plain = "" }
-                    pieces.append(Run(text: word, font: run.font, color: run.color, link: url))
+                    if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color, underlined: run.underlined)); plain = "" }
+                    pieces.append(Run(text: word, font: run.font, color: run.color, link: url, underlined: run.underlined))
                 } else {
                     plain += word
                 }
             }
-            if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color)) }
+            if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color, underlined: run.underlined)) }
             return pieces
         }
     }
@@ -614,15 +688,22 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     /// The highlight rectangles of the selection (view coordinates) with the lines they are on.
     func selectionRects() -> [CGRect] {
         guard selectedRange.length > 0, let layout = layout(width: textRect.width) else { return [] }
-        let runs = runs
-        let rect = textRect
-        let pitch = linePitch
         let utf16 = Array((text ?? "").utf16)
-        var result: [CGRect] = []
-        var lineStart = 0   // characters before the line
-        let characters = Array(text ?? "")
         let selectionStart = String(decoding: utf16.prefix(selectedRange.location), as: UTF16.self).count
         let selectionEnd = String(decoding: utf16.prefix(selectedRange.location + selectedRange.length), as: UTF16.self).count
+        // The highlight starts a point above the line's band (347 for the band at 348).
+        return spans(from: selectionStart, to: selectionEnd, in: layout, runs: runs).map { span in
+            CGRect(x: span.minX, y: textContainerInset.top + linePitch * CGFloat(span.line) - 1, width: span.maxX - span.minX, height: linePitch + 1)
+        }
+    }
+
+    /// Where the characters `from..<to` (character offsets) sit on each visible line they
+    /// touch: the line's index and the horizontal extent in the view.
+    private func spans(from start: Int, to end: Int, in layout: TextLayout, runs: [Run]) -> [(line: Int, minX: CGFloat, maxX: CGFloat)] {
+        let rect = textRect
+        var result: [(line: Int, minX: CGFloat, maxX: CGFloat)] = []
+        var lineStart = 0   // characters before the line
+        let characters = Array(text ?? "")
         for (index, line) in visibleLines(layout).enumerated() {
             let shown = line.fragments.reduce(0) { $0 + $1.text.count }
             let lineEnd = lineStart + shown
@@ -630,16 +711,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             var next = lineEnd
             while next < characters.count, characters[next] == " " || characters[next] == "\n" { next += 1 }
             defer { lineStart = next }
-            let from = max(selectionStart, lineStart)
-            let to = min(selectionEnd, lineEnd)
-            guard from < to || (selectionStart <= lineStart && selectionEnd > lineEnd) else { continue }
-            let inset = alignmentInset(line, in: rect.width)
-            let origin = rect.minX + inset + (line.fragments.first?.x ?? 0)
+            let from = max(start, lineStart)
+            let to = min(end, lineEnd)
+            guard from < to || (start <= lineStart && end > lineEnd) else { continue }
+            let origin = rect.minX + alignmentInset(line, in: rect.width) + (line.fragments.first?.x ?? 0)
             let x0 = width(ofFirst: max(0, from - lineStart), in: line, runs: runs)
             let x1 = width(ofFirst: max(0, to - lineStart), in: line, runs: runs)
-            // The highlight starts a point above the line's band (347 for the band at 348).
-            let top = textContainerInset.top + pitch * CGFloat(index)
-            result.append(CGRect(x: origin + x0, y: top - 1, width: max(0, x1 - x0), height: pitch + 1))
+            result.append((index, origin + x0, origin + max(x0, x1)))
         }
         return result
     }
@@ -687,6 +765,20 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: layoutFont, color: nil)
                 let fragmentColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
                 list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: context.origin.x + rect.minX + inset + fragment.x, y: baseline), fragmentColor))
+            }
+        }
+        // Underlined runs: a line a tenth of the point size below the baseline, 1 pt thick per
+        // 17 pt, under the run's characters on each line (a fragment can hold several runs).
+        var runStart = 0
+        for run in runs {
+            let count = run.text.count
+            defer { runStart += count }
+            guard run.underlined, count > 0 else { continue }
+            let runColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
+            for span in spans(from: runStart, to: runStart + count, in: layout, runs: runs) {
+                let baseline = context.origin.y + firstBaseline + pitch * CGFloat(span.line)
+                list.append(.fillRect(CGRect(x: context.origin.x + span.minX, y: baseline + (run.font.pointSize / 10).rounded(),
+                                             width: span.maxX - span.minX, height: max(1, run.font.pointSize / 17)), runColor))
             }
         }
         // The selection's handles: 2 pt bars at its ends with 10 pt knobs, the start's above

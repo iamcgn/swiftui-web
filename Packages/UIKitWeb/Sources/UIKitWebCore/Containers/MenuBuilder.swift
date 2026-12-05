@@ -87,6 +87,9 @@ final class MainMenuBuilder: UIMenuBuilder {
             key("Cut", "cut:", "x"), key("Copy", "copy:", "c"), key("Paste", "paste:", "v"),
             key("Delete", "delete:", "\u{08}", []), key("Select All", "selectAll:", "a"),
         ])
+        let textStyle = UIMenu(identifier: .textStyle, options: .displayInline, children: [
+            key("Bold", "toggleBoldface:", "b"), key("Italic", "toggleItalics:", "i"), key("Underline", "toggleUnderline:", "u"),
+        ])
         let undoRedo = UIMenu(identifier: .undoRedo, options: .displayInline, children: [
             key("Undo", "undo:", "z"), key("Redo", "redo:", "z", [.command, .shift]),
         ])
@@ -107,7 +110,7 @@ final class MainMenuBuilder: UIMenuBuilder {
                 UIMenu(identifier: .speech, options: .displayInline),
             ]),
             UIMenu(title: "Format", identifier: .format, children: [
-                UIMenu(title: "Font", identifier: .font), UIMenu(title: "Text", identifier: .text),
+                UIMenu(title: "Font", identifier: .font, children: [textStyle]), UIMenu(title: "Text", identifier: .text),
             ]),
             UIMenu(title: "View", identifier: .view, children: [
                 UIMenu(identifier: .toolbar, options: .displayInline), UIMenu(identifier: .sidebar, options: .displayInline),

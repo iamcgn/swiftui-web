@@ -3,6 +3,7 @@
 // scroll. Sizes against the simulator are in UIKitGoldenFrameTests (uikit/textview/looks).
 import Testing
 import UIKit
+import WebGraphics
 @testable import UIKitWebCore
 
 @Suite @MainActor struct TextViewLooksTests {
@@ -30,6 +31,8 @@ import UIKit
         var opened: [URL] = []
         var allows = true
         var selections = 0
+        var changed = 0
+        func textViewDidChange(_ textView: UITextView) { changed += 1 }
         func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
             opened.append(URL)
             return allows
@@ -154,6 +157,70 @@ import UIKit
         root.view.addSubview(view)
         let drawn = texts(scene.render(scale: 2))
         #expect(drawn.first?.3 == 12 && drawn.first?.1.y == 290 + 19.5)
+    }
+
+    /// `allowsEditingTextAttributes`: Bold, Italic and Underline style the selection (on unless
+    /// all of it has the style already), or the text typed next when nothing is selected.
+    @Test func stylingEditsTheSelectionWhenAllowed() {
+        let (scene, root) = window()
+        // The recorded engine lays out only recorded text.
+        #if canImport(AppKit)
+        scene.textEngine = CoreTextEngine()
+        #else
+        scene.textEngine = SyntheticTextEngine()
+        #endif
+        let view = UITextView(frame: CGRect(x: 16, y: 16, width: 288, height: 60))
+        view.font = .systemFont(ofSize: 17)
+        view.text = "Make this bold"
+        let listener = Listener()
+        view.delegate = listener
+        root.view.addSubview(view)
+        scene.layout(in: CGSize(width: 320, height: 500))
+        let bold = { (font: UIFont) in font.fontDescriptor.symbolicTraits.contains(.traitBold) }
+        view.selectedRange = NSRange(location: 5, length: 4)
+        #expect(!view.allowsEditingTextAttributes)
+        view.toggleBoldface(nil)
+        #expect(view.runs.count == 1, "not allowed: nothing changes")
+        view.allowsEditingTextAttributes = true
+        view.toggleBoldface(nil)
+        #expect(view.runs.map(\.text) == ["Make ", "this", " bold"])
+        #expect(bold(view.runs[1].font) && !bold(view.runs[0].font) && view.runs[1].font.pointSize == 17)
+        #expect(view.selectedRange == NSRange(location: 5, length: 4))
+        // A selection that is partly bold turns all bold; all bold turns plain again.
+        view.selectedRange = NSRange(location: 0, length: 9)
+        view.toggleBoldface(nil)
+        #expect(view.runs.filter { bold($0.font) }.map(\.text).joined() == "Make this")
+        view.toggleBoldface(nil)
+        #expect(!view.runs.contains { bold($0.font) })
+        let fills = { scene.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .fillRect(let rect, _) = command { return rect } else { return nil }
+        } }
+        let before = fills()
+        view.selectedRange = NSRange(location: 10, length: 4)
+        view.toggleUnderline(nil)
+        #expect(view.runs.last?.text == "bold" && view.runs.last?.underlined == true)
+        // The render adds one line under "bold", below the first baseline (40.5).
+        let added = fills().filter { !before.contains($0) }
+        #expect(added.count == 1, "added: \(added); runs: \(view.runs.map { ($0.text, $0.underlined) })")
+        #expect(added.first.map { $0.minY > 40.5 && $0.minY < 46 && $0.height == 1 && $0.minX >= 21 } == true, "added: \(added)")
+        // Nothing selected: the text typed next is italic.
+        view.selectedRange = NSRange(location: 0, length: 0)
+        view.toggleItalics(nil)
+        #expect((view.typingAttributes[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitItalic) == true)
+        #if canImport(ObjectiveC)
+        // ⌘B reaches the text view through the Format menu while it edits.
+        view.selectedRange = NSRange(location: 0, length: 4)
+        view.becomeFirstResponder()
+        UIMenuSystem.main.setNeedsRebuild()   // built at launch; no app launched here
+        UIMenuSystem.main.rebuildIfNeeded()
+        #expect(view.canPerformAction(#selector(UIResponder.toggleBoldface(_:)), withSender: nil))
+        #expect(!root.canPerformAction(#selector(UIResponder.toggleBoldface(_:)), withSender: nil))
+        #expect(scene.keyDown(KeyEvent(key: KeyEquivalent("b"), characters: "b", modifiers: .command)))
+        #expect(view.runs.first.map { $0.text == "Make" && bold($0.font) } == true)
+        view.allowsEditingTextAttributes = false
+        #expect(!view.canPerformAction(#selector(UIResponder.toggleBoldface(_:)), withSender: nil))
+        #endif
+        #expect(listener.changed >= 4)
     }
 
     @Test func theIndicatorShowsAfterAScroll() {
