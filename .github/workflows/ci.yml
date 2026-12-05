@@ -22,6 +22,10 @@ jobs:
     # 45 minutes, and idle when no job is waiting for it or running on it (an Objective-C sweep's
     # batches, another pull request's browser job). The label hosted-ci on a pull request keeps it
     # on GitHub's Macs; laptop-ci sends it to the Mac even while the Mac is busy (it waits).
+    # The same Mac's second runner (a runner label of laptop-ci, under its own macOS user, which
+    # the sweeps never take) comes first: when its own heartbeat passed within 45 minutes and no
+    # job is waiting for it or running on it, the browser job goes there, so a sweep holding
+    # laptop-sweep no longer sends pull requests back to GitHub's queue.
     runs-on: ubuntu-24.04
     permissions: { actions: read }
     outputs:
@@ -34,10 +38,31 @@ jobs:
           HOSTED: ${{ contains(github.event.pull_request.labels.*.name, 'hosted-ci') }}
           LAPTOP: ${{ contains(github.event.pull_request.labels.*.name, 'laptop-ci') }}
         run: |
+          # When a heartbeat workflow last passed (seconds since the epoch; empty if never), and
+          # how many unfinished jobs, other than this run's, want a runner label.
+          beat() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?status=success&per_page=1" \
+                     -q '.workflow_runs[0].updated_at | fromdate' 2>/dev/null || true; }
+          waiting() {
+            local busy=0 run n status
+            for status in queued in_progress; do
+              for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$status&per_page=100" -q '.workflow_runs[].id' 2>/dev/null); do
+                [ "$run" = "$GITHUB_RUN_ID" ] && continue
+                n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                      -q "[.jobs[] | select(.status != \"completed\" and (.labels | index(\"$1\")))] | length" 2>/dev/null || echo 1)
+                busy=$(( busy + n ))
+              done
+            done
+            echo "$busy"
+          }
+          ci_beat=$(beat laptop-ci-heartbeat.yml)
+          ci_up=false
+          if [ -n "$ci_beat" ] && [ $(( $(date +%s) - ci_beat )) -le 2700 ]; then ci_up=true; fi
           mac=hosted
           if [ "$OURS" != true ]; then why="not a claude/ branch of this repository"
           elif [ "$HOSTED" = true ]; then why="labelled hosted-ci"
+          elif [ "$LAPTOP" = true ] && [ "$ci_up" = true ]; then mac=ci; why="labelled laptop-ci (it waits for the Mac's CI runner if it is busy)"
           elif [ "$LAPTOP" = true ]; then mac=laptop; why="labelled laptop-ci (it waits for the Mac if the Mac is busy)"
+          elif [ "$ci_up" = true ] && [ "$(waiting laptop-ci)" -eq 0 ]; then mac=ci; why="the Mac's CI runner is up and idle"
           else
             beat=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/laptop-heartbeat.yml/runs?per_page=1" \
                      -q '.workflow_runs[0] | select(.conclusion == "success") | .updated_at | fromdate' 2>/dev/null || true)
@@ -57,7 +82,7 @@ jobs:
             fi
           fi
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
-          where="GitHub's macos-15"; [ "$mac" = laptop ] && where="the laptop-sweep Mac"
+          where="GitHub's macos-15"; [ "$mac" = laptop ] && where="the laptop-sweep Mac"; [ "$mac" = ci ] && where="the Mac's laptop-ci runner"
           echo "::notice::browser runs on $where: $why"
   macos:
     runs-on: macos-15
@@ -114,7 +139,7 @@ jobs:
     needs: pick
     # Even if the pick failed (then on GitHub's Mac): a skipped required check would pass.
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.mac == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true }   # Apps/upstream: the apps of decision 0021 at their pins
