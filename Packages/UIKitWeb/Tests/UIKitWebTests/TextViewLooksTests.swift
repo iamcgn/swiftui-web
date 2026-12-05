@@ -3,6 +3,7 @@
 // scroll. Sizes against the simulator are in UIKitGoldenFrameTests (uikit/textview/looks).
 import Testing
 import UIKit
+import WebGraphics
 @testable import UIKitWebCore
 
 @Suite @MainActor struct TextViewLooksTests {
@@ -162,6 +163,9 @@ import UIKit
     /// all of it has the style already), or the text typed next when nothing is selected.
     @Test func stylingEditsTheSelectionWhenAllowed() {
         let (scene, root) = window()
+        #if !canImport(AppKit)
+        scene.textEngine = SyntheticTextEngine()   // the recorded engine lays out only recorded text
+        #endif
         let view = UITextView(frame: CGRect(x: 16, y: 16, width: 288, height: 60))
         view.font = .systemFont(ofSize: 17)
         view.text = "Make this bold"
