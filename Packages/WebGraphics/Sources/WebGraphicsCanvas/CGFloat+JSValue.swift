@@ -6,10 +6,10 @@
 import WebGraphics
 import JavaScriptKit
 
-extension CGFloat: @retroactive ConvertibleToJSValue {
+extension CGFloat: ConvertibleToJSValue {
     public var jsValue: JSValue { .number(native) }
 }
 
 // `construct(from:)` comes from JavaScriptKit's BinaryFloatingPoint default.
-extension CGFloat: @retroactive ConstructibleFromJSValue {}
+extension CGFloat: ConstructibleFromJSValue {}
 #endif
