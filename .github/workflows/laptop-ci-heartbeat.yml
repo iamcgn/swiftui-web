@@ -1,0 +1,23 @@
+name: Laptop CI heartbeat
+# A few seconds on the Mac's second runner, labelled laptop-ci (its own macOS user; the sweeps
+# never run there), every 20 minutes, so CI's pick job can tell it is up before it sends a pull
+# request's browser job there. Until that runner is registered and online the beat waits, the
+# next one replaces it, and with no passing beat the pick never chooses it. No pull request
+# triggers it.
+on:
+  schedule:
+    - cron: "10,30,50 * * * *"
+  workflow_dispatch:
+  # A push that changes this file beats at once (a push needs write access, so no fork's code).
+  push:
+    paths: [.github/workflows/laptop-ci-heartbeat.yml]
+concurrency:
+  group: laptop-ci-heartbeat
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  beat:
+    runs-on: [self-hosted, laptop-ci]
+    timeout-minutes: 2
+    steps:
+      - run: echo "up"
