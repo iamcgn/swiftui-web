@@ -2297,7 +2297,7 @@ def cmd_prepare(args):
                 if args.ios and not wraps_c:
                     text = ios_conditions(text)
                 dest.write_text(strip_imports(text, strip))
-                mapping[str(dest.resolve())] = {"app": app["name"], "file": f, "base": t.get("base") or app["name"],
+                mapping[str(dest.resolve())] = {"app": app["name"], "module": t["module"], "file": f, "base": t.get("base") or app["name"],
                                                 **({"package": t["remote"].split("@")[0]} if t.get("remote") else {}),
                                                 **({"keep_os": True} if wraps_c else {})}
             if not t["files"]:
@@ -2675,6 +2675,11 @@ def cmd_run(args):
                 where = mapping.get(str(Path(path).resolve()))
                 if not where or where["app"] != app["name"]:
                     continue  # a dependency's error is SwiftUIWeb's own, reported by its CI
+                if where.get("module", t["module"]) != t["module"]:
+                    # Another of the app's modules that failed earlier, compiled again as far as
+                    # this build got before it stopped: its errors are counted at its own build.
+                    # (Counted here too, a module's total swung with how far that went.)
+                    continue
                 k = (where["file"], line, col, msg)
                 if k in seen:
                     continue
