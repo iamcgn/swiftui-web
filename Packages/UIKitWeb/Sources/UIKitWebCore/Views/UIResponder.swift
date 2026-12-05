@@ -79,6 +79,9 @@ open class UIResponder: UIResponderBase {
     @objc open func delete(_ sender: Any?) {}
     @objc open func select(_ sender: Any?) {}
     @objc open func selectAll(_ sender: Any?) {}
+    @objc open func toggleBoldface(_ sender: Any?) {}
+    @objc open func toggleItalics(_ sender: Any?) {}
+    @objc open func toggleUnderline(_ sender: Any?) {}
     #else
     open func copy(_ sender: Any?) {}
     open func cut(_ sender: Any?) {}
@@ -86,6 +89,9 @@ open class UIResponder: UIResponderBase {
     open func delete(_ sender: Any?) {}
     open func select(_ sender: Any?) {}
     open func selectAll(_ sender: Any?) {}
+    open func toggleBoldface(_ sender: Any?) {}
+    open func toggleItalics(_ sender: Any?) {}
+    open func toggleUnderline(_ sender: Any?) {}
     #endif
 
     // MARK: Text input
@@ -109,11 +115,20 @@ open class UIResponder: UIResponderBase {
     /// target-action): with the runtime, whether it responds to the selector.
     open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         #if canImport(ObjectiveC)
+        // The styling actions do nothing here: a responder handles one only when its class
+        // implements it, so ⌘B reaches `pressesBegan` everywhere else.
+        if UIResponder._stylingActions.contains(action) {
+            return class_getMethodImplementation(type(of: self), action) != class_getMethodImplementation(UIResponder.self, action)
+        }
         return responds(to: action)
         #else
         return false
         #endif
     }
+
+    #if canImport(ObjectiveC)
+    static let _stylingActions: Set<Selector> = [#selector(toggleBoldface(_:)), #selector(toggleItalics(_:)), #selector(toggleUnderline(_:))]
+    #endif
 
     /// The responder from this one up the chain that handles `action`.
     open func target(forAction action: Selector, withSender sender: Any?) -> Any? {

@@ -128,3 +128,20 @@ middle). Its host input stays the text field's: the scene's key-input relay skip
 Not done: exclusion paths and the extra line fragment after a final newline in the layout
 manager's answers, glyph drawing (`drawGlyphs`), TextKit 2 (`textLayoutManager`),
 `UITextView(frame:textContainer:)`. `TextKitTests`.
+
+## Styling edits (2026-12-05; IceCubes' status editor)
+
+`allowsEditingTextAttributes` (off by default, as in UIKit) lets the person style the text:
+`toggleBoldface(_:)`, `toggleItalics(_:)` and `toggleUnderline(_:)` (`UIResponderStandardEditActions`)
+put the style on each run of the selection unless all of it has it already, in which case they take
+it off, keeping the selection and telling the delegate the text changed; with nothing selected they
+change the typing attributes. Bold and italic swap the run's font for the one with the trait;
+underline sets `.underlineStyle`, which the view draws as one line a tenth of the point size below
+the baseline (1 pt thick per 17 pt) for any style. With the Objective-C runtime the main menu's
+Format ▸ Font holds Bold ⌘B, Italic ⌘I and Underline ⌘U, which reach an editing text view that
+allows them through `canPerformAction(_:withSender:)`; a responder whose class doesn't implement
+these actions doesn't take them, so the keys still reach `pressesBegan` elsewhere.
+`TextViewLooksTests.stylingEditsTheSelectionWhenAllowed`.
+
+Not done: the edit menu's own Format submenu, `UITextField.allowsEditingTextAttributes`, and
+underline styles other than a single line (thick, double, dotted).
