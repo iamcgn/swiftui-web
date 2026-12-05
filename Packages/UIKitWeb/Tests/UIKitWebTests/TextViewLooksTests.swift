@@ -195,7 +195,7 @@ import UIKit
         // The render adds one line under "bold": from where the word starts, below its baseline.
         let added = fills().filter { !before.contains($0) }
         let word = texts(scene.render(scale: 2)).first { $0.0 == "bold" }
-        #expect(added.count == 1, "added: \(added)")
+        #expect(added.count == 1, "added: \(added); fills \(before.count) -> \(fills().count); drawn: \(texts(scene.render(scale: 2)).map { ($0.0, $0.1) }); runs: \(view.runs.map { ($0.text, $0.underlined) })")
         #expect(added.first.map { line in word.map { line.minX == $0.1.x && line.minY > $0.1.y } == true && line.height >= 1 } == true,
                 "added: \(added), word: \(String(describing: word))")
         // Nothing selected: the text typed next is italic.
