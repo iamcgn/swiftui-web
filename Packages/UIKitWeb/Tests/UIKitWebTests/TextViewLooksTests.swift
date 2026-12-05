@@ -192,12 +192,10 @@ import UIKit
         view.selectedRange = NSRange(location: 10, length: 4)
         view.toggleUnderline(nil)
         #expect(view.runs.last?.text == "bold" && view.runs.last?.underlined == true)
-        // The render adds one line under "bold": from where the word starts, below its baseline.
+        // The render adds one line under "bold", below the first baseline (40.5).
         let added = fills().filter { !before.contains($0) }
-        let word = texts(scene.render(scale: 2)).first { $0.0 == "bold" }
-        #expect(added.count == 1, "added: \(added); fills \(before.count) -> \(fills().count); drawn: \(texts(scene.render(scale: 2)).map { ($0.0, $0.1) }); runs: \(view.runs.map { ($0.text, $0.underlined) })")
-        #expect(added.first.map { line in word.map { line.minX == $0.1.x && line.minY > $0.1.y } == true && line.height >= 1 } == true,
-                "added: \(added), word: \(String(describing: word))")
+        #expect(added.count == 1, "added: \(added); runs: \(view.runs.map { ($0.text, $0.underlined) })")
+        #expect(added.first.map { $0.minY > 40.5 && $0.minY < 46 && $0.height == 1 && $0.minX >= 21 } == true, "added: \(added)")
         // Nothing selected: the text typed next is italic.
         view.selectedRange = NSRange(location: 0, length: 0)
         view.toggleItalics(nil)

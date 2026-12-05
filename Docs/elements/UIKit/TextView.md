@@ -137,7 +137,7 @@ put the style on each run of the selection unless all of it has it already, in w
 it off, keeping the selection and telling the delegate the text changed; with nothing selected they
 change the typing attributes. Bold and italic swap the run's font for the one with the trait;
 underline sets `.underlineStyle`, which the view draws as one line a tenth of the point size below
-the baseline (1 pt thick per 17 pt) for any style. With the Objective-C runtime the main menu's
+the baseline (1 pt thick per 17 pt) for any style, under the run's characters on each line it reaches (measured as the selection's highlight is, since one drawn fragment can hold several runs in the same font). With the Objective-C runtime the main menu's
 Format ▸ Font holds Bold ⌘B, Italic ⌘I and Underline ⌘U, which reach an editing text view that
 allows them through `canPerformAction(_:withSender:)`; a responder whose class doesn't implement
 these actions doesn't take them, so the keys still reach `pressesBegan` elsewhere.

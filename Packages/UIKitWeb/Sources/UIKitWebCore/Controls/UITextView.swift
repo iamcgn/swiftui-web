@@ -688,15 +688,22 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     /// The highlight rectangles of the selection (view coordinates) with the lines they are on.
     func selectionRects() -> [CGRect] {
         guard selectedRange.length > 0, let layout = layout(width: textRect.width) else { return [] }
-        let runs = runs
-        let rect = textRect
-        let pitch = linePitch
         let utf16 = Array((text ?? "").utf16)
-        var result: [CGRect] = []
-        var lineStart = 0   // characters before the line
-        let characters = Array(text ?? "")
         let selectionStart = String(decoding: utf16.prefix(selectedRange.location), as: UTF16.self).count
         let selectionEnd = String(decoding: utf16.prefix(selectedRange.location + selectedRange.length), as: UTF16.self).count
+        // The highlight starts a point above the line's band (347 for the band at 348).
+        return spans(from: selectionStart, to: selectionEnd, in: layout, runs: runs).map { span in
+            CGRect(x: span.minX, y: textContainerInset.top + linePitch * CGFloat(span.line) - 1, width: span.maxX - span.minX, height: linePitch + 1)
+        }
+    }
+
+    /// Where the characters `from..<to` (character offsets) sit on each visible line they
+    /// touch: the line's index and the horizontal extent in the view.
+    private func spans(from start: Int, to end: Int, in layout: TextLayout, runs: [Run]) -> [(line: Int, minX: CGFloat, maxX: CGFloat)] {
+        let rect = textRect
+        var result: [(line: Int, minX: CGFloat, maxX: CGFloat)] = []
+        var lineStart = 0   // characters before the line
+        let characters = Array(text ?? "")
         for (index, line) in visibleLines(layout).enumerated() {
             let shown = line.fragments.reduce(0) { $0 + $1.text.count }
             let lineEnd = lineStart + shown
@@ -704,16 +711,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             var next = lineEnd
             while next < characters.count, characters[next] == " " || characters[next] == "\n" { next += 1 }
             defer { lineStart = next }
-            let from = max(selectionStart, lineStart)
-            let to = min(selectionEnd, lineEnd)
-            guard from < to || (selectionStart <= lineStart && selectionEnd > lineEnd) else { continue }
-            let inset = alignmentInset(line, in: rect.width)
-            let origin = rect.minX + inset + (line.fragments.first?.x ?? 0)
+            let from = max(start, lineStart)
+            let to = min(end, lineEnd)
+            guard from < to || (start <= lineStart && end > lineEnd) else { continue }
+            let origin = rect.minX + alignmentInset(line, in: rect.width) + (line.fragments.first?.x ?? 0)
             let x0 = width(ofFirst: max(0, from - lineStart), in: line, runs: runs)
             let x1 = width(ofFirst: max(0, to - lineStart), in: line, runs: runs)
-            // The highlight starts a point above the line's band (347 for the band at 348).
-            let top = textContainerInset.top + pitch * CGFloat(index)
-            result.append(CGRect(x: origin + x0, y: top - 1, width: max(0, x1 - x0), height: pitch + 1))
+            result.append((index, origin + x0, origin + max(x0, x1)))
         }
         return result
     }
@@ -761,12 +765,20 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: layoutFont, color: nil)
                 let fragmentColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
                 list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: context.origin.x + rect.minX + inset + fragment.x, y: baseline), fragmentColor))
-                if run.underlined {
-                    // A line a tenth of the point size below the baseline, 1 pt thick per 17 pt.
-                    let thickness = max(1, run.font.pointSize / 17)
-                    list.append(.fillRect(CGRect(x: context.origin.x + rect.minX + inset + fragment.x, y: baseline + (run.font.pointSize / 10).rounded(),
-                                                 width: fragment.width, height: thickness), fragmentColor))
-                }
+            }
+        }
+        // Underlined runs: a line a tenth of the point size below the baseline, 1 pt thick per
+        // 17 pt, under the run's characters on each line (a fragment can hold several runs).
+        var runStart = 0
+        for run in runs {
+            let count = run.text.count
+            defer { runStart += count }
+            guard run.underlined, count > 0 else { continue }
+            let runColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
+            for span in spans(from: runStart, to: runStart + count, in: layout, runs: runs) {
+                let baseline = context.origin.y + firstBaseline + pitch * CGFloat(span.line)
+                list.append(.fillRect(CGRect(x: context.origin.x + span.minX, y: baseline + (run.font.pointSize / 10).rounded(),
+                                             width: span.maxX - span.minX, height: max(1, run.font.pointSize / 17)), runColor))
             }
         }
         // The selection's handles: 2 pt bars at its ends with 10 pt knobs, the start's above
