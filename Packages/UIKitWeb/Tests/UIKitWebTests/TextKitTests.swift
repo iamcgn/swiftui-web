@@ -197,6 +197,43 @@ import WebGraphics
         #expect(manager.numberOfGlyphs == 0)
     }
 
+    /// A stand-alone storage's paragraph style spaces its lines (GistHub's Markdown, through
+    /// StyledTextKit, sets `lineSpacing = 2` and `paragraphSpacing = 12`): line spacing under
+    /// each line, paragraph spacing (and the next paragraph's spacing before) under a
+    /// paragraph's last line, nothing under the text's last line.
+    @Test func paragraphStylesSpaceAStandAloneStoragesLines() {
+        _ = window()
+        func lineTops(paragraphSpacing: CGFloat, before: CGFloat = 0) -> (tops: [CGFloat], used: CGRect, hit: Int) {
+            let manager = NSLayoutManager()
+            let container = NSTextContainer(size: CGSize(width: 60, height: 1000))
+            container.lineFragmentPadding = 0
+            manager.addTextContainer(container)
+            let style = NSMutableParagraphStyle()
+            style.lineSpacing = 2
+            style.paragraphSpacing = paragraphSpacing
+            style.paragraphSpacingBefore = before
+            // "Tap " / "here\n" (the first paragraph, two lines) / "please".
+            let storage = NSTextStorage(attributedString: NSAttributedString(string: "Tap here\nplease",
+                                                                             attributes: [.font: UIFont.systemFont(ofSize: 17), .paragraphStyle: style]))
+            storage.addLayoutManager(manager)
+            let tops = [0, 5, 10].map { manager.lineFragmentRect(forGlyphAt: $0, effectiveRange: nil).minY }
+            let hit = manager.characterIndex(for: CGPoint(x: 2, y: tops[2] + 1), in: container, fractionOfDistanceBetweenInsertionPoints: nil)
+            return (tops, manager.usedRect(for: container), hit)
+        }
+        let control = lineTops(paragraphSpacing: 0)
+        // A 20.5 pt line and 2 pt of line spacing under each line but the last.
+        #expect(control.tops == [0, 22.5, 45])
+        #expect(control.used.height == 65.5)
+        let spaced = lineTops(paragraphSpacing: 12)
+        // 12 more between the paragraphs; the lines within the first keep their pitch.
+        #expect(spaced.tops == [0, 22.5, 57])
+        #expect(spaced.used.height == 77.5)
+        #expect(spaced.hit == 9)
+        // The second paragraph's spacing before adds under the first's last line too (the
+        // text's first paragraph has nothing above it to space from).
+        #expect(lineTops(paragraphSpacing: 12, before: 3).tops == [0, 22.5, 60])
+    }
+
     @Test func aTextViewIsATextInput() {
         let view = CaretView(frame: CGRect(x: 0, y: 0, width: 200, height: 300))
         let root = window()

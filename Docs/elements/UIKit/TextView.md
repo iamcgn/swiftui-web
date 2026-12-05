@@ -108,7 +108,11 @@ character ranges are the same. The lines come from the text engine with the text
 wrapping at the container's width less its line fragment padding (a zero or unbounded width
 leaves the text unwrapped); a line fragment is the container's width wide and a line pitch tall
 and owns the characters up to the next line's first (its trailing space and newline); its used
-rectangle is the line's width with the padding either side. A glyph sits after the width of
+rectangle is the line's width with the padding either side. In a stand-alone storage the
+paragraph style spaces the lines (2026-12-05, GistHub's Markdown through StyledTextKit): a line
+fragment also takes its paragraph's `lineSpacing` below the line, and a paragraph's last line
+its `paragraphSpacing` and the next paragraph's `paragraphSpacingBefore`; the text's last line
+takes none. A glyph sits after the width of
 the line's text before it, so `boundingRect(forGlyphRange:in:)`, `location(forGlyphAt:)`,
 `enumerateLineFragments`, `characterIndex(for:in:fractionOfDistanceBetweenInsertionPoints:)`
 and the rest answer from that; a text view's layout manager answers for the text as the view

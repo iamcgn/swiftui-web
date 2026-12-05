@@ -5,7 +5,10 @@
 // units one for one, so glyph and character ranges are the same ranges. The lines come from the
 // text engine with the text view's own wrapping, at the container's width less its line
 // fragment padding; each line fragment is the container's width wide and one line pitch tall
-// (the tallest font's line height on the pixel grid), and owns the characters up to the next
+// (the tallest font's line height on the pixel grid), plus, below it, a stand-alone storage's
+// paragraph spacing: its paragraph style's `lineSpacing` under every line but the text's last,
+// and `paragraphSpacing` (then the next paragraph's `paragraphSpacingBefore`) under a paragraph's
+// last line. A line fragment owns the characters up to the next
 // line's first, its trailing spaces and newline included. A glyph sits after the width of the
 // line's text before it. A text view's layout manager answers for the text as the view draws
 // it (its insets, alignment and fonts); exclusion paths do not reach the layout manager's
@@ -708,9 +711,11 @@ open class NSLayoutManager {
         var runs: [StyledRun] = []
         var fonts: [UIFont] = []
         var alignment = NSTextAlignment.natural
+        var paragraphs: [LaidOutText.ParagraphSpacing] = []
         let fallback = UIFont(name: "Helvetica", size: 12) ?? .systemFont(ofSize: 12)
         if let storage = textStorage, storage.length > 0 {
             let utf16 = Array(storage.string.utf16)
+            paragraphs = LaidOutText.paragraphSpacing(of: storage, utf16: utf16)
             storage.enumerateAttributes(in: NSRange(location: 0, length: storage.length), options: []) { attributes, range, _ in
                 let font = attributes[.font] as? UIFont ?? fallback
                 let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
@@ -724,7 +729,7 @@ open class NSLayoutManager {
         let limit = (container?.maximumNumberOfLines ?? 0) > 0 ? container?.maximumNumberOfLines : nil
         return LaidOutText.Source(runs: runs, wrapWidth: wrapWidth, containerWidth: wrapWidth.map { $0 + 2 * padding },
                                   lineLimit: limit, padding: padding, pitch: (tallest.lineHeight + tallest.leading).roundedUp(to: scale),
-                                  baselineOffset: tallest.ascender.roundedUp(to: scale), alignment: alignment)
+                                  baselineOffset: tallest.ascender.roundedUp(to: scale), alignment: alignment, paragraphs: paragraphs)
     }
 }
 
@@ -744,10 +749,12 @@ final class LaidOutText {
         var pitch: CGFloat
         var baselineOffset: CGFloat
         var alignment: NSTextAlignment
+        /// The paragraphs' spacing, where any paragraph style asks for some (else empty).
+        var paragraphs: [ParagraphSpacing] = []
 
         /// What decides the lines (the fonts as the runs carry them).
         var key: Key { Key(runs: runs, wrapWidth: wrapWidth, containerWidth: containerWidth, lineLimit: lineLimit, padding: padding,
-                           pitch: pitch, baselineOffset: baselineOffset, alignment: alignment.rawValue) }
+                           pitch: pitch, baselineOffset: baselineOffset, alignment: alignment.rawValue, paragraphs: paragraphs) }
         struct Key: Equatable {
             var runs: [StyledRun]
             var wrapWidth: CGFloat?
@@ -757,7 +764,48 @@ final class LaidOutText {
             var pitch: CGFloat
             var baselineOffset: CGFloat
             var alignment: Int
+            var paragraphs: [ParagraphSpacing]
         }
+    }
+
+    /// The spacing one paragraph's style asks for, from its first UTF-16 offset.
+    struct ParagraphSpacing: Equatable {
+        var start: Int
+        var lineSpacing: CGFloat
+        var after: CGFloat
+        var before: CGFloat
+    }
+
+    /// Each paragraph's spacing (its first character's paragraph style), or none when no
+    /// paragraph asks for any. A paragraph ends after a newline or a paragraph separator.
+    static func paragraphSpacing(of storage: NSTextStorage, utf16: [UInt16]) -> [ParagraphSpacing] {
+        var result: [ParagraphSpacing] = []
+        var start = 0
+        while start < utf16.count {
+            let style = storage.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle
+            result.append(ParagraphSpacing(start: start, lineSpacing: max(0, style?.lineSpacing ?? 0),
+                                           after: max(0, style?.paragraphSpacing ?? 0), before: max(0, style?.paragraphSpacingBefore ?? 0)))
+            var end = start
+            while end < utf16.count, utf16[end] != 10, utf16[end] != 0x2029 { end += 1 }
+            start = end + 1
+        }
+        return result.contains { $0.lineSpacing != 0 || $0.after != 0 || $0.before != 0 } ? result : []
+    }
+
+    /// The space under line `index` of `count`, which owns the characters to `end`: the
+    /// paragraph's line spacing, and after a paragraph's last line its spacing after and the
+    /// next paragraph's spacing before. The text's last line has none.
+    private static func spacing(under index: Int, of count: Int, start: Int, end: Int, utf16: [UInt16],
+                                paragraphs: [ParagraphSpacing]) -> CGFloat {
+        guard index + 1 < count, !paragraphs.isEmpty,
+              let paragraph = paragraphs.lastIndex(where: { $0.start <= start }) else { return 0 }
+        var space = paragraphs[paragraph].lineSpacing
+        let endsParagraph = end > 0 && end <= utf16.count && (utf16[end - 1] == 10 || utf16[end - 1] == 0x2029)
+        if endsParagraph {
+            space += paragraphs[paragraph].after
+            if paragraph + 1 < paragraphs.count { space += paragraphs[paragraph + 1].before }
+        }
+        return space
     }
 
     struct Line {
@@ -801,10 +849,12 @@ final class LaidOutText {
         let starts16 = layout.lines.map { min(length, max(0, $0.range.lowerBound.utf16Offset(in: text))) }
         let containerWidth = source.containerWidth ?? ((layout.lines.map(\.width).max() ?? 0) + 2 * source.padding)
         let wrap = containerWidth - 2 * source.padding
+        var y: CGFloat = 0
         for (index, line) in layout.lines.enumerated() {
             let start = index == 0 ? 0 : max(starts16[index], lines.last.map { $0.characters.location } ?? 0)
             let end = index + 1 < starts16.count ? max(start, starts16[index + 1]) : length
-            let y = CGFloat(index) * source.pitch
+            let under = Self.spacing(under: index, of: layout.lines.count, start: start, end: end, utf16: utf16, paragraphs: source.paragraphs)
+            defer { y += source.pitch + under }
             let inset: CGFloat
             switch source.alignment {
             case .center: inset = (wrap - line.inkWidth) / 2
@@ -821,7 +871,7 @@ final class LaidOutText {
             for character in piece { boundaries.append(offset); offset += character.utf16.count }
             boundaries.append(last)
             lines.append(Line(characters: NSRange(location: start, length: end - start),
-                              fragmentRect: CGRect(x: 0, y: y, width: containerWidth, height: source.pitch),
+                              fragmentRect: CGRect(x: 0, y: y, width: containerWidth, height: source.pitch + under),
                               usedRect: CGRect(x: textX - source.padding, y: y, width: line.width + 2 * source.padding, height: source.pitch),
                               textX: textX, boundaries: boundaries, advances: nil))
         }
@@ -890,7 +940,7 @@ final class LaidOutText {
     /// The character under a point and how far across it the point is.
     func character(at point: CGPoint) -> (index: Int, fraction: CGFloat) {
         guard !lines.isEmpty else { return (0, 0) }
-        let row = point.y < 0 ? 0 : min(lines.count - 1, Int(point.y / max(pitch, 1)))
+        let row = lines.lastIndex { $0.fragmentRect.minY <= point.y } ?? 0
         let advances = measuredAdvances(ofLine: row)
         let line = lines[row]
         let across = point.x - line.textX
