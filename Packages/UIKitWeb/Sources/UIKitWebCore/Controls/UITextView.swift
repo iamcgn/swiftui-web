@@ -158,6 +158,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     open var smartQuotesType: UITextSmartQuotesType = .default
     open var smartDashesType: UITextSmartDashesType = .default
     open var smartInsertDeleteType: UITextSmartInsertDeleteType = .default
+    open var inlinePredictionType: UITextInlinePredictionType = .default
     open var keyboardAppearance: UIKeyboardAppearance = .default
     open var textContentType: UITextContentType?
     /// The delegate is a text view delegate too (`UITextViewDelegate` refines the scroll
