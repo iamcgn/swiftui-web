@@ -82,7 +82,7 @@ import SwiftUIWebHeadless
     @Test func imageRendererPublishesChanges() {
         let renderer = ImageRenderer(content: Text("Hi"))
         var changes = 0
-        let subscription = renderer.objectWillChange.subscribe { changes += 1 }
+        let subscription = renderer.objectWillChange.sink { changes += 1 }
         renderer.scale = 2
         renderer.content = Text("Hello")
         #expect(changes == 2)
