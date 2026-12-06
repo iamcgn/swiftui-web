@@ -2911,6 +2911,12 @@
           "noFixture": "Nothing to draw: CoreRuntimeTests drive sessions through a stand-in window"
         },
         {
+          "api": "SFSafariViewController / SFSafariViewControllerDelegate / SSReadingList / SFContentBlockerManager / SFSafariExtensionManager / SFSafariSettings / SFError (SafariServices)",
+          "status": "partial",
+          "notes": "The controller shows the page in a WKWebView (the host's iframe) under a bar with the dismiss button (decision 0021, Ember). Its share extension button, prewarming tokens and website data store are kept and do nothing, as the browser opens connections and keeps a framed site's data itself; the delegate's activity and open-in-browser calls are named and not made. A page has no reading list (SSReadingList.default() is nil), content blockers, Safari extensions or Safari settings to open, so those calls report SFError.noExtensionFound; the Home Screen web app item is kept and not offered (2026-12-06). wasm only, in the Shadows package",
+          "noFixture": "Built for wasm by the Ember app's CI build; the shim has no host build to test"
+        },
+        {
           "api": "ASAuthorizationController / authorizationController / passkeys, security keys, passwords / SignInWithAppleButton (AuthenticationServices)",
           "status": "partial",
           "notes": "pf-small-frameworks (2026-11-13): passkey and security-key registrations and assertions go to the browser's WebAuthn (`navigator.credentials`) with the request's relying party, challenge, user, allowed and excluded credentials and preferences, and the browser's credential comes back unchanged (client data, attestation object, authenticator data, signature, user handle), to the delegate or as an ASAuthorizationResult; a password request asks for a saved password with them. Dismissing the browser's sheet is canceled, an excluded credential matchedExcludedCredential. The Sign in with Apple button draws Apple's black, white and outlined buttons and its requests end as notHandled, and an Apple ID's state is notFound. Not done: Sign in with Apple itself (it needs the developer's web service ID), relying parties other than the page's own site, single sign-on providers and custom methods",
