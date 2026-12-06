@@ -325,4 +325,24 @@ private struct TurnOnLightsIntent: AppIntent {
         #expect(RanIntents.shared.count == 0)
     }
 }
+
+private struct RunIntent: AppIntent {
+    static var title: LocalizedStringResource { "Run" }
+    @Parameter(title: "Distance", defaultUnit: .miles, supportsNegativeNumbers: false)
+    var distance: Measurement<UnitLength>?
+    @Parameter(title: "Heat", defaultUnit: .celsius, defaultUnitAdjustForLocale: false)
+    var heat: Measurement<UnitTemperature>?
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@Suite @MainActor struct AppIntentsMeasurementTests {
+    @Test func measurementParametersKeepTheirUnits() {
+        let intent = RunIntent()
+        #expect(intent.$distance.defaultUnitName == "miles")
+        #expect(!intent.$distance.supportsNegativeNumbers && intent.$distance.unitAdjustForLocale)
+        #expect(intent.$heat.defaultUnitName == "celsius" && !intent.$heat.unitAdjustForLocale)
+        #expect(IntentParameter<Measurement<UnitLength>?>.Length.allCases.contains(.nauticalMiles))
+        #expect(IntentParameter<Measurement<UnitInformationStorage>?>.InformationStorage.allCases.count > 30)
+    }
+}
 #endif

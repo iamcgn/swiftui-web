@@ -44,6 +44,12 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
     public internal(set) var displayName: Bool.IntentDisplayName?
     /// Whether a date parameter takes a date, a time or both.
     public internal(set) var dateKind: DateKind?
+    /// Whether a measurement parameter shows its value in the units of the person's locale.
+    public internal(set) var unitAdjustForLocale: Bool = true
+    /// Whether a measurement parameter takes negative values.
+    public internal(set) var supportsNegativeNumbers: Bool = true
+    /// The name of a measurement parameter's default unit ("miles"), when it has one.
+    public internal(set) var defaultUnitName: String?
     private var value: Value?
 
     /// The parameter's state: unset until the app or a default gives it a value.
