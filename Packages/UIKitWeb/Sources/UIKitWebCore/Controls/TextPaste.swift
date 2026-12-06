@@ -5,11 +5,7 @@
 // optional, as UIKit's are: a delegate implements the ones it needs and the rest do UIKit's own
 // thing. An item may answer later (after loading its provider); the paste lands once every item
 // has answered.
-#if os(WASI)
-import WebFoundation
-#else
-import Foundation
-#endif
+import WebFoundation   // Foundation everywhere, and the NSItemProvider stand-in where ObjectiveC is absent
 
 /// A view that pastes text through a paste delegate.
 @preconcurrency @MainActor
@@ -69,7 +65,7 @@ extension UITextPasteDelegate {
     public func textPasteConfigurationSupporting(_ textPasteConfigurationSupporting: any UITextPasteConfigurationSupporting,
                                                  combineItemAttributedStrings itemStrings: [NSAttributedString],
                                                  for textRange: UITextRange) -> NSAttributedString {
-        let combined = NSMutableAttributedString()
+        let combined = NSMutableAttributedString(string: "")
         for string in itemStrings { combined.append(string) }
         return combined
     }
