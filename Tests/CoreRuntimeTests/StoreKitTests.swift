@@ -492,4 +492,41 @@ private final class ReceiptRefresh: SKRequestDelegate {
         #expect(Message.Reason.billingIssue.localizedDescription == "Billing Issue")
     }
 }
+@MainActor private final class OverlayListener: SKOverlayDelegate {
+    var failures = 0
+    func storeOverlayDidFailToLoad(_ overlay: SKOverlay, error: any Error) { failures += 1 }
+}
+
+@Suite @MainActor struct StoreKitPromotionTests {
+    @Test func adNetworkReportsUnsupported() async {
+        var reported: (any Error)?
+        SKAdNetwork.updatePostbackConversionValue(3, coarseValue: .high) { reported = $0 }
+        #expect((reported as? SKANError)?.code == .unsupported)
+        await #expect(throws: SKANError.self) { try await SKAdNetwork.updatePostbackConversionValue(3) }
+        let impression = SKAdImpression()
+        impression.adNetworkIdentifier = "example.skadnetwork"
+        await #expect(throws: SKANError.self) { try await SKAdNetwork.startImpression(impression) }
+        #expect(SKAdNetwork.CoarseConversionValue.low.rawValue == "low")
+    }
+
+    @Test func overlayFailsToLoad() {
+        let configuration = SKOverlay.AppConfiguration(appIdentifier: "123456789", position: .bottomRaised)
+        configuration.setAdditionalValue("spring", forKey: "campaign")
+        #expect(configuration.additionalValue(forKey: "campaign") as? String == "spring")
+        let overlay = SKOverlay(configuration: configuration)
+        let listener = OverlayListener()
+        overlay.delegate = listener
+        overlay.present(in: UIWindowScene(session: UISceneSession()))
+        #expect(listener.failures == 1)
+    }
+
+    @Test func productPageIsNotAvailable() async {
+        let page = SKStoreProductViewController()
+        var loaded: Bool?
+        page.loadProduct(withParameters: [SKStoreProductParameterITunesItemIdentifier: 123456789]) { ok, _ in loaded = ok }
+        #expect(loaded == false)
+        await #expect(throws: SKError.self) { try await page.loadProduct(withParameters: [:]) }
+    }
+}
+
 #endif
