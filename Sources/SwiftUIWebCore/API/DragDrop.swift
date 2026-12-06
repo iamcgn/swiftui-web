@@ -431,13 +431,26 @@ extension UTType {
         if other == .data || other == .item || other == .content { return true }
         if other == .plainText && self == .utf8PlainText { return true }
         if other == .text && isText && self != .url && self != .fileURL { return true }
-        var current = identifier
-        while let parent = Self._parents[current] {
-            if parent == other.identifier { return true }
-            current = parent
-        }
-        return false
+        return _ancestors.contains(other.identifier)
     }
+
+    /// Every identifier up the type's parents, following both a type's parent and, for the few
+    /// types with more than one (an app bundle is a bundle and an application), the others.
+    private var _ancestors: Set<String> {
+        var found: Set<String> = []
+        var pending = [identifier]
+        while let current = pending.popLast() {
+            let parents = (Self._parents[current].map { [$0] } ?? []) + (Self._otherParents[current] ?? [])
+            for parent in parents where found.insert(parent).inserted { pending.append(parent) }
+        }
+        return found
+    }
+
+    /// The further parents of the types with more than one.
+    private static let _otherParents: [String: [String]] = [
+        "com.apple.application-bundle": ["com.apple.bundle", "com.apple.package"],
+        "com.apple.rtfd": ["public.composite-content"],
+    ]
 
     /// Whether the type is a subtype of another (conforms to it and is not it).
     public func isSubtype(of type: UTType) -> Bool { self != type && conforms(to: type) }
@@ -447,8 +460,7 @@ extension UTType {
     /// The types this one conforms to, through its parents.
     public var supertypes: Set<UTType> {
         var found: Set<UTType> = [.data, .item, .content]
-        var current = identifier
-        while let parent = Self._parents[current] { found.insert(UTType(_declared: parent)); current = parent }
+        for parent in _ancestors { found.insert(UTType(_declared: parent)) }
         if isText && self != .url && self != .fileURL { found.insert(.text) }
         found.remove(self)
         return found
