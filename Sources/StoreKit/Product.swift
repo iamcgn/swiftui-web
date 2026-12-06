@@ -190,13 +190,17 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
     }
 
     /// The relationships a subscription store shows, relative to the customer's subscription.
-    public struct SubscriptionRelationship: Hashable, Sendable {
-        package let name: String
-        public static let upgrade = SubscriptionRelationship(name: "upgrade")
-        public static let downgrade = SubscriptionRelationship(name: "downgrade")
-        public static let crossgrade = SubscriptionRelationship(name: "crossgrade")
-        public static let current = SubscriptionRelationship(name: "current")
-        public static let all = SubscriptionRelationship(name: "all")
+    public struct SubscriptionRelationship: OptionSet, Hashable, Sendable {
+        public typealias RawValue = Int
+        public typealias Element = SubscriptionRelationship
+        public typealias ArrayLiteralElement = SubscriptionRelationship
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let upgrade = SubscriptionRelationship(rawValue: 1 << 0)
+        public static let downgrade = SubscriptionRelationship(rawValue: 1 << 1)
+        public static let crossgrade = SubscriptionRelationship(rawValue: 1 << 2)
+        public static let current = SubscriptionRelationship(rawValue: 1 << 3)
+        public static let all: SubscriptionRelationship = [.upgrade, .downgrade, .crossgrade, .current]
     }
 
     /// The length of a subscription period.
@@ -237,6 +241,12 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
             public struct FormatStyle: Codable, Hashable, Sendable {
                 public init() {}
                 public func format(_ value: Unit) -> String { value.localizedDescription.lowercased() }
+                // The style holds nothing: it encodes as an empty object and decodes from any.
+                public init(from decoder: any Decoder) throws {}
+                public func encode(to encoder: any Encoder) throws {
+                    var container = encoder.singleValueContainer()
+                    try container.encode([String: String]())
+                }
             }
         }
 
@@ -378,8 +388,18 @@ public struct Product: Identifiable, Equatable, Hashable, Sendable {
 
             /// Status changes as they happen. On the web there are none, so the sequence ends
             /// without an element.
-            public static var updates: AsyncStream<Product.SubscriptionInfo.Status> {
-                AsyncStream { $0.finish() }
+            public static var updates: Statuses { Statuses() }
+
+            /// A sequence of subscription statuses. On the web it ends without an element.
+            public struct Statuses: AsyncSequence, Sendable {
+                public typealias Element = Product.SubscriptionInfo.Status
+                public typealias Failure = Never
+                public struct AsyncIterator: AsyncIteratorProtocol {
+                    public typealias Element = Product.SubscriptionInfo.Status
+                    public typealias Failure = Never
+                    public mutating func next() async -> Product.SubscriptionInfo.Status? { nil }
+                }
+                public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
             }
 
             /// All subscription statuses for the customer: none on the web.

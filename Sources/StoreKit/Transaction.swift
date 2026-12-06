@@ -144,6 +144,7 @@ public struct Transaction: Identifiable, Equatable, Hashable, Sendable {
         public static let freeTrial = OfferPaymentMode(rawValue: "FREE_TRIAL")
         public static let payAsYouGo = OfferPaymentMode(rawValue: "PAY_AS_YOU_GO")
         public static let payUpFront = OfferPaymentMode(rawValue: "PAY_UP_FRONT")
+        public static let oneTime = OfferPaymentMode(rawValue: "ONE_TIME")
     }
 
     /// The offer a transaction redeemed.
@@ -151,10 +152,13 @@ public struct Transaction: Identifiable, Equatable, Hashable, Sendable {
         public let id: String?
         public let type: OfferType
         public let paymentMode: OfferPaymentMode?
-        package init(id: String?, type: OfferType, paymentMode: OfferPaymentMode?) {
+        /// How long the offer lasts, for a subscription offer.
+        public let period: Product.SubscriptionPeriod?
+        package init(id: String?, type: OfferType, paymentMode: OfferPaymentMode?, period: Product.SubscriptionPeriod? = nil) {
             self.id = id
             self.type = type
             self.paymentMode = paymentMode
+            self.period = period
         }
     }
 
