@@ -529,4 +529,26 @@ private final class ReceiptRefresh: SKRequestDelegate {
     }
 }
 
+@Suite @MainActor struct StoreKitStoreStyleTests {
+    @Test func purchaseActionThrowsLikeTheProduct() async {
+        let purchase = EnvironmentValues().purchase
+        let product = Product(id: "pro.monthly", type: .autoRenewable, displayName: "Pro", price: 1, displayPrice: "$1.99")
+        await #expect(throws: Product.PurchaseError.self) { _ = try await purchase(product) }
+    }
+
+    @Test func placementsAndStylesCompose() {
+        #expect(PickerSubscriptionStoreControlStyle.Placement.buttonsInBottomBar.rawValue == .buttonsInBottomBar)
+        #expect(ButtonsSubscriptionStoreControlStyle.Placement.automatic != .bottomBar)
+        #expect(AutomaticSubscriptionStoreControlPlacement(rawValue: .scrollView) == .scrollView)
+        let view = SubscriptionStoreView(groupID: "pro")
+            .subscriptionStoreControlStyle(.prominentPicker, placement: .buttonsInBottomBar)
+            .subscriptionStoreControlBackground(.gradientMaterial)
+            .subscriptionStoreOptionGroupStyle(.tabs)
+        _ = view
+        let configuration = SubscriptionStoreControlStyleConfiguration()
+        #expect(configuration.options.isEmpty && configuration.sections.isEmpty)
+        _ = PagedPickerSubscriptionStoreControlStyle().makeBody(configuration: configuration)
+    }
+}
+
 #endif
