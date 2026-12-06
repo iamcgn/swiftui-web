@@ -617,13 +617,59 @@ package final class _MenuSelection {
 
 // MARK: - Sheet options
 
-/// A height a sheet can rest at (iOS): the full height, half of it, a fraction or a point
-/// height. The runtime honours `medium` and `large`; the others resolve to their heights.
-public enum PresentationDetent: Hashable, Sendable {
-    case medium
-    case large
-    case fraction(CGFloat)
-    case height(CGFloat)
+/// A height a sheet can rest at (iOS): the full height, half of it, a fraction, a point
+/// height or a custom detent's height. As in SwiftUI it is a struct whose values come from
+/// its static members (an app can `import struct SwiftUI.PresentationDetent`). The runtime
+/// honours `medium` and `large`; the others resolve to their heights.
+public struct PresentationDetent: Hashable, Sendable {
+    package enum Kind: Hashable, Sendable {
+        case medium, large
+        case fraction(CGFloat)
+        case height(CGFloat)
+        case custom(ObjectIdentifier)
+    }
+    package let kind: Kind
+
+    package init(kind: Kind) { self.kind = kind }
+
+    /// About half the screen's height; hidden in compact heights.
+    public static let medium = PresentationDetent(kind: .medium)
+    /// The full height.
+    public static let large = PresentationDetent(kind: .large)
+
+    /// A fraction of the full height.
+    public static func fraction(_ fraction: CGFloat) -> PresentationDetent { PresentationDetent(kind: .fraction(fraction)) }
+
+    /// A height in points.
+    public static func height(_ height: CGFloat) -> PresentationDetent { PresentationDetent(kind: .height(height)) }
+
+    /// A detent whose height `D.height(in:)` works out; two uses of one type are the same detent.
+    public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
+        PresentationDetent(kind: .custom(ObjectIdentifier(type)))
+    }
+
+    /// What a custom detent's height is worked out from: the largest height a detent can have
+    /// and the presentation's environment.
+    @dynamicMemberLookup
+    public struct Context {
+        /// The height of the largest detent, `large`.
+        public let maxDetentValue: CGFloat
+        package let environment: EnvironmentValues
+
+        package init(maxDetentValue: CGFloat, environment: EnvironmentValues) {
+            self.maxDetentValue = maxDetentValue
+            self.environment = environment
+        }
+
+        /// A value from the presentation's environment.
+        public subscript<T>(dynamicMember keyPath: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: keyPath] }
+    }
+}
+
+/// A detent of the app's own: its height, worked out from the context (`nil` hides it).
+public protocol CustomPresentationDetent {
+    static func height(in context: Self.Context) -> CGFloat?
+    typealias Context = PresentationDetent.Context
 }
 
 /// How a presentation adapts when the size class is compact (`presentationCompactAdaptation`).
