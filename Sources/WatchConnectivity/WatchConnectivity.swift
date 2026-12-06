@@ -64,8 +64,11 @@ public enum WCSessionActivationState: Int, Sendable {
     case activated = 2
 }
 
-/// Hears a session's activation and what the watch sends. The activation and deactivation
-/// methods are required, as on iOS; the rest have empty defaults, as Apple's are optional.
+/// Hears a session's activation and what the watch sends. Activation is required, as on every
+/// platform; the inactive and deactivate calls are required only on iOS and don't exist on
+/// watchOS, so a delegate shared by an app and its watch app declares them under `#if os(iOS)`
+/// (OscarWeather's UnitSync): here they have empty defaults like the optional rest, so such a
+/// delegate builds whichever branch the page compiles.
 public protocol WCSessionDelegate: NSObjectProtocol {
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?)
     func sessionDidBecomeInactive(_ session: WCSession)
@@ -84,6 +87,8 @@ public protocol WCSessionDelegate: NSObjectProtocol {
 }
 
 extension WCSessionDelegate {
+    public func sessionDidBecomeInactive(_ session: WCSession) {}
+    public func sessionDidDeactivate(_ session: WCSession) {}
     public func sessionWatchStateDidChange(_ session: WCSession) {}
     public func sessionReachabilityDidChange(_ session: WCSession) {}
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {}

@@ -367,7 +367,7 @@
           ]
         },
         {
-          "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / ResolvedText",
+          "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / GraphicsContext.ResolvedText",
           "status": "partial",
           "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown.",
           "fixtures": [
@@ -2983,9 +2983,9 @@
           "noFixture": "Nothing to draw: WebFoundationFormatsTests hold the filter to its definition for every edge style, and on macOS to Apple's vImage byte for byte"
         },
         {
-          "api": "simd_float2 / simd_float3 / simd_float4 and the other vector names, simd_dot / simd_length / simd_normalize / simd_cross / simd_mix / simd_clamp / simd_smoothstep and the other vector functions (simd) / simd_double2x2 / simd_double4x4",
+          "api": "simd_float2 / simd_float3 / simd_float4 and the other vector names, simd_dot / simd_length / simd_normalize / simd_cross / simd_mix / simd_clamp / simd_smoothstep and the other vector functions (simd) / simd_double2x2 / simd_double3x3 / simd_double4x4",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-28), for OscarWeather's atmosphere renderer: the simd_ and short type names over the standard library's SIMD types, and the geometric and common functions in their C spellings (simd_dot, simd_length, simd_length_squared, simd_distance, simd_normalize, simd_cross, simd_project, simd_reflect, simd_refract, simd_mix, simd_clamp, simd_min, simd_max, simd_abs, simd_step, simd_smoothstep, simd_fract, simd_sign, simd_recip, simd_rsqrt, simd_reduce_add, simd_reduce_min, simd_reduce_max and the rounding functions, for vectors and the scalar forms) and their Swift ones (dot, length, normalize, cross, mix(_:_:t:), clamp(_:min:max:), step(_:edge:), smoothstep(_:edge0:edge1:) and the rest). The 3x3 and 4x4 float matrices and the quaternions (simd_mul, simd_inverse, simd_quaternion, simd_act, simd_slerp and the rest) moved here from SceneKit, which now re-exports the same module. The 2x2 and 4x4 double matrices with their products, transpose, determinant and inverse (2026-12-01, OscarWeather's wind particles). Not done: the 3x3 double, half and non-square matrices and the integer-only vector functions.",
+          "notes": "pf-everyday-apis (2026-11-28), for OscarWeather's atmosphere renderer: the simd_ and short type names over the standard library's SIMD types, and the geometric and common functions in their C spellings (simd_dot, simd_length, simd_length_squared, simd_distance, simd_normalize, simd_cross, simd_project, simd_reflect, simd_refract, simd_mix, simd_clamp, simd_min, simd_max, simd_abs, simd_step, simd_smoothstep, simd_fract, simd_sign, simd_recip, simd_rsqrt, simd_reduce_add, simd_reduce_min, simd_reduce_max and the rounding functions, for vectors and the scalar forms) and their Swift ones (dot, length, normalize, cross, mix(_:_:t:), clamp(_:min:max:), step(_:edge:), smoothstep(_:edge0:edge1:) and the rest). The 3x3 and 4x4 float matrices and the quaternions (simd_mul, simd_inverse, simd_quaternion, simd_act, simd_slerp and the rest) moved here from SceneKit, which now re-exports the same module. The 2x2 and 4x4 double matrices with their products, transpose, determinant and inverse (2026-12-01, OscarWeather's wind particles), and the 3x3 (2026-12-06, its radar layer's texture mapping). Not done: half and non-square matrices and the integer-only vector functions.",
           "noFixture": "Nothing to draw: WebSIMDTests hold each function to its definition, and on macOS to Apple's simd"
         },
         {
@@ -3117,7 +3117,7 @@
         {
           "api": "WCSession / WCSessionDelegate / WCSessionActivationState / WCError (WatchConnectivity)",
           "status": "stub",
-          "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued.",
+          "notes": "pf-everyday (2026-11-28, OscarWeather's unit sync): a page has no paired Apple Watch, so isSupported() answers false; the default session is never activated (activate() tells the delegate it finished not activated, with a not-supported error), messages fail as unreachable, the application context can't be updated and transfers stay queued. The delegate's inactive and deactivate methods, which only iOS requires, have empty defaults (2026-12-06), so a delegate shared with a watch app that declares them under `#if os(iOS)` builds either way.",
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
         },
         {

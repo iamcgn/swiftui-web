@@ -594,25 +594,27 @@ package protocol _ImageDrawProviding: AnyObject {
     func _imageDraw(scale: CGFloat) -> ImageDraw?
 }
 
-/// A text view resolved for drawing in a graphics context.
-public struct ResolvedText {
-    package let runs: [StyledRun]
-    package let colors: [RGBA]
-    package let engine: any TextEngine
-    package let options: TextLayoutOptions
+extension GraphicsContext {
+    /// A text view resolved for drawing in a graphics context.
+    public struct ResolvedText {
+        package let runs: [StyledRun]
+        package let colors: [RGBA]
+        package let engine: any TextEngine
+        package let options: TextLayoutOptions
 
-    @MainActor package func layout(width: CGFloat?) -> TextLayout {
-        engine.layout(runs, options: options, width: width)
-    }
+        @MainActor package func layout(width: CGFloat?) -> TextLayout {
+            engine.layout(runs, options: options, width: width)
+        }
 
-    /// The size of the text when drawn in the given amount of space.
-    @MainActor private func _measure(in size: CGSize) -> CGSize {
-        layout(width: size.width.isFinite ? size.width : nil).size
-    }
+        /// The size of the text when drawn in the given amount of space.
+        @MainActor private func _measure(in size: CGSize) -> CGSize {
+            layout(width: size.width.isFinite ? size.width : nil).size
+        }
 
-    /// The first baseline of the text when drawn in the given amount of space.
-    @MainActor private func _firstBaseline(in size: CGSize) -> CGFloat {
-        layout(width: size.width.isFinite ? size.width : nil).firstBaseline
+        /// The first baseline of the text when drawn in the given amount of space.
+        @MainActor private func _firstBaseline(in size: CGSize) -> CGFloat {
+            layout(width: size.width.isFinite ? size.width : nil).firstBaseline
+        }
     }
 }
 
@@ -673,7 +675,7 @@ extension GraphicsContext {
     }
 }
 
-extension ResolvedText {
+extension GraphicsContext.ResolvedText {
     /// The size of the text when drawn in the given amount of space.
     public func measure(in size: CGSize) -> CGSize {
         _runOnMainActor((self, size)) { $0.0._measure(in: $0.1) }

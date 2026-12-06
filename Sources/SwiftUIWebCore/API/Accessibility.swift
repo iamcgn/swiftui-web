@@ -79,8 +79,8 @@ package final class _AccessibilityAction: Equatable, @unchecked Sendable {
         case named(String)
     }
     package let kind: Kind
-    package let run: @MainActor () -> Void
-    package init(kind: Kind, run: @escaping @MainActor () -> Void) {
+    package let run: () -> Void
+    package init(kind: Kind, run: @escaping () -> Void) {
         self.kind = kind
         self.run = run
     }
@@ -95,8 +95,8 @@ package final class _AccessibilityAction: Equatable, @unchecked Sendable {
 }
 
 package final class _AdjustableAction: Equatable, @unchecked Sendable {
-    package let run: @MainActor (AccessibilityAdjustmentDirection) -> Void
-    package init(_ run: @escaping @MainActor (AccessibilityAdjustmentDirection) -> Void) { self.run = run }
+    package let run: (AccessibilityAdjustmentDirection) -> Void
+    package init(_ run: @escaping (AccessibilityAdjustmentDirection) -> Void) { self.run = run }
     package static func == (lhs: _AdjustableAction, rhs: _AdjustableAction) -> Bool { lhs === rhs }
 }
 
@@ -250,24 +250,24 @@ extension View {
     // MARK: Actions
 
     /// Adds an accessibility action of a kind to the view (the default kind activates the element).
-    nonisolated public func accessibilityAction(_ actionKind: AccessibilityActionKind = .default, _ handler: @escaping @MainActor () -> Void) -> some View {
+    nonisolated public func accessibilityAction(_ actionKind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void) -> some View {
         _accessibilityChange { $0.actions = [_AccessibilityAction(kind: .kind(actionKind), run: handler)] }
     }
 
     /// Adds a named custom action.
-    nonisolated public func accessibilityAction(named name: Text, _ handler: @escaping @MainActor () -> Void) -> some View {
+    nonisolated public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> some View {
         _accessibilityChange { $0.actions = [_AccessibilityAction(kind: .named(name.resolvedString), run: handler)] }
     }
-    nonisolated public func accessibilityAction(named nameKey: LocalizedStringKey, _ handler: @escaping @MainActor () -> Void) -> some View {
+    nonisolated public func accessibilityAction(named nameKey: LocalizedStringKey, _ handler: @escaping () -> Void) -> some View {
         _accessibilityChange { $0.actions = [_AccessibilityAction(kind: .named(Text(nameKey).resolvedString), run: handler)] }
     }
     @_disfavoredOverload
-    nonisolated public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping @MainActor () -> Void) -> some View {
+    nonisolated public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping () -> Void) -> some View {
         _accessibilityChange { $0.actions = [_AccessibilityAction(kind: .named(String(name)), run: handler)] }
     }
 
     /// Adds a custom action named by its label view (the label's text; "Action" otherwise).
-    nonisolated public func accessibilityAction<Label: View>(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) -> some View {
+    nonisolated public func accessibilityAction<Label: View>(action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
         _accessibilityChange { $0.actions = [_AccessibilityAction(kind: .named(_staticText(of: label()) ?? "Action"), run: action)] }
     }
 
@@ -277,7 +277,7 @@ extension View {
     }
 
     /// Makes the element adjustable: assistive technology increments and decrements it.
-    nonisolated public func accessibilityAdjustableAction(_ handler: @escaping @MainActor (AccessibilityAdjustmentDirection) -> Void) -> some View {
+    nonisolated public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> some View {
         _accessibilityChange { $0.adjustable = _AdjustableAction(handler) }
     }
 
