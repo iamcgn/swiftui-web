@@ -236,4 +236,53 @@ private struct Shortcuts: AppShortcutsProvider {
         #expect(IntentLog.shared.entries == ["ping"])
     }
 }
+private final class Pantry: Sendable {
+    let shelves: Int
+    init(shelves: Int) { self.shelves = shelves }
+}
+
+private struct CountShelvesIntent: AppIntent {
+    static var title: LocalizedStringResource { "Count shelves" }
+    @Dependency var pantry: Pantry
+    @Parameter(title: "Label", inputOptions: String.IntentInputOptions(keyboardType: .URL, capitalizationType: .none)) var label: String?
+    @Parameter(title: "Lit", displayName: Bool.IntentDisplayName(true: "On", false: "Off")) var lit: Bool?
+    @Parameter(title: "When", kind: .time) var when: Date?
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> { .result(value: pantry.shelves) }
+}
+
+/// Dependencies an app registers reach its intents; parameter options stay on the parameter;
+/// the error kinds describe themselves; a sort keeps its property and order.
+@Suite(.serialized) struct AppIntentsDependencyTests {
+    @Test func anIntentReadsTheDependencyTheAppAdded() async throws {
+        AppDependencyManager.shared.add(dependency: Pantry(shelves: 4))
+        let intent = CountShelvesIntent()
+        #expect(intent.pantry.shelves == 4)
+        AppDependencyManager.shared.add(dependency: Pantry(shelves: 6))
+        #expect(intent.pantry.shelves == 6)
+        let manager = AppDependencyManager()
+        manager.add(key: "count", dependency: 3)
+        #expect(AppDependency<Int>(key: "count", manager: manager).wrappedValue == 3)
+        #expect(AppDependency<String>(key: "missing", manager: manager, default: "none").wrappedValue == "none")
+        #expect(throws: AppDependencyManager.Error.self) { _ = try manager.value(String.self, key: "count") }
+    }
+
+    @Test func parametersKeepTheirOptions() {
+        let intent = CountShelvesIntent()
+        #expect(intent.$label.inputOptions?.keyboardType == .URL)
+        #expect(intent.$label.inputOptions?.capitalizationType == String.IntentInputOptions.CapitalizationType.none)
+        #expect(intent.$lit.displayName?.true.key == "On")
+        #expect(intent.$when.dateKind == .time)
+        #expect(intent.$label.controlStyle == .stepper)
+    }
+
+    @Test func errorKindsDescribeThemselves() {
+        #expect(AppIntentError.Unrecoverable.entityNotFound.description == "The item could not be found.")
+        #expect(AppIntentError.PermissionRequired.location(precise: true).description == "The intent needs permission to use your precise location.")
+        #expect(AppIntentError.UserActionRequired.signin.description == "Sign in to the app first.")
+        let sort = EntityQuerySort<Note>(by: \Note.id, order: .descending)
+        #expect(sort.order == .descending && sort.by == (\Note.id as PartialKeyPath<Note>))
+        #expect(IntentModes([.background, .foreground]).contains(.foreground))
+    }
+}
 #endif
