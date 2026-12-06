@@ -285,4 +285,44 @@ private struct CountShelvesIntent: AppIntent {
         #expect(IntentModes([.background, .foreground]).contains(.foreground))
     }
 }
+
+@MainActor private final class RanIntents {
+    static let shared = RanIntents()
+    var count = 0
+}
+
+private struct TurnOnLightsIntent: AppIntent {
+    static var title: LocalizedStringResource { "Turn On Lights" }
+    func perform() async throws -> some IntentResult {
+        await MainActor.run { RanIntents.shared.count += 1 }
+        return .result()
+    }
+}
+
+@Suite @MainActor struct AppIntentsValueTests {
+    @Test func peopleAndMoneyKeepWhatTheAppSet() {
+        let ada = IntentPerson(identifier: .contact("ada"),
+                               name: .components(PersonNameComponents(givenName: "Ada", familyName: "Lovelace")),
+                               handle: .init(value: .emailAddress("ada@example.com"), label: .work))
+        #expect(ada.displayRepresentation.title.key == "Ada Lovelace")
+        #expect(ada.handle?.label == .work && !ada.isMe)
+        #expect(IntentPerson(identifier: .applicationDefined("me"), name: .displayName("Me"), isMe: true).displayRepresentation.title.key == "Me")
+        let fee = IntentCurrencyAmount(amount: 12, currencyCode: "USD")
+        #expect(fee == IntentCurrencyAmount(amount: 12, currencyCode: "USD"))
+        let card = IntentPaymentMethod(name: "Visa", paymentType: .credit, identificationHint: "4242")
+        #expect(card.paymentType == .credit && card.displayRepresentation.title.key == "Visa")
+        #expect(IntentWidgetFamily.allCases.count == 8)
+        _ = [ConfirmationActionName.pay, .turnOn, .startNavigation]
+    }
+
+    @Test func accessibilityActionsBuildWithIntents() {
+        let view = Text("Lights")
+            .accessibilityAction(intent: TurnOnLightsIntent())
+            .accessibilityAction(named: Text("Turn on"), intent: TurnOnLightsIntent())
+            .accessibilityAction(intent: TurnOnLightsIntent()) { Text("On") }
+            .onAppIntentExecution(TurnOnLightsIntent.self) { _ in }
+        _ = view
+        #expect(RanIntents.shared.count == 0)
+    }
+}
 #endif
