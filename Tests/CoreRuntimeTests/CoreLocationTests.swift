@@ -378,4 +378,21 @@ import CoreLocation
         #expect(kCLLocationAccuracyBest == -1 && kCLLocationAccuracyHundredMeters == 100 && CLLocationDistanceMax > 1e300)
     }
 }
+
+private final class PushHandler: CLLocationPushServiceExtension, @unchecked Sendable {
+    var payloads: [String] = []
+    func didReceiveLocationPushPayload(_ payload: [String: Any], completion: @escaping () -> Void) {
+        payloads.append(payload["kind"] as? String ?? "")
+        completion()
+    }
+}
+
+@Suite struct CoreLocationPushTests {
+    @Test func pushExtensionsHandlePayloadsTheyAreGiven() async {
+        let handler = PushHandler()
+        await handler.didReceiveLocationPushPayload(["kind": "find"])
+        handler.serviceExtensionWillTerminate()
+        #expect(handler.payloads == ["find"])
+    }
+}
 #endif
