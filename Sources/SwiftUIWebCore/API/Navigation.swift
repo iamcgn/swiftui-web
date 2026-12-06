@@ -440,6 +440,7 @@ extension _NavigationTitleModifier: ViewModifier {
 /// `navigationTitle(_: Binding<String>)`: reads the binding each time the view updates.
 struct _NavigationTitleBindingModifier: ViewModifier {
     let title: Binding<String>
+    nonisolated init(title: Binding<String>) { self.title = title }
     func body(content: Content) -> some View {
         content.modifier(_NavigationTitleModifier(title: title.wrappedValue))
     }
