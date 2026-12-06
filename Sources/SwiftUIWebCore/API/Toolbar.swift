@@ -34,6 +34,10 @@ public struct ToolbarItemPlacement: Hashable, Sendable {
     public static let title = ToolbarItemPlacement(group: .principal, name: "title")
     /// The navigation subtitle's place (iOS 26), shown with the title as a principal item.
     public static let subtitle = ToolbarItemPlacement(group: .principal, name: "subtitle")
+    /// The large navigation title's place (iOS 26), shown with the title as a principal item.
+    public static let largeTitle = ToolbarItemPlacement(group: .principal, name: "largeTitle")
+    /// The large navigation subtitle's place (iOS 26), shown with the title as a principal item.
+    public static let largeSubtitle = ToolbarItemPlacement(group: .principal, name: "largeSubtitle")
     public static let navigation = ToolbarItemPlacement(group: .leading, name: "navigation")
     public static let primaryAction = ToolbarItemPlacement(group: .trailing, name: "primaryAction")
     public static let secondaryAction = ToolbarItemPlacement(group: .trailing, name: "secondaryAction")

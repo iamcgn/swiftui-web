@@ -28,6 +28,8 @@ import SwiftUIWebHeadless
     @Test func theTitlePlacementsAreTheirOwnPrincipalPlaces() {
         #expect(ToolbarItemPlacement.title != .principal && ToolbarItemPlacement.subtitle != .title)
         #expect(ToolbarItemPlacement.title.iOSGroup == ToolbarItemPlacement.principal.iOSGroup)
+        #expect(ToolbarItemPlacement.largeTitle != .title && ToolbarItemPlacement.largeSubtitle != .subtitle)
+        #expect(ToolbarItemPlacement.largeSubtitle.iOSGroup == ToolbarItemPlacement.principal.iOSGroup)
     }
 }
 #endif
