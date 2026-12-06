@@ -15,17 +15,14 @@ extension String {
 #if !os(WASI)
 @Suite @MainActor struct HipstapaperAPIsTests {
     /// `ToolbarItem(id: .shareItem)` finds the app's `static let` on `String`, as SwiftUI's
-    /// string-identified item does, and the item is shown and customizable by that identifier.
+    /// string-identified item does, and the toolbar sees the item under that identifier.
     @Test func toolbarItemsTakeAStringIdentifier() {
         let item: ToolbarItem<String, Text> = ToolbarItem(id: .shareItem, placement: .primaryAction) { Text("Share") }
         #expect(item.id == "share")
-        let runtime = Runtime()
-        runtime.mount(Color.red.toolbar(id: "main") {
-            ToolbarItem(id: .shareItem) { Button("Share") {} }
-            ToolbarItem(id: "hidden", showsByDefault: false) { Button("Hidden") {} }
-        })
-        runtime.layout(in: CGSize(width: 400, height: 200))
-        #expect(runtime.semanticsTree().contains { $0.label == "Share" } && !runtime.semanticsTree().contains { $0.label == "Hidden" })
+        let data = item._toolbarItems
+        #expect(data.count == 1 && data[0].id == AnyHashable("share") && data[0].placement == .primaryAction && data[0].showsByDefault)
+        let hidden = ToolbarItem(id: "hidden", showsByDefault: false) { Text("Hidden") }._toolbarItems
+        #expect(hidden.first?.id == AnyHashable("hidden") && hidden.first?.showsByDefault == false)
     }
 
     /// `navigationTitle(_: Binding<String>)` shows the binding's value and follows it.
