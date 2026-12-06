@@ -446,6 +446,33 @@ extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
     }
 }
 
+extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
+    /// Creates a column sorted by the given comparator: clicking its header sorts the rows by the
+    /// comparator's key path, flipping its order on each click.
+    public init(_ titleKey: LocalizedStringKey, sortUsing comparator: Sort, @ViewBuilder content: @escaping (RowValue) -> Content) {
+        self.init(_column: Self._sortedColumn(title: Text(titleKey).resolvedString, comparator: comparator, content: content))
+    }
+
+    public init(_ text: Text, sortUsing comparator: Sort, @ViewBuilder content: @escaping (RowValue) -> Content) {
+        self.init(_column: Self._sortedColumn(title: text.resolvedString, comparator: comparator, content: content))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, sortUsing comparator: Sort, @ViewBuilder content: @escaping (RowValue) -> Content) {
+        self.init(_column: Self._sortedColumn(title: String(title), comparator: comparator, content: content))
+    }
+
+    private static func _sortedColumn(title: String, comparator: KeyPathComparator<RowValue>,
+                                      content: @escaping (RowValue) -> Content) -> _AnyTableColumn<RowValue> {
+        _AnyTableColumn(title: title, content: { AnyView(content($0)) }, keyPath: comparator.keyPath,
+                        makeComparator: { order in
+                            var sorted = comparator
+                            sorted.order = order
+                            return sorted
+                        })
+    }
+}
+
 extension TableColumn where Sort == KeyPathComparator<RowValue>, Content == Text, Label == Text {
     /// Creates a sortable column that shows a string key path's value.
     public init(_ titleKey: LocalizedStringKey, value: KeyPath<RowValue, String> & Sendable) {
