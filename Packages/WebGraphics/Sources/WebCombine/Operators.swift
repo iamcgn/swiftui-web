@@ -128,6 +128,23 @@ extension Publisher {
         }
     }
     public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
+        _flatMap(transform)
+    }
+    /// A never-failing upstream takes on the inner publishers' failure, as Combine's overload
+    /// for `Failure == Never` does through `setFailureType`.
+    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, P.Failure> where Failure == Never {
+        setFailureType(to: P.Failure.self)._flatMap(transform)
+    }
+    /// Never-failing inner publishers take on the upstream's failure.
+    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Never {
+        nonisolated(unsafe) let transform = transform
+        return _flatMap { transform($0).setFailureType(to: Failure.self) }
+    }
+    /// Both sides never fail: the overload Combine adds so the three above aren't ambiguous.
+    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Never> where Failure == Never, P.Failure == Never {
+        _flatMap(transform)
+    }
+    func _flatMap<P: Publisher>(_ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
         nonisolated(unsafe) let transform = transform
         return _Pipe { receive, complete in
             let inner = _State<[AnyCancellable]>([])
