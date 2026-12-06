@@ -270,6 +270,12 @@ extension NSItemProvider {
     /// The content types the provider has items for.
     public var registeredContentTypes: [UTType] { registeredTypeIdentifiers.map { UTType(_declared: $0) } }
 
+    /// The content types the provider has items for that conform to `contentType` (`.image`
+    /// takes a PNG's and a GIF's), in the order they were registered.
+    public func registeredContentTypes(conformingTo contentType: UTType) -> [UTType] {
+        registeredContentTypes.filter { $0.conforms(to: contentType) }
+    }
+
     /// The registered identifier that names `contentType` or one of its subtypes.
     private func _identifier(conformingTo contentType: UTType) -> String? {
         registeredTypeIdentifiers.first { UTType(_declared: $0).conforms(to: contentType) }
