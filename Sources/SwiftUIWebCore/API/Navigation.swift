@@ -438,9 +438,12 @@ extension _NavigationTitleModifier: ViewModifier {
 }
 
 /// `navigationTitle(_: Binding<String>)`: reads the binding each time the view updates.
-struct _NavigationTitleBindingModifier: ViewModifier {
+/// (Conformance in an extension, so the stored binding isn't main-actor isolated.)
+struct _NavigationTitleBindingModifier {
     let title: Binding<String>
-    nonisolated init(title: Binding<String>) { self.title = title }
+}
+
+extension _NavigationTitleBindingModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.modifier(_NavigationTitleModifier(title: title.wrappedValue))
     }
