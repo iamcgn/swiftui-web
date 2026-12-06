@@ -34,6 +34,16 @@ private final class SyncDelegate: NSObject, WCSessionDelegate, @unchecked Sendab
     nonisolated func sessionDidDeactivate(_ session: WCSession) {}
 }
 
+/// The watch side of a shared delegate, as OscarWeather's UnitSync compiles off iOS: no
+/// inactive or deactivate methods, which only iOS asks for.
+private final class WatchSideDelegate: NSObject, WCSessionDelegate, @unchecked Sendable {
+    var context: [String: Any] = [:]
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {}
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        context = applicationContext
+    }
+}
+
 @Suite @MainActor struct OscarWeatherAPIsTests {
     @Test func anOpenURLIntentHandsItsURLToThePagesOpener() async throws {
         let opened = Opened()
@@ -91,6 +101,14 @@ private final class SyncDelegate: NSObject, WCSessionDelegate, @unchecked Sendab
         #expect(failure == .notReachable)
         #expect(throws: WCError.self) { try session.updateApplicationContext(["unit": "celsius"]) }
         #expect(WCErrorDomain == "WCErrorDomain" && WCError(.notReachable).errorCode == 7007)
+        // A delegate without the iOS-only methods is a delegate too; their defaults do nothing.
+        let watchSide = WatchSideDelegate()
+        session.delegate = watchSide
+        watchSide.sessionDidBecomeInactive(session)
+        watchSide.sessionDidDeactivate(session)
+        watchSide.session(session, didReceiveApplicationContext: ["unit": "celsius"])
+        #expect(watchSide.context["unit"] as? String == "celsius")
+        session.delegate = delegate
     }
 }
 #endif

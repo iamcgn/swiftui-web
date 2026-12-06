@@ -13,7 +13,8 @@ private enum OffMainDrawing {
         context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(.red))
         context.stroke(Path(CGRect(x: 0, y: 0, width: size.width, height: size.height)), with: .color(.blue), style: StrokeStyle(lineWidth: 3))
         guard context.environment.colorScheme == .light else { return }
-        let text = context.resolve(Text("Hi"))
+        // Spelled as an app's helper spells it (OscarWeather's chart scrub pill).
+        let text: GraphicsContext.ResolvedText = context.resolve(Text("Hi"))
         context.draw(text, at: CGPoint(x: 50, y: 30), anchor: .center)
         _ = text.measure(in: size)
     }

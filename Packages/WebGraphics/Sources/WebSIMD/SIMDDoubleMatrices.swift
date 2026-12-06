@@ -1,6 +1,7 @@
 // simd's double-precision matrices, column-major like the float ones (SIMDMatrices.swift): the
-// 2x2 and 4x4 forms map code keeps its projections in (OscarWeather's wind particles project
-// with a `simd_double4x4` and invert a `simd_double2x2`), with the products, the transpose, the
+// 2x2, 3x3 and 4x4 forms map code keeps its projections in (OscarWeather's wind particles project
+// with a `simd_double4x4` and invert a `simd_double2x2`; its radar layer maps clip space to a
+// tile's texture through a `simd_double3x3` it inverts), with the products, the transpose, the
 // determinant and the inverse.
 
 /// A 2x2 matrix of doubles, stored as two columns.
@@ -50,6 +51,65 @@ public struct simd_double2x2: Sendable, Equatable, CustomStringConvertible {
     public static func *= (a: inout simd_double2x2, b: simd_double2x2) { a = a * b }
 
     public var description: String { "simd_double2x2([\(columns.0), \(columns.1)])" }
+}
+
+/// A 3x3 matrix of doubles, stored as three columns.
+public struct simd_double3x3: Sendable, Equatable, CustomStringConvertible {
+    public var columns: (simd_double3, simd_double3, simd_double3)
+
+    public init() { columns = (.zero, .zero, .zero) }
+    public init(columns: (simd_double3, simd_double3, simd_double3)) { self.columns = columns }
+    public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) { columns = (c0, c1, c2) }
+    public init(_ columns: [simd_double3]) { self.init(columns[0], columns[1], columns[2]) }
+    public init(diagonal d: simd_double3) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0), simd_double3(0, 0, d.z)) }
+    public init(_ scalar: Double) { self.init(diagonal: simd_double3(repeating: scalar)) }
+    public init(rows: [simd_double3]) { self = simd_double3x3(rows).transpose }
+
+    public subscript(column: Int) -> simd_double3 {
+        get {
+            switch column { case 0: return columns.0; case 1: return columns.1; default: return columns.2 }
+        }
+        set {
+            switch column { case 0: columns.0 = newValue; case 1: columns.1 = newValue; default: columns.2 = newValue }
+        }
+    }
+
+    public subscript(column: Int, row: Int) -> Double {
+        get { self[column][row] }
+        set { self[column][row] = newValue }
+    }
+
+    public var transpose: simd_double3x3 {
+        simd_double3x3(simd_double3(columns.0.x, columns.1.x, columns.2.x),
+                       simd_double3(columns.0.y, columns.1.y, columns.2.y),
+                       simd_double3(columns.0.z, columns.1.z, columns.2.z))
+    }
+
+    public var determinant: Double { simd_double3x3Determinant([columns.0, columns.1, columns.2]) }
+
+    /// The inverse: the rows are the cross products of the other two columns over the
+    /// determinant (zero for a singular matrix).
+    public var inverse: simd_double3x3 {
+        let (a, b, c) = columns
+        let det = determinant
+        guard det != 0 else { return simd_double3x3() }
+        return simd_double3x3(rows: [simd_cross(b, c) / det, simd_cross(c, a) / det, simd_cross(a, b) / det])
+    }
+
+    public static func == (l: simd_double3x3, r: simd_double3x3) -> Bool {
+        l.columns.0 == r.columns.0 && l.columns.1 == r.columns.1 && l.columns.2 == r.columns.2
+    }
+
+    public static func * (m: simd_double3x3, v: simd_double3) -> simd_double3 { m.columns.0 * v.x + m.columns.1 * v.y + m.columns.2 * v.z }
+    public static func * (v: simd_double3, m: simd_double3x3) -> simd_double3 { m.transpose * v }
+    public static func * (a: simd_double3x3, b: simd_double3x3) -> simd_double3x3 { simd_double3x3(a * b.columns.0, a * b.columns.1, a * b.columns.2) }
+    public static func * (s: Double, m: simd_double3x3) -> simd_double3x3 { simd_double3x3(m.columns.0 * s, m.columns.1 * s, m.columns.2 * s) }
+    public static func * (m: simd_double3x3, s: Double) -> simd_double3x3 { s * m }
+    public static func + (a: simd_double3x3, b: simd_double3x3) -> simd_double3x3 { simd_double3x3(a.columns.0 + b.columns.0, a.columns.1 + b.columns.1, a.columns.2 + b.columns.2) }
+    public static func - (a: simd_double3x3, b: simd_double3x3) -> simd_double3x3 { simd_double3x3(a.columns.0 - b.columns.0, a.columns.1 - b.columns.1, a.columns.2 - b.columns.2) }
+    public static func *= (a: inout simd_double3x3, b: simd_double3x3) { a = a * b }
+
+    public var description: String { "simd_double3x3([\(columns.0), \(columns.1), \(columns.2)])" }
 }
 
 /// A 4x4 matrix of doubles, stored as four columns.
@@ -149,18 +209,25 @@ private func simd_double3x3Determinant(_ c: [simd_double3]) -> Double {
 }
 
 public typealias double2x2 = simd_double2x2
+public typealias double3x3 = simd_double3x3
 public typealias double4x4 = simd_double4x4
 public typealias matrix_double2x2 = simd_double2x2
+public typealias matrix_double3x3 = simd_double3x3
 public typealias matrix_double4x4 = simd_double4x4
 
 /// The product of two matrices or of a matrix and a vector, as simd's C functions spell it.
 public func simd_mul(_ a: simd_double2x2, _ b: simd_double2x2) -> simd_double2x2 { a * b }
 public func simd_mul(_ m: simd_double2x2, _ v: simd_double2) -> simd_double2 { m * v }
+public func simd_mul(_ a: simd_double3x3, _ b: simd_double3x3) -> simd_double3x3 { a * b }
+public func simd_mul(_ m: simd_double3x3, _ v: simd_double3) -> simd_double3 { m * v }
 public func simd_mul(_ a: simd_double4x4, _ b: simd_double4x4) -> simd_double4x4 { a * b }
 public func simd_mul(_ m: simd_double4x4, _ v: simd_double4) -> simd_double4 { m * v }
 public func simd_inverse(_ m: simd_double2x2) -> simd_double2x2 { m.inverse }
+public func simd_inverse(_ m: simd_double3x3) -> simd_double3x3 { m.inverse }
 public func simd_inverse(_ m: simd_double4x4) -> simd_double4x4 { m.inverse }
 public func simd_transpose(_ m: simd_double2x2) -> simd_double2x2 { m.transpose }
+public func simd_transpose(_ m: simd_double3x3) -> simd_double3x3 { m.transpose }
 public func simd_transpose(_ m: simd_double4x4) -> simd_double4x4 { m.transpose }
 public func simd_determinant(_ m: simd_double2x2) -> Double { m.determinant }
+public func simd_determinant(_ m: simd_double3x3) -> Double { m.determinant }
 public func simd_determinant(_ m: simd_double4x4) -> Double { m.determinant }
