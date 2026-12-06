@@ -472,6 +472,7 @@ extension UTType {
         "com.adobe.pdf": "public.composite-content", "org.idpf.epub-container": "public.composite-content",
         "public.zip-archive": "public.archive", "org.gnu.gnu-zip-archive": "public.archive",
         "public.folder": "public.directory", "public.file-url": "public.url",
+        "com.apple.haptics.ahap": "public.json", "public.aiff-audio": "public.audio", "com.apple.alias-file": "com.apple.resolvable", "com.apple.archive": "public.archive", "com.apple.protected-mpeg-4-audio": "public.audio", "com.apple.protected-mpeg-4-video": "public.movie", "com.apple.applescript.text": "public.script", "com.apple.application": "public.executable", "com.apple.application-bundle": "com.apple.application", "com.apple.application-and-system-extension": "com.apple.bundle", "public.assembly-source": "public.source-code", "public.avi": "public.movie", "com.apple.binary-property-list": "com.apple.property-list", "com.apple.bundle": "public.directory", "public.bzip2-archive": "public.archive", "public.c-header": "public.source-code", "public.c-plus-plus-header": "public.source-code", "public.c-plus-plus-source": "public.source-code", "public.c-source": "public.source-code", "public.css": "public.text", "public.disk-image": "public.archive", "com.adobe.raw-image": "public.camera-raw-image", "com.microsoft.windows-executable": "public.executable", "com.ilm.openexr-image": "public.image", "com.apple.framework": "com.apple.bundle", "public.geojson": "public.json", "public.heics": "public.image", "public.heif": "public.image", "com.apple.icns": "public.image", "com.microsoft.ico": "public.image", "public.jpeg-xl": "public.image", "public.m3u-playlist": "public.playlist", "public.make-source": "public.source-code", "public.midi-audio": "public.audio", "com.apple.mount-point": "public.folder", "public.mpeg": "public.movie", "public.mpeg-2-transport-stream": "public.movie", "public.mpeg-2-video": "public.movie", "public.objective-c-plus-plus-source": "public.source-code", "public.objective-c-source": "public.source-code", "com.apple.applescript.script": "public.script", "com.apple.applescript.script-bundle": "com.apple.bundle", "com.apple.package": "public.directory", "public.perl-script": "public.script", "public.php-script": "public.script", "com.apple.plugin": "com.apple.bundle", "public.python-script": "public.script", "com.apple.quicklook-generator": "com.apple.bundle", "public.camera-raw-image": "public.image", "com.apple.rtfd": "com.apple.package", "public.ruby-script": "public.script", "public.script": "public.source-code", "public.shell-script": "public.script", "com.apple.metadata-importer": "com.apple.bundle", "public.symlink": "com.apple.resolvable", "com.apple.systempreference.prefpane": "com.apple.bundle", "public.tar-archive": "public.archive", "public.unix-executable": "public.executable", "com.pixar.universal-scene-description": "public.3d-content", "com.pixar.universal-scene-description-mobile": "public.3d-content", "public.utf16-external-plain-text": "public.plain-text", "public.utf8-tab-separated-values-text": "public.tab-separated-values-text", "public.volume": "public.folder", "com.apple.xml-property-list": "com.apple.property-list", "com.apple.xpc-service": "com.apple.bundle",
     ]
 
     /// The MIME type a browser or a server names the type with; nil when none is known.
@@ -497,6 +498,32 @@ extension UTType {
         case "com.netscape.javascript-source": return "text/javascript"
         case "public.tab-separated-values-text": return "text/tab-separated-values"
         case "org.idpf.epub-container": return "application/epub+zip"
+        case "public.aiff-audio": return "audio/aiff"
+        case "public.avi": return "video/avi"
+        case "public.bzip2-archive": return "application/x-bzip2"
+        case "public.calendar-event": return "text/calendar"
+        case "public.css": return "text/css"
+        case "com.adobe.raw-image": return "image/x-adobe-dng"
+        case "com.ilm.openexr-image": return "image/x-exr"
+        case "public.geojson": return "application/geo+json"
+        case "public.heics": return "image/heic-sequence"
+        case "public.heif": return "image/heif"
+        case "com.microsoft.ico": return "image/vnd.microsoft.icon"
+        case "public.jpeg-xl": return "image/jxl"
+        case "public.m3u-playlist": return "audio/mpegurl"
+        case "public.midi-audio": return "audio/midi"
+        case "public.mpeg": return "video/mpeg"
+        case "public.mpeg-2-transport-stream": return "video/mp2t"
+        case "public.perl-script": return "text/x-perl-script"
+        case "public.php-script": return "text/php"
+        case "com.rsa.pkcs-12": return "application/x-pkcs12"
+        case "public.python-script": return "text/x-python-script"
+        case "public.ruby-script": return "text/x-ruby-script"
+        case "public.shell-script": return "application/x-sh"
+        case "public.tar-archive": return "application/x-tar"
+        case "com.pixar.universal-scene-description-mobile": return "model/vnd.usdz+zip"
+        case "com.apple.webarchive": return "application/x-webarchive"
+        case "public.x509-certificate": return "application/x-x509-ca-cert"
         default:
             let mime = _mime
             return mime == identifier ? nil : mime
@@ -513,6 +540,7 @@ extension UTType {
             "audio/wav": "com.microsoft.waveform-audio", "application/zip": "public.zip-archive", "application/gzip": "org.gnu.gnu-zip-archive",
             "application/pdf": "com.adobe.pdf", "text/vcard": "public.vcard", "text/javascript": "com.netscape.javascript-source",
             "text/tab-separated-values": "public.tab-separated-values-text", "application/epub+zip": "org.idpf.epub-container",
+            "audio/aiff": "public.aiff-audio", "video/avi": "public.avi", "application/x-bzip2": "public.bzip2-archive", "text/calendar": "public.calendar-event", "text/css": "public.css", "image/x-adobe-dng": "com.adobe.raw-image", "image/x-exr": "com.ilm.openexr-image", "application/geo+json": "public.geojson", "image/heic-sequence": "public.heics", "image/heif": "public.heif", "image/vnd.microsoft.icon": "com.microsoft.ico", "image/jxl": "public.jpeg-xl", "audio/mpegurl": "public.m3u-playlist", "audio/midi": "public.midi-audio", "video/mpeg": "public.mpeg", "video/mp2t": "public.mpeg-2-transport-stream", "text/x-perl-script": "public.perl-script", "text/php": "public.php-script", "application/x-pkcs12": "com.rsa.pkcs-12", "text/x-python-script": "public.python-script", "text/x-ruby-script": "public.ruby-script", "application/x-sh": "public.shell-script", "application/x-tar": "public.tar-archive", "model/vnd.usdz+zip": "com.pixar.universal-scene-description-mobile", "application/x-webarchive": "com.apple.webarchive", "application/x-x509-ca-cert": "public.x509-certificate",
         ]
         if let identifier = extra[lower] {
             self = UTType(_declared: identifier)
@@ -528,6 +556,33 @@ extension UTType {
     public init?(filenameExtension: String, conformingTo supertype: UTType) {
         guard let type = UTType(filenameExtension: filenameExtension), type.conforms(to: supertype) else { return nil }
         self = type
+    }
+
+    /// The type's tags: its preferred filename extension and MIME type, where it has them.
+    public var tags: [UTTagClass: [String]] {
+        var tags: [UTTagClass: [String]] = [:]
+        if let ext = preferredFilenameExtension { tags[.filenameExtension] = [ext] }
+        if let mime = preferredMIMEType { tags[.mimeType] = [mime] }
+        return tags
+    }
+
+    /// The type a tag names (a filename extension or a MIME type), conforming to the given type.
+    /// Apple's makes a dynamic type for a tag nobody declares; here that is nil, as it is for a
+    /// tag class other than those two.
+    public init?(tag: String, tagClass: UTTagClass, conformingTo supertype: UTType?) {
+        let found: UTType?
+        switch tagClass {
+        case .filenameExtension: found = UTType(filenameExtension: tag)
+        case .mimeType: found = UTType(mimeType: tag)
+        default: found = nil
+        }
+        guard let type = found, supertype.map(type.conforms(to:)) ?? true else { return nil }
+        self = type
+    }
+
+    /// The types a tag names that conform to the given type: the one known here, or none.
+    public static func types(tag: String, tagClass: UTTagClass, conformingTo supertype: UTType?) -> [UTType] {
+        UTType(tag: tag, tagClass: tagClass, conformingTo: supertype).map { [$0] } ?? []
     }
 }
 
