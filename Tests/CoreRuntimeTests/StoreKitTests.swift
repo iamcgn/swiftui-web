@@ -573,9 +573,9 @@ private final class ReceiptRefresh: SKRequestDelegate {
 
     @Test func entitlementStatesFlatMap() async {
         let loaded: EntitlementTaskState<Int> = .success(2)
-        let doubled = await loaded.flatMap { .success($0 * 2) }
+        let doubled = await loaded.flatMap { @Sendable value -> EntitlementTaskState<Int> in .success(value * 2) }
         #expect(doubled.value == 4)
-        let failed = await loaded.flatMap { _ -> EntitlementTaskState<Int> in throw StoreKitError.unsupported }
+        let failed = await loaded.flatMap { @Sendable _ -> EntitlementTaskState<Int> in throw StoreKitError.unsupported }
         #expect(failed.value == nil)
     }
 
