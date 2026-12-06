@@ -431,4 +431,65 @@ private final class ReceiptRefresh: SKRequestDelegate {
         #expect(transaction.billingPlanType == nil)
     }
 }
+/// StoreKit 2's details: the signed parts of a verification result are empty, the optional
+/// details of a transaction, a renewal and the app transaction are absent, promotion changes
+/// throw, the small value types name themselves, and a period covers its dates.
+@Suite struct StoreKitDetailTests {
+    @Test func signedPartsAreEmptyAndDetailsAbsent() async throws {
+        let transaction = StoreKit.Transaction(id: 9, productID: "pro", productType: .autoRenewable, purchaseDate: Date(timeIntervalSince1970: 0))
+        let result = VerificationResult<StoreKit.Transaction>.verified(transaction)
+        #expect(result.signedData.isEmpty && result.signatureData.isEmpty && result.payloadData.isEmpty && result.headerData.isEmpty)
+        #expect(result.debugDescription.hasPrefix("verified("))
+        #expect(transaction.webOrderLineItemID == nil && transaction.appTransactionID.isEmpty)
+        #expect(await transaction.subscriptionStatus == nil)
+        let offer = StoreKit.Transaction.Offer(id: "spring", type: .promotional, paymentMode: .oneTime, period: .everyTwoWeeks)
+        #expect(offer.paymentMode == StoreKit.Transaction.Offer.PaymentMode.oneTime)
+        #expect(offer.period == Product.SubscriptionPeriod(value: 2, unit: .week))
+        #expect(StoreKit.Transaction.OfferType.winBack.localizedDescription == "Win-Back")
+        #expect(StoreKit.Transaction.OwnershipType.familyShared.localizedDescription == "Family Shared")
+        #expect(try await Product.SubscriptionInfo.status(transactionID: 9) == nil)
+        #expect(await Storefront.current?.currency == nil)
+        var statuses = 0
+        for await _ in Product.SubscriptionInfo.Status.updates { statuses += 1 }
+        #expect(statuses == 0)
+    }
+
+    @Test func promotionChangesThrowAndOrderIsEmpty() async throws {
+        #expect(try await Product.PromotionInfo.currentOrder.isEmpty)
+        let info = Product.PromotionInfo(productID: "pro", visibility: .hidden)
+        await #expect(throws: StoreKitError.self) { try await info.update() }
+        await #expect(throws: StoreKitError.self) { try await Product.PromotionInfo.updateProductOrder(byID: ["pro"]) }
+        #expect(Product.PromotionInfo.Visibility(rawValue: "visible") == .visible)
+        let state = Product.CollectionTaskState.success([], unavailable: ["pro"])
+        #expect(state.products?.isEmpty == true)
+        #expect(Product.TaskState.unavailable.product == nil)
+    }
+
+    @Test func errorsDescribeThemselves() {
+        #expect(StoreKitError.unsupported.errorDescription == "The App Store is not available in a web browser.")
+        #expect(Product.PurchaseError.productUnavailable.errorDescription == "The product is not available.")
+        #expect(StoreKit.Transaction.RefundRequestError.failed.failureReason != nil)
+        #expect(VerificationResult<StoreKit.Transaction>.VerificationError.invalidSignature.errorDescription == "The value's signature is not valid.")
+        #expect(SKANError.Code(rawValue: SKANError.unsupported.rawValue) == .unsupported)
+        #expect(SKANError.errorDomain == SKANErrorDomain)
+    }
+
+    @Test func periodsCoverTheirDatesAndRelationshipsCombine() throws {
+        let start = Date(timeIntervalSince1970: 0)
+        let range = Product.SubscriptionPeriod.everyThreeDays.dateRange(referenceDate: start)
+        #expect(range.lowerBound == start)
+        #expect(range.upperBound == start.addingTimeInterval(3 * 86_400))
+        #expect(Product.SubscriptionPeriod.Unit.day < .year)
+        let relationships: Product.SubscriptionRelationship = [.upgrade, .downgrade]
+        #expect(relationships.contains(.upgrade) && !relationships.contains(.current))
+        #expect(Product.SubscriptionRelationship.all.isSuperset(of: relationships))
+        let style = Product.SubscriptionPeriod.Unit.FormatStyle().locale(Locale(identifier: "en_US"))
+        #expect(style.format(.month) == "month")
+        let data = try JSONEncoder().encode(style)
+        #expect(String(decoding: data, as: UTF8.self) == "{}")
+        _ = try JSONDecoder().decode(Product.SubscriptionPeriod.Unit.FormatStyle.self, from: data)
+        #expect(AppStore.Platform(rawValue: "visionOS") == .visionOS)
+        #expect(Message.Reason.billingIssue.localizedDescription == "Billing Issue")
+    }
+}
 #endif

@@ -101,5 +101,24 @@ public struct Storefront: Identifiable, Equatable, Hashable, Sendable {
     public static var current: Storefront? { get async { nil } }
 
     /// Storefront changes: none on the web, so the sequence ends at once.
-    public static var updates: AsyncStream<Storefront> { AsyncStream { $0.finish() } }
+    public static var updates: Storefronts { Storefronts() }
+
+    /// The storefront's currency: none on the web, as there is no storefront.
+    public var currency: Locale.Currency? { nil }
+
+    /// A sequence of storefront changes. On the web it ends without an element.
+    public struct Storefronts: AsyncSequence, Sendable {
+        public typealias Element = Storefront
+        public typealias Failure = Never
+        public struct AsyncIterator: AsyncIteratorProtocol {
+            public typealias Element = Storefront
+            public typealias Failure = Never
+            public mutating func next() async -> Storefront? { nil }
+        }
+        public func makeAsyncIterator() -> AsyncIterator { AsyncIterator() }
+    }
+}
+
+extension Storefront {
+    public typealias ID = String
 }
