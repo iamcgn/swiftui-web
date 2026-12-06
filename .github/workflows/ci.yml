@@ -63,6 +63,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Install toolchain
         run: |
           brew install swiftly binaryen cairo   # cairo: the Cairo painter's tests (pf-linux)
@@ -86,6 +90,10 @@ jobs:
     container: swift:6.3.3
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Linux libraries (the Cairo painter, the GTK4 and WebKitGTK hosts; pf-linux)
         run: scripts/apt-install.sh pkg-config libcairo2-dev libgtk-4-dev libwebkitgtk-6.0-dev
       - name: Native tests
@@ -117,7 +125,10 @@ jobs:
     runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: true }   # Apps/upstream: the apps of decision 0021 at their pins
+        with: { submodules: true, persist-credentials: false }   # Apps/upstream: the apps of decision 0021 at their pins
+      - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
+        run: scripts/ci-git-auth.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
       # A self-hosted runner keeps the machine between jobs: servers an earlier job left on this
       # job's ports would answer in place of its own (scripts/ci-stop-local-servers.sh).
       - name: Stop local servers earlier jobs left
