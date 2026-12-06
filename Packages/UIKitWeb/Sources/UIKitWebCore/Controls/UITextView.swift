@@ -55,7 +55,7 @@ public struct UIDataDetectorTypes: OptionSet, Hashable, Sendable {
 
 /// A scrollable, multiline text region.
 @preconcurrency @MainActor
-open class UITextView: UIScrollView, HostTextInput, UITextInput {
+open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConfigurationSupporting, _UITextPasteTarget {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
     public required init?(coder: NSCoder) { return nil }
 
@@ -104,6 +104,20 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     private var settingAttributedText = false
     /// The font; nil draws UIKit's default, Helvetica 12 (its iOS metrics: 13.8 pt lines).
     open var font: UIFont? { didSet { textDidChange() } }
+    /// A text-style font follows the content size category of the view's traits, as a label's
+    /// does.
+    open var adjustsFontForContentSizeCategory = false { didSet { if adjustsFontForContentSizeCategory { followContentSizeCategory() } } }
+
+    private func followContentSizeCategory() {
+        guard adjustsFontForContentSizeCategory, let font, let style = font.textStyle else { return }
+        let scaled = UIFont.preferredFont(forTextStyle: style, compatibleWith: traitCollection)
+        if scaled != font { self.font = scaled }
+    }
+
+    override open func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory { followContentSizeCategory() }
+    }
     open var textColor: UIColor? = .label { didSet { if !applyingTextStorageEdit { invalidateTextStorage() }; setNeedsDisplay() } }
     /// The kinds of data a non-editable view shows as links.
     open var dataDetectorTypes: UIDataDetectorTypes = [] { didSet { textDidChange() } }
@@ -115,6 +129,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             guard selectedRange != oldValue else { return }
             // A new selection takes the attributes of the text it is in, as UIKit's does.
             storedTypingAttributes = nil
+            // A new selection ends the replace-on-insert mode, as UIKit's does.
+            if !insertingText { clearsOnInsertion = false }
             setNeedsDisplay()
             textViewDelegate?.textViewDidChangeSelection(self)
         }
@@ -153,6 +169,16 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     open var enablesReturnKeyAutomatically = false
     open var autocapitalizationType: UITextAutocapitalizationType = .sentences
     open var autocorrectionType: UITextAutocorrectionType = .default
+    /// Secure entry: the host's element takes no autocorrection, and the text cannot be copied
+    /// or cut. A text view shows its text either way, as UIKit's does.
+    open var isSecureTextEntry = false
+    /// Whether text inserted next replaces all the text (the selection is not shown meanwhile).
+    /// Changing the selection, or inserting, turns it off.
+    open var clearsOnInsertion = false { didSet { setNeedsDisplay() } }
+    private var insertingText = false
+    /// The delegate that shapes pasted items before they land (`paste(_:)`).
+    open weak var pasteDelegate: (any UITextPasteDelegate)?
+    var _pendingPaste: _UITextPaste?
     open var spellCheckingType: UITextSpellCheckingType = .default
     // Kept for the app; the browser's own smart punctuation and keyboard look apply.
     open var smartQuotesType: UITextSmartQuotesType = .default
@@ -247,6 +273,12 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     /// The host's input element changed the text: the selection follows the end.
     func hostDidChange(_ newText: String) {
         guard newText != text else { return }
+        var newText = newText
+        if clearsOnInsertion, let inserted = Self.inserted(from: text ?? "", to: newText), !inserted.isEmpty {
+            // The element added `inserted` to the old text: it replaces the old text instead.
+            newText = inserted
+            clearsOnInsertion = false
+        }
         text = newText
         selectedRange = NSRange(location: newText.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
@@ -263,9 +295,28 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         return String(decoding: utf16[start..<end], as: UTF16.self)
     }
 
-    /// Replaces the selection with `replacement` and puts the caret after it.
+    /// Replaces the selection with `replacement` and puts the caret after it (all the text,
+    /// when `clearsOnInsertion` is on and there is text to insert).
     private func replaceSelection(with replacement: String) {
-        replaceCharacters(in: selectedRange, with: replacement)
+        if clearsOnInsertion, !replacement.isEmpty {
+            clearsOnInsertion = false
+            replaceCharacters(in: NSRange(location: 0, length: (text ?? "").utf16.count), with: replacement)
+        } else {
+            replaceCharacters(in: selectedRange, with: replacement)
+        }
+    }
+
+    /// The text an edit from `old` to `new` inserted, when it only added text (nil when it removed
+    /// some of the old text).
+    static func inserted(from old: String, to new: String) -> String? {
+        let before = Array(old.utf16), after = Array(new.utf16)
+        guard after.count > before.count else { return nil }
+        var prefix = 0
+        while prefix < before.count, before[prefix] == after[prefix] { prefix += 1 }
+        var suffix = 0
+        while suffix < before.count - prefix, before[before.count - 1 - suffix] == after[after.count - 1 - suffix] { suffix += 1 }
+        guard prefix + suffix == before.count else { return nil }
+        return String(decoding: after[prefix..<(after.count - suffix)], as: UTF16.self)
     }
 
     /// Replaces a range of the text (UTF-16 offsets) with `replacement`, puts the caret after it
@@ -282,25 +333,55 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         } else {
             text = String(decoding: utf16[..<start], as: UTF16.self) + replacement + String(decoding: utf16[end...], as: UTF16.self)
         }
+        insertingText = true
         selectedRange = NSRange(location: start + replacement.utf16.count, length: 0)
+        insertingText = false
         textViewDelegate?.textViewDidChange(self)
         NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
     }
 
     override open func copy(_ sender: Any?) {
-        guard selectedRange.length > 0 else { return }
+        guard !isSecureTextEntry, selectedRange.length > 0 else { return }
         UIPasteboard.general.string = selectedText
     }
 
     override open func cut(_ sender: Any?) {
-        guard isEditable, selectedRange.length > 0 else { return }
+        guard !isSecureTextEntry, isEditable, selectedRange.length > 0 else { return }
         UIPasteboard.general.string = selectedText
         replaceSelection(with: "")
     }
 
+    /// Pastes the pasteboard's text over the selection; with a paste delegate, each item goes
+    /// through the delegate first.
     override open func paste(_ sender: Any?) {
-        guard isEditable, let string = UIPasteboard.general.string else { return }
+        guard isEditable else { return }
+        if let pasteDelegate {
+            let range = clearsOnInsertion ? UITextRange(start: beginningOfDocument, end: endOfDocument) : selectedTextRange!
+            _UITextPaste.run(on: self, delegate: pasteDelegate, range: range, attributes: typingAttributes)
+            return
+        }
+        guard let string = UIPasteboard.general.string else { return }
         replaceSelection(with: string)
+    }
+
+    /// The delegate's default paste: `string` replaces `range` (its runs kept when the view
+    /// holds attributed text) and the caret follows it.
+    func _pasteDefault(_ string: NSAttributedString, over range: UITextRange) -> UITextRange {
+        let characters = characterRange(range)
+        clearsOnInsertion = false
+        if storedAttributedText != nil {
+            let edited = NSMutableAttributedString(attributedString: attributedText)
+            edited.replaceCharacters(in: characters, with: string)
+            attributedText = edited
+            insertingText = true
+            selectedRange = NSRange(location: characters.location + string.length, length: 0)
+            insertingText = false
+            textViewDelegate?.textViewDidChange(self)
+            NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
+        } else {
+            replaceCharacters(in: characters, with: string.string)
+        }
+        return UITextRange(start: UITextPosition(offset: characters.location), end: UITextPosition(offset: characters.location + string.length))
     }
 
     override open func delete(_ sender: Any?) {
@@ -755,7 +836,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         let pitch = linePitch
         let color = (textColor ?? .label).rgba(for: style)
         let linkColor = (linkTextAttributes[.foregroundColor] as? UIColor ?? Self.linkColor).rgba(for: style)
-        let selection = isFirstResponder ? selectionRects() : []
+        let selection = isFirstResponder && !clearsOnInsertion ? selectionRects() : []
         for highlight in selection {
             list.append(.fillRect(context.absoluteRect(highlight), Self.selectionColor))
         }
@@ -968,7 +1049,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         info.autocomplete = textContentType?.rawValue
         info.autocapitalize = autocapitalizationType.token
         info.enterKeyHint = returnKeyType.enterKeyHint
-        info.autocorrect = autocorrectionType != .no
+        info.autocorrect = autocorrectionType != .no && !isSecureTextEntry
         node.textInput = info
     }
 }
