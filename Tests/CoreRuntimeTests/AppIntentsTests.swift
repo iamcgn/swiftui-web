@@ -323,6 +323,9 @@ private struct TurnOnLightsIntent: AppIntent {
             .onAppIntentExecution(TurnOnLightsIntent.self) { _ in }
         _ = view
         #expect(RanIntents.shared.count == 0)
+    }
+}
+
 private struct RunIntent: AppIntent {
     static var title: LocalizedStringResource { "Run" }
     @Parameter(title: "Distance", defaultUnit: .miles, supportsNegativeNumbers: false)
