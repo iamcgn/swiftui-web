@@ -127,6 +127,13 @@ extension IntentParameter {
     }
 }
 
+/// A measurement an intent parameter can hold, by its kind of unit.
+public protocol _MeasurementIntentValue {
+    associatedtype UnitType: Unit
+}
+
+extension Measurement: _MeasurementIntentValue {}
+
 extension IntentParameter {
     /// Keeps a measurement parameter's default unit and flags.
     fileprivate func measure<U: RawRepresentable>(_ unit: U, adjustForLocale: Bool, negatives: Bool) where U.RawValue == String {
@@ -136,7 +143,7 @@ extension IntentParameter {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitAcceleration> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitAcceleration {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Acceleration, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -145,7 +152,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitAcceleration>
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitAngle> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitAngle {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Angle, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -154,7 +161,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitAngle> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitArea> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitArea {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Area, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -163,7 +170,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitArea> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitDuration> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitDuration {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Duration, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -172,7 +179,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitDuration> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitEnergy> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitEnergy {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Energy, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -181,7 +188,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitEnergy> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitFrequency> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitFrequency {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Frequency, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -190,7 +197,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitFrequency> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitInformationStorage> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitInformationStorage {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: InformationStorage, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -199,7 +206,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitInformationSt
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitLength> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitLength {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Length, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -208,7 +215,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitLength> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitMass> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitMass {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Mass, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -217,7 +224,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitMass> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitPower> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitPower {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Power, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -226,7 +233,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitPower> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitPressure> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitPressure {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Pressure, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -235,7 +242,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitPressure> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitSpeed> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitSpeed {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Speed, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -244,7 +251,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitSpeed> {
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitTemperature> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitTemperature {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Temperature, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
@@ -253,7 +260,7 @@ extension IntentParameter where Value.ValueType == Measurement<UnitTemperature> 
     }
 }
 
-extension IntentParameter where Value.ValueType == Measurement<UnitVolume> {
+extension IntentParameter where Value.ValueType: _MeasurementIntentValue, Value.ValueType.UnitType == UnitVolume {
     public convenience init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
                             defaultUnit: Volume, defaultUnitAdjustForLocale: Bool = true, supportsNegativeNumbers: Bool = true,
                             requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default) {
