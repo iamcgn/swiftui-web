@@ -551,4 +551,43 @@ private final class ReceiptRefresh: SKRequestDelegate {
     }
 }
 
+@Suite @MainActor struct StoreKitExternalTests {
+    @Test func buyingOutsideTheStoreIsNotEligible() async throws {
+        #expect(await ExternalPurchase.canPresent == false)
+        await #expect(throws: StoreKitError.self) { _ = try await ExternalPurchase.presentNoticeSheet() }
+        #expect(await ExternalPurchaseLink.canOpen == false)
+        #expect(await ExternalPurchaseLink.eligibleURLs == nil)
+        #expect(await ExternalLinkAccount.canOpen == false)
+        await #expect(throws: PaymentMethodBinding.PaymentMethodBindingError.invalidPinningID) { _ = try await PaymentMethodBinding(id: "") }
+        let binding = try await PaymentMethodBinding(id: "pin")
+        await #expect(throws: PaymentMethodBinding.PaymentMethodBindingError.notEligible) { try await binding.bind() }
+    }
+
+    @Test func arcadeChecksReportAnError() {
+        var failed = false
+        SKArcadeService.arcadeSubscriptionStatus(withNonce: 7) { _, _, _, _, error in failed = error != nil }
+        #expect(failed)
+        #expect(SKCloudServiceSetupOptionsKey.action.rawValue == "SKCloudServiceSetupOptionsActionKey")
+        #expect(SKCloudServiceSetupMessageIdentifier.playMusic.rawValue == "playMusic")
+    }
+
+    @Test func entitlementStatesFlatMap() async {
+        let loaded: EntitlementTaskState<Int> = .success(2)
+        let doubled = await loaded.flatMap { .success($0 * 2) }
+        #expect(doubled.value == 4)
+        let failed = await loaded.flatMap { _ -> EntitlementTaskState<Int> in throw StoreKitError.unsupported }
+        #expect(failed.value == nil)
+    }
+
+    @Test func offerModifiersLeaveTheViewAsItIs() {
+        let view = Text("Store")
+            .appStoreOverlay(isPresented: .constant(true)) {
+                SKOverlay.AppConfiguration(appIdentifier: "1", position: .bottom)
+            }
+            .preferredSubscriptionOffer { _, _, offers in offers.first }
+            .subscriptionIntroductoryOffer(applyOffer: { _, _ in true }, compactJWS: { _, _ in "jws" })
+        #expect(String(describing: type(of: view)).contains("Text"))
+    }
+}
+
 #endif
