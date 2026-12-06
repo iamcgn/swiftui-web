@@ -204,6 +204,46 @@ open class MKMapView: UIView {
     open func setCenter(_ coordinate: CLLocationCoordinate2D, animated: Bool) { centerCoordinate = coordinate }
     open func regionThatFits(_ region: MKCoordinateRegion) -> MKCoordinateRegion { region }
 
+    /// The coordinate under a point in `view` (the map itself when nil): the region is laid
+    /// across the bounds, north at the top, longitude and latitude growing evenly with x and y.
+    open func convert(_ point: CGPoint, toCoordinateFrom view: UIView?) -> CLLocationCoordinate2D {
+        let local = view.map { $0 === self ? point : convert(point, from: $0 as UIView?) } ?? point
+        let width = Double(bounds.width), height = Double(bounds.height)
+        let fx = width > 0 ? Double(local.x - bounds.minX) / width : 0.5
+        let fy = height > 0 ? Double(local.y - bounds.minY) / height : 0.5
+        return CLLocationCoordinate2D(latitude: region.center.latitude + region.span.latitudeDelta * (0.5 - fy),
+                                      longitude: region.center.longitude + region.span.longitudeDelta * (fx - 0.5))
+    }
+
+    /// The point in `view` (the map itself when nil) where a coordinate is drawn.
+    open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint {
+        let span = region.span
+        let fx = span.longitudeDelta > 0 ? (coordinate.longitude - region.center.longitude) / span.longitudeDelta + 0.5 : 0.5
+        let fy = span.latitudeDelta > 0 ? 0.5 - (coordinate.latitude - region.center.latitude) / span.latitudeDelta : 0.5
+        let local = CGPoint(x: bounds.minX + CGFloat(fx) * bounds.width, y: bounds.minY + CGFloat(fy) * bounds.height)
+        return view.map { $0 === self ? local : convert(local, to: $0 as UIView?) } ?? local
+    }
+
+    /// The region a rectangle in `view` (the map itself when nil) covers.
+    open func convert(_ rect: CGRect, toRegionFrom view: UIView?) -> MKCoordinateRegion {
+        let topLeft = convert(CGPoint(x: rect.minX, y: rect.minY), toCoordinateFrom: view)
+        let bottomRight = convert(CGPoint(x: rect.maxX, y: rect.maxY), toCoordinateFrom: view)
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (topLeft.latitude + bottomRight.latitude) / 2,
+                                           longitude: (topLeft.longitude + bottomRight.longitude) / 2),
+            span: MKCoordinateSpan(latitudeDelta: abs(topLeft.latitude - bottomRight.latitude),
+                                   longitudeDelta: abs(bottomRight.longitude - topLeft.longitude)))
+    }
+
+    /// The rectangle in `view` (the map itself when nil) a region covers.
+    open func convert(_ region: MKCoordinateRegion, toRectTo view: UIView?) -> CGRect {
+        let half = (region.span.latitudeDelta / 2, region.span.longitudeDelta / 2)
+        let topLeft = convert(CLLocationCoordinate2D(latitude: region.center.latitude + half.0, longitude: region.center.longitude - half.1), toPointTo: view)
+        let bottomRight = convert(CLLocationCoordinate2D(latitude: region.center.latitude - half.0, longitude: region.center.longitude + half.1), toPointTo: view)
+        return CGRect(x: min(topLeft.x, bottomRight.x), y: min(topLeft.y, bottomRight.y),
+                      width: abs(bottomRight.x - topLeft.x), height: abs(bottomRight.y - topLeft.y))
+    }
+
     open func setUserTrackingMode(_ mode: MKUserTrackingMode, animated: Bool) { userTrackingMode = mode }
 
     open func addOverlay(_ overlay: any MKOverlay) { addOverlay(overlay, level: .aboveLabels) }

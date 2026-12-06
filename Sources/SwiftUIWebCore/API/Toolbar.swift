@@ -140,7 +140,9 @@ public struct ToolbarItem<ID: Hashable, Content: View>: ToolbarContent, Customiz
         self.content = content()
     }
 
-    public init(id: ID, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) {
+    /// A customizable item: its identifier is a string, as SwiftUI's is, so `.myItem` finds a
+    /// `static let` the app declares on `String`.
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) where ID == String {
         self.id = id
         self.placement = placement
         self.showsByDefault = showsByDefault
