@@ -9,6 +9,20 @@ import SwiftUIWebHeadless
 #if !os(WASI)
 @MainActor fileprivate final class Log { var events: [String] = [] }
 
+/// A view that hands its stored, non-sendable closures to the actions, as OscarWeather's
+/// precipitation bubble passes `onClose` (Swift 6 language mode): the handlers take any closure.
+fileprivate struct Bubble: View {
+    let onClose: () -> Void
+    let onRemove: () -> Void
+    let onStep: (AccessibilityAdjustmentDirection) -> Void
+    var body: some View {
+        Text("Bubble")
+            .accessibilityAction(.escape, onClose)
+            .accessibilityAction(named: "Remove sticker", onRemove)
+            .accessibilityAdjustableAction(onStep)
+    }
+}
+
 @Suite @MainActor struct AccessibilityActionsTests {
     private func runtime<V: View>(_ view: V) -> Runtime {
         let runtime = Runtime()
@@ -51,6 +65,19 @@ import SwiftUIWebHeadless
         #expect(row.customActions == ["Delete", "Share"])
         r.performAccessibilityAction(semanticsIdentifier: row.identifier, name: "Share")
         #expect(log.events.last == "share")
+    }
+
+    @Test func storedClosuresAreHandlers() {
+        let log = Log()
+        let r = runtime(Bubble(onClose: { log.events.append("close") }, onRemove: { log.events.append("remove") },
+                               onStep: { log.events.append($0 == .increment ? "up" : "down") }))
+        let bubble = element(r, "Bubble")!
+        #expect(bubble.customActions == ["Remove sticker"] && bubble.isAdjustable)
+        r.performAccessibilityAction(semanticsIdentifier: bubble.identifier, name: "Remove sticker")
+        r.focus(semanticsIdentifier: bubble.identifier)
+        #expect(r.keyDown(KeyEvent(key: .escape)))
+        r.adjust(semanticsIdentifier: bubble.identifier, increment: true)
+        #expect(log.events == ["remove", "close", "up"])
     }
 
     @Test func orderHeadingsLiveRegionsAndDescriptions() {
