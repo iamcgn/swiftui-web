@@ -13,12 +13,24 @@ import AVFoundation
 @MainActor
 public protocol AVPlayerViewControllerDelegate: AnyObject {
     func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController)
+    func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController)
+    func playerViewControllerWillStopPictureInPicture(_ playerViewController: AVPlayerViewController)
     func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController)
+    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ playerViewController: AVPlayerViewController) -> Bool
+    /// Restores the app's interface when picture in picture stops: true once it is restored.
+    func playerViewControllerRestoreUserInterfaceForPictureInPictureStop(_ playerViewController: AVPlayerViewController) async -> Bool
+    /// Restores the app's interface when full screen ends: true once it is restored.
+    func playerViewControllerRestoreUserInterfaceForFullScreenExit(_ playerViewController: AVPlayerViewController) async -> Bool
 }
 
 extension AVPlayerViewControllerDelegate {
     public func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {}
+    public func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {}
+    public func playerViewControllerWillStopPictureInPicture(_ playerViewController: AVPlayerViewController) {}
     public func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {}
+    public func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ playerViewController: AVPlayerViewController) -> Bool { true }
+    public func playerViewControllerRestoreUserInterfaceForPictureInPictureStop(_ playerViewController: AVPlayerViewController) async -> Bool { true }
+    public func playerViewControllerRestoreUserInterfaceForFullScreenExit(_ playerViewController: AVPlayerViewController) async -> Bool { true }
 }
 
 /// A view controller that displays content from a player and presents a native user interface
@@ -50,6 +62,26 @@ open class AVPlayerViewController: UIViewController {
     /// Overlay views are kept and not drawn over the video yet.
     open private(set) lazy var contentOverlayView: UIView? = UIView(frame: .zero)
     open var isReadyForDisplay: Bool { player?.currentItem != nil }
+    /// The video's rectangle in the view: the view's bounds, as the picture's size isn't known.
+    open var videoBounds: CGRect { viewIfLoaded?.bounds ?? .zero }
+    /// Accepted for the frames the controller would hand out (the host's element draws them).
+    open var pixelBufferAttributes: [String: Any]?
+    /// The speeds the speed menu offers.
+    open var speeds: [AVPlaybackSpeed] = AVPlaybackSpeed.systemDefaultSpeeds
+    /// The speed chosen in the speed menu, or with `selectSpeed(_:)`.
+    open private(set) var selectedSpeed: AVPlaybackSpeed?
+    /// Whether a paused frame is analysed for text and subjects: kept, nothing analyses here.
+    open var allowsVideoFrameAnalysis = true
+    open var videoFrameAnalysisTypes: AVVideoFrameAnalysisType = .default
+    open var preferredDisplayDynamicRange: AVDisplayDynamicRange = .automatic
+    /// Turns Visual Look Up on and off for the paused frame (nothing to look up on the web).
+    open private(set) lazy var toggleLookupAction = UIAction(title: "Look Up") { _ in }
+
+    /// Plays at `speed` from now on, and at once if the player is playing.
+    open func selectSpeed(_ speed: AVPlaybackSpeed) {
+        selectedSpeed = speed
+        if let player, player.rate != 0 { player.rate = speed.rate }
+    }
 
     private var hosting: UIHostingController<AnyView>?
 
