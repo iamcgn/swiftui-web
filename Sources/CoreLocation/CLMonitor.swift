@@ -428,3 +428,24 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
     public static var missingEntitlement: Code { .missingEntitlement }
     public static var unsupportedPlatform: Code { .unsupportedPlatform }
 }
+
+/// The app extension that wakes for a location push. A page has no extensions and never
+/// receives location pushes, so nothing calls these; an app's extension type compiles and its
+/// methods can be called directly.
+public protocol CLLocationPushServiceExtension: AnyObject {
+    /// Handles a location push's payload, calling `completion` when done.
+    func didReceiveLocationPushPayload(_ payload: [String: Any], completion: @escaping () -> Void)
+    /// Called just before the system ends the extension.
+    func serviceExtensionWillTerminate()
+}
+
+extension CLLocationPushServiceExtension {
+    public func serviceExtensionWillTerminate() {}
+
+    /// Handles a location push's payload and returns when done.
+    public func didReceiveLocationPushPayload(_ payload: [String: Any]) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            didReceiveLocationPushPayload(payload) { done.resume() }
+        }
+    }
+}
