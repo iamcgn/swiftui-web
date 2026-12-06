@@ -230,7 +230,7 @@ enum _GHash {
     }
 }
 
-/// The AES block cipher's encryption direction, which is all that counter mode needs.
+/// The AES block cipher: encryption for counter mode and key wrap, decryption for key unwrap.
 struct _AESCipher {
     private let roundKeys: [UInt8]
     private let rounds: Int
@@ -295,6 +295,52 @@ struct _AESCipher {
         }
         return state
     }
+
+    /// Decrypts one 16-byte block (FIPS 197 5.3), the inverse of `encrypt`.
+    func decrypt(_ block: [UInt8]) -> [UInt8] {
+        var state = block
+        for i in 0..<16 { state[i] ^= roundKeys[rounds * 16 + i] }
+        for round in stride(from: rounds - 1, through: 0, by: -1) {
+            // InvShiftRows and InvSubBytes: row r moves right by r columns.
+            var shifted = [UInt8](repeating: 0, count: 16)
+            for column in 0..<4 {
+                for row in 0..<4 {
+                    shifted[column * 4 + row] = Self.inverseSbox[Int(state[((column - row + 4) % 4) * 4 + row])]
+                }
+            }
+            state = shifted
+            for i in 0..<16 { state[i] ^= roundKeys[round * 16 + i] }
+            if round != 0 {
+                // InvMixColumns.
+                for column in 0..<4 {
+                    let a0 = state[column * 4], a1 = state[column * 4 + 1]
+                    let a2 = state[column * 4 + 2], a3 = state[column * 4 + 3]
+                    state[column * 4] = Self.times(a0, 14) ^ Self.times(a1, 11) ^ Self.times(a2, 13) ^ Self.times(a3, 9)
+                    state[column * 4 + 1] = Self.times(a0, 9) ^ Self.times(a1, 14) ^ Self.times(a2, 11) ^ Self.times(a3, 13)
+                    state[column * 4 + 2] = Self.times(a0, 13) ^ Self.times(a1, 9) ^ Self.times(a2, 14) ^ Self.times(a3, 11)
+                    state[column * 4 + 3] = Self.times(a0, 11) ^ Self.times(a1, 13) ^ Self.times(a2, 9) ^ Self.times(a3, 14)
+                }
+            }
+        }
+        return state
+    }
+
+    /// The product of two elements of AES's field.
+    private static func times(_ a: UInt8, _ b: UInt8) -> UInt8 {
+        var result: UInt8 = 0, a = a, b = b
+        while b != 0 {
+            if b & 1 == 1 { result ^= a }
+            a = double(a)
+            b >>= 1
+        }
+        return result
+    }
+
+    private static let inverseSbox: [UInt8] = {
+        var inverse = [UInt8](repeating: 0, count: 256)
+        for (index, value) in sbox.enumerated() { inverse[Int(value)] = UInt8(index) }
+        return inverse
+    }()
 
     private static let sbox: [UInt8] = [
         0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
