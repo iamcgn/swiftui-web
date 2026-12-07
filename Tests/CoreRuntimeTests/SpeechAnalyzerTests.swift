@@ -20,7 +20,8 @@ extension AVAudioAndSpeechTests {
         func append(_ samples: [Float], sampleRate: Double) { appended.append((samples, sampleRate)) }
         func endAudio() {
             audioEnded = true
-            MainActor.assumeIsolated { emit?(finalText, true) }
+            let emit = self.emit, text = finalText
+            MainActor.assumeIsolated { emit?(text, true) }
         }
         func stop() {}
         func cancel() { cancelled = true }
