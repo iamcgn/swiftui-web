@@ -54,6 +54,9 @@ jobs:
             done
             echo "$busy"
           }
+          # The heartbeat's schedule runs only once its file is on main; before that a beat comes
+          # only from a dispatch or a push that changes it, and with none in 45 minutes the pick
+          # keeps the browser job on GitHub's runners.
           ci_beat=$(beat laptop-ci-heartbeat.yml)
           ci_up=false
           if [ -n "$ci_beat" ] && [ $(( $(date +%s) - ci_beat )) -le 2700 ]; then ci_up=true; fi
