@@ -347,7 +347,7 @@ public protocol IndexedEntity: AppEntity {
 extension IndexedEntity {
     /// The attributes Spotlight would show: the entity's title and subtitle.
     public var defaultAttributeSet: CSSearchableItemAttributeSet {
-        let set = CSSearchableItemAttributeSet(itemContentType: "public.item")
+        let set = CSSearchableItemAttributeSet(contentType: .item)
         set.displayName = displayRepresentation.title.key
         set.title = set.displayName
         set.contentDescription = displayRepresentation.subtitle?.key
