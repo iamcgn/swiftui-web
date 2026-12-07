@@ -224,6 +224,19 @@ public struct ProductView<Icon: View, PlaceholderIcon: View>: View {
         self.init(id: product.id, product: product, icon: AnyView(icon()))
     }
 
+    /// A product's view whose icon follows loading its promotional icon. No product has one on
+    /// the web, so the icon is drawn for `.unavailable`.
+    public init(_ product: Product, @ViewBuilder icon: (ProductIconPhase) -> Icon) where PlaceholderIcon == EmptyView {
+        self.init(id: product.id, product: product, icon: AnyView(icon(.unavailable)))
+    }
+
+    /// A product's view by its identifier, whose icon follows loading its promotional icon. The
+    /// product never loads on the web, so the placeholder icon is drawn.
+    public init(id productID: Product.ID, @ViewBuilder icon: (ProductIconPhase) -> Icon,
+                @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        self.init(id: productID, product: nil, icon: AnyView(placeholderIcon()))
+    }
+
     public var body: some View {
         if styled {
             _ProductViewBody(configuration: configuration)
@@ -275,19 +288,27 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
         let product: Product?
     }
     private let items: [Item]
-    private let icon: (Product) -> Icon
+    private let icon: (Product, ProductIconPhase) -> Icon
     private let placeholderIcon: PlaceholderIcon
 
     public init(ids: some Collection<Product.ID>, prefersPromotionalIcon: Bool = false,
                 @ViewBuilder icon: @escaping (Product) -> Icon, @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
         items = ids.map { Item(id: $0, product: nil) }
-        self.icon = icon
+        self.icon = { product, _ in icon(product) }
         self.placeholderIcon = placeholderIcon()
     }
 
     public init(products: some Collection<Product>, prefersPromotionalIcon: Bool = false,
                 @ViewBuilder icon: @escaping (Product) -> Icon, @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
         items = products.map { Item(id: $0.id, product: $0) }
+        self.icon = { product, _ in icon(product) }
+        self.placeholderIcon = placeholderIcon()
+    }
+
+    /// A store whose icons follow loading each product's promotional icon (none loads on the web).
+    public init(ids: some Collection<Product.ID>, @ViewBuilder icon: @escaping (Product, ProductIconPhase) -> Icon,
+                @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        items = ids.map { Item(id: $0, product: nil) }
         self.icon = icon
         self.placeholderIcon = placeholderIcon()
     }
@@ -297,7 +318,7 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
             VStack(spacing: 16) {
                 ForEach(items) { item in
                     if let product = item.product {
-                        ProductView(product) { icon(product) }
+                        ProductView(product) { (phase: ProductIconPhase) in icon(product, phase) }
                     } else {
                         ProductView(id: item.id, icon: { EmptyView() }, placeholderIcon: { placeholderIcon })
                     }
@@ -309,6 +330,13 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
 }
 
 extension StoreView where PlaceholderIcon == EmptyView {
+    /// A store of products whose icons follow loading each one's promotional icon.
+    public init(products: some Collection<Product>, @ViewBuilder icon: @escaping (Product, ProductIconPhase) -> Icon) {
+        items = products.map { Item(id: $0.id, product: $0) }
+        self.icon = icon
+        placeholderIcon = EmptyView()
+    }
+
     public init(ids: some Collection<Product.ID>, prefersPromotionalIcon: Bool = false, @ViewBuilder icon: @escaping (Product) -> Icon) {
         self.init(ids: ids, prefersPromotionalIcon: prefersPromotionalIcon, icon: icon, placeholderIcon: { EmptyView() })
     }

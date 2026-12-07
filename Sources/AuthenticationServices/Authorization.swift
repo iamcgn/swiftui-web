@@ -55,6 +55,10 @@ public struct ASAuthorizationError: CustomNSError, Hashable, Sendable {
     public static var failed: Code { .failed }
     public static var notInteractive: Code { .notInteractive }
     public static var matchedExcludedCredential: Code { .matchedExcludedCredential }
+    public static var credentialImport: Code { .credentialImport }
+    public static var credentialExport: Code { .credentialExport }
+    public static var preferSignInWithApple: Code { .preferSignInWithApple }
+    public static var deviceNotConfiguredForPasskeyCreation: Code { .deviceNotConfiguredForPasskeyCreation }
 }
 
 /// Lets `catch ASAuthorizationError.canceled` match the error.

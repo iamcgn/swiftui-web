@@ -151,10 +151,10 @@ public struct Transaction: Identifiable, Equatable, Hashable, Sendable {
     public struct Offer: Equatable, Hashable, Sendable {
         public let id: String?
         public let type: OfferType
-        public let paymentMode: OfferPaymentMode?
+        public let paymentMode: PaymentMode?
         /// How long the offer lasts, for a subscription offer.
         public let period: Product.SubscriptionPeriod?
-        package init(id: String?, type: OfferType, paymentMode: OfferPaymentMode?, period: Product.SubscriptionPeriod? = nil) {
+        package init(id: String?, type: OfferType, paymentMode: PaymentMode?, period: Product.SubscriptionPeriod? = nil) {
             self.id = id
             self.type = type
             self.paymentMode = paymentMode

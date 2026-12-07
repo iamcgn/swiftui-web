@@ -39,9 +39,25 @@ enum AuthenticationHost {
 
     /// `(method, optionsJSON, done)` → the abort function: `navigator.credentials[method]`
     /// with the options' base64url fields as buffers; `done(json, null)` or `done(null, name)`.
+    /// A method starting "signal" is WebAuthn's Signal API (`PublicKeyCredential[method]`), and
+    /// "store" saves a `PasswordCredential`; each answers `done('{}', null)` when it succeeds.
     private static let call: JSObject? = {
         guard let make = JSObject.global.Function.function else { return nil }
         let body = """
+        var fin = function (p) { p.then(function () { done('{}', null); }, function (e) { done(null, (e && e.name) || 'UnknownError'); }); };
+        var none = function () { setTimeout(function () { done(null, 'NotSupportedError'); }, 0); return function () {}; };
+        if (method.indexOf('signal') === 0) {
+          var K = window.PublicKeyCredential;
+          if (!K || !K[method]) return none();
+          try { fin(K[method](JSON.parse(options))); } catch (e) { done(null, (e && e.name) || 'UnknownError'); }
+          return function () {};
+        }
+        if (method === 'store') {
+          if (!window.PasswordCredential || !navigator.credentials || !navigator.credentials.store) return none();
+          try { fin(navigator.credentials.store(new PasswordCredential(JSON.parse(options)))); }
+          catch (e) { done(null, (e && e.name) || 'UnknownError'); }
+          return function () {};
+        }
         var c = navigator.credentials;
         if (!c || !c[method]) { setTimeout(function () { done(null, 'NotSupportedError'); }, 0); return function () {}; }
         var buf = function (s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
