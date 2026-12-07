@@ -2827,6 +2827,12 @@
           "noFixture": "Nothing to draw; AVAudioAndSpeechTests cover the API against a fake host"
         },
         {
+          "api": "SpeechAnalyzer / SpeechTranscriber / DictationTranscriber / SpeechDetector / AssetInventory (Speech)",
+          "status": "partial",
+          "notes": "pf-speech (2026-12-07): iOS 26's analyzer over the same on-device recogniser as SFSpeechRecognizer. The analyzer takes AnalyzerInput buffers (read outside the actor, placed in the audio by bufferStartTime or one after another) and hands them to its modules; a transcriber opens a host session per stretch of audio up to a finalization and reports the transcript as volatile results (with .volatileResults) and a final one, each placed in the audio by time, its text carrying audioTimeRange when asked. Word timings, alternatives beyond the best transcription and transcription confidence are not reported (the host gives one transcript per session). SpeechDetector judges each buffer by its loudness against the sensitivity's threshold. AssetInventory's status, installation request and reservations are the host's language packs. SFSpeechError has Apple's codes; custom language models are accepted and not used by the recogniser. Not done: audio files (AVAudioFile), SFCustomLanguageModelData",
+          "noFixture": "Nothing to draw; SpeechAnalyzerTests drive the analyzer against a fake host"
+        },
+        {
           "api": "UNUserNotificationCenter / UNNotificationRequest / UNUserNotificationCenterDelegate (UserNotifications)",
           "status": "partial",
           "notes": "decision 0021, pf-usernotifications (2026-10-12): the centre's settings and authorisation over the browser's Notification API (the one prompt, the permission as the browser holds it), local requests shown as notifications after their interval with the delegate's willPresent asked first and a click delivered as the response, pending and delivered lists; no push service (registering for remote notifications fails through the app delegate); browsers without the API have no host and authorise nothing. Not done: badges, categories' actions, attachments, provisional/ephemeral authorisation",

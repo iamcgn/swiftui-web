@@ -7,7 +7,9 @@
 // Written against Scrumdinger's SpeechService.
 @_exported import WebFoundation   // as Apple's Speech re-exports Foundation
 @_exported import SpeechRecognitionHost
-import AVFAudio
+// As Apple's Speech re-exports AVFoundation (CoreMedia's times included): SpeechAnalyzer's
+// results are placed in the audio by `CMTime`.
+@_exported import AVFoundation
 
 // MARK: - The host
 
@@ -62,10 +64,71 @@ public enum SFSpeechRecognitionTaskState: Int, Sendable {
     case completed = 4
 }
 
-public struct SFSpeechError: Error, CustomStringConvertible, LocalizedError {
+/// The domain of Speech's errors.
+public let SFSpeechErrorDomain = "SFSpeechErrorDomain"
+
+/// An error from speech recognition or analysis: its code, and what went wrong in words.
+public struct SFSpeechError: Error, CustomStringConvertible, LocalizedError, Hashable, Sendable {
+    /// Speech's error codes. Codes 1 to 13 are the ones Apple's header gives; the newer ones,
+    /// for SpeechAnalyzer and its assets, count on in the header's order.
+    public enum Code: Int, Hashable, Sendable {
+        case internalServiceError = 1
+        case audioReadFailed = 2
+        case undefinedTemplateClassName = 7
+        case malformedSupplementalModel = 8
+        case timeout = 12
+        case missingParameter = 13
+        case audioDisordered = 14
+        case unexpectedAudioFormat = 15
+        case noModel = 16
+        case incompatibleAudioFormats = 17
+        case moduleOutputFailed = 18
+        case assetLocaleNotAllocated = 19
+        case tooManyAssetLocalesAllocated = 20
+        case cannotAllocateUnsupportedLocale = 21
+        case insufficientResources = 22
+
+        /// `catch SFSpeechError.timeout`: whether `error` is a Speech error with this code.
+        public static func ~= (code: Code, error: any Error) -> Bool {
+            (error as? SFSpeechError)?.code == code
+        }
+    }
+
+    public let code: Code
     public let description: String
     public var errorDescription: String? { description }
-    public init(_ description: String) { self.description = description }
+    public static var errorDomain: String { SFSpeechErrorDomain }
+    public var errorCode: Int { code.rawValue }
+
+    /// An error with `code`, described by `userInfo`'s localized description when it has one.
+    public init(_ code: Code, userInfo: [String: Any] = [:]) {
+        self.code = code
+        description = userInfo["NSLocalizedDescription"] as? String ?? "Speech error \(code.rawValue)"
+    }
+
+    /// An error of the recognition service's, in words.
+    public init(_ description: String) { self.init(.internalServiceError, description) }
+
+    init(_ code: Code, _ description: String) {
+        self.code = code
+        self.description = description
+    }
+
+    public static var internalServiceError: Code { .internalServiceError }
+    public static var audioReadFailed: Code { .audioReadFailed }
+    public static var undefinedTemplateClassName: Code { .undefinedTemplateClassName }
+    public static var malformedSupplementalModel: Code { .malformedSupplementalModel }
+    public static var timeout: Code { .timeout }
+    public static var missingParameter: Code { .missingParameter }
+    public static var audioDisordered: Code { .audioDisordered }
+    public static var unexpectedAudioFormat: Code { .unexpectedAudioFormat }
+    public static var noModel: Code { .noModel }
+    public static var incompatibleAudioFormats: Code { .incompatibleAudioFormats }
+    public static var moduleOutputFailed: Code { .moduleOutputFailed }
+    public static var assetLocaleNotAllocated: Code { .assetLocaleNotAllocated }
+    public static var tooManyAssetLocalesAllocated: Code { .tooManyAssetLocalesAllocated }
+    public static var cannotAllocateUnsupportedLocale: Code { .cannotAllocateUnsupportedLocale }
+    public static var insufficientResources: Code { .insufficientResources }
 }
 
 // MARK: - Recognizer
@@ -177,6 +240,7 @@ public protocol SFSpeechRecognitionTaskDelegate: AnyObject {
     func speechRecognitionTaskFinishedReadingAudio(_ task: SFSpeechRecognitionTask)
     func speechRecognitionTaskWasCancelled(_ task: SFSpeechRecognitionTask)
     func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool)
+    func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didProcessAudioDuration duration: TimeInterval)
 }
 
 extension SFSpeechRecognitionTaskDelegate {
@@ -186,6 +250,7 @@ extension SFSpeechRecognitionTaskDelegate {
     public func speechRecognitionTaskFinishedReadingAudio(_ task: SFSpeechRecognitionTask) {}
     public func speechRecognitionTaskWasCancelled(_ task: SFSpeechRecognitionTask) {}
     public func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didFinishSuccessfully successfully: Bool) {}
+    public func speechRecognitionTask(_ task: SFSpeechRecognitionTask, didProcessAudioDuration duration: TimeInterval) {}
 }
 
 // MARK: - Requests
@@ -198,7 +263,9 @@ public class SFSpeechRecognitionRequest {
     public var interactionIdentifier: String?
     public var requiresOnDeviceRecognition = false
     public var addsPunctuation = false
-    public var customizedLanguageModel: Any?
+    /// A custom language model the app prepared. The browser's recogniser takes none, so
+    /// recognition goes on with its own model.
+    public var customizedLanguageModel: SFSpeechLanguageModel.Configuration?
     package init() {}
 }
 
@@ -288,7 +355,8 @@ public final class SFSpeechRecognitionResult {
     public let bestTranscription: SFTranscription
     public let transcriptions: [SFTranscription]
     public let isFinal: Bool
-    public var speechRecognitionMetadata: Any? { nil }
+    /// Measures of the speech (its rate, pauses, voice): the browser's recogniser reports none.
+    public var speechRecognitionMetadata: SFSpeechRecognitionMetadata? { nil }
     package init(_ string: String, isFinal: Bool) {
         bestTranscription = SFTranscription(string)
         transcriptions = [bestTranscription]
