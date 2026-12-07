@@ -378,7 +378,8 @@ extension Bool: @retroactive _ObjectiveCBridgeable, _WebNumberBridged {
     public typealias _ObjectiveCType = NSNumber
     public static func _webExactly(_ number: NSNumber) -> Bool? { number._webExactBool }
     public static func _webTruncating(_ number: NSNumber) -> Bool { number.boolValue }
-    public var _webNumber: NSNumber { NSNumber(value: self) }
+    // The two shared booleans, so a bridged `true` is `kCFBooleanTrue`, as Foundation's is.
+    public var _webNumber: NSNumber { self ? kCFBooleanTrue : kCFBooleanFalse }
 }
 #endif
 #endif
