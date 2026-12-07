@@ -5,6 +5,9 @@
 // settings helper's openers throw `.notHandled`, as a device without the extension or the
 // settings app would.
 import WebFoundation
+#if canImport(FoundationNetworking) && !os(WASI)
+import FoundationNetworking   // Linux keeps HTTPURLResponse here
+#endif
 
 // MARK: - Single sign-on
 
