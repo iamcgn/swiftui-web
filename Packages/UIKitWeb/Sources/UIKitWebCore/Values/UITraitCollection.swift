@@ -399,6 +399,20 @@ extension UITraitChangeObservable {
         return registration
     }
 
+    /// Calls `handler` with this object, as the environment type the handler names, whenever one
+    /// of `traits` changes: UIKit's generic form, which a handler written in a class's own methods
+    /// as `{ (self: Self, previous: UITraitCollection) in ... }` takes (CriticalMaps' rider
+    /// annotations). The handler runs only while this object is of that type.
+    @discardableResult
+    public func registerForTraitChanges<TraitEnvironment: UITraitEnvironment>(_ traits: [UITrait], handler: @escaping @MainActor (TraitEnvironment, UITraitCollection) -> Void) -> UITraitChangeRegistration {
+        let registration = UITraitChangeRegistration()
+        traitChangeObservers.append(TraitChangeObserver(registration: registration, traits: traits) { [weak self] previous in
+            guard let environment = self as? TraitEnvironment else { return }
+            handler(environment, previous)
+        })
+        return registration
+    }
+
     /// Calls `action` on `target` (or this object) whenever one of `traits` changes.
     @discardableResult
     public func registerForTraitChanges(_ traits: [UITrait], target: AnyObject? = nil, action: @escaping @MainActor (AnyObject, UITraitCollection) -> Void) -> UITraitChangeRegistration {

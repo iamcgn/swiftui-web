@@ -14,6 +14,19 @@ import UIKit
     }
 }
 
+/// A non-final view that observes its own traits with a handler typed `Self`, as CriticalMaps'
+/// rider annotation view does.
+@MainActor private class SelfObserver: UIView {
+    var styles: [UIUserInterfaceStyle] = []
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
+            self.styles.append(self.traitCollection.userInterfaceStyle)
+        }
+    }
+    required init?(coder: NSCoder) { nil }
+}
+
 @MainActor private final class Screen: UIViewController {
     var previous: [UIUserInterfaceStyle?] = []
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -73,5 +86,22 @@ import UIKit
         #expect(sizeChanges == 2 && screen.traitCollection.horizontalSizeClass == .regular && UIScreen.main.traitCollection.userInterfaceIdiom == .pad)
         scene.layout(in: CGSize(width: 320, height: 480))
         scene.configureScreen(size: CGSize(width: 320, height: 480), scale: 2)
+    }
+
+    @Test func aHandlerTypedSelfHearsTheChange() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 480), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let view = SelfObserver(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+        root.view.addSubview(view)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        view.overrideUserInterfaceStyle = .dark
+        #expect(view.styles.last == .dark)
+        view.overrideUserInterfaceStyle = .unspecified
+        #expect(view.styles.last == .light)
     }
 }
