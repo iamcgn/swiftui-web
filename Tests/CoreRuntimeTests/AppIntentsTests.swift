@@ -345,4 +345,122 @@ private struct RunIntent: AppIntent {
         #expect(IntentParameter<Measurement<UnitInformationStorage>?>.InformationStorage.allCases.count > 30)
     }
 }
+private struct Book: AppEntity {
+    let id: String
+    @Property(title: "Title") var title: String
+    @Property(title: "Pages") var pages: Int
+
+    init(id: String, title: String, pages: Int) {
+        self.id = id
+        self.title = title
+        self.pages = pages
+    }
+
+    static let all = [Book(id: "a", title: "Dune", pages: 412), Book(id: "b", title: "Emma", pages: 474), Book(id: "c", title: "Dracula", pages: 418)]
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Book" }
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: LocalizedStringResource(stringLiteral: title)) }
+    static var defaultQuery: BookQuery { BookQuery() }
+}
+
+private enum BookFilter: Equatable {
+    case titleIs(String)
+    case titleHas(String)
+    case pagesBetween(Int, Int)
+}
+
+private struct BookQuery: EntityPropertyQuery {
+    typealias ComparatorMappingType = BookFilter
+
+    static let properties = QueryProperties {
+        Property(\Book.$title) {
+            EqualToComparator { BookFilter.titleIs($0) }
+            ContainsComparator { BookFilter.titleHas($0) }
+        }
+        Property(\Book.$pages) {
+            IsBetweenComparator { BookFilter.pagesBetween($0, $1) }
+        }
+    }
+    static let sortingOptions = SortingOptions {
+        SortableBy(\Book.$title)
+    }
+
+    func entities(for identifiers: [String]) async throws -> [Book] { Book.all.filter { identifiers.contains($0.id) } }
+
+    func entities(matching comparators: [BookFilter], mode: ComparatorMode, sortedBy: [Sort], limit: Int?) async throws -> [Book] {
+        var books = Book.all.filter { book in
+            let hits = comparators.map { filter in
+                switch filter {
+                case .titleIs(let title): book.title == title
+                case .titleHas(let part): book.title.contains(part)
+                case .pagesBetween(let low, let high): (low...high).contains(book.pages)
+                }
+            }
+            return mode == .and ? hits.allSatisfy { $0 } : hits.contains(true)
+        }
+        books.sort { $0.title < $1.title }
+        if sortedBy.first?.order == .descending { books.reverse() }
+        return limit.map { Array(books.prefix($0)) } ?? books
+    }
+}
+
+private struct ReaderSettings: UniqueAppEntity {
+    var fontSize = 17
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Reader Settings" }
+    static var defaultQuery: UniqueAppEntityProvider<ReaderSettings> { UniqueAppEntityProvider { ReaderSettings() } }
+}
+
+private struct Digest: TransientAppEntity {
+    @Property(title: "Text") var text: String
+    init() { text = "" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Digest" }
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: LocalizedStringResource(stringLiteral: text)) }
+}
+
+@Suite struct AppIntentsEntityQueryTests {
+    @Test func aPropertyQueryKeepsItsComparatorsAndFindsWhatTheyMatch() async throws {
+        let title = try #require(BookQuery.properties[\Book.$title] as? EntityQueryProperty<Book, EntityProperty<String>, BookFilter>)
+        #expect(title.operations == [.equalTo, .contains])
+        #expect(title.map(.contains, ["Dr"]) == .titleHas("Dr"))
+        #expect(title.map(.hasPrefix, ["D"]) == nil)
+        let pages = try #require(BookQuery.properties[\Book.$pages] as? EntityQueryProperty<Book, EntityProperty<Int>, BookFilter>)
+        #expect(pages.map(.isBetween, [400, 420]) == .pagesBetween(400, 420))
+        #expect(BookQuery.sortingOptions[\Book.$title] != nil && BookQuery.sortingOptions[\Book.$pages] == nil)
+
+        let query = BookQuery()
+        let found = try await query.entities(matching: [.titleHas("D"), .pagesBetween(400, 415)], mode: .and,
+                                             sortedBy: [EntityQuerySort(by: \Book.$title, order: .descending)], limit: nil)
+        #expect(found.map(\.id) == ["a"])
+        let either = try await query.entities(matching: [.titleIs("Emma"), .pagesBetween(410, 420)], mode: .or,
+                                              sortedBy: [EntityQuerySort(by: \Book.$title, order: .descending)], limit: 2)
+        #expect(either.map(\.id) == ["b", "a"])
+    }
+
+    @Test func aUniqueEntityIsTheOneItsProviderMakes() async throws {
+        let query = ReaderSettings.defaultQuery
+        let settings = try await query.uniqueEntity()
+        #expect(settings.fontSize == 17 && settings.id == ReaderSettings.persistentIdentifier)
+        #expect(try await query.entities(for: [settings.id]).count == 1)
+        #expect(try await query.entities(for: ["other"]).isEmpty)
+        #expect(try await query.suggestedEntities().count == 1)
+        await #expect(throws: AppIntentError.self) { try await UniqueAppEntityProvider<ReaderSettings>().uniqueEntity() }
+        #expect(settings.displayRepresentation.title.key == "Reader Settings")
+    }
+
+    @Test func transientFileAndIdentifierValuesReadBack() async throws {
+        #expect(try await Digest.defaultQuery.entities(for: [Digest().id]).isEmpty)
+
+        let file = FileEntityIdentifier.file(url: URL(string: "file:///tmp/a.txt")!)
+        #expect(!file.isDraft && FileEntityIdentifier.entityIdentifier(for: file.entityIdentifierString) == file)
+        let draft = FileEntityIdentifier.draft(identifier: UUID())
+        #expect(draft.isDraft && FileEntityIdentifier.entityIdentifier(for: draft.entityIdentifierString) == draft)
+
+        let book = EntityIdentifier(for: Book.all[1])
+        #expect(book.entityType == Book.persistentIdentifier && book.identifier == "b")
+        #expect(EntityIdentifier(activityIdentifier: book.description) == book)
+
+        #expect(StringSearchCriteria(term: "dune").term == "dune")
+        #expect(StringSearchScope.allCases.count == 4 && StringSearchScope.caseDisplayRepresentations[.tv]?.title.key == "TV")
+        #expect(EntityPropertyModifiers([.readOnly, .async]).contains(.async))
+    }
+}
 #endif
