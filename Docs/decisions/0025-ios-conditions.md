@@ -38,11 +38,17 @@ with upstream's line numbers. A later step could do this for every app and drop 
 
 ## Amendment (2026-12-07): Foundation's halves
 
-`canImport(FoundationEssentials)` and `canImport(FoundationInternationalization)` are false on an
-iPhone, where Foundation is one module, and the same rewrite now reads them as false in `#if` and
-`#elseif` lines (scripts/ios-conditions.py, and the coverage sweep's `--ios` mode for apps and
-the packages it builds from source). The wasm SDK has both modules, but a file that imports
-FoundationEssentials sees its `URL`, `Data` and `JSONDecoder` beside WebFoundation's, which the
-rest of the app uses (decision 0017), so its lookups are ambiguous: swift-openapi-runtime 1.13,
-which imports FoundationEssentials wherever it can, failed with 45 errors. Read as on an iPhone,
-the package imports Foundation and uses the same types as the app that calls it.
+FoundationEssentials and FoundationInternationalization are not modules on an iPhone, where
+Foundation is one module. The wasm SDK has both, and a file that imports FoundationEssentials sees
+its `URL`, `Data` and `JSONDecoder` beside WebFoundation's, which the rest of the app uses
+(decision 0017), so its lookups are ambiguous: swift-openapi-runtime 1.13, which imports
+FoundationEssentials wherever it can, failed with 45 errors. The rewrite (scripts/ios-conditions.py,
+and the coverage sweep's `--ios` mode for apps and the packages it builds from source) makes a
+whole-module import of either half an import of Foundation, on the same line.
+
+`canImport` of either half stays true. Reading it as false, as on an iPhone, was tried first and
+broke more than it fixed: on an iPhone such a file takes its `canImport(Darwin)` branch, but
+`canImport(Darwin)` is false on wasm, so a package with a Darwin, Glibc, FoundationEssentials chain
+lost every branch (Alamofire's `Instant` had no `init()`), and swift-http-types and
+swift-openapi-runtime took their CoreFoundation paths. With the import rewritten, the
+FoundationEssentials branch compiles against WebFoundation.
