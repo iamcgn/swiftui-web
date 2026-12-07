@@ -35,3 +35,14 @@ in CI is the measure.
 The app's source is still upstream's, unchanged; what changes is the platform it is compiled
 for, which is the platform it is written for. Diagnostics name `Apps/ios-sources/...` paths
 with upstream's line numbers. A later step could do this for every app and drop the list.
+
+## Amendment (2026-12-07): Foundation's halves
+
+`canImport(FoundationEssentials)` and `canImport(FoundationInternationalization)` are false on an
+iPhone, where Foundation is one module, and the same rewrite now reads them as false in `#if` and
+`#elseif` lines (scripts/ios-conditions.py, and the coverage sweep's `--ios` mode for apps and
+the packages it builds from source). The wasm SDK has both modules, but a file that imports
+FoundationEssentials sees its `URL`, `Data` and `JSONDecoder` beside WebFoundation's, which the
+rest of the app uses (decision 0017), so its lookups are ambiguous: swift-openapi-runtime 1.13,
+which imports FoundationEssentials wherever it can, failed with 45 errors. Read as on an iPhone,
+the package imports Foundation and uses the same types as the app that calls it.
