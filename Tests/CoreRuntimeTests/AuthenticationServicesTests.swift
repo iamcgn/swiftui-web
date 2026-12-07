@@ -353,4 +353,92 @@ private func json(_ object: [String: Any]) -> String {
         #expect((error as? ASAuthorizationError)?.code == .notHandled)
     }
 }
+
+// Credential exchange and reporting (iOS 26): the exchange format round-trips through JSON,
+// exporting and importing end as a page with no credential manager, and reports and saved
+// passwords go to the browser's Signal API and password store.
+extension WebAuthenticationSessionTests {
+    @Test func exportedCredentialDataRoundTripsThroughJSON() throws {
+        let field = ASImportableEditableField(fieldType: .concealedString, value: "hunter2", label: "Password")
+        let item = ASImportableItem(id: Data([1]), created: Date(timeIntervalSince1970: 0), lastModified: Date(timeIntervalSince1970: 60),
+                                    title: "Example", scope: ASImportableCredentialScope(urls: [URL(string: "https://example.com")!]),
+                                    credentials: [.basicAuthentication(.init(userName: ASImportableEditableField(fieldType: .string, value: "sam"),
+                                                                             password: field)),
+                                                  .totp(.init(secret: Data([9, 9]), issuer: "Example")),
+                                                  .note(.init(content: ASImportableEditableField(fieldType: .string, value: "hi")))],
+                                    tags: ["work"])
+        let account = ASImportableAccount(id: Data([7]), userName: "sam", email: "sam@example.com",
+                                          collections: [ASImportableCollection(id: Data([2]), created: Date(timeIntervalSince1970: 0),
+                                                                               lastModified: Date(timeIntervalSince1970: 0), title: "Work",
+                                                                               items: [ASImportableLinkedItem(item: Data([1]))])],
+                                          items: [item])
+        let data = ASExportedCredentialData(accounts: [account], exporterRelyingPartyIdentifier: "example.com",
+                                            exporterDisplayName: "Example", timestamp: Date(timeIntervalSince1970: 120))
+        #expect(data.formatVersion == .v1 && ASExportedCredentialData.FormatVersion.allCases == [.v1])
+        let decoded = try JSONDecoder().decode(ASExportedCredentialData.self, from: JSONEncoder().encode(data))
+        #expect(decoded == data)
+        guard case let .totp(totp) = decoded.accounts.first?.items.first?.credentials[1] else { Issue.record("no TOTP"); return }
+        #expect(totp.period == 30 && totp.digits == 6 && totp.algorithm == .sha1)
+        #expect(ASImportableEditableField.FieldType.yearMonth.rawValue == "year-month")
+    }
+
+    @Test func exportingAndImportingEndWithoutACredentialManager() async throws {
+        let export = EnvironmentValues().credentialExportManager
+        do {
+            _ = try await export.requestExport(for: nil)
+            Issue.record("export went ahead")
+        } catch ASAuthorizationError.credentialExport {}
+        do {
+            _ = try await EnvironmentValues().credentialImportManager.importCredentials(token: UUID())
+            Issue.record("import went ahead")
+        } catch ASAuthorizationError.credentialImport {}
+    }
+
+    @Test func reportsGoToTheSignalAPI() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        browser.answer = ("{}", nil)
+        let manager = EnvironmentValues().credentialDataManager
+        await manager.reportUnknownPublicKeyCredential(relyingPartyIdentifier: "example.com", credentialID: Data([0xFB, 0xFF]))
+        #expect(browser.method == "signalUnknownCredential")
+        #expect(browser.options["rpId"] as? String == "example.com" && browser.options["credentialId"] as? String == "-_8")
+        await manager.reportAllAcceptedPublicKeyCredentials(relyingPartyIdentifier: "example.com", userHandle: Data("sam".utf8),
+                                                            acceptedCredentialIDs: [Data([1]), Data([2])])
+        #expect(browser.method == "signalAllAcceptedCredentials")
+        #expect(browser.options["userId"] as? String == b64url(Array("sam".utf8)))
+        #expect(browser.options["allAcceptedCredentialIds"] as? [String] == [b64url([1]), b64url([2])])
+        await ASCredentialDataManager().reportPublicKeyCredentialUpdate(relyingPartyIdentifier: "example.com", userHandle: Data("sam".utf8),
+                                                                        newName: "Sam Lee")
+        #expect(browser.method == "signalCurrentUserDetails")
+        #expect(browser.options["name"] as? String == "Sam Lee" && browser.options["displayName"] as? String == "Sam Lee")
+    }
+
+    @Test func savingAPasswordGoesToThePasswordStore() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        browser.answer = ("{}", nil)
+        let manager = EnvironmentValues().credentialDataManager
+        try await manager.save(password: ASPasswordCredential(user: "sam", password: "hunter2"), for: URL(string: "https://example.com")!,
+                               title: "Example")
+        #expect(browser.method == "store")
+        #expect(browser.options["id"] as? String == "sam" && browser.options["password"] as? String == "hunter2")
+        #expect(browser.options["name"] as? String == "Example")
+        browser.answer = (nil, "NotSupportedError")
+        do {
+            try await manager.save(password: ASPasswordCredential(user: "sam", password: "hunter2"), for: URL(string: "https://example.com")!)
+            Issue.record("saved without a store")
+        } catch ASAuthorizationError.notHandled {}
+    }
+
+    @Test func extensionAndIdentityStoreErrorsMatchTheirCodes() {
+        let error: any Error = ASExtensionError(.userCanceled)
+        #expect(ASExtensionError.userCanceled ~= error)
+        #expect(!(ASExtensionError.failed ~= error))
+        #expect(ASExtensionError.errorDomain == ASExtensionErrorDomain && ASExtensionError(.credentialIdentityNotFound).errorCode == 101)
+        let store: any Error = ASCredentialIdentityStoreError(.storeDisabled)
+        #expect(ASCredentialIdentityStoreError.storeDisabled ~= store)
+        #expect(ASCredentialIdentityStoreError(.storeBusy).errorCode == 2)
+        #expect(ASAuthorizationError(.deviceNotConfiguredForPasskeyCreation).errorCode == 1010)
+    }
+}
 #endif
