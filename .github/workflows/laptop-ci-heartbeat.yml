@@ -3,8 +3,8 @@ name: Laptop CI heartbeat
 # never run there), every 20 minutes, so CI's pick job can tell it is up before it sends a pull
 # request's browser job there. Until that runner is registered and online the beat waits, the
 # next one replaces it, and with no passing beat the pick never chooses it. The beat also checks
-# that the runner's macOS user has what the browser job needs, and fails naming what is missing,
-# so a runner set up short of it is never picked. No pull request triggers it.
+# that the runner's macOS user has what the browser job needs, a login session included (WebGL
+# needs one), and fails naming what is missing, so a runner set up short of it is never picked. No pull request triggers it.
 on:
   schedule:
     - cron: "10,30,50 * * * *"
@@ -34,6 +34,9 @@ jobs:
             fi
           done
           [ -d "/Applications/Google Chrome.app" ] || missing+=("Google Chrome in /Applications")
+          # Chrome's WebGL hands back no frames outside a login session: the runner must start from
+          # ghci's LaunchAgent, with ghci logged in (fast user switching; again after a restart).
+          launchctl print "gui/$(id -u)" >/dev/null 2>&1 || missing+=("a login session for $(whoami) (log in as $(whoami) with fast user switching, then switch back)")
           sdk=
           for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
                    /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
