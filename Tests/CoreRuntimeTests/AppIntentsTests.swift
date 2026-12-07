@@ -236,4 +236,113 @@ private struct Shortcuts: AppShortcutsProvider {
         #expect(IntentLog.shared.entries == ["ping"])
     }
 }
+private final class Pantry: Sendable {
+    let shelves: Int
+    init(shelves: Int) { self.shelves = shelves }
+}
+
+private struct CountShelvesIntent: AppIntent {
+    static var title: LocalizedStringResource { "Count shelves" }
+    @Dependency var pantry: Pantry
+    @Parameter(title: "Label", inputOptions: String.IntentInputOptions(keyboardType: .URL, capitalizationType: .none)) var label: String?
+    @Parameter(title: "Lit", displayName: Bool.IntentDisplayName(true: "On", false: "Off")) var lit: Bool?
+    @Parameter(title: "When", kind: .time) var when: Date?
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> { .result(value: pantry.shelves) }
+}
+
+/// Dependencies an app registers reach its intents; parameter options stay on the parameter;
+/// the error kinds describe themselves; a sort keeps its property and order.
+@Suite(.serialized) struct AppIntentsDependencyTests {
+    @Test func anIntentReadsTheDependencyTheAppAdded() async throws {
+        AppDependencyManager.shared.add(dependency: Pantry(shelves: 4))
+        let intent = CountShelvesIntent()
+        #expect(intent.pantry.shelves == 4)
+        AppDependencyManager.shared.add(dependency: Pantry(shelves: 6))
+        #expect(intent.pantry.shelves == 6)
+        let manager = AppDependencyManager()
+        manager.add(key: "count", dependency: 3)
+        #expect(AppDependency<Int>(key: "count", manager: manager).wrappedValue == 3)
+        #expect(AppDependency<String>(key: "missing", manager: manager, default: "none").wrappedValue == "none")
+        #expect(throws: AppDependencyManager.Error.self) { _ = try manager.value(String.self, key: "count") }
+    }
+
+    @Test func parametersKeepTheirOptions() {
+        let intent = CountShelvesIntent()
+        #expect(intent.$label.inputOptions?.keyboardType == .URL)
+        #expect(intent.$label.inputOptions?.capitalizationType == String.IntentInputOptions.CapitalizationType.none)
+        #expect(intent.$lit.displayName?.true.key == "On")
+        #expect(intent.$when.dateKind == .time)
+        #expect(intent.$label.controlStyle == .stepper)
+    }
+
+    @Test func errorKindsDescribeThemselves() {
+        #expect(AppIntentError.Unrecoverable.entityNotFound.description == "The item could not be found.")
+        #expect(AppIntentError.PermissionRequired.location(precise: true).description == "The intent needs permission to use your precise location.")
+        #expect(AppIntentError.UserActionRequired.signin.description == "Sign in to the app first.")
+        let sort = EntityQuerySort<Note>(by: \Note.id, order: .descending)
+        #expect(sort.order == .descending && sort.by == (\Note.id as PartialKeyPath<Note>))
+        #expect(IntentModes([.background, .foreground]).contains(.foreground))
+    }
+}
+
+@MainActor private final class RanIntents {
+    static let shared = RanIntents()
+    var count = 0
+}
+
+private struct TurnOnLightsIntent: AppIntent {
+    static var title: LocalizedStringResource { "Turn On Lights" }
+    func perform() async throws -> some IntentResult {
+        await MainActor.run { RanIntents.shared.count += 1 }
+        return .result()
+    }
+}
+
+@Suite @MainActor struct AppIntentsValueTests {
+    @Test func peopleAndMoneyKeepWhatTheAppSet() {
+        let ada = IntentPerson(identifier: .contact("ada"),
+                               name: .components(PersonNameComponents(givenName: "Ada", familyName: "Lovelace")),
+                               handle: .init(value: .emailAddress("ada@example.com"), label: .work))
+        #expect(ada.displayRepresentation.title.key == "Ada Lovelace")
+        #expect(ada.handle?.label == .work && !ada.isMe)
+        #expect(IntentPerson(identifier: .applicationDefined("me"), name: .displayName("Me"), isMe: true).displayRepresentation.title.key == "Me")
+        let fee = IntentCurrencyAmount(amount: 12, currencyCode: "USD")
+        #expect(fee == IntentCurrencyAmount(amount: 12, currencyCode: "USD"))
+        let card = IntentPaymentMethod(name: "Visa", paymentType: .credit, identificationHint: "4242")
+        #expect(card.paymentType == .credit && card.displayRepresentation.title.key == "Visa")
+        #expect(IntentWidgetFamily.allCases.count == 8)
+        _ = [ConfirmationActionName.pay, .turnOn, .startNavigation]
+    }
+
+    @Test func accessibilityActionsBuildWithIntents() {
+        let view = Text("Lights")
+            .accessibilityAction(intent: TurnOnLightsIntent())
+            .accessibilityAction(named: Text("Turn on"), intent: TurnOnLightsIntent())
+            .accessibilityAction(intent: TurnOnLightsIntent()) { Text("On") }
+            .onAppIntentExecution(TurnOnLightsIntent.self) { _ in }
+        _ = view
+        #expect(RanIntents.shared.count == 0)
+    }
+}
+
+private struct RunIntent: AppIntent {
+    static var title: LocalizedStringResource { "Run" }
+    @Parameter(title: "Distance", defaultUnit: .miles, supportsNegativeNumbers: false)
+    var distance: Measurement<UnitLength>?
+    @Parameter(title: "Heat", defaultUnit: .celsius, defaultUnitAdjustForLocale: false)
+    var heat: Measurement<UnitTemperature>?
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@Suite @MainActor struct AppIntentsMeasurementTests {
+    @Test func measurementParametersKeepTheirUnits() {
+        let intent = RunIntent()
+        #expect(intent.$distance.defaultUnitName == "miles")
+        #expect(!intent.$distance.supportsNegativeNumbers && intent.$distance.unitAdjustForLocale)
+        #expect(intent.$heat.defaultUnitName == "celsius" && !intent.$heat.unitAdjustForLocale)
+        #expect(IntentParameter<Measurement<UnitLength>?>.Length.allCases.contains(.nauticalMiles))
+        #expect(IntentParameter<Measurement<UnitInformationStorage>?>.InformationStorage.allCases.count > 30)
+    }
+}
 #endif

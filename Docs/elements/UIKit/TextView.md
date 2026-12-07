@@ -108,7 +108,11 @@ character ranges are the same. The lines come from the text engine with the text
 wrapping at the container's width less its line fragment padding (a zero or unbounded width
 leaves the text unwrapped); a line fragment is the container's width wide and a line pitch tall
 and owns the characters up to the next line's first (its trailing space and newline); its used
-rectangle is the line's width with the padding either side. A glyph sits after the width of
+rectangle is the line's width with the padding either side. In a stand-alone storage the
+paragraph style spaces the lines (2026-12-05, GistHub's Markdown through StyledTextKit): a line
+fragment also takes its paragraph's `lineSpacing` below the line, and a paragraph's last line
+its `paragraphSpacing` and the next paragraph's `paragraphSpacingBefore`; the text's last line
+takes none. A glyph sits after the width of
 the line's text before it, so `boundingRect(forGlyphRange:in:)`, `location(forGlyphAt:)`,
 `enumerateLineFragments`, `characterIndex(for:in:fractionOfDistanceBetweenInsertionPoints:)`
 and the rest answer from that; a text view's layout manager answers for the text as the view
@@ -128,3 +132,20 @@ middle). Its host input stays the text field's: the scene's key-input relay skip
 Not done: exclusion paths and the extra line fragment after a final newline in the layout
 manager's answers, glyph drawing (`drawGlyphs`), TextKit 2 (`textLayoutManager`),
 `UITextView(frame:textContainer:)`. `TextKitTests`.
+
+## Styling edits (2026-12-05; IceCubes' status editor)
+
+`allowsEditingTextAttributes` (off by default, as in UIKit) lets the person style the text:
+`toggleBoldface(_:)`, `toggleItalics(_:)` and `toggleUnderline(_:)` (`UIResponderStandardEditActions`)
+put the style on each run of the selection unless all of it has it already, in which case they take
+it off, keeping the selection and telling the delegate the text changed; with nothing selected they
+change the typing attributes. Bold and italic swap the run's font for the one with the trait;
+underline sets `.underlineStyle`, which the view draws as one line a tenth of the point size below
+the baseline (1 pt thick per 17 pt) for any style, under the run's characters on each line it reaches (measured as the selection's highlight is, since one drawn fragment can hold several runs in the same font). With the Objective-C runtime the main menu's
+Format ▸ Font holds Bold ⌘B, Italic ⌘I and Underline ⌘U, which reach an editing text view that
+allows them through `canPerformAction(_:withSender:)`; a responder whose class doesn't implement
+these actions doesn't take them, so the keys still reach `pressesBegan` elsewhere.
+`TextViewLooksTests.stylingEditsTheSelectionWhenAllowed`.
+
+Not done: the edit menu's own Format submenu, `UITextField.allowsEditingTextAttributes`, and
+underline styles other than a single line (thick, double, dotted).

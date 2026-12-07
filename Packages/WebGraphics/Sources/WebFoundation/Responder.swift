@@ -177,6 +177,18 @@ public final class NSItemProvider: @unchecked Sendable {
     public convenience init(object: _WebNSString) { self.init(object: object.string) }
     #endif
 
+    /// An item carrying a file: the URL, registered as a file URL and named after the file.
+    /// Returns nil for a URL that is not a file URL.
+    public convenience init?(contentsOf fileURL: URL?) {
+        guard let fileURL, fileURL.isFileURL else { return nil }
+        self.init()
+        suggestedName = fileURL.lastPathComponent
+        registerItem(fileURL, typeIdentifier: "public.file-url")
+    }
+
+    /// The name a receiver should give the item if it saves it to a file.
+    public var suggestedName: String?
+
     public convenience init(item: Any?, typeIdentifier: String?) {
         self.init()
         if let item, let typeIdentifier { registerItem(item, typeIdentifier: typeIdentifier) }

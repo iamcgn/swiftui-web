@@ -297,6 +297,22 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["typed1"]?.minY == 37 && r.probeFrames["typed3"]?.minY == 85)
     }
 
+    /// A column sorted by a comparator the app keeps (Hipstapaper's `TableColumn(title,
+    /// sortUsing: .title)` with a `static var` of `KeyPathComparator`): it sorts by the
+    /// comparator's key path, and the header sets the comparator's order.
+    @Test func columnsSortedByAComparator() {
+        let byCount = KeyPathComparator(\Fruit.count, order: .reverse)
+        let count: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn("Count", sortUsing: byCount) { Text("\($0.count)") }
+        #expect(count._column.title == "Count" && count._column.keyPath == (\Fruit.count as PartialKeyPath<Fruit>))
+        let forward = count._column.makeComparator?(.forward)
+        #expect(forward?.keyPath == (\Fruit.count as PartialKeyPath<Fruit>) && forward?.order == .forward)
+        #expect(Self.fruits.sorted(using: count._column.makeComparator!(.reverse)).map(\.id) == [3, 2, 1])
+        let name: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn(Text("Name"), sortUsing: KeyPathComparator(\Fruit.name)) { Text($0.name) }
+        let title = String("Color")
+        let color: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn(title, sortUsing: KeyPathComparator(\Fruit.color)) { Text($0.color) }
+        #expect(name._column.title == "Name" && color._column.title == "Color")
+    }
+
     /// A column is `TableColumnContent` of its row and comparator, so it can be passed to a
     /// generic function and kept in a property of opaque column content used in a table.
     @Test func columnsAreTableColumnContent() {

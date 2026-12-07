@@ -20,7 +20,9 @@ open class SFSafariViewController: UIViewController {
     open class Configuration {
         public var entersReaderIfAvailable = false
         public var barCollapsingEnabled = true
-        public var activityButton: Any?
+        /// The share extension button the controller's toolbar shows (kept; the web's bar has no
+        /// share button).
+        public var activityButton: ActivityButton?
         public var eventAttribution: Any?
         /// Required, as an Objective-C class's is, so `Self()` makes one (Mlem's `default`).
         public required init() {}
@@ -112,11 +114,17 @@ public protocol SFSafariViewControllerDelegate: AnyObject {
     func safariViewControllerDidFinish(_ controller: SFSafariViewController)
     func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool)
     func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL)
+    func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity]
+    func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType]
+    func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController)
 }
 
 extension SFSafariViewControllerDelegate {
     public func safariViewControllerDidFinish(_ controller: SFSafariViewController) {}
     public func safariViewController(_ controller: SFSafariViewController, didCompleteInitialLoad didLoadSuccessfully: Bool) {}
     public func safariViewController(_ controller: SFSafariViewController, initialLoadDidRedirectTo URL: URL) {}
+    public func safariViewController(_ controller: SFSafariViewController, activityItemsFor URL: URL, title: String?) -> [UIActivity] { [] }
+    public func safariViewController(_ controller: SFSafariViewController, excludedActivityTypesFor URL: URL, title: String?) -> [UIActivity.ActivityType] { [] }
+    public func safariViewControllerWillOpenInBrowser(_ controller: SFSafariViewController) {}
 }
 #endif

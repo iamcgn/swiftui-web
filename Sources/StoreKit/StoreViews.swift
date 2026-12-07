@@ -224,6 +224,19 @@ public struct ProductView<Icon: View, PlaceholderIcon: View>: View {
         self.init(id: product.id, product: product, icon: AnyView(icon()))
     }
 
+    /// A product's view whose icon follows loading its promotional icon. No product has one on
+    /// the web, so the icon is drawn for `.unavailable`.
+    public init(_ product: Product, @ViewBuilder icon: (ProductIconPhase) -> Icon) where PlaceholderIcon == EmptyView {
+        self.init(id: product.id, product: product, icon: AnyView(icon(.unavailable)))
+    }
+
+    /// A product's view by its identifier, whose icon follows loading its promotional icon. The
+    /// product never loads on the web, so the placeholder icon is drawn.
+    public init(id productID: Product.ID, @ViewBuilder icon: (ProductIconPhase) -> Icon,
+                @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        self.init(id: productID, product: nil, icon: AnyView(placeholderIcon()))
+    }
+
     public var body: some View {
         if styled {
             _ProductViewBody(configuration: configuration)
@@ -275,19 +288,27 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
         let product: Product?
     }
     private let items: [Item]
-    private let icon: (Product) -> Icon
+    private let icon: (Product, ProductIconPhase) -> Icon
     private let placeholderIcon: PlaceholderIcon
 
     public init(ids: some Collection<Product.ID>, prefersPromotionalIcon: Bool = false,
                 @ViewBuilder icon: @escaping (Product) -> Icon, @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
         items = ids.map { Item(id: $0, product: nil) }
-        self.icon = icon
+        self.icon = { product, _ in icon(product) }
         self.placeholderIcon = placeholderIcon()
     }
 
     public init(products: some Collection<Product>, prefersPromotionalIcon: Bool = false,
                 @ViewBuilder icon: @escaping (Product) -> Icon, @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
         items = products.map { Item(id: $0.id, product: $0) }
+        self.icon = { product, _ in icon(product) }
+        self.placeholderIcon = placeholderIcon()
+    }
+
+    /// A store whose icons follow loading each product's promotional icon (none loads on the web).
+    public init(ids: some Collection<Product.ID>, @ViewBuilder icon: @escaping (Product, ProductIconPhase) -> Icon,
+                @ViewBuilder placeholderIcon: () -> PlaceholderIcon) {
+        items = ids.map { Item(id: $0, product: nil) }
         self.icon = icon
         self.placeholderIcon = placeholderIcon()
     }
@@ -297,7 +318,7 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
             VStack(spacing: 16) {
                 ForEach(items) { item in
                     if let product = item.product {
-                        ProductView(product) { icon(product) }
+                        ProductView(product) { (phase: ProductIconPhase) in icon(product, phase) }
                     } else {
                         ProductView(id: item.id, icon: { EmptyView() }, placeholderIcon: { placeholderIcon })
                     }
@@ -309,6 +330,13 @@ public struct StoreView<Icon: View, PlaceholderIcon: View>: View {
 }
 
 extension StoreView where PlaceholderIcon == EmptyView {
+    /// A store of products whose icons follow loading each one's promotional icon.
+    public init(products: some Collection<Product>, @ViewBuilder icon: @escaping (Product, ProductIconPhase) -> Icon) {
+        items = products.map { Item(id: $0.id, product: $0) }
+        self.icon = icon
+        placeholderIcon = EmptyView()
+    }
+
     public init(ids: some Collection<Product.ID>, prefersPromotionalIcon: Bool = false, @ViewBuilder icon: @escaping (Product) -> Icon) {
         self.init(ids: ids, prefersPromotionalIcon: prefersPromotionalIcon, icon: icon, placeholderIcon: { EmptyView() })
     }
@@ -532,6 +560,47 @@ extension View {
     ) -> some View {
         task(priority: priority) { await action(.success(nil)) }
     }
+
+    /// Loads a product when the view appears. No product loads on the web: the action gets
+    /// `.unavailable`.
+    nonisolated public func storeProductTask(
+        for productID: Product.ID, priority: TaskPriority = .medium,
+        action: @escaping @MainActor @Sendable (Product.TaskState) async -> Void
+    ) -> some View {
+        task(priority: priority) { await action(.unavailable) }
+    }
+
+    /// Loads products when the view appears. None loads on the web: the action gets
+    /// `.success([], unavailable:)` with every identifier.
+    nonisolated public func storeProductsTask<Identifiers: Collection>(
+        for productIDs: Identifiers, priority: TaskPriority = .medium,
+        action: @escaping @MainActor @Sendable (Product.CollectionTaskState) async -> Void
+    ) -> some View where Identifiers.Element == Product.ID {
+        let unavailable = Array(productIDs)
+        return task(priority: priority) { await action(.success([], unavailable: unavailable)) }
+    }
+
+    /// Chooses the purchase options of store views inside this view. No purchase starts on the
+    /// web, so they are never asked for.
+    nonisolated public func inAppPurchaseOptions(_ options: ((Product) async -> Set<Product.PurchaseOption>)?) -> some View { self }
+
+    /// Draws a border around product icons in store views inside this view.
+    nonisolated public func productIconBorder() -> some View { self }
+
+    /// Sets the style of a subscription store's terms and privacy policy buttons.
+    nonisolated public func subscriptionStorePolicyForegroundStyle<S: ShapeStyle>(_ style: S) -> some View { self }
+
+    /// Sets the primary and secondary styles of a subscription store's policy buttons.
+    nonisolated public func subscriptionStorePolicyForegroundStyle<S1: ShapeStyle, S2: ShapeStyle>(_ primary: S1, _ secondary: S2) -> some View { self }
+
+    /// Adds a sign-in button to subscription stores inside this view. The store is empty on the
+    /// web, so no one signs in through it.
+    nonisolated public func subscriptionStoreSignInAction(_ action: (() -> Void)?) -> some View { self }
+
+    /// Sets the view a subscription store's terms or privacy policy button shows.
+    nonisolated public func subscriptionStorePolicyDestination<Destination: View>(
+        for policy: SubscriptionStorePolicyKind, @ViewBuilder destination: () -> Destination
+    ) -> some View { self }
 
     /// Shows the App Store's subscription management. There is none on the web, so the sheet
     /// closes as soon as it opens.

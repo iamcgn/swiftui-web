@@ -437,6 +437,18 @@ extension _NavigationTitleModifier: ViewModifier {
     }
 }
 
+/// `navigationTitle(_: Binding<String>)`: reads the binding each time the view updates.
+/// (Conformance in an extension, so the stored binding isn't main-actor isolated.)
+struct _NavigationTitleBindingModifier {
+    let title: Binding<String>
+}
+
+extension _NavigationTitleBindingModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content.modifier(_NavigationTitleModifier(title: title.wrappedValue))
+    }
+}
+
 package struct UnderNavigationBarKey: EnvironmentKey {
     package static let defaultValue = false
 }
@@ -516,6 +528,12 @@ extension View {
     @_disfavoredOverload
     nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View {
         modifier(_NavigationTitleModifier(title: String(title)))
+    }
+
+    /// Configures the view's title from a string binding: a title the person can rename where the
+    /// navigation bar allows it. The bar shows the binding's current value.
+    nonisolated public func navigationTitle(_ title: Binding<String>) -> some View {
+        modifier(_NavigationTitleBindingModifier(title: title))
     }
 
     /// Configures the view's subtitle for purposes of navigation. Stored only.

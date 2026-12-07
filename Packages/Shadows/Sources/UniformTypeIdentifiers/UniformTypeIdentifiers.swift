@@ -6,4 +6,5 @@
 #if os(WASI)
 @_exported import Foundation
 @_exported import struct WebGraphics.UTType
+@_exported import struct WebGraphics.UTTagClass
 #endif

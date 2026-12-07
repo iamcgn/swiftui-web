@@ -112,6 +112,7 @@ public struct AVError: Error, CustomStringConvertible, @unchecked Sendable {
         case sessionWasInterrupted = -11818
         case mediaServicesWereReset = -11819
         case decodeFailed = -11821
+        case fileAlreadyExists = -11823
         case fileFormatNotRecognized = -11828
         case operationNotSupportedForAsset = -11838
         case applicationIsNotAuthorizedToUseDevice = -11852

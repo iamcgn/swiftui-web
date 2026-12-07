@@ -35,6 +35,30 @@ extension UITextViewDelegate {
     public func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool { true }
 }
 
+/// A text view's `delegate` is typed as the scroll view delegate, as UIKit's property is to Swift
+/// code that reaches it through a scroll view; there the text view delegate's methods are
+/// optional, so an app calls them as `textView.delegate?.textViewDidChange?(textView)` (IceCubes'
+/// composer). These answer such a call: the delegate's method when the delegate is a text view
+/// delegate, and nil for any other delegate.
+extension UIScrollViewDelegate {
+    public var textViewDidChange: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidChange($0) }
+    }
+    public var textViewDidChangeSelection: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidChangeSelection($0) }
+    }
+    public var textViewDidBeginEditing: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidBeginEditing($0) }
+    }
+    public var textViewDidEndEditing: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidEndEditing($0) }
+    }
+}
+
 /// How a text item was interacted with (a tap invokes the default action).
 public enum UITextItemInteraction: Int, Sendable { case invokeDefaultAction = 0, presentActions, preview }
 
@@ -55,7 +79,7 @@ public struct UIDataDetectorTypes: OptionSet, Hashable, Sendable {
 
 /// A scrollable, multiline text region.
 @preconcurrency @MainActor
-open class UITextView: UIScrollView, HostTextInput, UITextInput {
+open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConfigurationSupporting, _UITextPasteTarget {
     /// No archive to decode on the web: nil, as for an archive this class cannot read.
     public required init?(coder: NSCoder) { return nil }
 
@@ -104,6 +128,20 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     private var settingAttributedText = false
     /// The font; nil draws UIKit's default, Helvetica 12 (its iOS metrics: 13.8 pt lines).
     open var font: UIFont? { didSet { textDidChange() } }
+    /// A text-style font follows the content size category of the view's traits, as a label's
+    /// does.
+    open var adjustsFontForContentSizeCategory = false { didSet { if adjustsFontForContentSizeCategory { followContentSizeCategory() } } }
+
+    private func followContentSizeCategory() {
+        guard adjustsFontForContentSizeCategory, let font, let style = font.textStyle else { return }
+        let scaled = UIFont.preferredFont(forTextStyle: style, compatibleWith: traitCollection)
+        if scaled != font { self.font = scaled }
+    }
+
+    override open func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory { followContentSizeCategory() }
+    }
     open var textColor: UIColor? = .label { didSet { if !applyingTextStorageEdit { invalidateTextStorage() }; setNeedsDisplay() } }
     /// The kinds of data a non-editable view shows as links.
     open var dataDetectorTypes: UIDataDetectorTypes = [] { didSet { textDidChange() } }
@@ -115,6 +153,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             guard selectedRange != oldValue else { return }
             // A new selection takes the attributes of the text it is in, as UIKit's does.
             storedTypingAttributes = nil
+            // A new selection ends the replace-on-insert mode, as UIKit's does.
+            if !insertingText { clearsOnInsertion = false }
             setNeedsDisplay()
             textViewDelegate?.textViewDidChangeSelection(self)
         }
@@ -153,11 +193,22 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     open var enablesReturnKeyAutomatically = false
     open var autocapitalizationType: UITextAutocapitalizationType = .sentences
     open var autocorrectionType: UITextAutocorrectionType = .default
+    /// Secure entry: the host's element takes no autocorrection, and the text cannot be copied
+    /// or cut. A text view shows its text either way, as UIKit's does.
+    open var isSecureTextEntry = false
+    /// Whether text inserted next replaces all the text (the selection is not shown meanwhile).
+    /// Changing the selection, or inserting, turns it off.
+    open var clearsOnInsertion = false { didSet { setNeedsDisplay() } }
+    private var insertingText = false
+    /// The delegate that shapes pasted items before they land (`paste(_:)`).
+    open weak var pasteDelegate: (any UITextPasteDelegate)?
+    var _pendingPaste: _UITextPaste?
     open var spellCheckingType: UITextSpellCheckingType = .default
     // Kept for the app; the browser's own smart punctuation and keyboard look apply.
     open var smartQuotesType: UITextSmartQuotesType = .default
     open var smartDashesType: UITextSmartDashesType = .default
     open var smartInsertDeleteType: UITextSmartInsertDeleteType = .default
+    open var inlinePredictionType: UITextInlinePredictionType = .default
     open var keyboardAppearance: UIKeyboardAppearance = .default
     open var textContentType: UITextContentType?
     /// The delegate is a text view delegate too (`UITextViewDelegate` refines the scroll
@@ -246,6 +297,12 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     /// The host's input element changed the text: the selection follows the end.
     func hostDidChange(_ newText: String) {
         guard newText != text else { return }
+        var newText = newText
+        if clearsOnInsertion, let inserted = Self.inserted(from: text ?? "", to: newText), !inserted.isEmpty {
+            // The element added `inserted` to the old text: it replaces the old text instead.
+            newText = inserted
+            clearsOnInsertion = false
+        }
         text = newText
         selectedRange = NSRange(location: newText.utf16.count, length: 0)
         textViewDelegate?.textViewDidChange(self)
@@ -262,9 +319,28 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         return String(decoding: utf16[start..<end], as: UTF16.self)
     }
 
-    /// Replaces the selection with `replacement` and puts the caret after it.
+    /// Replaces the selection with `replacement` and puts the caret after it (all the text,
+    /// when `clearsOnInsertion` is on and there is text to insert).
     private func replaceSelection(with replacement: String) {
-        replaceCharacters(in: selectedRange, with: replacement)
+        if clearsOnInsertion, !replacement.isEmpty {
+            clearsOnInsertion = false
+            replaceCharacters(in: NSRange(location: 0, length: (text ?? "").utf16.count), with: replacement)
+        } else {
+            replaceCharacters(in: selectedRange, with: replacement)
+        }
+    }
+
+    /// The text an edit from `old` to `new` inserted, when it only added text (nil when it removed
+    /// some of the old text).
+    static func inserted(from old: String, to new: String) -> String? {
+        let before = Array(old.utf16), after = Array(new.utf16)
+        guard after.count > before.count else { return nil }
+        var prefix = 0
+        while prefix < before.count, before[prefix] == after[prefix] { prefix += 1 }
+        var suffix = 0
+        while suffix < before.count - prefix, before[before.count - 1 - suffix] == after[after.count - 1 - suffix] { suffix += 1 }
+        guard prefix + suffix == before.count else { return nil }
+        return String(decoding: after[prefix..<(after.count - suffix)], as: UTF16.self)
     }
 
     /// Replaces a range of the text (UTF-16 offsets) with `replacement`, puts the caret after it
@@ -281,25 +357,55 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         } else {
             text = String(decoding: utf16[..<start], as: UTF16.self) + replacement + String(decoding: utf16[end...], as: UTF16.self)
         }
+        insertingText = true
         selectedRange = NSRange(location: start + replacement.utf16.count, length: 0)
+        insertingText = false
         textViewDelegate?.textViewDidChange(self)
         NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
     }
 
     override open func copy(_ sender: Any?) {
-        guard selectedRange.length > 0 else { return }
+        guard !isSecureTextEntry, selectedRange.length > 0 else { return }
         UIPasteboard.general.string = selectedText
     }
 
     override open func cut(_ sender: Any?) {
-        guard isEditable, selectedRange.length > 0 else { return }
+        guard !isSecureTextEntry, isEditable, selectedRange.length > 0 else { return }
         UIPasteboard.general.string = selectedText
         replaceSelection(with: "")
     }
 
+    /// Pastes the pasteboard's text over the selection; with a paste delegate, each item goes
+    /// through the delegate first.
     override open func paste(_ sender: Any?) {
-        guard isEditable, let string = UIPasteboard.general.string else { return }
+        guard isEditable else { return }
+        if let pasteDelegate {
+            let range = clearsOnInsertion ? UITextRange(start: beginningOfDocument, end: endOfDocument) : selectedTextRange!
+            _UITextPaste.run(on: self, delegate: pasteDelegate, range: range, attributes: typingAttributes)
+            return
+        }
+        guard let string = UIPasteboard.general.string else { return }
         replaceSelection(with: string)
+    }
+
+    /// The delegate's default paste: `string` replaces `range` (its runs kept when the view
+    /// holds attributed text) and the caret follows it.
+    func _pasteDefault(_ string: NSAttributedString, over range: UITextRange) -> UITextRange {
+        let characters = characterRange(range)
+        clearsOnInsertion = false
+        if storedAttributedText != nil {
+            let edited = NSMutableAttributedString(attributedString: attributedText)
+            edited.replaceCharacters(in: characters, with: string)
+            attributedText = edited
+            insertingText = true
+            selectedRange = NSRange(location: characters.location + string.length, length: 0)
+            insertingText = false
+            textViewDelegate?.textViewDidChange(self)
+            NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
+        } else {
+            replaceCharacters(in: characters, with: string.string)
+        }
+        return UITextRange(start: UITextPosition(offset: characters.location), end: UITextPosition(offset: characters.location + string.length))
     }
 
     override open func delete(_ sender: Any?) {
@@ -311,6 +417,77 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         selectedRange = NSRange(location: 0, length: (text ?? "").utf16.count)
     }
 
+    // MARK: Styling edits (allowsEditingTextAttributes)
+
+    /// Whether the person may style the text: with it, `toggleBoldface(_:)`, `toggleItalics(_:)`
+    /// and `toggleUnderline(_:)` (the Format menu's Bold, Italic and Underline, ⌘B, ⌘I and ⌘U) style the selection,
+    /// or the text typed next when nothing is selected. Off by default, as in UIKit.
+    open var allowsEditingTextAttributes = false
+
+    #if canImport(ObjectiveC)
+    override open func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if UIResponder._stylingActions.contains(action) { return allowsEditingTextAttributes && isEditable }
+        return super.canPerformAction(action, withSender: sender)
+    }
+    #endif
+
+    override open func toggleBoldface(_ sender: Any?) { toggleTrait(.traitBold) }
+    override open func toggleItalics(_ sender: Any?) { toggleTrait(.traitItalic) }
+
+    override open func toggleUnderline(_ sender: Any?) {
+        guard allowsEditingTextAttributes, isEditable else { return }
+        let underlined = { (attributes: [NSAttributedString.Key: Any]) in ((attributes[.underlineStyle] as? Int) ?? 0) != 0 }
+        restyle { attributes, adding in
+            if adding { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue } else { attributes[.underlineStyle] = nil }
+        } adding: { !$0.allSatisfy(underlined) }
+    }
+
+    /// Toggles a font trait: added to all of the selection unless all of it has it already.
+    private func toggleTrait(_ trait: UIFontDescriptor.SymbolicTraits) {
+        guard allowsEditingTextAttributes, isEditable else { return }
+        let font = { (attributes: [NSAttributedString.Key: Any]) in (attributes[.font] as? UIFont) ?? self.resolvedFont }
+        restyle { attributes, adding in
+            let current = font(attributes)
+            var traits = current.fontDescriptor.symbolicTraits
+            if adding { traits.insert(trait) } else { traits.remove(trait) }
+            if let descriptor = current.fontDescriptor.withSymbolicTraits(traits) {
+                attributes[.font] = UIFont(descriptor: descriptor, size: current.pointSize)
+            }
+        } adding: { !$0.allSatisfy { font($0).fontDescriptor.symbolicTraits.contains(trait) } }
+    }
+
+    /// Applies `change` to each run of the selection's attributes, or to the typing attributes
+    /// when nothing is selected; `adding` decides from the attributes as they are whether the
+    /// style goes on or comes off. The delegate hears a change to the text.
+    private func restyle(_ change: (inout [NSAttributedString.Key: Any], Bool) -> Void,
+                         adding: ([[NSAttributedString.Key: Any]]) -> Bool) {
+        let length = (text ?? "").utf16.count
+        let start = max(0, min(selectedRange.location, length))
+        let range = NSRange(location: start, length: max(0, min(selectedRange.location + selectedRange.length, length) - start))
+        guard range.length > 0 else {
+            var attributes = typingAttributes
+            change(&attributes, adding([attributes]))
+            typingAttributes = attributes
+            return
+        }
+        let edited = NSMutableAttributedString(attributedString: attributedText)
+        var pieces: [(NSRange, [NSAttributedString.Key: Any])] = []
+        edited.enumerateAttributes(in: range, options: []) { attributes, piece, _ in pieces.append((piece, attributes)) }
+        let on = adding(pieces.map(\.1))
+        for (piece, attributes) in pieces {
+            var restyled = attributes
+            if restyled[.font] == nil { restyled[.font] = resolvedFont }
+            if restyled[.foregroundColor] == nil, let textColor { restyled[.foregroundColor] = textColor }
+            change(&restyled, on)
+            edited.setAttributes(restyled, range: piece)
+        }
+        let selection = selectedRange
+        attributedText = edited
+        selectedRange = selection
+        textViewDelegate?.textViewDidChange(self)
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: self)
+    }
+
     // MARK: Runs
 
     /// One run of the text with its font, colour and link.
@@ -319,6 +496,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         var font: UIFont
         var color: UIColor?
         var link: URL?
+        /// The run's `.underlineStyle` is set (any style draws one single line).
+        var underlined = false
     }
 
     /// The text's runs: the attributed string's (its `.font`, `.foregroundColor` and `.link`),
@@ -331,7 +510,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
                 let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
                 let link = (attributes[.link] as? URL) ?? (attributes[.link] as? String).flatMap { URL(string: $0) }
-                result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? resolvedFont, color: attributes[.foregroundColor] as? UIColor, link: link))
+                result.append(Run(text: piece, font: attributes[.font] as? UIFont ?? resolvedFont, color: attributes[.foregroundColor] as? UIColor, link: link,
+                                  underlined: ((attributes[.underlineStyle] as? Int) ?? 0) != 0))
             }
         } else if let text, !text.isEmpty {
             result = [Run(text: text, font: resolvedFont, color: nil)]
@@ -343,13 +523,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             var plain = ""
             for word in Self.split(run.text) {
                 if let url = Self.detectedURL(in: word) {
-                    if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color)); plain = "" }
-                    pieces.append(Run(text: word, font: run.font, color: run.color, link: url))
+                    if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color, underlined: run.underlined)); plain = "" }
+                    pieces.append(Run(text: word, font: run.font, color: run.color, link: url, underlined: run.underlined))
                 } else {
                     plain += word
                 }
             }
-            if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color)) }
+            if !plain.isEmpty { pieces.append(Run(text: plain, font: run.font, color: run.color, underlined: run.underlined)) }
             return pieces
         }
     }
@@ -614,15 +794,22 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
     /// The highlight rectangles of the selection (view coordinates) with the lines they are on.
     func selectionRects() -> [CGRect] {
         guard selectedRange.length > 0, let layout = layout(width: textRect.width) else { return [] }
-        let runs = runs
-        let rect = textRect
-        let pitch = linePitch
         let utf16 = Array((text ?? "").utf16)
-        var result: [CGRect] = []
-        var lineStart = 0   // characters before the line
-        let characters = Array(text ?? "")
         let selectionStart = String(decoding: utf16.prefix(selectedRange.location), as: UTF16.self).count
         let selectionEnd = String(decoding: utf16.prefix(selectedRange.location + selectedRange.length), as: UTF16.self).count
+        // The highlight starts a point above the line's band (347 for the band at 348).
+        return spans(from: selectionStart, to: selectionEnd, in: layout, runs: runs).map { span in
+            CGRect(x: span.minX, y: textContainerInset.top + linePitch * CGFloat(span.line) - 1, width: span.maxX - span.minX, height: linePitch + 1)
+        }
+    }
+
+    /// Where the characters `from..<to` (character offsets) sit on each visible line they
+    /// touch: the line's index and the horizontal extent in the view.
+    private func spans(from start: Int, to end: Int, in layout: TextLayout, runs: [Run]) -> [(line: Int, minX: CGFloat, maxX: CGFloat)] {
+        let rect = textRect
+        var result: [(line: Int, minX: CGFloat, maxX: CGFloat)] = []
+        var lineStart = 0   // characters before the line
+        let characters = Array(text ?? "")
         for (index, line) in visibleLines(layout).enumerated() {
             let shown = line.fragments.reduce(0) { $0 + $1.text.count }
             let lineEnd = lineStart + shown
@@ -630,16 +817,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
             var next = lineEnd
             while next < characters.count, characters[next] == " " || characters[next] == "\n" { next += 1 }
             defer { lineStart = next }
-            let from = max(selectionStart, lineStart)
-            let to = min(selectionEnd, lineEnd)
-            guard from < to || (selectionStart <= lineStart && selectionEnd > lineEnd) else { continue }
-            let inset = alignmentInset(line, in: rect.width)
-            let origin = rect.minX + inset + (line.fragments.first?.x ?? 0)
+            let from = max(start, lineStart)
+            let to = min(end, lineEnd)
+            guard from < to || (start <= lineStart && end > lineEnd) else { continue }
+            let origin = rect.minX + alignmentInset(line, in: rect.width) + (line.fragments.first?.x ?? 0)
             let x0 = width(ofFirst: max(0, from - lineStart), in: line, runs: runs)
             let x1 = width(ofFirst: max(0, to - lineStart), in: line, runs: runs)
-            // The highlight starts a point above the line's band (347 for the band at 348).
-            let top = textContainerInset.top + pitch * CGFloat(index)
-            result.append(CGRect(x: origin + x0, y: top - 1, width: max(0, x1 - x0), height: pitch + 1))
+            result.append((index, origin + x0, origin + max(x0, x1)))
         }
         return result
     }
@@ -676,7 +860,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         let pitch = linePitch
         let color = (textColor ?? .label).rgba(for: style)
         let linkColor = (linkTextAttributes[.foregroundColor] as? UIColor ?? Self.linkColor).rgba(for: style)
-        let selection = isFirstResponder ? selectionRects() : []
+        let selection = isFirstResponder && !clearsOnInsertion ? selectionRects() : []
         for highlight in selection {
             list.append(.fillRect(context.absoluteRect(highlight), Self.selectionColor))
         }
@@ -687,6 +871,20 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: layoutFont, color: nil)
                 let fragmentColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
                 list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: context.origin.x + rect.minX + inset + fragment.x, y: baseline), fragmentColor))
+            }
+        }
+        // Underlined runs: a line a tenth of the point size below the baseline, 1 pt thick per
+        // 17 pt, under the run's characters on each line (a fragment can hold several runs).
+        var runStart = 0
+        for run in runs {
+            let count = run.text.count
+            defer { runStart += count }
+            guard run.underlined, count > 0 else { continue }
+            let runColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
+            for span in spans(from: runStart, to: runStart + count, in: layout, runs: runs) {
+                let baseline = context.origin.y + firstBaseline + pitch * CGFloat(span.line)
+                list.append(.fillRect(CGRect(x: context.origin.x + span.minX, y: baseline + (run.font.pointSize / 10).rounded(),
+                                             width: span.maxX - span.minX, height: max(1, run.font.pointSize / 17)), runColor))
             }
         }
         // The selection's handles: 2 pt bars at its ends with 10 pt knobs, the start's above
@@ -875,7 +1073,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput {
         info.autocomplete = textContentType?.rawValue
         info.autocapitalize = autocapitalizationType.token
         info.enterKeyHint = returnKeyType.enterKeyHint
-        info.autocorrect = autocorrectionType != .no
+        info.autocorrect = autocorrectionType != .no && !isSecureTextEntry
         node.textInput = info
     }
 }

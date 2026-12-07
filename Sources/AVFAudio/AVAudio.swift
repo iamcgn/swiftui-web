@@ -469,7 +469,8 @@ public final class AVAudioApplication {
 // MARK: - Formats and buffers
 
 /// A class that represents a buffer of audio data with a format. Mono float samples here.
-public class AVAudioFormat: CustomStringConvertible {
+/// Immutable, so it is sendable, as Apple's is.
+public class AVAudioFormat: CustomStringConvertible, @unchecked Sendable {
     public let sampleRate: Double
     public let channelCount: UInt32
     public let commonFormat: AVAudioCommonFormat

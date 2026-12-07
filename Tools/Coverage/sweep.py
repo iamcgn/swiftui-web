@@ -1907,6 +1907,8 @@ def wasm_condition(condition, ios=False):
                 value = arg == "WASI" or (ios and arg == "iOS")
             elif name == "arch":
                 value = arg == "wasm32"
+            elif name == "canImport" and ios and arg in ("FoundationEssentials", "FoundationInternationalization"):
+                value = False  # not modules on an iPhone: ios_conditions reads them as false
             elif name == "canImport":
                 value = True if arg in OURS or arg in STDLIB or arg.startswith("Foundation") else (False if arg in NOT_ON_WASM else None)
             elif name == "targetEnvironment":
@@ -2137,16 +2139,23 @@ def host_only(targets):
 
 IOS_CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
 IOS_OS = re.compile(r"\bos\(\s*iOS\s*\)")
+# Foundation's two halves as modules of their own, which an iPhone's SDK doesn't have: there
+# `canImport` of either is false and a package imports Foundation, whose types here are
+# WebFoundation's. Read as true, a file would import FoundationEssentials' `URL` and `Data` beside
+# WebFoundation's, which every other file and the app use (decision 0017), and its lookups are
+# ambiguous (swift-openapi-runtime 1.13's `extension URL`).
+IOS_NOT_A_MODULE = re.compile(r"\bcanImport\(\s*Foundation(?:Essentials|Internationalization)\s*(?:,[^()]*)?\)")
 
 
 def ios_conditions(text):
-    """The text with `os(iOS)` read as true in its `#if` and `#elseif` lines and nothing else
+    """The text with `os(iOS)` read as true and `canImport` of FoundationEssentials or
+    FoundationInternationalization as false in its `#if` and `#elseif` lines and nothing else
     changed, so its lines keep their numbers: decision 0025's rewrite (scripts/ios-conditions.py),
     which builds an app's iOS branches, as the browser runs it."""
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if IOS_CONDITION.match(line):
-            lines[i] = IOS_OS.sub("true", line)
+            lines[i] = IOS_NOT_A_MODULE.sub("false", IOS_OS.sub("true", line))
     return "\n".join(lines)
 
 
@@ -2297,7 +2306,7 @@ def cmd_prepare(args):
                 if args.ios and not wraps_c:
                     text = ios_conditions(text)
                 dest.write_text(strip_imports(text, strip))
-                mapping[str(dest.resolve())] = {"app": app["name"], "file": f, "base": t.get("base") or app["name"],
+                mapping[str(dest.resolve())] = {"app": app["name"], "module": t["module"], "file": f, "base": t.get("base") or app["name"],
                                                 **({"package": t["remote"].split("@")[0]} if t.get("remote") else {}),
                                                 **({"keep_os": True} if wraps_c else {})}
             if not t["files"]:
@@ -2675,6 +2684,11 @@ def cmd_run(args):
                 where = mapping.get(str(Path(path).resolve()))
                 if not where or where["app"] != app["name"]:
                     continue  # a dependency's error is SwiftUIWeb's own, reported by its CI
+                if where.get("module", t["module"]) != t["module"]:
+                    # Another of the app's modules that failed earlier, compiled again as far as
+                    # this build got before it stopped: its errors are counted at its own build.
+                    # (Counted here too, a module's total swung with how far that went.)
+                    continue
                 k = (where["file"], line, col, msg)
                 if k in seen:
                     continue

@@ -15,7 +15,10 @@ public enum _AuthenticationServicesHost {
     /// WebAuthn's JSON forms (binary fields base64url), plus `"password": true` for a saved
     /// password and `"mediation"`. `completion(result, errorName)`: the credential as JSON
     /// (`{"type": "password", "id", "password"}`, or a public-key credential's JSON form), or the
-    /// DOMException's name. Returns what aborts the request.
+    /// DOMException's name. Returns what aborts the request. A `method` starting "signal" is the
+    /// WebAuthn Signal API (`PublicKeyCredential.signalUnknownCredential` and the like) and
+    /// "store" saves `{"id", "password", "name"}` as a `PasswordCredential`; each completes with
+    /// `"{}"` when it succeeds.
     nonisolated(unsafe) public static var credentials: ((_ method: String, _ options: String,
                                                         _ completion: @escaping (String?, String?) -> Void) -> () -> Void)?
 }

@@ -4,32 +4,70 @@ import WebFoundation
 @frozen
 public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterpolation {
     package var key: String
+    /// The key as texts when it interpolates a `Text`, an `Image` or a date by a style: the
+    /// literal runs, and each interpolated text as itself, so a `Text` of the key keeps their
+    /// styling, draws the image and keeps a timer counting (IceCubes' poll "\(date, style:
+    /// .timer)"); nil when everything interpolated is a plain value.
+    package var parts: [Text]?
 
     public init(_ value: String) { key = value }
     public init(stringLiteral value: String) { key = value }
-    public init(stringInterpolation: StringInterpolation) { key = stringInterpolation.output }
+    public init(stringInterpolation: StringInterpolation) {
+        key = stringInterpolation.output
+        parts = stringInterpolation.finishedParts
+    }
 
     public struct StringInterpolation: StringInterpolationProtocol, Sendable {
         package var output = ""
+        /// The texts so far, and the literal run not yet added to them.
+        private var parts: [Text] = []
+        private var run = ""
+        private var hasText = false
+
         public init(literalCapacity: Int, interpolationCount: Int) { output.reserveCapacity(literalCapacity) }
-        public mutating func appendLiteral(_ literal: String) { output += literal }
-        public mutating func appendInterpolation(_ string: String) { output += string }
-        public mutating func appendInterpolation<S: StringProtocol>(_ string: S) { output += String(string) }
-        public mutating func appendInterpolation<T: CustomStringConvertible>(_ value: T) { output += value.description }
-        public mutating func appendInterpolation<T>(_ value: T) { output += String(describing: value) }
-        public mutating func appendInterpolation(_ text: Text) { output += text.resolvedString }
+
+        private mutating func appendPlain(_ string: String) {
+            output += string
+            run += string
+        }
+
+        /// The texts, when any interpolation was a text.
+        fileprivate var finishedParts: [Text]? {
+            guard hasText else { return nil }
+            return run.isEmpty ? parts : parts + [Text(LocalizedStringKey(run))]
+        }
+
+        public mutating func appendLiteral(_ literal: String) { appendPlain(literal) }
+        public mutating func appendInterpolation(_ string: String) { appendPlain(string) }
+        public mutating func appendInterpolation<S: StringProtocol>(_ string: S) { appendPlain(String(string)) }
+        public mutating func appendInterpolation<T: CustomStringConvertible>(_ value: T) { appendPlain(value.description) }
+        public mutating func appendInterpolation<T>(_ value: T) { appendPlain(String(describing: value)) }
+        /// A text, kept with its own styling.
+        public mutating func appendInterpolation(_ text: Text) {
+            output += text.resolvedString
+            if !run.isEmpty { parts.append(Text(LocalizedStringKey(run))) }
+            run = ""
+            parts.append(text)
+            hasText = true
+        }
+        /// An image laid out like a glyph, as `Text(Image)`.
+        public mutating func appendInterpolation(_ image: Image) { appendInterpolation(Text(image)) }
+        /// A date by a style: `"Ends in \(date, style: .timer)"` keeps counting, as `Text(_:style:)`.
+        public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) {
+            appendInterpolation(Text(date, style: style))
+        }
         /// A number written with a printf specifier: `"\(value, specifier: "%.1f")"`.
         public mutating func appendInterpolation<T: CVarArg>(_ value: T, specifier: String) {
-            output += String(format: specifier, value)
+            appendPlain(String(format: specifier, value))
         }
         /// A value written by a format style: `"\(date, format: .dateTime.year())"`.
         public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String {
-            output += format.format(input)
+            appendPlain(format.format(input))
         }
         /// A value written by a formatter (a `Date` by a `DateFormatter`, an `NSNumber`); its
         /// description when the formatter cannot represent it.
         public mutating func appendInterpolation<Subject>(_ subject: Subject, formatter: Formatter?) {
-            output += formatter?.string(for: subject) ?? String(describing: subject)
+            appendPlain(formatter?.string(for: subject) ?? String(describing: subject))
         }
     }
 }
@@ -157,7 +195,11 @@ public struct Text: Equatable, Sendable {
     /// Creates a text view that displays localized content identified by a key (looked up in no
     /// table yet: the key shows, its markdown interpreted).
     public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) {
-        storage = .localized(key)
+        if let parts = key.parts {
+            storage = .concatenated(parts)
+        } else {
+            storage = .localized(key)
+        }
     }
 
     /// Creates a text view that displays a value as a formatter writes it (a `Date` by a

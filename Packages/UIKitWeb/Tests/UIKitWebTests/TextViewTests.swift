@@ -47,6 +47,21 @@ import WebGraphicsNative
         #expect(view.intrinsicContentSize.height == UIView.noIntrinsicMetric)
     }
 
+    @Test func theDelegatesMethodsCallAsOptionalsThroughTheScrollViewDelegate() {
+        let view = UITextView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let listener = Listener()
+        view.delegate = listener
+        // IceCubes' composer: `textView.delegate?.textViewDidChange?(textView)`.
+        view.delegate?.textViewDidChange?(view)
+        view.delegate?.textViewDidBeginEditing?(view)
+        view.delegate?.textViewDidEndEditing?(view)
+        view.delegate?.textViewDidChangeSelection?(view)
+        #expect(listener.changed == 1 && listener.began == 1 && listener.ended == 1)
+        // A plain scroll view delegate has none of them.
+        let plain = PlainScrollDelegate()
+        #expect(plain.textViewDidChange == nil && plain.textViewDidEndEditing == nil)
+    }
+
     @Test func editingGoesThroughTheHostAndTheDelegateHears() {
         let (_, root) = window()
         let scene = UIKitScene.shared
@@ -109,6 +124,8 @@ import WebGraphicsNative
 }
 
 @MainActor
+private final class PlainScrollDelegate: NSObject, UIScrollViewDelegate {}
+
 private final class Listener: NSObject, UITextViewDelegate {
     var began = 0, changed = 0, ended = 0
     func textViewDidBeginEditing(_ textView: UITextView) { began += 1 }

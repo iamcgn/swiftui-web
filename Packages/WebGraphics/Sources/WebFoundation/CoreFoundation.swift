@@ -12,8 +12,17 @@ public typealias CFDictionary = [String: Any]
 public typealias CFArray = [Any]
 public typealias CFData = Data
 public typealias CFURL = URL
+#if canImport(ObjectiveC)
+// With the Objective-C runtime a CF boolean or number is the object Foundation bridges it to, as
+// on Apple's platforms, where `CFBoolean` and `CFNumber` are classes toll-free bridged to
+// `NSNumber`: `number === kCFBooleanTrue` and `number as CFNumber` compile
+// (swift-openapi-runtime's NSNumber encoding), and `true as Any` reads back `as? Bool`.
+public typealias CFBoolean = NSNumber
+public typealias CFNumber = NSNumber
+#else
 public typealias CFBoolean = Bool
 public typealias CFNumber = Int
+#endif
 public typealias CFIndex = Int
 public typealias CFError = NSError
 /// A result code (Core Services' `OSStatus`, which the keychain functions return).
@@ -151,9 +160,42 @@ public typealias CFMutableAttributedString = NSMutableAttributedString
 public func CFAttributedStringGetLength(_ aStr: CFAttributedString!) -> CFIndex { aStr.length }
 public func CFAttributedStringGetString(_ aStr: CFAttributedString!) -> CFString! { aStr.string }
 
-// Implicitly unwrapped, as Apple's Swift overlay declares them.
+// Implicitly unwrapped, as Apple's Swift overlay declares them. With the Objective-C runtime they
+// are the objects a `Bool` bridges to, so `true as AnyObject === kCFBooleanTrue`, as on Apple's.
 public let kCFBooleanTrue: CFBoolean! = true
 public let kCFBooleanFalse: CFBoolean! = false
+
+/// The truth a CF boolean holds.
+public func CFBooleanGetValue(_ boolean: CFBoolean!) -> Bool {
+    #if canImport(ObjectiveC)
+    boolean.boolValue
+    #else
+    boolean
+    #endif
+}
+
+/// The C type a CF number holds, Core Foundation's raw values.
+public enum CFNumberType: CFIndex, Sendable {
+    case sInt8Type = 1, sInt16Type, sInt32Type, sInt64Type, float32Type, float64Type
+    case charType, shortType, intType, longType, longLongType, floatType, doubleType
+    case cfIndexType, nsIntegerType, cgFloatType
+    /// The highest type, as Core Foundation's `kCFNumberMaxType`.
+    public static var maxType: CFNumberType { .cgFloatType }
+}
+
+/// The type a number was made with: a 64-bit integer, a double, or a char for a boolean (as
+/// `NSNumber(value: true)` reads on Apple's platforms). An unsigned integer reads as a signed 64-bit
+/// one, as Core Foundation stores it.
+public func CFNumberGetType(_ number: NSNumber!) -> CFNumberType {
+    switch number.objCType.pointee {
+    case CChar(UInt8(ascii: "d")): return .float64Type
+    case CChar(UInt8(ascii: "c")): return .charType
+    default: return .sInt64Type
+    }
+}
+
+/// Whether the number holds a floating-point value.
+public func CFNumberIsFloatType(_ number: NSNumber!) -> Bool { CFNumberGetType(number) == .float64Type }
 
 // The Info.plist keys an app reads with `Bundle.main.object(forInfoDictionaryKey:)`
 // (Clendar's `kCFBundleNameKey as String`), implicitly unwrapped as Apple declares them.

@@ -2,6 +2,7 @@
 // sequences end, entitlements are absent, payments fail as not allowed, a products request lists
 // its identifiers as invalid, product views show their product as unavailable (to a custom style
 // too) and the App Store sheets close as soon as they open.
+import Foundation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -431,4 +432,237 @@ private final class ReceiptRefresh: SKRequestDelegate {
         #expect(transaction.billingPlanType == nil)
     }
 }
+/// StoreKit 2's details: the signed parts of a verification result are empty, the optional
+/// details of a transaction, a renewal and the app transaction are absent, promotion changes
+/// throw, the small value types name themselves, and a period covers its dates.
+@Suite struct StoreKitDetailTests {
+    @Test func signedPartsAreEmptyAndDetailsAbsent() async throws {
+        let transaction = StoreKit.Transaction(id: 9, productID: "pro", productType: .autoRenewable, purchaseDate: Date(timeIntervalSince1970: 0))
+        let result = VerificationResult<StoreKit.Transaction>.verified(transaction)
+        #expect(result.signedData.isEmpty && result.signatureData.isEmpty && result.payloadData.isEmpty && result.headerData.isEmpty)
+        #expect(result.debugDescription.hasPrefix("verified("))
+        #expect(transaction.webOrderLineItemID == nil && transaction.appTransactionID.isEmpty)
+        #expect(await transaction.subscriptionStatus == nil)
+        let offer = StoreKit.Transaction.Offer(id: "spring", type: .promotional, paymentMode: .oneTime, period: .everyTwoWeeks)
+        #expect(offer.paymentMode == StoreKit.Transaction.Offer.PaymentMode.oneTime)
+        #expect(offer.period == Product.SubscriptionPeriod(value: 2, unit: .week))
+        #expect(StoreKit.Transaction.OfferType.winBack.localizedDescription == "Win-Back")
+        #expect(StoreKit.Transaction.OwnershipType.familyShared.localizedDescription == "Family Shared")
+        #expect(try await Product.SubscriptionInfo.status(transactionID: 9) == nil)
+        #expect(await Storefront.current?.currency == nil)
+        var statuses = 0
+        for await _ in Product.SubscriptionInfo.Status.updates { statuses += 1 }
+        #expect(statuses == 0)
+    }
+
+    @Test func promotionChangesThrowAndOrderIsEmpty() async throws {
+        #expect(try await Product.PromotionInfo.currentOrder.isEmpty)
+        let info = Product.PromotionInfo(productID: "pro", visibility: .hidden)
+        await #expect(throws: StoreKitError.self) { try await info.update() }
+        await #expect(throws: StoreKitError.self) { try await Product.PromotionInfo.updateProductOrder(byID: ["pro"]) }
+        #expect(Product.PromotionInfo.Visibility(rawValue: "visible") == .visible)
+        let state = Product.CollectionTaskState.success([], unavailable: ["pro"])
+        #expect(state.products?.isEmpty == true)
+        #expect(Product.TaskState.unavailable.product == nil)
+    }
+
+    @Test func errorsDescribeThemselves() {
+        #expect(StoreKitError.unsupported.errorDescription == "The App Store is not available in a web browser.")
+        #expect(Product.PurchaseError.productUnavailable.errorDescription == "The product is not available.")
+        #expect(StoreKit.Transaction.RefundRequestError.failed.failureReason != nil)
+        #expect(VerificationResult<StoreKit.Transaction>.VerificationError.invalidSignature.errorDescription == "The value's signature is not valid.")
+        #expect(SKANError.Code(rawValue: SKANError.unsupported.rawValue) == .unsupported)
+        #expect(SKANError.errorDomain == SKANErrorDomain)
+    }
+
+    @Test func periodsCoverTheirDatesAndRelationshipsCombine() throws {
+        let start = Date(timeIntervalSince1970: 0)
+        let range = Product.SubscriptionPeriod.everyThreeDays.dateRange(referenceDate: start)
+        #expect(range.lowerBound == start)
+        #expect(range.upperBound == start.addingTimeInterval(3 * 86_400))
+        #expect(Product.SubscriptionPeriod.Unit.day < .year)
+        let relationships: Product.SubscriptionRelationship = [.upgrade, .downgrade]
+        #expect(relationships.contains(.upgrade) && !relationships.contains(.current))
+        #expect(Product.SubscriptionRelationship.all.isSuperset(of: relationships))
+        let style = Product.SubscriptionPeriod.Unit.FormatStyle().locale(Locale(identifier: "en_US"))
+        #expect(style.format(.month) == "month")
+        let data = try JSONEncoder().encode(style)
+        #expect(String(decoding: data, as: UTF8.self) == "{}")
+        _ = try JSONDecoder().decode(Product.SubscriptionPeriod.Unit.FormatStyle.self, from: data)
+        #expect(AppStore.Platform(rawValue: "visionOS") == .visionOS)
+        #expect(Message.Reason.billingIssue.localizedDescription == "Billing Issue")
+    }
+}
+@MainActor private final class OverlayListener: SKOverlayDelegate {
+    var failures = 0
+    func storeOverlayDidFailToLoad(_ overlay: SKOverlay, error: any Error) { failures += 1 }
+}
+
+@Suite @MainActor struct StoreKitPromotionTests {
+    @Test func adNetworkReportsUnsupported() async {
+        var reported: (any Error)?
+        SKAdNetwork.updatePostbackConversionValue(3, coarseValue: .high) { reported = $0 }
+        #expect((reported as? SKANError)?.code == .unsupported)
+        await #expect(throws: SKANError.self) { try await SKAdNetwork.updatePostbackConversionValue(3) }
+        let impression = SKAdImpression()
+        impression.adNetworkIdentifier = "example.skadnetwork"
+        await #expect(throws: SKANError.self) { try await SKAdNetwork.startImpression(impression) }
+        #expect(SKAdNetwork.CoarseConversionValue.low.rawValue == "low")
+    }
+
+    @Test func overlayFailsToLoad() {
+        let configuration = SKOverlay.AppConfiguration(appIdentifier: "123456789", position: .bottomRaised)
+        configuration.setAdditionalValue("spring", forKey: "campaign")
+        #expect(configuration.additionalValue(forKey: "campaign") as? String == "spring")
+        let overlay = SKOverlay(configuration: configuration)
+        let listener = OverlayListener()
+        overlay.delegate = listener
+        overlay.present(in: UIWindowScene(session: UISceneSession()))
+        #expect(listener.failures == 1)
+    }
+
+    @Test func productPageIsNotAvailable() async {
+        let page = SKStoreProductViewController()
+        var loaded: Bool?
+        page.loadProduct(withParameters: [SKStoreProductParameterITunesItemIdentifier: 123456789]) { ok, _ in loaded = ok }
+        #expect(loaded == false)
+        await #expect(throws: SKError.self) { try await page.loadProduct(withParameters: [:]) }
+    }
+}
+
+@Suite @MainActor struct StoreKitStoreStyleTests {
+    @Test func purchaseActionThrowsLikeTheProduct() async {
+        let purchase = EnvironmentValues().purchase
+        let product = Product(id: "pro.monthly", type: .autoRenewable, displayName: "Pro", price: 1, displayPrice: "$1.99")
+        await #expect(throws: Product.PurchaseError.self) { _ = try await purchase(product) }
+    }
+
+    @Test func placementsAndStylesCompose() {
+        #expect(PickerSubscriptionStoreControlStyle.Placement.buttonsInBottomBar.rawValue == .buttonsInBottomBar)
+        #expect(ButtonsSubscriptionStoreControlStyle.Placement.automatic != .bottomBar)
+        #expect(AutomaticSubscriptionStoreControlPlacement(rawValue: .scrollView) == .scrollView)
+        let view = SubscriptionStoreView(groupID: "pro")
+            .subscriptionStoreControlStyle(.prominentPicker, placement: .buttonsInBottomBar)
+            .subscriptionStoreControlBackground(.gradientMaterial)
+            .subscriptionStoreOptionGroupStyle(.tabs)
+        _ = view
+        let configuration = SubscriptionStoreControlStyleConfiguration()
+        #expect(configuration.options.isEmpty && configuration.sections.isEmpty)
+        _ = PagedPickerSubscriptionStoreControlStyle().makeBody(configuration: configuration)
+    }
+}
+
+@Suite @MainActor struct StoreKitExternalTests {
+    @Test func buyingOutsideTheStoreIsNotEligible() async throws {
+        #expect(await ExternalPurchase.canPresent == false)
+        await #expect(throws: StoreKitError.self) { _ = try await ExternalPurchase.presentNoticeSheet() }
+        #expect(await ExternalPurchaseLink.canOpen == false)
+        #expect(await ExternalPurchaseLink.eligibleURLs == nil)
+        #expect(await ExternalLinkAccount.canOpen == false)
+        await #expect(throws: PaymentMethodBinding.PaymentMethodBindingError.invalidPinningID) { _ = try await PaymentMethodBinding(id: "") }
+        let binding = try await PaymentMethodBinding(id: "pin")
+        await #expect(throws: PaymentMethodBinding.PaymentMethodBindingError.notEligible) { try await binding.bind() }
+    }
+
+    @Test func arcadeChecksReportAnError() {
+        var failed = false
+        SKArcadeService.arcadeSubscriptionStatus(withNonce: 7) { _, _, _, _, error in failed = error != nil }
+        #expect(failed)
+        #expect(SKCloudServiceSetupOptionsKey.action.rawValue == "SKCloudServiceSetupOptionsActionKey")
+        #expect(SKCloudServiceSetupMessageIdentifier.playMusic.rawValue == "playMusic")
+    }
+
+    @Test func entitlementStatesFlatMap() async {
+        let loaded: EntitlementTaskState<Int> = .success(2)
+        let doubled = await loaded.flatMap { @Sendable value -> EntitlementTaskState<Int> in .success(value * 2) }
+        #expect(doubled.value == 4)
+        let failed = await loaded.flatMap { @Sendable _ -> EntitlementTaskState<Int> in throw StoreKitError.unsupported }
+        #expect(failed.value == nil)
+    }
+
+    @Test func offerModifiersLeaveTheViewAsItIs() {
+        let view = Text("Store")
+            .appStoreOverlay(isPresented: .constant(true)) {
+                SKOverlay.AppConfiguration(appIdentifier: "1", position: .bottom)
+            }
+            .preferredSubscriptionOffer { _, _, offers in offers.first }
+            .subscriptionIntroductoryOffer(applyOffer: { _, _ in true }, compactJWS: { _, _ in "jws" })
+        #expect(String(describing: type(of: view)).contains("Text"))
+    }
+}
+
+// The Advanced Commerce API, merchandising and product icon phases: nothing to buy, no details on
+// a transaction, merchandising that closes at once, and icons drawn for an unavailable promotional
+// icon.
+@MainActor private final class MerchandisingLog {
+    var presented = true
+    var failure: (any Error)?
+}
+
+@Suite @MainActor struct StoreKitCommerceTests {
+    @Test func advancedCommerceProductsDoNotLoad() async throws {
+        await #expect(throws: StoreKitError.self) { _ = try await AdvancedCommerceProduct(id: "catalog.item") }
+        let option = AdvancedCommerceProduct.PurchaseOption.onStorefrontChange { _ in true }
+        #expect(option.debugDescription == "PurchaseOption(onStorefrontChange)")
+        let transaction = StoreKit.Transaction(id: 1, productID: "pro", productType: .autoRenewable, purchaseDate: Date())
+        #expect(transaction.advancedCommerceInfo == nil)
+        #expect(StoreKit.Transaction.AdvancedCommerceInfo.Offer.Reason(rawValue: "WIN_BACK") == .winBack)
+        #expect(StoreKit.Transaction.AdvancedCommerceInfo.Refund.RefundType.proRated.rawValue == "PRORATED")
+        #expect(Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status.scheduled.rawValue == "SCHEDULED")
+    }
+
+    @Test func offerPaymentModesKeepTheirNames() {
+        let offer = StoreKit.Transaction.Offer(id: nil, type: .introductory, paymentMode: .freeTrial)
+        #expect(offer.paymentMode?.rawValue == "FREE_TRIAL" && offer.paymentMode?.localizedDescription == "Free Trial")
+        #expect(StoreKit.Transaction.Offer.PaymentMode(rawValue: "PAY_UP_FRONT") == .payUpFront)
+    }
+
+    @Test func merchandisingClosesAndReportsUnsupported() async {
+        let log = MerchandisingLog()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Text("Store").appStoreMerchandising(
+            isPresented: Binding(get: { log.presented }, set: { log.presented = $0 }), kind: .subscriptionBundle("bundle")) { result in
+                if case .failure(let error) = result { log.failure = error }
+            })
+        runtime.layout(in: CGSize(width: 320, height: 480))
+        _ = runtime.render(scale: 2)
+        for _ in 0..<100 where log.failure == nil { await Task.yield() }
+        #expect(!log.presented)
+        #expect(log.failure is StoreKitError)
+        #expect(AppStoreMerchandisingKind.subscriptionBundle("a") != .subscriptionBundle("b"))
+    }
+
+    @Test func productIconsAreDrawnForAnUnavailablePromotionalIcon() {
+        var phases: [String] = []
+        let product = Product(id: "pro.monthly", type: .autoRenewable, displayName: "Pro", price: 1, displayPrice: "$1.99")
+        let view = ProductView(product) { (phase: ProductIconPhase) in
+            if case .unavailable = phase { Text("No icon") } else { Text("Icon") }
+        }
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(StoreView(products: [product]) { _, phase in
+            let _ = phases.append(phase.promotionalIcon == nil && phase.error == nil ? "none" : "some")
+            Text("Icon")
+        })
+        runtime.layout(in: CGSize(width: 320, height: 480))
+        _ = runtime.render(scale: 2)
+        _ = view
+        #expect(phases.contains("none"))
+    }
+
+    @Test func smallerPiecesMatchTheirTypes() {
+        #expect(DateComponents(subscriptionPeriod: Product.SubscriptionPeriod(value: 2, unit: .week)).day == 14)
+        #expect(DateComponents(subscriptionPeriod: .yearly).year == 1)
+        #expect(ExternalPurchaseCustomLink.NoticeType(rawValue: "browser") == .browser)
+        #expect(PaymentMethodBinding.PaymentMethodBindingError.failed.errorDescription != nil)
+        #expect(AutomaticSubscriptionStoreControlStyle.Placement.automatic.rawValue == .automatic)
+        #expect(PagedPickerSubscriptionStoreControlStyle.Placement.bottomBar != .scrollView)
+        let state = EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>.success(
+            .verified(StoreKit.Transaction(id: 3, productID: "pro", productType: .nonConsumable, purchaseDate: Date())))
+        #expect(state.transaction?.id == 3)
+        #expect(EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>.loading.transaction == nil)
+    }
+}
+
 #endif

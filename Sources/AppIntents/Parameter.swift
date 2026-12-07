@@ -34,6 +34,22 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
     public let parameterDescription: LocalizedStringResource?
     /// What Siri asks when the parameter has no value.
     public let requestValueDialog: IntentDialog?
+    /// How a number parameter is edited.
+    public let controlStyle: ControlStyle
+    /// The bounds of a number parameter, if it has them.
+    public let inclusiveRange: InclusiveRange<Value.ValueType>?
+    /// How a text parameter is typed.
+    public internal(set) var inputOptions: String.IntentInputOptions?
+    /// The names a Boolean parameter shows for its two values.
+    public internal(set) var displayName: Bool.IntentDisplayName?
+    /// Whether a date parameter takes a date, a time or both.
+    public internal(set) var dateKind: DateKind?
+    /// Whether a measurement parameter shows its value in the units of the person's locale.
+    public internal(set) var unitAdjustForLocale: Bool = true
+    /// Whether a measurement parameter takes negative values.
+    public internal(set) var supportsNegativeNumbers: Bool = true
+    /// The name of a measurement parameter's default unit ("miles"), when it has one.
+    public internal(set) var defaultUnitName: String?
     private var value: Value?
 
     /// The parameter's state: unset until the app or a default gives it a value.
@@ -59,6 +75,8 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
         title = ""
         parameterDescription = nil
         requestValueDialog = nil
+        controlStyle = .stepper
+        inclusiveRange = nil
     }
 
     public init(title: LocalizedStringResource = "", description: LocalizedStringResource? = nil, default defaultValue: Value.UnwrappedType? = nil,
@@ -70,6 +88,8 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
         self.title = title
         parameterDescription = description
         self.requestValueDialog = requestValueDialog
+        self.controlStyle = controlStyle
+        self.inclusiveRange = inclusiveRange
     }
 
     /// A parameter whose options an options provider lists.
@@ -121,6 +141,12 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
     /// throws.
     public func requestDisambiguation(among itemsToDisambiguate: [Value.ValueType], dialog: IntentDialog? = nil) async throws -> Value.ValueType {
         throw AppIntentError(.unanswered(title))
+    }
+
+    /// The error that tells the system to ask the user to pick one of several values. Nothing
+    /// asks on the web: the intent ends with this error.
+    public func needsDisambiguationError(among itemsToDisambiguate: [Value.ValueType], dialog: IntentDialog? = nil) -> AppIntentError {
+        AppIntentError(.unanswered(title))
     }
 
     /// Asks the user to confirm a value. There is no one to ask on the web, so this throws.
@@ -235,6 +261,9 @@ public struct AppIntentError: Error, CustomStringConvertible, Sendable {
         case restartPerform
         case needsValue(LocalizedStringResource, IntentDialog?)
         case unanswered(LocalizedStringResource)
+        case unrecoverable(String)
+        case permissionRequired(String)
+        case userActionRequired(String)
     }
 
     let reason: Reason
@@ -248,6 +277,42 @@ public struct AppIntentError: Error, CustomStringConvertible, Sendable {
         case .restartPerform: "The intent asked to restart."
         case .needsValue(let title, let dialog): "The intent needs a value for '\(title.key)'" + (dialog.map { ": \($0.full.key)" } ?? ".")
         case .unanswered(let title): "There is no one to ask about '\(title.key)' on the web."
+        case .unrecoverable(let what): what
+        case .permissionRequired(let what): "The intent needs permission to use \(what)."
+        case .userActionRequired(let what): what
         }
+    }
+
+    /// The error's message.
+    public var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: description) }
+
+    /// Errors the intent can't recover from.
+    public enum Unrecoverable {
+        public static var entityNotFound: AppIntentError { AppIntentError(.unrecoverable("The item could not be found.")) }
+        public static var featureCurrentlyRestricted: AppIntentError { AppIntentError(.unrecoverable("This feature is restricted right now.")) }
+        public static var networkFailure: AppIntentError { AppIntentError(.unrecoverable("The network request failed.")) }
+        public static var notAllowed: AppIntentError { AppIntentError(.unrecoverable("This is not allowed.")) }
+        public static var partialFailure: AppIntentError { AppIntentError(.unrecoverable("Part of the action failed.")) }
+        public static var unknown: AppIntentError { AppIntentError(.unrecoverable("An unknown error occurred.")) }
+        public static var unsupportedOnDevice: AppIntentError { AppIntentError(.unrecoverable("This is not supported on this device.")) }
+    }
+
+    /// Errors that ask for a permission the app doesn't have.
+    public enum PermissionRequired {
+        public static var bluetooth: AppIntentError { AppIntentError(.permissionRequired("Bluetooth")) }
+        public static var contacts: AppIntentError { AppIntentError(.permissionRequired("contacts")) }
+        public static var localNetwork: AppIntentError { AppIntentError(.permissionRequired("the local network")) }
+        public static var photos: AppIntentError { AppIntentError(.permissionRequired("photos")) }
+        public static var siri: AppIntentError { AppIntentError(.permissionRequired("Siri")) }
+        public static func location(precise: Bool = false) -> AppIntentError {
+            AppIntentError(.permissionRequired(precise ? "your precise location" : "your location"))
+        }
+    }
+
+    /// Errors that ask the user to do something in the app first.
+    public enum UserActionRequired {
+        public static var accountSetup: AppIntentError { AppIntentError(.userActionRequired("Set up an account in the app first.")) }
+        public static var confirmation: AppIntentError { AppIntentError(.userActionRequired("The action needs your confirmation.")) }
+        public static var signin: AppIntentError { AppIntentError(.userActionRequired("Sign in to the app first.")) }
     }
 }
