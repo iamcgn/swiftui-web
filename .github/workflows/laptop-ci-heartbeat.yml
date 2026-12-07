@@ -2,8 +2,9 @@ name: Laptop CI heartbeat
 # A few seconds on the Mac's second runner, labelled laptop-ci (its own macOS user; the sweeps
 # never run there), every 20 minutes, so CI's pick job can tell it is up before it sends a pull
 # request's browser job there. Until that runner is registered and online the beat waits, the
-# next one replaces it, and with no passing beat the pick never chooses it. No pull request
-# triggers it.
+# next one replaces it, and with no passing beat the pick never chooses it. The beat also checks
+# that the runner's macOS user has what the browser job needs, and fails naming what is missing,
+# so a runner set up short of it is never picked. No pull request triggers it.
 on:
   schedule:
     - cron: "10,30,50 * * * *"
@@ -20,4 +21,29 @@ jobs:
     runs-on: [self-hosted, laptop-ci]
     timeout-minutes: 2
     steps:
-      - run: echo "up"
+      - name: What the browser job needs on this runner
+        run: |
+          missing=()
+          # Homebrew with swiftly, binaryen and brotli (the job installs any that are missing, so
+          # its prefix must then be writable by this user).
+          if command -v brew >/dev/null; then
+            for f in swiftly binaryen brotli; do
+              brew list --formula "$f" >/dev/null 2>&1 || [ -w "$(brew --prefix)/Cellar" ] || missing+=("brew formula $f (not installed, and $(brew --prefix) is not writable by $(whoami))")
+            done
+          else
+            missing+=("Homebrew on PATH for $(whoami) (PATH is $PATH)")
+          fi
+          [ -d "/Applications/Google Chrome.app" ] || missing+=("Google Chrome in /Applications")
+          sdk=
+          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
+            if [ -d "$s" ]; then sdk=$s; break; fi
+          done
+          [ -n "$sdk" ] || missing+=("a macOS 15 or 26 SDK (Command Line Tools or Xcode)")
+          echo "user $(whoami), macOS $(sw_vers -productVersion), SDK ${sdk:-none}, Chrome $(defaults read '/Applications/Google Chrome.app/Contents/Info.plist' CFBundleShortVersionString 2>/dev/null || echo none)"
+          if [ ${#missing[@]} -gt 0 ]; then
+            for m in "${missing[@]}"; do echo "::error::laptop-ci runner is missing $m"; done
+            exit 1
+          fi
+          echo "up"
