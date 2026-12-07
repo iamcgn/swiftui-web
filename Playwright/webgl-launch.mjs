@@ -14,6 +14,10 @@ const CANDIDATES = [
   { name: 'headless, ANGLE SwiftShader WebGL', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   { name: 'new headless, SwiftShader', headless: false, args: ['--headless=new', ...SWIFTSHADER] },
   { name: 'new headless, GPU', headless: false, args: ['--headless=new', '--ignore-gpu-blocklist'] },
+  // A runner under a macOS user with no login session (the Mac's laptop-ci runner, a LaunchDaemon)
+  // gets a GPU WebGL2 context, but compositing on the GPU there never hands back a frame, so
+  // every screenshot times out: composite in software and keep WebGL on the GPU.
+  { name: 'new headless, GPU, software compositing', headless: false, args: ['--headless=new', '--ignore-gpu-blocklist', '--disable-gpu-compositing'] },
   { name: 'window, GPU', headless: false, args: ['--ignore-gpu-blocklist'] },
   { name: 'window, SwiftShader', headless: false, args: SWIFTSHADER },
 ];
@@ -23,13 +27,21 @@ async function tryOne(c) {
   try {
     browser = await chromium.launch({ headless: c.headless, args: c.args, timeout: 30000 });
     const page = await browser.newPage();
-    await page.setContent('<canvas></canvas>');
-    return await page.evaluate(() => {
+    await page.setContent('<canvas width="64" height="64"></canvas>');
+    const r = await page.evaluate(() => {
       const gl = document.querySelector('canvas').getContext('webgl2');
       if (!gl) return { ok: false, why: 'no WebGL2 context' };
+      gl.clearColor(1, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       return { ok: true, renderer: String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) };
     });
+    // The probes screenshot every page: a mode whose frames never come back is no use to them.
+    if (r.ok) {
+      try { await page.screenshot({ timeout: 15000 }); }
+      catch (e) { return { ok: false, why: `WebGL2 (${r.renderer}), but a screenshot timed out` }; }
+    }
+    return r;
   } catch (e) {
     return { ok: false, why: String(e).split('\n')[0].slice(0, 200) };
   } finally {
