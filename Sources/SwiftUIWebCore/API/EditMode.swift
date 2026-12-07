@@ -18,7 +18,7 @@ public enum EditMode: Sendable, Hashable {
 }
 
 package struct EditModeKey: EnvironmentKey {
-    package nonisolated(unsafe) static let defaultValue: Binding<EditMode>? = nil
+    package static let defaultValue: Binding<EditMode>? = nil
 }
 
 extension EnvironmentValues {
