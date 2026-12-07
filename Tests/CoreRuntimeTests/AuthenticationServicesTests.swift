@@ -10,6 +10,7 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 import AuthenticationServices
 import AuthenticationServicesHost
+import CryptoKit
 
 #if !os(WASI)
 /// The window a stand-in host opened: the address it was given, the matcher, and the close.
@@ -439,6 +440,97 @@ extension WebAuthenticationSessionTests {
         #expect(ASCredentialIdentityStoreError.storeDisabled ~= store)
         #expect(ASCredentialIdentityStoreError(.storeBusy).errorCode == 2)
         #expect(ASAuthorizationError(.deviceNotConfiguredForPasskeyCreation).errorCode == 1010)
+    }
+
+    @Test func aPasskeyRegistrationAsksForThePRFAndALargeBlob() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        browser.answer = (json(["type": "public-key", "id": b64url([1]), "rawId": b64url([1]), "authenticatorAttachment": "platform",
+                                "response": ["clientDataJSON": b64url([9]), "attestationObject": b64url([7])],
+                                "clientExtensionResults": ["prf": ["enabled": true, "results": ["first": b64url([0xAA, 0xBB])]],
+                                                           "largeBlob": ["supported": true]]]), nil)
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: "example.com")
+        let request = provider.createCredentialRegistrationRequest(challenge: Data([1]), name: "sam", userID: Data("sam".utf8), requestStyle: .conditional)
+        request.prf = .inputValues(.saltInput1(Data([1, 2])))
+        request.largeBlob = .supportRequired
+        let result = try await EnvironmentValues().authorizationController.performRequests([request])
+        #expect(browser.options["mediation"] as? String == "conditional")
+        let extensions = try #require((browser.options["publicKey"] as? [String: Any])?["extensions"] as? [String: Any])
+        #expect(((extensions["prf"] as? [String: Any])?["eval"] as? [String: Any])?["first"] as? String == b64url([1, 2]))
+        #expect((extensions["largeBlob"] as? [String: Any])?["support"] as? String == "required")
+        guard case let .passkeyRegistration(registration) = result else { Issue.record("not a registration"); return }
+        let prf = try #require(registration.prf)
+        #expect(prf.isSupported && prf.first == SymmetricKey(data: [0xAA, 0xBB]) && prf.second == nil)
+        #expect(registration.largeBlob?.isSupported == true)
+    }
+
+    @Test func aPasskeyAssertionEvaluatesThePRFAndReadsItsBlob() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        browser.answer = (json(["type": "public-key", "id": b64url([4]), "rawId": b64url([4]), "authenticatorAttachment": "platform",
+                                "response": ["clientDataJSON": b64url([1]), "authenticatorData": b64url([2]), "signature": b64url([3]),
+                                             "userHandle": b64url([5])],
+                                "clientExtensionResults": ["prf": ["results": ["first": b64url([1]), "second": b64url([2])]],
+                                                           "largeBlob": ["blob": b64url([8, 8])]]]), nil)
+        let clientData = ASPublicKeyCredentialClientData(challenge: Data("hello".utf8), origin: "https://example.com", crossOrigin: .sameOriginWithAncestors)
+        let request = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: "example.com").createCredentialAssertionRequest(clientData: clientData)
+        request.prf = .inputValues(.init(saltInput1: Data([1]), saltInput2: Data([2])), perCredentialInputValues: [Data([4]): .saltInput1(Data([3]))])
+        request.largeBlob = .read
+        let result = try await EnvironmentValues().authorizationController.performRequests([request])
+        let publicKey = try #require(browser.options["publicKey"] as? [String: Any])
+        #expect(publicKey["challenge"] as? String == b64url(Array("hello".utf8)))
+        let prfOptions = try #require((publicKey["extensions"] as? [String: Any])?["prf"] as? [String: Any])
+        #expect((prfOptions["eval"] as? [String: Any])?["second"] as? String == b64url([2]))
+        #expect(((prfOptions["evalByCredential"] as? [String: Any])?[b64url([4])] as? [String: Any])?["first"] as? String == b64url([3]))
+        #expect(((publicKey["extensions"] as? [String: Any])?["largeBlob"] as? [String: Any])?["read"] as? Bool == true)
+        guard case let .passkeyAssertion(assertion) = result else { Issue.record("not an assertion"); return }
+        #expect(assertion.prf?.first == SymmetricKey(data: [1]) && assertion.prf?.second == SymmetricKey(data: [2]))
+        guard case let .read(data)? = assertion.largeBlob?.result else { Issue.record("no blob read"); return }
+        #expect(data == Data([8, 8]))
+    }
+
+    @Test func aSecurityKeyAssertionNamesItsAppID() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        browser.answer = (json(["type": "public-key", "id": b64url([6]), "rawId": b64url([6]), "authenticatorAttachment": "cross-platform",
+                                "response": ["clientDataJSON": b64url([1]), "authenticatorData": b64url([2]), "signature": b64url([3])],
+                                "clientExtensionResults": ["appid": true]]), nil)
+        let request = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: "example.com").createCredentialAssertionRequest(challenge: Data([1]))
+        request.appID = "https://example.com/u2f.json"
+        let result = try await EnvironmentValues().authorizationController.performRequests([request])
+        #expect(((browser.options["publicKey"] as? [String: Any])?["extensions"] as? [String: Any])?["appid"] as? String == "https://example.com/u2f.json")
+        guard case let .securityKeyAssertion(assertion) = result else { Issue.record("not a key assertion"); return }
+        #expect(assertion.appID)
+    }
+
+    @Test func singleSignOnAccountCreationAndSettingsAreNotHandledOnTheWeb() async throws {
+        let browser = StandInCredentials()
+        browser.install()
+        let provider = ASAuthorizationSingleSignOnProvider(identityProvider: URL(string: "https://login.example.com")!)
+        #expect(!provider.canPerformAuthorization && provider.url.host == "login.example.com")
+        let sso = provider.createRequest()
+        sso.authorizationOptions = [URLQueryItem(name: "tenant", value: "acme")]
+        sso.requestedOperation = ASAuthorization.OpenIDOperation(ASAuthorizationProviderAuthorizationOperation.directRequest.rawValue)
+        do {
+            _ = try await EnvironmentValues().authorizationController.performRequests([sso])
+            Issue.record("single sign-on was handled")
+        } catch ASAuthorizationError.notHandled {}
+        #expect(browser.method == nil)
+
+        let creation = ASAuthorizationAccountCreationProvider().createPlatformPublicKeyCredentialRegistrationRequest(
+            acceptedContactIdentifiers: [.email, .phoneNumber], shouldRequestName: true, relyingPartyIdentifier: "example.com",
+            challenge: Data([1]), userID: Data([2]))
+        let decoded = try JSONDecoder().decode(ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest.self, from: JSONEncoder().encode(creation))
+        #expect(decoded.acceptedContactIdentifiers == [.email, .phoneNumber] && decoded.shouldRequestName && decoded.userID == Data([2]))
+        #expect(ASContactIdentifier.email(ASEmailIdentifier("sam@example.com")) != .phoneNumber(ASPhoneNumberIdentifier("555")))
+
+        do {
+            try await ASSettingsHelper.openCredentialProviderAppSettings()
+            Issue.record("opened settings")
+        } catch ASAuthorizationError.notHandled {}
+        #expect(await ASSettingsHelper.requestToTurnOnCredentialProviderExtension() == false)
+        #expect(ASCOSEEllipticCurveIdentifier.P256.rawValue == 1 && ASCredentialRequestType.oneTimeCode.rawValue == 3)
+        #expect(ASAuthorization.Scope("email") == .email)
     }
 }
 #endif

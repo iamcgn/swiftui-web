@@ -70,6 +70,9 @@ enum AuthenticationHost {
           k.challenge = buf(k.challenge);
           if (k.user) k.user.id = buf(k.user.id);
           (k.allowCredentials || []).concat(k.excludeCredentials || []).forEach(function (d) { d.id = buf(d.id); });
+          var x = k.extensions, vals = function (v) { if (v) { v.first = buf(v.first); if (v.second) v.second = buf(v.second); } };
+          if (x && x.prf) { vals(x.prf.eval); for (var c in (x.prf.evalByCredential || {})) vals(x.prf.evalByCredential[c]); }
+          if (x && x.largeBlob && x.largeBlob.write) x.largeBlob.write = buf(x.largeBlob.write);
         }
         var abort = window.AbortController ? new AbortController() : null;
         if (abort) o.signal = abort.signal;
@@ -82,6 +85,12 @@ enum AuthenticationHost {
             if (p.getTransports) j.response.transports = p.getTransports(); }
           if (p.authenticatorData) { j.response.authenticatorData = str(p.authenticatorData);
             j.response.signature = str(p.signature); j.response.userHandle = str(p.userHandle); }
+          var e = r.getClientExtensionResults ? r.getClientExtensionResults() : {}, ex = {};
+          if (e.prf) { ex.prf = { enabled: e.prf.enabled };
+            if (e.prf.results) ex.prf.results = { first: str(e.prf.results.first), second: str(e.prf.results.second) }; }
+          if (e.largeBlob) ex.largeBlob = { supported: e.largeBlob.supported, blob: str(e.largeBlob.blob), written: e.largeBlob.written };
+          if (e.appid !== undefined) ex.appid = e.appid;
+          j.clientExtensionResults = ex;
           done(JSON.stringify(j), null);
         }, function (e) { done(null, (e && e.name) || 'UnknownError'); });
         return function () { if (abort) abort.abort(); };
