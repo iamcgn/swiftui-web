@@ -101,7 +101,8 @@ final class MainMenuBuilder: UIMenuBuilder {
             ]),
             UIMenu(title: "File", identifier: .file, children: [
                 UIMenu(identifier: .newScene, options: .displayInline), UIMenu(identifier: .openRecent, options: .displayInline),
-                UIMenu(identifier: .close, options: .displayInline), UIMenu(identifier: .print, options: .displayInline),
+                UIMenu(identifier: .close, options: .displayInline), UIMenu(identifier: .document, options: .displayInline),
+                UIMenu(identifier: .print, options: .displayInline),
             ]),
             UIMenu(title: "Edit", identifier: .edit, children: [
                 undoRedo, standardEdit,

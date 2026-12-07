@@ -152,6 +152,21 @@ extension NSItemProvider {
     #endif
 }
 
+#if !canImport(Darwin)
+extension NSItemProvider {
+    /// An item carrying an image (Apple's takes any `NSItemProviderWriting`, which UIImage is):
+    /// the image's own PNG or JPEG bytes, else a drawing rasterised to PNG.
+    public convenience init(object image: UIImage) {
+        self.init()
+        if let data = image.data, image.name.hasPrefix("data:image/jpeg") {
+            registerItem(data, typeIdentifier: "public.jpeg")
+        } else if let png = image.pngData() {
+            registerItem(png, typeIdentifier: "public.png")
+        }
+    }
+}
+#endif
+
 /// The preview a drag shows: a view painted under the pointer.
 @preconcurrency @MainActor
 public final class UIDragPreview {

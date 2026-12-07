@@ -32,6 +32,7 @@ public final class UIMenu: UIMenuElement {
         public static let openRecent = Identifier("com.apple.menu.open-recent")
         public static let close = Identifier("com.apple.menu.close")
         public static let print = Identifier("com.apple.menu.print")
+        public static let document = Identifier("com.apple.menu.document")
         public static let undoRedo = Identifier("com.apple.menu.undo-redo")
         public static let standardEdit = Identifier("com.apple.menu.standard-edit")
         public static let find = Identifier("com.apple.menu.find")

@@ -235,4 +235,17 @@ import UIKit
         #expect(!scene.isDragging)
         withExtendedLifetime((source, target)) {}
     }
+
+    #if !canImport(Darwin)
+    /// `NSItemProvider(object: image)` (IceCubes shares a post's image so): the item is the
+    /// image's own PNG bytes.
+    @Test func itemProviderFromImage() throws {
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAJ0lEQVR4nGO8o6Hxn4GBgcFHYwuIYmACk0iAUSPgDljFlhs+2FUAAEYLB4VoDJZLAAAAAElFTkSuQmCC"))
+        let provider = NSItemProvider(object: try #require(UIImage(data: png)))
+        #expect(provider.registeredTypeIdentifiers == ["public.png"])
+        var loaded: Data?
+        provider.loadItem(forTypeIdentifier: "public.png") { item, _ in loaded = item as? Data }
+        #expect(loaded == png)
+    }
+    #endif
 }
