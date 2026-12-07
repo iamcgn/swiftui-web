@@ -385,7 +385,13 @@ public protocol StoreContent {
 /// The body of primitive store content, which has none (Apple's is `Never`, which is
 /// main-actor isolated here as a view).
 public enum _NoStoreContent: StoreContent {
-    public var body: _NoStoreContent { switch self {} }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("_NoStoreContent") }
+
+    /// Stops: primitive content's body is never evaluated. (A function, as a body is built with
+    /// the store content builder, which takes no `fatalError()`.)
+    public static func primitive(_ type: String) -> _NoStoreContent {
+        fatalError("\(type) is primitive store content")
+    }
 }
 
 /// Builds a subscription store's content from its groups and sections.
@@ -404,20 +410,20 @@ public enum StoreContentBuilder {
 }
 
 extension Optional: StoreContent where Wrapped: StoreContent {
-    public var body: _NoStoreContent { fatalError("Optional is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("Optional") }
 }
 
 /// No store content.
 public struct EmptyStoreContent: StoreContent {
     public init() {}
-    public var body: _NoStoreContent { fatalError("EmptyStoreContent is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("EmptyStoreContent") }
 }
 
 /// Several pieces of store content in order.
 public struct TupleStoreContent<each C: StoreContent>: StoreContent {
     public let value: (repeat each C)
     public init(_ value: repeat each C) { self.value = (repeat each value) }
-    public var body: _NoStoreContent { fatalError("TupleStoreContent is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("TupleStoreContent") }
 }
 
 /// One of two pieces of store content, from an `if`/`else`.
@@ -426,7 +432,7 @@ public struct _ConditionalStoreContent<T: StoreContent, F: StoreContent>: StoreC
     let second: F?
     init(first: T) { self.first = first; self.second = nil }
     init(second: F) { self.first = nil; self.second = second }
-    public var body: _NoStoreContent { fatalError("_ConditionalStoreContent is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("_ConditionalStoreContent") }
 }
 
 /// A subscription store's content as its marketing view: its groups list no plan on the web.

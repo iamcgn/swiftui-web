@@ -295,7 +295,7 @@ extension AutomaticSubscriptionOptionGroupLabel: View {
 
 /// The plans an option group style lays out: a group's own content.
 public struct SubscriptionOptionGroupStyleOutput: StoreContent {
-    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroupStyleOutput is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("SubscriptionOptionGroupStyleOutput") }
 }
 
 /// A group of a subscription store's plans, shown as a tab or a link to its own page with its
@@ -314,7 +314,7 @@ public struct SubscriptionOptionGroup<Label: View, MarketingContent: View, Conte
         isIncluded = nil
     }
 
-    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroup is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("SubscriptionOptionGroup") }
 }
 
 extension SubscriptionOptionGroup where MarketingContent == EmptyView {
@@ -427,7 +427,7 @@ public struct SubscriptionOptionGroupSet<Key: Hashable, Label: View, MarketingCo
         self.marketingContent = marketingContent
     }
 
-    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroupSet is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("SubscriptionOptionGroupSet") }
 }
 
 extension SubscriptionOptionGroupSet where MarketingContent == EmptyView {
@@ -448,7 +448,7 @@ public struct SubscriptionPeriodGroupSet<MarketingContent: View, Label: View>: S
         self.label = label
     }
 
-    public var body: _NoStoreContent { fatalError("SubscriptionPeriodGroupSet is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("SubscriptionPeriodGroupSet") }
 }
 
 extension SubscriptionPeriodGroupSet where Label == AutomaticSubscriptionOptionGroupLabel {
@@ -476,7 +476,7 @@ public struct SubscriptionOptionSection<Header: View, Footer: View>: StoreConten
         self.footer = footer()
     }
 
-    public var body: _NoStoreContent { fatalError("SubscriptionOptionSection is primitive store content") }
+    public var body: _NoStoreContent { _NoStoreContent.primitive("SubscriptionOptionSection") }
 }
 
 extension SubscriptionOptionSection where Header == Text {
