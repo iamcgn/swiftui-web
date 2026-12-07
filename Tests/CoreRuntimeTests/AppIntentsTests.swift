@@ -463,4 +463,119 @@ private struct Digest: TransientAppEntity {
         #expect(EntityPropertyModifiers([.readOnly, .async]).contains(.async))
     }
 }
+private enum Difficulty: String, URLRepresentableEnum {
+    case easy, hard
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Difficulty" }
+    static var caseDisplayRepresentations: [Difficulty: DisplayRepresentation] { [.easy: "Easy", .hard: "Hard"] }
+    static var urlRepresentation: URLRepresentation { "https://example.com/difficulty/\(.rawValue)" }
+}
+
+private struct Trail: URLRepresentableEntity {
+    let id: String
+    @Property(title: "Name") var name: String
+
+    init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Trail" }
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: LocalizedStringResource(stringLiteral: name)) }
+    static var defaultQuery: TrailQuery { TrailQuery() }
+    static var urlRepresentation: URLRepresentation { "https://example.com/trail/\(.id)/\(\.$name)" }
+}
+
+private struct TrailQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Trail] { [] }
+}
+
+private struct OpenTrailIntent: URLRepresentableIntent {
+    static var title: LocalizedStringResource { "Open Trail" }
+    @Parameter(title: "Trail") var trail: Trail
+    @Parameter(title: "Level", default: .hard) var level: Difficulty
+    static var urlRepresentation: URLRepresentation { "https://example.com/open/\(\.$trail)?level=\(\.$level)" }
+}
+
+private struct BrewIntent: PredictableIntent {
+    static var title: LocalizedStringResource { "Brew" }
+    @Parameter(title: "Drink", default: "Tea") var drink: String
+    @Parameter(title: "Cups", default: 1) var cups: Int
+
+    static var predictionConfiguration: IntentPrediction<BrewIntent> {
+        IntentPrediction(parameters: (\BrewIntent.$drink, \BrewIntent.$cups)) { drink, cups in
+            DisplayRepresentation(title: LocalizedStringResource(stringLiteral: "\(cups) \(drink)"))
+        }
+    }
+
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+private struct RetiredIntent: DeprecatedAppIntent, CustomIntentMigratedAppIntent {
+    static var title: LocalizedStringResource { "Retired" }
+    static var intentClassName: String { "RetiredIntentIntent" }
+    static var deprecation: IntentDeprecation<BrewIntent> { IntentDeprecation(message: "Use Brew", replacedBy: BrewIntent.self) }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+private struct CaptureIntent: CameraCaptureIntent {
+    typealias AppContext = [String]
+    static var title: LocalizedStringResource { "Capture" }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+private struct QuietFilter: SetFocusFilterIntent {
+    static var title: LocalizedStringResource { "Quiet" }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+private struct ShowCardIntent: AppIntent {
+    static var title: LocalizedStringResource { "Show Card" }
+    func perform() async throws -> IntentResultContainer<Never, Never, _SnippetIntentContainer, IntentDialog> {
+        .result(dialog: "Here", snippetIntent: EmptySnippetIntent())
+    }
+}
+
+@Suite struct AppIntentsKindsTests {
+    @Test func urlRepresentationsPutValuesInPlace() async throws {
+        let trail = Trail(id: "t 1", name: "Ridge")
+        #expect(Trail.urlRepresentation._url(for: trail)?.absoluteString == "https://example.com/trail/t%201/Ridge")
+        #expect(Difficulty.urlRepresentation._url(for: .hard)?.absoluteString == "https://example.com/difficulty/hard")
+        let intent = OpenTrailIntent()
+        intent.trail = trail
+        #expect(OpenTrailIntent.urlRepresentation._url(for: intent)?.absoluteString == "https://example.com/open/t%201?level=hard")
+        intent.level = .easy
+        #expect(OpenTrailIntent.urlRepresentation._url(for: intent)?.absoluteString == "https://example.com/open/t%201?level=easy")
+        _ = try await intent.perform()
+    }
+
+    @Test func aPredictionShowsItsParameterValues() {
+        let prediction = BrewIntent.predictionConfiguration
+        let intent = BrewIntent()
+        #expect(prediction._displayRepresentation(for: intent).title.key == "1 Tea")
+        intent.cups = 2
+        intent.drink = "Coffee"
+        #expect(prediction._displayRepresentation(for: intent).title.key == "2 Coffee")
+    }
+
+    @Test func retiredCaptureAndFocusIntentsAnswerAsTheWebCan() async throws {
+        #expect(RetiredIntent.persistentIdentifier == "RetiredIntentIntent")
+        #expect(RetiredIntent.deprecation.message?.key == "Use Brew" && RetiredIntent.deprecation.replacedBy != nil)
+
+        #expect(try await CaptureIntent.appContext == nil)
+        try await CaptureIntent.updateAppContext(["front"])
+        #expect(try await CaptureIntent.appContext == ["front"])
+
+        await #expect(throws: SetFocusFilterIntentError.notFound) { _ = try await QuietFilter.current }
+        #expect(QuietFilter().appContext.notificationFilterPredicate == nil)
+        #expect(await QuietFilter.suggestedFocusFilters(for: FocusFilterSuggestionContext()).isEmpty)
+
+        #expect(QuietFilter().systemContext.currentMode == .foreground && !IntentModes.Current.foreground.canContinueInForeground)
+        try await QuietFilter().continueInForeground()
+        await #expect(throws: AppIntentError.self) { try await QuietFilter().requestConfirmation(dialog: "Sure?") { Text("Sure?") } }
+
+        let result = try await ShowCardIntent().perform()
+        #expect(result.dialog?.full.key == "Here")
+        #expect(VideoCategory.allCases.count == 3)
+    }
+}
 #endif

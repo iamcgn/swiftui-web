@@ -5,9 +5,9 @@ On wasm every `os(...)` condition is false, so an iOS app's `#if os(iOS)` code (
 view passes and another declares only on iOS, the iOS toolbar placement) would compile its
 other branch, which is not the app the browser emulates. For each app listed in
 `Apps/ios-conditions.txt` this copies `Apps/upstream/<app>` to `Apps/ios-sources/<app>` with
-`os(iOS)` read as true in `#if`/`#elseif` lines (and `canImport` of FoundationEssentials or
-FoundationInternationalization as false, as an iPhone's SDK has neither) and nothing else
-changed (same files, same lines, so diagnostics keep their line numbers); `Apps/Package.swift` builds the copy. The
+`os(iOS)` read as true in `#if`/`#elseif` lines (and an import of FoundationEssentials or
+FoundationInternationalization made an import of Foundation, as an iPhone's SDK has neither
+module) and nothing else changed (same files, same lines, so diagnostics keep their line numbers); `Apps/Package.swift` builds the copy. The
 upstream tree itself stays exactly its pin (scripts/check-apps.sh). A file is rewritten only
 when its text changes, so an incremental build recompiles nothing it need not.
 """
@@ -20,16 +20,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "Apps")
 CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
 IOS = re.compile(r"\bos\(\s*iOS\s*\)")
-# Foundation's halves, which aren't modules on an iPhone: `canImport` of either reads false there,
-# and the file imports Foundation, whose types here are WebFoundation's (decision 0017).
-NOT_A_MODULE = re.compile(r"\bcanImport\(\s*Foundation(?:Essentials|Internationalization)\s*(?:,[^()]*)?\)")
+# An import of one of Foundation's halves, which aren't modules on an iPhone, becomes an import of
+# Foundation, whose types here are WebFoundation's (decision 0017). `canImport` of either half stays
+# true, so a file's non-Darwin branch still compiles, as `canImport(Darwin)` is false on wasm.
+FOUNDATION_HALF = re.compile(
+    r"^(\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+)"
+    r"Foundation(?:Essentials|Internationalization)(?=\s*(?://.*)?$)"
+)
 
 
 def rewrite(text: str) -> str:
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if CONDITION.match(line):
-            lines[i] = NOT_A_MODULE.sub("false", IOS.sub("true", line))
+            lines[i] = IOS.sub("true", line)
+        else:
+            lines[i] = FOUNDATION_HALF.sub(r"\1Foundation", line)
     return "\n".join(lines)
 
 

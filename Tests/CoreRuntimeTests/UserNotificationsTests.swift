@@ -131,5 +131,117 @@ import WebFoundation
         let category = UNNotificationCategory(identifier: "alarm", actions: [snooze], intentIdentifiers: [], options: [.customDismissAction])
         #expect(category.actions.map(\.identifier) == ["snooze"] && category.options == .customDismissAction)
     }
+
+    /// A delegate written with only the async forms, as newer apps write it.
+    final class AsyncHandler: UNUserNotificationCenterDelegate {
+        var presented: [String] = []
+        var opened: [String] = []
+        func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+            presented.append(notification.request.identifier)
+            return [.banner]
+        }
+        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+            opened.append(response.notification.request.identifier)
+        }
+    }
+
+    @MainActor
+    @Test func anAsyncDelegateIsAskedAndHearsTheClick() async throws {
+        withoutHost()
+        nonisolated(unsafe) var shown: [(id: String, click: @MainActor () -> Void)] = []
+        _UserNotificationsHost.permission = { .authorized }
+        _UserNotificationsHost.show = { _, _, id, click in shown.append((id, click)) }
+        let center = UNUserNotificationCenter.current()
+        let handler = AsyncHandler()
+        center.delegate = handler
+        let content = UNMutableNotificationContent()
+        content.title = "Reminder"
+        try await center.add(UNNotificationRequest(identifier: "async", content: content, trigger: nil))
+        await settled { shown.count == 1 }
+        #expect(handler.presented == ["async"] && shown.map(\.id) == ["async"])
+        shown[0].click()
+        await settled { handler.opened.count == 1 }
+        #expect(handler.opened == ["async"])
+        withoutHost()
+    }
+
+    @Test func notAllowedIsTheErrorsCode() async {
+        withoutHost()
+        let center = UNUserNotificationCenter.current()
+        do {
+            try await center.add(UNNotificationRequest(identifier: "x", content: UNMutableNotificationContent(), trigger: nil))
+            Issue.record("added without permission")
+        } catch UNError.notificationsNotAllowed {
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+        let error = UNError(.attachmentCorrupt)
+        #expect(UNError.errorDomain == UNErrorDomain && UNErrorDomain == "UNErrorDomain")
+        #expect(error.errorCode == 105 && error.code == UNError.attachmentCorrupt)
+        #expect(UNError.Code(rawValue: 1600) == .badgeInputInvalid && UNError.Code(rawValue: 2) == nil)
+        withoutHost()
+    }
+
+    @Test func attachmentsTakeAFileOfATypeNotificationsShow() throws {
+        let photo = try UNNotificationAttachment(identifier: "photo", url: URL(fileURLWithPath: "/tmp/cat.JPG"), options: nil)
+        #expect(photo.identifier == "photo" && photo.type == "public.jpeg" && photo.url.lastPathComponent == "cat.JPG")
+        let hinted = try UNNotificationAttachment(identifier: "", url: URL(fileURLWithPath: "/tmp/clip"),
+                                                  options: [UNNotificationAttachmentOptionsTypeHintKey: "public.mpeg-4",
+                                                            UNNotificationAttachmentOptionsThumbnailHiddenKey: true])
+        #expect(hinted.type == "public.mpeg-4" && !hinted.identifier.isEmpty)
+        do {
+            _ = try UNNotificationAttachment(identifier: "web", url: URL(string: "https://example.com/cat.jpg")!, options: nil)
+            Issue.record("a web URL was taken")
+        } catch UNError.attachmentInvalidURL {}
+        do {
+            _ = try UNNotificationAttachment(identifier: "notes", url: URL(fileURLWithPath: "/tmp/notes.txt"))
+            Issue.record("a text file was taken")
+        } catch UNError.attachmentUnrecognizedType {}
+
+        let content = UNMutableNotificationContent()
+        content.attachments = [photo]
+        content.launchImageName = "Launch"
+        content.filterCriteria = "work"
+        let copy = content.mutableCopy()
+        #expect(copy.attachments.map(\.identifier) == ["photo"] && copy.launchImageName == "Launch" && copy.filterCriteria == "work")
+        struct Intent: UNNotificationContentProviding {}
+        #expect(throws: UNError.self) { try content.updating(from: Intent()) }
+    }
+
+    @Test func categoriesKeepTheirPreviewsTextAndComeBack() async {
+        let reply = UNTextInputNotificationAction(identifier: "reply", title: "Reply", options: [],
+                                                  icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
+                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Message")
+        #expect(reply.icon?.name == "arrowshape.turn.up.left" && reply.textInputButtonTitle == "Send")
+        let messages = UNNotificationCategory(identifier: "message", actions: [reply], intentIdentifiers: [],
+                                              hiddenPreviewsBodyPlaceholder: "New message", categorySummaryFormat: "%u more messages",
+                                              options: [.hiddenPreviewsShowTitle, .allowInCarPlay])
+        let alerts = UNNotificationCategory(identifier: "alert", actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: "Alert")
+        #expect(messages.hiddenPreviewsBodyPlaceholder == "New message" && messages.categorySummaryFormat == "%u more messages")
+        #expect(messages.options.contains(.hiddenPreviewsShowTitle) && !messages.options.contains(.hiddenPreviewsShowSubtitle))
+        #expect(alerts.categorySummaryFormat.isEmpty && alerts.options.isEmpty)
+        let center = UNUserNotificationCenter.current()
+        center.setNotificationCategories([messages, alerts])
+        #expect(Set(await center.notificationCategories().map(\.identifier)) == ["message", "alert"])
+        center.setNotificationCategories([])
+        #expect(await center.notificationCategories().isEmpty)
+        #expect(await center.notificationSettings().announcementSetting == .notSupported)
+    }
+
+    @Test func soundsTriggersAndLocalizedText() throws {
+        _ = UNNotificationSound.defaultRingtone
+        _ = UNNotificationSound.ringtoneSoundNamed(UNNotificationSoundName("bell.caf"))
+        _ = UNNotificationSound.criticalSoundNamed(UNNotificationSoundName("siren.caf"))
+        _ = UNNotificationSound.criticalSoundNamed(UNNotificationSoundName("siren.caf"), withAudioVolume: 0.5)
+        _ = UNNotificationSound.defaultCriticalSound(withAudioVolume: 1)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false)
+        let next = try #require(trigger.nextTriggerDate())
+        #expect(next.timeIntervalSinceNow > 55 && next.timeIntervalSinceNow <= 60)
+        let anyTrigger: UNNotificationTrigger = trigger
+        #expect(!(anyTrigger is UNPushNotificationTrigger))
+        #expect(NSString.localizedUserNotificationString(forKey: "%@ sent %d photos", arguments: ["Ana", 3]) == "Ana sent 3 photos")
+        #expect(NSString.localizedUserNotificationString(forKey: "%2$@ and %1$@, 100%%", arguments: ["Bo", "Cy"]) == "Cy and Bo, 100%")
+        #expect(NSString.localizedUserNotificationString(forKey: "Plain", arguments: nil) == "Plain")
+    }
 }
 #endif

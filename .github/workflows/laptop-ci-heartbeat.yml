@@ -1,0 +1,52 @@
+name: Laptop CI heartbeat
+# A few seconds on the Mac's second runner, labelled laptop-ci (its own macOS user; the sweeps
+# never run there), every 20 minutes, so CI's pick job can tell it is up before it sends a pull
+# request's browser job there. Until that runner is registered and online the beat waits, the
+# next one replaces it, and with no passing beat the pick never chooses it. The beat also checks
+# that the runner's macOS user has what the browser job needs, a login session included (WebGL
+# needs one), and fails naming what is missing, so a runner set up short of it is never picked. No pull request triggers it.
+on:
+  schedule:
+    - cron: "10,30,50 * * * *"
+  workflow_dispatch:
+  # A push that changes this file beats at once (a push needs write access, so no fork's code).
+  push:
+    paths: [.github/workflows/laptop-ci-heartbeat.yml]
+concurrency:
+  group: laptop-ci-heartbeat
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  beat:
+    runs-on: [self-hosted, laptop-ci]
+    timeout-minutes: 2
+    steps:
+      - name: What the browser job needs on this runner
+        run: |
+          missing=()
+          # swiftly, binaryen (wasm-opt) and brotli on PATH, as Homebrew installs them: the job
+          # installs any that are missing, so Homebrew's prefix must then be writable by this user.
+          for tool in swiftly:swiftly wasm-opt:binaryen brotli:brotli; do
+            command -v "${tool%%:*}" >/dev/null && continue
+            if ! command -v brew >/dev/null; then missing+=("${tool##*:} (and Homebrew is not on PATH: $PATH)")
+            elif [ -w "$(brew --prefix)/Cellar" ]; then :
+            else missing+=("${tool##*:}: ${tool%%:*} is not on PATH and $(brew --prefix) is not writable by $(whoami) ($(brew list --formula "${tool##*:}" 2>&1 | head -1))")
+            fi
+          done
+          [ -d "/Applications/Google Chrome.app" ] || missing+=("Google Chrome in /Applications")
+          # Chrome's WebGL hands back no frames outside a login session: the runner must start from
+          # ghci's LaunchAgent, with ghci logged in (fast user switching; again after a restart).
+          launchctl print "gui/$(id -u)" >/dev/null 2>&1 || missing+=("a login session for $(whoami) (log in as $(whoami) with fast user switching, then switch back)")
+          sdk=
+          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
+                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
+            if [ -d "$s" ]; then sdk=$s; break; fi
+          done
+          [ -n "$sdk" ] || missing+=("a macOS 15 or 26 SDK (Command Line Tools or Xcode)")
+          echo "user $(whoami), macOS $(sw_vers -productVersion), SDK ${sdk:-none}, Chrome $(defaults read '/Applications/Google Chrome.app/Contents/Info.plist' CFBundleShortVersionString 2>/dev/null || echo none)"
+          if [ ${#missing[@]} -gt 0 ]; then
+            for m in "${missing[@]}"; do echo "::error::laptop-ci runner is missing $m"; done
+            exit 1
+          fi
+          echo "up"
