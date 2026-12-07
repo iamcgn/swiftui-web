@@ -2137,6 +2137,14 @@ def host_only(targets):
 
 IOS_CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
 IOS_OS = re.compile(r"\bos\(\s*iOS\s*\)")
+# A condition that keeps Foundation API off WASI (swift-dependencies' `#if FoundationNetworking &&
+# !os(WASI)` around `DependencyValues.urlSession`, `#if canImport(Foundation) && !os(WASI)` around
+# `notificationCenter`) is about swift-corelibs-foundation, which has no URLSession or
+# NotificationCenter on WASI. Here Foundation is WebFoundation, which has both, so in such a
+# condition `os(WASI)` reads false, as on an iPhone. Other `os(WASI)` conditions (swift-perception's
+# thread-local storage, ConcurrencyExtras' `dlsym` hook) are about the platform and stay as they are.
+IOS_FOUNDATION_GUARD = re.compile(r"\bcanImport\(\s*Foundation\s*\)|\bFoundationNetworking\b")
+IOS_WASI = re.compile(r"\bos\(\s*WASI\s*\)")
 # An import of one of Foundation's two halves, which an iPhone's SDK doesn't have as modules. The
 # wasm SDK does, and FoundationEssentials' `URL` and `Data` beside WebFoundation's, which every
 # other file and the app use (decision 0017), make lookups ambiguous (swift-openapi-runtime 1.13's
@@ -2150,14 +2158,18 @@ IOS_FOUNDATION_HALF = re.compile(
 
 
 def ios_conditions(text):
-    """The text with `os(iOS)` read as true in its `#if` and `#elseif` lines, imports of
+    """The text with `os(iOS)` read as true in its `#if` and `#elseif` lines (and `os(WASI)` as
+    false in those that guard Foundation API), imports of
     FoundationEssentials or FoundationInternationalization made imports of Foundation, and nothing
     else changed, so its lines keep their numbers: decision 0025's rewrite
     (scripts/ios-conditions.py), which builds an app's iOS branches, as the browser runs it."""
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if IOS_CONDITION.match(line):
-            lines[i] = IOS_OS.sub("true", line)
+            line = IOS_OS.sub("true", line)
+            if IOS_FOUNDATION_GUARD.search(line):
+                line = IOS_WASI.sub("false", line)
+            lines[i] = line
         else:
             lines[i] = IOS_FOUNDATION_HALF.sub(r"\1Foundation", line)
     return "\n".join(lines)
