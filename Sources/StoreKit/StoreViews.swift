@@ -375,8 +375,15 @@ public struct AutomaticSubscriptionStoreMarketingContent: View {
     public var body: some View { EmptyView() }
 }
 
-/// What a subscription store lists: its plans, grouped into sections or tabs (iOS 18).
-public protocol StoreContent {}
+/// What a subscription store lists: its plans, grouped into sections or tabs (iOS 18). Custom
+/// content is a type whose `body` builds other store content, as a custom view's builds views.
+public protocol StoreContent {
+    associatedtype Body: StoreContent
+    @StoreContentBuilder var body: Body { get }
+}
+
+/// `Never` is store content so that primitive content can declare `Body = Never`.
+extension Never: StoreContent {}
 
 /// Builds a subscription store's content from its groups and sections.
 @resultBuilder
@@ -393,17 +400,21 @@ public enum StoreContentBuilder {
     public static func buildLimitedAvailability<C: StoreContent>(_ content: C) -> C { content }
 }
 
-extension Optional: StoreContent where Wrapped: StoreContent {}
+extension Optional: StoreContent where Wrapped: StoreContent {
+    public var body: Never { fatalError("Optional is primitive store content") }
+}
 
 /// No store content.
 public struct EmptyStoreContent: StoreContent {
     public init() {}
+    public var body: Never { fatalError("EmptyStoreContent is primitive store content") }
 }
 
 /// Several pieces of store content in order.
 public struct TupleStoreContent<each C: StoreContent>: StoreContent {
     public let value: (repeat each C)
     public init(_ value: repeat each C) { self.value = (repeat each value) }
+    public var body: Never { fatalError("TupleStoreContent is primitive store content") }
 }
 
 /// One of two pieces of store content, from an `if`/`else`.
@@ -412,6 +423,7 @@ public struct _ConditionalStoreContent<T: StoreContent, F: StoreContent>: StoreC
     let second: F?
     init(first: T) { self.first = first; self.second = nil }
     init(second: F) { self.first = nil; self.second = second }
+    public var body: Never { fatalError("_ConditionalStoreContent is primitive store content") }
 }
 
 /// A subscription store's content as its marketing view: its groups list no plan on the web.
