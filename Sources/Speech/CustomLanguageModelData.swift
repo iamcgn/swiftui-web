@@ -196,7 +196,11 @@ public final class SFCustomLanguageModelData: Hashable, Codable, @unchecked Send
         public func define(className: String, values: [String]) { classes[className] = values }
         public func insert(template: String, count: Int) { templates.append(Template(template, count: count)) }
 
-        public func makeAsyncIterator() -> Iterator { Iterator(templates: templates, templateClasses: classes) }
+        /// The generator's phrases, as its superclass's iterator, so a loop over it has one to
+        /// take; `Iterator(templates:templateClasses:)` spells the same phrases on its own.
+        public override func makeAsyncIterator() -> PhraseCountGenerator.Iterator {
+            PhraseCountGenerator.Iterator(phrases: Self.spell(templates, classes))
+        }
 
         override func _phrases() -> [PhraseCount] { Self.spell(templates, classes) }
 

@@ -27,7 +27,8 @@ struct CustomLanguageModelDataTests {
         var phrases: [String] = []
         for await phrase in generator { phrases.append(phrase.phrase) }
         #expect(phrases == ["the ace of hearts", "the ace of spades", "the king of hearts", "the king of spades"])
-        var iterator: SFCustomLanguageModelData.TemplatePhraseCountGenerator.Iterator = generator.makeAsyncIterator()
+        var iterator = SFCustomLanguageModelData.TemplatePhraseCountGenerator.Iterator(
+            templates: [.init("the <rank> of <suit>", count: 3)], templateClasses: ["rank": ["ace"], "suit": ["hearts"]])
         #expect(await iterator.next() == SFCustomLanguageModelData.PhraseCount(phrase: "the ace of hearts", count: 3))
         var plain = SFCustomLanguageModelData.PhraseCountGenerator().makeAsyncIterator()
         #expect(await plain.next() == nil)
