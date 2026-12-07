@@ -209,6 +209,30 @@ public actor SpeechAnalyzer {
         return end
     }
 
+    /// Hands one buffer to each module, placed in the audio where it says or after the last
+    /// one, and widens the volatile range when a transcriber heard it. Returns where its audio
+    /// ends.
+    private func _analyze(_ input: AnalyzerInput) async -> CMTime {
+        let rate = input.buffer.format.sampleRate > 0 ? input.buffer.format.sampleRate : 16_000
+        let start = input.bufferStartTime ?? position
+        let end = CMTime(seconds: start.seconds + Double(input.buffer.frameLength) / rate)
+        let samples = input.buffer._samples(channel: 0)
+        position = end
+        var transcribed = false
+        for module in modules {
+            guard let backed = module as? any _SpeechModuleBacked else { continue }
+            await backed._analysis.take(samples, sampleRate: rate, from: start, to: end)
+            if backed._transcribes { transcribed = true }
+        }
+        if transcribed {
+            let old = volatileRange
+            let range = CMTimeRange(start: old?.start ?? start, end: end)
+            volatileRange = range
+            volatileRangeChanged?(range, old == nil, true)
+        }
+        return end
+    }
+
     /// Finalizes the results so far: each transcriber's session ends with its final result.
     public func finalize(through finalizeTime: CMTime?) async throws {
         for module in modules { await (module as? any _SpeechModuleBacked)?._analysis.finalize() }
@@ -871,8 +895,8 @@ public final class SFSpeechLanguageModel {
         public let languageModel: URL
         public let vocabulary: URL?
         public let weight: NSNumber?
-        public init(languageModel: URL) { self.init(languageModel: languageModel, vocabulary: nil, weight: nil) }
-        public init(languageModel: URL, vocabulary: URL?) { self.init(languageModel: languageModel, vocabulary: vocabulary, weight: nil) }
+        public convenience init(languageModel: URL) { self.init(languageModel: languageModel, vocabulary: nil, weight: nil) }
+        public convenience init(languageModel: URL, vocabulary: URL?) { self.init(languageModel: languageModel, vocabulary: vocabulary, weight: nil) }
         public init(languageModel: URL, vocabulary: URL?, weight: NSNumber?) {
             self.languageModel = languageModel
             self.vocabulary = vocabulary
