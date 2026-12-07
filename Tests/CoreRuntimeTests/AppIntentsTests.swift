@@ -540,7 +540,7 @@ private struct ShowCardIntent: AppIntent {
         let trail = Trail(id: "t 1", name: "Ridge")
         #expect(Trail.urlRepresentation._url(for: trail)?.absoluteString == "https://example.com/trail/t%201/Ridge")
         #expect(Difficulty.urlRepresentation._url(for: .hard)?.absoluteString == "https://example.com/difficulty/hard")
-        var intent = OpenTrailIntent()
+        let intent = OpenTrailIntent()
         intent.trail = trail
         #expect(OpenTrailIntent.urlRepresentation._url(for: intent)?.absoluteString == "https://example.com/open/t%201?level=hard")
         intent.level = .easy
@@ -550,7 +550,7 @@ private struct ShowCardIntent: AppIntent {
 
     @Test func aPredictionShowsItsParameterValues() {
         let prediction = BrewIntent.predictionConfiguration
-        var intent = BrewIntent()
+        let intent = BrewIntent()
         #expect(prediction._displayRepresentation(for: intent).title.key == "1 Tea")
         intent.cups = 2
         intent.drink = "Coffee"
