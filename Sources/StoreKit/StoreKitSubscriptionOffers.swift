@@ -135,7 +135,7 @@ private struct SubscriptionOfferViewStyleKey: EnvironmentKey {
 }
 
 private struct SubscriptionOfferDetailActionKey: EnvironmentKey {
-    nonisolated(unsafe) static let defaultValue: (@MainActor () -> Void)? = nil
+    static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
 private struct SubscriptionOfferHiddenButtonsKey: EnvironmentKey {
@@ -284,14 +284,18 @@ extension View {
 
 /// The label of an option group given none: the group's name, which on the web, where no plan
 /// loads, is empty.
-public struct AutomaticSubscriptionOptionGroupLabel: View {
+public struct AutomaticSubscriptionOptionGroupLabel: Sendable {
     let title: Text?
+    nonisolated init(title: Text?) { self.title = title }
+}
+
+extension AutomaticSubscriptionOptionGroupLabel: View {
     public var body: some View { title ?? Text("") }
 }
 
 /// The plans an option group style lays out: a group's own content.
 public struct SubscriptionOptionGroupStyleOutput: StoreContent {
-    public var body: Never { fatalError("SubscriptionOptionGroupStyleOutput is primitive store content") }
+    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroupStyleOutput is primitive store content") }
 }
 
 /// A group of a subscription store's plans, shown as a tab or a link to its own page with its
@@ -310,7 +314,7 @@ public struct SubscriptionOptionGroup<Label: View, MarketingContent: View, Conte
         isIncluded = nil
     }
 
-    public var body: Never { fatalError("SubscriptionOptionGroup is primitive store content") }
+    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroup is primitive store content") }
 }
 
 extension SubscriptionOptionGroup where MarketingContent == EmptyView {
@@ -423,7 +427,7 @@ public struct SubscriptionOptionGroupSet<Key: Hashable, Label: View, MarketingCo
         self.marketingContent = marketingContent
     }
 
-    public var body: Never { fatalError("SubscriptionOptionGroupSet is primitive store content") }
+    public var body: _NoStoreContent { fatalError("SubscriptionOptionGroupSet is primitive store content") }
 }
 
 extension SubscriptionOptionGroupSet where MarketingContent == EmptyView {
@@ -444,7 +448,7 @@ public struct SubscriptionPeriodGroupSet<MarketingContent: View, Label: View>: S
         self.label = label
     }
 
-    public var body: Never { fatalError("SubscriptionPeriodGroupSet is primitive store content") }
+    public var body: _NoStoreContent { fatalError("SubscriptionPeriodGroupSet is primitive store content") }
 }
 
 extension SubscriptionPeriodGroupSet where Label == AutomaticSubscriptionOptionGroupLabel {
@@ -472,7 +476,7 @@ public struct SubscriptionOptionSection<Header: View, Footer: View>: StoreConten
         self.footer = footer()
     }
 
-    public var body: Never { fatalError("SubscriptionOptionSection is primitive store content") }
+    public var body: _NoStoreContent { fatalError("SubscriptionOptionSection is primitive store content") }
 }
 
 extension SubscriptionOptionSection where Header == Text {
