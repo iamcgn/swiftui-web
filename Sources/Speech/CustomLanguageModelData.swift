@@ -61,7 +61,7 @@ public final class SFCustomLanguageModelData: Hashable, Codable, @unchecked Send
     /// The phonemes a pronunciation may use for `locale`, in X-SAMPA as Apple's are. English's
     /// set; other languages have none here.
     public static func supportedPhonemes(locale: Locale) -> [String] {
-        guard locale.languageCode == "en" else { return [] }
+        guard locale.identifier.split(whereSeparator: { $0 == "_" || $0 == "-" }).first == "en" else { return [] }
         return ["@", "@`", "3`", "{", "A", "E", "I", "O", "OI", "U", "V", "aI", "aU", "eI", "i", "oU", "u",
                 "b", "d", "D", "dZ", "f", "g", "h", "j", "k", "l", "m", "n", "N", "p", "r\\", "s", "S",
                 "t", "T", "tS", "v", "w", "z", "Z"]
