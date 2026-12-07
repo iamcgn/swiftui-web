@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 globalThis.__swiftuiwebOwnGL = true;
 
 const SWIFTSHADER = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'];
+const NO_VSYNC = ['--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'];
 const CANDIDATES = [
   { name: 'headless, SwiftShader', headless: true, args: SWIFTSHADER },
   { name: 'headless, ANGLE SwiftShader WebGL', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
@@ -20,6 +21,13 @@ const CANDIDATES = [
   { name: 'new headless, GPU, software compositing', headless: false, args: ['--headless=new', '--ignore-gpu-blocklist', '--disable-gpu-compositing'] },
   { name: 'window, GPU', headless: false, args: ['--ignore-gpu-blocklist'] },
   { name: 'window, SwiftShader', headless: false, args: SWIFTSHADER },
+  // A login session that fast user switching has put in the background (the laptop-ci runner's
+  // ghci) gets no display refresh, and Chrome waits on it for every frame: draw without vsync
+  // and without a frame-rate limit, so frames come on demand. Last, so no machine that already
+  // gets frames picks a different mode.
+  { name: 'new headless, GPU, no vsync', headless: false, args: ['--headless=new', ...NO_VSYNC] },
+  { name: 'headless shell, GPU, no vsync', headless: true, args: ['--use-angle=metal', ...NO_VSYNC] },
+  { name: 'window, GPU, no vsync', headless: false, args: [...NO_VSYNC, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] },
 ];
 
 async function tryOne(c) {
