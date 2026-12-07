@@ -24,15 +24,15 @@ jobs:
       - name: What the browser job needs on this runner
         run: |
           missing=()
-          # Homebrew with swiftly, binaryen and brotli (the job installs any that are missing, so
-          # its prefix must then be writable by this user).
-          if command -v brew >/dev/null; then
-            for f in swiftly binaryen brotli; do
-              brew list --formula "$f" >/dev/null 2>&1 || [ -w "$(brew --prefix)/Cellar" ] || missing+=("brew formula $f (not installed, and $(brew --prefix) is not writable by $(whoami))")
-            done
-          else
-            missing+=("Homebrew on PATH for $(whoami) (PATH is $PATH)")
-          fi
+          # swiftly, binaryen (wasm-opt) and brotli on PATH, as Homebrew installs them: the job
+          # installs any that are missing, so Homebrew's prefix must then be writable by this user.
+          for tool in swiftly:swiftly wasm-opt:binaryen brotli:brotli; do
+            command -v "${tool%%:*}" >/dev/null && continue
+            if ! command -v brew >/dev/null; then missing+=("${tool##*:} (and Homebrew is not on PATH: $PATH)")
+            elif [ -w "$(brew --prefix)/Cellar" ]; then :
+            else missing+=("${tool##*:}: ${tool%%:*} is not on PATH and $(brew --prefix) is not writable by $(whoami) ($(brew list --formula "${tool##*:}" 2>&1 | head -1))")
+            fi
+          done
           [ -d "/Applications/Google Chrome.app" ] || missing+=("Google Chrome in /Applications")
           sdk=
           for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
