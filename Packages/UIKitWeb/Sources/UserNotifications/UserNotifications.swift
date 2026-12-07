@@ -54,6 +54,8 @@ public final class UNNotificationSettings: @unchecked Sendable {
     public var timeSensitiveSetting: UNNotificationSetting { .notSupported }
     public var scheduledDeliverySetting: UNNotificationSetting { .notSupported }
     public var directMessagesSetting: UNNotificationSetting { .notSupported }
+    /// Siri announcing notifications; a page has no announcer.
+    public var announcementSetting: UNNotificationSetting { .notSupported }
     init(authorizationStatus: UNAuthorizationStatus) { self.authorizationStatus = authorizationStatus }
 }
 
@@ -80,15 +82,32 @@ open class UNNotificationContent: @unchecked Sendable {
     public internal(set) var interruptionLevel: UNNotificationInterruptionLevel = .active
     public internal(set) var relevanceScore: Double = 0
     public internal(set) var targetContentIdentifier: String?
+    /// Images, sounds or videos shown with the notification; the page's notification shows the text.
+    public internal(set) var attachments: [UNNotificationAttachment] = []
+    /// The launch image to show when the app opens from the notification (a page shows none).
+    public internal(set) var launchImageName = ""
+    /// The Focus filter criteria the notification matches.
+    public internal(set) var filterCriteria: String?
     init() {}
     public func mutableCopy() -> UNMutableNotificationContent {
         let copy = UNMutableNotificationContent()
         copy.title = title; copy.subtitle = subtitle; copy.body = body; copy.badge = badge
         copy.sound = sound; copy.userInfo = userInfo; copy.categoryIdentifier = categoryIdentifier; copy.threadIdentifier = threadIdentifier
         copy.interruptionLevel = interruptionLevel; copy.relevanceScore = relevanceScore; copy.targetContentIdentifier = targetContentIdentifier
+        copy.attachments = attachments; copy.launchImageName = launchImageName; copy.filterCriteria = filterCriteria
         return copy
     }
+
+    /// The content updated from a provider (a messaging intent that makes a communication
+    /// notification). A page has no communication notifications, so the provider is refused
+    /// with `contentProvidingObjectNotAllowed`, as iOS refuses an app without the capability.
+    public func updating(from provider: any UNNotificationContentProviding) throws -> UNNotificationContent {
+        throw UNError(.contentProvidingObjectNotAllowed)
+    }
 }
+
+/// An object that provides content for a notification (Intents' messaging and call intents).
+public protocol UNNotificationContentProviding {}
 
 /// The editable content of a notification.
 public final class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
@@ -110,6 +129,59 @@ public final class UNMutableNotificationContent: UNNotificationContent, @uncheck
         get { super.targetContentIdentifier }
         set { super.targetContentIdentifier = newValue }
     }
+    public override var attachments: [UNNotificationAttachment] { get { super.attachments } set { super.attachments = newValue } }
+    public override var launchImageName: String { get { super.launchImageName } set { super.launchImageName = newValue } }
+    public override var filterCriteria: String? { get { super.filterCriteria } set { super.filterCriteria = newValue } }
+}
+
+// MARK: - Attachments
+
+/// The media type to read an attachment's file as, in place of its extension.
+public let UNNotificationAttachmentOptionsTypeHintKey = "UNNotificationAttachmentOptionsTypeHintKey"
+/// Whether the attachment's thumbnail is hidden.
+public let UNNotificationAttachmentOptionsThumbnailHiddenKey = "UNNotificationAttachmentOptionsThumbnailHiddenKey"
+/// The part of the image the thumbnail shows (a normalized rectangle's dictionary).
+public let UNNotificationAttachmentOptionsThumbnailClippingRectKey = "UNNotificationAttachmentOptionsThumbnailClippingRectKey"
+/// The frame of a movie or animated image the thumbnail shows (a time or a frame number).
+public let UNNotificationAttachmentOptionsThumbnailTimeKey = "UNNotificationAttachmentOptionsThumbnailTimeKey"
+
+/// An image, sound or video file shown with a notification. As on iOS, the file has to be a
+/// file URL of a type notifications show (its extension, or the type hint): anything else
+/// throws `attachmentInvalidURL` or `attachmentUnrecognizedType`. The page's notification
+/// shows the text only, so the file is kept and not shown.
+public final class UNNotificationAttachment: @unchecked Sendable {
+    public let identifier: String
+    public let url: URL
+    /// The file's type identifier (`public.jpeg`, `public.mp3`, ...).
+    public let type: String
+
+    /// The types iOS shows, by file extension: images, audio and video.
+    static let types: [String: String] = [
+        "jpg": "public.jpeg", "jpeg": "public.jpeg", "png": "public.png", "gif": "com.compuserve.gif",
+        "heic": "public.heic", "heif": "public.heif",
+        "aif": "public.aiff-audio", "aiff": "public.aiff-audio", "wav": "com.microsoft.waveform-audio",
+        "mp3": "public.mp3", "m4a": "com.apple.m4a-audio", "mp4": "public.mpeg-4", "m4v": "com.apple.m4v-video",
+        "mov": "com.apple.quicktime-movie", "mpg": "public.mpeg", "mpeg": "public.mpeg", "avi": "public.avi",
+    ]
+
+    public convenience init(identifier: String, url: URL, options: [AnyHashable: Any]? = nil) throws {
+        guard url.isFileURL else { throw UNError(.attachmentInvalidURL) }
+        let type: String
+        if let hint = options?[UNNotificationAttachmentOptionsTypeHintKey] as? String {
+            guard Set(Self.types.values).contains(hint) else { throw UNError(.attachmentUnrecognizedType) }
+            type = hint
+        } else {
+            guard let known = Self.types[url.pathExtension.lowercased()] else { throw UNError(.attachmentUnrecognizedType) }
+            type = known
+        }
+        self.init(identifier: identifier.isEmpty ? UUID().uuidString : identifier, url: url, type: type)
+    }
+
+    init(identifier: String, url: URL, type: String) {
+        self.identifier = identifier
+        self.url = url
+        self.type = type
+    }
 }
 
 public final class UNNotificationSound: @unchecked Sendable {
@@ -119,6 +191,14 @@ public final class UNNotificationSound: @unchecked Sendable {
     init() {}
     /// A sound file in the app bundle; the page plays no notification sounds.
     public init(named name: UNNotificationSoundName) {}
+    /// The default ringtone, for a notification that is a call.
+    public static let defaultRingtone = UNNotificationSound()
+    /// A ringtone from the app bundle.
+    public static func ringtoneSoundNamed(_ name: UNNotificationSoundName) -> UNNotificationSound { UNNotificationSound() }
+    /// A critical alert's sound from the app bundle, which plays through Do Not Disturb on iOS.
+    public static func criticalSoundNamed(_ name: UNNotificationSoundName) -> UNNotificationSound { UNNotificationSound() }
+    public static func criticalSoundNamed(_ name: UNNotificationSoundName, withAudioVolume volume: Float) -> UNNotificationSound { UNNotificationSound() }
+    public static func defaultCriticalSound(withAudioVolume volume: Float) -> UNNotificationSound { UNNotificationSound() }
 }
 
 /// The name of a sound file in the app bundle.
@@ -141,6 +221,16 @@ public final class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @un
         self.timeInterval = timeInterval
         super.init(repeats: repeats)
     }
+
+    /// When the trigger next fires counted from now: the interval from this moment.
+    public func nextTriggerDate() -> Date? { Date(timeIntervalSinceNow: timeInterval) }
+}
+
+/// The trigger of a notification sent by push from a server. A page receives no push
+/// notifications (`UIApplication`'s registration fails), so the app never sees one; the class
+/// is here for the `is UNPushNotificationTrigger` checks apps make.
+public final class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+    init() { super.init(repeats: false) }
 }
 
 /// At the next date that matches the components (an alarm's hour and minute, a weekday).
@@ -206,12 +296,21 @@ public final class UNNotification: @unchecked Sendable {
 }
 
 /// The user's response: opening a notification (the default action).
-public final class UNNotificationResponse: @unchecked Sendable {
+open class UNNotificationResponse: @unchecked Sendable {
     public let notification: UNNotification
     public let actionIdentifier: String
     init(notification: UNNotification, actionIdentifier: String) {
         self.notification = notification
         self.actionIdentifier = actionIdentifier
+    }
+}
+
+/// The response to an action that takes text: the text the user typed.
+public final class UNTextInputNotificationResponse: UNNotificationResponse, @unchecked Sendable {
+    public let userText: String
+    init(notification: UNNotification, actionIdentifier: String, userText: String) {
+        self.userText = userText
+        super.init(notification: notification, actionIdentifier: actionIdentifier)
     }
 }
 
@@ -235,11 +334,35 @@ public final class UNNotificationCategory: @unchecked Sendable {
     public let actions: [UNNotificationAction]
     public let intentIdentifiers: [String]
     public let options: UNNotificationCategoryOptions
+    /// The text shown in place of the body when previews are hidden.
+    public let hiddenPreviewsBodyPlaceholder: String
+    /// The format of the summary of the category's grouped notifications (`%u more`).
+    public let categorySummaryFormat: String
     public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], options: UNNotificationCategoryOptions = []) {
         self.identifier = identifier
         self.actions = actions
         self.intentIdentifiers = intentIdentifiers
         self.options = options
+        self.hiddenPreviewsBodyPlaceholder = ""
+        self.categorySummaryFormat = ""
+    }
+    public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String],
+                hiddenPreviewsBodyPlaceholder: String, options: UNNotificationCategoryOptions = []) {
+        self.identifier = identifier
+        self.actions = actions
+        self.intentIdentifiers = intentIdentifiers
+        self.options = options
+        self.hiddenPreviewsBodyPlaceholder = hiddenPreviewsBodyPlaceholder
+        self.categorySummaryFormat = ""
+    }
+    public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String],
+                hiddenPreviewsBodyPlaceholder: String?, categorySummaryFormat: String?, options: UNNotificationCategoryOptions = []) {
+        self.identifier = identifier
+        self.actions = actions
+        self.intentIdentifiers = intentIdentifiers
+        self.options = options
+        self.hiddenPreviewsBodyPlaceholder = hiddenPreviewsBodyPlaceholder ?? ""
+        self.categorySummaryFormat = categorySummaryFormat ?? ""
     }
 }
 
@@ -272,6 +395,12 @@ public final class UNTextInputNotificationAction: UNNotificationAction, @uncheck
         self.textInputPlaceholder = textInputPlaceholder
         super.init(identifier: identifier, title: title, options: options)
     }
+    public init(identifier: String, title: String, options: UNNotificationActionOptions = [], icon: UNNotificationActionIcon?,
+                textInputButtonTitle: String, textInputPlaceholder: String) {
+        self.textInputButtonTitle = textInputButtonTitle
+        self.textInputPlaceholder = textInputPlaceholder
+        super.init(identifier: identifier, title: title, options: options, icon: icon)
+    }
 }
 
 /// An action's icon: a system symbol or a template image.
@@ -292,7 +421,12 @@ public struct UNNotificationActionOptions: OptionSet, Hashable, Sendable {
 public struct UNNotificationCategoryOptions: OptionSet, Hashable, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
-    public static let customDismissAction = UNNotificationCategoryOptions(rawValue: 1)
+    public static let customDismissAction = UNNotificationCategoryOptions(rawValue: 1 << 0)
+    public static let allowInCarPlay = UNNotificationCategoryOptions(rawValue: 1 << 1)
+    /// Show the title while previews are hidden.
+    public static let hiddenPreviewsShowTitle = UNNotificationCategoryOptions(rawValue: 1 << 2)
+    /// Show the subtitle while previews are hidden.
+    public static let hiddenPreviewsShowSubtitle = UNNotificationCategoryOptions(rawValue: 1 << 3)
 }
 
 // MARK: - The delegate
@@ -306,14 +440,34 @@ public protocol UNUserNotificationCenterDelegate: AnyObject {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void)
     func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?)
+    /// The async form of `willPresent`: an app implements one form or the other.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions
+    /// The async form of `didReceive`: an app implements one form or the other.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async
 }
 
+// The centre calls the completion-handler forms on the main actor. Their defaults run the async
+// forms and answer on the main actor, as iOS calls back on the main thread, so an app that
+// implements only the async forms is asked too; one that implements neither presents nothing.
 extension UNUserNotificationCenterDelegate {
     public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                       withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) { completionHandler([]) }
+                                       withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        nonisolated(unsafe) let delegate = self
+        nonisolated(unsafe) let completionHandler = completionHandler
+        Task { @MainActor in completionHandler(await delegate.userNotificationCenter(center, willPresent: notification)) }
+    }
     public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                       withCompletionHandler completionHandler: @escaping () -> Void) { completionHandler() }
+                                       withCompletionHandler completionHandler: @escaping () -> Void) {
+        nonisolated(unsafe) let delegate = self
+        nonisolated(unsafe) let completionHandler = completionHandler
+        Task { @MainActor in
+            await delegate.userNotificationCenter(center, didReceive: response)
+            completionHandler()
+        }
+    }
     public func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {}
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [] }
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {}
 }
 
 // MARK: - The centre
@@ -328,7 +482,7 @@ public final class UNUserNotificationCenter: @unchecked Sendable {
     /// Requests the host remembers answering, delivered or pending (`add` with a trigger waits).
     public private(set) var pendingRequests: [UNNotificationRequest] = []
     public private(set) var deliveredNotifications: [UNNotification] = []
-    private var categories: Set<String> = []
+    private var categories: Set<UNNotificationCategory> = []
     /// The permission without a host: never asked, never granted.
     nonisolated(unsafe) private static var permissionWithoutHost: UNAuthorizationStatus = .notDetermined
 
@@ -363,15 +517,17 @@ public final class UNUserNotificationCenter: @unchecked Sendable {
         }
     }
 
-    public func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { self.categories = Set(categories.map(\.identifier)) }
-    public func getNotificationCategories(completionHandler: @escaping (Set<UNNotificationCategory>) -> Void) { completionHandler([]) }
+    /// The categories set last, which replace any set before.
+    public func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { self.categories = categories }
+    public func getNotificationCategories(completionHandler: @escaping (Set<UNNotificationCategory>) -> Void) { completionHandler(categories) }
+    public func notificationCategories() async -> Set<UNNotificationCategory> { categories }
 
     /// Schedules a local notification: shown through the host (after the trigger's interval
     /// when it has one), the delegate asked first while the app is in the foreground, as on
     /// iOS; a click is the default action delivered to the delegate.
     public func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: ((Error?) -> Void)? = nil) {
         guard status == .authorized else {
-            completionHandler?(UNError.notAuthorized)
+            completionHandler?(UNError(.notificationsNotAllowed))
             return
         }
         pendingRequests.append(request)
@@ -446,9 +602,90 @@ extension UNNotificationCategory: Hashable {
     public func hash(into hasher: inout Hasher) { hasher.combine(identifier) }
 }
 
-public enum UNError: Error, CustomStringConvertible {
-    case notAuthorized
-    public var description: String { "notifications are not authorized" }
+/// The domain of UserNotifications' errors.
+public let UNErrorDomain = "UNErrorDomain"
+
+/// An error UserNotifications reports: notifications not allowed, an attachment it can't use,
+/// a request it can't schedule, content it can't update.
+public struct UNError: CustomNSError, Hashable, Sendable, CustomStringConvertible {
+    /// The codes of UserNotifications' errors.
+    public enum Code: Int, Hashable, Sendable {
+        case notificationsNotAllowed = 1
+        case attachmentInvalidURL = 100
+        case attachmentUnrecognizedType = 101
+        case attachmentInvalidFileSize = 102
+        case attachmentNotInDataStore = 103
+        case attachmentMoveIntoDataStoreFailed = 104
+        case attachmentCorrupt = 105
+        case notificationInvalidNoDate = 1400
+        case notificationInvalidNoContent = 1401
+        case contentProvidingObjectNotAllowed = 1500
+        case contentProvidingInvalid = 1501
+        case badgeInputInvalid = 1600
+    }
+
+    public let code: Code
+    public init(_ code: Code, userInfo: [String: Any] = [:]) { self.code = code }
+
+    public static var errorDomain: String { UNErrorDomain }
+    public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { [:] }
+    public var description: String { "UNErrorDomain error \(code.rawValue)" }
+
+    public static var notificationsNotAllowed: Code { .notificationsNotAllowed }
+    public static var attachmentInvalidURL: Code { .attachmentInvalidURL }
+    public static var attachmentUnrecognizedType: Code { .attachmentUnrecognizedType }
+    public static var attachmentInvalidFileSize: Code { .attachmentInvalidFileSize }
+    public static var attachmentNotInDataStore: Code { .attachmentNotInDataStore }
+    public static var attachmentMoveIntoDataStoreFailed: Code { .attachmentMoveIntoDataStoreFailed }
+    public static var attachmentCorrupt: Code { .attachmentCorrupt }
+    public static var notificationInvalidNoDate: Code { .notificationInvalidNoDate }
+    public static var notificationInvalidNoContent: Code { .notificationInvalidNoContent }
+    public static var contentProvidingObjectNotAllowed: Code { .contentProvidingObjectNotAllowed }
+    public static var contentProvidingInvalid: Code { .contentProvidingInvalid }
+    public static var badgeInputInvalid: Code { .badgeInputInvalid }
+}
+
+/// `catch UNError.notificationsNotAllowed`: an error that is a UserNotifications error with the code.
+public func ~= (code: UNError.Code, error: any Error) -> Bool {
+    (error as? UNError)?.code == code
+}
+
+// MARK: - Localized notification strings
+
+extension NSString {
+    /// The app's localized string for `key`, with `arguments` put in its `%@` (and `%d`,
+    /// `%1$@`, ...) placeholders, as iOS formats a notification's text when it is shown.
+    public class func localizedUserNotificationString(forKey key: String, arguments: [Any]?) -> String {
+        let format = Bundle.main.localizedString(forKey: key, value: key, table: nil)
+        return _UNNotificationFormat.fill(format, arguments ?? [])
+    }
+}
+
+/// The placeholders notification strings use, each argument written as its description.
+enum _UNNotificationFormat {
+    static func fill(_ format: String, _ arguments: [Any]) -> String {
+        var out = ""
+        var next = 0
+        let characters = Array(format)
+        var i = 0
+        while i < characters.count {
+            guard characters[i] == "%", i + 1 < characters.count else { out.append(characters[i]); i += 1; continue }
+            var j = i + 1
+            if characters[j] == "%" { out.append("%"); i = j + 1; continue }
+            var position: Int?
+            var digits = ""
+            while j < characters.count, characters[j].isNumber { digits.append(characters[j]); j += 1 }
+            if !digits.isEmpty, j < characters.count, characters[j] == "$" { position = Int(digits); j += 1 } else { j = i + 1 }
+            while j < characters.count, "lhqzt".contains(characters[j]) { j += 1 }
+            guard j < characters.count, "@dius".contains(characters[j]) else { out.append(characters[i]); i += 1; continue }
+            let index: Int
+            if let position { index = position - 1 } else { index = next; next += 1 }
+            if arguments.indices.contains(index) { out += String(describing: arguments[index]) }
+            i = j + 1
+        }
+        return out
+    }
 }
 
 // MARK: - Identity
