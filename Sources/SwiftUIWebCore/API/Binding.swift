@@ -75,6 +75,10 @@ public struct Binding<Value> {
     }
 }
 
+/// A binding of a sendable value can cross concurrency domains, as SwiftUI's does: its closures
+/// reach the source of truth, which keeps its own isolation.
+extension Binding: @unchecked Sendable where Value: Sendable {}
+
 extension Binding: DynamicProperty {
     @MainActor
     public mutating func _install(in node: ViewNode, slot: inout AnyObject?) {}

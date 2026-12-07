@@ -288,6 +288,14 @@ open class MKMapView: UIView {
     open func deselectAnnotation(_ annotation: MKAnnotation?, animated: Bool) {
         selectedAnnotations.removeAll { $0 === annotation }
     }
+    /// The annotations whose coordinates lie in `mapRect`, each as the object the app added.
+    open func annotations(in mapRect: MKMapRect) -> Set<AnyHashable> {
+        var found = Set<AnyHashable>()
+        for annotation in annotations where mapRect.contains(MKMapPoint(annotation.coordinate)) {
+            if let object = annotation as? NSObject { found.insert(AnyHashable(object)) }
+        }
+        return found
+    }
     open func showAnnotations(_ annotations: [MKAnnotation], animated: Bool) {
         guard let first = annotations.first else { return }
         var minLat = first.coordinate.latitude, maxLat = minLat
