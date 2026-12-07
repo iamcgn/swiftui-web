@@ -86,7 +86,7 @@ public enum ExternalPurchaseCustomLink {
     }
 
     /// The notices shown before leaving the app.
-    public enum NoticeType: Equatable, Hashable, Sendable {
+    public enum NoticeType: String, Equatable, Hashable, Sendable {
         case browser
         case withinApp
     }
