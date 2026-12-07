@@ -10,6 +10,7 @@ import Foundation
 #endif
 import SwiftUI
 @_exported import CoreLocation
+@_exported import UIKit   // as Apple's MapKit brings UIKit, and with it CoreGraphics
 
 /// The span of a region in degrees.
 public struct MKCoordinateSpan: Hashable, Sendable {
