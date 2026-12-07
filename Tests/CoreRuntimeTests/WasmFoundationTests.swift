@@ -306,6 +306,20 @@ import WebCombine
         #expect(a.description == "key" && NSString().length == 0)
     }
 
+    /// swift-openapi-runtime encodes an `NSNumber` by its Core Foundation type: a boolean is the
+    /// shared `kCFBooleanTrue` or `kCFBooleanFalse`, any other number reads its C type.
+    @Test func coreFoundationNumbersHaveTheirTypes() {
+        #expect(CFNumberGetType(NSNumber(value: 3)) == .sInt64Type && CFNumberGetType(NSNumber(value: 0.5)) == .float64Type)
+        #expect(CFNumberGetType(NSNumber(value: false)) == .charType && CFNumberIsFloatType(NSNumber(value: 2.5)))
+        #expect(CFNumberType.maxType == .cgFloatType && CFNumberType.sInt64Type.rawValue == 4)
+        #expect(CFBooleanGetValue(kCFBooleanTrue) && !CFBooleanGetValue(kCFBooleanFalse))
+        #if canImport(ObjectiveC)
+        let number: NSNumber = kCFBooleanTrue
+        #expect(number === kCFBooleanTrue && (true as NSNumber) === kCFBooleanTrue && (false as NSNumber) === kCFBooleanFalse)
+        #expect((kCFBooleanTrue as Any) as? Bool == true && (number as CFNumber).boolValue)
+        #endif
+    }
+
     /// `String(_:)` reads a string object's characters, as HTMLString's `NSString` extension
     /// does to make a new one (`NSString(string: String(self).addingUnicodeEntities())`).
     @Test func stringFromStringObject() {
