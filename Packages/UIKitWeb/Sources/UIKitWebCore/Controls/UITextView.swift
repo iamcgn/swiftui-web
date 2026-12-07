@@ -35,6 +35,30 @@ extension UITextViewDelegate {
     public func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool { true }
 }
 
+/// A text view's `delegate` is typed as the scroll view delegate, as UIKit's property is to Swift
+/// code that reaches it through a scroll view; there the text view delegate's methods are
+/// optional, so an app calls them as `textView.delegate?.textViewDidChange?(textView)` (IceCubes'
+/// composer). These answer such a call: the delegate's method when the delegate is a text view
+/// delegate, and nil for any other delegate.
+extension UIScrollViewDelegate {
+    public var textViewDidChange: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidChange($0) }
+    }
+    public var textViewDidChangeSelection: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidChangeSelection($0) }
+    }
+    public var textViewDidBeginEditing: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidBeginEditing($0) }
+    }
+    public var textViewDidEndEditing: (@MainActor (UITextView) -> Void)? {
+        guard let delegate = self as? any UITextViewDelegate else { return nil }
+        return { delegate.textViewDidEndEditing($0) }
+    }
+}
+
 /// How a text item was interacted with (a tap invokes the default action).
 public enum UITextItemInteraction: Int, Sendable { case invokeDefaultAction = 0, presentActions, preview }
 
