@@ -61,7 +61,7 @@ extension Tip {
 
 extension Tips {
     /// A value a tip's rules read, kept by TipKit (`@Parameter static var isLoggedIn = false`).
-    public final class Parameter<Value: Codable & Sendable>: @unchecked Sendable {
+    public final class Parameter<Value: Codable & Sendable>: Identifiable, @unchecked Sendable {
         /// The parameter's identifier.
         public let id: String
         let defaultValue: Value
@@ -102,15 +102,25 @@ extension Tips {
     public struct Event<DonationInfo: Codable & Sendable>: Identifiable, Sendable {
         /// One donation: when it happened and what came with it.
         @dynamicMemberLookup
-        public struct Donation: Sendable {
+        public struct Donation: Sendable, Codable {
             public let date: Date
             public let info: DonationInfo
             public subscript<T>(dynamicMember keyPath: KeyPath<DonationInfo, T>) -> T { info[keyPath: keyPath] }
         }
 
         public let id: String
+        let donationLimit: Tips.DonationLimit?
 
-        public init(id: String) { self.id = id }
+        public init(id: String) {
+            self.id = id
+            donationLimit = nil
+        }
+
+        /// An event that keeps only the donations within the limit.
+        public init(id: String, donationLimit: Tips.DonationLimit) {
+            self.id = id
+            self.donationLimit = donationLimit
+        }
 
         /// The event's donations, oldest first.
         public var donations: [Donation] {
@@ -126,15 +136,25 @@ extension Tips {
         public func donate(_ donation: DonationInfo) async { record(donation) }
         /// Records that the event happened now, with what came with it.
         public func sendDonation(_ donation: DonationInfo) async { record(donation) }
+        /// Records that the event happened now, then calls the completion handler.
+        public func sendDonation(_ donation: DonationInfo, _ completion: @escaping @Sendable () -> Void) {
+            record(donation)
+            completion()
+        }
+
+        /// Forgets every donation of the event.
+        public func deleteDonations() {
+            _TipStore.shared.deleteDonations(id)
+        }
 
         func record(_ info: DonationInfo) {
             let data = (try? JSONEncoder().encode(info)) ?? Data()
-            _TipStore.shared.donate(id, info: data)
+            _TipStore.shared.donate(id, info: data, maximumCount: donationLimit?.maximumCount, maximumAge: donationLimit?.maximumAge?.seconds)
         }
     }
 
     /// A span of time back from now, to count recent donations in.
-    public struct DonationTimeRange: Hashable, Sendable {
+    public struct DonationTimeRange: Hashable, Sendable, Codable {
         let seconds: TimeInterval
         public static let minute = DonationTimeRange(seconds: 60)
         public static let hour = DonationTimeRange(seconds: 3600)
@@ -150,6 +170,12 @@ extension Tips {
     public struct Rule: @unchecked Sendable {
         let holds: () -> Bool
 
+        /// How a rule's conditions combine: all of them, or any one.
+        public enum CompoundOperation: Hashable, Sendable {
+            case conjunction
+            case disjunction
+        }
+
         public init<Value>(_ parameter: Parameter<Value>, _ body: @escaping (Value) -> Bool) {
             holds = { body(parameter.wrappedValue) }
         }
@@ -160,7 +186,10 @@ extension Tips {
 }
 
 extension Tips.Event where DonationInfo == Tips.EmptyDonation {
-    public init(id: String) { self.id = id }
+    public init(id: String) {
+        self.id = id
+        donationLimit = nil
+    }
     /// Records that the event happened now.
     public func donate() { record(Tips.EmptyDonation()) }
     /// Records that the event happened now.
@@ -169,11 +198,33 @@ extension Tips.Event where DonationInfo == Tips.EmptyDonation {
     public func sendDonation() async { record(Tips.EmptyDonation()) }
 }
 
-extension Array {
+extension Sequence {
     /// The donations made within the time range before now.
     public func donatedWithin<Info>(_ range: Tips.DonationTimeRange) -> [Tips.Event<Info>.Donation] where Element == Tips.Event<Info>.Donation {
         let start = Date().addingTimeInterval(-range.seconds)
         return filter { $0.date >= start }
+    }
+
+    /// The largest group of the elements that share a key (the first such group on a tie).
+    public func largestSubset<Key: Hashable>(groupedBy key: KeyPath<Element, Key>) -> [Element] {
+        _subsets(groupedBy: key).max { $0.count < $1.count } ?? []
+    }
+
+    /// The smallest group of the elements that share a key (the first such group on a tie).
+    public func smallestSubset<Key: Hashable>(groupedBy key: KeyPath<Element, Key>) -> [Element] {
+        _subsets(groupedBy: key).min { $0.count < $1.count } ?? []
+    }
+
+    /// The elements grouped by key, the groups in the order their keys first appear.
+    private func _subsets<Key: Hashable>(groupedBy key: KeyPath<Element, Key>) -> [[Element]] {
+        var order: [Key] = []
+        var groups: [Key: [Element]] = [:]
+        for element in self {
+            let value = element[keyPath: key]
+            if groups[value] == nil { order.append(value) }
+            groups[value, default: []].append(element)
+        }
+        return order.map { groups[$0]! }
     }
 }
 

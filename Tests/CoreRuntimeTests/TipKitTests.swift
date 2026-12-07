@@ -48,6 +48,10 @@ private struct UrgentTip: Tip {
     var options: [Option] { IgnoresDisplayFrequency(true) }
 }
 
+private struct ViewedRecipe: Codable, Sendable {
+    let cuisine: String
+}
+
 /// A style that draws the configuration's own parts, as Harbour's draws its tips without a
 /// close button.
 private struct PartsTipViewStyle: TipViewStyle {
@@ -204,6 +208,80 @@ struct TipKitTests {
         let labels = refresh(runtime)
         #expect(labels.contains("Settings"))
         #expect(labels.contains("Save as favorite"))
+    }
+
+    @Test func aTipGroupShowsOneTipAtATime() throws {
+        try Tips.configure()
+        let first = TipGroup(.firstAvailable) {
+            LoggedInTip()
+            FavoriteTip()
+        }
+        #expect(first.currentTip?.id == FavoriteTip().id)
+        let ordered = TipGroup(.ordered) {
+            LoggedInTip()
+            FavoriteTip()
+        }
+        // In order, the favorite tip waits for the sign-in tip, which waits for its rule.
+        #expect(ordered.currentTip == nil)
+        LoggedInTip.isLoggedIn = true
+        #expect(ordered.currentTip?.id == LoggedInTip().id)
+        #expect(render(TipView(ordered.currentTip)).semanticsTree().map(\.label).contains("Sync your recipes"))
+        LoggedInTip().invalidate(reason: .actionPerformed)
+        #expect(ordered.currentTip?.id == FavoriteTip().id)
+        #expect(render(Text("Recipe").popoverTip(ordered.currentTip)).semanticsTree().map(\.label).contains("Recipe"))
+    }
+
+    @Test func anErasedTipAnswersAsTheTipItWraps() throws {
+        try Tips.configure()
+        let erased = AnyTip(FavoriteTip())
+        #expect(erased.id == FavoriteTip().id)
+        #expect(erased.status == .available)
+        Tips.hideTipsForTesting([FavoriteTip.self])
+        #expect(erased.status == .pending)
+        #expect(AnyTip(erased).id == erased.id)
+    }
+
+    @Test func anEventKeepsDonationsWithinItsLimitAndGroupsThem() throws {
+        let limited = Tips.Event<ViewedRecipe>(id: "limitedViews", donationLimit: Tips.DonationLimit(maximumCount: 3))
+        for cuisine in ["thai", "pasta", "thai", "thai"] { limited.donate(ViewedRecipe(cuisine: cuisine)) }
+        let donations = limited.donations
+        #expect(donations.map(\.cuisine) == ["pasta", "thai", "thai"])
+        #expect(donations.largestSubset(groupedBy: \.info.cuisine).map(\.cuisine) == ["thai", "thai"])
+        #expect(donations.smallestSubset(groupedBy: \.info.cuisine).map(\.cuisine) == ["pasta"])
+        #expect(donations.donatedWithin(.hour).count == 3)
+        let encoded = try JSONEncoder().encode(donations)
+        #expect(try JSONDecoder().decode([Tips.Event<ViewedRecipe>.Donation].self, from: encoded).map(\.cuisine) == ["pasta", "thai", "thai"])
+        limited.deleteDonations()
+        #expect(limited.donations.isEmpty)
+        let range = try JSONDecoder().decode(Tips.DonationTimeRange.self, from: JSONEncoder().encode(Tips.DonationTimeRange.days(2)))
+        #expect(range == .days(2))
+    }
+
+    @Test func aPresentedTipViewFollowsItsBindingAndClosingClearsIt() throws {
+        try Tips.configure()
+        var shown = false
+        let binding = Binding(get: { shown }, set: { shown = $0 })
+        #expect(!render(TipView(FavoriteTip(), isPresented: binding)).semanticsTree().map(\.label).contains("Save as favorite"))
+        shown = true
+        let runtime = render(TipView(FavoriteTip(), isPresented: binding))
+        #expect(runtime.semanticsTree().map(\.label).contains("Save as favorite"))
+        let close = try #require(runtime.semanticsTree().first { $0.label == "Close" })
+        runtime.activate(semanticsIdentifier: close.identifier)
+        #expect(!shown)
+        #expect(FavoriteTip().status == .invalidated(.tipClosed))
+    }
+
+    @Test func actionsErrorsAndOptionsReadAsTipKitsDo() {
+        let action = Tips.Action(id: "share", title: "Share now")
+        let label: Tips.Action.ID = action.id
+        #expect(label == "share")
+        action.handler()
+        #expect(TipKitError.invalidPredicateValueType != TipKitError.missingGroupContainerEntitlements)
+        #expect(TipKitError.tipsDatastoreAlreadyConfigured.errorDescription == "TipKit's datastore is already configured.")
+        #expect(Tips.ConfigurationOption.CloudKitContainer.named("iCloud.recipes") != .automatic)
+        #expect(Tips.ConfigurationOption.DatastoreLocation.url(URL(fileURLWithPath: "/tmp/tips")) != .applicationDefault)
+        #expect(Tips.Rule.CompoundOperation.conjunction != .disjunction)
+        #expect(LoggedInTip.$isLoggedIn.id.hasSuffix("isLoggedIn"))
     }
 }
 #endif
