@@ -138,7 +138,7 @@ public struct TextEditor: View {
     }
 }
 
-package struct FindNavigatorPresentedKey: EnvironmentKey { package nonisolated(unsafe) static let defaultValue: Binding<Bool>? = nil }
+package struct FindNavigatorPresentedKey: EnvironmentKey { package static let defaultValue: Binding<Bool>? = nil }
 package struct FindDisabledKey: EnvironmentKey { package static let defaultValue = false }
 package struct ReplaceDisabledKey: EnvironmentKey { package static let defaultValue = false }
 

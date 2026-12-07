@@ -1,6 +1,7 @@
 // The API Hipstapaper's interface, IceCubes' editor and CriticalMaps' privacy-zone map reach
 // for: toolbar items identified by a string the app declares on `String`, a title bound to a
-// string, a file URL handed to an item provider, and the map's point-to-coordinate conversions.
+// string, a file URL handed to an item provider, the map's point-to-coordinate conversions and
+// the annotations in a map rect, and a sendable binding captured by a `@Sendable` closure.
 import Foundation
 import Testing
 import SwiftUI
@@ -75,6 +76,33 @@ extension String {
         #expect(abs(region.center.latitude - 52.5) < 1e-9 && abs(region.span.latitudeDelta - 0.1) < 1e-9 && abs(region.span.longitudeDelta - 0.2) < 1e-9)
         let rect = map.convert(region, toRectTo: map)
         #expect(abs(rect.minX - 50) < 1e-6 && abs(rect.minY - 25) < 1e-6 && abs(rect.width - 100) < 1e-6 && abs(rect.height - 50) < 1e-6)
+    }
+
+    /// `annotations(in:)` gives the annotations inside a map rect as the objects the app added,
+    /// so CriticalMaps counts the riders on screen by casting each back to its own type.
+    @Test func annotationsInAMapRect() {
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let berlin = MKPointAnnotation(coordinate: CLLocationCoordinate2D(latitude: 52.5, longitude: 13.4), title: "Berlin")
+        let potsdam = MKPointAnnotation(coordinate: CLLocationCoordinate2D(latitude: 52.39, longitude: 13.06), title: "Potsdam")
+        let paris = MKPointAnnotation(coordinate: CLLocationCoordinate2D(latitude: 48.86, longitude: 2.35), title: "Paris")
+        map.addAnnotations([berlin, potsdam, paris])
+        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 52.45, longitude: 13.2),
+                                        span: MKCoordinateSpan(latitudeDelta: 0.4, longitudeDelta: 0.8))
+        let shown = map.annotations(in: map.visibleMapRect).compactMap { $0 as? MKPointAnnotation }
+        #expect(Set(shown.compactMap(\.title)) == ["Berlin", "Potsdam"])
+        #expect(map.annotations(in: .null).isEmpty)
+    }
+
+    /// A binding of a sendable value is itself sendable, so a `@Sendable` closure can capture it,
+    /// as Hipstapaper's URL-to-string mirror does.
+    @Test func aBindingOfASendableValueIsSendable() {
+        final class Box: @unchecked Sendable { var text = "start" }
+        let box = Box()
+        let binding = Binding<String>(get: { box.text }, set: { box.text = $0 })
+        func sendable<T: Sendable>(_ value: T) -> T { value }
+        let write: @Sendable (String) -> Void = { binding.wrappedValue = $0 }
+        write("written")
+        #expect(sendable(binding).wrappedValue == "written")
     }
 }
 #endif
