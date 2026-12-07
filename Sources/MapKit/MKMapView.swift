@@ -61,6 +61,9 @@ open class MKAnnotationView: UIView {
     open var isSelected = false
     open var zPriority = MKAnnotationViewZPriority.defaultUnselected
     open var selectedZPriority = MKAnnotationViewZPriority.defaultSelected
+    open var displayPriority = MKFeatureDisplayPriority.required
+    open var collisionMode = MKAnnotationViewCollisionMode.rectangle
+    open var dragState = MKAnnotationView.DragState.none
     public init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         self.annotation = annotation
         self.reuseIdentifier = reuseIdentifier
@@ -68,6 +71,36 @@ open class MKAnnotationView: UIView {
     }
     public override init(frame: CGRect) { super.init(frame: frame) }
     open func prepareForReuse() {}
+    /// Called before the view is shown, after its annotation is set; subclasses set up their look here.
+    open func prepareForDisplay() {}
+    open func setSelected(_ selected: Bool, animated: Bool) { isSelected = selected }
+    open func setDragState(_ newDragState: MKAnnotationView.DragState, animated: Bool) { dragState = newDragState }
+
+    /// Where a drag of the view stands.
+    public enum DragState: UInt, Sendable {
+        case none = 0, starting, dragging, canceling, ending
+    }
+}
+
+/// How strongly an annotation view asks to be shown when it collides with others.
+public struct MKFeatureDisplayPriority: RawRepresentable, Hashable, Comparable, Sendable {
+    public let rawValue: Float
+    public init(rawValue: Float) { self.rawValue = rawValue }
+    public init(_ rawValue: Float) { self.rawValue = rawValue }
+    public static let required = MKFeatureDisplayPriority(1000)
+    public static let defaultHigh = MKFeatureDisplayPriority(750)
+    public static let defaultLow = MKFeatureDisplayPriority(250)
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+/// The shape an annotation view uses when deciding whether it collides with another.
+public enum MKAnnotationViewCollisionMode: Int, Sendable {
+    case rectangle = 0, circle, none
+}
+
+/// Whether a marker shows its title or subtitle.
+public enum MKFeatureVisibility: Int, Sendable {
+    case adaptive = 0, hidden, visible
 }
 
 /// Where an annotation view sits among the others, higher in front.
@@ -90,6 +123,10 @@ open class MKMarkerAnnotationView: MKAnnotationView {
     open var glyphTintColor: UIColor?
     open var glyphText: String?
     open var glyphImage: UIImage?
+    open var selectedGlyphImage: UIImage?
+    open var animatesWhenAdded = false
+    open var titleVisibility = MKFeatureVisibility.adaptive
+    open var subtitleVisibility = MKFeatureVisibility.adaptive
     public override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
     }

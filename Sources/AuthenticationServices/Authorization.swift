@@ -353,6 +353,13 @@ open class ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest: ASAuth
     /// Passkeys the person already has for this account: the browser refuses to make another.
     open var excludedCredentials: [ASAuthorizationPlatformPublicKeyCredentialDescriptor]?
     open var shouldShowHybridTransport = true
+    /// Whether the passkey is made in the open (`.standard`) or quietly after a password sign-in
+    /// (`.conditional`, WebAuthn's conditional create).
+    open var requestStyle: RequestStyle = .standard
+    /// The pseudo-random function (WebAuthn's `prf` extension) to check for or evaluate.
+    open var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationInput?
+    /// Whether the passkey must be able to keep a large blob (WebAuthn's `largeBlob`).
+    open var largeBlob: ASAuthorizationPublicKeyCredentialLargeBlobRegistrationInput?
 
     init(provider: ASAuthorizationPlatformPublicKeyCredentialProvider, relyingPartyIdentifier: String, challenge: Data, name: String, userID: Data) {
         self.relyingPartyIdentifier = relyingPartyIdentifier
@@ -371,6 +378,10 @@ open class ASAuthorizationPlatformPublicKeyCredentialAssertionRequest: ASAuthori
     /// The passkeys that may answer; empty lets the person pick any of the site's.
     open var allowedCredentials: [ASAuthorizationPlatformPublicKeyCredentialDescriptor] = []
     open var shouldShowHybridTransport = true
+    /// The pseudo-random function inputs to evaluate with the passkey.
+    open var prf: ASAuthorizationPublicKeyCredentialPRFAssertionInput?
+    /// The large blob to read from or write to the passkey.
+    open var largeBlob: ASAuthorizationPublicKeyCredentialLargeBlobAssertionInput?
 
     init(provider: ASAuthorizationPlatformPublicKeyCredentialProvider, relyingPartyIdentifier: String, challenge: Data) {
         self.relyingPartyIdentifier = relyingPartyIdentifier
@@ -385,6 +396,10 @@ open class ASAuthorizationPlatformPublicKeyCredentialRegistration: NSObject, ASA
     public let rawClientDataJSON: Data
     public let rawAttestationObject: Data?
     public let attachment: ASAuthorizationPublicKeyCredentialAttachment
+    /// Whether the passkey supports the pseudo-random function, and its first outputs.
+    public package(set) var prf: ASAuthorizationPublicKeyCredentialPRFRegistrationOutput?
+    /// Whether the passkey can keep a large blob.
+    public package(set) var largeBlob: ASAuthorizationPublicKeyCredentialLargeBlobRegistrationOutput?
     package init(credentialID: Data, rawClientDataJSON: Data, rawAttestationObject: Data?, attachment: ASAuthorizationPublicKeyCredentialAttachment) {
         self.credentialID = credentialID
         self.rawClientDataJSON = rawClientDataJSON
@@ -402,6 +417,10 @@ open class ASAuthorizationPlatformPublicKeyCredentialAssertion: NSObject, ASAuth
     public let signature: Data!
     public let userID: Data!
     public let attachment: ASAuthorizationPublicKeyCredentialAttachment
+    /// The pseudo-random function's outputs for the request's inputs.
+    public package(set) var prf: ASAuthorizationPublicKeyCredentialPRFAssertionOutput?
+    /// The large blob read, or whether the write took.
+    public package(set) var largeBlob: ASAuthorizationPublicKeyCredentialLargeBlobAssertionOutput?
     package init(credentialID: Data, rawClientDataJSON: Data, rawAuthenticatorData: Data, signature: Data, userID: Data, attachment: ASAuthorizationPublicKeyCredentialAttachment) {
         self.credentialID = credentialID
         self.rawClientDataJSON = rawClientDataJSON
@@ -481,6 +500,8 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest: ASAuth
     open var relyingPartyIdentifier: String
     open var userVerificationPreference: ASAuthorizationPublicKeyCredentialUserVerificationPreference = .preferred
     open var allowedCredentials: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor] = []
+    /// A legacy U2F app ID the key's credential may have been made under (WebAuthn's `appid`).
+    open var appID: String?
 
     init(provider: ASAuthorizationSecurityKeyPublicKeyCredentialProvider, relyingPartyIdentifier: String, challenge: Data) {
         self.relyingPartyIdentifier = relyingPartyIdentifier
@@ -511,6 +532,8 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertion: NSObject, ASA
     public let rawAuthenticatorData: Data!
     public let signature: Data!
     public let userID: Data!
+    /// Whether the key signed under the request's legacy app ID rather than the relying party.
+    public package(set) var appID = false
     package init(credentialID: Data, rawClientDataJSON: Data, rawAuthenticatorData: Data, signature: Data, userID: Data) {
         self.credentialID = credentialID
         self.rawClientDataJSON = rawClientDataJSON
@@ -639,6 +662,9 @@ struct _ASCredentialCall {
         if let registration {
             method = "create"
             options["publicKey"] = Self.creation(registration)
+            if mediation == nil, (registration as? ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest)?.requestStyle == .conditional {
+                options["mediation"] = "conditional"
+            }
         } else if passkeyAssertion != nil || keyAssertion != nil || password != nil {
             method = "get"
             let assertion: (any ASAuthorizationPublicKeyCredentialAssertionRequest)? = passkeyAssertion != nil ? passkeyAssertion : keyAssertion
@@ -652,6 +678,11 @@ struct _ASCredentialCall {
                 var publicKey: [String: Any] = ["challenge": _base64URL(assertion.challenge), "rpId": assertion.relyingPartyIdentifier,
                                                 "userVerification": assertion.userVerificationPreference.rawValue]
                 if !allowed.isEmpty { publicKey["allowCredentials"] = allowed }
+                var extensions: [String: Any] = [:]
+                if let prf = passkeyAssertion?.prf { extensions["prf"] = prf._json }
+                if let largeBlob = passkeyAssertion?.largeBlob { extensions["largeBlob"] = largeBlob._json }
+                if let appID = keyAssertion?.appID { extensions["appid"] = appID }
+                if !extensions.isEmpty { publicKey["extensions"] = extensions }
                 options["publicKey"] = publicKey
             }
             if password != nil { options["password"] = true }
@@ -684,6 +715,10 @@ struct _ASCredentialCall {
         let excluded: [[String: Any]] = (platform?.excludedCredentials ?? []).map { ["type": "public-key", "id": _base64URL($0.credentialID)] as [String: Any] }
             + (key?.excludedCredentials ?? []).map { ["type": "public-key", "id": _base64URL($0.credentialID), "transports": $0.transports.map(\.rawValue)] as [String: Any] }
         if !excluded.isEmpty { options["excludeCredentials"] = excluded }
+        var extensions: [String: Any] = [:]
+        if let prf = platform?.prf { extensions["prf"] = prf._json }
+        if let largeBlob = platform?.largeBlob { extensions["largeBlob"] = largeBlob._json }
+        if !extensions.isEmpty { options["extensions"] = extensions }
         return options
     }
 
@@ -704,6 +739,7 @@ struct _ASCredentialCall {
             return .failure(ASAuthorizationError(.invalidResponse))
         }
         let attachment: ASAuthorizationPublicKeyCredentialAttachment = object["authenticatorAttachment"] as? String == "cross-platform" ? .crossPlatform : .platform
+        let extensions = object["clientExtensionResults"] as? [String: Any] ?? [:]
         if let registration {
             let attestation = _data(base64URL: response["attestationObject"] as? String)
             let credential: any ASAuthorizationCredential
@@ -711,7 +747,13 @@ struct _ASCredentialCall {
                 let transports = (response["transports"] as? [String] ?? []).map(ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor.Transport.init(rawValue:))
                 credential = ASAuthorizationSecurityKeyPublicKeyCredentialRegistration(credentialID: id, rawClientDataJSON: clientData, rawAttestationObject: attestation, transports: transports)
             } else {
-                credential = ASAuthorizationPlatformPublicKeyCredentialRegistration(credentialID: id, rawClientDataJSON: clientData, rawAttestationObject: attestation, attachment: attachment)
+                let passkey = ASAuthorizationPlatformPublicKeyCredentialRegistration(credentialID: id, rawClientDataJSON: clientData, rawAttestationObject: attestation, attachment: attachment)
+                let request = registration as? ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
+                if request?.prf != nil { passkey.prf = ASAuthorizationPublicKeyCredentialPRFRegistrationOutput(_json: extensions["prf"]) }
+                if request?.largeBlob != nil, let blob = extensions["largeBlob"] as? [String: Any] {
+                    passkey.largeBlob = blob["supported"] as? Bool == true ? .supported : .unsupported
+                }
+                credential = passkey
             }
             return .success(ASAuthorization(provider: registration.provider, credential: credential))
         }
@@ -724,10 +766,18 @@ struct _ASCredentialCall {
                                                                               keys: keyAssertion.allowedCredentials.map(\.credentialID),
                                                                               passkeys: passkeyAssertion?.allowedCredentials.map(\.credentialID) ?? []) {
             let credential = ASAuthorizationSecurityKeyPublicKeyCredentialAssertion(credentialID: id, rawClientDataJSON: clientData, rawAuthenticatorData: authenticatorData, signature: signature, userID: userID)
+            credential.appID = extensions["appid"] as? Bool ?? false
             return .success(ASAuthorization(provider: keyAssertion.provider, credential: credential))
         }
         guard let passkeyAssertion else { return .failure(ASAuthorizationError(.invalidResponse)) }
         let credential = ASAuthorizationPlatformPublicKeyCredentialAssertion(credentialID: id, rawClientDataJSON: clientData, rawAuthenticatorData: authenticatorData, signature: signature, userID: userID, attachment: attachment)
+        if passkeyAssertion.prf != nil { credential.prf = ASAuthorizationPublicKeyCredentialPRFAssertionOutput(_json: extensions["prf"]) }
+        if let input = passkeyAssertion.largeBlob, let blob = extensions["largeBlob"] as? [String: Any] {
+            switch input.operation {
+            case .read: credential.largeBlob = .read(data: _data(base64URL: blob["blob"] as? String))
+            case .write: credential.largeBlob = .write(success: blob["written"] as? Bool ?? false)
+            }
+        }
         return .success(ASAuthorization(provider: passkeyAssertion.provider, credential: credential))
     }
 
