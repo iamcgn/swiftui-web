@@ -42,9 +42,16 @@ config["inUse"] = version
 with open(path, "w") as f:
     json.dump(config, f, indent=2)
 PY
+# A swiftly set up with --skip-install starts unlinked (no proxies in its bin directory), so
+# `swift` would be Xcode's; link it to the toolchain now in use.
+swiftly link >/dev/null 2>&1 || swiftly link
+hash -r
 # swiftly's own proxy, as the job's later steps call it, must now run this toolchain.
 if ! out=$(swift --version 2>&1) || ! grep -q "Swift version $version" <<<"$out"; then
   echo "swiftly-install-unpacked.sh: swiftly's swift does not run Swift $version: $out" >&2
+  echo "swift is $(command -v swift); swiftly config:" >&2
+  cat "$config" >&2
+  ls -l "${SWIFTLY_BIN_DIR:-$(dirname "$config")/bin}" >&2 || true
   exit 1
 fi
 echo "Installed Swift $version at $dest"
