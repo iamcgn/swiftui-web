@@ -197,7 +197,12 @@ struct _SubscriptionOptionList: View {
 
 /// The default control style, chosen by the platform.
 public struct AutomaticSubscriptionStoreControlStyle: SubscriptionStoreControlStyle {
-    public typealias Placement = AutomaticSubscriptionStoreControlPlacement
+    public struct Placement: SubscriptionStoreControlPlacement {
+        public typealias RawValue = SubscriptionStoreControlPlacementKey
+        public let rawValue: SubscriptionStoreControlPlacementKey
+        public init(rawValue: SubscriptionStoreControlPlacementKey) { self.rawValue = rawValue }
+        public static var automatic: Self { Self(rawValue: .automatic) }
+    }
     @preconcurrency nonisolated public init() {}
     public func makeBody(configuration: Configuration) -> some View { _SubscriptionOptionList(configuration: configuration, prominent: false) }
 }
@@ -254,7 +259,15 @@ public struct CompactPickerSubscriptionStoreControlStyle: SubscriptionStoreContr
 
 /// A picker that pages through plans.
 public struct PagedPickerSubscriptionStoreControlStyle: SubscriptionStoreControlStyle {
-    public typealias Placement = CompactPickerSubscriptionStoreControlStyle.Placement
+    public struct Placement: SubscriptionStoreControlPlacement {
+        public typealias RawValue = SubscriptionStoreControlPlacementKey
+        public let rawValue: SubscriptionStoreControlPlacementKey
+        public init(rawValue: SubscriptionStoreControlPlacementKey) { self.rawValue = rawValue }
+        public static var automatic: Self { Self(rawValue: .automatic) }
+        public static var scrollView: Self { Self(rawValue: .scrollView) }
+        public static var bottomBar: Self { Self(rawValue: .bottomBar) }
+        public static var buttonsInBottomBar: Self { Self(rawValue: .buttonsInBottomBar) }
+    }
     @preconcurrency nonisolated public init() {}
     public func makeBody(configuration: Configuration) -> some View { _SubscriptionOptionList(configuration: configuration, prominent: false) }
 }

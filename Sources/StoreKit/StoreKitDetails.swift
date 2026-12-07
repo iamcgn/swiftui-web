@@ -75,11 +75,6 @@ extension Transaction: CustomDebugStringConvertible {
     }
 }
 
-extension Transaction.Offer {
-    /// How the customer pays for the offer.
-    public typealias PaymentMode = Transaction.OfferPaymentMode
-}
-
 extension Transaction.OfferPaymentMode {
     public typealias RawValue = String
 

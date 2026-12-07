@@ -27,6 +27,12 @@ What a key does and does not say:
   matrix) counts as present; the matrix and the goldens say what behaves.
 - Underscored names, members synthesized from protocol extensions, and symbols unavailable or
   obsoleted on iOS are left out. Deprecated keys are counted apart, since apps still call them.
+- The members the compiler writes for a conformance count as present on our side: `==`,
+  `hash(into:)` and `hashValue` for Equatable and Hashable, `encode(to:)` and `init(from:)` for
+  Codable, `rawValue`, `init(rawValue:)` and `RawValue` for RawRepresentable, `allCases` and
+  `AllCases` for CaseIterable, and the `Body`, `Iterator` or `AsyncIterator` a type's `body`,
+  `makeBody(configuration:)` or iterator method infers. Apple's graphs come from module
+  interfaces, which spell them out; ours come from source, which leaves them out.
 - Apple's Foundation, UIKit and AVFoundation are mostly Objective-C. Their percentages are
   context, not targets: the sweep says which parts apps use.
 

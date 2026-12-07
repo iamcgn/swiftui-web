@@ -134,6 +134,7 @@ public struct PaymentMethodBinding: Sendable {
     public enum PaymentMethodBindingError: Error, Equatable, Hashable, Sendable {
         case invalidPinningID
         case notEligible
+        case failed
     }
 
     public let id: String

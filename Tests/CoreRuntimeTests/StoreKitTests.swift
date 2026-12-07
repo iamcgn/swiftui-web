@@ -2,6 +2,7 @@
 // sequences end, entitlements are absent, payments fail as not allowed, a products request lists
 // its identifiers as invalid, product views show their product as unavailable (to a custom style
 // too) and the App Store sheets close as soon as they open.
+import Foundation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -587,6 +588,80 @@ private final class ReceiptRefresh: SKRequestDelegate {
             .preferredSubscriptionOffer { _, _, offers in offers.first }
             .subscriptionIntroductoryOffer(applyOffer: { _, _ in true }, compactJWS: { _, _ in "jws" })
         #expect(String(describing: type(of: view)).contains("Text"))
+    }
+}
+
+// The Advanced Commerce API, merchandising and product icon phases: nothing to buy, no details on
+// a transaction, merchandising that closes at once, and icons drawn for an unavailable promotional
+// icon.
+@MainActor private final class MerchandisingLog {
+    var presented = true
+    var failure: (any Error)?
+}
+
+@Suite @MainActor struct StoreKitCommerceTests {
+    @Test func advancedCommerceProductsDoNotLoad() async throws {
+        await #expect(throws: StoreKitError.self) { _ = try await AdvancedCommerceProduct(id: "catalog.item") }
+        let option = AdvancedCommerceProduct.PurchaseOption.onStorefrontChange { _ in true }
+        #expect(option.debugDescription == "PurchaseOption(onStorefrontChange)")
+        let transaction = StoreKit.Transaction(id: 1, productID: "pro", productType: .autoRenewable, purchaseDate: Date())
+        #expect(transaction.advancedCommerceInfo == nil)
+        #expect(StoreKit.Transaction.AdvancedCommerceInfo.Offer.Reason(rawValue: "WIN_BACK") == .winBack)
+        #expect(StoreKit.Transaction.AdvancedCommerceInfo.Refund.RefundType.proRated.rawValue == "PRORATED")
+        #expect(Product.SubscriptionInfo.RenewalInfo.AdvancedCommerceInfo.Item.PriceIncreaseInfo.Status.scheduled.rawValue == "SCHEDULED")
+    }
+
+    @Test func offerPaymentModesKeepTheirNames() {
+        let offer = StoreKit.Transaction.Offer(id: nil, type: .introductory, paymentMode: .freeTrial)
+        #expect(offer.paymentMode?.rawValue == "FREE_TRIAL" && offer.paymentMode?.localizedDescription == "Free Trial")
+        #expect(StoreKit.Transaction.Offer.PaymentMode(rawValue: "PAY_UP_FRONT") == .payUpFront)
+    }
+
+    @Test func merchandisingClosesAndReportsUnsupported() async {
+        let log = MerchandisingLog()
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Text("Store").appStoreMerchandising(
+            isPresented: Binding(get: { log.presented }, set: { log.presented = $0 }), kind: .subscriptionBundle("bundle")) { result in
+                if case .failure(let error) = result { log.failure = error }
+            })
+        runtime.layout(in: CGSize(width: 320, height: 480))
+        _ = runtime.render(scale: 2)
+        for _ in 0..<100 where log.failure == nil { await Task.yield() }
+        #expect(!log.presented)
+        #expect(log.failure is StoreKitError)
+        #expect(AppStoreMerchandisingKind.subscriptionBundle("a") != .subscriptionBundle("b"))
+    }
+
+    @Test func productIconsAreDrawnForAnUnavailablePromotionalIcon() {
+        var phases: [String] = []
+        let product = Product(id: "pro.monthly", type: .autoRenewable, displayName: "Pro", price: 1, displayPrice: "$1.99")
+        let view = ProductView(product) { (phase: ProductIconPhase) in
+            if case .unavailable = phase { Text("No icon") } else { Text("Icon") }
+        }
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(StoreView(products: [product]) { _, phase in
+            let _ = phases.append(phase.promotionalIcon == nil && phase.error == nil ? "none" : "some")
+            Text("Icon")
+        })
+        runtime.layout(in: CGSize(width: 320, height: 480))
+        _ = runtime.render(scale: 2)
+        _ = view
+        #expect(phases.contains("none"))
+    }
+
+    @Test func smallerPiecesMatchTheirTypes() {
+        #expect(DateComponents(subscriptionPeriod: Product.SubscriptionPeriod(value: 2, unit: .week)).day == 14)
+        #expect(DateComponents(subscriptionPeriod: .yearly).year == 1)
+        #expect(ExternalPurchaseCustomLink.NoticeType(rawValue: "browser") == .browser)
+        #expect(PaymentMethodBinding.PaymentMethodBindingError.failed.errorDescription != nil)
+        #expect(AutomaticSubscriptionStoreControlStyle.Placement.automatic.rawValue == .automatic)
+        #expect(PagedPickerSubscriptionStoreControlStyle.Placement.bottomBar != .scrollView)
+        let state = EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>.success(
+            .verified(StoreKit.Transaction(id: 3, productID: "pro", productType: .nonConsumable, purchaseDate: Date())))
+        #expect(state.transaction?.id == 3)
+        #expect(EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>.loading.transaction == nil)
     }
 }
 
