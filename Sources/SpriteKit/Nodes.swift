@@ -304,12 +304,12 @@ open class SKShapeNode: SKNode {
         guard let path else { return }
         context.setAlpha(alpha)
         if _SKColor.alpha(of: fillColor) > 0 {
-            context.addPath(path.path)
+            context.addPath(path)
             context.setFillColor(fillColor.cgColor)
             context.fillPath()
         }
         if lineWidth > 0, _SKColor.alpha(of: strokeColor) > 0 {
-            context.addPath(path.path)
+            context.addPath(path)
             context.setStrokeColor(strokeColor.cgColor)
             context.setLineWidth(lineWidth)
             context.setLineCap(lineCap)
@@ -352,7 +352,11 @@ open class SKTexture {
     }
 
     public init(cgImage: CGImage) {
+        #if !canImport(CoreGraphics) || os(WASI)
         image = UIImage(cgImage: cgImage)
+        #else
+        image = nil   // CoreGraphics's CGImage on Apple platforms, which UIKitWeb's UIImage doesn't wrap
+        #endif
         color = nil
         size = image?.size ?? .zero
     }
