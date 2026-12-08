@@ -3171,6 +3171,12 @@
           "noFixture": "Nothing to draw; CoreRuntimeTests OscarWeatherAPIsTests checks the session's answers"
         },
         {
+          "api": "PKCanvasView / PKCanvasViewDelegate / PKDrawing / PKStroke / PKStrokePath / PKStrokePoint / PKInk / PKInkingTool / PKEraserTool / PKLassoTool (PencilKit)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-08, SwiftUIExperiments' drawing workspace): a canvas draws a stroke wherever a finger, a mouse or a pen drags on it, as a round-capped line in the tool's ink colour and width (the marker translucent), and tells its delegate when the drawing changes and a tool starts and ends; a drag draws rather than scrolls, .pencilOnly ignores fingers, and each stroke or erase is one step on the responder chain's undo manager. Erasers remove the strokes they touch, whatever their type. A drawing saves to our own JSON form, which init(data:) reads back, and renders to an image. Not done: pressure, tilt and textured inks (no pen data reaches the page), the bitmap erasers' partial erasing, lasso selection, the ruler and the tool picker; a drawing saved by Apple's PencilKit doesn't open.",
+          "noFixture": "Strokes follow the pointer; CoreRuntimeTests PencilKitTests draws, erases and undoes on a canvas in a window and checks what it paints"
+        },
+        {
           "api": "sqlite3_open / sqlite3_prepare_v2 / sqlite3_step / sqlite3_bind_* / sqlite3_column_* / sqlite3_exec (SQLite3)",
           "status": "partial",
           "notes": "pf-everyday (2026-12-01, IceCubes' SQLite.swift cache, GRDB in BreadBuddy, Dime's store): SQLite 3.53.4 from the Swift project's swift-toolchain-sqlite package, pinned to 1.0.13 and kept out of this repository, so only an app that uses the SQLite3 product downloads it. It is SQLite as it comes, built for WASI as SQLite builds itself there (no loadable extensions, no threads, no shared-memory WAL); unlike Apple's build it has no full-text search, R*Tree or column metadata. The tests check in-memory databases; a file database goes through the page's WASI file system, which this has not been checked against.",
