@@ -61,6 +61,18 @@ final class _State<Value>: @unchecked Sendable {
     init(_ value: Value) { self.value = value }
 }
 
+/// What one `flatMap` subscription keeps (the main actor owns it): the upstream values
+/// waiting for a free slot, the running inner publishers by id, and whether it has ended.
+final class _FlatMapRun<Value>: @unchecked Sendable {
+    var waiting: [Value] = []
+    var inners: [Int: AnyCancellable] = [:]
+    var live: Set<Int> = []
+    var nextID = 0
+    var upstreamDone = false
+    var ended = false
+    var upstream: AnyCancellable?
+}
+
 extension Publisher {
     public func eraseToAnyPublisher() -> AnyPublisher<Output, Failure> { AnyPublisher(self) }
 
@@ -127,33 +139,91 @@ extension Publisher {
             })
         }
     }
-    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
-        _flatMap(transform)
+    /// At most `maxPublishers` inner publishers run at once. Upstream values that arrive while
+    /// that many run wait as Combine's unrequested values would: a sequence's are held and start
+    /// in order as inner publishers finish, a `PassthroughSubject`'s are dropped, and a
+    /// `CurrentValueSubject` keeps only its newest. The stream finishes once the upstream and
+    /// every inner publisher have.
+    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
+        _flatMap(maxPublishers, transform)
     }
     /// A never-failing upstream takes on the inner publishers' failure, as Combine's overload
     /// for `Failure == Never` does through `setFailureType`.
-    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, P.Failure> where Failure == Never {
-        setFailureType(to: P.Failure.self)._flatMap(transform)
+    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, P.Failure> where Failure == Never {
+        setFailureType(to: P.Failure.self)._flatMap(maxPublishers, transform)
     }
     /// Never-failing inner publishers take on the upstream's failure.
-    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Never {
+    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Never {
         nonisolated(unsafe) let transform = transform
-        return _flatMap { transform($0).setFailureType(to: Failure.self) }
+        return _flatMap(maxPublishers) { transform($0).setFailureType(to: Failure.self) }
     }
     /// Both sides never fail: the overload Combine adds so the three above aren't ambiguous.
-    public func flatMap<P: Publisher>(maxPublishers: Int = .max, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Never> where Failure == Never, P.Failure == Never {
-        _flatMap(transform)
+    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Never> where Failure == Never, P.Failure == Never {
+        _flatMap(maxPublishers, transform)
     }
-    func _flatMap<P: Publisher>(_ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
+    func _flatMap<P: Publisher>(_ maxPublishers: Subscribers.Demand, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
         nonisolated(unsafe) let transform = transform
+        let limit = maxPublishers.max
+        let policy = _demandPolicy
         return _Pipe { receive, complete in
-            let inner = _State<[AnyCancellable]>([])
+            let run = _FlatMapRun<Output>()
+            // Starts an inner publisher; set below so a finishing one can start the next.
+            let start = _State<(@MainActor (Output) -> Void)?>(nil)
+            let end: @MainActor (Subscribers.Completion<Failure>) -> Void = { completion in
+                guard !run.ended else { return }
+                run.ended = true
+                run.waiting.removeAll()
+                run.upstream?.cancel()
+                let inners = run.inners.values
+                run.inners.removeAll()
+                inners.forEach { $0.cancel() }
+                complete(completion)
+            }
+            start.value = { value in
+                let id = run.nextID
+                run.nextID += 1
+                run.live.insert(id)
+                let cancellable = transform(value)._subscribeOnMain({ output in
+                    if !run.ended { receive(output) }
+                }, { completion in
+                    guard run.live.remove(id) != nil, !run.ended else { return }
+                    run.inners[id] = nil
+                    if case .failure = completion { end(completion); return }
+                    if !run.waiting.isEmpty {
+                        start.value?(run.waiting.removeFirst())
+                    } else if run.upstreamDone && run.live.isEmpty {
+                        end(.finished)
+                    }
+                })
+                if run.live.contains(id) { run.inners[id] = cancellable } else { cancellable.cancel() }
+            }
             let upstream = self._subscribeOnMain({ value in
-                inner.value.append(transform(value)._subscribeOnMain(receive, { completion in
-                    if case .failure = completion { complete(completion) }
-                }))
-            }, complete)
-            return AnyCancellable { upstream.cancel(); inner.value.forEach { $0.cancel() } }
+                guard !run.ended else { return }
+                if limit.map({ run.live.count < $0 }) ?? true {
+                    start.value?(value)
+                    return
+                }
+                switch policy {
+                case .hold: run.waiting.append(value)
+                case .drop: break
+                case .keepLatest: run.waiting = [value]
+                }
+            }, { completion in
+                guard !run.ended else { return }
+                if case .failure = completion { end(completion); return }
+                run.upstreamDone = true
+                if run.live.isEmpty && run.waiting.isEmpty { end(.finished) }
+            })
+            if run.ended { upstream.cancel() } else { run.upstream = upstream }
+            return AnyCancellable {
+                run.ended = true
+                run.waiting.removeAll()
+                upstream.cancel()
+                let inners = run.inners.values
+                run.inners.removeAll()
+                inners.forEach { $0.cancel() }
+                start.value = nil
+            }
         }
     }
     public func switchToLatest() -> _Pipe<Output.Output, Failure> where Output: Publisher, Output.Failure == Failure {
