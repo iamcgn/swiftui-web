@@ -55,6 +55,36 @@ def missing_results(plan, sweep, apps):
             "deps_failed": deps_failed}
 
 
+def ios_rewrite(sweep):
+    """Whether the shards built with decision 0025's iOS rewrite (`os(iOS)` read as true): "on",
+    "off", "unknown" (shards from before the sweep recorded it) or "mixed", and the sentence the
+    report says it in."""
+    modes = {}
+    for r in sweep:
+        mode = {True: "on", False: "off"}.get(r.get("ios"), "unknown")
+        modes.setdefault(mode, []).append(r.get("batch"))
+    if not modes:
+        return "unknown", ""
+    if len(modes) > 1:
+        parts = []
+        for mode, label in (("on", "with the iOS rewrite"), ("off", "without it"), ("unknown", "with no record of it")):
+            if mode in modes:
+                batches = sorted(b for b in modes[mode] if b is not None)
+                parts.append(f"batch{'es' if len(batches) != 1 else ''} {', '.join(map(str, batches)) or '?'} {label}")
+        return "mixed", ("**Mixed modes**: the shards did not all build the same branches of `#if os(iOS)` "
+                         "(" + "; ".join(parts) + "), so these counts compare with neither an iOS-mode run nor "
+                         "a plain one.")
+    mode = next(iter(modes))
+    text = {
+        "on": "These builds read `os(iOS)` as true in `#if` lines (decision 0025's iOS rewrite, the branches the "
+              "browser runs), so those files compile their iOS branch.",
+        "off": "On wasm every such condition is false, so those files compile their non-iOS branch.",
+        "unknown": "These shards don't record whether they read `os(iOS)` as true (they predate the record), so "
+                   "which branch those files compiled is unknown.",
+    }[mode]
+    return mode, text
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apple"); ap.add_argument("--ours"); ap.add_argument("--plan")
@@ -155,8 +185,10 @@ def main():
                              "Third-party packages", "Files with os()", "In packages", "Behind a failed module"], rows) + "\n")
         if failed:
             out.append("Not cloned: " + ", ".join(f"{a['name']} ({a.get('error', '')[:80]})" for a in failed) + "\n")
-        out.append("`Files with os()` counts files with an `#if os(iOS)` (or another Apple platform) condition: on wasm "
-                   "every such condition is false, so those files compile their non-iOS branch.\n")
+        mode, mode_text = ios_rewrite(sweep)
+        data["ios_rewrite"] = mode
+        out.append("`Files with os()` counts files with an `#if os(iOS)` (or another Apple platform) condition. "
+                   + mode_text + "\n")
 
         # Frameworks and packages, by apps.
         fw, third = Counter(), Counter()

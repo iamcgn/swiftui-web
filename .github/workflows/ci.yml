@@ -111,6 +111,8 @@ jobs:
         run: . ~/.swiftly/env.sh && swift test
       - name: UIKitWeb tests
         run: . ~/.swiftly/env.sh && cd Packages/UIKitWeb && swift test
+      - name: Coverage tools' fixtures (inferred associated types, the iOS-mode label)
+        run: python3 -I Tools/Coverage/test_coverage.py
       - name: WebFoundation tests (the wasm stand-ins against Foundation)
         run: . ~/.swiftly/env.sh && cd Packages/WebGraphics && swift test
       - name: Harness builds (Apple toolchain, real SwiftUI)
