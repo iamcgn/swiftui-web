@@ -264,7 +264,9 @@ struct TipKitTests {
         // Two hours pass with no new donation: the stored donation moves two hours back, and a new
         // launch reads it from the defaults.
         let key = "com.apple.TipKit.datastore"
-        var store = try #require(JSONSerialization.jsonObject(with: try #require(defaults.data(forKey: key))) as? [String: Any])
+        let saved = try #require(defaults.data(forKey: key))
+        let object = try JSONSerialization.jsonObject(with: saved)
+        var store = try #require(object as? [String: Any])
         var donations = try #require(store["donations"] as? [String: [[String: Any]]])
         donations["agedViews"] = donations["agedViews"]?.map { record in
             var record = record
