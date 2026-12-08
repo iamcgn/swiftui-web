@@ -2155,12 +2155,17 @@ IOS_FOUNDATION_HALF = re.compile(
     r"^(\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+)"
     r"Foundation(?:Essentials|Internationalization)(?=\s*(?://.*)?$)"
 )
+# A name qualified with either half's module (swift-argument-parser's
+# `FoundationEssentials.JSONEncoder()`, under `#if canImport(FoundationEssentials)`) names it in
+# Foundation, which the file now imports in that half's place.
+IOS_FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
 def ios_conditions(text):
     """The text with `os(iOS)` read as true in its `#if` and `#elseif` lines (and `os(WASI)` as
     false in those that guard Foundation API), imports of
-    FoundationEssentials or FoundationInternationalization made imports of Foundation, and nothing
+    FoundationEssentials or FoundationInternationalization made imports of Foundation (and names
+    qualified with either module, names in Foundation), and nothing
     else changed, so its lines keep their numbers: decision 0025's rewrite
     (scripts/ios-conditions.py), which builds an app's iOS branches, as the browser runs it."""
     lines = text.split("\n")
@@ -2171,7 +2176,8 @@ def ios_conditions(text):
                 line = IOS_WASI.sub("false", line)
             lines[i] = line
         else:
-            lines[i] = IOS_FOUNDATION_HALF.sub(r"\1Foundation", line)
+            line = IOS_FOUNDATION_HALF.sub(r"\1Foundation", line)
+            lines[i] = IOS_FOUNDATION_HALF_QUALIFIED.sub("Foundation.", line)
     return "\n".join(lines)
 
 
