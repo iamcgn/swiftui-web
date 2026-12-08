@@ -386,8 +386,8 @@ public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
     nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
-/// The title menu of a toolbar: actions shown when the navigation title is pressed. The
-/// runtime's title is not pressable, so the menu adds no item.
+/// The title menu of a toolbar: actions shown when the navigation title is pressed. In a
+/// `toolbar` it adds no item; `toolbarTitleMenu(content:)` gives an iOS bar its title menu.
 public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
     public typealias Body = Never
     package let content: Content
@@ -409,8 +409,24 @@ extension ToolbarTitleMenu where Content == EmptyView {
 }
 
 extension View {
-    /// Configures the toolbar title menu (see `ToolbarTitleMenu`: the title shows no menu here).
-    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+    /// Configures the toolbar title menu: on iOS the inline title shows a chevron and opens a menu
+    /// of `content` (where a `RenameButton` renames a title bound to a string).
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View {
+        modifier(_ToolbarTitleMenuModifier(content: AnyView(content())))
+    }
+}
+
+/// `toolbarTitleMenu(content:)`: the screen's title menu, read by the navigation stack (iOS bar).
+public struct _ToolbarTitleMenuModifier {
+    package let content: AnyView
+    package init(content: AnyView) { self.content = content }
+}
+
+extension _ToolbarTitleMenuModifier: ViewModifier {
+    public typealias Body = Never
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        ToolbarTitleMenuNode(context)
+    }
 }
 
 // MARK: - Overflow menu and visibility priority (iOS 27)

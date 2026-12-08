@@ -1129,7 +1129,7 @@
         {
           "api": "navigationDestination(for:) / navigationDestination(isPresented:) / navigationTitle / navigationTitle(Binding<String>)",
           "status": "partial",
-          "notes": "Destinations registered by type with the enclosing stack, isPresented pushes and pops through observation, the title is recorded on the runtime (window chrome on macOS); a title bound to a string shows the binding's current value (2026-12-06, Hipstapaper)",
+          "notes": "Destinations registered by type with the enclosing stack, isPresented pushes and pops through observation, the title is recorded on the runtime (window chrome on macOS); a title bound to a string shows the binding's current value; on iOS an inline bound title (or one with toolbarTitleMenu) is a chevron control whose title menu holds Rename (the system's, or the app's RenameButton), turning the title into a field that writes the binding as the user types and ends on submit or focus loss; RenameButton and renameAction(_:) (closure or FocusState) read and set EnvironmentValues.rename; a large title stays text and ToolbarTitleMenu inside toolbar adds no item (2026-12-08, #649)",
           "fixtures": [
             "nav/basic",
             "nav/steps"

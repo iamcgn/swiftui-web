@@ -427,7 +427,12 @@ extension _NavigationPresentedSync: ViewModifier {
 /// A `navigationTitle` modifier: the title is recorded on the runtime for hosts (window chrome).
 public struct _NavigationTitleModifier {
     package let title: String
-    package init(title: String) { self.title = title }
+    /// The binding behind `navigationTitle(_: Binding<String>)`: an iOS bar lets the user rename it.
+    package let binding: Binding<String>?
+    package init(title: String, binding: Binding<String>? = nil) {
+        self.title = title
+        self.binding = binding
+    }
 }
 
 extension _NavigationTitleModifier: ViewModifier {
@@ -437,7 +442,8 @@ extension _NavigationTitleModifier: ViewModifier {
     }
 }
 
-/// `navigationTitle(_: Binding<String>)`: reads the binding each time the view updates.
+/// `navigationTitle(_: Binding<String>)`: reads the binding each time the view updates, and
+/// hands it to the bar, whose title menu renames it (#649).
 /// (Conformance in an extension, so the stored binding isn't main-actor isolated.)
 struct _NavigationTitleBindingModifier {
     let title: Binding<String>
@@ -445,7 +451,7 @@ struct _NavigationTitleBindingModifier {
 
 extension _NavigationTitleBindingModifier: ViewModifier {
     func body(content: Content) -> some View {
-        content.modifier(_NavigationTitleModifier(title: title.wrappedValue))
+        content.modifier(_NavigationTitleModifier(title: title.wrappedValue, binding: title))
     }
 }
 
