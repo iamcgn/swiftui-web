@@ -619,8 +619,8 @@ package final class _MenuSelection {
 
 /// A height a sheet can rest at (iOS): the full height, half of it, a fraction, a point
 /// height or a custom detent's height. As in SwiftUI it is a struct whose values come from
-/// its static members (an app can `import struct SwiftUI.PresentationDetent`). The runtime
-/// honours `medium` and `large`; the others resolve to their heights.
+/// its static members (an app can `import struct SwiftUI.PresentationDetent`). A sheet that
+/// offers no `large` detent rests at the smallest of its detents' heights.
 public struct PresentationDetent: Hashable, Sendable {
     package enum Kind: Hashable, Sendable {
         case medium, large
@@ -629,8 +629,26 @@ public struct PresentationDetent: Hashable, Sendable {
         case custom(ObjectIdentifier)
     }
     package let kind: Kind
+    /// A custom detent's type, whose `height(in:)` the presenting sheet calls (nil for the
+    /// others). Two detents are equal by their kind alone.
+    private let customType: _CustomDetentType?
 
-    package init(kind: Kind) { self.kind = kind }
+    package init(kind: Kind) {
+        self.kind = kind
+        customType = nil
+    }
+
+    private init(custom type: any CustomPresentationDetent.Type) {
+        kind = .custom(ObjectIdentifier(type))
+        customType = _CustomDetentType(type: type)
+    }
+
+    /// A custom detent's height in `context`; nil for a detent that isn't custom, or a custom
+    /// detent that is hidden there.
+    package func resolveHeight(_ context: Context) -> CGFloat? { customType?.type.height(in: context) }
+
+    public static func == (lhs: PresentationDetent, rhs: PresentationDetent) -> Bool { lhs.kind == rhs.kind }
+    public func hash(into hasher: inout Hasher) { hasher.combine(kind) }
 
     /// About half the screen's height; hidden in compact heights.
     public static let medium = PresentationDetent(kind: .medium)
@@ -645,7 +663,7 @@ public struct PresentationDetent: Hashable, Sendable {
 
     /// A detent whose height `D.height(in:)` works out; two uses of one type are the same detent.
     public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
-        PresentationDetent(kind: .custom(ObjectIdentifier(type)))
+        PresentationDetent(custom: type)
     }
 
     /// What a custom detent's height is worked out from: the largest height a detent can have
@@ -664,6 +682,11 @@ public struct PresentationDetent: Hashable, Sendable {
         /// A value from the presentation's environment.
         public subscript<T>(dynamicMember keyPath: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: keyPath] }
     }
+}
+
+/// A custom detent's metatype, carried in a `Sendable` detent: it is only ever called.
+private struct _CustomDetentType: @unchecked Sendable {
+    let type: any CustomPresentationDetent.Type
 }
 
 /// A detent of the app's own: its height, worked out from the context (`nil` hides it).

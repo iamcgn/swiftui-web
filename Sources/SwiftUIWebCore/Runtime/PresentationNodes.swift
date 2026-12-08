@@ -78,8 +78,32 @@ package final class PresentationNode: ViewNode {
         return panel
     }
 
-    /// iOS: the medium detent when it is the only one offered (`sheetsFillWindow`).
-    private var mediumDetent: Bool { options.detents.contains(.medium) && !options.detents.contains(.large) }
+    /// iOS (`sheetsFillWindow`): the height a sheet that offers no `large` detent rests at, from
+    /// the window's bottom edge to the card's top, worked out in layout; nil rests at `large`.
+    private var floatingDetentHeight: CGFloat?
+
+    /// The smallest height among the sheet's detents (none of them `large`): the medium detent's
+    /// measured height, a fraction or a point height, a custom detent's `height(in:)` with the
+    /// largest detent's height as its context's `maxDetentValue` (a custom detent that returns nil
+    /// is left out). Nil when a detent is `large`, when none resolves, or when the smallest
+    /// reaches the large detent's height.
+    private func restingDetentHeight(window: CGSize) -> CGFloat? {
+        guard !options.detents.contains(.large) else { return nil }
+        let m = metrics
+        let largest = window.height - m.sheetTopInset
+        let context = PresentationDetent.Context(maxDetentValue: largest, environment: content.environment)
+        let heights = options.detents.compactMap { detent -> CGFloat? in
+            switch detent.kind {
+            case .large: return nil
+            case .medium: return (window.height * m.sheetMediumHeightFraction).rounded()
+            case .fraction(let fraction): return (largest * fraction).rounded()
+            case .height(let height): return height
+            case .custom: return detent.resolveHeight(context)
+            }
+        }
+        guard let height = heights.min(), height < largest else { return nil }
+        return max(m.sheetMediumBottomInset, height)
+    }
 
     /// Secondary windows: the title bar above the content and the close button in it.
     package static let windowTitleBarHeight: CGFloat = 28
@@ -221,8 +245,8 @@ package final class PresentationNode: ViewNode {
         case .sheet where m.sheetsFillWindow:
             // iOS: the large detent's card from `sheetTopInset` to the bottom, the medium detent's
             // card floating in from the sides and the bottom; the content centred in the card.
-            if mediumDetent {
-                let height = (window.height * m.sheetMediumHeightFraction).rounded()
+            floatingDetentHeight = restingDetentHeight(window: window)
+            if let height = floatingDetentHeight {
                 panel = CGRect(x: m.sheetMediumSideInset, y: window.height - height, width: window.width - 2 * m.sheetMediumSideInset, height: height - m.sheetMediumBottomInset)
             } else {
                 panel = CGRect(x: 0, y: m.sheetTopInset, width: window.width, height: window.height - m.sheetTopInset)
@@ -448,7 +472,7 @@ package final class PresentationNode: ViewNode {
         } else if kind == .sheet && m.sheetsFillWindow {
             // iOS: the large card's top corners only (it runs off the window), the medium card
             // in the glass fill with the grabber when asked for.
-            if mediumDetent {
+            if floatingDetentHeight != nil {
                 list.append(.fillRRect(rect, cornerRadius: m.sheetCornerRadius, m.presentationGlassFill))
                 if options.dragIndicator == .visible {
                     let grabber = CGRect(x: rect.midX - m.sheetGrabberSize.width / 2, y: rect.minY + m.sheetGrabberTop, width: m.sheetGrabberSize.width, height: m.sheetGrabberSize.height)
@@ -460,7 +484,7 @@ package final class PresentationNode: ViewNode {
             }
             // The content is clipped to the card: a navigation stack's ground (ios/sheet/nav)
             // would square the corners.
-            let card = mediumDetent ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
+            let card = floatingDetentHeight != nil ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
             list.append(.save)
             list.append(.clipRRect(card, cornerRadius: m.sheetCornerRadius))
             if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
