@@ -2161,6 +2161,88 @@ IOS_FOUNDATION_HALF = re.compile(
 IOS_FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
+def swift_code_mask(text):
+    """One byte per character of `text`: 1 where it is Swift code, 0 inside a comment, a string
+    literal (plain, multi-line or raw, apart from the code of its interpolations) or a `#/…/#`
+    regex literal. A bare `/…/` regex literal reads as code: telling one from division takes the
+    parser, and none in the corpus holds a qualified Foundation name."""
+    n = len(text)
+    mask = bytearray([1]) * n
+    interpolations = []  # per open `\(`: [paren depth, quote, hashes] of the string it continues
+
+    def string(start, k, quote, hashes):
+        # The literal from `start` (its opening delimiter, or the `)` ending an interpolation) to
+        # its closing delimiter; returns where code resumes.
+        close = quote + "#" * hashes
+        escape = "\\" + "#" * hashes
+        while k < n:
+            if text.startswith(close, k):
+                k += len(close)
+                break
+            if quote == '"' and text[k] == "\n":
+                break
+            if text.startswith(escape, k):
+                k += len(escape)
+                if k < n and text[k] == "(":
+                    mask[start:k + 1] = bytes(k + 1 - start)
+                    interpolations.append([1, quote, hashes])
+                    return k + 1
+                k += 1
+                continue
+            k += 1
+        mask[start:k] = bytes(k - start)
+        return k
+
+    i = 0
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            mask[i:j] = bytes(j - i)
+            i = j
+        elif text.startswith("/*", i):
+            j, level = i + 2, 1
+            while j < n and level:
+                if text.startswith("/*", j):
+                    level, j = level + 1, j + 2
+                elif text.startswith("*/", j):
+                    level, j = level - 1, j + 2
+                else:
+                    j += 1
+            mask[i:j] = bytes(j - i)
+            i = j
+        elif c == "#" or c == '"':
+            j = i
+            while j < n and text[j] == "#":
+                j += 1
+            hashes = j - i
+            if j < n and text[j] == '"':
+                # `"""` opens a multi-line literal only at the end of its line (`#""""#` is `""`).
+                end = text.find("\n", j)
+                multi = text.startswith('"""', j) and not text[j + 3:n if end < 0 else end].strip()
+                quote = '"""' if multi else '"'
+                i = string(i, j + len(quote), quote, hashes)
+            elif hashes and j < n and text[j] == "/":
+                close = "/" + "#" * hashes
+                k = text.find(close, j + 1)
+                k = n if k < 0 else k + len(close)
+                mask[i:k] = bytes(k - i)
+                i = k
+            else:
+                i = j
+        elif interpolations and c in "()":
+            interpolations[-1][0] += 1 if c == "(" else -1
+            if interpolations[-1][0]:
+                i += 1
+            else:
+                _, quote, hashes = interpolations.pop()
+                i = string(i, i + 1, quote, hashes)
+        else:
+            i += 1
+    return mask
+
+
 def ios_conditions(text):
     """The text with `os(iOS)` read as true in its `#if` and `#elseif` lines (and `os(WASI)` as
     false in those that guard Foundation API), imports of
@@ -2168,16 +2250,25 @@ def ios_conditions(text):
     qualified with either module, names in Foundation), and nothing
     else changed, so its lines keep their numbers: decision 0025's rewrite
     (scripts/ios-conditions.py), which builds an app's iOS branches, as the browser runs it."""
+    mask = swift_code_mask(text)
     lines = text.split("\n")
+    offset = 0
     for i, line in enumerate(lines):
-        if IOS_CONDITION.match(line):
+        start = offset
+        offset += len(line) + 1
+        at_code = bool(line) and mask[start]
+        if at_code and IOS_CONDITION.match(line):
             line = IOS_OS.sub("true", line)
             if IOS_FOUNDATION_GUARD.search(line):
                 line = IOS_WASI.sub("false", line)
             lines[i] = line
         else:
-            line = IOS_FOUNDATION_HALF.sub(r"\1Foundation", line)
-            lines[i] = IOS_FOUNDATION_HALF_QUALIFIED.sub("Foundation.", line)
+            line = IOS_FOUNDATION_HALF_QUALIFIED.sub(
+                lambda m: "Foundation." if mask[start + m.start()] else m.group(0), line
+            )
+            if at_code:
+                line = IOS_FOUNDATION_HALF.sub(r"\1Foundation", line)
+            lines[i] = line
     return "\n".join(lines)
 
 
