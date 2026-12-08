@@ -91,6 +91,9 @@ import UIKit
     @Test func aHandlerTypedSelfHearsTheChange() {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
+        // The host's scheme is shared: a dark pixel fixture that ran before leaves it dark, and a
+        // dark override would then change nothing for the handler to hear (issue #683).
+        scene.hostColorScheme = .light
         scene.configureScreen(size: CGSize(width: 320, height: 480), scale: 2)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let root = UIViewController()
