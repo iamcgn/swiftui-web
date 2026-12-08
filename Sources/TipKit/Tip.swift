@@ -122,9 +122,9 @@ extension Tips {
             self.donationLimit = donationLimit
         }
 
-        /// The event's donations, oldest first.
+        /// The event's donations, oldest first, within its age limit.
         public var donations: [Donation] {
-            _TipStore.shared.donations(id).compactMap { record in
+            _TipStore.shared.donations(id, maximumAge: donationLimit?.maximumAge?.seconds).compactMap { record in
                 guard let info = try? JSONDecoder().decode(DonationInfo.self, from: record.info) else { return nil }
                 return Donation(date: record.date, info: info)
             }

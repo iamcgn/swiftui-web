@@ -257,6 +257,29 @@ struct TipKitTests {
         #expect(range == .days(2))
     }
 
+    @Test func anEventWithAnAgeLimitLeavesOutOldDonationsWhenRead() throws {
+        let event = Tips.Event<ViewedRecipe>(id: "agedViews", donationLimit: Tips.DonationLimit(maximumAge: .hour))
+        event.donate(ViewedRecipe(cuisine: "thai"))
+        #expect(event.donations.count == 1)
+        // Two hours pass with no new donation: the stored donation moves two hours back, and a new
+        // launch reads it from the defaults.
+        let key = "com.apple.TipKit.datastore"
+        let saved = try #require(defaults.data(forKey: key))
+        let object = try JSONSerialization.jsonObject(with: saved)
+        var store = try #require(object as? [String: Any])
+        var donations = try #require(store["donations"] as? [String: [[String: Any]]])
+        donations["agedViews"] = donations["agedViews"]?.map { record in
+            var record = record
+            record["date"] = ((record["date"] as? Double) ?? 0) - 7200
+            return record
+        }
+        store["donations"] = donations
+        defaults.set(try JSONSerialization.data(withJSONObject: store), forKey: key)
+        _TipStoreTestHook.reload(defaults)
+        #expect(event.donations.isEmpty)
+        #expect(event.donations.donatedWithin(.day).isEmpty)
+    }
+
     @Test func aPresentedTipViewFollowsItsBindingAndClosingClearsIt() throws {
         try Tips.configure()
         var shown = false

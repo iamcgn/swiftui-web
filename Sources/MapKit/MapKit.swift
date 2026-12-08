@@ -129,9 +129,10 @@ public final class MKMapItem: @unchecked Sendable {
         address = MKAddress(placemark: placemark)
         isCurrentLocation = false
     }
-    /// An item at a location with an address (iOS 26), whose placemark has no address parts.
+    /// An item at a location with an address (iOS 26), whose placemark has no address parts. The
+    /// item's `location` is that location, with its altitude, accuracies and timestamp.
     public init(location: CLLocation, address: MKAddress?) {
-        placemark = MKPlacemark(coordinate: location.coordinate)
+        placemark = MKPlacemark(location: location)
         self.address = address
         isCurrentLocation = false
     }
@@ -235,6 +236,10 @@ public let MKLaunchOptionsDirectionsModeCycling = "MKLaunchOptionsDirectionsMode
 open class MKPlacemark: CLPlacemark, @unchecked Sendable {
     public init(coordinate: CLLocationCoordinate2D) {
         super.init(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+    }
+    /// A placemark with no address parts at a location, kept as it is (`MKMapItem(location:address:)`).
+    init(location: CLLocation) {
+        super.init(location: location)
     }
     /// A placemark at a coordinate with the address parts an address dictionary holds (the keys of
     /// Contacts' postal address: Name, Street, City, State, ZIP, Country, CountryCode, SubLocality

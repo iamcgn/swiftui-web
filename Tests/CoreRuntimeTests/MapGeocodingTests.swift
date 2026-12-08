@@ -80,5 +80,15 @@ import MapKit
         #expect(item.address === address && item.address?.shortAddress == "Paris" && item.addressRepresentations == nil)
         #expect(item.location.coordinate.latitude == 48.8584 && item.name == nil)
     }
+
+    @Test func itemKeepsItsLocationsMeasurements() {
+        let input = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 48.8584, longitude: 2.2945), altitude: 42,
+                               horizontalAccuracy: 5, verticalAccuracy: 8, timestamp: Date(timeIntervalSince1970: 123456))
+        let item = MKMapItem(location: input, address: nil)
+        #expect(item.location.coordinate.latitude == 48.8584 && item.location.coordinate.longitude == 2.2945)
+        #expect(item.location.altitude == 42 && item.location.horizontalAccuracy == 5 && item.location.verticalAccuracy == 8)
+        #expect(item.location.timestamp == Date(timeIntervalSince1970: 123456))
+        #expect(item.coordinate.latitude == 48.8584 && item.placemark.thoroughfare == nil)
+    }
 }
 #endif
