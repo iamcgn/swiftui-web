@@ -41,6 +41,11 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     private var itemsBar: TypedNode<AnyView>?
     /// The top screen's bottom toolbar (`.bottomBar` items), and whether it shows this pass.
     private var bottomItemsBar: TypedNode<AnyView>?
+    /// The top bar's title as a control (iOS): a menu when the title is a binding or has a
+    /// `toolbarTitleMenu`, and the field that renames the binding.
+    private var titleBar: TypedNode<AnyView>?
+    /// Whether the top bar's title is the rename field (its menu's Rename was chosen).
+    private var renamingTitle = false
     private var bottomBarShown = false
 
     package func registerToolbar(_ node: ViewNode, items: [_ToolbarItemData]) {
@@ -159,7 +164,15 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var back: Bool
         var height: CGFloat
         var items: [_ToolbarItemData]
+        /// The binding behind the title (`navigationTitle(_: Binding<String>)`), which the title
+        /// menu's Rename edits.
+        var rename: Binding<String>? = nil
+        /// The screen's `toolbarTitleMenu`.
+        var menu: AnyView? = nil
         var showsLargeTitle: Bool { large && !collapsed }
+        /// Whether the inline title is a control (a chevron that opens the title menu), mounted
+        /// as `titleBar` rather than drawn (#649). A large title stays text.
+        var titleIsControl: Bool { title != nil && !showsLargeTitle && (rename != nil || menu != nil) }
     }
 
     /// The bar over screen `index` whose nodes are `nodes`, or nil when nothing shows one: an
@@ -198,7 +211,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         // A presented search hides the bar (ios/search/active) unless the search keeps it; the
         // content still lays out as under its bar (`settleBarModes`: the list keeps no top inset).
         if hiddenBySearch, let search = search(over: nodes), search.isPresented, !search.searchSource.keepsBar { return nil }
-        let title = (top.descendants(where: { $0 is any _NavigationTitleProviding }).first as? any _NavigationTitleProviding)?._navigationTitle
+        let titleProvider = top.descendants(where: { $0 is any _NavigationTitleProviding }).first as? any _NavigationTitleProviding
+        let title = titleProvider?._navigationTitle
+        let menu = (top.descendants(where: { $0 is any _ToolbarTitleMenuProviding }).first as? any _ToolbarTitleMenuProviding)?._titleMenu
         let mode = (top.descendants(where: { $0 is any _NavigationTitleDisplayModeProviding }).first as? any _NavigationTitleDisplayModeProviding)?._titleDisplayMode ?? .automatic
         let hidesBack = (top.descendants(where: { $0 is any _NavigationBackButtonHiddenProviding }).first as? any _NavigationBackButtonHiddenProviding)?._hidesBackButton ?? false
         let back = (index > 0 || effectiveRootBack != nil) && !hidesBack
@@ -217,7 +232,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if principal { large = false }
         let showsLarge = large && !collapsed
         return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back,
-                   height: (showsLarge ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items)
+                   height: (showsLarge ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items,
+                   rename: titleProvider?._navigationTitleBinding, menu: menu)
     }
 
     /// The bars over `screens`, bottom to top.
@@ -344,6 +360,43 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     private var itemsBarNodes: [ViewNode] { itemsBar?.layoutChildren ?? [] }
 
+    /// Mounts, updates or drops the top bar's title control (iOS) and centres it in the inline
+    /// band: the title with a chevron that opens the title menu, or the rename field.
+    private func layoutTitleBar(_ bar: Bar?) {
+        guard let bar, bar.titleIsControl, let title = bar.title else {
+            renamingTitle = false
+            titleBar?.unmount()
+            titleBar = nil
+            return
+        }
+        if bar.rename == nil { renamingTitle = false }
+        let view = AnyView(_IOSBarTitleView(title: title, binding: bar.rename, menu: bar.menu, renaming: renamingTitle,
+                                            setRenaming: { [weak self] renaming in
+            guard let self, self.renamingTitle != renaming else { return }
+            self.renamingTitle = renaming
+            self.runtime.setNeedsDisplay()
+        }))
+        if let titleBar {
+            titleBar.update(view: view, environment: environment, force: false)
+        } else {
+            titleBar = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
+        }
+        // Clear of the leading and trailing pills (the back button's 44 pt circle and its inset).
+        let reserved = 2 * (PlatformMetrics.navigationBackButtonInset + 44 + PlatformMetrics.navigationBarItemSpacing)
+        let available = max(0, frame.width - reserved)
+        for node in titleBar?.layoutChildren ?? [] {
+            let proposal = ProposedViewSize(width: renamingTitle ? available : nil, height: nil)
+            var size = node.sizeThatFits(proposal)
+            size.width = min(size.width, available)
+            let origin = CGPoint(x: (frame.width - size.width) / 2,
+                                 y: barTopInset + (PlatformMetrics.navigationBarInlineHeight - size.height) / 2)
+            node.place(at: origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: self)
+        }
+    }
+
+    /// The title control's nodes, while no push or pop is sliding (the slide draws the titles).
+    private var titleBarNodes: [ViewNode] { slide == nil ? titleBar?.layoutChildren ?? [] : [] }
+
     /// Mounts, updates or drops the top screen's bottom toolbar (iOS) and returns the band it
     /// takes at the bottom of the screen: none while its items show nothing (an item whose
     /// content is an `if` that is false), as UIKit hides an empty toolbar.
@@ -390,6 +443,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// The bars' hosted items over the screens: the top bar's, the bottom bar's, the search's.
     private var chromeNodes: [ViewNode] {
         var nodes = itemsBarNodes
+        nodes += titleBarNodes
         nodes += shownBottomBarNodes
         nodes += searchChromeNodes
         return nodes
@@ -739,6 +793,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             }
             layoutSearchChrome(chrome, barHeight: (bars.last ?? nil)?.height ?? 0)
             layoutItemsBar(bars.last ?? nil)
+            layoutTitleBar(bars.last ?? nil)
             placeBottomBar(band: bottomBand, below: chrome?.bottom ?? 0)
             // Placing the content may have scrolled it (a programmatic target) past the large
             // title: the screen is placed again under the inline bar.
@@ -759,7 +814,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     override package func paintChildren(into list: inout DisplayList, context: PaintContext) {
         let bars = self.bars
         guard let (slide, progress) = activeSlide else {
-            paintScreen(groups.last ?? [], bar: bars.last ?? nil, shift: 0, barOpacity: 1, into: &list, context: context)
+            var top = bars.last ?? nil
+            // The title control (`titleBar`) draws the inline title itself.
+            if titleBar != nil, top?.titleIsControl == true { top?.title = nil }
+            paintScreen(groups.last ?? [], bar: top, shift: 0, barOpacity: 1, into: &list, context: context)
             for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
             return
         }
@@ -877,11 +935,12 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var children: [ViewNode] = groups.last ?? []
         if backButton.isShown { children.append(backButton) }
         children += itemsBarNodes
+        children += titleBarNodes
         children += shownBottomBarNodes
         children += searchChromeNodes
         return children
     }
-    override package var structuralChildren: [ViewNode] { [root as ViewNode] + entries.compactMap(\.node) + [scopeBar, searchBar, itemsBar, bottomItemsBar].compactMap { $0 } }
+    override package var structuralChildren: [ViewNode] { [root as ViewNode] + entries.compactMap(\.node) + [scopeBar, searchBar, itemsBar, titleBar, bottomItemsBar].compactMap { $0 } }
 
     /// Preferences come from the root and the top screen when the top is a pushed view
     /// (nav/path-change `present`: a value screen under a presented one reports no probe); the
@@ -919,6 +978,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         searchBar = nil
         itemsBar?.unmount()
         itemsBar = nil
+        titleBar?.unmount()
+        titleBar = nil
         bottomItemsBar?.unmount()
         bottomItemsBar = nil
         scopeBar?.unmount()
@@ -1043,6 +1104,8 @@ package final class NavigationPresentedDestinationNode<Content: View>: UnaryLayo
 @MainActor
 package protocol _NavigationTitleProviding: AnyObject {
     var _navigationTitle: String { get }
+    /// The binding a `navigationTitle(_: Binding<String>)` renames (nil for a fixed title).
+    var _navigationTitleBinding: Binding<String>? { get }
 }
 
 @MainActor
@@ -1061,6 +1124,7 @@ package final class NavigationTitleDisplayModeNode<Content: View>: UnaryLayoutMo
 @MainActor
 package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<Content, _NavigationTitleModifier>, _NavigationTitleProviding {
     package var _navigationTitle: String { modifier.title }
+    package var _navigationTitleBinding: Binding<String>? { modifier.binding }
 
     private var isPresented: Bool {
         var current = parent

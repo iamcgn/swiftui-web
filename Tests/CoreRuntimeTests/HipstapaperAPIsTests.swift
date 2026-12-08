@@ -46,6 +46,100 @@ extension String {
         #expect(runtime.navigationTitle == "Later")
     }
 
+    /// On iOS a title bound to a string is a control (#649): pressing it opens the title menu,
+    /// whose Rename turns the title into a field that writes the binding as the user types and
+    /// gives the title back on submit.
+    @Test func anIOSBoundTitleRenamesFromItsMenu() throws {
+        struct Renamable: View {
+            @State var name = "Reading List"
+            var body: some View {
+                NavigationStack {
+                    Text(name)
+                        .navigationTitle($name)
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        let size = CGSize(width: 390, height: 600)
+        runtime.mount(Renamable())
+        runtime.layout(in: size)
+        #expect(runtime.navigationTitle == "Reading List")
+        // The title is drawn by its control, once.
+        #expect(runtime.render(scale: 1).commands.map(\.description).filter { $0.hasPrefix("drawText(\"Reading List\"") }.count == 2)
+        let title = try #require(runtime.semanticsTree().first { $0.role == .popUpButton })
+        #expect(abs(title.frame.midX - 195) < 1)
+        #expect(runtime.semanticsTree().first { $0.role == .textField } == nil)
+        // Pressing the title opens its menu: the system's Rename.
+        runtime.pointerDown(at: CGPoint(x: title.frame.midX, y: title.frame.midY))
+        runtime.pointerUp(at: CGPoint(x: title.frame.midX, y: title.frame.midY))
+        runtime.layout(in: size)
+        let rename = try #require(runtime.semanticsTree().first { $0.label == "Rename" })
+        runtime.activate(semanticsIdentifier: rename.identifier)
+        runtime.layout(in: size)
+        let field = try #require(runtime.semanticsTree().first { $0.role == .textField })
+        #expect(runtime.semanticsTree().first { $0.role == .popUpButton } == nil)
+        runtime.textField(field.identifier, didChange: "Later")
+        runtime.layout(in: size)
+        #expect(runtime.navigationTitle == "Later")
+        runtime.textFieldDidSubmit(field.identifier)
+        runtime.layout(in: size)
+        #expect(runtime.semanticsTree().first { $0.role == .textField } == nil)
+        #expect(runtime.semanticsTree().first { $0.role == .popUpButton } != nil)
+    }
+
+    /// `toolbarTitleMenu` gives the title its menu; its `RenameButton` renames a bound title, and
+    /// a fixed title's `RenameButton` is disabled.
+    @Test func aTitleMenuCarriesTheAppsRenameButton() throws {
+        struct Renamable: View {
+            @State var name = "Notes"
+            var body: some View {
+                NavigationStack {
+                    Text(name)
+                        .navigationTitle($name)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbarTitleMenu {
+                            Button("Duplicate") {}
+                            RenameButton()
+                        }
+                }
+            }
+        }
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        let size = CGSize(width: 390, height: 600)
+        runtime.mount(Renamable())
+        runtime.layout(in: size)
+        let title = try #require(runtime.semanticsTree().first { $0.role == .popUpButton })
+        runtime.activate(semanticsIdentifier: title.identifier)
+        runtime.layout(in: size)
+        #expect(runtime.semanticsTree().contains { $0.label == "Duplicate" })
+        let rename = try #require(runtime.semanticsTree().first { $0.label == "Rename" })
+        runtime.activate(semanticsIdentifier: rename.identifier)
+        runtime.layout(in: size)
+        let field = try #require(runtime.semanticsTree().first { $0.role == .textField })
+        runtime.textField(field.identifier, didChange: "Ideas")
+        runtime.textFieldDidSubmit(field.identifier)
+        runtime.layout(in: size)
+        #expect(runtime.navigationTitle == "Ideas")
+
+        // Outside a bar, a RenameButton runs `renameAction` and is disabled without one.
+        var renamed = 0
+        let plain = Runtime(environment: environment)
+        plain.textEngine = MetricsTextEngine()
+        plain.mount(VStack { RenameButton().renameAction { renamed += 1 }; RenameButton() })
+        plain.layout(in: size)
+        let buttons = plain.semanticsTree().filter { $0.label == "Rename" }
+        #expect(buttons.count == 2)
+        for button in buttons { plain.activate(semanticsIdentifier: button.identifier) }
+        #expect(renamed == 1)
+    }
+
     /// `NSItemProvider(contentsOf:)` carries a file (here its URL, named after the file; a web URL
     /// gives nil).
     @Test func anItemProviderForAFile() {
