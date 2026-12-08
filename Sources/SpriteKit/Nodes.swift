@@ -215,7 +215,7 @@ open class SKNode: UIResponder {
 
     // MARK: Actions (Actions.swift runs them)
 
-    var actions: [(key: String?, runner: _SKActionRunner, completion: (@MainActor () -> Void)?)] = []
+    final var actions: [_SKRunningAction] = []
 
     /// Paints the node's own content in its own space (the context's y is up).
     func paintContent(in context: UIGraphicsRecordingContext, alpha: CGFloat) {}

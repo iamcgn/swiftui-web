@@ -345,7 +345,7 @@ extension SKNode {
 
     private func run(_ action: SKAction, withKey key: String?, completion: (@MainActor () -> Void)?) {
         if let key { actions.removeAll { $0.key == key } }
-        actions.append((key, _SKActionRunner(action), completion))
+        actions.append(_SKRunningAction(key: key, runner: _SKActionRunner(action), completion: completion))
         _SpriteGeneration.touch()
     }
 
@@ -375,4 +375,12 @@ extension SKNode {
 
     /// Whether anything below runs an action.
     var isRunningActions: Bool { !actions.isEmpty || children.contains { $0.isRunningActions } }
+}
+
+/// An action a node is running, with its key and what to call when it ends.
+@MainActor
+struct _SKRunningAction {
+    let key: String?
+    let runner: _SKActionRunner
+    let completion: (@MainActor () -> Void)?
 }
