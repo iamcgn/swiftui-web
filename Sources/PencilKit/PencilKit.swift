@@ -183,7 +183,7 @@ public struct PKStrokePath: RandomAccessCollection, Equatable, Sendable {
     /// control points either side of it.
     public func interpolatedLocation(at parametricValue: CGFloat) -> CGPoint {
         guard !points.isEmpty else { return .zero }
-        let clamped = min(max(parametricValue, 0), CGFloat(points.count - 1))
+        let clamped = Swift.min(Swift.max(parametricValue, 0), CGFloat(points.count - 1))
         let index = Int(clamped)
         guard index + 1 < points.count else { return points[points.count - 1].location }
         let t = clamped - CGFloat(index)
@@ -193,7 +193,7 @@ public struct PKStrokePath: RandomAccessCollection, Equatable, Sendable {
 
     public func interpolatedPoint(at parametricValue: CGFloat) -> PKStrokePoint {
         guard !points.isEmpty else { return PKStrokePoint(location: .zero, timeOffset: 0, size: .zero, opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2) }
-        let nearest = points[min(max(Int(parametricValue.rounded()), 0), points.count - 1)]
+        let nearest = points[Swift.min(Swift.max(Int(parametricValue.rounded()), 0), points.count - 1)]
         return PKStrokePoint(location: interpolatedLocation(at: parametricValue), timeOffset: nearest.timeOffset, size: nearest.size,
                              opacity: nearest.opacity, force: nearest.force, azimuth: nearest.azimuth, altitude: nearest.altitude)
     }
