@@ -20,7 +20,8 @@ conforms to Equatable or Hashable has `==` (and `hash(into:)`, `hashValue`), Enc
 Decodable `encode(to:)` and `init(from:)`, RawRepresentable `rawValue`, `init(rawValue:)` and
 `RawValue`, CaseIterable `allCases` and `AllCases`; and a type with a `body` or
 `makeBody(configuration:)` has its inferred `Body`, one with `makeIterator()` or
-`makeAsyncIterator()` its `Iterator` or `AsyncIterator`.
+`makeAsyncIterator()` its `Iterator` or `AsyncIterator`, when the type conforms to a protocol
+that declares that associated type (View, a style protocol, Sequence, AsyncSequence).
 """
 import argparse
 import json
@@ -98,24 +99,64 @@ def relationships(path: Path):
     return json.loads(path.read_text()).get("relationships", [])
 
 
+# The protocols outside SwiftUIWeb's graphs that declare an inferred associated type, by
+# identifier and by the name a graph falls back to.
+# (The standard library's collection protocols refine Sequence there, outside our graphs.)
+INFERRED_BY = {
+    "Iterator": {"s:ST", "Swift.Sequence", "s:Sl", "Swift.Collection", "s:SK", "Swift.BidirectionalCollection",
+                 "s:Sk", "Swift.RandomAccessCollection", "s:SM", "Swift.MutableCollection",
+                 "s:Sm", "Swift.RangeReplaceableCollection"},
+    "AsyncIterator": {"s:Sci", "_Concurrency.AsyncSequence"},
+}
+
+
 def add_derived(bucket, paths, rels):
-    """Our side's compiler-written conformance members and inferred associated types (above)."""
+    """Our side's compiler-written conformance members and inferred associated types (above). An
+    associated type is inferred only for a type that conforms, directly or through a protocol that
+    refines one, to a protocol that declares it: `Example.body` alone makes no `Example.Body`."""
     extended = {r["source"]: r["target"] for r in rels if r.get("kind") == "extensionTo"}
+    conforms = {}
     for r in rels:
         if r.get("kind") != "conformsTo":
             continue
+        source = extended.get(r.get("source"), r.get("source"))
+        conforms.setdefault(source, set()).update(x for x in (r.get("target"), r.get("targetFallback")) if x)
         protocol = r.get("target", "")
         protocol = protocol if protocol in DERIVED else DERIVED_BY_NAME.get(r.get("targetFallback", ""), protocol)
-        source = extended.get(r.get("source"), r.get("source"))
         if protocol not in DERIVED or source not in paths:
             continue
         key, module = paths[source]
         for member in DERIVED[protocol]:
             bucket.setdefault(f"{key}.{member}", {"kind": "derived", "deprecated": False, "module": module})
+    # A protocol's refinements: a type conforming to `P: View` conforms to View too.
+    refines = {}
+    for r in rels:
+        if r.get("kind") in ("inheritsFrom", "conformsTo"):
+            refines.setdefault(r.get("source"), set()).update(x for x in (r.get("target"), r.get("targetFallback")) if x)
+
+    def all_protocols(ids):
+        seen, pending = set(), list(ids)
+        while pending:
+            p = pending.pop()
+            if p not in seen:
+                seen.add(p)
+                pending.extend(refines.get(p, ()))
+        return seen
+
+    # The protocols in our graphs that declare each inferred associated type (`View.Body`).
+    declares = {name: set(ids) for name, ids in INFERRED_BY.items()}
+    for pid, (key, _) in paths.items():
+        for name in set(INFERRED.values()):
+            if bucket.get(f"{key}.{name}", {}).get("kind") == "associatedtype":
+                declares.setdefault(name, set()).add(pid)
+    by_key = {key: pid for pid, (key, _) in paths.items()}
     for key, info in list(bucket.items()):
         parent, _, last = key.rpartition(".")
-        if parent and last in INFERRED:
-            bucket.setdefault(f"{parent}.{INFERRED[last]}", {"kind": "derived", "deprecated": False, "module": info["module"]})
+        if not parent or last not in INFERRED:
+            continue
+        name = INFERRED[last]
+        if all_protocols(conforms.get(by_key.get(parent), ())) & declares.get(name, set()):
+            bucket.setdefault(f"{parent}.{name}", {"kind": "derived", "deprecated": False, "module": info["module"]})
 
 
 def collect(folder: Path, apple: bool, group_by_folder: bool):
