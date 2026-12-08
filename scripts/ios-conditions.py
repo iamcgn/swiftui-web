@@ -20,6 +20,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "Apps")
 CONDITION = re.compile(r"^(\s*#\s*(?:if|elseif)\b.*)$")
 IOS = re.compile(r"\bos\(\s*iOS\s*\)")
+# In a condition that keeps Foundation API off WASI (`#if canImport(Foundation) && !os(WASI)`),
+# `os(WASI)` reads false: that guard is about swift-corelibs-foundation, and Foundation here is
+# WebFoundation, which has the API. Other `os(WASI)` conditions are about the platform and stay.
+FOUNDATION_GUARD = re.compile(r"\bcanImport\(\s*Foundation\s*\)|\bFoundationNetworking\b")
+WASI = re.compile(r"\bos\(\s*WASI\s*\)")
 # An import of one of Foundation's halves, which aren't modules on an iPhone, becomes an import of
 # Foundation, whose types here are WebFoundation's (decision 0017). `canImport` of either half stays
 # true, so a file's non-Darwin branch still compiles, as `canImport(Darwin)` is false on wasm.
@@ -33,7 +38,10 @@ def rewrite(text: str) -> str:
     lines = text.split("\n")
     for i, line in enumerate(lines):
         if CONDITION.match(line):
-            lines[i] = IOS.sub("true", line)
+            line = IOS.sub("true", line)
+            if FOUNDATION_GUARD.search(line):
+                line = WASI.sub("false", line)
+            lines[i] = line
         else:
             lines[i] = FOUNDATION_HALF.sub(r"\1Foundation", line)
     return "\n".join(lines)

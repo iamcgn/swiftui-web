@@ -52,3 +52,16 @@ broke more than it fixed: on an iPhone such a file takes its `canImport(Darwin)`
 lost every branch (Alamofire's `Instant` had no `init()`), and swift-http-types and
 swift-openapi-runtime took their CoreFoundation paths. With the import rewritten, the
 FoundationEssentials branch compiles against WebFoundation.
+
+## Amendment (2026-12-07): Foundation guards against WASI
+
+Some packages keep Foundation API off WASI with a condition that names Foundation:
+swift-dependencies declares `DependencyValues.urlSession` under `#if FoundationNetworking &&
+!os(WASI)` and `notificationCenter` under `#if canImport(Foundation) && !os(WASI)`, because
+swift-corelibs-foundation has neither URLSession nor NotificationCenter on WASI. Here Foundation is
+WebFoundation, which has both, and on an iPhone the condition is true, so CriticalMaps'
+`@Dependency(\.urlSession)` failed to resolve in its API client and every feature behind it. In an
+`#if` or `#elseif` line that names `canImport(Foundation)` or `FoundationNetworking`, the rewrite
+reads `os(WASI)` as false. Every other `os(WASI)` condition stays as the compiler decides it:
+swift-perception's `#elseif os(WASI)` thread-local storage and ConcurrencyExtras'
+`!os(WASI)`-guarded `dlsym` hook are about the platform, not Foundation.
