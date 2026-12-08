@@ -619,8 +619,8 @@ package final class _MenuSelection {
 
 /// A height a sheet can rest at (iOS): the full height, half of it, a fraction, a point
 /// height or a custom detent's height. As in SwiftUI it is a struct whose values come from
-/// its static members (an app can `import struct SwiftUI.PresentationDetent`). The runtime
-/// honours `medium` and `large`; the others resolve to their heights.
+/// its static members (an app can `import struct SwiftUI.PresentationDetent`). A sheet that
+/// offers no `large` detent rests at the smallest of its detents' heights.
 public struct PresentationDetent: Hashable, Sendable {
     package enum Kind: Hashable, Sendable {
         case medium, large
@@ -629,8 +629,17 @@ public struct PresentationDetent: Hashable, Sendable {
         case custom(ObjectIdentifier)
     }
     package let kind: Kind
+    /// A custom detent's `height(in:)`, called with the presenting sheet's context (nil for the
+    /// others). Two detents are equal by their kind alone.
+    package let resolveHeight: (@Sendable (Context) -> CGFloat?)?
 
-    package init(kind: Kind) { self.kind = kind }
+    package init(kind: Kind, resolveHeight: (@Sendable (Context) -> CGFloat?)? = nil) {
+        self.kind = kind
+        self.resolveHeight = resolveHeight
+    }
+
+    public static func == (lhs: PresentationDetent, rhs: PresentationDetent) -> Bool { lhs.kind == rhs.kind }
+    public func hash(into hasher: inout Hasher) { hasher.combine(kind) }
 
     /// About half the screen's height; hidden in compact heights.
     public static let medium = PresentationDetent(kind: .medium)
@@ -645,7 +654,7 @@ public struct PresentationDetent: Hashable, Sendable {
 
     /// A detent whose height `D.height(in:)` works out; two uses of one type are the same detent.
     public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
-        PresentationDetent(kind: .custom(ObjectIdentifier(type)))
+        PresentationDetent(kind: .custom(ObjectIdentifier(type)), resolveHeight: { D.height(in: $0) })
     }
 
     /// What a custom detent's height is worked out from: the largest height a detent can have
