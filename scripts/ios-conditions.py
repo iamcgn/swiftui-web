@@ -37,17 +37,110 @@ FOUNDATION_HALF = re.compile(
 FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
+def code_mask(text):
+    """One byte per character of `text`: 1 where it is Swift code, 0 inside a comment, a string
+    literal (plain, multi-line or raw, apart from the code of its interpolations) or a `#/…/#`
+    regex literal. A bare `/…/` regex literal reads as code: telling one from division takes the
+    parser, and none in the corpus holds a qualified Foundation name."""
+    n = len(text)
+    mask = bytearray([1]) * n
+    interpolations = []  # per open `\(`: [paren depth, quote, hashes] of the string it continues
+
+    def string(start, k, quote, hashes):
+        # The literal from `start` (its opening delimiter, or the `)` ending an interpolation) to
+        # its closing delimiter; returns where code resumes.
+        close = quote + "#" * hashes
+        escape = "\\" + "#" * hashes
+        while k < n:
+            if text.startswith(close, k):
+                k += len(close)
+                break
+            if quote == '"' and text[k] == "\n":
+                break
+            if text.startswith(escape, k):
+                k += len(escape)
+                if k < n and text[k] == "(":
+                    mask[start:k + 1] = bytes(k + 1 - start)
+                    interpolations.append([1, quote, hashes])
+                    return k + 1
+                k += 1
+                continue
+            k += 1
+        mask[start:k] = bytes(k - start)
+        return k
+
+    i = 0
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            mask[i:j] = bytes(j - i)
+            i = j
+        elif text.startswith("/*", i):
+            j, level = i + 2, 1
+            while j < n and level:
+                if text.startswith("/*", j):
+                    level, j = level + 1, j + 2
+                elif text.startswith("*/", j):
+                    level, j = level - 1, j + 2
+                else:
+                    j += 1
+            mask[i:j] = bytes(j - i)
+            i = j
+        elif c == "#" or c == '"':
+            j = i
+            while j < n and text[j] == "#":
+                j += 1
+            hashes = j - i
+            if j < n and text[j] == '"':
+                # `"""` opens a multi-line literal only at the end of its line (`#""""#` is `""`).
+                end = text.find("\n", j)
+                multi = text.startswith('"""', j) and not text[j + 3:n if end < 0 else end].strip()
+                quote = '"""' if multi else '"'
+                i = string(i, j + len(quote), quote, hashes)
+            elif hashes and j < n and text[j] == "/":
+                close = "/" + "#" * hashes
+                k = text.find(close, j + 1)
+                k = n if k < 0 else k + len(close)
+                mask[i:k] = bytes(k - i)
+                i = k
+            else:
+                i = j
+        elif interpolations and c in "()":
+            interpolations[-1][0] += 1 if c == "(" else -1
+            if interpolations[-1][0]:
+                i += 1
+            else:
+                _, quote, hashes = interpolations.pop()
+                i = string(i, i + 1, quote, hashes)
+        else:
+            i += 1
+    return mask
+
+
 def rewrite(text: str) -> str:
+    # Only code changes: a string, regex literal or comment that spells a directive, an import or
+    # a qualified name keeps its text (`"FoundationEssentials.JSONEncoder"` stays as written).
+    mask = code_mask(text)
     lines = text.split("\n")
+    offset = 0
     for i, line in enumerate(lines):
-        if CONDITION.match(line):
+        start = offset
+        offset += len(line) + 1
+        at_code = bool(line) and mask[start]
+        if at_code and CONDITION.match(line):
             line = IOS.sub("true", line)
             if FOUNDATION_GUARD.search(line):
                 line = WASI.sub("false", line)
             lines[i] = line
         else:
-            line = FOUNDATION_HALF.sub(r"\1Foundation", line)
-            lines[i] = FOUNDATION_HALF_QUALIFIED.sub("Foundation.", line)
+            line = FOUNDATION_HALF_QUALIFIED.sub(
+                lambda m: "Foundation." if mask[start + m.start()] else m.group(0), line
+            )
+            if at_code:
+                line = FOUNDATION_HALF.sub(r"\1Foundation", line)
+            lines[i] = line
     return "\n".join(lines)
 
 
@@ -94,7 +187,51 @@ def mirror(app: str) -> int:
     return 0
 
 
+# Each case: Swift text in, the rewrite's text out. `--self-test` checks this script's rewrite and
+# the coverage sweep's (Tools/Coverage/sweep.py's ios_conditions), which must agree.
+SELF_TEST = [
+    ("#if os(iOS)\n#elseif os(macOS)\n#endif", "#if true\n#elseif os(macOS)\n#endif"),
+    ("#if canImport(Foundation) && !os(WASI)", "#if canImport(Foundation) && !false"),
+    ("#if os(WASI)", "#if os(WASI)"),
+    ("import FoundationEssentials", "import Foundation"),
+    ("@preconcurrency internal import FoundationInternationalization // dates", "@preconcurrency internal import Foundation // dates"),
+    ("let encoder = FoundationEssentials.JSONEncoder()", "let encoder = Foundation.JSONEncoder()"),
+    ('let name = "FoundationEssentials.JSONEncoder"', 'let name = "FoundationEssentials.JSONEncoder"'),
+    ("let r = #/FoundationInternationalization.Locale/#", "let r = #/FoundationInternationalization.Locale/#"),
+    ('let raw = #"FoundationEssentials.URL "quoted""#; let u = FoundationEssentials.URL(string: s)',
+     'let raw = #"FoundationEssentials.URL "quoted""#; let u = Foundation.URL(string: s)'),
+    ('let s = "\\(FoundationEssentials.Date.now) FoundationEssentials.Date"',
+     'let s = "\\(Foundation.Date.now) FoundationEssentials.Date"'),
+    ('let t = """\nimport FoundationEssentials\n#if os(iOS)\nFoundationEssentials.Data\n"""\nlet d = FoundationEssentials.Data()',
+     'let t = """\nimport FoundationEssentials\n#if os(iOS)\nFoundationEssentials.Data\n"""\nlet d = Foundation.Data()'),
+    ("// FoundationEssentials.Data\n/* #if os(iOS) /* FoundationEssentials.URL */ */ let x = FoundationEssentials.URL.self",
+     "// FoundationEssentials.Data\n/* #if os(iOS) /* FoundationEssentials.URL */ */ let x = Foundation.URL.self"),
+    ('let e = #""""#; let f = FoundationEssentials.URL.self', 'let e = #""""#; let f = Foundation.URL.self'),
+    ('let q = "a\\"b FoundationEssentials.Data"; f(FoundationEssentials.Data())',
+     'let q = "a\\"b FoundationEssentials.Data"; f(Foundation.Data())'),
+]
+
+
+def self_test() -> int:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sweep", os.path.join(ROOT, "Tools", "Coverage", "sweep.py"))
+    sweep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sweep)
+    failures = 0
+    for given, expected in SELF_TEST:
+        for name, function in (("ios-conditions.py", rewrite), ("sweep.py", sweep.ios_conditions)):
+            got = function(given)
+            if got != expected:
+                failures += 1
+                print(f"ios-conditions self-test: {name} rewrote {given!r}\n  to {got!r}\n  not {expected!r}", file=sys.stderr)
+    print(f"ios-conditions self-test: {len(SELF_TEST)} cases, {failures} failures")
+    return 1 if failures else 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     listing = os.path.join(APPS, "ios-conditions.txt")
     with open(listing, encoding="utf-8") as f:
         apps = [line.split("#")[0].strip() for line in f]
