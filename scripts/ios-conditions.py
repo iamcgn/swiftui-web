@@ -7,7 +7,7 @@ other branch, which is not the app the browser emulates. For each app listed in
 `Apps/ios-conditions.txt` this copies `Apps/upstream/<app>` to `Apps/ios-sources/<app>` with
 `os(iOS)` read as true in `#if`/`#elseif` lines (and an import of FoundationEssentials or
 FoundationInternationalization made an import of Foundation, as an iPhone's SDK has neither
-module) and nothing else changed (same files, same lines, so diagnostics keep their line numbers); `Apps/Package.swift` builds the copy. The
+module, and a name qualified with either module a name in Foundation) and nothing else changed (same files, same lines, so diagnostics keep their line numbers); `Apps/Package.swift` builds the copy. The
 upstream tree itself stays exactly its pin (scripts/check-apps.sh). A file is rewritten only
 when its text changes, so an incremental build recompiles nothing it need not.
 """
@@ -32,6 +32,9 @@ FOUNDATION_HALF = re.compile(
     r"^(\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+)"
     r"Foundation(?:Essentials|Internationalization)(?=\s*(?://.*)?$)"
 )
+# A name qualified with either half's module (`FoundationEssentials.JSONEncoder()`) names it in
+# Foundation, which the file now imports in that half's place.
+FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
 def rewrite(text: str) -> str:
@@ -43,7 +46,8 @@ def rewrite(text: str) -> str:
                 line = WASI.sub("false", line)
             lines[i] = line
         else:
-            lines[i] = FOUNDATION_HALF.sub(r"\1Foundation", line)
+            line = FOUNDATION_HALF.sub(r"\1Foundation", line)
+            lines[i] = FOUNDATION_HALF_QUALIFIED.sub("Foundation.", line)
     return "\n".join(lines)
 
 
