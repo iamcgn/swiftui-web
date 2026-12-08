@@ -159,10 +159,30 @@ final class _TipStore: @unchecked Sendable {
         return saved.donations[id] ?? []
     }
 
-    func donate(_ id: String, info: Data) {
+    /// Records a donation, then drops the ones beyond the event's limit (older than its age, and
+    /// the oldest past its count).
+    func donate(_ id: String, info: Data, maximumCount: Int? = nil, maximumAge: TimeInterval? = nil) {
         lock.lock()
         loadLocked()
-        saved.donations[id, default: []].append(DonationRecord(date: Date(), info: info))
+        let now = Date()
+        var donations = saved.donations[id] ?? []
+        donations.append(DonationRecord(date: now, info: info))
+        if let maximumAge {
+            donations.removeAll { now.timeIntervalSince($0.date) > maximumAge }
+        }
+        if let maximumCount, donations.count > maximumCount {
+            donations.removeFirst(donations.count - max(maximumCount, 0))
+        }
+        saved.donations[id] = donations
+        saveLocked()
+        lock.unlock()
+        changed()
+    }
+
+    func deleteDonations(_ id: String) {
+        lock.lock()
+        loadLocked()
+        saved.donations[id] = nil
         saveLocked()
         lock.unlock()
         changed()
@@ -171,6 +191,8 @@ final class _TipStore: @unchecked Sendable {
     // MARK: Tips
 
     func status<T: Tip>(of tip: T) -> Tips.Status {
+        // A type-erased tip answers as the tip it wraps (the testing modes name the tip's type).
+        if let erased = tip as? AnyTip { return status(of: erased.base) }
         let id = tip.id
         let typeName = String(reflecting: T.self)
         lock.lock()

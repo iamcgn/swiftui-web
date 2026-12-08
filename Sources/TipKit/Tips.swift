@@ -55,10 +55,11 @@ public enum Tips {
         }
 
         /// Where the datastore lives (a page keeps it in its storage).
-        public struct DatastoreLocation: Sendable {
+        public struct DatastoreLocation: Hashable, Sendable {
             let description: String
             public static let applicationDefault = DatastoreLocation(description: "applicationDefault")
             public static func groupContainer(identifier: String) -> DatastoreLocation { DatastoreLocation(description: identifier) }
+            public static func url(_ url: URL) -> DatastoreLocation { DatastoreLocation(description: url.absoluteString) }
             public static func url(_ url: URL, shouldReset: Bool = false) -> DatastoreLocation { DatastoreLocation(description: url.absoluteString) }
             public init(url: URL, shouldReset: Bool = false) { description = url.absoluteString }
             public init(groupIdentifier: String, directoryName: String? = nil) throws { description = groupIdentifier }
@@ -66,16 +67,18 @@ public enum Tips {
         }
 
         /// The CloudKit container the datastore syncs through (a page syncs nothing).
-        public struct CloudKitContainerOption: Sendable {
+        public struct CloudKitContainer: Hashable, Sendable {
             let name: String?
-            public static let automatic = CloudKitContainerOption(name: nil)
-            public static func named(_ name: String) -> CloudKitContainerOption { CloudKitContainerOption(name: name) }
+            public static let automatic = CloudKitContainer(name: nil)
+            public static func named(_ name: String) -> CloudKitContainer { CloudKitContainer(name: name) }
         }
+        /// The CloudKit container option's earlier name.
+        public typealias CloudKitContainerOption = CloudKitContainer
 
         public static func displayFrequency(_ frequency: DisplayFrequency) -> ConfigurationOption { ConfigurationOption(kind: .displayFrequency(frequency.interval)) }
         public static func displayFrequency(_ interval: TimeInterval) -> ConfigurationOption { ConfigurationOption(kind: .displayFrequency(interval)) }
         public static func datastoreLocation(_ location: DatastoreLocation) -> ConfigurationOption { ConfigurationOption(kind: .datastoreLocation) }
-        public static func cloudKitContainer(_ container: CloudKitContainerOption) -> ConfigurationOption { ConfigurationOption(kind: .cloudKitContainer) }
+        public static func cloudKitContainer(_ container: CloudKitContainer) -> ConfigurationOption { ConfigurationOption(kind: .cloudKitContainer) }
     }
 
     // MARK: Status
@@ -106,10 +109,18 @@ public enum Tips {
 
     /// A button a tip shows below its message.
     public struct Action: Identifiable, Sendable {
+        public typealias ID = String
         public let id: String
         public let index: Int?
         let title: Text?
-        let handler: @Sendable () -> Void
+        /// What the action does when its button is pressed.
+        public let handler: @Sendable () -> Void
+
+        /// The action's button label.
+        public var label: () -> Text {
+            let text = title ?? Text(id)
+            return { text }
+        }
 
         public init(id: String? = nil, title: String, perform handler: @escaping @Sendable () -> Void = {}) {
             self.id = id ?? title
@@ -188,6 +199,18 @@ public enum Tips {
         public static func buildLimitedAvailability(_ component: [Action]) -> [Action] { component }
     }
 
+    /// How many donations an event keeps, and for how long (older and surplus ones are dropped).
+    public struct DonationLimit: Hashable, Sendable {
+        /// The most donations kept (the newest).
+        public let maximumCount: Int?
+        /// How far back donations are kept.
+        public let maximumAge: DonationTimeRange?
+        public init(maximumCount: Int? = nil, maximumAge: DonationTimeRange? = nil) {
+            self.maximumCount = maximumCount
+            self.maximumAge = maximumAge
+        }
+    }
+
     /// The donation of an event that carries no information.
     public struct EmptyDonation: Codable, Hashable, Sendable {
         public init() {}
@@ -198,13 +221,23 @@ public enum Tips {
 public protocol TipOption: Sendable {}
 
 /// Why TipKit refused a call.
-public struct TipKitError: Error, Hashable, Sendable, CustomStringConvertible {
+public struct TipKitError: Error, Hashable, Sendable, CustomStringConvertible, LocalizedError {
     let code: Int
     public var description: String {
-        code == 1 ? "TipKit's datastore is already configured." : "TipKit's datastore could not be reached."
+        switch code {
+        case 1: "TipKit's datastore is already configured."
+        case 3: "A rule compares a value of a type TipKit can't keep."
+        case 4: "The app lacks the app group entitlement for the datastore's group container."
+        default: "TipKit's datastore could not be reached."
+        }
     }
+    public var errorDescription: String? { description }
     /// `configure` was called after the datastore was configured.
     public static let tipsDatastoreAlreadyConfigured = TipKitError(code: 1)
     /// The datastore could not be read or written.
     public static let tipsDatastoreNotAvailable = TipKitError(code: 2)
+    /// A rule's parameter or donation holds a value TipKit can't compare.
+    public static let invalidPredicateValueType = TipKitError(code: 3)
+    /// The datastore's group container needs an app group entitlement the app lacks.
+    public static let missingGroupContainerEntitlements = TipKitError(code: 4)
 }

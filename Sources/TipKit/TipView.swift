@@ -9,6 +9,8 @@ public struct TipViewStyleConfiguration {
     public let tip: any Tip
     let actionHandler: (Tips.Action) -> Void
     let arrowEdge: Edge?
+    /// Called after the close button invalidates the tip (sets the view's `isPresented` to false).
+    var onClose: (() -> Void)? = nil
 
     /// The tip's title, message, image and actions, for a style that draws them itself.
     public var title: Text? { tip.title }
@@ -102,6 +104,7 @@ struct _TipContent: View {
                 Spacer(minLength: 0)
                 Button {
                     tip.invalidate(reason: .tipClosed)
+                    configuration.onClose?()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
@@ -148,21 +151,46 @@ struct _TipPresence<Content: View>: View {
 
 /// A tip shown inline, where the view is placed, while its status is available.
 public struct TipView<Content: Tip>: View {
-    let tip: Content
+    let tip: Content?
+    let isPresented: Binding<Bool>?
     let arrowEdge: Edge?
     let action: (Tips.Action) -> Void
     @Environment(\._tipAppearance) private var appearance
 
     public init(_ tip: Content, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) {
         self.tip = tip
+        isPresented = nil
         self.arrowEdge = arrowEdge
         self.action = action
     }
 
+    /// A tip view that shows nothing while there is no tip.
+    public init(_ tip: Content?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) {
+        self.tip = tip
+        isPresented = nil
+        self.arrowEdge = arrowEdge
+        self.action = action
+    }
+
+    /// A tip view that shows while `isPresented` is true and the tip may show; closing the tip
+    /// sets it to false.
+    public init(_ tip: Content?, isPresented: Binding<Bool>, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) {
+        self.tip = tip
+        self.isPresented = isPresented
+        self.arrowEdge = arrowEdge
+        self.action = action
+    }
+
+    /// A tip view pointing at the view marked with `tipAnchor(anchorID)` (here, drawn in place).
+    public init<AnchorID: Hashable>(_ tip: Content?, isPresented: Binding<Bool>, arrowEdge: Edge? = nil, anchorID: AnchorID, action: @escaping (Tips.Action) -> Void = { _ in }) {
+        self.init(tip, isPresented: isPresented, arrowEdge: arrowEdge, action: action)
+    }
+
     public var body: some View {
         let _ = _TipsObserver.shared.revision
-        if tip.shouldDisplay {
-            let configuration = TipViewStyleConfiguration(tip: tip, actionHandler: action, arrowEdge: arrowEdge)
+        if let tip, tip.shouldDisplay, isPresented?.wrappedValue ?? true {
+            let configuration = TipViewStyleConfiguration(tip: tip, actionHandler: action, arrowEdge: arrowEdge,
+                                                          onClose: isPresented.map { binding -> () -> Void in { binding.wrappedValue = false } })
             _TipPresence(id: tip.id, content: Group {
                 if let style = appearance.style {
                     style.make(configuration)
@@ -179,24 +207,49 @@ public struct TipView<Content: Tip>: View {
     }
 }
 
-/// Presents the tip in a popover from the view while its status is available.
+extension TipView where Content == AnyTip {
+    /// A tip view for a tip of any type, such as a tip group's current tip.
+    public init(_ tip: (any Tip)?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) {
+        self.init(tip.map(AnyTip.init), arrowEdge: arrowEdge, action: action)
+    }
+}
+
+/// Presents the tip in a popover from the view while its status is available (and, with a
+/// binding, while that is true).
 struct _PopoverTipModifier<T: Tip>: ViewModifier {
-    let tip: T
+    let tip: T?
+    let isPresented: Binding<Bool>?
+    let attachmentAnchor: PopoverAttachmentAnchor
     let arrowEdge: Edge
     let action: @Sendable (Tips.Action) -> Void
 
-    nonisolated init(tip: T, arrowEdge: Edge, action: @escaping @Sendable (Tips.Action) -> Void) {
+    nonisolated init(tip: T?, isPresented: Binding<Bool>? = nil, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                     arrowEdge: Edge, action: @escaping @Sendable (Tips.Action) -> Void) {
         self.tip = tip
+        self.isPresented = isPresented
+        self.attachmentAnchor = attachmentAnchor
         self.arrowEdge = arrowEdge
         self.action = action
     }
 
     func body(content: Content) -> some View {
         let _ = _TipsObserver.shared.revision
-        let tip = tip
-        content.popover(isPresented: Binding(get: { tip.shouldDisplay },
-                                             set: { shown in if !shown { tip.invalidate(reason: .tipClosed) } }),
-                        arrowEdge: arrowEdge) {
+        if let tip {
+            presenting(tip, on: content)
+        } else {
+            content
+        }
+    }
+
+    private func presenting(_ tip: T, on content: Content) -> some View {
+        let isPresented = isPresented
+        return content.popover(isPresented: Binding(get: { tip.shouldDisplay && (isPresented?.wrappedValue ?? true) },
+                                                    set: { shown in
+                                                        guard !shown else { return }
+                                                        isPresented?.wrappedValue = false
+                                                        tip.invalidate(reason: .tipClosed)
+                                                    }),
+                               attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
             _TipPresence(id: tip.id, content: _TipContent(configuration: TipViewStyleConfiguration(tip: tip, actionHandler: action, arrowEdge: arrowEdge))
                 .padding(16)
                 .frame(minWidth: 280, idealWidth: 320, maxWidth: 360))
@@ -211,6 +264,38 @@ extension View {
         nonisolated(unsafe) let action = action
         return modifier(_PopoverTipModifier(tip: tip, arrowEdge: arrowEdge ?? .top, action: { action($0) }))
     }
+
+    /// Presents the tip, of any type, in a popover anchored to the view while its status is
+    /// available (nothing while there is no tip).
+    nonisolated public func popoverTip(_ tip: (any Tip)?, arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
+        nonisolated(unsafe) let action = action
+        return modifier(_PopoverTipModifier(tip: tip.map(AnyTip.init), arrowEdge: arrowEdge ?? .top, action: { action($0) }))
+    }
+
+    /// Presents the tip in a popover while `isPresented` is true and the tip may show; closing
+    /// the tip sets it to false.
+    nonisolated public func popoverTip(_ tip: (any Tip)?, isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                                       arrowEdge: Edge? = nil, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
+        nonisolated(unsafe) let action = action
+        return modifier(_PopoverTipModifier(tip: tip.map(AnyTip.init), isPresented: isPresented, attachmentAnchor: attachmentAnchor,
+                                            arrowEdge: arrowEdge ?? .top, action: { action($0) }))
+    }
+
+    /// Presents the tip in a popover with its arrow on one of the edges (the first of top,
+    /// bottom, leading and trailing in the set).
+    nonisolated public func popoverTip(_ tip: (any Tip)?, isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                                       arrowEdges: Edge.Set, action: @escaping (Tips.Action) -> Void = { _ in }) -> some View {
+        let edge: Edge = arrowEdges.contains(.top) ? .top : arrowEdges.contains(.bottom) ? .bottom
+            : arrowEdges.contains(.leading) ? .leading : arrowEdges.contains(.trailing) ? .trailing : .top
+        return popoverTip(tip, isPresented: isPresented, attachmentAnchor: attachmentAnchor, arrowEdge: edge, action: action)
+    }
+
+    /// Marks the view as the one a tip view with this anchor points at (tip views draw in place
+    /// here).
+    nonisolated public func tipAnchor<AnchorID: Hashable>(_ anchorID: AnchorID) -> some View { self }
+
+    /// Whether the views behind a popover tip take touches (a page's popover tips leave them so).
+    nonisolated public func tipBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { self }
 
     /// How the tip views inside draw their tips.
     nonisolated public func tipViewStyle<S: TipViewStyle>(_ style: S) -> some View {
@@ -240,6 +325,9 @@ extension View {
         transformEnvironment(\._tipAppearance) { $0.imageStyle = AnyShapeStyle(style) }
     }
     nonisolated public func tipImageStyle<S1: ShapeStyle, S2: ShapeStyle>(_ primary: S1, _ secondary: S2) -> some View {
+        transformEnvironment(\._tipAppearance) { $0.imageStyle = AnyShapeStyle(primary) }
+    }
+    nonisolated public func tipImageStyle<S1: ShapeStyle, S2: ShapeStyle, S3: ShapeStyle>(_ primary: S1, _ secondary: S2, _ tertiary: S3) -> some View {
         transformEnvironment(\._tipAppearance) { $0.imageStyle = AnyShapeStyle(primary) }
     }
 }
