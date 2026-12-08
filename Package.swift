@@ -126,7 +126,7 @@ let package = Package(
         // Map, VideoPlayer and WebView (sw-frameworks): painted tiles, host elements over the canvas.
         .target(name: "CoreLocationHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreLocation", dependencies: ["CoreLocationHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Scene graphs drawn by projecting their triangles on the CPU, far to near, with flat shading.
         .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -245,7 +245,7 @@ let package = Package(
         // Web sign-in, passkeys, saved passwords and Sign in with Apple's button, over the hooks
         // SwiftUIWebCanvas installs (a sign-in window, `navigator.credentials`).
         .target(name: "AuthenticationServicesHost", swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", "CryptoKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The motion manager over the browser's motion events.
         .target(name: "CoreMotionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreMotion", dependencies: ["CoreMotionHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -314,7 +314,7 @@ let package = Package(
         ),
         // Intents, entities and App Shortcuts. Nothing runs them from Siri or Shortcuts on the web;
         // Button(intent:) and Toggle(isOn:intent:) run them.
-        .target(name: "AppIntents", dependencies: ["SwiftUI", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AppIntents", dependencies: ["SwiftUI", "CoreSpotlight", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The representables (decision 0014, Phase 2): UIKit views hosted as SwiftUI leaves.
         .target(
             name: "SwiftUIWebUIKit",
@@ -387,7 +387,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
         ),

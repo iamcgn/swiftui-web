@@ -262,7 +262,15 @@ shown = await settle(t => { const r = rows(t); return r.length >= 3 && t.slice(r
 feedRows = rows(shown);
 
 begin('story-detail');
-const openTitle = shown.slice(feedRows[0].index + 1, feedRows[1].index).find(s => s.length > 8);
+// Open a story that links an article (its row shows the site's host after the title): an Ask HN
+// or other text post at the top has no "Read article" and no Open Link, which the next flows need.
+const rowTokens = (i) => shown.slice(feedRows[i].index + 1, feedRows[i + 1]?.index ?? shown.length);
+const titleOf = (i) => rowTokens(i).find(s => s.length > 8);
+const linked = [0, 1, 2, 3].filter(i => i < feedRows.length).find(i => {
+  const t = rowTokens(i); const at = t.indexOf(titleOf(i));
+  return t.slice(at + 1).some(s => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(s));
+});
+const openTitle = titleOf(linked ?? 0);
 await tapText(openTitle, 40, 4);
 shown = await settle(t => !t.includes('Top') && t.length > 12, 120);
 await page.waitForTimeout(1500);
