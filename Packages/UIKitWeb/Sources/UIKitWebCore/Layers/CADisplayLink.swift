@@ -107,8 +107,9 @@ struct WeakDisplayLink {
     weak var link: CADisplayLink?
 }
 
-#if !canImport(QuartzCore)
-// Apple's platforms have Core Animation's own.
+#if !(canImport(QuartzCore) && canImport(Darwin))
+// Apple's platforms have Core Animation's own. (On wasm, `QuartzCore` is the shadow module in
+// Packages/Shadows, which re-exports this one.)
 
 /// The clock `CACurrentMediaTime()` counts on, started the first time it is read.
 private let mediaTimeOrigin = ContinuousClock.now

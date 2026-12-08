@@ -8,7 +8,7 @@ import Foundation
 #endif
 import SwiftUI
 import UIKit
-#if canImport(QuartzCore)
+#if canImport(QuartzCore) && canImport(Darwin)
 import func QuartzCore.CACurrentMediaTime   // only the clock; the layer types are UIKit's
 #endif
 
