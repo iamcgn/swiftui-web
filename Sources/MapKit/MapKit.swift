@@ -108,9 +108,15 @@ public final class MKMapItem: @unchecked Sendable {
     public var url: URL?
     public var timeZone: TimeZone?
     public var pointOfInterestCategory: MKPointOfInterestCategory?
+    /// The place's address (iOS 26): the one an item was made with, or its placemark's.
+    public var address: MKAddress?
     /// True only for the item `forCurrentLocation()` makes.
     public let isCurrentLocation: Bool
     public var coordinate: CLLocationCoordinate2D { placemark.coordinate }
+    /// Where the place is (iOS 26), from its placemark.
+    public var location: CLLocation {
+        placemark.location ?? CLLocation(latitude: kCLLocationCoordinate2DInvalid.latitude, longitude: kCLLocationCoordinate2DInvalid.longitude)
+    }
 
     public init(coordinate: CLLocationCoordinate2D, name: String? = nil) {
         placemark = MKPlacemark(coordinate: coordinate)
@@ -120,6 +126,13 @@ public final class MKMapItem: @unchecked Sendable {
     public init(placemark: MKPlacemark) {
         self.placemark = placemark
         name = placemark.name
+        address = MKAddress(placemark: placemark)
+        isCurrentLocation = false
+    }
+    /// An item at a location with an address (iOS 26), whose placemark has no address parts.
+    public init(location: CLLocation, address: MKAddress?) {
+        placemark = MKPlacemark(coordinate: location.coordinate)
+        self.address = address
         isCurrentLocation = false
     }
     private init(currentLocation placemark: MKPlacemark) {
