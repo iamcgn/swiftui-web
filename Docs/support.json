@@ -3152,6 +3152,13 @@
           "noFixture": "The scenes apps draw move each frame; CoreRuntimeTests SceneKitTests hold the transforms, actions, animations, projection, hit testing and the painted faces."
         },
         {
+          "api": "SKScene / SKView / SpriteView / SKNode / SKShapeNode / SKSpriteNode / SKLabelNode / SKCameraNode / SKAction / SKTexture / SKTransition (SpriteKit)",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-08, SwiftUIExperiments' particle text): a scene's nodes paint into its view back to front by zPosition, placed by the scale mode (fill, aspect fill, aspect fit, resize fill), the anchor point and the camera; shapes fill and stroke their paths, sprites draw their texture or colour, labels their text. Actions run each frame while the view is in a window: moves, rotations, scales, fades, resizes, waits, blocks, custom actions, sequences, groups and repeats, with timing modes, speed and keys; the scene's update hooks and its delegate's run around them. Touches go to the frontmost node under them that takes user interaction, or the scene, and UITouch gives locations in a node's space. Nodes are found by name (// and * too) and by point. Transitions present the new scene at once. No physics, particles, shaders, warps, audio, tile maps or scene files; effect and crop nodes draw their children plainly.",
+          "fixtures": [],
+          "noFixture": "Scenes move each frame; CoreRuntimeTests SpriteKitTests hold the painted shapes, the point conversions, the actions, the update hooks, touch delivery and lookup."
+        },
+        {
           "api": "ARSession / ARSessionDelegate / ARConfiguration and its subclasses / ARVideoFormat / ARAnchor / ARFaceAnchor / ARCamera / ARFrame / ARError (ARKit)",
           "status": "stub",
           "notes": "pf-everyday (2026-12-08, SwiftUIExperiments' eye drawing and adaptive text): a page has no TrueDepth camera or tracked pose, so every configuration's isSupported is false with no video formats, running one fails the session with ARError.unsupportedConfiguration through its delegate after run returns, and no frame or anchor is delivered; anchors, faces (blend shapes, look-at point) and cameras an app builds keep their values. ARKit passes on SceneKit and UIKit. Not done: ARSCNView, ARSKView, raycasts, world maps, reference images.",
