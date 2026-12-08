@@ -98,7 +98,7 @@ package final class PresentationNode: ViewNode {
             case .medium: return (window.height * m.sheetMediumHeightFraction).rounded()
             case .fraction(let fraction): return (largest * fraction).rounded()
             case .height(let height): return height
-            case .custom: return detent.resolveHeight?(context)
+            case .custom: return detent.resolveHeight(context)
             }
         }
         guard let height = heights.min(), height < largest else { return nil }

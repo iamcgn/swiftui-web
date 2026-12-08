@@ -629,14 +629,23 @@ public struct PresentationDetent: Hashable, Sendable {
         case custom(ObjectIdentifier)
     }
     package let kind: Kind
-    /// A custom detent's `height(in:)`, called with the presenting sheet's context (nil for the
+    /// A custom detent's type, whose `height(in:)` the presenting sheet calls (nil for the
     /// others). Two detents are equal by their kind alone.
-    package let resolveHeight: (@Sendable (Context) -> CGFloat?)?
+    private let customType: _CustomDetentType?
 
-    package init(kind: Kind, resolveHeight: (@Sendable (Context) -> CGFloat?)? = nil) {
+    package init(kind: Kind) {
         self.kind = kind
-        self.resolveHeight = resolveHeight
+        customType = nil
     }
+
+    private init(custom type: any CustomPresentationDetent.Type) {
+        kind = .custom(ObjectIdentifier(type))
+        customType = _CustomDetentType(type: type)
+    }
+
+    /// A custom detent's height in `context`; nil for a detent that isn't custom, or a custom
+    /// detent that is hidden there.
+    package func resolveHeight(_ context: Context) -> CGFloat? { customType?.type.height(in: context) }
 
     public static func == (lhs: PresentationDetent, rhs: PresentationDetent) -> Bool { lhs.kind == rhs.kind }
     public func hash(into hasher: inout Hasher) { hasher.combine(kind) }
@@ -654,7 +663,7 @@ public struct PresentationDetent: Hashable, Sendable {
 
     /// A detent whose height `D.height(in:)` works out; two uses of one type are the same detent.
     public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
-        PresentationDetent(kind: .custom(ObjectIdentifier(type)), resolveHeight: { D.height(in: $0) })
+        PresentationDetent(custom: type)
     }
 
     /// What a custom detent's height is worked out from: the largest height a detent can have
@@ -673,6 +682,11 @@ public struct PresentationDetent: Hashable, Sendable {
         /// A value from the presentation's environment.
         public subscript<T>(dynamicMember keyPath: KeyPath<EnvironmentValues, T>) -> T { environment[keyPath: keyPath] }
     }
+}
+
+/// A custom detent's metatype, carried in a `Sendable` detent: it is only ever called.
+private struct _CustomDetentType: @unchecked Sendable {
+    let type: any CustomPresentationDetent.Type
 }
 
 /// A detent of the app's own: its height, worked out from the context (`nil` hides it).
