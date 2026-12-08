@@ -24,6 +24,7 @@ let package = Package(
         .library(name: "Charts", targets: ["Charts"]),
         .library(name: "MapKit", targets: ["MapKit"]),
         .library(name: "SceneKit", targets: ["SceneKit"]),
+        .library(name: "SpriteKit", targets: ["SpriteKit"]),
         .library(name: "AVFoundation", targets: ["AVFoundation"]),
         .library(name: "AVFAudio", targets: ["AVFAudio"]),
         .library(name: "AVKit", targets: ["AVKit"]),
@@ -130,6 +131,9 @@ let package = Package(
         .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Scene graphs drawn by projecting their triangles on the CPU, far to near, with flat shading.
         .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        // SpriteKit: nodes, actions and scenes painted into an SKView or SpriteView.
+        .target(name: "SpriteKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Audio (AVFAudio, which the browser host links), and the player and the camera (AVFoundation,
         // which re-exports AVFAudio as Apple's does). The camera's preview is a CALayer (UIKitWebCore's);
@@ -391,7 +395,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
         ),
