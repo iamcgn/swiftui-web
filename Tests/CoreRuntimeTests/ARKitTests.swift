@@ -40,7 +40,9 @@ import ARKit
         #expect(error.code == .unsupportedConfiguration)
         #expect(error.errorCode == 100)
         #expect(ARError.errorDomain == "com.apple.arkit.error")
-        #expect(recorder.errors.first?.localizedDescription == "The provided configuration is not supported on this device.")
+        // Foundation on Linux doesn't route `localizedDescription` through LocalizedError, so this
+        // reads the description the error gives.
+        #expect(error.errorDescription == "The provided configuration is not supported on this device.")
         #expect(recorder.anchors == 0)
         #expect(session.currentFrame == nil && session.configuration == nil)
         session.pause()
