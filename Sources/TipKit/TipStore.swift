@@ -153,10 +153,15 @@ final class _TipStore: @unchecked Sendable {
         changed()
     }
 
-    func donations(_ id: String) -> [DonationRecord] {
+    /// The event's donations, without those older than its age limit: a read leaves out what the
+    /// limit drops (the next donation removes them from the store).
+    func donations(_ id: String, maximumAge: TimeInterval? = nil) -> [DonationRecord] {
         lock.lock(); defer { lock.unlock() }
         loadLocked()
-        return saved.donations[id] ?? []
+        let donations = saved.donations[id] ?? []
+        guard let maximumAge else { return donations }
+        let now = Date()
+        return donations.filter { now.timeIntervalSince($0.date) <= maximumAge }
     }
 
     /// Records a donation, then drops the ones beyond the event's limit (older than its age, and
