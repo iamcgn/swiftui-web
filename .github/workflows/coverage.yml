@@ -66,7 +66,7 @@ jobs:
       - name: Python and the wasm SDK
         run: |
           scripts/apt-install.sh python3
-          swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
+          scripts/swift-retry-crash.sh swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
       - name: SwiftUIWeb's symbol graphs (wasm, every product an app links)
         run: |
           echo '{"apps": []}' > .build-plan.json
@@ -119,7 +119,7 @@ jobs:
       - name: Python and the wasm SDK
         run: |
           scripts/apt-install.sh python3
-          swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
+          scripts/swift-retry-crash.sh swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
       - uses: actions/download-artifact@v4
         with: { name: coverage-plan }
       - name: Clone this batch's apps
@@ -183,9 +183,9 @@ jobs:
             [ "$HOSTED" != true ] || { echo "::error::an unreleased SDK is only on the laptop-sweep Mac"; exit 1; }
             bundle="$HOME/swift-objc-wasm-releases/$UNRELEASED/$OBJC_SDK.artifactbundle.tar.gz"
             echo "Unreleased $UNRELEASED: $(cat "$(dirname "$bundle")/checksum.txt")"
-            swift sdk install "$bundle"
+            scripts/swift-retry-crash.sh swift sdk install "$bundle"
           else
-            swift sdk install "$OBJC_SDK_URL" --checksum "$OBJC_SDK_CHECKSUM"
+            scripts/swift-retry-crash.sh swift sdk install "$OBJC_SDK_URL" --checksum "$OBJC_SDK_CHECKSUM"
           fi
           scripts/objc-sdk/add-api-notes.sh
         env:
