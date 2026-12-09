@@ -117,8 +117,11 @@ import WebGraphics
 
         // A vector eraser takes the whole line.
         canvas.tool = PKEraserTool(.vector)
+        undo.beginUndoGrouping()
         drag([CGPoint(x: 150, y: 60), CGPoint(x: 150, y: 140)], start: 2)
+        undo.endUndoGrouping()
         #expect(canvas.drawing.strokes.isEmpty)
+        undo.groupsByEvent = true
     }
 
     @Test func aPencilOnlyCanvasIgnoresFingersButTakesAPen() {
