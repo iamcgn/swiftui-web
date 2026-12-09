@@ -481,7 +481,8 @@ package final class PlainSpacingNode<Content: View>: UnaryLayoutModifierNode<Con
     override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
 }
 
-/// What a control's label reads as to assistive technologies: the texts inside, else the
+/// What a control's label reads as to assistive technologies: the texts inside (a text's own
+/// `accessibilityLabel` in place of its words), else the
 /// images' labels; a system symbol reads as its description ("plus" → "Add", as SwiftUI labels
 /// an image-only button); an `accessibilityLabel` inside stands for what it wraps (an
 /// icon-only label's title, as in a toolbar's More menu).
@@ -495,7 +496,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
             if let label = attributed.attributes.label { return [label] }
             if attributed.attributes.hidden == false { return labelsIgnoringHidden(under: node) }
         }
-        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
             if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
@@ -505,7 +506,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
     }
     func labelsIgnoringHidden(under node: ViewNode) -> [String] {
         if let attributed = node as? any _AccessibilityAttributing, let label = attributed.attributes.label { return [label] }
-        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
             if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
