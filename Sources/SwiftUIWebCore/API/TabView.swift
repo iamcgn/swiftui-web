@@ -52,7 +52,12 @@ public enum TabContentBuilder<SelectionValue: Hashable> {
 
     public static func buildBlock() -> EmptyView { EmptyView() }
     public static func buildBlock<C: View>(_ content: C) -> C { content }
+    public static func buildBlock<C: TabContent>(_ content: C) -> C where C.TabValue == SelectionValue { content }
     public static func buildBlock<each C: View>(_ content: repeat each C) -> TupleView<(repeat each C)> { TupleView((repeat each content)) }
+    /// Tabs typed by the selection join as a tab content, so a `TabSection` of them is one.
+    public static func buildBlock<each C: TabContent>(_ content: repeat each C) -> _TupleTabContent<SelectionValue, (repeat each C)> where repeat (each C).TabValue == SelectionValue {
+        _TupleTabContent(TupleView((repeat each content)))
+    }
     public static func buildOptional<C: View>(_ content: C?) -> C? { content }
     public static func buildIf<C: View>(_ content: C?) -> C? { content }
     public static func buildEither<T: View, F: View>(first: T) -> _ConditionalContent<T, F> { _ConditionalContent(storage: .trueContent(first)) }
@@ -224,20 +229,21 @@ extension Tab where Value == Never, Label == DefaultTabLabel {
 
 /// A titled group of tabs. A sidebar shows the title over its tabs; the page's tab bar has no
 /// sidebar, so the section's tabs join the bar in the builder's order and the title is kept.
+/// Tabs the builder can type make the section a tab content of their value, so
+/// `Tab(value: .x)` inside one names a case of the tab view's selection.
 public struct TabSection<Header: View, Content: View, Footer: View>: View {
     nonisolated(unsafe) package let header: Header
     nonisolated(unsafe) package let content: Content
     nonisolated(unsafe) package let footer: Footer
 
     /// Creates a section of tabs under a header view, with a footer.
-    nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) where Content: TabContent {
         self.content = content()
         self.header = header()
         self.footer = footer()
     }
 
-    /// Creates a section of tabs whose tabs the builder can't type (every one is a view, as a
-    /// `ForEach` of tabs is).
+    /// Creates a section of tabs the builder can't type (a `ForEach` of tabs is a view).
     @_disfavoredOverload
     nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.content = content()
@@ -248,9 +254,13 @@ public struct TabSection<Header: View, Content: View, Footer: View>: View {
     public var body: some View { content }
 }
 
+extension TabSection: TabContent where Content: TabContent {
+    public typealias TabValue = Content.TabValue
+}
+
 extension TabSection where Footer == EmptyView {
     /// Creates a section of tabs under a header view.
-    nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content, @ViewBuilder header: () -> Header) {
+    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content, @ViewBuilder header: () -> Header) where Content: TabContent {
         self.init(content: content, header: header) { EmptyView() }
     }
 
@@ -262,7 +272,7 @@ extension TabSection where Footer == EmptyView {
 
 extension TabSection where Header == EmptyView, Footer == EmptyView {
     /// Creates a section of tabs with no header.
-    nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content) {
+    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
         self.init(content: content, header: { EmptyView() }) { EmptyView() }
     }
 
@@ -274,7 +284,7 @@ extension TabSection where Header == EmptyView, Footer == EmptyView {
 
 extension TabSection where Header == Text, Footer == EmptyView {
     /// Creates a section of tabs titled by a localized string key.
-    nonisolated public init<V: Hashable>(_ titleKey: LocalizedStringKey, @TabContentBuilder<V> content: () -> Content) {
+    nonisolated public init(_ titleKey: LocalizedStringKey, @TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
         self.init(content: content, header: { Text(titleKey) }) { EmptyView() }
     }
 
@@ -285,7 +295,7 @@ extension TabSection where Header == Text, Footer == EmptyView {
 
     /// Creates a section of tabs titled by a string.
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol, V: Hashable>(_ title: S, @TabContentBuilder<V> content: () -> Content) {
+    nonisolated public init<S: StringProtocol>(_ title: S, @TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
         self.init(content: content, header: { Text(title) }) { EmptyView() }
     }
 
@@ -293,6 +303,15 @@ extension TabSection where Header == Text, Footer == EmptyView {
     nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         self.init(content: content, header: { Text(title) }) { EmptyView() }
     }
+}
+
+/// Tabs the builder joined, each typed by the tab view's selection: the joined views, typed
+/// too, so a section of them is a tab content.
+public struct _TupleTabContent<Value: Hashable, T>: TabContent {
+    public typealias TabValue = Value
+    nonisolated(unsafe) package let tuple: TupleView<T>
+    nonisolated package init(_ tuple: TupleView<T>) { self.tuple = tuple }
+    public var body: some View { tuple }
 }
 
 /// Where a tab shows when the tab view adapts to a sidebar: in the bar and the sidebar
