@@ -72,6 +72,15 @@ extension ToolbarContent {
     /// Identifies this toolbar item as the source of a zoom transition with `id` in `namespace`.
     /// Like the view modifier, the runtime's pushes and sheets keep their platform animation.
     nonisolated public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some ToolbarContent { self }
+
+    /// Sets whether these items share the toolbar's glass background with their neighbours
+    /// (iOS 26). The page's toolbar draws no shared background, so the visibility is accepted.
+    nonisolated public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent { self }
+}
+
+extension CustomizableToolbarContent {
+    /// Sets whether these items share the toolbar's background (accepted, as above).
+    nonisolated public func sharedBackgroundVisibility(_ visibility: Visibility) -> some CustomizableToolbarContent { self }
 }
 
 // MARK: - Presentation sizing

@@ -67,6 +67,51 @@ import SwiftUIWebHeadless
         r.layout(in: CGSize(width: 360, height: 260))
         #expect(r.probeFrames["second"] != nil && r.probeFrames["first"] == nil)
     }
+
+    enum Place: Hashable, Sendable { case one, two, three }
+    @Observable final class PlaceModel: @unchecked Sendable { var selection = Place.one }
+
+    @Test func sectionsJoinTheBar() {
+        // A section's tabs join the bar in order (the page has no sidebar for its title); a
+        // placed tab keeps its value, so a press selects it.
+        let model = PlaceModel()
+        let binding = Binding(get: { model.selection }, set: { model.selection = $0 })
+        let places: [Place] = [.two, .three]
+        let r = runtime(TabView(selection: binding) {
+            Tab("One", systemImage: "1.circle", value: .one) { Text("First")._probe("first") }
+                .tabPlacement(.pinned)
+            TabSection("More") {
+                ForEach(places, id: \.self) { place in
+                    Tab(value: place) { Text("Second")._probe("\(place)") } label: { Text(place == .two ? "Two" : "Three") }
+                }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .defaultTabBarPlacement(.sidebar)
+        .defaultAdaptableTabBarPlacement())
+        let node = r.root.descendants(where: { $0 is TabViewNode }).first as! TabViewNode
+        #expect(node.tabs.count == 3)
+        #expect(r.probeFrames["first"] != nil)
+        let three = node.tabs[2].segment
+        r.pointerDown(at: CGPoint(x: three.midX, y: three.midY)); r.pointerUp(at: CGPoint(x: three.midX, y: three.midY))
+        #expect(model.selection == .three)
+        #expect(TabPlacement.sidebarOnly != .pinned && AdaptableTabBarPlacement.tabBar != .sidebar)
+    }
+
+    @Test func typedSection() {
+        // Tabs written with implicit values inside a section are typed by the tab view.
+        let model = PlaceModel()
+        let r = runtime(TabView(selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
+            TabSection {
+                Tab("One", systemImage: "1.circle", value: .one) { Text("First") }
+                Tab("Two", systemImage: "2.circle", value: .two) { Text("Second") }
+            } header: {
+                Text("Places")
+            }
+        })
+        let node = r.root.descendants(where: { $0 is TabViewNode }).first as! TabViewNode
+        #expect(node.tabs.count == 2)
+    }
 }
 
 // Serialized: two tests install the global share handler, and one waits for a tapped link to
