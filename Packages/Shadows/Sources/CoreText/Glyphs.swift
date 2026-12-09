@@ -116,13 +116,13 @@ public func CTRunGetGlyphs(_ run: CTRun, _ range: CFRange, _ buffer: UnsafeMutab
     let indices = run.run.indices
     let units = Array(run.run.text.utf16)
     let start = run.run.location
-    MainActor.assumeIsolated {
-        for (offset, index) in _clusterRange(run, range).enumerated() {
-            let from = max(0, min(units.count, indices[index] - start))
-            let to = index + 1 < indices.count ? max(from, min(units.count, indices[index + 1] - start)) : units.count
-            buffer[offset] = _GlyphTable.glyph(for: String(decoding: units[from..<to], as: UTF16.self))
-        }
+    let clusters = _clusterRange(run, range).map { index -> String in
+        let from = max(0, min(units.count, indices[index] - start))
+        let to = index + 1 < indices.count ? max(from, min(units.count, indices[index + 1] - start)) : units.count
+        return String(decoding: units[from..<to], as: UTF16.self)
     }
+    let glyphs = MainActor.assumeIsolated { clusters.map(_GlyphTable.glyph(for:)) }
+    for (offset, glyph) in glyphs.enumerated() { buffer[offset] = glyph }
 }
 
 /// Core Text may give no pointer to a run's glyphs; read them with `CTRunGetGlyphs`.
@@ -133,30 +133,28 @@ public func CTRunGetGlyphsPtr(_ run: CTRun) -> UnsafePointer<CGGlyph>? { nil }
 @discardableResult
 public func CTFontGetGlyphsForCharacters(_ font: CTFont, _ characters: UnsafePointer<UniChar>,
                                          _ glyphs: UnsafeMutablePointer<CGGlyph>, _ count: CFIndex) -> Bool {
-    MainActor.assumeIsolated {
-        var index = 0
-        var all = true
-        while index < count {
-            let unit = characters[index]
-            let pair = (0xD800...0xDBFF).contains(unit) && index + 1 < count && (0xDC00...0xDFFF).contains(characters[index + 1])
-            let units = pair ? [unit, characters[index + 1]] : [unit]
-            let glyph = _GlyphTable.glyph(for: String(decoding: units, as: UTF16.self))
-            glyphs[index] = glyph
-            all = all && glyph != 0
-            if pair { glyphs[index + 1] = 0 }
-            index += pair ? 2 : 1
-        }
-        return all
+    // Each character as (its first unit's index, its text).
+    var characterStarts: [(Int, String)] = []
+    var index = 0
+    while index < count {
+        let unit = characters[index]
+        let pair = (0xD800...0xDBFF).contains(unit) && index + 1 < count && (0xDC00...0xDFFF).contains(characters[index + 1])
+        characterStarts.append((index, String(decoding: pair ? [unit, characters[index + 1]] : [unit], as: UTF16.self)))
+        if pair { glyphs[index + 1] = 0 }
+        index += pair ? 2 : 1
     }
+    let texts = characterStarts.map(\.1)
+    let numbered = MainActor.assumeIsolated { texts.map(_GlyphTable.glyph(for:)) }
+    for ((start, _), glyph) in zip(characterStarts, numbered) { glyphs[start] = glyph }
+    return !numbered.contains(0)
 }
 
 /// The outline of `glyph` in `font`, transformed by `matrix`: nil for a glyph this font never
 /// gave, or with no page to draw it on.
 public func CTFontCreatePathForGlyph(_ font: CTFont, _ glyph: CGGlyph, _ matrix: UnsafePointer<CGAffineTransform>?) -> CGPath? {
-    MainActor.assumeIsolated {
-        guard let outline = _GlyphTable.outline(font, glyph) else { return nil }
-        return matrix.map { outline.copy(using: $0) ?? outline } ?? outline
-    }
+    guard let outline = MainActor.assumeIsolated({ _GlyphTable.outline(font, glyph) }) else { return nil }
+    guard let matrix else { return outline }
+    return outline.copy(using: matrix) ?? outline
 }
 
 /// The clusters `range` covers (a length of 0 runs to the end of the run).
