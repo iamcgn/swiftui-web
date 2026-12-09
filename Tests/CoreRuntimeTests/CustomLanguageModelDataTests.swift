@@ -12,7 +12,7 @@ struct CustomLanguageModelDataTests {
             SFCustomLanguageModelData.PhraseCount(phrase: "play the ace", count: 10)
             SFCustomLanguageModelData.CustomPronunciation(grapheme: "Winawer", phonemes: ["w", "I", "n", "aU", "@`"])
             SFCustomLanguageModelData.PhraseCountsFromTemplates(classes: ["rank": ["ace", "king"], "suit": ["hearts", "spades"]]) {
-                SFCustomLanguageModelData.TemplatePhraseCountGenerator.Template("play the <rank> of <suit>", count: 5)
+                SFCustomLanguageModelData.TemplatePhraseCountGenerator.Template("play the <rank> of <suit>", count: 8)
                 SFCustomLanguageModelData.TemplatePhraseCountGenerator.Template("fold", count: 2)
             }
         }
@@ -30,6 +30,13 @@ struct CustomLanguageModelDataTests {
         var iterator = SFCustomLanguageModelData.TemplatePhraseCountGenerator.Iterator(
             templates: [.init("the <rank> of <suit>", count: 3)], templateClasses: ["rank": ["ace"], "suit": ["hearts"]])
         #expect(await iterator.next() == SFCustomLanguageModelData.PhraseCount(phrase: "the ace of hearts", count: 3))
+        // A template's count is shared across the phrases it spells, the remainder going one each
+        // to the first phrases, so the total is the template's count.
+        var shared = SFCustomLanguageModelData.TemplatePhraseCountGenerator.Iterator(
+            templates: [.init("the <rank> of <suit>", count: 7)], templateClasses: ["rank": ["ace", "king"], "suit": ["hearts", "spades"]])
+        var counts: [Int] = []
+        while let phrase = await shared.next() { counts.append(phrase.count) }
+        #expect(counts == [2, 2, 2, 1])
         var plain = SFCustomLanguageModelData.PhraseCountGenerator().makeAsyncIterator()
         #expect(await plain.next() == nil)
     }
@@ -59,8 +66,8 @@ struct CustomLanguageModelDataTests {
         let export = try JSONDecoder().decode(Export.self, from: Data(contentsOf: url))
         #expect(export.identifier == "com.example.cards")
         // The ace of hearts comes from the template; play the ace was given by hand.
-        #expect(export.phraseCounts.map(\.description) == ["play the ace: 10", "play the ace of hearts: 5", "play the ace of spades: 5",
-                                                         "play the king of hearts: 5", "play the king of spades: 5", "fold: 2"])
+        #expect(export.phraseCounts.map(\.description) == ["play the ace: 10", "play the ace of hearts: 2", "play the ace of spades: 2",
+                                                         "play the king of hearts: 2", "play the king of spades: 2", "fold: 2"])
         #expect(export.pronunciations.map(\.description) == ["Winawer: w I n aU @`"])
         // A template naming an undefined class can't be exported.
         let broken = SFCustomLanguageModelData(locale: Locale(identifier: "en_US"), identifier: "broken", version: "1") {

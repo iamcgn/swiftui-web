@@ -269,6 +269,11 @@ open class CHHapticEvent: @unchecked Sendable {
     open var eventParameters: [CHHapticEventParameter]
     open var relativeTime: TimeInterval
     open var duration: TimeInterval
+    /// An AHAP custom audio event's waveform file and its flags, kept so the pattern's
+    /// dictionary reads back as it was given.
+    var _waveformPath: String?
+    var _waveformLoopEnabled: Bool?
+    var _waveformUseVolumeEnvelope: Bool?
 
     public init(eventType type: EventType, parameters eventParams: [CHHapticEventParameter], relativeTime time: TimeInterval) {
         self.type = type
@@ -424,8 +429,12 @@ open class CHHapticPattern: @unchecked Sendable {
                     }
                     return CHHapticEventParameter(parameterID: .init(rawValue: id), value: Float(value))
                 }
-                events.append(CHHapticEvent(eventType: .init(rawValue: type), parameters: eventParameters,
-                                            relativeTime: time, duration: _AHAP.number(event, .eventDuration) ?? 0))
+                let made = CHHapticEvent(eventType: .init(rawValue: type), parameters: eventParameters,
+                                         relativeTime: time, duration: _AHAP.number(event, .eventDuration) ?? 0)
+                made._waveformPath = _AHAP.string(event, .eventWaveformPath)
+                made._waveformLoopEnabled = _AHAP.value(event, .eventWaveformLoopEnabled) as? Bool
+                made._waveformUseVolumeEnvelope = _AHAP.value(event, .eventWaveformUseVolumeEnvelope) as? Bool
+                events.append(made)
             } else if let parameter = _AHAP.value(entry, .parameter) {
                 guard let id = _AHAP.string(parameter, .parameterID), let time = _AHAP.number(parameter, .time),
                       let value = _AHAP.number(parameter, .parameterValue) else {
@@ -471,6 +480,9 @@ open class CHHapticPattern: @unchecked Sendable {
                 .eventParameters: event.eventParameters.map { [Key.parameterID: $0.parameterID.rawValue, .parameterValue: Double($0.value)] as [Key: Any] },
             ]
             if event.duration > 0 { entry[.eventDuration] = event.duration }
+            if let path = event._waveformPath { entry[.eventWaveformPath] = path }
+            if let loop = event._waveformLoopEnabled { entry[.eventWaveformLoopEnabled] = loop }
+            if let envelope = event._waveformUseVolumeEnvelope { entry[.eventWaveformUseVolumeEnvelope] = envelope }
             entries.append([Key.event: entry])
         }
         for parameter in parameters {

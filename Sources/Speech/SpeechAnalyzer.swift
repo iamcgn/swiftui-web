@@ -124,6 +124,10 @@ public actor SpeechAnalyzer {
     private var analysis: Task<Void, Never>?
     private var finishAfter: CMTime?
     private var finished = false
+    /// Set once the input sequence has ended, so nothing more will come.
+    private var inputEnded = false
+    /// Finalizations waiting for the audio through their time to be taken.
+    private var finalizeWaiters: [(time: CMTime, resume: CheckedContinuation<Void, Never>)] = []
 
     public init(modules: [any SpeechModule], options: Options? = nil) {
         self.modules = modules
@@ -195,13 +199,28 @@ public actor SpeechAnalyzer {
             await _finishModules(throwing: error)
             throw error
         }
+        await _endInput()
         return last
+    }
+
+    /// The input has ended: finalizations still waiting for audio go ahead with what came.
+    private func _endInput() {
+        inputEnded = true
+        _resumeFinalizations(through: nil)
+    }
+
+    /// Lets go the finalizations waiting for audio through `time`, or every one when nil.
+    private func _resumeFinalizations(through time: CMTime?) {
+        let ready = finalizeWaiters.filter { waiter in time.map { waiter.time <= $0 } ?? true }
+        finalizeWaiters.removeAll { waiter in time.map { waiter.time <= $0 } ?? true }
+        for waiter in ready { waiter.resume.resume() }
     }
 
     /// Takes one buffer: nil once the analysis has finished.
     private func _take(_ input: AnalyzerInput) async throws -> CMTime? {
         guard !finished else { return nil }
         let end = await _analyze(input)
+        _resumeFinalizations(through: end)
         if let finishAfter, end >= finishAfter {
             self.finishAfter = nil
             try await finalizeAndFinish(through: finishAfter)
@@ -233,8 +252,13 @@ public actor SpeechAnalyzer {
         return end
     }
 
-    /// Finalizes the results so far: each transcriber's session ends with its final result.
+    /// Finalizes the results through `finalizeTime`, waiting until the audio through that time
+    /// has been taken (or the input ends); nil finalizes what has been taken so far. Each
+    /// transcriber's session ends with its final result.
     public func finalize(through finalizeTime: CMTime?) async throws {
+        if let finalizeTime, position < finalizeTime, !finished, !inputEnded {
+            await withCheckedContinuation { finalizeWaiters.append((finalizeTime, $0)) }
+        }
         for module in modules { await (module as? any _SpeechModuleBacked)?._analysis.finalize() }
         if let range = volatileRange {
             volatileRange = nil
@@ -266,6 +290,7 @@ public actor SpeechAnalyzer {
         for module in modules { await (module as? any _SpeechModuleBacked)?._analysis.cancel() }
         finished = true
         volatileRange = nil
+        _resumeFinalizations(through: nil)
     }
 
     /// Stops analyzing audio before `time`. The recogniser gives back nothing it has heard, so
@@ -291,6 +316,7 @@ public actor SpeechAnalyzer {
 
     private func _finishModules(throwing error: (any Error)?) async {
         finished = true
+        _resumeFinalizations(through: nil)
         for module in modules { await (module as? any _SpeechModuleBacked)?._analysis.finish(throwing: error) }
     }
 }
