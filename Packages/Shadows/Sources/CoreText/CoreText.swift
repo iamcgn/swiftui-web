@@ -8,6 +8,7 @@
 #if os(WASI)
 @_exported import WebFoundation
 import WebGraphics
+import UIKitWebCore   // as Glyphs.swift: the sweep's wasm builds find CGFont and CGDataProvider through it
 
 /// Where a registered font is available.
 public enum CTFontManagerScope: UInt32, Sendable {
