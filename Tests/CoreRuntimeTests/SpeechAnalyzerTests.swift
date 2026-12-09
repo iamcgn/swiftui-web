@@ -164,6 +164,41 @@ extension AVAudioAndSpeechTests {
         #expect(await analyzer.volatileRange == nil)
     }
 
+    @Test func finalizingThroughATimeWaitsForTheAudioThroughIt() async throws {
+        _SpeechHost._reset()
+        let detector = SpeechDetector(detectionOptions: SpeechDetector.DetectionOptions(sensitivityLevel: .medium), reportResults: true)
+        let analyzer = SpeechAnalyzer(modules: [detector])
+        let (input, builder) = AsyncStream<AnalyzerInput>.makeStream()
+        try await analyzer.start(inputSequence: input)
+        let done = WaitFlag()
+        let finalizing = Task {
+            try await analyzer.finalize(through: CMTime(seconds: 0.2))
+            await done.set()
+        }
+        // Nothing has come yet, so the finalization still waits; a tenth of a second is not enough.
+        await Task.yield()
+        #expect(await !done.value)
+        builder.yield(tenthOfASecond(0))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await !done.value)
+        // The second tenth brings the audio through the time asked for.
+        builder.yield(tenthOfASecond(0.3))
+        try await finalizing.value
+        #expect(await done.value)
+        // A time already taken finalizes at once, and a time past the input's end goes ahead
+        // once the input ends.
+        try await analyzer.finalize(through: CMTime(seconds: 0.1))
+        let late = Task { try await analyzer.finalize(through: CMTime(seconds: 5)) }
+        builder.finish()
+        try await late.value
+        try await analyzer.finalizeAndFinishThroughEndOfInput()
+    }
+
+    actor WaitFlag {
+        private(set) var value = false
+        func set() { value = true }
+    }
+
     @Test func formatsAndPresets() async {
         let transcriber = SpeechTranscriber(locale: Locale(identifier: "en_US"), preset: .progressiveTranscription)
         #expect(transcriber.reportingOptions == [.volatileResults, .fastResults] && transcriber.attributeOptions.isEmpty)

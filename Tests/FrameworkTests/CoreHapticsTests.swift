@@ -28,6 +28,25 @@ import WebFoundation
         #expect(copy.parameterCurves.first?.controlPoints.map(\.value) == [0.25, 1])
     }
 
+    @Test func aCustomAudioEventKeepsItsWaveformThroughTheDictionary() throws {
+        let dictionary: [CHHapticPattern.Key: Any] = [.pattern: [[CHHapticPattern.Key.event: [
+            CHHapticPattern.Key.eventType: CHHapticEvent.EventType.audioCustom.rawValue, .time: 0.0,
+            .eventWaveformPath: "tone.caf", .eventWaveformLoopEnabled: true, .eventWaveformUseVolumeEnvelope: false,
+        ] as [CHHapticPattern.Key: Any]]]]
+        let exported = try CHHapticPattern(dictionary: dictionary).exportDictionary()
+        let entries = try #require(exported[.pattern] as? [Any])
+        let event = try #require((entries.first as? [CHHapticPattern.Key: Any])?[.event] as? [CHHapticPattern.Key: Any])
+        #expect(event[.eventType] as? String == "AudioCustom")
+        #expect(event[.eventWaveformPath] as? String == "tone.caf")
+        #expect(event[.eventWaveformLoopEnabled] as? Bool == true)
+        #expect(event[.eventWaveformUseVolumeEnvelope] as? Bool == false)
+        // A haptic event has no waveform, and its dictionary names none.
+        let tap = try CHHapticPattern(events: [CHHapticEvent(eventType: .hapticTransient, parameters: [], relativeTime: 0)], parameters: [])
+        let tapEntries = try #require(try tap.exportDictionary()[.pattern] as? [Any])
+        let tapEvent = try #require((tapEntries.first as? [CHHapticPattern.Key: Any])?[.event] as? [CHHapticPattern.Key: Any])
+        #expect(tapEvent[.eventWaveformPath] == nil)
+    }
+
     @Test func aJSONShapedDictionaryLoadsAndAFileLoadsFromDisk() throws {
         let json = #"{"Version": 1.0, "Pattern": [{"Event": {"Time": 0, "EventType": "HapticTransient", "EventParameters": [{"ParameterID": "HapticSharpness", "ParameterValue": 0.5}]}}, {"Parameter": {"ParameterID": "HapticIntensityControl", "Time": 0.25, "ParameterValue": 0.5}}]}"#
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tap-\(UUID().uuidString).ahap")

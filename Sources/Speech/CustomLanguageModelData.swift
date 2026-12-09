@@ -271,7 +271,13 @@ public final class SFCustomLanguageModelData: Hashable, Codable, @unchecked Send
                         phrases = phrases.flatMap { phrase in values.map { phrase + $0 } }
                     }
                 }
-                return phrases.map { PhraseCount(phrase: $0, count: template.count) }
+                guard !phrases.isEmpty else { return [] }
+                // The template's count is shared across the phrases it spells; what doesn't
+                // divide evenly goes one each to the first phrases.
+                let share = template.count / phrases.count, extra = template.count % phrases.count
+                return phrases.enumerated().map { index, phrase in
+                    PhraseCount(phrase: phrase, count: share + (index < extra ? 1 : 0))
+                }
             }
         }
     }
