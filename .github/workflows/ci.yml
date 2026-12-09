@@ -5,7 +5,12 @@ name: CI
 on:
   push:
     branches: [main]
+  # labeled: adding hosted-ci to a pull request starts a fresh run whose browser job goes to
+  # GitHub's macos-15, and the concurrency group below cancels the run before it, so a browser job
+  # stuck waiting for an offline Mac has a way out without a new commit. Labels are otherwise
+  # rare here; any other label added reruns the checks like a push would.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -23,9 +28,13 @@ jobs:
     # batches, another pull request's browser job). The label hosted-ci on a pull request keeps it
     # on GitHub's Macs; laptop-ci sends it to the Mac even while the Mac is busy (it waits).
     # The same Mac's second runner (a runner label of laptop-ci, under its own macOS user, which
-    # the sweeps never take) comes first: when its own heartbeat passed within 45 minutes and no
+    # the sweeps never take) comes first: when its own heartbeat passed within 30 minutes and no
     # job is waiting for it or running on it, the browser job goes there, so a sweep holding
-    # laptop-sweep no longer sends pull requests back to GitHub's queue.
+    # laptop-sweep no longer sends pull requests back to GitHub's queue. That heartbeat runs every
+    # 20 minutes, and one left queued (the runner is offline) counts as a job waiting for it, so
+    # within 20 minutes of the runner going away new pull request runs stay on GitHub's Macs. A
+    # browser job already sent to a Mac that then went offline waits for it; add the label
+    # hosted-ci to the pull request to cancel that run and start one on GitHub's Macs.
     runs-on: ubuntu-24.04
     permissions: { actions: read }
     outputs:
@@ -55,11 +64,11 @@ jobs:
             echo "$busy"
           }
           # The heartbeat's schedule runs only once its file is on main; before that a beat comes
-          # only from a dispatch or a push that changes it, and with none in 45 minutes the pick
+          # only from a dispatch or a push that changes it, and with none in 30 minutes the pick
           # keeps the browser job on GitHub's runners.
           ci_beat=$(beat laptop-ci-heartbeat.yml)
           ci_up=false
-          if [ -n "$ci_beat" ] && [ $(( $(date +%s) - ci_beat )) -le 2700 ]; then ci_up=true; fi
+          if [ -n "$ci_beat" ] && [ $(( $(date +%s) - ci_beat )) -le 1800 ]; then ci_up=true; fi
           mac=hosted
           if [ "$OURS" != true ]; then why="not a claude/ branch of this repository"
           elif [ "$HOSTED" = true ]; then why="labelled hosted-ci"
@@ -87,6 +96,9 @@ jobs:
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           where="GitHub's macos-15"; [ "$mac" = laptop ] && where="the laptop-sweep Mac"; [ "$mac" = ci ] && where="the Mac's laptop-ci runner"
           echo "::notice::browser runs on $where: $why"
+          if [ "$mac" != hosted ]; then
+            echo "::notice::If the browser job never starts (the Mac went offline), add the label hosted-ci to the pull request: that starts a new run on GitHub's macos-15 and cancels this one."
+          fi
   macos:
     runs-on: macos-15
     steps:
@@ -132,6 +144,12 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Linux libraries (the Cairo painter, the GTK4 and WebKitGTK hosts; pf-linux)
         run: scripts/apt-install.sh pkg-config libcairo2-dev libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Resolve packages (a SwiftPM crash in URLSession teardown is tried again, issue 721)
+        run: |
+          scripts/swift-retry-crash.sh swift package resolve --scratch-path .build/native
+          for pkg in Packages/UIKitWeb Packages/WebGraphics Packages/LinuxHost Packages/WebKitHost; do
+            scripts/swift-retry-crash.sh swift package resolve --package-path "$pkg"
+          done
       - name: Native tests
         run: swift test --scratch-path .build/native
       - name: UIKitWeb tests
@@ -144,7 +162,7 @@ jobs:
         run: cd Packages/WebKitHost && swift build
       - name: Install wasm SDK
         run: |
-          swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
       - name: wasm build
         run: swift build --swift-sdk swift-6.3.3-RELEASE_wasm --scratch-path .build/wasm --target SwiftUIWebCanvas
@@ -187,7 +205,7 @@ jobs:
           # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
           swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
-          swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
       - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
         # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
@@ -385,7 +403,7 @@ jobs:
       - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.7, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.7/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.7/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
             --checksum 1b70143f12e239998f8940d4fae9c12943f1d848f2f5c6e7514ca38894db3653
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
