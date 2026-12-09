@@ -15,12 +15,14 @@ extension String {
 
 #if !os(WASI)
 /// An image imported from a file, as an app's image transferable reads one.
+#if !canImport(Darwin)
 private struct ImportedImage: Transferable {
     let data: Data
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .image) { received in ImportedImage(data: try Data(contentsOf: received.file)) }
     }
 }
+#endif
 
 @Suite @MainActor struct HipstapaperAPIsTests {
     /// `ToolbarItem(id: .shareItem)` finds the app's `static let` on `String`, as SwiftUI's
@@ -165,6 +167,7 @@ private struct ImportedImage: Transferable {
     /// A PNG file's provider hands an image importer the file's bytes (#650), as IceCubes' editor
     /// tries before it falls back to inserting the URL as text; a file of no declared type is data.
     @Test func aFileItemProviderLoadsAsAnImage() throws {
+        #if !canImport(Darwin)
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52])
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("sample-\(UUID().uuidString).png")
         try png.write(to: file)
@@ -181,7 +184,6 @@ private struct ImportedImage: Transferable {
         let odd = FileManager.default.temporaryDirectory.appendingPathComponent("blob-\(UUID().uuidString).zzq")
         try Data([1, 2, 3]).write(to: odd)
         defer { try? FileManager.default.removeItem(at: odd) }
-        #if !canImport(Darwin)
         #expect(NSItemProvider(contentsOf: odd)?.registeredTypeIdentifiers == ["public.data", "public.file-url"])
         #endif
     }

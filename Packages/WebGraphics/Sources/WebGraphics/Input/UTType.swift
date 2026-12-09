@@ -5,6 +5,7 @@
 import WebFoundation   // its URL; never full Foundation on wasm: it links ICU (decisions 0006, 0017)
 #else
 import Foundation
+import WebFoundation   // the extension table (_UTTypeTable), which NSItemProvider reads too
 #endif
 
 /// A uniform type identifier.
