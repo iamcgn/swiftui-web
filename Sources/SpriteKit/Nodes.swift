@@ -7,6 +7,9 @@
 @_exported import Foundation
 #endif
 @_exported import UIKit
+#if canImport(CoreGraphics) && canImport(ImageIO) && !os(WASI)
+import ImageIO
+#endif
 
 /// How a node mixes its colours with what's below it (every mode draws as `.alpha` here).
 public enum SKBlendMode: Int, Sendable {
@@ -352,13 +355,25 @@ open class SKTexture {
     }
 
     public init(cgImage: CGImage) {
-        #if !canImport(CoreGraphics) || os(WASI)
-        image = UIImage(cgImage: cgImage)
-        #else
-        image = nil   // CoreGraphics's CGImage on Apple platforms, which UIKitWeb's UIImage doesn't wrap
-        #endif
+        image = SKTexture.image(of: cgImage)
         color = nil
         size = image?.size ?? .zero
+    }
+
+    /// The image a sprite draws for `cgImage`. On Apple platforms CGImage is CoreGraphics's,
+    /// which UIKitWeb's UIImage doesn't wrap, so the image is its pixels written as a PNG.
+    private static func image(of cgImage: CGImage) -> UIImage? {
+        #if !canImport(CoreGraphics) || os(WASI)
+        return UIImage(cgImage: cgImage)
+        #elseif canImport(ImageIO)
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return UIImage(data: data as Data)
+        #else
+        return nil
+        #endif
     }
 
     /// The rectangle of another texture's image (drawn whole here).

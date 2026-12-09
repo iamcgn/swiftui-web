@@ -1,7 +1,8 @@
 // PencilKit: a canvas that draws with a finger, a mouse or a pen
 // on the page. A stroke is the points the pointer passed through, drawn as a round-capped line
-// in the tool's ink and width; the marker draws translucent. An eraser removes the strokes it
-// touches, whatever its type (the bitmap erasers' partial erasing of a stroke is not modelled).
+// in the tool's ink and width; the marker draws translucent. A vector eraser removes the
+// strokes it touches; a bitmap eraser cuts away only the part of each line inside its circle,
+// leaving the rest as separate strokes.
 // A drawing saves to our own JSON form (`dataRepresentation()`), which `init(data:)` reads back;
 // a drawing saved by Apple's PencilKit doesn't open here.
 #if os(WASI)
@@ -239,6 +240,63 @@ public struct PKStroke: Equatable, Sendable {
         return false
     }
 
+    /// The pieces of the stroke left once a circle of `radius` at `point` cuts away the part of
+    /// its line inside the circle; nil when the circle misses the line.
+    func cut(at point: CGPoint, radius: CGFloat) -> [PKStroke]? {
+        let locations = drawnLocations
+        let points = Array(path)
+        func inside(_ location: CGPoint) -> Bool { Self.length(location.x - point.x, location.y - point.y) <= radius }
+        guard let first = locations.first else { return nil }
+        if locations.count == 1 { return inside(first) ? [] : nil }
+        var pieces: [[PKStrokePoint]] = []
+        var current: [PKStrokePoint] = inside(first) ? [] : [points[0]]
+        var cutAny = current.isEmpty
+        for index in 1..<locations.count {
+            // The part of the segment inside the circle, as parameters along it (the transform is
+            // affine, so a parameter is the same along the drawn and the stored segment).
+            guard let (enter, leave) = Self.overlap(locations[index - 1], locations[index], point, radius) else {
+                current.append(points[index])
+                continue
+            }
+            cutAny = true
+            if enter > 0, !current.isEmpty {
+                current.append(Self.point(between: points[index - 1], points[index], at: enter))
+                pieces.append(current)
+            }
+            current = leave < 1 ? [Self.point(between: points[index - 1], points[index], at: leave), points[index]] : []
+        }
+        guard cutAny else { return nil }
+        pieces.append(current)
+        return pieces.filter { $0.count > 1 }.map {
+            PKStroke(ink: ink, path: PKStrokePath(controlPoints: $0, creationDate: path.creationDate), transform: transform)
+        }
+    }
+
+    /// Where the segment from `a` to `b` is inside a circle, as parameters 0...1 along it.
+    private static func overlap(_ a: CGPoint, _ b: CGPoint, _ center: CGPoint, _ radius: CGFloat) -> (CGFloat, CGFloat)? {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let fx = a.x - center.x, fy = a.y - center.y
+        let qa = dx * dx + dy * dy
+        let qc = fx * fx + fy * fy - radius * radius
+        guard qa > 0 else { return qc <= 0 ? (0, 1) : nil }
+        let qb = 2 * (fx * dx + fy * dy)
+        let discriminant = qb * qb - 4 * qa * qc
+        guard discriminant >= 0 else { return nil }
+        let root = discriminant.squareRoot()
+        let enter = max((-qb - root) / (2 * qa), 0), leave = min((-qb + root) / (2 * qa), 1)
+        return enter < leave ? (enter, leave) : nil
+    }
+
+    /// The point `t` of the way from `a` to `b`.
+    private static func point(between a: PKStrokePoint, _ b: PKStrokePoint, at t: CGFloat) -> PKStrokePoint {
+        func mix(_ x: CGFloat, _ y: CGFloat) -> CGFloat { x + (y - x) * t }
+        return PKStrokePoint(location: CGPoint(x: mix(a.location.x, b.location.x), y: mix(a.location.y, b.location.y)),
+                             timeOffset: a.timeOffset + (b.timeOffset - a.timeOffset) * Double(t),
+                             size: CGSize(width: mix(a.size.width, b.size.width), height: mix(a.size.height, b.size.height)),
+                             opacity: mix(a.opacity, b.opacity), force: mix(a.force, b.force), azimuth: mix(a.azimuth, b.azimuth),
+                             altitude: mix(a.altitude, b.altitude), secondaryScale: mix(a.secondaryScale, b.secondaryScale))
+    }
+
     private static func distance(from p: CGPoint, to a: CGPoint, _ b: CGPoint) -> CGFloat {
         let dx = b.x - a.x, dy = b.y - a.y
         let length = dx * dx + dy * dy
@@ -464,7 +522,7 @@ open class PKCanvasView: UIScrollView {
         if let eraser = tool as? PKEraserTool {
             erasing = true
             lastEraserPoint = point
-            erase(at: point, width: eraser.width)
+            erase(at: point, with: eraser)
         } else if let inking = tool as? PKInkingTool {
             inProgress = (inking.ink, inking.width, [], time, Date())
             addPoint(point, time: time)
@@ -479,7 +537,7 @@ open class PKCanvasView: UIScrollView {
             let steps = max(1, Int((distance / max(eraser.width / 2, 1)).rounded(.up)))
             for step in 1...steps {
                 let t = CGFloat(step) / CGFloat(steps)
-                erase(at: CGPoint(x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t), width: eraser.width)
+                erase(at: CGPoint(x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t), with: eraser)
             }
             lastEraserPoint = point
         } else if inProgress != nil {
@@ -512,9 +570,26 @@ open class PKCanvasView: UIScrollView {
         setNeedsDisplay()
     }
 
-    private func erase(at point: CGPoint, width: CGFloat) {
-        let kept = drawing.strokes.filter { !$0.touches(point, radius: width / 2) }
-        if kept.count != drawing.strokes.count { drawing.strokes = kept }
+    /// A vector eraser removes each stroke it touches; a bitmap one cuts away what its circle
+    /// covers of each line (along the line's middle), keeping the rest.
+    private func erase(at point: CGPoint, with eraser: PKEraserTool) {
+        let radius = eraser.width / 2
+        if eraser.eraserType == .vector {
+            let kept = drawing.strokes.filter { !$0.touches(point, radius: radius) }
+            if kept.count != drawing.strokes.count { drawing.strokes = kept }
+            return
+        }
+        var changed = false
+        var kept: [PKStroke] = []
+        for stroke in drawing.strokes {
+            if let pieces = stroke.cut(at: point, radius: radius) {
+                changed = true
+                kept += pieces
+            } else {
+                kept.append(stroke)
+            }
+        }
+        if changed { drawing.strokes = kept }
     }
 
     /// Records the change as one undo step that puts `previous` back (and its redo).

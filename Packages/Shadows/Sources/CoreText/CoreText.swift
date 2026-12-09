@@ -61,6 +61,7 @@ public func CTFontManagerRegisterFontsForURL(_ fontURL: CFURL, _ scope: CTFontMa
     guard let data = FileManager.default.contents(atPath: path) else { return _fail(.fileNotFound, fontURL, error) }
     guard !data.isEmpty else { return _fail(.invalidFontData, fontURL, error) }
     _registeredFontPaths.insert(path)
+    if let provider = CGDataProvider(data: data), let font = CGFont(provider) { _FontFiles.remember(font) }
     return true
 }
 

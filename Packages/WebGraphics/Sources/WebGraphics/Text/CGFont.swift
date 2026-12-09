@@ -27,6 +27,9 @@ public final class CGFont: @unchecked Sendable {
     public let capHeight: Int32
     public let xHeight: Int32
     public let numberOfGlyphs: Int
+    /// The file's bytes and where its best Unicode `cmap` subtable starts, for glyph lookups.
+    private let bytes: [UInt8]
+    private let characterMap: Int?
 
     /// The first font in a TrueType, OpenType or TrueType collection file; nil when the bytes
     /// aren't one.
@@ -41,6 +44,7 @@ public final class CGFont: @unchecked Sendable {
         guard !name.isEmpty else { return nil }
         postScriptName = name; fullName = name; familyName = name
         unitsPerEm = 2048; ascent = 1900; descent = -500; leading = 0; capHeight = 1456; xHeight = 1062; numberOfGlyphs = 0
+        bytes = []; characterMap = nil
     }
 
     init?(bytes: [UInt8]) {
@@ -61,6 +65,15 @@ public final class CGFont: @unchecked Sendable {
         postScriptName = names[6]
         fullName = names[4] ?? names[6]
         familyName = names[1]
+        self.bytes = bytes
+        characterMap = tables["cmap"].flatMap { reader.unicodeSubtable(at: $0) }
+    }
+
+    /// The glyph the font's `cmap` gives `character`: 0 when the font has no glyph for it, nil
+    /// when the font has no Unicode `cmap` to look in (or wasn't read from a file).
+    public func _glyphIndex(for character: Unicode.Scalar) -> UInt16? {
+        guard let characterMap else { return nil }
+        return SFNTReader(bytes: bytes).glyph(for: character.value, inSubtable: characterMap) ?? 0
     }
 
     public var fontBBox: CGRect {
@@ -108,6 +121,59 @@ private struct SFNTReader {
             tables[tag] = Int(tableOffset)
         }
         return tables
+    }
+
+    /// The `cmap` subtable to look characters up in: a format 12 one for all of Unicode, or
+    /// else a format 4 one for the Basic Multilingual Plane.
+    func unicodeSubtable(at table: Int) -> Int? {
+        guard let count = u16(table + 2) else { return nil }
+        var full: Int?
+        var basic: Int?
+        for index in 0..<Int(count) {
+            let record = table + 4 + index * 8
+            guard let platform = u16(record), let encoding = u16(record + 2), let offset = u32(record + 4) else { break }
+            let subtable = table + Int(offset)
+            guard let format = u16(subtable) else { continue }
+            let unicode = platform == 0 || (platform == 3 && (encoding == 1 || encoding == 10))
+            if unicode, format == 12, full == nil { full = subtable }
+            if unicode, format == 4, basic == nil { basic = subtable }
+        }
+        return full ?? basic
+    }
+
+    /// The glyph of `character` in the format 4 or 12 subtable at `subtable`; nil for none.
+    func glyph(for character: UInt32, inSubtable subtable: Int) -> UInt16? {
+        switch u16(subtable) {
+        case 12:
+            guard let groups = u32(subtable + 12) else { return nil }
+            for index in 0..<Int(groups) {
+                let group = subtable + 16 + index * 12
+                guard let first = u32(group), let last = u32(group + 4), let start = u32(group + 8) else { return nil }
+                if character >= first, character <= last {
+                    let glyph = UInt64(start) + UInt64(character - first)
+                    return glyph <= 0xFFFF ? UInt16(glyph) : nil
+                }
+            }
+            return nil
+        case 4:
+            guard character <= 0xFFFF, let doubled = u16(subtable + 6) else { return nil }
+            let segments = Int(doubled) / 2
+            let ends = subtable + 14, starts = ends + segments * 2 + 2
+            let deltas = starts + segments * 2, rangeOffsets = deltas + segments * 2
+            for index in 0..<segments {
+                guard let end = u16(ends + index * 2) else { return nil }
+                guard character <= UInt32(end) else { continue }
+                guard let start = u16(starts + index * 2), let delta = u16(deltas + index * 2),
+                      let rangeOffset = u16(rangeOffsets + index * 2), character >= UInt32(start) else { return nil }
+                if rangeOffset == 0 { return UInt16(truncatingIfNeeded: character &+ UInt32(delta)) }
+                let at = rangeOffsets + index * 2 + Int(rangeOffset) + Int(character - UInt32(start)) * 2
+                guard let glyph = u16(at), glyph != 0 else { return nil }
+                return glyph &+ delta
+            }
+            return nil
+        default:
+            return nil
+        }
     }
 
     /// The `name` table's strings by name ID, preferring Windows (UTF-16BE) and Unicode
