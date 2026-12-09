@@ -209,6 +209,7 @@ let package = Package(
         .target(
             name: "CoreText",
             dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics"),
+                           .product(name: "WebFoundationFormats", package: "WebGraphics"),
                            .product(name: "UIKitWebCore", package: "UIKitWeb", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
