@@ -228,6 +228,28 @@ import SwiftUIWebHeadless
         #expect(inside.focusedIdentifier == inside.semanticsTree().first { $0.isFocusable }!.identifier)
     }
 
+    /// A card that opens on a tap (Scrumdinger's scrum list, issue 589) is named after what it
+    /// holds, and Return on it, or the overlay's click, opens it as a pointer tap does.
+    @Test func aTappableCardIsNamedAndOpensFromTheKeyboard() {
+        let log = Log()
+        let runtime = runtime(VStack(alignment: .leading) {
+            Text("Design review")
+            Text("3").accessibilityLabel("3 attendees")
+        }.contentShape(.rect).onTapGesture { log.events.append("open") })
+        let card = runtime.semanticsTree().first { $0.role == .button }!
+        #expect(card.label == "Design review 3 attendees")
+        runtime.activate(semanticsIdentifier: card.identifier)
+        #expect(log.events == ["open"])
+        runtime.focus(semanticsIdentifier: card.identifier)
+        #expect(runtime.keyDown(KeyEvent(key: .return, modifiers: [])))
+        #expect(log.events == ["open", "open"])
+        // A double tap still takes two presses with a pointer; one activation is not one.
+        let double = Log()
+        let twice = self.runtime(Text("Zoom").onTapGesture(count: 2) { double.events.append("zoom") })
+        twice.activate(semanticsIdentifier: twice.semanticsTree().first { $0.role == .button }!.identifier)
+        #expect(double.events.isEmpty)
+    }
+
     @Test func highPriorityGestureBeatsAnInnerButton() {
         let log = Log()
         let inner = self.runtime(Button("Tap") { log.events.append("button") }.gesture(TapGesture().onEnded { log.events.append("gesture") }))

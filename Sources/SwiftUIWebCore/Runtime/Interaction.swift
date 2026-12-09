@@ -462,11 +462,17 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
 
     package func pressBegan() {}
     package func pressBegan(at point: CGPoint) { if modifier.count > 1 { recognizer.began(event(point)) } }
-    package func pressEnded(inside: Bool) {}
+    /// A press with no point: the accessibility overlay's click or Return on the focused element,
+    /// which is one tap, as an assistive technology's activation is (issue 589).
+    package func pressEnded(inside: Bool) { if inside, modifier.count == 1 { modifier.action.run() } }
     package func pressEnded(inside: Bool, at point: CGPoint) {
         if modifier.count > 1 { recognizer.ended(event(point), inside: inside) } else if inside { modifier.action.run() }
     }
-    package var semantics: SemanticsNode { SemanticsNode(role: .button, label: "", frame: frameInRoot, identifier: identifier) }
+    /// The element reads as what it holds (a card's title and its labels), since it stands for
+    /// its children.
+    package var semantics: SemanticsNode {
+        SemanticsNode(role: .button, label: _accessibleLabel(of: child), frame: frameInRoot, identifier: identifier)
+    }
 }
 
 /// `_PlainSpacingModifier`: transparent for layout, plain spacing outward.

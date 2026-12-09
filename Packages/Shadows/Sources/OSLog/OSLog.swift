@@ -56,7 +56,11 @@ public final class OSLogEntryLog: OSLogEntry, OSLogEntryFromProcess, OSLogEntryW
     /// A page runs no activities.
     public var activityIdentifier: os_activity_id_t { 0 }
     /// The format string's literal runs and placeholders, with the arguments the message shows.
-    public var components: [OSLogMessageComponent] { OSLogMessageComponent.components(formatString, composedMessage) }
+    public var components: [OSLogMessageComponent] {
+        OSLogMessageComponent.components(formatString, composedMessage, arguments)
+    }
+    /// The arguments the message was written with, when an `os_log` call gave them.
+    let arguments: [String]?
 
     init(_ record: _OSLogRecord) {
         switch record.type {
@@ -69,6 +73,7 @@ public final class OSLogEntryLog: OSLogEntry, OSLogEntryFromProcess, OSLogEntryW
         subsystem = record.subsystem
         category = record.category
         formatString = record.format
+        arguments = record.arguments
         super.init(composedMessage: record.message, date: Date(timeIntervalSince1970: record.time))
     }
 }
@@ -201,61 +206,23 @@ public final class OSLogMessageComponent: @unchecked Sendable {
         }
     }
 
-    /// Splits `format` at its placeholders and reads each argument from `message` between the
-    /// literal runs around it. A message that doesn't follow its format is one literal run.
-    static func components(_ format: String, _ message: String) -> [OSLogMessageComponent] {
+    /// Splits `format` at its placeholders, each argument the one the message was written with,
+    /// or read from `message` between the literal runs around it. A message that doesn't follow its
+    /// format is one literal run; a value the message can't separate is undefined.
+    static func components(_ format: String, _ message: String, _ recorded: [String]? = nil) -> [OSLogMessageComponent] {
+        let whole = [OSLogMessageComponent(formatSubstring: message, placeholder: "", argument: .undefined)]
         // A `Logger` message is kept as its own format: its text is all literal.
-        guard format != message else { return [OSLogMessageComponent(formatSubstring: message, placeholder: "", argument: .undefined)] }
-        var parts: [(literal: String, placeholder: String, conversion: Character?)] = []
-        var literal = ""
-        var index = format.startIndex
-        while index < format.endIndex {
-            let character = format[index]
-            index = format.index(after: index)
-            guard character == "%", index < format.endIndex else { literal.append(character); continue }
-            if format[index] == "%" { literal.append("%"); index = format.index(after: index); continue }
-            var placeholder = "%"
-            var conversion: Character?
-            while index < format.endIndex {
-                let next = format[index]
-                placeholder.append(next)
-                index = format.index(after: index)
-                if next == "{" {
-                    while index < format.endIndex, format[index] != "}" {
-                        placeholder.append(format[index])
-                        index = format.index(after: index)
-                    }
-                    continue
-                }
-                if next.isLetter && !"hlqjztL".contains(next) || next == "@" {
-                    conversion = next
-                    break
-                }
-            }
-            parts.append((literal, placeholder, conversion))
-            literal = ""
-        }
-        parts.append((literal, "", nil))
-        guard parts.count > 1 else { return [OSLogMessageComponent(formatSubstring: message, placeholder: "", argument: .undefined)] }
-        // Each argument is the message's text from the end of its literal run to the next run.
-        var rest = Substring(message)
+        guard format != message || recorded != nil else { return whole }
+        let runs = _OSLogFormat.runs(format)
+        guard runs.count > 1, let values = _OSLogFormat.arguments(runs, message: message, recorded: recorded) else { return whole }
         var result: [OSLogMessageComponent] = []
-        for (offset, part) in parts.enumerated() {
-            guard rest.hasPrefix(part.literal) else {
-                return [OSLogMessageComponent(formatSubstring: message, placeholder: "", argument: .undefined)]
-            }
-            rest = rest.dropFirst(part.literal.count)
-            guard !part.placeholder.isEmpty else {
-                result.append(OSLogMessageComponent(formatSubstring: part.literal, placeholder: "", argument: .undefined))
+        for (offset, run) in runs.enumerated() {
+            guard !run.placeholder.isEmpty else {
+                result.append(OSLogMessageComponent(formatSubstring: run.literal, placeholder: "", argument: .undefined))
                 break
             }
-            let following = parts[offset + 1].literal
-            let end = following.isEmpty ? (offset + 2 == parts.count ? rest.endIndex : rest.startIndex)
-                : rest.range(of: following)?.lowerBound ?? rest.endIndex
-            let text = String(rest[..<end])
-            rest = rest[end...]
-            result.append(OSLogMessageComponent(formatSubstring: part.literal, placeholder: part.placeholder,
-                                                    argument: argument(text, part.conversion)))
+            result.append(OSLogMessageComponent(formatSubstring: run.literal, placeholder: run.placeholder,
+                                                argument: values[offset].map { argument($0, run.conversion) } ?? .undefined))
         }
         return result
     }

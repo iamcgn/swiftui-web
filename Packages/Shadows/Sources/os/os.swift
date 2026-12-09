@@ -21,6 +21,7 @@ import WASILibc
 @_exported import func WebFoundation.os_unfair_lock_trylock
 @_exported import func WebFoundation.os_unfair_lock_assert_owner
 @_exported import func WebFoundation.os_unfair_lock_assert_not_owner
+import enum WebFoundation._OSLogFormat
 
 // MARK: Levels and logs
 
@@ -88,13 +89,13 @@ public final class OSLog: @unchecked Sendable {
     /// Whether messages of the given level are written: all of them, unless the log is disabled.
     public func isEnabled(type: OSLogType) -> Bool { enabled }
 
-    func write(_ text: String, type: OSLogType, format: String? = nil) {
+    func write(_ text: String, type: OSLogType, format: String? = nil, arguments: [String]? = nil) {
         guard enabled else { return }
         let prefix = category.isEmpty ? "" : "[\(category)] "
         let level = type == .default || type == .info ? "" : "\(type.label): "
         print(prefix + level + text)
         _OSLogRecords.append(_OSLogRecord(subsystem: subsystem, category: category, type: type, message: text,
-                                          format: format ?? text, time: _OSLogRecords.now()))
+                                          format: format ?? text, time: _OSLogRecords.now(), arguments: arguments))
     }
 }
 
@@ -110,6 +111,9 @@ package struct _OSLogRecord: Sendable {
     package let format: String
     /// Seconds since 1970.
     package let time: Double
+    /// The arguments an `os_log` call put in place of its placeholders, as the message shows
+    /// them, so reading an entry back gives each placeholder its own value.
+    package let arguments: [String]?
 }
 
 /// The page's newest messages, oldest first: the last `limit` written, as a device keeps its
@@ -161,14 +165,14 @@ public struct Logger: @unchecked Sendable {
 
 /// The older function, with a format string whose `%` specifiers the arguments fill in order.
 public func os_log(_ message: StaticString, dso: UnsafeRawPointer? = nil, log: OSLog = .default, type: OSLogType = .default, _ args: CVarArg...) {
-    log.write(_osLogFormat("\(message)", args), type: type, format: "\(message)")
+    _osLog(log, type, "\(message)", args)
 }
 
 /// The older function with the type first, as packages write it (`os_log(.fault, dso:, log:,
 /// "%@", message)`); disfavoured, so a bare literal still reads as the interpolated message.
 @_disfavoredOverload
 public func os_log(_ type: OSLogType, dso: UnsafeRawPointer? = nil, log: OSLog = .default, _ message: StaticString, _ args: CVarArg...) {
-    log.write(_osLogFormat("\(message)", args), type: type, format: "\(message)")
+    _osLog(log, type, "\(message)", args)
 }
 
 /// The older function, with an interpolated message.
@@ -176,27 +180,12 @@ public func os_log(_ type: OSLogType, dso: UnsafeRawPointer? = nil, log: OSLog =
     log.write(message.text, type: type)
 }
 
-/// The format string with each `%…` specifier (`%@`, `%d`, `%{public}s`, `%.2f`) replaced by
-/// the next argument's description; `%%` is a percent sign.
-func _osLogFormat(_ format: String, _ args: [CVarArg]) -> String {
-    var out = ""
-    var remaining = args[...]
-    var index = format.startIndex
-    while index < format.endIndex {
-        let character = format[index]
-        index = format.index(after: index)
-        guard character == "%", index < format.endIndex else { out.append(character); continue }
-        if format[index] == "%" { out.append("%"); index = format.index(after: index); continue }
-        // Skip the privacy braces, flags, width, precision and length, up to the conversion letter.
-        while index < format.endIndex {
-            let c = format[index]
-            index = format.index(after: index)
-            if c == "{" { while index < format.endIndex, format[index] != "}" { index = format.index(after: index) }; continue }
-            if c.isLetter && !"hlqLjzt".contains(c) || c == "@" { break }
-        }
-        if let next = remaining.popFirst() { out += String(describing: next) }
-    }
-    return out
+/// Writes the format string with each `%…` specifier (`%@`, `%d`, `%{public}s`, `%.2f`) replaced
+/// by the next argument's description (`%%` is a percent sign), and keeps those descriptions with
+/// the entry.
+func _osLog(_ log: OSLog, _ type: OSLogType, _ format: String, _ args: [CVarArg]) {
+    let rendered = _OSLogFormat.render(format, args.map { String(describing: $0) })
+    log.write(rendered.message, type: type, format: format, arguments: rendered.arguments)
 }
 
 // MARK: Messages
