@@ -8,6 +8,19 @@ import Foundation
 #endif
 import SwiftUI
 
+#if os(WASI) && canImport(ObjectiveC)
+/// An object that provides map-related data to a map view: an `@objc` protocol with the
+/// Objective-C runtime, as MapKit's is, so its title and subtitle are optional requirements.
+/// Reading one through `any MKAnnotation` or `any MKOverlay` adds a layer of optionality, which
+/// callers written for Apple's MapKit count on (CriticalMaps' `let title = overlay.title ?? ""`
+/// then `title?.hasPrefix(…)`), and the coordinate is a C struct an `@objc dynamic` property can
+/// return.
+@objc public protocol MKAnnotation: NSObjectProtocol {
+    var coordinate: CLLocationCoordinate2D { get }
+    @objc optional var title: String? { get }
+    @objc optional var subtitle: String? { get }
+}
+#else
 /// An object that provides map-related data to a map view.
 public protocol MKAnnotation: AnyObject, NSObjectProtocol {
     var coordinate: CLLocationCoordinate2D { get }
@@ -19,6 +32,7 @@ extension MKAnnotation {
     public var title: String? { nil }
     public var subtitle: String? { nil }
 }
+#endif
 
 /// An annotation at a point, with a title and subtitle.
 open class MKPointAnnotation: NSObject, MKAnnotation {

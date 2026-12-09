@@ -6,10 +6,42 @@
 // wins over this one.
 
 #if !canImport(Darwin)
-/// A lock with the shape combine-schedulers' timer expects of its Darwin `Lock`. One thread
-/// runs here, so locking marks the lock held and unlocking clears it; `tryLock` fails while it
-/// is held.
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
+
+/// A lock with the shape combine-schedulers' timer expects of its Darwin `Lock`. Where threads
+/// run (Linux) it is a POSIX mutex: a second thread's `lock()` waits until the first unlocks,
+/// and `tryLock` fails while another holds it. On wasm one thread runs, so locking marks the
+/// lock held and unlocking clears it.
 public final class Lock: @unchecked Sendable {
+    #if canImport(Glibc) || canImport(Musl)
+    private let mutex: UnsafeMutablePointer<pthread_mutex_t>
+
+    public init() {
+        mutex = .allocate(capacity: 1)
+        mutex.initialize(to: pthread_mutex_t())
+        pthread_mutex_init(mutex, nil)
+    }
+
+    deinit {
+        pthread_mutex_destroy(mutex)
+        mutex.deinitialize(count: 1)
+        mutex.deallocate()
+    }
+
+    public func lock() { pthread_mutex_lock(mutex) }
+    public func unlock() { pthread_mutex_unlock(mutex) }
+
+    /// Takes the lock unless another holds it.
+    public func tryLock() -> Bool { pthread_mutex_trylock(mutex) == 0 }
+
+    /// Where the Darwin form deallocates its pointer; the mutex is freed with the lock instead,
+    /// so a timer that cleans up and then drops the lock frees it once.
+    public func cleanupLock() {}
+    #else
     private var held = false
 
     public init() {}
@@ -26,5 +58,6 @@ public final class Lock: @unchecked Sendable {
 
     /// Releases what the lock holds (the Darwin form deallocates its pointer; nothing here).
     public func cleanupLock() { held = false }
+    #endif
 }
 #endif

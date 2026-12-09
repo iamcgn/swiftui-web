@@ -128,7 +128,10 @@ let package = Package(
         ),
         // Map, VideoPlayer and WebView (sw-frameworks): painted tiles, host elements over the canvas.
         .target(name: "CoreLocationHost", swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "CoreLocation", dependencies: ["CoreLocationHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        // CLLocationCoordinate2D as a C struct, imported only on wasm with the Objective-C runtime
+        // (CLLocation.swift), so `@objc` properties and MapKit's `@objc` MKAnnotation can take it.
+        .systemLibrary(name: "WebCLGeometry"),
+        .target(name: "CoreLocation", dependencies: ["CoreLocationHost", "WebCLGeometry", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "MapKit", dependencies: ["SwiftUI", "CoreLocation", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Scene graphs drawn by projecting their triangles on the CPU, far to near, with flat shading.
         .target(name: "SceneKit", dependencies: ["SwiftUI", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebSIMD", package: "WebGraphics")],

@@ -1,0 +1,4 @@
+module WebCLGeometry {
+    header "WebCLGeometry.h"
+    export *
+}

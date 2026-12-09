@@ -417,7 +417,37 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         #expect(!lock.tryLock())
         lock.unlock()
         #expect(lock.tryLock())
+        lock.unlock()
         lock.cleanupLock()
+    }
+    #endif
+
+    #if canImport(Glibc) || canImport(Musl)
+    /// On Linux the lock keeps a second thread out until the first releases it (#584).
+    @Test func lockKeepsASecondThreadWaitingUntilReleased() {
+        let lock = Lock()
+        let acquired = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let secondIn = DispatchSemaphore(value: 0)
+        let firstOut = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            lock.lock()
+            acquired.signal()
+            release.wait()
+            lock.unlock()
+            firstOut.signal()
+        }
+        acquired.wait()
+        #expect(!lock.tryLock())
+        DispatchQueue.global().async {
+            lock.lock()
+            secondIn.signal()
+            lock.unlock()
+        }
+        #expect(secondIn.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
+        release.signal()
+        #expect(secondIn.wait(timeout: .now() + .seconds(10)) == .success)
+        #expect(firstOut.wait(timeout: .now() + .seconds(10)) == .success)
         #expect(lock.tryLock())
         lock.unlock()
     }

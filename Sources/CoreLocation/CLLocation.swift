@@ -27,6 +27,38 @@ public let kCLDistanceFilterNone: CLLocationDistance = -1
 public let CLLocationDistanceMax: CLLocationDistance = .greatestFiniteMagnitude
 public let CLTimeIntervalMax: TimeInterval = .greatestFiniteMagnitude
 
+#if os(WASI) && canImport(ObjectiveC)
+// With the Objective-C runtime the coordinate is a C struct (WebCLGeometry's header), as Apple's
+// CoreLocation imports it: an `@objc` property or protocol requirement can then take or return
+// it (CriticalMaps' `@objc public dynamic var coordinate`, MapKit's MKAnnotation). A Swift
+// struct never can. C gives it `init()` and `init(latitude:longitude:)`; the conformances the
+// Swift struct has elsewhere are added here.
+@_exported import WebCLGeometry
+
+extension CLLocationCoordinate2D: @retroactive Equatable, @retroactive Hashable {
+    public static func == (lhs: CLLocationCoordinate2D, rhs: CLLocationCoordinate2D) -> Bool {
+        lhs.latitude == rhs.latitude && lhs.longitude == rhs.longitude
+    }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(latitude)
+        hasher.combine(longitude)
+    }
+}
+
+extension CLLocationCoordinate2D: @retroactive Encodable, @retroactive Decodable {
+    private enum CodingKeys: String, CodingKey { case latitude, longitude }
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(latitude: try container.decode(Double.self, forKey: .latitude),
+                  longitude: try container.decode(Double.self, forKey: .longitude))
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(latitude, forKey: .latitude)
+        try container.encode(longitude, forKey: .longitude)
+    }
+}
+#else
 /// A latitude and longitude in degrees.
 public struct CLLocationCoordinate2D: Hashable, Sendable, Codable {
     public var latitude: CLLocationDegrees
@@ -37,6 +69,7 @@ public struct CLLocationCoordinate2D: Hashable, Sendable, Codable {
         self.longitude = longitude
     }
 }
+#endif
 
 public func CLLocationCoordinate2DMake(_ latitude: CLLocationDegrees, _ longitude: CLLocationDegrees) -> CLLocationCoordinate2D {
     CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
