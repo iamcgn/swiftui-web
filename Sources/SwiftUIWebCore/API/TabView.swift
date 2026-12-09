@@ -220,6 +220,96 @@ extension Tab where Value == Never, Label == DefaultTabLabel {
     }
 }
 
+// MARK: - Sections and placement
+
+/// A titled group of tabs. A sidebar shows the title over its tabs; the page's tab bar has no
+/// sidebar, so the section's tabs join the bar in the builder's order and the title is kept.
+/// The section is a view, so its tabs name their values in full (`Tab(value: Place.one)`), as
+/// tabs inside a `ForEach` do.
+public struct TabSection<Header: View, Content: View, Footer: View>: View {
+    nonisolated(unsafe) package let header: Header
+    nonisolated(unsafe) package let content: Content
+    nonisolated(unsafe) package let footer: Footer
+
+    /// Creates a section of tabs under a header view, with a footer.
+    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    public var body: some View { content }
+}
+
+extension TabSection where Footer == EmptyView {
+    /// Creates a section of tabs under a header view.
+    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header) { EmptyView() }
+    }
+}
+
+extension TabSection where Header == EmptyView, Footer == EmptyView {
+    /// Creates a section of tabs with no header.
+    nonisolated public init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }) { EmptyView() }
+    }
+}
+
+extension TabSection where Header == Text, Footer == EmptyView {
+    /// Creates a section of tabs titled by a localized string key.
+    nonisolated public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(titleKey) }) { EmptyView() }
+    }
+
+    /// Creates a section of tabs titled by a string.
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }) { EmptyView() }
+    }
+}
+
+/// Where a tab shows when the tab view adapts to a sidebar: in the bar and the sidebar
+/// (`pinned`), or in the sidebar only.
+public struct TabPlacement: Hashable, Sendable {
+    package let tag: UInt8
+    public static let automatic = TabPlacement(tag: 0)
+    public static let pinned = TabPlacement(tag: 1)
+    public static let sidebarOnly = TabPlacement(tag: 2)
+}
+
+/// A tab with a placement: the tab itself, keeping its value for the builder. The page's bar
+/// has no sidebar to keep a tab for, so every tab stays in the bar.
+public struct _PlacedTab<Base: TabContent>: TabContent {
+    public typealias TabValue = Base.TabValue
+    package let base: Base
+    package let placement: TabPlacement
+    public var body: some View { base }
+}
+
+extension TabContent {
+    /// Sets where the tab shows when the tab view adapts to a sidebar.
+    public func tabPlacement(_ placement: TabPlacement) -> some TabContent<TabValue> {
+        _PlacedTab(base: self, placement: placement)
+    }
+}
+
+/// Whether an adaptable tab view starts as a tab bar or a sidebar.
+public struct AdaptableTabBarPlacement: Hashable, Sendable {
+    package let tag: UInt8
+    public static let automatic = AdaptableTabBarPlacement(tag: 0)
+    public static let tabBar = AdaptableTabBarPlacement(tag: 1)
+    public static let sidebar = AdaptableTabBarPlacement(tag: 2)
+}
+
+extension View {
+    /// Sets whether an adaptable tab view starts as a tab bar or a sidebar. The page draws a tab
+    /// bar, so the placement is accepted and the bar stays.
+    nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { self }
+
+    /// Sets where an adaptable tab view's bar sits (iOS 27): accepted, as above.
+    nonisolated public func defaultTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement) -> some View { self }
+}
+
 // MARK: - Badges
 
 /// `badge`: a count or a text shown on the tab's item (iOS: a red capsule on the symbol).
