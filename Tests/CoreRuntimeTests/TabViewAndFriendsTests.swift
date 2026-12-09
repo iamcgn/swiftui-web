@@ -98,13 +98,13 @@ import SwiftUIWebHeadless
         #expect(TabPlacement.sidebarOnly != .pinned && AdaptableTabBarPlacement.tabBar != .sidebar)
     }
 
-    @Test func typedSection() {
-        // Tabs written with implicit values inside a section are typed by the tab view.
+    @Test func sectionWithHeader() {
+        // A section with a header: its tabs name their values in full, as in a ForEach.
         let model = PlaceModel()
         let r = runtime(TabView(selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
             TabSection {
-                Tab("One", systemImage: "1.circle", value: .one) { Text("First") }
-                Tab("Two", systemImage: "2.circle", value: .two) { Text("Second") }
+                Tab("One", systemImage: "1.circle", value: Place.one) { Text("First") }
+                Tab("Two", systemImage: "2.circle", value: Place.two) { Text("Second") }
             } header: {
                 Text("Places")
             }

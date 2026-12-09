@@ -52,19 +52,7 @@ public enum TabContentBuilder<SelectionValue: Hashable> {
 
     public static func buildBlock() -> EmptyView { EmptyView() }
     public static func buildBlock<C: View>(_ content: C) -> C { content }
-    public static func buildBlock<C: TabContent>(_ content: C) -> C where C.TabValue == SelectionValue { content }
     public static func buildBlock<each C: View>(_ content: repeat each C) -> TupleView<(repeat each C)> { TupleView((repeat each content)) }
-    // Tabs typed by the selection join as a tab content, so a `TabSection` of them is one (one
-    // overload per count: a pack can't yet require each element's value to be the selection).
-    public static func buildBlock<C0: TabContent, C1: TabContent>(_ c0: C0, _ c1: C1) -> _TupleTabContent<SelectionValue, (C0, C1)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2) -> _TupleTabContent<SelectionValue, (C0, C1, C2)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4, C5)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue, C5.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4, c5))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent, C6: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4, C5, C6)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue, C5.TabValue == SelectionValue, C6.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4, c5, c6))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent, C6: TabContent, C7: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4, C5, C6, C7)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue, C5.TabValue == SelectionValue, C6.TabValue == SelectionValue, C7.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4, c5, c6, c7))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent, C6: TabContent, C7: TabContent, C8: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7, _ c8: C8) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4, C5, C6, C7, C8)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue, C5.TabValue == SelectionValue, C6.TabValue == SelectionValue, C7.TabValue == SelectionValue, C8.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4, c5, c6, c7, c8))) }
-    public static func buildBlock<C0: TabContent, C1: TabContent, C2: TabContent, C3: TabContent, C4: TabContent, C5: TabContent, C6: TabContent, C7: TabContent, C8: TabContent, C9: TabContent>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7, _ c8: C8, _ c9: C9) -> _TupleTabContent<SelectionValue, (C0, C1, C2, C3, C4, C5, C6, C7, C8, C9)> where C0.TabValue == SelectionValue, C1.TabValue == SelectionValue, C2.TabValue == SelectionValue, C3.TabValue == SelectionValue, C4.TabValue == SelectionValue, C5.TabValue == SelectionValue, C6.TabValue == SelectionValue, C7.TabValue == SelectionValue, C8.TabValue == SelectionValue, C9.TabValue == SelectionValue { _TupleTabContent(TupleView((c0, c1, c2, c3, c4, c5, c6, c7, c8, c9))) }
     public static func buildOptional<C: View>(_ content: C?) -> C? { content }
     public static func buildIf<C: View>(_ content: C?) -> C? { content }
     public static func buildEither<T: View, F: View>(first: T) -> _ConditionalContent<T, F> { _ConditionalContent(storage: .trueContent(first)) }
@@ -236,22 +224,14 @@ extension Tab where Value == Never, Label == DefaultTabLabel {
 
 /// A titled group of tabs. A sidebar shows the title over its tabs; the page's tab bar has no
 /// sidebar, so the section's tabs join the bar in the builder's order and the title is kept.
-/// Tabs the builder can type make the section a tab content of their value, so
-/// `Tab(value: .x)` inside one names a case of the tab view's selection.
+/// The section is a view, so its tabs name their values in full (`Tab(value: Place.one)`), as
+/// tabs inside a `ForEach` do.
 public struct TabSection<Header: View, Content: View, Footer: View>: View {
     nonisolated(unsafe) package let header: Header
     nonisolated(unsafe) package let content: Content
     nonisolated(unsafe) package let footer: Footer
 
     /// Creates a section of tabs under a header view, with a footer.
-    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) where Content: TabContent {
-        self.content = content()
-        self.header = header()
-        self.footer = footer()
-    }
-
-    /// Creates a section of tabs the builder can't type (a `ForEach` of tabs is a view).
-    @_disfavoredOverload
     nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
         self.content = content()
         self.header = header()
@@ -261,17 +241,8 @@ public struct TabSection<Header: View, Content: View, Footer: View>: View {
     public var body: some View { content }
 }
 
-extension TabSection: TabContent where Content: TabContent {
-    public typealias TabValue = Content.TabValue
-}
-
 extension TabSection where Footer == EmptyView {
     /// Creates a section of tabs under a header view.
-    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content, @ViewBuilder header: () -> Header) where Content: TabContent {
-        self.init(content: content, header: header) { EmptyView() }
-    }
-
-    @_disfavoredOverload
     nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
         self.init(content: content, header: header) { EmptyView() }
     }
@@ -279,11 +250,6 @@ extension TabSection where Footer == EmptyView {
 
 extension TabSection where Header == EmptyView, Footer == EmptyView {
     /// Creates a section of tabs with no header.
-    nonisolated public init(@TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
-        self.init(content: content, header: { EmptyView() }) { EmptyView() }
-    }
-
-    @_disfavoredOverload
     nonisolated public init(@ViewBuilder content: () -> Content) {
         self.init(content: content, header: { EmptyView() }) { EmptyView() }
     }
@@ -291,34 +257,15 @@ extension TabSection where Header == EmptyView, Footer == EmptyView {
 
 extension TabSection where Header == Text, Footer == EmptyView {
     /// Creates a section of tabs titled by a localized string key.
-    nonisolated public init(_ titleKey: LocalizedStringKey, @TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
-        self.init(content: content, header: { Text(titleKey) }) { EmptyView() }
-    }
-
-    @_disfavoredOverload
     nonisolated public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.init(content: content, header: { Text(titleKey) }) { EmptyView() }
     }
 
     /// Creates a section of tabs titled by a string.
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol>(_ title: S, @TabContentBuilder<Content.TabValue> content: () -> Content) where Content: TabContent {
-        self.init(content: content, header: { Text(title) }) { EmptyView() }
-    }
-
-    @_disfavoredOverload
     nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         self.init(content: content, header: { Text(title) }) { EmptyView() }
     }
-}
-
-/// Tabs the builder joined, each typed by the tab view's selection: the joined views, typed
-/// too, so a section of them is a tab content.
-public struct _TupleTabContent<Value: Hashable, T>: TabContent {
-    public typealias TabValue = Value
-    nonisolated(unsafe) package let tuple: TupleView<T>
-    nonisolated package init(_ tuple: TupleView<T>) { self.tuple = tuple }
-    public var body: some View { tuple }
 }
 
 /// Where a tab shows when the tab view adapts to a sidebar: in the bar and the sidebar
