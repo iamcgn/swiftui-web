@@ -1873,6 +1873,13 @@ def package_name_of(target, app):
 
 
 IMPLICIT_FOUNDATION = '.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"], .when(platforms: [.wasi]))'
+# A file that calls Core Text (`CTLineCreateWithAttributedString`, `CGGlyph`) without importing it:
+# on iOS `import UIKit` brings Core Text with it, here UIKit can't re-export the shadow (it lives
+# in Packages/Shadows, which depends on UIKitWeb). Such a target imports it implicitly on wasm,
+# as with Foundation above (README, "Naming Foundation").
+NAMES_CORE_TEXT = re.compile(r"(?<![\w.])(?:CT(?:Font|Line|Run|Frame|Typesetter|ParagraphStyle|TextTab|RubyAnnotation|Glyph)\w*|kCT[A-Z]\w*|CGGlyph)\b")
+IMPORTS_CORE_TEXT = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(?:\w+\s+)?CoreText\b", re.M)
+IMPLICIT_CORE_TEXT = '.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"], .when(platforms: [.wasi]))'
 # A package's macro builds for the host against the swift-syntax SwiftUIWeb resolves, which can be
 # newer than the one the package pins. Older swift-syntax modules imported Foundation, so a macro
 # could use Foundation's String members (TCA's ReducerMacro, `capitalized`) without importing it.
@@ -2039,6 +2046,11 @@ def names_foundation_without_importing(text, ios=False):
     if IMPORTS_FOUNDATION.search(text):
         return False
     return bool(FOUNDATION_QUALIFIED.search(text)) or (bool(CALLS_PTHREAD.search(text)) and not SEES_WASILIBC.search(text))
+
+
+def names_core_text_without_importing(text, ios=False):
+    text = wasm_active_text(text, ios)
+    return not IMPORTS_CORE_TEXT.search(text) and bool(NAMES_CORE_TEXT.search(text))
 
 
 def render_manifest(parts, drops=None, adds=None):
@@ -2402,6 +2414,7 @@ def cmd_prepare(args):
                 continue
             used = set()
             foundation_name = False
+            core_text_name = False
             package_bundle = False
             declares_module = False
             wraps_c = bool(t.get("remote")) and any((t["remote"], d) in c_targets for d in t["deps"])
@@ -2418,6 +2431,7 @@ def cmd_prepare(args):
                 text = (clone_dir / f).read_text(errors="replace")
                 traits_needed |= set(app_traits.needed_in_text(text))
                 foundation_name = foundation_name or names_foundation_without_importing(text, args.ios and not wraps_c)
+                core_text_name = core_text_name or names_core_text_without_importing(text, args.ios and not wraps_c)
                 package_bundle = package_bundle or "Bundle.module" in text
                 declares_module = declares_module or re.search(r"\bstatic\s+(?:var|let)\s+module\b", text) is not None
                 if args.ios and not wraps_c:
@@ -2517,6 +2531,8 @@ def cmd_prepare(args):
             settings = [f".swiftLanguageMode(.{t['mode']})"] + t["settings"] + [package_flag]
             if foundation_name:
                 settings.append(IMPLICIT_FOUNDATION)
+            if core_text_name:
+                settings.append(IMPLICIT_CORE_TEXT)
             extra = [json.dumps(d) for d in t["deps"]]
             if t.get("syntax"):
                 uses_syntax = True

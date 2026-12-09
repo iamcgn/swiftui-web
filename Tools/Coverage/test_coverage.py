@@ -2,7 +2,8 @@
 """Fixtures for the coverage tools: `python3 -I Tools/Coverage/test_coverage.py`.
 
 surface.py infers an associated type (`Body`, `Iterator`) only for a type that conforms to a
-protocol declaring it, and report.py says which branches of `#if os(iOS)` the shards built.
+protocol declaring it, report.py says which branches of `#if os(iOS)` the shards built, and
+sweep.py imports Core Text implicitly for a file that calls it importing only UIKit.
 """
 import json
 import subprocess
@@ -15,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import report  # noqa: E402
 import surface  # noqa: E402
+import sweep  # noqa: E402
 
 
 def symbol(pid, path, kind):
@@ -87,6 +89,19 @@ class IosRewriteLabel(unittest.TestCase):
         self.assertEqual(mode, "mixed")
         self.assertIn("batches 0, 2 with the iOS rewrite", text)
         self.assertIn("batch 1 without it", text)
+
+
+class ImplicitCoreText(unittest.TestCase):
+    def test_core_text_names_without_the_import(self):
+        uses = "import UIKit\nlet line = CTLineCreateWithAttributedString(text)\nvar glyph: CGGlyph = 0\n"
+        self.assertTrue(sweep.names_core_text_without_importing(uses))
+        self.assertTrue(sweep.names_core_text_without_importing("let key = kCTFontAttributeName"))
+        self.assertFalse(sweep.names_core_text_without_importing("import CoreText\n" + uses))
+        self.assertFalse(sweep.names_core_text_without_importing("@preconcurrency import CoreText\n" + uses))
+        # An app's own CT-named type, a member and a name in a longer word are not Core Text's.
+        self.assertFalse(sweep.names_core_text_without_importing("final class CTButton {}\nlet x = a.CTFontSize\nlet y = myCGGlyph"))
+        # Only the branch a wasm build compiles counts.
+        self.assertFalse(sweep.names_core_text_without_importing("#if os(macOS)\nlet f = CTFontCreateWithName(n, 12, nil)\n#endif\n"))
 
 
 if __name__ == "__main__":

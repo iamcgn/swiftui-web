@@ -147,6 +147,10 @@ a target that calls `pthread_` functions with C imports for Darwin and Glibc onl
 swiftSettings: [.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"], .when(platforms: [.wasi]))]
 ```
 
+Core Text likewise comes with `import UIKit` on iOS, so a target whose files call it
+(`CTLineCreateWithAttributedString`, `CGGlyph`) without importing CoreText imports it implicitly
+the same way, with `"CoreText"` in place of `"Foundation"`.
+
 `Examples/Landing` is the project's landing page written in SwiftUI and rendered by SwiftUIWeb: a
 sales page with live controls and the support matrix (generated from `Docs/support.json` by
 `scripts/gen-progress.py`). `scripts/build-landing.sh` builds it into `Examples/Landing/dist`
