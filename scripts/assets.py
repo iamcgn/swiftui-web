@@ -304,6 +304,17 @@ def font_name(data, tables, wanted):
     return best
 
 
+def apple_font(data, tables):
+    """Whether a font is one of Apple's (SF Pro, SF Mono, New York…), whose license allows only
+    mock-ups for Apple's platforms and no redistribution: its copyright, trademark, manufacturer
+    or license entry names Apple, or its family is one of Apple's system families."""
+    for name_id in (0, 7, 8, 13):
+        if "apple" in (font_name(data, tables, name_id) or "").lower():
+            return True
+    family = (font_name(data, tables, 1) or "").lstrip(".")
+    return family == "SF" or family.startswith("SF ") or family.startswith("New York") or family.startswith("San Francisco")
+
+
 def font_metrics(path):
     """What the runtime needs from a font file: its names and the vertical metrics in font units
     (`head`, `hhea`, `OS/2`, `post`), so no binary parsing happens in the browser."""
@@ -400,6 +411,12 @@ def main():
     # PostScript name, which `Font.custom` names, with the file copied beside the images.
     fonts = {}
     for path in find_fonts(source):
+        data = path.read_bytes()
+        if apple_font(data, font_tables(data)):
+            # Never published: Apple's font license forbids redistributing it (a corpus app may
+            # keep one for its App Store screenshots). The page draws that text in its fallback.
+            warn(f"{path.relative_to(source)}: left out, an Apple font (its license allows no redistribution)")
+            continue
         metrics = font_metrics(path)
         if metrics is None: continue
         relative = path.relative_to(source)
