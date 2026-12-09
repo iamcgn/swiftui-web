@@ -293,13 +293,20 @@ extension NSAttributedString {
 extension NSMutableAttributedString {
     /// The characters as a mutable string: editing it edits this attributed string, as
     /// Foundation's `mutableString` proxy does (IceCubes inserts with `mutableString.insert`).
-    /// Each access reads the characters as they are then.
+    /// A proxy kept across the owner's own edits reads and edits its characters as they are then.
     public var mutableString: NSMutableString { _WebAttributedMutableString(owner: self) }
 }
 
-/// The mutable string an attributed string hands out: each change goes through the owner's
-/// `replaceCharacters(in:with:)`, so its attributes move with the characters.
+/// The mutable string an attributed string hands out: it reads the owner's characters as they
+/// are at each read, and each change goes through the owner's `replaceCharacters(in:with:)`, so
+/// its attributes move with the characters.
 final class _WebAttributedMutableString: NSMutableString, @unchecked Sendable {
+    override var string: String {
+        get { owner?.string ?? super.string }
+        set { super.string = newValue }
+    }
+    override var utf16: [UInt16] { owner.map { Array($0.string.utf16) } ?? super.utf16 }
+
     private let owner: NSMutableAttributedString?
 
     init(owner: NSMutableAttributedString) {
@@ -318,7 +325,6 @@ final class _WebAttributedMutableString: NSMutableString, @unchecked Sendable {
     override func replaceCharacters(in range: NSRange, with aString: String) {
         guard let owner else { return super.replaceCharacters(in: range, with: aString) }
         owner.replaceCharacters(in: range, with: aString)
-        string = owner.string
     }
 
     override func append(_ aString: String) {

@@ -14,6 +14,16 @@ extension String {
 }
 
 #if !os(WASI)
+/// An image imported from a file, as an app's image transferable reads one.
+#if !canImport(Darwin)
+private struct ImportedImage: Transferable {
+    let data: Data
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { received in ImportedImage(data: try Data(contentsOf: received.file)) }
+    }
+}
+#endif
+
 @Suite @MainActor struct HipstapaperAPIsTests {
     /// `ToolbarItem(id: .shareItem)` finds the app's `static let` on `String`, as SwiftUI's
     /// string-identified item does, and the toolbar sees the item under that identifier.
@@ -140,8 +150,8 @@ extension String {
         #expect(renamed == 1)
     }
 
-    /// `NSItemProvider(contentsOf:)` carries a file (here its URL, named after the file; a web URL
-    /// gives nil).
+    /// `NSItemProvider(contentsOf:)` carries a file, named after it, as the type its extension
+    /// names and then as a file URL; a web URL gives nil.
     @Test func anItemProviderForAFile() {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("photo-\(UUID().uuidString).png")
         #expect(FileManager.default.createFile(atPath: file.path, contents: Data([0x89, 0x50, 0x4E, 0x47])))
@@ -149,8 +159,32 @@ extension String {
         let provider = NSItemProvider(contentsOf: file)
         #expect(provider != nil)
         #if !canImport(Darwin)
-        #expect(provider?.suggestedName == file.lastPathComponent && provider?.registeredTypeIdentifiers == ["public.file-url"])
+        #expect(provider?.suggestedName == file.lastPathComponent && provider?.registeredTypeIdentifiers == ["public.png", "public.file-url"])
         #expect(NSItemProvider(contentsOf: URL(string: "https://example.com/photo.png")) == nil)
+        #endif
+    }
+
+    /// A PNG file's provider hands an image importer the file's bytes (#650), as IceCubes' editor
+    /// tries before it falls back to inserting the URL as text; a file of no declared type is data.
+    @Test func aFileItemProviderLoadsAsAnImage() throws {
+        #if !canImport(Darwin)
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52])
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("sample-\(UUID().uuidString).png")
+        try png.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let provider = try #require(NSItemProvider(contentsOf: file))
+        #expect(provider.hasItemConformingToTypeIdentifier(UTType.png.identifier))
+        var received: Data?
+        provider.loadTransferable(type: ImportedImage.self) { result in received = try? result.get().data }
+        #expect(received == png)
+        var bytes: Data?
+        provider.loadDataRepresentation(for: .image) { data, _ in bytes = data }
+        #expect(bytes == png)
+
+        let odd = FileManager.default.temporaryDirectory.appendingPathComponent("blob-\(UUID().uuidString).zzq")
+        try Data([1, 2, 3]).write(to: odd)
+        defer { try? FileManager.default.removeItem(at: odd) }
+        #expect(NSItemProvider(contentsOf: odd)?.registeredTypeIdentifiers == ["public.data", "public.file-url"])
         #endif
     }
 

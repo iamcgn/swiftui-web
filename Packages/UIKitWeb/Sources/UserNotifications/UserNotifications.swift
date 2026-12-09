@@ -174,6 +174,11 @@ public final class UNNotificationAttachment: @unchecked Sendable {
             guard let known = Self.types[url.pathExtension.lowercased()] else { throw UNError(.attachmentUnrecognizedType) }
             type = known
         }
+        // The file has to be on disk when the attachment is made, as Apple's documentation says.
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            throw UNError(.attachmentInvalidURL)
+        }
         self.init(identifier: identifier.isEmpty ? UUID().uuidString : identifier, url: url, type: type)
     }
 

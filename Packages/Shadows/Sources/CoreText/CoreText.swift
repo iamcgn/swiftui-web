@@ -7,6 +7,7 @@
 // Apple's do. The typesetter, lines and runs are in Typesetter.swift; `CTFont` isn't here.
 #if os(WASI)
 @_exported import WebFoundation
+import WebGraphics
 
 /// Where a registered font is available.
 public enum CTFontManagerScope: UInt32, Sendable {

@@ -37,6 +37,17 @@ FOUNDATION_HALF = re.compile(
 FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
+def code_runs(line, mask, start):
+    """`line` (which starts at `start` in the text `mask` was made from) as consecutive
+    (begin, end, is_code) runs."""
+    runs, a = [], 0
+    for k in range(1, len(line) + 1):
+        if k == len(line) or bool(mask[start + k]) != bool(mask[start + a]):
+            runs.append((a, k, bool(mask[start + a])))
+            a = k
+    return runs
+
+
 def code_mask(text):
     """One byte per character of `text`: 1 where it is Swift code, 0 inside a comment, a string
     literal (plain, multi-line or raw, apart from the code of its interpolations) or a `#/…/#`
@@ -130,10 +141,15 @@ def rewrite(text: str) -> str:
         offset += len(line) + 1
         at_code = bool(line) and mask[start]
         if at_code and CONDITION.match(line):
-            line = IOS.sub("true", line)
-            if FOUNDATION_GUARD.search(line):
-                line = WASI.sub("false", line)
-            lines[i] = line
+            # Only the directive's code changes: a trailing comment that names FoundationNetworking
+            # or spells `os(iOS)` neither changes what the condition means nor is rewritten.
+            runs = code_runs(line, mask, start)
+            guards = any(FOUNDATION_GUARD.search(line[a:b]) for a, b, code in runs if code)
+            lines[i] = "".join(
+                ((WASI.sub("false", IOS.sub("true", line[a:b])) if guards else IOS.sub("true", line[a:b]))
+                 if code else line[a:b])
+                for a, b, code in runs
+            )
         else:
             line = FOUNDATION_HALF_QUALIFIED.sub(
                 lambda m: "Foundation." if mask[start + m.start()] else m.group(0), line
@@ -209,6 +225,11 @@ SELF_TEST = [
     ('let e = #""""#; let f = FoundationEssentials.URL.self', 'let e = #""""#; let f = Foundation.URL.self'),
     ('let q = "a\\"b FoundationEssentials.Data"; f(FoundationEssentials.Data())',
      'let q = "a\\"b FoundationEssentials.Data"; f(Foundation.Data())'),
+    # A trailing comment changes neither what a directive means nor its own text.
+    ("#if !os(WASI) // FoundationNetworking\nlet x = 1\n#endif", "#if !os(WASI) // FoundationNetworking\nlet x = 1\n#endif"),
+    ("#if os(iOS) /* os(iOS) */ || canImport(Foundation) && !os(WASI) // os(iOS)",
+     "#if true /* os(iOS) */ || canImport(Foundation) && !false // os(iOS)"),
+    ("#if os(macOS) // was os(iOS), FoundationNetworking", "#if os(macOS) // was os(iOS), FoundationNetworking"),
 ]
 
 

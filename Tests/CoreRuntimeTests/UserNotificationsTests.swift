@@ -183,9 +183,28 @@ import WebFoundation
     }
 
     @Test func attachmentsTakeAFileOfATypeNotificationsShow() throws {
-        let photo = try UNNotificationAttachment(identifier: "photo", url: URL(fileURLWithPath: "/tmp/cat.JPG"), options: nil)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("attachments-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0x4A, 0x46, 0x49, 0x46, 0, 0x01, 0xFF, 0xD9])
+        let cat = folder.appendingPathComponent("cat.JPG")
+        try jpeg.write(to: cat)
+        let clip = folder.appendingPathComponent("clip")
+        try Data([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]).write(to: clip)
+        let photo = try UNNotificationAttachment(identifier: "photo", url: cat, options: nil)
         #expect(photo.identifier == "photo" && photo.type == "public.jpeg" && photo.url.lastPathComponent == "cat.JPG")
-        let hinted = try UNNotificationAttachment(identifier: "", url: URL(fileURLWithPath: "/tmp/clip"),
+        // A file that isn't on disk, or a folder, is no attachment (#693).
+        do {
+            _ = try UNNotificationAttachment(identifier: "missing", url: folder.appendingPathComponent("missing.jpg"))
+            Issue.record("a missing file was taken")
+        } catch UNError.attachmentInvalidURL {}
+        let album = folder.appendingPathComponent("album.jpg")
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        do {
+            _ = try UNNotificationAttachment(identifier: "album", url: album)
+            Issue.record("a folder was taken")
+        } catch UNError.attachmentInvalidURL {}
+        let hinted = try UNNotificationAttachment(identifier: "", url: clip,
                                                   options: [UNNotificationAttachmentOptionsTypeHintKey: "public.mpeg-4",
                                                             UNNotificationAttachmentOptionsThumbnailHiddenKey: true])
         #expect(hinted.type == "public.mpeg-4" && !hinted.identifier.isEmpty)
