@@ -5,7 +5,8 @@
 // `CFRunLoopGetCurrent()` are one loop, every mode is that loop, and its turns are the main
 // actor's: an added observer hears `.entry` once, then on each turn `.beforeTimers`,
 // `.beforeSources` and `.beforeWaiting` once the work queued on the main actor has run, and
-// `.afterWaiting` when the loop wakes for its next frame.
+// `.afterWaiting` when the loop wakes for its next frame. Observers of one activity hear it
+// lowest order first.
 #if os(WASI)
 
 /// The stages of a run loop's turn that an observer can hear.
@@ -35,32 +36,93 @@ public struct CFRunLoopMode: Hashable, Sendable, RawRepresentable {
 public let kCFRunLoopDefaultMode: CFRunLoopMode! = .defaultMode
 public let kCFRunLoopCommonModes: CFRunLoopMode! = .commonModes
 
-/// The main run loop: the browser's event loop.
+/// The main run loop: the browser's event loop. One driver runs its turns on the main actor
+/// and tells each activity to the observers that asked for it, lowest order first; observers
+/// with the same order hear it in the order they were added.
 public final class CFRunLoop: @unchecked Sendable {
     static let main = CFRunLoop()
     private let lock = NSLock()
     private var observers: [ObjectIdentifier: CFRunLoopObserver] = [:]
+    private var addedAt: [ObjectIdentifier: UInt64] = [:]
+    private var entered: Set<ObjectIdentifier> = []
+    private var nextAdd: UInt64 = 0
+    private var driving = false
 
     private init() {}
 
     func add(_ observer: CFRunLoopObserver) {
+        let key = ObjectIdentifier(observer)
         lock.lock()
-        let added = observers.updateValue(observer, forKey: ObjectIdentifier(observer)) == nil
+        guard observers[key] == nil else { lock.unlock(); return }
+        observers[key] = observer
+        addedAt[key] = nextAdd
+        nextAdd += 1
+        let start = !driving
+        driving = true
         lock.unlock()
-        if added { observer._start(in: self) }
+        observer._added(to: self)
+        if start { Task { @MainActor [self] in await self.drive() } }
     }
 
     func remove(_ observer: CFRunLoopObserver) {
+        let key = ObjectIdentifier(observer)
         lock.lock()
-        let removed = observers.removeValue(forKey: ObjectIdentifier(observer)) != nil
+        observers[key] = nil
+        addedAt[key] = nil
+        entered.remove(key)
         lock.unlock()
-        if removed { observer._stop() }
     }
 
     func contains(_ observer: CFRunLoopObserver) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         return observers[ObjectIdentifier(observer)] != nil
+    }
+
+    /// The observers in calling order, and whether each is hearing the loop for the first time.
+    private func turnOrder() -> [(observer: CFRunLoopObserver, entering: Bool)] {
+        lock.lock()
+        defer { lock.unlock() }
+        let sorted = observers.values.sorted { first, second in
+            if first.order != second.order { return first.order < second.order }
+            return (addedAt[ObjectIdentifier(first)] ?? 0) < (addedAt[ObjectIdentifier(second)] ?? 0)
+        }
+        return sorted.map { observer in
+            let key = ObjectIdentifier(observer)
+            return (observer, entered.insert(key).inserted)
+        }
+    }
+
+    /// Tells `activity` to every observer, after `.entry` to those that haven't heard the loop yet.
+    @MainActor private func tell(_ activity: CFRunLoopActivity) {
+        let listeners = turnOrder()
+        for listener in listeners where listener.entering && contains(listener.observer) {
+            listener.observer.hear(.entry)
+        }
+        for listener in listeners where contains(listener.observer) {
+            listener.observer.hear(activity)
+        }
+    }
+
+    /// Stops driving once no observer is left; an observer added later starts it again.
+    private func idle() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if observers.isEmpty { driving = false }
+        return !driving
+    }
+
+    @MainActor private func drive() async {
+        while !idle() {
+            // The work already queued on the main actor runs first: the loop is about to sleep.
+            await Task.yield()
+            tell(.beforeTimers)
+            tell(.beforeSources)
+            tell(.beforeWaiting)
+            if idle() { return }
+            try? await Task.sleep(nanoseconds: 16_666_667)
+            tell(.afterWaiting)
+        }
     }
 }
 
@@ -72,7 +134,6 @@ public final class CFRunLoopObserver: @unchecked Sendable {
     let order: CFIndex
     private var block: ((CFRunLoopObserver?, CFRunLoopActivity) -> Void)?
     private var valid = true
-    private var turns: Task<Void, Never>?
     private weak var loop: CFRunLoop?
     private let lock = NSLock()
 
@@ -95,58 +156,27 @@ public final class CFRunLoopObserver: @unchecked Sendable {
         lock.lock()
         valid = false
         block = nil
-        let task = turns
-        turns = nil
         let owner = loop
         loop = nil
         lock.unlock()
-        task?.cancel()
         owner?.remove(self)
     }
 
-    func _start(in runLoop: CFRunLoop) {
+    func _added(to runLoop: CFRunLoop) {
         lock.lock()
-        guard valid, turns == nil else { lock.unlock(); return }
         loop = runLoop
-        turns = Task { @MainActor [self] in await self.runTurns() }
         lock.unlock()
     }
 
-    func _stop() {
-        lock.lock()
-        let task = turns
-        turns = nil
-        loop = nil
-        lock.unlock()
-        task?.cancel()
-    }
-
-    /// Runs the block for `activity` if the observer asked for it; false once it should stop.
-    @MainActor private func hear(_ activity: CFRunLoopActivity) -> Bool {
-        guard !Task.isCancelled else { return false }
+    /// Runs the block for `activity` if the observer asked for it.
+    @MainActor func hear(_ activity: CFRunLoopActivity) {
+        guard activities.contains(activity) else { return }
         lock.lock()
         let running = valid ? block : nil
         lock.unlock()
-        guard let running else { return false }
-        guard activities.contains(activity) else { return true }
+        guard let running else { return }
         running(self, activity)
-        if !repeats {
-            invalidate()
-            return false
-        }
-        // The block may have removed or invalidated its observer.
-        return isValid && !Task.isCancelled
-    }
-
-    @MainActor private func runTurns() async {
-        guard hear(.entry) else { return }
-        while true {
-            // The work already queued on the main actor runs first: the loop is about to sleep.
-            await Task.yield()
-            guard hear(.beforeTimers), hear(.beforeSources), hear(.beforeWaiting) else { return }
-            try? await Task.sleep(nanoseconds: 16_666_667)
-            guard hear(.afterWaiting) else { return }
-        }
+        if !repeats { invalidate() }
     }
 }
 

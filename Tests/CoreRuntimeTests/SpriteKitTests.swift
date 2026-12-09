@@ -5,6 +5,10 @@
 import Testing
 @testable import SpriteKit
 import WebGraphics
+#if canImport(CoreGraphics) && canImport(ImageIO) && !os(WASI)
+import CoreGraphics
+import ImageIO
+#endif
 
 @Suite @MainActor struct SpriteKitTests {
     final class CountingScene: SKScene {
@@ -185,4 +189,28 @@ import WebGraphics
         front.removeFromParent()
         #expect(group.children.count == 1)
     }
+    #if canImport(CoreGraphics) && canImport(ImageIO) && !os(WASI)
+    // On Apple platforms CGImage is CoreGraphics's: a texture of one keeps its pixels.
+    @Test func aTextureOfACGImageKeepsItsPixels() throws {
+        let context = try #require(CGContext(data: nil, width: 4, height: 3, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 3))
+        let cgImage = try #require(context.makeImage())
+        let texture = SKTexture(cgImage: cgImage)
+        #expect(texture.size == CGSize(width: 4, height: 3))
+        let sprite = SKSpriteNode(texture: texture)
+        #expect(sprite.size == CGSize(width: 4, height: 3))
+
+        let png = try #require(texture.image?.pngData())
+        let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let reader = try #require(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        reader.draw(decoded, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let bytes = try #require(reader.data)
+        let pixel = (0..<4).map { bytes.load(fromByteOffset: $0, as: UInt8.self) }
+        #expect(pixel[0] > 250 && pixel[1] < 5 && pixel[2] < 5 && pixel[3] > 250)
+    }
+    #endif
 }

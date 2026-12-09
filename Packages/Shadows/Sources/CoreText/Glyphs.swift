@@ -110,6 +110,21 @@ enum _GlyphTable {
     }
 }
 
+/// The font files read so far (registered or made into a `CGFont`), by their PostScript, full
+/// and family names: their `cmap` says which characters a font has glyphs for.
+enum _FontFiles {
+    nonisolated(unsafe) private static var fonts: [String: CGFont] = [:]
+
+    static func remember(_ font: CGFont) {
+        for name in [font.postScriptName, font.fullName, font.familyName] {
+            if let name, !name.isEmpty { fonts[name] = font }
+        }
+    }
+
+    /// The file of `font`, when it was read.
+    static func file(of font: CTFont) -> CGFont? { fonts[font.fontName] ?? fonts[font.familyName] }
+}
+
 /// The glyphs of `range` of the run (a length of 0 runs to the end of the run): one for each
 /// grapheme cluster.
 public func CTRunGetGlyphs(_ run: CTRun, _ range: CFRange, _ buffer: UnsafeMutablePointer<CGGlyph>) {
@@ -129,7 +144,9 @@ public func CTRunGetGlyphs(_ run: CTRun, _ range: CFRange, _ buffer: UnsafeMutab
 public func CTRunGetGlyphsPtr(_ run: CTRun) -> UnsafePointer<CGGlyph>? { nil }
 
 /// The glyphs of `count` UTF-16 code units: a surrogate pair's glyph on its first unit and 0 on
-/// the second, as Core Text's. True when every character has a glyph.
+/// the second, as Core Text's. True when every character has a glyph. A character the font's
+/// file has no glyph for (its `cmap`, for a font read from a file) gets 0; the page's fonts
+/// can't be asked, so for them every character has one.
 @discardableResult
 public func CTFontGetGlyphsForCharacters(_ font: CTFont, _ characters: UnsafePointer<UniChar>,
                                          _ glyphs: UnsafeMutablePointer<CGGlyph>, _ count: CFIndex) -> Bool {
@@ -143,7 +160,12 @@ public func CTFontGetGlyphsForCharacters(_ font: CTFont, _ characters: UnsafePoi
         if pair { glyphs[index + 1] = 0 }
         index += pair ? 2 : 1
     }
-    let texts = characterStarts.map(\.1)
+    let file = _FontFiles.file(of: font)
+    let texts = characterStarts.map { start in
+        // A character the font's file doesn't cover is left out ("" is no glyph).
+        guard let file, let scalar = start.1.unicodeScalars.first, file._glyphIndex(for: scalar) == 0 else { return start.1 }
+        return ""
+    }
     let numbered = MainActor.assumeIsolated { texts.map(_GlyphTable.glyph(for:)) }
     for ((start, _), glyph) in zip(characterStarts, numbered) { glyphs[start] = glyph }
     return !numbered.contains(0)

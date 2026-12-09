@@ -40,6 +40,7 @@ public func CTFontCreateWithFontDescriptor(_ descriptor: CTFontDescriptor, _ siz
 /// The font of a graphics font's PostScript name; the system font when it has none.
 public func CTFontCreateWithGraphicsFont(_ graphicsFont: CGFont, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?,
                                          _ attributes: CTFontDescriptor?) -> CTFont {
+    _FontFiles.remember(graphicsFont)
     guard let name = graphicsFont.postScriptName, let font = UIFont(name: name, size: _size(size)) else {
         return UIFont.systemFont(ofSize: _size(size))
     }

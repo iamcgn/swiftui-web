@@ -118,5 +118,25 @@ import WebFoundation
         #expect(heard.count == 1 && !CFRunLoopObserverIsValid(observer))
         #expect(!CFRunLoopContainsObserver(CFRunLoopGetMain(), observer, .commonModes))
     }
+
+    // Observers of one activity hear it lowest order first, whichever was added first.
+    @MainActor @Test func runLoopObserversHearAnActivityLowestOrderFirst() async {
+        final class Heard { var orders: [CFIndex] = [] }
+        for orders in [[10, -10], [-10, 10]] as [[CFIndex]] {
+            let heard = Heard()
+            var observers: [CFRunLoopObserver] = []
+            for order in orders {
+                let observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, true, order) { _, _ in
+                    heard.orders.append(order)
+                    if heard.orders.count == 2 { observers.forEach { CFRunLoopRemoveObserver(CFRunLoopGetMain(), $0, .commonModes) } }
+                }!
+                observers.append(observer)
+            }
+            observers.forEach { CFRunLoopAddObserver(CFRunLoopGetMain(), $0, .commonModes) }
+            for _ in 0..<200 where heard.orders.count < 2 { await Task.yield() }
+            #expect(heard.orders == [-10, 10])
+            observers.forEach { CFRunLoopObserverInvalidate($0) }
+        }
+    }
     #endif
 }

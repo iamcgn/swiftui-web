@@ -87,6 +87,40 @@ import WebGraphics
         #expect(canvas.drawing.strokes.first?.path.first?.location.y == 200)
     }
 
+    // SwiftUIExperiments' drawing workspace erases with PKEraserTool(.bitmap, width: 24).
+    @Test func aBitmapEraserCutsOnlyWhatItCrossesAndUndoesWhole() throws {
+        let (canvas, _) = canvas()
+        let undo = try #require(canvas.undoManager)
+        undo.groupsByEvent = false
+        undo.removeAllActions()
+        let points = [CGPoint(x: 20, y: 100), CGPoint(x: 280, y: 100)].map {
+            PKStrokePoint(location: $0, timeOffset: 0, size: CGSize(width: 4, height: 4), opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
+        }
+        let line = PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: points, creationDate: Date()))
+        canvas.drawing = PKDrawing(strokes: [line])
+        canvas.tool = PKEraserTool(.bitmap, width: 24)
+        undo.beginUndoGrouping()
+        drag([CGPoint(x: 150, y: 64), CGPoint(x: 150, y: 100), CGPoint(x: 150, y: 136)])
+        undo.endUndoGrouping()
+
+        // The 24-point circle at (150, 100) cuts the line from x 138 to 162.
+        let pieces = canvas.drawing.strokes
+        #expect(pieces.count == 2)
+        #expect(pieces.first?.path.first?.location == CGPoint(x: 20, y: 100))
+        #expect(pieces.first.map { abs($0.path[$0.path.count - 1].location.x - 138) < 0.01 } == true)
+        #expect(pieces.last.map { abs($0.path[0].location.x - 162) < 0.01 } == true)
+        #expect(pieces.last?.path.last?.location == CGPoint(x: 280, y: 100))
+        #expect(pieces.allSatisfy { $0.ink.inkType == .pen && $0.path.allSatisfy { $0.location.y == 100 } })
+
+        undo.undo()
+        #expect(canvas.drawing.strokes == [line])
+
+        // A vector eraser takes the whole line.
+        canvas.tool = PKEraserTool(.vector)
+        drag([CGPoint(x: 150, y: 60), CGPoint(x: 150, y: 140)], start: 2)
+        #expect(canvas.drawing.strokes.isEmpty)
+    }
+
     @Test func aPencilOnlyCanvasIgnoresFingersButTakesAPen() {
         let (canvas, _) = canvas()
         canvas.drawingPolicy = .pencilOnly
