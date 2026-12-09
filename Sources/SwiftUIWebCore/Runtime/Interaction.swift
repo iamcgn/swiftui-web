@@ -462,11 +462,17 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
 
     package func pressBegan() {}
     package func pressBegan(at point: CGPoint) { if modifier.count > 1 { recognizer.began(event(point)) } }
-    package func pressEnded(inside: Bool) {}
+    /// A press with no point: the accessibility overlay's click or Return on the focused element,
+    /// which is one tap, as an assistive technology's activation is (issue 589).
+    package func pressEnded(inside: Bool) { if inside, modifier.count == 1 { modifier.action.run() } }
     package func pressEnded(inside: Bool, at point: CGPoint) {
         if modifier.count > 1 { recognizer.ended(event(point), inside: inside) } else if inside { modifier.action.run() }
     }
-    package var semantics: SemanticsNode { SemanticsNode(role: .button, label: "", frame: frameInRoot, identifier: identifier) }
+    /// The element reads as what it holds (a card's title and its labels), since it stands for
+    /// its children.
+    package var semantics: SemanticsNode {
+        SemanticsNode(role: .button, label: _accessibleLabel(of: child), frame: frameInRoot, identifier: identifier)
+    }
 }
 
 /// `_PlainSpacingModifier`: transparent for layout, plain spacing outward.
@@ -475,7 +481,8 @@ package final class PlainSpacingNode<Content: View>: UnaryLayoutModifierNode<Con
     override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
 }
 
-/// What a control's label reads as to assistive technologies: the texts inside, else the
+/// What a control's label reads as to assistive technologies: the texts inside (a text's own
+/// `accessibilityLabel` in place of its words), else the
 /// images' labels; a system symbol reads as its description ("plus" → "Add", as SwiftUI labels
 /// an image-only button); an `accessibilityLabel` inside stands for what it wraps (an
 /// icon-only label's title, as in a toolbar's More menu).
@@ -489,7 +496,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
             if let label = attributed.attributes.label { return [label] }
             if attributed.attributes.hidden == false { return labelsIgnoringHidden(under: node) }
         }
-        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
             if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
@@ -499,7 +506,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
     }
     func labelsIgnoringHidden(under node: ViewNode) -> [String] {
         if let attributed = node as? any _AccessibilityAttributing, let label = attributed.attributes.label { return [label] }
-        if let text = node as? TextNode { return [text.view.resolvedString] }
+        if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
             if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
