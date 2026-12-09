@@ -3159,6 +3159,12 @@
           "noFixture": "Scenes move each frame; CoreRuntimeTests SpriteKitTests hold the painted shapes, the point conversions, the actions, the update hooks, touch delivery and lookup."
         },
         {
+          "api": "ARSession / ARSessionDelegate / ARConfiguration and its subclasses / ARVideoFormat / ARAnchor / ARFaceAnchor / ARCamera / ARFrame / ARError (ARKit)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-12-08, SwiftUIExperiments' eye drawing and adaptive text): a page has no TrueDepth camera or tracked pose, so every configuration's isSupported is false with no video formats, running one fails the session with ARError.unsupportedConfiguration through its delegate after run returns, and no frame or anchor is delivered; anchors, faces (blend shapes, look-at point) and cameras an app builds keep their values. ARKit passes on SceneKit and UIKit. Not done: ARSCNView, ARSKView, raycasts, world maps, reference images.",
+          "noFixture": "Nothing to draw; CoreRuntimeTests ARKitTests checks the unsupported configurations, the failed run and the anchors"
+        },
+        {
           "api": "CTTelephonyNetworkInfo / CTCarrier / CTCellularData / CTRadioAccessTechnology (CoreTelephony)",
           "status": "stub",
           "notes": "pf-everyday (2026-11-26, OldOS's status bar): a page has no cellular radio, so the network info names no carrier and no radio technology, the notifiers never fire, and cellular data reads not restricted. The radio technology constants and change notifications are Apple's names.",
