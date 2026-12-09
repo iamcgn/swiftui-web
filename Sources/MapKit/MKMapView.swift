@@ -19,7 +19,6 @@ import SwiftUI
     var coordinate: CLLocationCoordinate2D { get }
     @objc optional var title: String? { get }
     @objc optional var subtitle: String? { get }
-    @objc optional func setCoordinate(_ newCoordinate: CLLocationCoordinate2D)
 }
 #else
 /// An object that provides map-related data to a map view.
