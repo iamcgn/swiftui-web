@@ -84,4 +84,8 @@ done
 # The full SF Symbol layout table (sw-symbols): fetched by the host on the first symbol outside
 # the built-in set.
 cp "$ROOT/Fixtures/Goldens/symbol/metrics-full.txt" "$BUNDLE/assets/symbol-metrics.txt"
+# No Apple font is ever published (its license allows mock-ups only): assets.py leaves them out
+# of an app's fonts, a package resource that is one is removed here, and the bundle is checked.
+python3 -I "$ROOT/scripts/check-fonts.py" --remove "$BUNDLE"
+python3 -I "$ROOT/scripts/check-fonts.py" "$BUNDLE"
 echo "Bundle: $PKG/$BUNDLE"

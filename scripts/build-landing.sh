@@ -104,4 +104,6 @@ app_build simpletodo SimpleToDo "SimpleToDo"
 app_build 2048 SwiftUI2048 "SwiftUI 2048" "$OBJC_SDK"
 app_build pompaddo Pompaddo "PomPadDo" "$OBJC_SDK"
 touch "$DIST/.nojekyll"
+# Nothing the site publishes is an Apple font (scripts/check-fonts.py).
+python3 -I "$ROOT/scripts/check-fonts.py" "$DIST"
 echo "Site: $DIST ($(du -sh "$DIST" | cut -f1); gallery $(du -sh "$GALLERY" | cut -f1); progress $(du -sh "$PROGRESS" | cut -f1); apps $(du -sh "$DIST/apps" | cut -f1)); serve with: python3 -m http.server --directory $DIST"
