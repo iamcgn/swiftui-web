@@ -84,26 +84,26 @@ import WebFoundation
 
     #if os(WASI)
     // The browser's loop is the main actor's: an observer hears it enter, then each turn end
-    // once the queued work has run, and wake for the next frame, until it is removed.
+    // once the queued work has run, until it is removed. (Waking for the next frame waits out
+    // real time, which the wasm test runner can't: Node's WASI has no async io, so these
+    // observers stop before the loop sleeps.)
     @MainActor @Test func runLoopObserversHearTheMainActorsTurns() async {
         final class Heard { var list: [CFRunLoopActivity] = [] }
         let heard = Heard()
-        let observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, CFRunLoopActivity.allActivities.rawValue, true, 0) { _, activity in
+        let observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, CFRunLoopActivity.allActivities.rawValue, true, 0) { observer, activity in
             heard.list.append(activity)
+            if activity == .beforeWaiting { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
-        #expect(heard.list.isEmpty)
-        for _ in 0..<100 where !heard.list.contains(.afterWaiting) { try? await Task.sleep(nanoseconds: 10_000_000) }
-        let entries = heard.list.filter { $0 == .entry }.count
-        #expect(heard.list.first == .entry && entries == 1)
-        #expect(Array(heard.list.prefix(5)) == [.entry, .beforeTimers, .beforeSources, .beforeWaiting, .afterWaiting])
+        #expect(heard.list.isEmpty && CFRunLoopContainsObserver(CFRunLoopGetMain(), observer, .defaultMode))
+        for _ in 0..<200 where !heard.list.contains(.beforeWaiting) { await Task.yield() }
+        #expect(heard.list == [.entry, .beforeTimers, .beforeSources, .beforeWaiting])
         #expect(CFRunLoopCopyCurrentMode(CFRunLoopGetMain()).map { $0.rawValue as String } == "kCFRunLoopDefaultMode")
-        CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
-        #expect(CFRunLoopObserverIsValid(observer))
-        let count = heard.list.count
-        for _ in 0..<5 { try? await Task.sleep(nanoseconds: 20_000_000) }
-        #expect(heard.list.count == count)
+        #expect(CFRunLoopObserverIsValid(observer) && !CFRunLoopContainsObserver(CFRunLoopGetMain(), observer, .commonModes))
+        for _ in 0..<20 { await Task.yield() }
+        #expect(heard.list.count == 4)
+        CFRunLoopObserverInvalidate(observer)
     }
 
     @MainActor @Test func aRunLoopObserverThatDoesntRepeatHearsOnce() async {
@@ -113,8 +113,8 @@ import WebFoundation
             if activity == .beforeWaiting { heard.count += 1 }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
-        for _ in 0..<100 where CFRunLoopObserverIsValid(observer) { await Task.yield() }
-        for _ in 0..<5 { try? await Task.sleep(nanoseconds: 20_000_000) }
+        for _ in 0..<200 where CFRunLoopObserverIsValid(observer) { await Task.yield() }
+        for _ in 0..<20 { await Task.yield() }
         #expect(heard.count == 1 && !CFRunLoopObserverIsValid(observer))
         #expect(!CFRunLoopContainsObserver(CFRunLoopGetMain(), observer, .commonModes))
     }

@@ -134,7 +134,8 @@ public final class CFRunLoopObserver: @unchecked Sendable {
             invalidate()
             return false
         }
-        return isValid
+        // The block may have removed or invalidated its observer.
+        return isValid && !Task.isCancelled
     }
 
     @MainActor private func runTurns() async {
