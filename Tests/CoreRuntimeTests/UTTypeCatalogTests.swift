@@ -62,6 +62,22 @@ import Foundation
         #expect(UTType.script.tags.isEmpty)
     }
 
+    /// The tag list names every extension the catalog recognizes, the preferred one first (#664).
+    @Test func tagListsHoldEveryExtensionALookupAccepts() {
+        #expect(UTType.jpeg.tags[.filenameExtension] == ["jpg", "jpeg", "jpe"])
+        #expect(UTType.jpeg.preferredFilenameExtension == "jpg")
+        for type in [UTType.jpeg, .html, .tiff, .yaml, .mpeg4Movie, .quickTimeMovie, .wav, .plainText, .png] {
+            let extensions = type.tags[.filenameExtension] ?? []
+            #expect(extensions.first == type.preferredFilenameExtension)
+            for ext in extensions { #expect(UTType(filenameExtension: ext) == type, "\(ext)") }
+        }
+        let filter = UTType.jpeg.tags[.filenameExtension] ?? []
+        for name in ["a.jpg", "b.jpeg", "c.JPE"] {
+            let ext = URL(fileURLWithPath: name).pathExtension.lowercased()
+            #expect(filter.contains(ext) == (UTType(filenameExtension: ext) == .jpeg), "\(name)")
+        }
+    }
+
     @Test func codingAndDescriptions() throws {
         let data = try JSONEncoder().encode([UTType.heif, .pdf])
         #expect(String(decoding: data, as: UTF8.self) == #"["public.heif","com.adobe.pdf"]"#)

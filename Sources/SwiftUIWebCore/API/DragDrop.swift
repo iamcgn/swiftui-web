@@ -570,10 +570,12 @@ extension UTType {
         self = type
     }
 
-    /// The type's tags: its preferred filename extension and MIME type, where it has them.
+    /// The type's tags: the filename extensions that name it (the preferred one first) and its
+    /// MIME type, where it has them.
     public var tags: [UTTagClass: [String]] {
         var tags: [UTTagClass: [String]] = [:]
-        if let ext = preferredFilenameExtension { tags[.filenameExtension] = [ext] }
+        let extensions = _filenameExtensionTags
+        if !extensions.isEmpty { tags[.filenameExtension] = extensions }
         if let mime = preferredMIMEType { tags[.mimeType] = [mime] }
         return tags
     }

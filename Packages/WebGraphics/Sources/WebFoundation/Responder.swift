@@ -177,12 +177,16 @@ public final class NSItemProvider: @unchecked Sendable {
     public convenience init(object: _WebNSString) { self.init(object: object.string) }
     #endif
 
-    /// An item carrying a file: the URL, registered as a file URL and named after the file.
-    /// Returns nil for a URL that is not a file URL.
+    /// An item carrying a file, named after it: registered first as the type its filename
+    /// extension names (`public.data` for one nobody declares), as Apple's is, so an image
+    /// importer receives a PNG's bytes, and then as a file URL. Returns nil for a URL that is not
+    /// a file URL.
     public convenience init?(contentsOf fileURL: URL?) {
         guard let fileURL, fileURL.isFileURL else { return nil }
         self.init()
         suggestedName = fileURL.lastPathComponent
+        let type = _UTTypeTable.identifier(forFilenameExtension: fileURL.pathExtension) ?? "public.data"
+        registerItem(fileURL, typeIdentifier: type)
         registerItem(fileURL, typeIdentifier: "public.file-url")
     }
 

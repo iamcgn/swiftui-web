@@ -18,6 +18,20 @@ import WebFoundation
         #expect(text.string == "big world!" && characters.string == "big world!")
     }
 
+    /// A proxy kept while the owner is edited directly sees the owner's characters as they are
+    /// now: its length, its text and where its append lands (#637).
+    @Test func aRetainedMutableStringFollowsTheOwnersEdits() {
+        let owner = NSMutableAttributedString(string: "hello")
+        let proxy = owner.mutableString
+        owner.replaceCharacters(in: NSRange(location: 5, length: 0), with: " world")
+        #expect(proxy.length == 11 && proxy.string == "hello world")
+        proxy.append("!")
+        #expect(owner.string == "hello world!")
+        owner.replaceCharacters(in: NSRange(location: 0, length: 5), with: "hi")
+        proxy.insert(">", at: proxy.length)
+        #expect(owner.string == "hi world!>" && proxy.character(at: 0) == UInt16(UInt8(ascii: "h")))
+    }
+
     @Test func attributedStringsEditAndCompare() {
         let bold = NSAttributedString.Key("Bold")
         let text = NSMutableAttributedString(string: "hello world")

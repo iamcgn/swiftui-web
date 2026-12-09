@@ -2177,6 +2177,17 @@ IOS_FOUNDATION_HALF = re.compile(
 IOS_FOUNDATION_HALF_QUALIFIED = re.compile(r"\bFoundation(?:Essentials|Internationalization)\.(?=[A-Za-z_])")
 
 
+def code_runs(line, mask, start):
+    """`line` (which starts at `start` in the text `mask` was made from) as consecutive
+    (begin, end, is_code) runs."""
+    runs, a = [], 0
+    for k in range(1, len(line) + 1):
+        if k == len(line) or bool(mask[start + k]) != bool(mask[start + a]):
+            runs.append((a, k, bool(mask[start + a])))
+            a = k
+    return runs
+
+
 def swift_code_mask(text):
     """One byte per character of `text`: 1 where it is Swift code, 0 inside a comment, a string
     literal (plain, multi-line or raw, apart from the code of its interpolations) or a `#/…/#`
@@ -2274,10 +2285,15 @@ def ios_conditions(text):
         offset += len(line) + 1
         at_code = bool(line) and mask[start]
         if at_code and IOS_CONDITION.match(line):
-            line = IOS_OS.sub("true", line)
-            if IOS_FOUNDATION_GUARD.search(line):
-                line = IOS_WASI.sub("false", line)
-            lines[i] = line
+            # Only the directive's code changes: a trailing comment that names FoundationNetworking
+            # or spells `os(iOS)` neither changes what the condition means nor is rewritten.
+            runs = code_runs(line, mask, start)
+            guards = any(IOS_FOUNDATION_GUARD.search(line[a:b]) for a, b, code in runs if code)
+            lines[i] = "".join(
+                ((IOS_WASI.sub("false", IOS_OS.sub("true", line[a:b])) if guards else IOS_OS.sub("true", line[a:b]))
+                 if code else line[a:b])
+                for a, b, code in runs
+            )
         else:
             line = IOS_FOUNDATION_HALF_QUALIFIED.sub(
                 lambda m: "Foundation." if mask[start + m.start()] else m.group(0), line
