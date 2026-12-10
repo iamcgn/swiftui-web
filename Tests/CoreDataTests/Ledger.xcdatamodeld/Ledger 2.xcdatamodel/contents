@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22758" systemVersion="23F79" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="Entry" representedClassName="NSManagedObject" elementID="LedgerEntry" versionHashModifier="cents" syncable="YES">
+        <attribute name="memo" optional="YES" attributeType="String" elementID="note"/>
+        <attribute name="amount" optional="YES" attributeType="Integer 64" defaultValueString="0" versionHashModifier="cents" usesScalarValueType="YES"/>
+    </entity>
+</model>
