@@ -1,5 +1,3 @@
-import Foundation
-
 // The rest of SwiftUI's accessibility surface: the chained `ModifiedContent` forms (one
 // attachment per view, as in SwiftUI), the `isEnabled:` forms, and the newer modifiers and
 // types (direct touch, zoom and scroll actions, labeled pairs, action categories, custom content
