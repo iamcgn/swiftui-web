@@ -16,6 +16,13 @@ import CompilerPluginSupport
 //   Packages/WebGraphics the graphics substrate shared with UIKitWeb (decision 0014)
 //   Packages/UIKitWeb    the UIKit reimplementation SwiftUI depends on, as Apple's does on iOS
 
+// The wasm test binary's stack, as every app's (Examples/*/Package.swift): 4 MiB, placed first so
+// that running past it traps at once instead of writing over the runtime's and malloc's data
+// that sit below it (which showed up as crashes in unrelated places, PR 748).
+let wasmTestStack: [LinkerSetting] = [
+    .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304", "-Xlinker", "--stack-first"], .when(platforms: [.wasi]))
+]
+
 let package = Package(
     name: "SwiftUIWeb",
     platforms: [.macOS(.v14)],
@@ -405,7 +412,8 @@ let package = Package(
             name: "CoreRuntimeTests",
             dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
+            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
+            linkerSettings: wasmTestStack
         ),
         // A Swift 5 language mode type for the tests, as packages built in that mode (swift-perception)
         // see this SwiftUI.
@@ -467,7 +475,8 @@ let package = Package(
         .testTarget(
             name: "FrameworkTests",
             dependencies: ["CryptoKit", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
+            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
+            linkerSettings: wasmTestStack
         ),
         .testTarget(
             name: "LayoutFidelityTests",
