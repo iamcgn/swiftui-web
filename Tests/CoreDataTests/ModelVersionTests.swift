@@ -10,7 +10,8 @@
 // it, and only that version is compatible with its metadata (so an app that checks its store's
 // version at launch finds the current one, and migrates nothing); the build plugin's mapping
 // model is found for its two versions (by their hashes) and by its compiled URL, and migrating
-// with it runs its expressions and its policy.
+// with it runs its expressions and its policy. Ledger.xcdatamodeld's versions differ only in Version Hash
+// Modifiers, and those alone make the versions' hashes differ (#740).
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -137,6 +138,37 @@ struct ModelVersionTests {
         #expect(volume.coverURL == URL(string: "https://example.com/dune.jpg"))
         let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: NSSQLiteStoreType, at: destination)
         #expect(second.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata))
+    }
+
+    /// Ledger.xcdatamodeld's two versions have the same schema; the current one sets a Version
+    /// Hash Modifier on the entity and on `amount` (and Renaming IDs), which is how an app asks
+    /// for a migration when only the meaning of its data changes.
+    @Test func aHashModifierAloneMakesANewVersion() throws {
+        let ledger = URL(fileURLWithPath: "/app/Ledger.momd")
+        let first = try #require(NSManagedObjectModel(contentsOf: ledger.appendingPathComponent("Ledger.mom")))
+        let second = try #require(NSManagedObjectModel(contentsOf: ledger.appendingPathComponent("Ledger 2.mom")))
+        let entry = try #require(second.entitiesByName["Entry"])
+        #expect(entry.versionHashModifier == "cents")
+        #expect(entry.renamingIdentifier == "LedgerEntry")
+        #expect(entry.attributesByName["amount"]?.versionHashModifier == "cents")
+        #expect(entry.attributesByName["memo"]?.renamingIdentifier == "note")
+        #expect(entry.attributesByName["memo"]?.versionHashModifier == nil)
+        #expect(first.entitiesByName["Entry"]?.versionHashModifier == nil)
+        #expect(first.entitiesByName["Entry"]?.attributesByName.keys.sorted() == entry.attributesByName.keys.sorted())
+        #expect(first.entityVersionHashesByName["Entry"] != second.entityVersionHashesByName["Entry"])
+        #expect(first.entitiesByName["Entry"]?.attributesByName["amount"]?.versionHash != entry.attributesByName["amount"]?.versionHash)
+        #expect(first.entitiesByName["Entry"]?.attributesByName["memo"]?.versionHash == entry.attributesByName["memo"]?.versionHash)
+
+        let url = URL(fileURLWithPath: "/app/Ledger-\(UUID().uuidString).sqlite")
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: first)
+        try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: url)
+        let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        NSEntityDescription.insertNewObject(forEntityName: "Entry", into: context).setValue(Int64(1250), forKey: "amount")
+        try context.save()
+        let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: NSSQLiteStoreType, at: url)
+        #expect(first.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata))
+        #expect(!second.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata))
     }
 
     @Test func methodExpressionsReadKeyPathsOfTheirTarget() {

@@ -108,6 +108,8 @@ struct Attribute {
     var scalar: Bool
     var defaultValue: String?
     var customClassName: String?
+    var hashModifier: String? = nil
+    var renamingID: String? = nil
 }
 
 struct Relationship {
@@ -120,6 +122,8 @@ struct Relationship {
     var deleteRule: String
     var minCount: Int
     var maxCount: Int
+    var hashModifier: String? = nil
+    var renamingID: String? = nil
 }
 
 struct Entity {
@@ -132,6 +136,9 @@ struct Entity {
     var relationships: [Relationship]
     /// Properties in the model's order (attributes and relationships interleaved).
     var order: [String]
+    /// The Version Hash Modifier and Renaming ID set in Xcode's model editor.
+    var hashModifier: String? = nil
+    var renamingID: String? = nil
 
     /// The Swift class name: the represented class without a module prefix.
     var swiftClass: String? {
@@ -200,7 +207,8 @@ func readVersion(at versionURL: URL, name: String) throws -> Model {
         guard let entityName = element.attribute("name") else { continue }
         var entity = Entity(name: entityName, className: element.attribute("representedClassName"), parent: element.attribute("parentEntity"),
                             isAbstract: element.flag("isAbstract"), codegen: element.attribute("codeGenerationType"),
-                            attributes: [], relationships: [], order: [])
+                            attributes: [], relationships: [], order: [],
+                            hashModifier: element.attribute("versionHashModifier"), renamingID: element.attribute("elementID"))
         for child in element.children {
             guard let propertyName = child.attribute("name") else { continue }
             switch child.name {
@@ -209,14 +217,16 @@ func readVersion(at versionURL: URL, name: String) throws -> Model {
                 let scalar = child.attribute("usesScalarValueType").map { $0 == "YES" } ?? true
                 entity.attributes.append(Attribute(name: propertyName, type: type, optional: child.flag("optional"), transient: child.flag("transient"),
                                                    scalar: scalar, defaultValue: child.attribute("defaultValueString"),
-                                                   customClassName: child.attribute("customClassName")))
+                                                   customClassName: child.attribute("customClassName"),
+                                                   hashModifier: child.attribute("versionHashModifier"), renamingID: child.attribute("elementID")))
                 entity.order.append(propertyName)
             case "relationship":
                 guard let destination = child.attribute("destinationEntity") else { continue }
                 entity.relationships.append(Relationship(name: propertyName, destination: destination, inverse: child.attribute("inverseName"),
                                                          toMany: child.flag("toMany"), ordered: child.flag("ordered"), optional: child.flag("optional"),
                                                          deleteRule: child.attribute("deletionRule") ?? "Nullify",
-                                                         minCount: Int(child.attribute("minCount") ?? "") ?? 0, maxCount: Int(child.attribute("maxCount") ?? "") ?? 0))
+                                                         minCount: Int(child.attribute("minCount") ?? "") ?? 0, maxCount: Int(child.attribute("maxCount") ?? "") ?? 0,
+                                                         hashModifier: child.attribute("versionHashModifier"), renamingID: child.attribute("elementID")))
                 entity.order.append(propertyName)
             default:
                 continue
@@ -642,9 +652,9 @@ func entityDescriptions(_ model: Model, classOwners: [String: String]?, module: 
         """
         for name in entity.order {
             if let attribute = entity.attributes.first(where: { $0.name == name }) {
-                out += "                NSAttributeDescription._generated(\(literal(name)), \(attributeType(attribute.type)), optional: \(attribute.optional), transient: \(attribute.transient), defaultValue: \(defaultValue(attribute))),\n"
+                out += "                NSAttributeDescription._generated(\(literal(name)), \(attributeType(attribute.type)), optional: \(attribute.optional), transient: \(attribute.transient), defaultValue: \(defaultValue(attribute))\(identity(attribute.hashModifier, attribute.renamingID))),\n"
             } else if let relationship = entity.relationships.first(where: { $0.name == name }) {
-                out += "                NSRelationshipDescription._generated(\(literal(name)), destination: \(literal(relationship.destination)), inverse: \(relationship.inverse.map(literal) ?? "nil"), toMany: \(relationship.toMany), ordered: \(relationship.ordered), optional: \(relationship.optional), deleteRule: \(deleteRule(relationship.deleteRule)), minCount: \(relationship.minCount), maxCount: \(relationship.maxCount)),\n"
+                out += "                NSRelationshipDescription._generated(\(literal(name)), destination: \(literal(relationship.destination)), inverse: \(relationship.inverse.map(literal) ?? "nil"), toMany: \(relationship.toMany), ordered: \(relationship.ordered), optional: \(relationship.optional), deleteRule: \(deleteRule(relationship.deleteRule)), minCount: \(relationship.minCount), maxCount: \(relationship.maxCount)\(identity(relationship.hashModifier, relationship.renamingID))),\n"
             }
         }
         out += "            ]"
@@ -658,8 +668,18 @@ func entityDescriptions(_ model: Model, classOwners: [String: String]?, module: 
                 out += "            ]"
             }
         }
-        out += "),\n"
+        out += identity(entity.hashModifier, entity.renamingID) + "),\n"
     }
+    return out
+}
+
+/// The trailing `hashModifier:` and `renamingIdentifier:` arguments of a generated entity or
+/// property, when the model sets them (a modifier changes the version hash, so a store written
+/// before it was set needs a migration even when the schema is the same).
+func identity(_ hashModifier: String?, _ renamingID: String?) -> String {
+    var out = ""
+    if let hashModifier, !hashModifier.isEmpty { out += ", hashModifier: \(literal(hashModifier))" }
+    if let renamingID, !renamingID.isEmpty { out += ", renamingIdentifier: \(literal(renamingID))" }
     return out
 }
 

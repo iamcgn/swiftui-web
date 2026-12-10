@@ -75,9 +75,12 @@ open class NSAttributeDescription: NSPropertyDescription, @unchecked Sendable {
     override var _versionHashText: String { super._versionHashText + "|a\(attributeType.rawValue)" }
 
     /// A generated model's attribute (the CoreDataModel plugin).
-    public static func _generated(_ name: String, _ type: NSAttributeType, optional: Bool, transient: Bool = false, defaultValue: Any? = nil) -> NSAttributeDescription {
+    public static func _generated(_ name: String, _ type: NSAttributeType, optional: Bool, transient: Bool = false, defaultValue: Any? = nil,
+                                  hashModifier: String? = nil, renamingIdentifier: String? = nil) -> NSAttributeDescription {
         let attribute = NSAttributeDescription()
         attribute.name = name
+        attribute.versionHashModifier = hashModifier
+        attribute.renamingIdentifier = renamingIdentifier
         attribute.attributeType = type
         attribute.isOptional = optional
         attribute.isTransient = transient
@@ -108,9 +111,12 @@ open class NSRelationshipDescription: NSPropertyDescription, @unchecked Sendable
 
     /// A generated model's relationship (the CoreDataModel plugin).
     public static func _generated(_ name: String, destination: String, inverse: String?, toMany: Bool, ordered: Bool = false,
-                                  optional: Bool, deleteRule: NSDeleteRule, minCount: Int = 0, maxCount: Int = 0) -> NSRelationshipDescription {
+                                  optional: Bool, deleteRule: NSDeleteRule, minCount: Int = 0, maxCount: Int = 0,
+                                  hashModifier: String? = nil, renamingIdentifier: String? = nil) -> NSRelationshipDescription {
         let relationship = NSRelationshipDescription()
         relationship.name = name
+        relationship.versionHashModifier = hashModifier
+        relationship.renamingIdentifier = renamingIdentifier
         relationship._destinationName = destination
         relationship._inverseName = inverse
         relationship.maxCount = toMany ? maxCount : 1
@@ -206,9 +212,12 @@ open class NSEntityDescription: Hashable, CustomStringConvertible, @unchecked Se
     /// A generated model's entity (the CoreDataModel plugin).
     public static func _generated(_ name: String, className: String, class managedClass: NSManagedObject.Type?, module: String,
                                   parent: String? = nil, isAbstract: Bool = false, properties: [NSPropertyDescription],
-                                  keyPaths: [AnyKeyPath: String] = [:]) -> NSEntityDescription {
+                                  keyPaths: [AnyKeyPath: String] = [:], hashModifier: String? = nil,
+                                  renamingIdentifier: String? = nil) -> NSEntityDescription {
         let entity = NSEntityDescription()
         entity.name = name
+        entity.versionHashModifier = hashModifier
+        entity.renamingIdentifier = renamingIdentifier
         entity.managedObjectClassName = className
         entity._class = managedClass
         entity._module = module
