@@ -18,6 +18,12 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `draw(Image, in:)`, `draw(Image, at:anchor:)`, `resolve(Image)`, `ResolvedImage` (`size`, `baseline`, `shading` as a tint) | implemented: the image's node (catalog images, symbol stand-ins, recordings) is laid out in the rect and painted through the context's transform, clips and effects |
 | `resolveSymbol(id:)`, `ResolvedSymbol` (`size`), `draw(_ symbol, at:anchor:)`, `draw(_ symbol, in:)` | implemented: the tagged `symbols` child (a `ForEach` id stands in for a missing tag), painted at its ideal size or resized |
 | `addFilter(_:options:)`, `Filter.blur`, `.shadow`, `.colorMatrix`, `.colorMultiply`, `.grayscale`, `.saturation`, `.brightness`, `.contrast`, `.colorInvert`, `.hueRotation`, `.luminanceToAlpha` | implemented: filters wrap each later operation on its own (`beginFilter`/`beginShadow` groups); `.alphaThreshold` accepted without effect; `FilterOptions`, `BlurOptions`, `ShadowOptions` accepted |
+| `GraphicsContext.BlendMode` (Core Graphics' 28 modes) | implemented (2026-12-10): the modes a view's `blendMode` has composite exactly; `clear` erases as `destinationOut` does, and `copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop` and `xor` draw normally, as a UIKit context's do here |
+| `clipToLayer(opacity:options:content:)` | implemented (2026-12-10): the layer `content` draws becomes a mask (`beginMask`) around each later operation, at `opacity`; `ClipOptions.inverse` ignored |
+| `Filter.projectionTransform`, `.colorShader`, `.distortionShader`, `.layerShader` | projection: the affine part wraps each later operation in a `concat`; the shader filters are accepted without effect (shaders don't run in a browser) |
+| `Shading.meshGradient`, `.palette`, `.shader(_:bounds:)`, `.backdrop` | a mesh fills as a mesh style; a palette fills with its first shading; a shader fills as a shader style; the backdrop fills with nothing (a canvas records, it doesn't read pixels back) |
+| `ResolvedText.shading`, `lastBaseline(in:)` | implemented: a shading other than `.foreground` replaces the runs' colours |
+| `ColorMatrix` `init()`, `r1`...`a5` | implemented: the identity matrix and its named entries |
 | `withCGContext` | Apple platforms only: a scratch Core Graphics context the canvas's size whose drawing is not shown (the web has no Core Graphics) |
 | Invalidation | a state read inside the renderer repaints the canvas when it changes (the renderer runs under observation tracking) |
 
@@ -60,6 +66,7 @@ and flexibility. wasm js tests pass.
 
 ## Not yet covered
 
-`tiledImage`'s `sourceRect`, `ClipOptions.inverse`, `Filter.alphaThreshold` and projection
-transforms, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
+`tiledImage`'s `sourceRect`, `ClipOptions.inverse`, `Filter.alphaThreshold`, perspective in
+projection filters, the Porter-Duff blend modes beyond `sourceAtop`, `destinationOver` and
+`destinationOut`, a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.
