@@ -41,6 +41,21 @@ public struct Transaction {
         _completions.append(_AnimationCompletion(criteria: criteria, completion: completion))
     }
 
+    /// Whether animations in this transaction track the velocity of the values they change,
+    /// for a later animation to carry on from. Animations here always start from the value
+    /// presented at the time, so this is kept for the code that reads it.
+    public var tracksVelocity: Bool {
+        get { self[_TracksVelocityKey.self] }
+        set { self[_TracksVelocityKey.self] = newValue }
+    }
+
+    /// Whether a scroll position update in this transaction keeps the scroll view's velocity
+    /// (kept for the code that reads it; a programmatic scroll here ends any fling).
+    public var scrollPositionUpdatePreservesVelocity: Bool {
+        get { self[_ScrollUpdatePreservesVelocityKey.self] }
+        set { self[_ScrollUpdatePreservesVelocityKey.self] = newValue }
+    }
+
     /// Accesses the transaction value associated with a custom key.
     public subscript<K: TransactionKey>(key: K.Type) -> K.Value {
         get {
@@ -124,3 +139,6 @@ extension Transaction {
     /// runtime reads it on the main actor (a page has one thread).
     nonisolated(unsafe) package static var _current: Transaction? = nil
 }
+
+private struct _TracksVelocityKey: TransactionKey { static let defaultValue = false }
+private struct _ScrollUpdatePreservesVelocityKey: TransactionKey { static let defaultValue = false }

@@ -107,7 +107,7 @@ extension Runtime {
             if let animation = active.animation {
                 let elapsed = now - active.start
                 switch active.entry.criteria {
-                case .logicallyComplete: done = elapsed >= animation.delay + animation.duration / animation.speed
+                case .logicallyComplete: done = elapsed >= animation.delay + animation.logicalDuration / animation.speed
                 case .removed: done = animation.isFinished(at: elapsed)
                 }
             } else {

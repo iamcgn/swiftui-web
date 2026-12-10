@@ -130,6 +130,12 @@ public enum KeyframesBuilder<Value> {
         _KeyframeTrackGroup(_AnyKeyframeTrack.joiningBare(components.flatMap(\._tracks)))
     }
     public static func buildFinalResult(_ component: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> { component }
+    public static func buildBlock() -> _KeyframeTrackGroup<Value> { _KeyframeTrackGroup([]) }
+    public static func buildPartialBlock(first: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> { first }
+    /// Tracks one after another: bare keyframes either side of the join run as one track.
+    public static func buildPartialBlock(accumulated: _KeyframeTrackGroup<Value>, next: _KeyframeTrackGroup<Value>) -> _KeyframeTrackGroup<Value> {
+        _KeyframeTrackGroup(_AnyKeyframeTrack.joiningBare(accumulated._tracks + next._tracks))
+    }
 }
 
 extension KeyframesBuilder where Value: Animatable {
@@ -159,6 +165,11 @@ public enum KeyframeTrackContentBuilder<Value: Animatable> {
     public static func buildEither(second component: _KeyframeList<Value>) -> _KeyframeList<Value> { component }
     public static func buildArray(_ components: [_KeyframeList<Value>]) -> _KeyframeList<Value> { _KeyframeList(components.flatMap(\._segments)) }
     public static func buildFinalResult(_ component: _KeyframeList<Value>) -> _KeyframeList<Value> { component }
+    public static func buildBlock() -> _KeyframeList<Value> { _KeyframeList([]) }
+    public static func buildPartialBlock(first: _KeyframeList<Value>) -> _KeyframeList<Value> { first }
+    public static func buildPartialBlock(accumulated: _KeyframeList<Value>, next: _KeyframeList<Value>) -> _KeyframeList<Value> {
+        _KeyframeList(accumulated._segments + next._segments)
+    }
 }
 
 // MARK: Keyframe kinds
@@ -343,30 +354,7 @@ public struct KeyframeTimeline<Value> {
     public func value(progress: Double) -> Value { value(time: progress * duration) }
 }
 
-// MARK: Spring and UnitCurve
-
-/// A spring's shape, for keyframes.
-public struct Spring: Hashable, Sendable {
-    public var duration: Double
-    public var bounce: Double
-
-    public init(duration: Double = 0.5, bounce: Double = 0) {
-        self.duration = duration
-        self.bounce = bounce
-    }
-
-    public static var smooth: Spring { Spring(duration: 0.5, bounce: 0) }
-    public static var snappy: Spring { Spring(duration: 0.5, bounce: 0.15) }
-    public static var bouncy: Spring { Spring(duration: 0.5, bounce: 0.3) }
-    public static func smooth(duration: Double = 0.5, extraBounce: Double = 0) -> Spring { Spring(duration: duration, bounce: extraBounce) }
-    public static func snappy(duration: Double = 0.5, extraBounce: Double = 0) -> Spring { Spring(duration: duration, bounce: 0.15 + extraBounce) }
-    public static func bouncy(duration: Double = 0.5, extraBounce: Double = 0) -> Spring { Spring(duration: duration, bounce: 0.3 + extraBounce) }
-
-    /// The animation with this spring's curve.
-    package var animation: Animation { .spring(duration: duration, bounce: bounce) }
-    /// How long the spring takes to settle.
-    public var settlingDuration: Double { animation.duration }
-}
+// MARK: UnitCurve (Spring is in Spring.swift)
 
 /// A timing curve over the unit interval.
 public struct UnitCurve: Hashable, Sendable {
@@ -395,5 +383,44 @@ public struct UnitCurve: Hashable, Sendable {
         case .bezier(let x1, let y1, let x2, let y2):
             return Animation.timingCurve(x1, y1, x2, y2, duration: 1).value(at: min(1, max(0, progress)))
         }
+    }
+
+    /// The rate of change of the curve's value at `progress`.
+    public func velocity(at progress: Double) -> Double {
+        switch kind {
+        case .linear: return 1
+        case .bezier(let x1, let y1, let x2, let y2):
+            let u = min(1, max(0, progress))
+            // The curve parameter where x reaches `u` (x rises monotonically for valid points).
+            var low = 0.0, high = 1.0
+            for _ in 0..<40 {
+                let mid = (low + high) / 2
+                if Self.cubic(mid, x1, x2) < u { low = mid } else { high = mid }
+            }
+            let t = (low + high) / 2
+            let dx = Self.slope(t, x1, x2), dy = Self.slope(t, y1, y2)
+            if abs(dx) < 1e-12 { return dy == 0 ? 0 : (dy > 0 ? .infinity : -.infinity) }
+            return dy / dx
+        }
+    }
+
+    /// The inverse curve: the progress at which this curve reaches a value.
+    public var inverse: UnitCurve {
+        switch kind {
+        case .linear: return .linear
+        case .bezier(let x1, let y1, let x2, let y2): return UnitCurve(kind: .bezier(y1, x1, y2, x2))
+        }
+    }
+
+    /// One coordinate of the Bézier through 0, `a`, `b` and 1 at parameter `t`.
+    private static func cubic(_ t: Double, _ a: Double, _ b: Double) -> Double {
+        let mt = 1 - t
+        return 3 * mt * mt * t * a + 3 * mt * t * t * b + t * t * t
+    }
+
+    /// That coordinate's derivative with respect to `t`.
+    private static func slope(_ t: Double, _ a: Double, _ b: Double) -> Double {
+        let mt = 1 - t
+        return 3 * mt * mt * a + 6 * mt * t * (b - a) + 3 * t * t * (1 - b)
     }
 }
