@@ -22,6 +22,8 @@ Decodable `encode(to:)` and `init(from:)`, RawRepresentable `rawValue`, `init(ra
 `makeBody(configuration:)` has its inferred `Body`, one with `makeIterator()` or
 `makeAsyncIterator()` its `Iterator` or `AsyncIterator`, when the type conforms to a protocol
 that declares that associated type (View, a style protocol, Sequence, AsyncSequence).
+And a nested typealias that names one of our types reaches that type's members, as it does
+in Swift: `Font.TextStyle.body` where `Font.TextStyle` is `FontTextStyle`.
 """
 import argparse
 import json
@@ -67,12 +69,14 @@ def symbols(path: Path):
         yield module, s
 
 
-def entry(s, apple):
+def entry(s, apple, hidden=False):
+    """A symbol's key and facts, or None when it is left out. `hidden` reads a symbol under an
+    underscored top-level type (`_SwiftUIFontAttribute.name`), which a public alias can name."""
     pid = s.get("identifier", {}).get("precise", "")
     if "::SYNTHESIZED::" in pid:
         return None
     pc = s.get("pathComponents") or []
-    if not pc or any(c.startswith("_") for c in pc):
+    if not pc or any(c.startswith("_") for c in pc[1:]) or pc[0].startswith("_") != hidden:
         return None
     kind = s.get("kind", {}).get("identifier", "")
     if kind in SKIP_KINDS:
@@ -159,9 +163,49 @@ def add_derived(bucket, paths, rels):
             bucket.setdefault(f"{parent}.{name}", {"kind": "derived", "deprecated": False, "module": info["module"]})
 
 
+def alias_target(s):
+    """The identifier of the type a typealias names, when it names one type and nothing more
+    (`typealias TextStyle = FontTextStyle`); None for a generic or composed alias."""
+    if s.get("kind", {}).get("identifier") != "swift.typealias":
+        return None
+    frags = s.get("declarationFragments") or []
+    for i, f in enumerate(frags):
+        if f.get("kind") == "text" and "=" in f.get("spelling", ""):
+            rest = [g for g in frags[i + 1:] if not (g.get("kind") == "text" and not g.get("spelling", "").strip())]
+            if len(rest) == 1 and rest[0].get("kind") == "typeIdentifier":
+                return rest[0].get("preciseIdentifier")
+            return None
+    return None
+
+
+def add_aliased(bucket, paths, aliases, hidden):
+    """A nested typealias reaches the members of the type it names (`Font.TextStyle.body` is
+    `FontTextStyle.body`), while a symbol graph lists them only under the type. The type may be
+    an underscored one whose members are read into `hidden` only for this. Repeats so an alias of
+    a type that itself holds aliases reaches theirs too."""
+    for _ in range(4):
+        added = False
+        for alias, target in aliases.items():
+            if alias not in paths or target not in paths:
+                continue
+            alias_key, target_key = paths[alias][0], paths[target][0]
+            if alias_key == target_key or alias_key.startswith("_"):
+                continue
+            prefix = target_key + "."
+            for key, info in list(bucket.items()) + list(hidden.items()):
+                if key.startswith(prefix):
+                    new = alias_key + key[len(target_key):]
+                    if new not in bucket:
+                        bucket[new] = dict(info)
+                        added = True
+        if not added:
+            break
+
+
 def collect(folder: Path, apple: bool, group_by_folder: bool):
     out = {}
-    paths, rels = {}, []
+    paths, rels, aliases = {}, [], {}
+    hidden, hidden_paths = {}, {}
     for f in sorted(folder.rglob("*.symbols.json")):
         group = f.parent.name if group_by_folder else None
         for module, s in symbols(f):
@@ -169,10 +213,20 @@ def collect(folder: Path, apple: bool, group_by_folder: bool):
                 continue
             e = entry(s, apple)
             if not e:
+                h = None if apple else entry(s, apple, hidden=True)
+                if h:
+                    pid = s.get("identifier", {}).get("precise", "")
+                    hidden_paths[pid] = (h[0], module)
+                    h[1]["module"] = module
+                    hidden.setdefault(h[0], h[1])
                 continue
             key, info = e
             info["module"] = group or module
-            paths[s.get("identifier", {}).get("precise", "")] = (key, info["module"])
+            pid = s.get("identifier", {}).get("precise", "")
+            paths[pid] = (key, info["module"])
+            target = None if apple else alias_target(s)
+            if target:
+                aliases[pid] = target
             bucket = out.setdefault(info["module"] if apple else "all", {})
             prev = bucket.get(key)
             # An overload that is not deprecated keeps the key current.
@@ -182,6 +236,8 @@ def collect(folder: Path, apple: bool, group_by_folder: bool):
             rels.extend(relationships(f))
     if not apple and "all" in out:
         add_derived(out["all"], paths, rels)
+        add_derived(hidden, hidden_paths, rels)
+        add_aliased(out["all"], {**hidden_paths, **paths}, aliases, hidden)
     return out
 
 

@@ -34,7 +34,10 @@ public struct Font: Hashable, Sendable {
         package var monospaced = false
         package var width: Width?
         package var leading: Leading?
-        package var smallCaps = false
+        package var lowercaseSmallCaps = false
+        package var uppercaseSmallCaps = false
+        /// `pointSize(_:)`: a point size of its own in place of the provider's.
+        package var pointSize: CGFloat?
         /// `scaled(by:)`'s factor on the point size.
         package var scale: CGFloat = 1
     }
@@ -98,9 +101,9 @@ public struct Font: Hashable, Sendable {
     public func monospacedDigit() -> Font { var f = self; f.modifiers.monospacedDigit = true; return f }
     public func width(_ width: Width) -> Font { var f = self; f.modifiers.width = width; return f }
     public func leading(_ leading: Leading) -> Font { var f = self; f.modifiers.leading = leading; return f }
-    public func smallCaps() -> Font { var f = self; f.modifiers.smallCaps = true; return f }
-    public func lowercaseSmallCaps() -> Font { smallCaps() }
-    public func uppercaseSmallCaps() -> Font { smallCaps() }
+    public func smallCaps() -> Font { smallCaps(true) }
+    public func lowercaseSmallCaps() -> Font { lowercaseSmallCaps(true) }
+    public func uppercaseSmallCaps() -> Font { uppercaseSmallCaps(true) }
     /// The font at `factor` times its point size (factors multiply when scaled again).
     public func scaled(by factor: CGFloat) -> Font { var f = self; f.modifiers.scale *= factor; return f }
 }
@@ -156,6 +159,11 @@ extension Font {
             weight = profile.boldTraitWeight(for: textStyle); weightOverridden = true
         }
         if modifiers.monospaced { family = "system-monospaced" }
+        if let pointSize = modifiers.pointSize {
+            size = pointSize
+            textStyle = nil
+            sizeCategory = nil
+        }
         if modifiers.scale != 1 {
             // A scaled font is a point size of its own, no longer a text style's metrics.
             size *= modifiers.scale

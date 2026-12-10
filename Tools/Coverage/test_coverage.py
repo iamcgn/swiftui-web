@@ -59,6 +59,44 @@ class InferredAssociatedTypes(unittest.TestCase):
         self.assertIn("Items.Iterator", got)
 
 
+class NestedAliases(unittest.TestCase):
+    def alias(self, pid, path, target_pid, target_name):
+        s = symbol(pid, path, "typealias")
+        s["declarationFragments"] = [{"kind": "keyword", "spelling": "typealias"}, {"kind": "text", "spelling": " "},
+                                     {"kind": "identifier", "spelling": path[-1]}, {"kind": "text", "spelling": " = "},
+                                     {"kind": "typeIdentifier", "spelling": target_name, "preciseIdentifier": target_pid}]
+        return s
+
+    def test_an_alias_reaches_the_members_of_its_type(self):
+        got = keys(graph([symbol("s:Font", ["Font"], "struct"), self.alias("s:Font.TextStyle", ["Font", "TextStyle"], "s:FTS", "FontTextStyle"),
+                          symbol("s:FTS", ["FontTextStyle"], "enum"), symbol("s:FTS.body", ["FontTextStyle", "body"], "enum.case"),
+                          self.alias("s:FTS.Kind", ["FontTextStyle", "Kind"], "s:K", "StyleKind"),
+                          symbol("s:K", ["StyleKind"], "enum"), symbol("s:K.big", ["StyleKind", "big"], "enum.case")],
+                         [{"kind": "conformsTo", "source": "s:FTS", "target": "s:SH"}]))
+        self.assertIn("Font.TextStyle.body", got)
+        self.assertIn("Font.TextStyle.hash(into:)", got)
+        self.assertIn("Font.TextStyle.Kind.big", got)
+
+    def test_an_alias_of_an_underscored_type(self):
+        got = keys(graph([symbol("s:Scope", ["Scope"], "struct"), self.alias("s:Scope.Font", ["Scope", "FontAttribute"], "s:_F", "_FontAttribute"),
+                          symbol("s:_F", ["_FontAttribute"], "enum"), symbol("s:_F.name", ["_FontAttribute", "name"], "property")],
+                         [{"kind": "conformsTo", "source": "s:_F", "target": "s:SQ"}]))
+        self.assertIn("Scope.FontAttribute.name", got)
+        self.assertIn("Scope.FontAttribute.==(_:_:)", got)
+        self.assertNotIn("_FontAttribute.name", got)
+        self.assertNotIn("_FontAttribute.==(_:_:)", got)
+
+    def test_an_alias_to_another_module_or_a_generic_adds_nothing(self):
+        generic = self.alias("s:Box.Values", ["Box", "Values"], "s:Sa", "Array")
+        generic["declarationFragments"] += [{"kind": "text", "spelling": "<"}, {"kind": "typeIdentifier", "spelling": "Int", "preciseIdentifier": "s:Si"},
+                                            {"kind": "text", "spelling": ">"}]
+        got = keys(graph([symbol("s:Box", ["Box"], "struct"), generic, symbol("s:Sa", ["Array"], "struct"),
+                          symbol("s:Sa.count", ["Array", "count"], "property"),
+                          self.alias("s:Box.Number", ["Box", "Number"], "s:Si", "Int")], []))
+        self.assertNotIn("Box.Values.count", got)
+        self.assertEqual({k for k in got if k.startswith("Box.Number.")}, set())
+
+
 class IosRewriteLabel(unittest.TestCase):
     def render(self, shards):
         with tempfile.TemporaryDirectory() as folder:
