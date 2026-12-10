@@ -1196,6 +1196,12 @@
           "noFixture": "The rotors land on the semantics tree as accessibility/actions shows; ContentProtocolsTests checks a custom type's and a wrapper's entries."
         },
         {
+          "api": "AccessibilityAttachmentModifier (chained ModifiedContent forms) / isEnabled: forms / accessibilityZoomAction / accessibilityScrollAction / accessibilityDirectTouch / accessibilityActions(category:) / AccessibilityCustomContentKey / accessibilityRotor(entries:entryID:entryLabel:) / accessibilityLabel(content:) / AccessibilityTechnologies / AccessibilityTraits set operations / AnyTabContent",
+          "status": "partial",
+          "notes": "Chained accessibility modifiers add to one attachment on the view, as SwiftUI's do, with the same answers as nested ones (the first label applied wins, actions keep their order). The isEnabled: forms apply only while enabled; zoom and scroll handlers become named custom actions (Zoom In and Out, Scroll Up, Down, Left and Right, passing the edge they scroll towards; a zoom's point is the element's centre); custom content keys label their content; rotors keyed by a key path resolve to the views marked with those ids; a Text or Label from accessibilityLabel(content:) becomes the label. Accepted without effect, as the overlay has nothing to take them: activation, drag and drop points, scroll status, text content types, labeled pairs and linked groups, default accessibility focus, text-range rotors, and a tab's own accessibility modifiers (2026-12-10).",
+          "noFixture": "Semantics-tree behaviour with no pixels of its own: AccessibilitySurfaceTests checks the chained attachment, the isEnabled: forms, the zoom and scroll actions, custom content keys, keyed rotors, the set types and type-erased tabs."
+        },
+        {
           "api": "offset / rotationEffect / scaleEffect / transformEffect / AnyTransition.scale",
           "status": "partial",
           "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect (the affine part; perspective not drawn), GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04) Right-to-left (2026-10-09): offset(x:) and position(x:) mirror with the layout (layout/rtl-shapes); UnitPoints and gradients do not.",
