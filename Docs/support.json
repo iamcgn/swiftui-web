@@ -1378,6 +1378,12 @@
           ]
         },
         {
+          "api": "Spring (duration/bounce, response/dampingRatio, mass/stiffness/damping, settlingDuration init; value / velocity / force / update / settlingDuration) / Animation.spring(_:) / interpolatingSpring(_:) / interpolatingSpring(duration:bounce:) / interactiveSpring(duration:extraBounce:) / timingCurve(_: UnitCurve) / logicallyComplete(after:) / UnitCurve.inverse, velocity(at:) / Transaction.tracksVelocity",
+          "status": "full",
+          "notes": "Spring is a damped oscillator solved in closed form (under, critically and over damped), so value, velocity and update are exact for any step; settling times are found from the motion's amplitude. logicallyComplete(after:) runs completions at that time while the animation runs to its end. tracksVelocity and scrollPositionUpdatePreservesVelocity are kept on the transaction (animations here start from the presented value) (2026-12-10)",
+          "noFixture": "Pure motion maths: SpringTests checks the solutions against the equation of motion and Apple's documented relations."
+        },
+        {
           "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:)",
           "status": "partial",
           "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather).",

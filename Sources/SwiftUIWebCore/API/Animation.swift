@@ -62,7 +62,9 @@ public struct Animation: Hashable, Sendable {
         return Animation(curve: .spring(omega: omega, zeta: max(dampingFraction, 0), velocity: 0), duration: settlingTime(omega: omega, zeta: dampingFraction))
     }
 
-    /// A convenience for a spring that responds quickly to interaction.
+    /// A convenience for a spring that responds quickly to interaction. `.interactiveSpring()`
+    /// with no arguments is the duration form, as with `spring()`, so this one is disfavoured.
+    @_disfavoredOverload
     public static func interactiveSpring(response: Double = 0.15, dampingFraction: Double = 0.86, blendDuration: Double = 0.25) -> Animation {
         .spring(response: response, dampingFraction: dampingFraction, blendDuration: blendDuration)
     }
@@ -82,6 +84,41 @@ public struct Animation: Hashable, Sendable {
         let zeta = bounce >= 0 ? 1 - bounce : 1 / (1 + bounce)
         let omega = 2 * Double.pi / max(duration, 0.001)
         return Animation(curve: .spring(omega: omega, zeta: max(zeta, 0), velocity: 0), duration: settlingTime(omega: omega, zeta: zeta))
+    }
+
+    /// A spring animation with the given spring's motion.
+    public static func spring(_ spring: Spring, blendDuration: Double = 0) -> Animation {
+        .interpolatingSpring(spring)
+    }
+
+    /// An interpolating spring with the given spring's motion and an initial velocity (in units
+    /// of the change per second).
+    public static func interpolatingSpring(_ spring: Spring, initialVelocity: Double = 0) -> Animation {
+        // Straight from the spring's frequency and ratio (mass cancels out of the motion).
+        let omega = 2 * Double.pi / max(spring.duration, 0.001), zeta = max(spring.dampingRatio, 0)
+        return Animation(curve: .spring(omega: omega, zeta: zeta, velocity: initialVelocity), duration: settlingTime(omega: omega, zeta: zeta))
+    }
+
+    /// An interpolating spring of the given perceptual duration and bounce.
+    public static func interpolatingSpring(duration: Double = 0.5, bounce: Double = 0, initialVelocity: Double = 0) -> Animation {
+        .interpolatingSpring(Spring(duration: duration, bounce: bounce), initialVelocity: initialVelocity)
+    }
+
+    /// An interpolating spring with a 0.5 s duration and no bounce.
+    public static var interpolatingSpring: Animation { .interpolatingSpring(duration: 0.5, bounce: 0) }
+
+    /// A spring that responds quickly to interaction, by duration and extra bounce.
+    public static func interactiveSpring(duration: Double = 0.15, extraBounce: Double = 0, blendDuration: Double = 0.25) -> Animation {
+        // The response form's default damping (0.86) is this bounce, near enough.
+        .spring(duration: duration, bounce: 0.15 + extraBounce, blendDuration: blendDuration)
+    }
+
+    /// An animation along a unit curve over `duration` seconds.
+    public static func timingCurve(_ curve: UnitCurve, duration: Double) -> Animation {
+        switch curve.kind {
+        case .linear: return .linear(duration: duration)
+        case .bezier(let x1, let y1, let x2, let y2): return .timingCurve(x1, y1, x2, y2, duration: duration)
+        }
     }
 
     public static func smooth(duration: Double = 0.5, extraBounce: Double = 0) -> Animation { .spring(duration: duration, bounce: extraBounce) }
@@ -416,4 +453,30 @@ extension View {
     nonisolated public func transition(_ t: AnyTransition) -> some View {
         modifier(_TransitionModifier(transition: t))
     }
+}
+
+extension Animation: CustomStringConvertible, CustomDebugStringConvertible {
+    /// The curve and its modifiers, as the factory calls that make them read.
+    public var description: String {
+        var text: String
+        switch curve {
+        case .linear:
+            text = "linear(duration: \(duration))"
+        case .bezier(let x1, let y1, let x2, let y2):
+            text = "timingCurve(\(x1), \(y1), \(x2), \(y2), duration: \(duration))"
+        case .spring(let omega, let zeta, let velocity):
+            text = "spring(response: \(2 * Double.pi / max(omega, 1e-9)), dampingFraction: \(zeta)"
+            if velocity != 0 { text += ", initialVelocity: \(velocity)" }
+            text += ")"
+        case .custom(let box):
+            text = "\(type(of: box.base))"
+        }
+        if delay != 0 { text += ".delay(\(delay))" }
+        if speed != 1 { text += ".speed(\(speed))" }
+        if repeatCount == 0 { text += ".repeatForever(autoreverses: \(autoreverses))" }
+        else if repeatCount != 1 { text += ".repeatCount(\(repeatCount), autoreverses: \(autoreverses))" }
+        return text
+    }
+
+    public var debugDescription: String { description }
 }

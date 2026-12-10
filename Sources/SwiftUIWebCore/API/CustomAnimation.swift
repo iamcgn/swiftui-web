@@ -72,20 +72,25 @@ public struct AnimationContext<Value: VectorArithmetic> {
     }
 }
 
-/// A custom animation as `Animation` stores it: its progress over a unit change, and when it
-/// ends (the first frame time, at 60 a second, at which it returns nil; at most ten seconds).
+/// A custom animation as `Animation` stores it: its progress over a unit change, when it ends
+/// (the first frame time, at 60 a second, at which it returns nil; at most ten seconds) and
+/// when it is logically complete (the first frame that says so, or its end).
 public final class _CustomAnimationBox: Hashable, Sendable {
     package let base: any CustomAnimation
     package let duration: Double
+    package let logicalDuration: Double
 
     package init(_ base: some CustomAnimation) {
         self.base = base
         var time = 0.0
+        var logical: Double? = nil
         var context = AnimationContext<Double>()
-        while time < 10, base.animate(value: 1.0, time: time, context: &context) != nil, !context.isLogicallyComplete {
+        while time < 10, base.animate(value: 1.0, time: time, context: &context) != nil {
+            if logical == nil, context.isLogicallyComplete { logical = time }
             time += 1.0 / 60
         }
         duration = max(time, 0.0001)
+        logicalDuration = max(min(logical ?? time, time), 0.0001)
     }
 
     /// The progress over a unit change `time` seconds in (1 once it has finished). Each frame
@@ -102,7 +107,38 @@ public final class _CustomAnimationBox: Hashable, Sendable {
     public func hash(into hasher: inout Hasher) { hasher.combine(AnyHashable(base)) }
 }
 
+/// `logicallyComplete(after:)`: the base animation, logically complete after a time.
+package struct _LogicallyCompleteAnimation: CustomAnimation {
+    package let base: Animation
+    package let after: Double
+
+    package func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        if time >= after { context.isLogicallyComplete = true }
+        return base.animate(value: value, time: time, context: &context)
+    }
+
+    package func velocity<V: VectorArithmetic>(value: V, time: TimeInterval, context: AnimationContext<V>) -> V? {
+        base.velocity(value: value, time: time, context: context)
+    }
+
+    package func shouldMerge<V: VectorArithmetic>(previous: Animation, value: V, time: TimeInterval, context: inout AnimationContext<V>) -> Bool {
+        base.shouldMerge(previous: previous, value: value, time: time, context: &context)
+    }
+}
+
 extension Animation {
+    /// The animation, logically complete `duration` seconds after it starts (when completions
+    /// waiting for `.logicallyComplete` run), though it keeps running to its end.
+    public func logicallyComplete(after duration: TimeInterval) -> Animation {
+        Animation(_LogicallyCompleteAnimation(base: self, after: max(duration, 0)))
+    }
+
+    /// Seconds from the start of a cycle until the animation is logically complete.
+    package var logicalDuration: Double {
+        if case .custom(let box) = curve { return box.logicalDuration }
+        return duration
+    }
+
     /// An animation that runs a custom animation.
     public init<A: CustomAnimation>(_ base: A) {
         let box = _CustomAnimationBox(base)
