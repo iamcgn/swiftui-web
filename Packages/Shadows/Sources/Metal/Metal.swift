@@ -105,7 +105,7 @@ public struct MTLResourceOptions: OptionSet, Sendable, Hashable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let cpuCacheModeWriteCombined = MTLResourceOptions(rawValue: 1)
-    public static let storageModeShared = MTLResourceOptions(rawValue: 0)
+    public static let storageModeShared: MTLResourceOptions = []
     public static let storageModeManaged = MTLResourceOptions(rawValue: 1 << 4)
     public static let storageModePrivate = MTLResourceOptions(rawValue: 2 << 4)
     public static let storageModeMemoryless = MTLResourceOptions(rawValue: 3 << 4)
@@ -131,7 +131,7 @@ public enum MTLTextureType: UInt, Sendable {
 public struct MTLTextureUsage: OptionSet, Sendable, Hashable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
-    public static let unknown = MTLTextureUsage(rawValue: 0)
+    public static let unknown: MTLTextureUsage = []
     public static let shaderRead = MTLTextureUsage(rawValue: 1)
     public static let shaderWrite = MTLTextureUsage(rawValue: 2)
     public static let renderTarget = MTLTextureUsage(rawValue: 4)
