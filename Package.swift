@@ -436,11 +436,12 @@ let package = Package(
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // Core Data against models the plugin generates (Tests/CoreDataTests/Library.xcdatamodeld,
-        // and Shelves.xcdatamodeld's two versions with the mapping model between them).
+        // Shelves.xcdatamodeld's two versions with the mapping model between them, and
+        // Ledger.xcdatamodeld's two versions that differ only in version hash modifiers).
         .testTarget(
             name: "CoreDataTests",
             dependencies: ["SwiftUI", "WebCoreData", "SwiftData", "SwiftUIWebTestSupport", .product(name: "WebFoundation", package: "WebGraphics")],
-            exclude: ["Library.xcdatamodeld", "Shelves.xcdatamodeld", "Shelves1toShelves2.xcmappingmodel"],
+            exclude: ["Library.xcdatamodeld", "Shelves.xcdatamodeld", "Shelves1toShelves2.xcmappingmodel", "Ledger.xcdatamodeld"],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             plugins: ["CoreDataModel"]
         ),
