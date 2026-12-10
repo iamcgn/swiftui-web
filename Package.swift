@@ -16,11 +16,13 @@ import CompilerPluginSupport
 //   Packages/WebGraphics the graphics substrate shared with UIKitWeb (decision 0014)
 //   Packages/UIKitWeb    the UIKit reimplementation SwiftUI depends on, as Apple's does on iOS
 
-// The wasm test binary's stack, as every app's (Examples/*/Package.swift): 4 MiB, placed first so
-// that running past it traps at once instead of writing over the runtime's and malloc's data
-// that sit below it (which showed up as crashes in unrelated places, PR 748).
+// The wasm test binary's stack, as every app's (Examples/*/Package.swift): 4 MiB. Swift links wasm
+// with the data at a fixed base and the stack after it, growing down toward the data, so running
+// past the default stack writes over the runtime's and malloc's state with no trap at the time
+// (which showed up as crashes in unrelated places, PR 748). (--stack-first can't be added: the
+// toolchain's --global-base sits below any stack that size.)
 let wasmTestStack: [LinkerSetting] = [
-    .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304", "-Xlinker", "--stack-first"], .when(platforms: [.wasi]))
+    .unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"], .when(platforms: [.wasi]))
 ]
 
 let package = Package(
