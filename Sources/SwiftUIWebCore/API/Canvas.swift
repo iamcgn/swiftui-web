@@ -82,6 +82,8 @@ public struct GraphicsContext {
     public var opacity: Double = 1
     /// The blend mode of drawing that follows: each operation composites with it.
     public var blendMode: BlendMode = .normal
+    /// Layers from `clipToLayer`: each masks the drawing that follows by its alpha.
+    package var layerMasks: [[DisplayCommand]] = []
     /// Clips accumulated on this context, in the canvas's space.
     package var clips: [(Path, Bool)] = []
     /// Filters applied to each operation that follows (`addFilter`), in order.
@@ -217,11 +219,30 @@ public struct GraphicsContext {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
         }
-        var effects: [PendingEffect] = filters.map { $0.effect(in: environment) }
-        if blendMode != .normal { effects.append(.blend(blendMode)) }
+        var effects: [PendingEffect] = []
+        var projection = CGAffineTransform.identity
+        for filter in filters {
+            if case .transform(let matrix) = filter.kind { projection = projection.concatenating(matrix) } else { effects.append(filter.effect(in: environment)) }
+        }
+        if let mode = blendMode._displayMode, mode != .normal { effects.append(.blend(mode)) }
         var context = PaintContext(origin: .zero, scale: recorder.scale)
         context.effects = effects
-        context.withEffects(bounds, into: &recorder.list, body)
+        for mask in layerMasks {
+            recorder.list.append(.beginMask(bounds: bounds))
+            recorder.list.commands += mask
+            recorder.list.append(.beginMasked)
+        }
+        if projection == .identity {
+            context.withEffects(bounds, into: &recorder.list, body)
+        } else {
+            context.withEffects(bounds.applying(projection), into: &recorder.list) { list in
+                list.append(.save)
+                list.append(.concat(projection))
+                body(&list)
+                list.append(.restore)
+            }
+        }
+        for _ in layerMasks { recorder.list.append(.endGroup) }
         if needsClip { recorder.list.append(.restore) }
         if needsGroup { recorder.list.append(.endGroup) }
     }
@@ -311,6 +332,9 @@ public struct GraphicsContext {
         guard opacity > 0 else { return }
         let layout = text.layout(width: rect.width.isFinite ? rect.width : nil)
         let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
+        // A shading set on the resolved text replaces its runs' own colours (`.foreground`, the
+        // default, keeps them).
+        let shading: RGBA? = text._shading.map { $0.resolve(in: environment) }
         withState(bounds: rect.applying(transform)) { list in
             if !isTranslation { list.append(.save); list.append(.concat(transform)) }
             let origin = isTranslation ? CGPoint(x: rect.minX + transform.tx, y: rect.minY + transform.ty) : rect.origin
@@ -318,7 +342,7 @@ public struct GraphicsContext {
                 for fragment in line.fragments where !fragment.text.isEmpty {
                     let run = min(max(fragment.run, 0), max(text.runs.count - 1, 0))
                     list.append(.drawText(fragment.text, DisplayFont(text.runs[run].font),
-                                          origin: CGPoint(x: origin.x + fragment.x, y: origin.y + line.baseline), text.colors[run]))
+                                          origin: CGPoint(x: origin.x + fragment.x, y: origin.y + line.baseline), shading ?? text.colors[run]))
                 }
             }
             if !isTranslation { list.append(.restore) }
@@ -482,6 +506,8 @@ public struct GraphicsContext {
             case blur(radius: CGFloat, opaque: Bool)
             case shadow(Color, radius: CGFloat, offset: CGSize)
             case matrix(ColorMatrix)
+            /// A projection's affine part, applied to each operation's drawing.
+            case transform(CGAffineTransform)
             case none
         }
         package let kind: Kind
@@ -491,7 +517,7 @@ public struct GraphicsContext {
             case .blur(let radius, let opaque): return .filter(.blur(radius: radius, opaque: opaque))
             case .shadow(let color, let radius, let offset): return .shadow(color.resolve(in: environment), radius: radius, offset: offset)
             case .matrix(let matrix): return .filter(.colorMatrix(matrix))
-            case .none: return .opacity(1)
+            case .transform, .none: return .opacity(1)
             }
         }
 
@@ -601,6 +627,15 @@ extension GraphicsContext {
         package let colors: [RGBA]
         package let engine: any TextEngine
         package let options: TextLayoutOptions
+        /// The shading set on the text (nil: its runs' own colours).
+        package var _shading: GraphicsContext.Shading?
+
+        package init(runs: [StyledRun], colors: [RGBA], engine: any TextEngine, options: TextLayoutOptions) {
+            self.runs = runs
+            self.colors = colors
+            self.engine = engine
+            self.options = options
+        }
 
         @MainActor package func layout(width: CGFloat?) -> TextLayout {
             engine.layout(runs, options: options, width: width)

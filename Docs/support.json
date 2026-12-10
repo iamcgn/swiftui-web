@@ -377,6 +377,12 @@
           ]
         },
         {
+          "api": "GraphicsContext.BlendMode / GraphicsContext.clipToLayer / Filter.projectionTransform, colorShader, distortionShader, layerShader / Shading.meshGradient, palette, shader, backdrop / ResolvedText.shading, lastBaseline(in:) / ColorMatrix entries",
+          "status": "partial",
+          "notes": "A context's blend mode is Core Graphics' set: the modes a view's blendMode has composite exactly, clear erases as destinationOut does, and copy, sourceIn, sourceOut, destinationIn, destinationAtop and xor draw normally, as a UIKit context's do here. clipToLayer masks each later operation by the layer its content draws, at its opacity (inverse ignored). A projection filter moves each later operation by its affine part; shader filters and the backdrop shading change nothing, a palette fills with its first shading, a mesh or shader shading fills as that style. A resolved text's shading replaces its runs' colours; lastBaseline(in:) measures the last line. ColorMatrix() is the identity, with r1 to a5 as its entries (2026-12-10).",
+          "noFixture": "Display-list structure checked without new pixels: GraphicsContextSurfaceTests checks the blend modes' mapping, the projection concat, the mask around a clipped operation, a text shading's colour and ColorMatrix's entries."
+        },
+        {
           "api": "Gradient / LinearGradient / RadialGradient / AngularGradient / EllipticalGradient / MeshGradient / HierarchicalShapeStyle / AnyShapeStyle, ShapeStyle.in / opacity / levels (fills, strokes, backgrounds, text, symbols, template images, Canvas shading) / TintShapeStyle (.tint)",
           "status": "full",
           "notes": "Display-list gradient ops painted by Canvas2D, stops blended in Oklab (≤ 0.08 % pixels); text foreground gradients through an offscreen mask; Canvas gradient shadings; .primary keeps the inherited style. Elliptical gradients (radii as fractions of the bounds), mesh gradients rasterised into a bitmap at the paint scale (bicubic patches, device or perceptual colours; ≤ 0.84 % against SwiftUI), in(_:), opacity and the hierarchical levels (0.5 / 0.25 / 0.18 / 0.18) on gradients, gradients on symbols and template images (2026-10-11); .tint is the environment's tint, the accent colour unless tint(_:) sets one (2026-10-31). Open: animating a mesh, Bézier control points, a mesh in text; the static ShapeStyle.opacity(_:) is the foreground style at that opacity (`.background(.opacity(0.2), in: .capsule)`, 2026-11-25, Mlem)",

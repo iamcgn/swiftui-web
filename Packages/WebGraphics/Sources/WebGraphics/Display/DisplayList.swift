@@ -406,3 +406,30 @@ public struct ColorMatrix: Equatable, Sendable {
 extension ColorMatrix: CustomStringConvertible {
     public var description: String { "colorMatrix(" + values.map { _displayFormat($0) }.joined(separator: " ") + ")" }
 }
+
+// SwiftUI's named entries: row (r, g, b, a) then column (1 to 5, the last the constant offset).
+extension ColorMatrix {
+    /// The identity matrix: colours pass through unchanged.
+    public init() { self = .identity }
+
+    public var r1: Float { get { Float(values[0]) } set { values[0] = Double(newValue) } }
+    public var r2: Float { get { Float(values[1]) } set { values[1] = Double(newValue) } }
+    public var r3: Float { get { Float(values[2]) } set { values[2] = Double(newValue) } }
+    public var r4: Float { get { Float(values[3]) } set { values[3] = Double(newValue) } }
+    public var r5: Float { get { Float(values[4]) } set { values[4] = Double(newValue) } }
+    public var g1: Float { get { Float(values[5]) } set { values[5] = Double(newValue) } }
+    public var g2: Float { get { Float(values[6]) } set { values[6] = Double(newValue) } }
+    public var g3: Float { get { Float(values[7]) } set { values[7] = Double(newValue) } }
+    public var g4: Float { get { Float(values[8]) } set { values[8] = Double(newValue) } }
+    public var g5: Float { get { Float(values[9]) } set { values[9] = Double(newValue) } }
+    public var b1: Float { get { Float(values[10]) } set { values[10] = Double(newValue) } }
+    public var b2: Float { get { Float(values[11]) } set { values[11] = Double(newValue) } }
+    public var b3: Float { get { Float(values[12]) } set { values[12] = Double(newValue) } }
+    public var b4: Float { get { Float(values[13]) } set { values[13] = Double(newValue) } }
+    public var b5: Float { get { Float(values[14]) } set { values[14] = Double(newValue) } }
+    public var a1: Float { get { Float(values[15]) } set { values[15] = Double(newValue) } }
+    public var a2: Float { get { Float(values[16]) } set { values[16] = Double(newValue) } }
+    public var a3: Float { get { Float(values[17]) } set { values[17] = Double(newValue) } }
+    public var a4: Float { get { Float(values[18]) } set { values[18] = Double(newValue) } }
+    public var a5: Float { get { Float(values[19]) } set { values[19] = Double(newValue) } }
+}
