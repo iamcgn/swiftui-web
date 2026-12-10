@@ -11,9 +11,10 @@
 // batch deletes, the store's JSON round trip, and `@FetchRequest` / `@SectionedFetchRequest`
 // views following inserts and saves.
 //
-// Migrations run over an inferred mapping (and one with a value expression).
+// Migrations run over an inferred mapping (and one with a value expression); ModelVersionTests
+// covers model versions and a compiled mapping model.
 //
-// Not proven here: SQL semantics, faulting, compiled mapping models, the host's storage (the native test
+// Not proven here: SQL semantics, faulting, the host's storage (the native test
 // process shares `_ModelStore.Host` with the SwiftData tests, so it is not set here).
 import Testing
 import SwiftUI

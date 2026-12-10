@@ -1,0 +1,71 @@
+<?xml version="1.0" standalone="yes"?>
+<!DOCTYPE database SYSTEM "file:///System/Library/DTDs/CoreData.dtd">
+
+<database>
+    <databaseInfo>
+        <version>134481920</version>
+        <nextObjectID>108</nextObjectID>
+    </databaseInfo>
+    <object type="XDDEVENTITYMAPPING" id="z101">
+        <attribute name="migrationpolicyclassname" type="string">CoreDataTests.VolumeMigrationPolicy</attribute>
+        <attribute name="sourcename" type="string">Volume</attribute>
+        <attribute name="mappingtypename" type="string">Undefined</attribute>
+        <attribute name="mappingnumber" type="int16">1</attribute>
+        <attribute name="destinationname" type="string">Volume</attribute>
+        <attribute name="autogenerateexpression" type="bool">1</attribute>
+        <relationship name="mappingmodel" type="1/1" destination="XDDEVMAPPINGMODEL" idrefs="z100"></relationship>
+        <relationship name="attributemappings" type="0/0" destination="XDDEVATTRIBUTEMAPPING" idrefs="z102 z103 z104 z105"></relationship>
+        <relationship name="relationshipmappings" type="0/0" destination="XDDEVRELATIONSHIPMAPPING"></relationship>
+    </object>
+    <object type="XDDEVATTRIBUTEMAPPING" id="z102">
+        <attribute name="name" type="string">title</attribute>
+        <relationship name="entitymapping" type="1/1" destination="XDDEVENTITYMAPPING" idrefs="z101"></relationship>
+    </object>
+    <object type="XDDEVATTRIBUTEMAPPING" id="z103">
+        <attribute name="valueexpressiondata" type="binary">YnBsaXN0MDDUAQIDBAUGNzpZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tl
+eWVkQXJjaGl2ZXKsBwgTFBkaISYrLC8zVSRudWxs1QkKCwwNDg8QERJWJGNsYXNzW05TQXJndW1l
+bnRzXxAQTlNFeHByZXNzaW9uVHlwZVlOU09wZXJhbmReTlNTZWxlY3Rvck5hbWWAC4AGEASAA4AC
+XxAQdmFsdWVGb3JLZXlQYXRoOtMJCxUWFxhaTlNWYXJpYWJsZYAFEAKABFZzb3VyY2XSGxwdHlgk
+Y2xhc3Nlc1okY2xhc3NuYW1lox4fIF8QFE5TVmFyaWFibGVFeHByZXNzaW9uXE5TRXhwcmVzc2lv
+blhOU09iamVjdNIJIiMkWk5TLm9iamVjdHOACqElgAfTCQsnKCkqWU5TS2V5UGF0aIAJEAqACFVw
+YWdlc9IbHC0uoy4fIF8QHE5TS2V5UGF0aFNwZWNpZmllckV4cHJlc3Npb27SGxwwMaMxMiBeTlNN
+dXRhYmxlQXJyYXlXTlNBcnJhedIbHDQ1pDU2HyBfEBNOU0tleVBhdGhFeHByZXNzaW9uXxAUTlNG
+dW5jdGlvbkV4cHJlc3Npb27RODlUcm9vdIABEgABhqAACAARABsAJAApADIARABRAFcAYgBpAHUA
+iACSAKEAowClAKcAqQCrAL4AxQDQANIA1ADWAN0A4gDrAPYA+gERAR4BJwEsATcBOQE7AT0BRAFO
+AVABUgFUAVoBXwFjAYIBhwGLAZoBogGnAawBwgHZAdwB4QHjAAAAAAAAAgEAAAAAAAAAOwAAAAAA
+AAAAAAAAAAAAAeg=
+</attribute>
+        <attribute name="name" type="string">pageCount</attribute>
+        <relationship name="entitymapping" type="1/1" destination="XDDEVENTITYMAPPING" idrefs="z101"></relationship>
+    </object>
+    <object type="XDDEVATTRIBUTEMAPPING" id="z104">
+        <attribute name="valueexpressiondata" type="binary">YnBsaXN0MDDUAQIDBAUGFxpZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tl
+eWVkQXJjaGl2ZXKkBwgPEFUkbnVsbNMJCgsMDQ5WJGNsYXNzXxAPTlNDb25zdGFudFZhbHVlXxAQ
+TlNFeHByZXNzaW9uVHlwZYADgAIQAFdTaGVsZiBB0hESExRYJGNsYXNzZXNaJGNsYXNzbmFtZaMU
+FRZfEBlOU0NvbnN0YW50VmFsdWVFeHByZXNzaW9uXE5TRXhwcmVzc2lvblhOU09iamVjdNEYGVRy
+b290gAESAAGGoAgRGyQpMkRJT1Zdb4KEhoiQlZ6prcnW3+Ln6QAAAAAAAAEBAAAAAAAAABsAAAAA
+AAAAAAAAAAAAAADu
+</attribute>
+        <attribute name="name" type="string">location</attribute>
+        <relationship name="entitymapping" type="1/1" destination="XDDEVENTITYMAPPING" idrefs="z101"></relationship>
+    </object>
+    <object type="XDDEVATTRIBUTEMAPPING" id="z105">
+        <attribute name="name" type="string">coverURL</attribute>
+        <relationship name="entitymapping" type="1/1" destination="XDDEVENTITYMAPPING" idrefs="z101"></relationship>
+    </object>
+    <object type="XDDEVATTRIBUTEMAPPING" id="z106">
+        <attribute name="valueexpressiondata" type="binary">YnBsaXN0MDDUAQIDBAUGFxpZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tl
+eWVkQXJjaGl2ZXKkBwgPEFUkbnVsbNMJCgsMDQ5WJGNsYXNzXxAPTlNDb25zdGFudFZhbHVlXxAQ
+TlNFeHByZXNzaW9uVHlwZYADgAIQAFdTaGVsZiBB0hESExRYJGNsYXNzZXNaJGNsYXNzbmFtZaMU
+FRZfEBlOU0NvbnN0YW50VmFsdWVFeHByZXNzaW9uXE5TRXhwcmVzc2lvblhOU09iamVjdNEYGVRy
+b290gAESAAGGoAgRGyQpMkRJT1Zdb4KEhoiQlZ6prcnW3+Ln6QAAAAAAAAEBAAAAAAAAABsAAAAA
+AAAAAAAAAAAAAADu
+</attribute>
+        <attribute name="name" type="string">orphan</attribute>
+    </object>
+    <object type="XDDEVMAPPINGMODEL" id="z100">
+        <attribute name="sourcemodelpath" type="string">Tests/CoreDataTests/Shelves.xcdatamodeld/Shelves.xcdatamodel</attribute>
+        <attribute name="destinationmodelpath" type="string">Tests/CoreDataTests/Shelves.xcdatamodeld/Shelves 2.xcdatamodel</attribute>
+        <relationship name="entitymappings" type="0/0" destination="XDDEVENTITYMAPPING" idrefs="z101"></relationship>
+    </object>
+</database>

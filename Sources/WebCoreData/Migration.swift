@@ -1,11 +1,14 @@
 // Migrating a store from one model to another: the mapping model that says how each source
 // entity becomes a destination entity, the policy that makes the destination objects, and the
 // manager that runs the mapping over a store and writes the result to another. Xcode compiles
-// an app's `.xcmappingmodel` files into `.cdm` resources; the build plugin compiles only the
-// current version of a model, so no compiled mapping model is found here, and a migration runs
-// on a mapping inferred from the two models: each entity's attributes and relationships are
-// copied by name, entities only the destination has start empty, and entities only the source
-// has are left behind (EhPanda migrates its store version by version this way).
+// an app's `.xcmappingmodel` files into `.cdm` resources; here the CoreDataModel build plugin
+// turns each into Swift that registers the mapping (its entity mappings, value expressions and
+// policy class names) with the versions of the models it maps between, so
+// `NSMappingModel(from:forSourceModel:destinationModel:)` finds it by the two models' version
+// hashes, as Core Data does. With none, an app falls back to the mapping inferred from the two
+// models: each entity's attributes and relationships are copied by name, entities only the
+// destination has start empty, and entities only the source has are left behind (EhPanda
+// migrates its store version by version, with its own mapping from version 5 to 6).
 
 // MARK: - The mapping model
 
@@ -26,6 +29,14 @@ open class NSPropertyMapping: @unchecked Sendable {
     public var valueExpression: NSExpression?
     public var userInfo: [AnyHashable: Any]?
     public init() {}
+
+    /// A compiled mapping model's property mapping (the CoreDataModel plugin).
+    public static func _generated(_ name: String, _ valueExpression: NSExpression? = nil) -> NSPropertyMapping {
+        let mapping = NSPropertyMapping()
+        mapping.name = name
+        mapping.valueExpression = valueExpression
+        return mapping
+    }
 }
 
 /// How the instances of one source entity become instances of one destination entity.
@@ -44,6 +55,20 @@ open class NSEntityMapping: @unchecked Sendable {
     /// The policy class's name, as `NSStringFromClass` writes it ("Module.Policy").
     public var entityMigrationPolicyClassName: String?
     public init() {}
+
+    /// A compiled mapping model's entity mapping (the CoreDataModel plugin).
+    public static func _generated(_ name: String, type: NSEntityMappingType, source: String?, destination: String?,
+                                  policy: String? = nil, attributes: [NSPropertyMapping], relationships: [NSPropertyMapping]) -> NSEntityMapping {
+        let mapping = NSEntityMapping()
+        mapping.name = name
+        mapping.mappingType = type
+        mapping.sourceEntityName = source
+        mapping.destinationEntityName = destination
+        mapping.entityMigrationPolicyClassName = policy
+        mapping.attributeMappings = attributes
+        mapping.relationshipMappings = relationships
+        return mapping
+    }
 }
 
 /// A set of entity mappings that migrate a store from one model to another.
@@ -52,15 +77,47 @@ open class NSMappingModel: @unchecked Sendable {
 
     public init() { entityMappings = [] }
 
-    /// The compiled mapping model in the bundles from the source to the destination model. The
-    /// build compiles no mapping models, so there is none: an app falls back to the inferred one.
-    public init?(from bundles: [Bundle]?, forSourceModel sourceModel: NSManagedObjectModel?, destinationModel: NSManagedObjectModel?) {
-        return nil
+    /// The compiled mapping model from the source to the destination model: the app's mapping
+    /// model whose source and destination versions have the two models' version hashes.
+    public convenience init?(from bundles: [Bundle]?, forSourceModel sourceModel: NSManagedObjectModel?,
+                             destinationModel: NSManagedObjectModel?, _ fileID: String = #fileID) {
+        guard let sourceModel, let destinationModel else { return nil }
+        _CDModelRegistry.registerGenerated(module: _cdModule(fileID))
+        let sourceHashes = sourceModel.entityVersionHashesByName
+        let destinationHashes = destinationModel.entityVersionHashesByName
+        let found = _CDModelRegistry.mappings.first { entry in
+            guard let source = _CDModelRegistry.version(entry.source.version, of: entry.source.bundle, module: entry.module),
+                  let destination = _CDModelRegistry.version(entry.destination.version, of: entry.destination.bundle, module: entry.module) else { return false }
+            return source.entityVersionHashesByName == sourceHashes && destination.entityVersionHashesByName == destinationHashes
+        }
+        guard let found else { return nil }
+        self.init()
+        entityMappings = found.model.entityMappings
     }
 
-    /// The compiled mapping model at the URL (none here, as above).
-    public init?(contentsOf url: URL?) {
-        return nil
+    /// The compiled mapping model at the URL: the app's mapping model with the URL's file name
+    /// (`Model5toModel6.cdm` is `Model5toModel6.xcmappingmodel`'s).
+    public convenience init?(contentsOf url: URL?, _ fileID: String = #fileID) {
+        guard let url else { return nil }
+        let module = _cdModule(fileID)
+        _CDModelRegistry.registerGenerated(module: module)
+        let file = url.lastPathComponent
+        let stem = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
+        let name = stem.isEmpty ? file : stem
+        guard let entry = _CDModelRegistry.mappings.first(where: { $0.name == name && (module == nil || $0.module == module) })
+                ?? _CDModelRegistry.mappings.first(where: { $0.name == name }) else { return nil }
+        self.init()
+        entityMappings = entry.model.entityMappings
+    }
+
+    /// A compiled mapping model (the CoreDataModel plugin), registered under its name with the
+    /// model versions it maps between.
+    public static func _generated(name: String, source: (version: String, bundle: String), destination: (version: String, bundle: String),
+                                  module: String, entityMappings: [NSEntityMapping]) -> NSMappingModel {
+        let model = NSMappingModel()
+        model.entityMappings = entityMappings
+        _CDModelRegistry.register(model, named: name, source: source, destination: destination, module: module)
+        return model
     }
 
     /// The entity mappings by name.
@@ -158,7 +215,11 @@ open class NSEntityMigrationPolicy: @unchecked Sendable {
             let related: Any? = property.valueExpression.map {
                 $0.expressionValue(with: source, context: ["source": source, "manager": manager, "entityMapping": mapping])
             } ?? source.value(forKey: key)
-            let destinations = _cdRelationshipObjects(related).compactMap(manager._destination(for:))
+            // The source's related objects stand for the destination objects made from them; an
+            // expression may give destination objects itself (`destinationInstancesForEntityMappingNamed:`).
+            let destinations = _cdRelationshipObjects(related).compactMap { object in
+                manager._destination(for: object) ?? (object.managedObjectContext === manager.destinationContext ? object : nil)
+            }
             if relationship.isToMany {
                 dInstance.setValue(destinations, forKey: key)
             } else {
@@ -316,10 +377,15 @@ open class NSMigrationManager: @unchecked Sendable {
         return nil
     }
 
-    /// The mapping's policy: an instance of the class it names, when Swift knows one by that
-    /// name, or the default policy.
+    /// The mapping's policy: an instance of the class it names ("Module.Policy"), when Swift
+    /// knows one by that name, or the default policy.
     private func _policy(for mapping: NSEntityMapping) -> NSEntityMigrationPolicy {
-        if let name = mapping.entityMigrationPolicyClassName, let type = NSClassFromString(name) as? NSEntityMigrationPolicy.Type {
+        guard let name = mapping.entityMigrationPolicyClassName else { return NSEntityMigrationPolicy() }
+        let parts = name.split(separator: ".").map(String.init)
+        if parts.count == 2, let type = _cdType(named: parts[1], in: parts[0], kind: "C") as? NSEntityMigrationPolicy.Type {
+            return type.init()
+        }
+        if let type = NSClassFromString(name) as? NSEntityMigrationPolicy.Type {
             return type.init()
         }
         return NSEntityMigrationPolicy()

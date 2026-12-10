@@ -172,6 +172,8 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case variable(String)
         case aggregate([NSExpression])
         case function(String, [NSExpression])
+        /// A method called on the target's value (`FUNCTION($source, "valueForKeyPath:", "name")`).
+        case method(NSExpression, String, [NSExpression])
         case block(([String: Any]) -> Any?)
         case conditional(NSPredicate, NSExpression, NSExpression)
     }
@@ -190,6 +192,13 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
     public convenience init(forFunction name: String, arguments parameters: [Any]) {
         self.init(kind: .function(name, parameters.compactMap { $0 as? NSExpression }))
     }
+    /// The method with the selector called on the target's value with the arguments' values: the
+    /// key-value methods (`valueForKey:`, `valueForKeyPath:`), and a migration manager's
+    /// `destinationInstancesForEntityMappingNamed:sourceInstances:`, which compiled mapping
+    /// models use.
+    public convenience init(forFunction target: NSExpression, selectorName name: String, arguments parameters: [Any]?) {
+        self.init(kind: .method(target, name, (parameters ?? []).compactMap { $0 as? NSExpression }))
+    }
     public class func expressionForEvaluatedObject() -> NSExpression { NSExpression(kind: .evaluatedObject) }
     /// The value of `trueExpression` for an object that satisfies `predicate`, and of
     /// `falseExpression` for one that does not (`TERNARY(predicate, true, false)`).
@@ -204,7 +213,7 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .keyPath: return .keyPath
         case .variable: return .variable
         case .aggregate: return .aggregate
-        case .function: return .function
+        case .function, .method: return .function
         case .block: return .block
         case .conditional: return .conditional
         }
@@ -212,8 +221,23 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
     public var constantValue: Any? { if case .constant(let v) = kind { return v }; return nil }
     public var keyPath: String { if case .keyPath(let k) = kind { return k }; return "" }
     public var variable: String { if case .variable(let v) = kind { return v }; return "" }
-    public var function: String { if case .function(let f, _) = kind { return f }; return "" }
-    public var arguments: [NSExpression]? { if case .function(_, let a) = kind { return a }; return nil }
+    public var function: String {
+        switch kind {
+        case .function(let f, _), .method(_, let f, _): return f
+        default: return ""
+        }
+    }
+    public var arguments: [NSExpression]? {
+        switch kind {
+        case .function(_, let a), .method(_, _, let a): return a
+        default: return nil
+        }
+    }
+    /// The target a method expression calls its method on.
+    public var operand: NSExpression {
+        if case .method(let target, _, _) = kind { return target }
+        return self
+    }
     public var collection: Any { if case .aggregate(let items) = kind { return items }; return [] }
     /// A conditional expression's predicate (one that is always true for another expression).
     public var predicate: NSPredicate { if case .conditional(let p, _, _) = kind { return p }; return NSPredicate(value: true) }
@@ -237,6 +261,10 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .function(let name, let args):
             let values = args.map { $0._value(object, variables: variables) }
             return _cdFunction(name, values)
+        case .method(let target, let name, let args):
+            let receiver = target._value(object, variables: variables)
+            let values = args.map { $0._value(object, variables: variables) }
+            return _cdMethod(receiver, name, values)
         case .block(let block): return block(variables)
         case .conditional(let predicate, let yes, let no):
             let chosen = predicate.evaluate(with: object, substitutionVariables: variables) ? yes : no
@@ -260,6 +288,8 @@ open class NSExpression: CustomStringConvertible, CustomDebugStringConvertible, 
         case .variable(let v): return "$" + v
         case .aggregate(let items): return "{" + items.map(\.description).joined(separator: ", ") + "}"
         case .function(let name, let args): return name + "(" + args.map(\.description).joined(separator: ", ") + ")"
+        case .method(let target, let name, let args):
+            return "FUNCTION(" + ([target.description, "\"" + name + "\""] + args.map(\.description)).joined(separator: ", ") + ")"
         case .block: return "BLOCK"
         case .conditional(let p, let t, let f): return "TERNARY(\(p.predicateFormat), \(t.description), \(f.description))"
         }
@@ -276,6 +306,25 @@ func _cdFormatConstant(_ value: Any?) -> String {
     if let items = _cdElements(value) { return "{" + items.map { _cdFormatConstant($0) }.joined(separator: ", ") + "}" }
     if let date = value as? Date { return "CAST(\(date.timeIntervalSinceReferenceDate), \"NSDate\")" }
     return "\(value)"
+}
+
+/// A method expression's value: the key-value methods on any value, and the migration
+/// manager's destination lookup.
+func _cdMethod(_ receiver: Any?, _ name: String, _ values: [Any?]) -> Any? {
+    switch name {
+    case "valueForKeyPath:":
+        guard let path = _cdString(values.first ?? nil) else { return nil }
+        return _cdValue(of: receiver, keyPath: path)
+    case "valueForKey:":
+        guard let key = _cdString(values.first ?? nil) else { return nil }
+        return _cdValueForKey(receiver, key)
+    case "self": return receiver
+    case "destinationInstancesForEntityMappingNamed:sourceInstances:":
+        guard let manager = receiver as? NSMigrationManager, let mapping = _cdString(values.first ?? nil) else { return nil }
+        let sources = values.count > 1 ? _cdRelationshipObjects(values[1]) : []
+        return manager.destinationInstances(forEntityMappingName: mapping, sourceInstances: sources)
+    default: return nil
+    }
 }
 
 func _cdFunction(_ name: String, _ values: [Any?]) -> Any? {
@@ -769,6 +818,8 @@ extension NSExpression: Hashable {
             return a.count == b.count && zip(a, b).allSatisfy { $0 == $1 }
         case (.function(let n1, let a1), .function(let n2, let a2)):
             return n1 == n2 && a1.count == a2.count && zip(a1, a2).allSatisfy { $0 == $1 }
+        case (.method(let t1, let n1, let a1), .method(let t2, let n2, let a2)):
+            return t1 == t2 && n1 == n2 && a1.count == a2.count && zip(a1, a2).allSatisfy { $0 == $1 }
         default:
             // A block, or a block against an expression of another kind.
             return false
@@ -782,6 +833,7 @@ extension NSExpression: Hashable {
         case .conditional(let p, let t, let f): return p._node.holdsBlock || t._holdsBlock || f._holdsBlock
         case .aggregate(let items): return items.contains { $0._holdsBlock }
         case .function(_, let args): return args.contains { $0._holdsBlock }
+        case .method(let target, _, let args): return target._holdsBlock || args.contains { $0._holdsBlock }
         case .constant, .evaluatedObject, .keyPath, .variable: return false
         }
     }

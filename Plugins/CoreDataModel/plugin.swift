@@ -1,8 +1,10 @@
 // The CoreDataModel build plugin: for a target whose directory holds Core Data models
 // (`.xcdatamodeld` bundles, or bare `.xcdatamodel` directories), it runs CoreDataModelGen to
 // write the entity classes Xcode would generate and the model's description, so
-// `NSPersistentContainer(name:)` finds the model by name. The models should be excluded from
-// the target's sources (`exclude: ["Model.xcdatamodeld"]`); the plugin reads them anyway.
+// `NSPersistentContainer(name:)` finds the model by name; a bundle's earlier versions, and the
+// target's mapping models (`.xcmappingmodel`), are described too, for apps that migrate their
+// stores. The models should be excluded from the target's sources
+// (`exclude: ["Model.xcdatamodeld"]`); the plugin reads them anyway.
 import Foundation
 import PackagePlugin
 
@@ -26,7 +28,8 @@ struct CoreDataModel: BuildToolPlugin {
         ]
     }
 
-    /// The models under the directory, in a stable order (a bundle's versions are its own).
+    /// The models and mapping models under the directory, in a stable order (a bundle's versions
+    /// are its own).
     static func models(in directory: URL) -> [URL] {
         let manager = FileManager.default
         guard let enumerator = manager.enumerator(at: directory, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return [] }
@@ -36,7 +39,7 @@ struct CoreDataModel: BuildToolPlugin {
             case "xcdatamodeld":
                 found.append(url)
                 enumerator.skipDescendants()
-            case "xcdatamodel":
+            case "xcdatamodel", "xcmappingmodel":
                 found.append(url)
                 enumerator.skipDescendants()
             case "build", "xcodeproj", "xcassets":
@@ -53,7 +56,8 @@ struct CoreDataModel: BuildToolPlugin {
         let manager = FileManager.default
         guard let enumerator = manager.enumerator(at: model, includingPropertiesForKeys: nil) else { return [] }
         var files: [URL] = []
-        for case let url as URL in enumerator where url.lastPathComponent == "contents" || url.lastPathComponent == ".xccurrentversion" {
+        for case let url as URL in enumerator
+        where url.lastPathComponent == "contents" || url.lastPathComponent == ".xccurrentversion" || url.lastPathComponent == "xcmapping.xml" {
             files.append(url)
         }
         return files
