@@ -2,9 +2,11 @@
 // (`.xcdatamodeld` bundles, or bare `.xcdatamodel` directories) and writes the Swift Xcode would
 // generate for them (the entity classes and their `@NSManaged` properties, here accessors over
 // the object's values), plus a description of each model that `NSPersistentContainer(name:)`
-// finds by the model's name.
+// finds by the model's name. A bundle's earlier versions are described too (without classes), so
+// an app that migrates its store version by version finds each one, and each mapping model
+// (`.xcmappingmodel`) becomes a registered `NSMappingModel` between two versions.
 //
-//   CoreDataModelGen <output.swift> <module> <model>...
+//   CoreDataModelGen <output.swift> <module> <model or mapping model>...
 
 #if os(WASI)
 print("CoreDataModelGen runs on the build host")
@@ -17,13 +19,15 @@ struct XMLElement {
     var name: String
     var attributes: [String: String]
     var children: [XMLElement] = []
+    /// The text directly inside the element (a mapping model's attribute values).
+    var text = ""
     func attribute(_ key: String) -> String? { attributes[key] }
     func flag(_ key: String) -> Bool { attributes[key] == "YES" }
     func all(_ name: String) -> [XMLElement] { children.filter { $0.name == name } }
 }
 
-/// A small XML reader for the model's `contents` file: elements and attributes (no text nodes
-/// are needed, except the current-version plist's strings, read separately).
+/// A small XML reader for the model's `contents` file and a mapping model's `xcmapping.xml`:
+/// elements, attributes, and the text inside elements.
 func parseXML(_ text: String) -> XMLElement {
     var stack: [XMLElement] = [XMLElement(name: "#document", attributes: [:])]
     let scalars = Array(text.unicodeScalars)
@@ -34,7 +38,11 @@ func parseXML(_ text: String) -> XMLElement {
             .replacingOccurrences(of: "&#10;", with: "\n").replacingOccurrences(of: "&amp;", with: "&")
     }
     while i < scalars.count {
-        guard scalars[i] == "<" else { i += 1; continue }
+        guard scalars[i] == "<" else {
+            stack[stack.count - 1].text.unicodeScalars.append(scalars[i])
+            i += 1
+            continue
+        }
         var j = i + 1
         // Declarations, comments and processing instructions.
         if j < scalars.count, scalars[j] == "?" || scalars[j] == "!" {
@@ -73,7 +81,8 @@ func parseXML(_ text: String) -> XMLElement {
         i = j + 1
         if closing {
             if stack.count > 1 {
-                let element = stack.removeLast()
+                var element = stack.removeLast()
+                element.text = unescape(element.text)
                 stack[stack.count - 1].children.append(element)
             }
         } else if selfClosing {
@@ -139,6 +148,10 @@ struct Model {
     var name: String
     var entities: [Entity]
     var configurations: [(String, [String])]
+    /// The current version's name (a bare model's is its own).
+    var currentVersion: String? = nil
+    /// A bundle's other versions.
+    var earlierVersions: [Model] = []
 }
 
 func readModel(at path: String) throws -> Model {
@@ -164,6 +177,20 @@ func readModel(at path: String) throws -> Model {
             versionURL = url.appendingPathComponent(last)
         }
     }
+    var model = try readVersion(at: versionURL, name: name)
+    model.currentVersion = versionURL.deletingPathExtension().lastPathComponent
+    if url.pathExtension == "xcdatamodeld" {
+        let versions = ((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []).filter { $0.hasSuffix(".xcdatamodel") }.sorted()
+        for version in versions where version != versionURL.lastPathComponent {
+            let versionName = String(version.dropLast(".xcdatamodel".count))
+            model.earlierVersions.append(try readVersion(at: url.appendingPathComponent(version), name: versionName))
+        }
+    }
+    return model
+}
+
+/// One version's entities and configurations (its `contents` file).
+func readVersion(at versionURL: URL, name: String) throws -> Model {
     let contents = versionURL.appendingPathComponent("contents")
     let text = try String(contentsOf: contents, encoding: .utf8)
     let document = parseXML(text)
@@ -203,6 +230,236 @@ func readModel(at path: String) throws -> Model {
         configurations.append((configurationName, element.all("memberEntity").compactMap { $0.attribute("name") }))
     }
     return Model(name: name, entities: entities, configurations: configurations)
+}
+
+// MARK: - Reading a mapping model
+
+struct PropertyMapping {
+    var name: String
+    /// Swift that makes the value expression, when the mapping has one this tool can read.
+    var expression: String?
+}
+
+struct EntityMapping {
+    var name: String
+    var type: String
+    var source: String?
+    var destination: String?
+    var policy: String?
+    var number: Int
+    var attributes: [PropertyMapping]
+    var relationships: [PropertyMapping]
+}
+
+struct MappingModel {
+    var name: String
+    var source: (version: String, bundle: String)
+    var destination: (version: String, bundle: String)
+    var entityMappings: [EntityMapping]
+}
+
+/// A mapping model's `xcmapping.xml`: Xcode's mapping editor keeps it as a Core Data XML store
+/// of mapping objects (the mapping model, its entity mappings, and their property mappings,
+/// whose value expressions are keyed archives).
+func readMapping(at path: String) throws -> MappingModel {
+    let url = URL(fileURLWithPath: path)
+    let file = url.appendingPathComponent("xcmapping.xml")
+    let document = parseXML(try String(contentsOf: file, encoding: .utf8))
+    guard let database = document.children.first(where: { $0.name == "database" }) else { throw GenError("no <database> in \(file.path)") }
+    var objects: [String: XMLElement] = [:]
+    for object in database.all("object") { if let id = object.attribute("id") { objects[id] = object } }
+    func value(_ object: XMLElement, _ name: String) -> String? {
+        object.all("attribute").first { $0.attribute("name") == name }.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    func related(_ object: XMLElement, _ name: String) -> [XMLElement] {
+        let ids = object.all("relationship").first { $0.attribute("name") == name }?.attribute("idrefs") ?? ""
+        return ids.split(separator: " ").compactMap { objects[String($0)] }
+    }
+    /// A model version from its path: `…/Model.xcdatamodeld/Model 2.xcdatamodel`.
+    func version(_ path: String?) throws -> (version: String, bundle: String) {
+        guard let path else { throw GenError("\(file.path) names no source or destination model") }
+        let url = URL(fileURLWithPath: path)
+        let version = url.deletingPathExtension().lastPathComponent
+        let parent = url.deletingLastPathComponent()
+        return (version, parent.pathExtension == "xcdatamodeld" ? parent.deletingPathExtension().lastPathComponent : version)
+    }
+    func propertyMapping(_ object: XMLElement) -> PropertyMapping? {
+        guard let name = value(object, "name") else { return nil }
+        var expression: String?
+        if let data = value(object, "valueexpressiondata"),
+           let bytes = Data(base64Encoded: data, options: .ignoreUnknownCharacters) {
+            expression = archivedExpression([UInt8](bytes))
+        }
+        return PropertyMapping(name: name, expression: expression)
+    }
+    guard let model = database.all("object").first(where: { $0.attribute("type") == "XDDEVMAPPINGMODEL" }) else {
+        throw GenError("no mapping model in \(file.path)")
+    }
+    var entityMappings: [EntityMapping] = []
+    for object in related(model, "entitymappings") {
+        let source = value(object, "sourcename")
+        let destination = value(object, "destinationname")
+        let type = value(object, "mappingtypename") ?? "Undefined"
+        let name = value(object, "name") ?? {
+            switch type {
+            case "Add": return "Add" + (destination ?? "")
+            case "Remove": return "Remove" + (source ?? "")
+            default: return (source ?? "") + "To" + (destination ?? "")
+            }
+        }()
+        entityMappings.append(EntityMapping(
+            name: name, type: type, source: source, destination: destination,
+            policy: value(object, "migrationpolicyclassname"), number: Int(value(object, "mappingnumber") ?? "") ?? 0,
+            attributes: related(object, "attributemappings").compactMap(propertyMapping).sorted { $0.name < $1.name },
+            relationships: related(object, "relationshipmappings").compactMap(propertyMapping).sorted { $0.name < $1.name }))
+    }
+    entityMappings.sort { $0.number != $1.number ? $0.number < $1.number : $0.name < $1.name }
+    return MappingModel(name: url.deletingPathExtension().lastPathComponent, source: try version(value(model, "sourcemodelpath")),
+                        destination: try version(value(model, "destinationmodelpath")), entityMappings: entityMappings)
+}
+
+// MARK: - Reading a value expression
+
+/// A binary property list's values (`bplist00`), as far as a keyed archive needs.
+indirect enum PlistValue {
+    case null, bool(Bool), int(Int), real(Double), string(String), data([UInt8]), uid(Int)
+    case array([PlistValue]), dict([String: PlistValue])
+
+    var string: String? { if case .string(let s) = self { return s }; return nil }
+    var int: Int? { if case .int(let i) = self { return i }; return nil }
+    var uid: Int? { if case .uid(let u) = self { return u }; return nil }
+    var dict: [String: PlistValue]? { if case .dict(let d) = self { return d }; return nil }
+    var array: [PlistValue]? { if case .array(let a) = self { return a }; return nil }
+}
+
+func readBinaryPlist(_ bytes: [UInt8]) -> PlistValue? {
+    guard bytes.count > 40, bytes.prefix(8).elementsEqual("bplist00".utf8) else { return nil }
+    func number(_ start: Int, _ size: Int) -> Int {
+        guard start >= 0, size > 0, start + size <= bytes.count else { return -1 }
+        var value = 0
+        for byte in bytes[start..<(start + size)] { value = value << 8 | Int(byte) }
+        return value
+    }
+    let trailer = bytes.count - 32
+    let offsetSize = Int(bytes[trailer + 6])
+    let refSize = Int(bytes[trailer + 7])
+    let count = number(trailer + 8, 8)
+    let top = number(trailer + 16, 8)
+    let table = number(trailer + 24, 8)
+    guard count > 0, top >= 0, top < count, table >= 0 else { return nil }
+    var depth = 0
+    func object(_ index: Int) -> PlistValue? {
+        guard index >= 0, index < count, depth < 64 else { return nil }
+        depth += 1
+        defer { depth -= 1 }
+        let offset = number(table + index * offsetSize, offsetSize)
+        guard offset >= 0, offset < bytes.count else { return nil }
+        let marker = bytes[offset]
+        let low = Int(marker & 0x0F)
+        var start = offset + 1
+        var length = low
+        let kind = marker >> 4
+        if [0x4, 0x5, 0x6, 0xA, 0xD].contains(kind), low == 0x0F {
+            guard start < bytes.count, bytes[start] >> 4 == 0x1 else { return nil }
+            let size = 1 << Int(bytes[start] & 0x0F)
+            length = number(start + 1, size)
+            start += 1 + size
+        }
+        switch kind {
+        case 0x0: return marker == 0x08 ? .bool(false) : marker == 0x09 ? .bool(true) : .null
+        case 0x1:
+            return .int(number(start, 1 << low))
+        case 0x2:
+            let size = 1 << low
+            guard start + size <= bytes.count else { return nil }
+            var bits: UInt64 = 0
+            for byte in bytes[start..<(start + size)] { bits = bits << 8 | UInt64(byte) }
+            return .real(size == 4 ? Double(Float(bitPattern: UInt32(truncatingIfNeeded: bits))) : Double(bitPattern: bits))
+        case 0x4:
+            guard length >= 0, start + length <= bytes.count else { return nil }
+            return .data(Array(bytes[start..<(start + length)]))
+        case 0x5:
+            guard length >= 0, start + length <= bytes.count else { return nil }
+            return .string(String(decoding: bytes[start..<(start + length)], as: UTF8.self))
+        case 0x6:
+            guard length >= 0, start + length * 2 <= bytes.count else { return nil }
+            let units = (0..<length).map { UInt16(bytes[start + $0 * 2]) << 8 | UInt16(bytes[start + $0 * 2 + 1]) }
+            return .string(String(decoding: units, as: UTF16.self))
+        case 0x8: return .uid(number(start, low + 1))
+        case 0xA:
+            return .array((0..<max(length, 0)).compactMap { object(number(start + $0 * refSize, refSize)) })
+        case 0xD:
+            var dict: [String: PlistValue] = [:]
+            for i in 0..<max(length, 0) {
+                guard let key = object(number(start + i * refSize, refSize))?.string,
+                      let value = object(number(start + (length + i) * refSize, refSize)) else { continue }
+                dict[key] = value
+            }
+            return .dict(dict)
+        default: return nil
+        }
+    }
+    return object(top)
+}
+
+/// Swift that makes the archived `NSExpression`, or nil for an expression this tool does not
+/// read (the property then takes the source's value of the same name).
+func archivedExpression(_ bytes: [UInt8]) -> String? {
+    guard let archive = readBinaryPlist(bytes)?.dict, let objects = archive["$objects"]?.array,
+          let root = archive["$top"]?.dict?["root"]?.uid else { return nil }
+    func resolve(_ value: PlistValue?) -> PlistValue? {
+        guard let value else { return nil }
+        if let uid = value.uid { return uid == 0 || uid >= objects.count ? nil : objects[uid] }
+        return value
+    }
+    func constant(_ value: PlistValue?) -> String? {
+        guard let value = resolve(value) else { return "nil" }
+        switch value {
+        case .string(let s): return literal(s)
+        case .int(let i): return "\(i)"
+        case .real(let d): return "\(d)"
+        case .bool(let b): return "\(b)"
+        case .dict(let d):
+            // An archived number or string object.
+            if let s = resolve(d["NS.string"])?.string { return literal(s) }
+            if let n = resolve(d["NS.intval"])?.int { return "\(n)" }
+            return nil
+        default: return nil
+        }
+    }
+    var depth = 0
+    func expression(_ uid: Int) -> String? {
+        guard uid > 0, uid < objects.count, depth < 32, let object = objects[uid].dict,
+              let type = resolve(object["NSExpressionType"])?.int else { return nil }
+        depth += 1
+        defer { depth -= 1 }
+        switch type {
+        case 0:
+            return constant(object["NSConstantValue"]).map { "WebCoreData.NSExpression(forConstantValue: \($0))" }
+        case 1:
+            return "WebCoreData.NSExpression.expressionForEvaluatedObject()"
+        case 2:
+            return resolve(object["NSVariable"])?.string.map { "WebCoreData.NSExpression(forVariable: \(literal($0)))" }
+        case 3, 10:
+            // A key path, or the key path a function's argument names (as a string).
+            guard let path = resolve(object["NSKeyPath"])?.string else { return nil }
+            return type == 3 ? "WebCoreData.NSExpression(forKeyPath: \(literal(path)))" : "WebCoreData.NSExpression(forConstantValue: \(literal(path)))"
+        case 4:
+            guard let selector = resolve(object["NSSelectorName"])?.string else { return nil }
+            var arguments: [String] = []
+            for argument in resolve(object["NSArguments"])?.dict?["NS.objects"]?.array ?? [] {
+                guard let uid = argument.uid, let rendered = expression(uid) else { return nil }
+                arguments.append(rendered)
+            }
+            guard let operand = object["NSOperand"]?.uid, let target = expression(operand) else {
+                return "WebCoreData.NSExpression(forFunction: \(literal(selector)), arguments: [\(arguments.joined(separator: ", "))])"
+            }
+            return "WebCoreData.NSExpression(forFunction: \(target), selectorName: \(literal(selector)), arguments: [\(arguments.joined(separator: ", "))])"
+        default:
+            return nil
+        }
+    }
+    return expression(root)
 }
 
 struct GenError: Error, CustomStringConvertible {
@@ -362,9 +619,64 @@ func modelTypeName(_ model: String) -> String {
     "_SwiftUIWebCoreDataModel_" + String(model.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
 }
 
-func generate(models: [Model], module: String) -> String {
+func versionTypeName(_ version: String, of bundle: String) -> String {
+    modelTypeName(bundle) + "__" + String(version.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+}
+
+func mappingTypeName(_ mapping: String) -> String {
+    "_SwiftUIWebCoreDataMapping_" + String(mapping.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+}
+
+/// The entity descriptions of a model (or a version of one), for `_generated(name:entities:)`.
+/// Entities whose classes the module generates name them, with their key paths; an earlier
+/// version's (no class owners) are plain managed objects.
+func entityDescriptions(_ model: Model, classOwners: [String: String]?, module: String) -> String {
+    var out = ""
+    for entity in model.entities {
+        let generated = classOwners.map { entity.generatesProperties && $0[entity.swiftClass ?? ""] == model.name } ?? false
+        let classExpression = generated ? "\(entity.swiftClass!).self" : classOwners == nil ? "NSManagedObject.self" : "nil"
+        out += """
+                NSEntityDescription._generated(\(literal(entity.name)), className: \(literal(entity.className ?? "NSManagedObject")), class: \(classExpression), module: \(literal(module)),
+                                               parent: \(entity.parent.map(literal) ?? "nil"), isAbstract: \(entity.isAbstract), properties: [
+
+        """
+        for name in entity.order {
+            if let attribute = entity.attributes.first(where: { $0.name == name }) {
+                out += "                NSAttributeDescription._generated(\(literal(name)), \(attributeType(attribute.type)), optional: \(attribute.optional), transient: \(attribute.transient), defaultValue: \(defaultValue(attribute))),\n"
+            } else if let relationship = entity.relationships.first(where: { $0.name == name }) {
+                out += "                NSRelationshipDescription._generated(\(literal(name)), destination: \(literal(relationship.destination)), inverse: \(relationship.inverse.map(literal) ?? "nil"), toMany: \(relationship.toMany), ordered: \(relationship.ordered), optional: \(relationship.optional), deleteRule: \(deleteRule(relationship.deleteRule)), minCount: \(relationship.minCount), maxCount: \(relationship.maxCount)),\n"
+            }
+        }
+        out += "            ]"
+        if generated, let swiftClass = entity.swiftClass {
+            let names = entity.attributes.filter { property($0) != nil }.map(\.name) + entity.relationships.map(\.name)
+            if names.isEmpty {
+                out += ", keyPaths: [:]"
+            } else {
+                out += ", keyPaths: [\n"
+                for name in names { out += "                \\\(swiftClass).\(identifier(name)): \(literal(name)),\n" }
+                out += "            ]"
+            }
+        }
+        out += "),\n"
+    }
+    return out
+}
+
+/// The `configurations:` argument for a model that has configurations.
+func configurationsArgument(_ model: Model) -> String {
+    guard !model.configurations.isEmpty else { return "" }
+    var out = ", configurations: [\n"
+    for (name, members) in model.configurations {
+        out += "            \(literal(name)): [\(members.map(literal).joined(separator: ", "))],\n"
+    }
+    return out + "        ]"
+}
+
+func generate(models: [Model], mappings: [MappingModel] = [], module: String) -> String {
+    let sources = models.map { $0.name + ".xcdatamodeld" } + mappings.map { $0.name + ".xcmappingmodel" }
     var out = """
-    // Generated by the CoreDataModel plugin from \(models.map { $0.name + ".xcdatamodeld" }.joined(separator: ", ")). Do not edit.
+    // Generated by the CoreDataModel plugin from \(sources.joined(separator: ", ")). Do not edit.
     import WebCoreData
     #if canImport(UIKit)
     import UIKit   // transformable attributes of UIKit classes (UIColor, UIImage)
@@ -458,55 +770,65 @@ func generate(models: [Model], module: String) -> String {
             }
         }
 
-        // The model's description.
+        // The model's description, and its bundle's earlier versions'.
         out += """
 
         public enum \(modelType): _GeneratedCoreDataModel {
             public static let model: NSManagedObjectModel = NSManagedObjectModel._generated(name: \(literal(model.name)), entities: [
 
         """
-        for entity in model.entities {
-            let generated = entity.generatesProperties && classOwners[entity.swiftClass ?? ""] == model.name
-            let classExpression = generated ? "\(entity.swiftClass!).self" : "nil"
+        out += entityDescriptions(model, classOwners: classOwners, module: module)
+        out += "        ]" + configurationsArgument(model)
+        if let current = model.currentVersion { out += ", currentVersion: \(literal(current))" }
+        out += ")\n}\n"
+        for version in model.earlierVersions {
             out += """
-                    NSEntityDescription._generated(\(literal(entity.name)), className: \(literal(entity.className ?? "NSManagedObject")), class: \(classExpression), module: \(literal(module)),
-                                                   parent: \(entity.parent.map(literal) ?? "nil"), isAbstract: \(entity.isAbstract), properties: [
+
+            public enum \(versionTypeName(version.name, of: model.name)): _GeneratedCoreDataModel {
+                public static let model: NSManagedObjectModel = NSManagedObjectModel._generatedVersion(\(literal(version.name)), of: \(literal(model.name)), entities: [
 
             """
-            for name in entity.order {
-                if let attribute = entity.attributes.first(where: { $0.name == name }) {
-                    out += "                NSAttributeDescription._generated(\(literal(name)), \(attributeType(attribute.type)), optional: \(attribute.optional), transient: \(attribute.transient), defaultValue: \(defaultValue(attribute))),\n"
-                } else if let relationship = entity.relationships.first(where: { $0.name == name }) {
-                    out += "                NSRelationshipDescription._generated(\(literal(name)), destination: \(literal(relationship.destination)), inverse: \(relationship.inverse.map(literal) ?? "nil"), toMany: \(relationship.toMany), ordered: \(relationship.ordered), optional: \(relationship.optional), deleteRule: \(deleteRule(relationship.deleteRule)), minCount: \(relationship.minCount), maxCount: \(relationship.maxCount)),\n"
-                }
-            }
-            out += "            ]"
-            if generated, let swiftClass = entity.swiftClass {
-                let names = entity.attributes.filter { property($0) != nil }.map(\.name) + entity.relationships.map(\.name)
-                if names.isEmpty {
-                    out += ", keyPaths: [:]"
-                } else {
-                    out += ", keyPaths: [\n"
-                    for name in names { out += "                \\\(swiftClass).\(identifier(name)): \(literal(name)),\n" }
-                    out += "            ]"
-                }
-            }
-            out += "),\n"
+            out += entityDescriptions(version, classOwners: nil, module: module)
+            out += "        ]" + configurationsArgument(version) + ")\n}\n"
         }
-        out += "        ]"
-        if !model.configurations.isEmpty {
-            out += ", configurations: [\n"
-            for (name, members) in model.configurations {
-                out += "            \(literal(name)): [\(members.map(literal).joined(separator: ", "))],\n"
+    }
+    for mapping in mappings {
+        out += """
+
+        public enum \(mappingTypeName(mapping.name)): _GeneratedCoreDataMapping {
+            public static let mapping: NSMappingModel = NSMappingModel._generated(
+                name: \(literal(mapping.name)), source: (version: \(literal(mapping.source.version)), bundle: \(literal(mapping.source.bundle))),
+                destination: (version: \(literal(mapping.destination.version)), bundle: \(literal(mapping.destination.bundle))),
+                module: \(literal(module)), entityMappings: [
+
+        """
+        for entity in mapping.entityMappings {
+            let type: String
+            switch entity.type {
+            case "Custom": type = "customEntityMappingType"
+            case "Add": type = "addEntityMappingType"
+            case "Remove": type = "removeEntityMappingType"
+            case "Copy": type = "copyEntityMappingType"
+            case "Transform": type = "transformEntityMappingType"
+            default: type = "undefinedEntityMappingType"
             }
-            out += "        ]"
+            func properties(_ list: [PropertyMapping]) -> String {
+                list.map { property in
+                    "                NSPropertyMapping._generated(\(literal(property.name))\(property.expression.map { ", " + $0 } ?? "")),\n"
+                }.joined()
+            }
+            out += "            NSEntityMapping._generated(\(literal(entity.name)), type: .\(type), source: \(entity.source.map(literal) ?? "nil"), "
+            out += "destination: \(entity.destination.map(literal) ?? "nil"), policy: \(entity.policy.map(literal) ?? "nil"), attributes: [\n"
+            out += properties(entity.attributes) + "            ], relationships: [\n" + properties(entity.relationships) + "            ]),\n"
         }
-        out += ")\n}\n"
+        out += "        ])\n}\n"
     }
     out += """
 
     public enum _SwiftUIWebCoreDataModels: _GeneratedCoreDataModelIndex {
         public static var models: [any _GeneratedCoreDataModel.Type] { [\(models.map { modelTypeName($0.name) + ".self" }.joined(separator: ", "))] }
+        public static var versions: [any _GeneratedCoreDataModel.Type] { [\(models.flatMap { model in model.earlierVersions.map { versionTypeName($0.name, of: model.name) + ".self" } }.joined(separator: ", "))] }
+        public static var mappings: [any _GeneratedCoreDataMapping.Type] { [\(mappings.map { mappingTypeName($0.name) + ".self" }.joined(separator: ", "))] }
     }
 
     """
@@ -517,12 +839,14 @@ func generate(models: [Model], module: String) -> String {
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 3 else {
-    FileHandle.standardError.write(Data("usage: CoreDataModelGen <output.swift> <module> <model>...\n".utf8))
+    FileHandle.standardError.write(Data("usage: CoreDataModelGen <output.swift> <module> <model or mapping model>...\n".utf8))
     exit(2)
 }
 do {
-    let models = try arguments.dropFirst(3).map(readModel(at:))
-    let source = generate(models: models, module: arguments[2])
+    let paths = arguments.dropFirst(3)
+    let models = try paths.filter { !$0.hasSuffix(".xcmappingmodel") }.map(readModel(at:))
+    let mappings = try paths.filter { $0.hasSuffix(".xcmappingmodel") }.map(readMapping(at:))
+    let source = generate(models: models, mappings: mappings, module: arguments[2])
     try source.write(to: URL(fileURLWithPath: arguments[1]), atomically: true, encoding: .utf8)
 } catch {
     FileHandle.standardError.write(Data("CoreDataModelGen: \(error)\n".utf8))

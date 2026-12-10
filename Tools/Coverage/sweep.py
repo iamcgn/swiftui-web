@@ -1122,12 +1122,14 @@ def checked_in_pods(root: Path):
 
 
 def data_models(root: Path, base: Path):
-    """The Core Data models (`.xcdatamodeld` bundles, bare `.xcdatamodel` folders) under a folder,
-    as paths relative to the clone, for the CoreDataModel plugin."""
+    """The Core Data models (`.xcdatamodeld` bundles, bare `.xcdatamodel` folders) and mapping
+    models (`.xcmappingmodel`) under a folder, as paths relative to the clone, for the
+    CoreDataModel plugin."""
     found = []
-    for d in sorted((root / base).rglob("*.xcdatamodel*")):
+    candidates = list((root / base).rglob("*.xcdatamodel*")) + list((root / base).rglob("*.xcmappingmodel"))
+    for d in sorted(candidates):
         rel = d.relative_to(root)
-        if not d.is_dir() or d.suffix not in (".xcdatamodeld", ".xcdatamodel"):
+        if not d.is_dir() or d.suffix not in (".xcdatamodeld", ".xcdatamodel", ".xcmappingmodel"):
             continue
         if d.suffix == ".xcdatamodel" and d.parent.suffix == ".xcdatamodeld":
             continue

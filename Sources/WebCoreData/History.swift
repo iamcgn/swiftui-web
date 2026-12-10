@@ -153,8 +153,8 @@ extension NSPersistentStoreCoordinator {
         NSPersistentHistoryToken(generation: _generation)
     }
 
-    /// The metadata of the store at the URL: its type and identifier (stores here keep no other
-    /// metadata). With no store there, open in this page or kept by the host, it throws the
+    /// The metadata of the store at the URL: its type, its identifier, and the version hashes of
+    /// the model that wrote it (stores here keep no other metadata). With no store there, open in this page or kept by the host, it throws the
     /// no-such-file error, as Core Data does for a missing store file.
     public class func metadataForPersistentStore(ofType storeType: String, at url: URL, options: [AnyHashable: Any]? = nil) throws -> [String: Any] {
         let description = NSPersistentStoreDescription(url: url)
@@ -163,7 +163,7 @@ extension NSPersistentStoreCoordinator {
             throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError,
                           userInfo: [NSLocalizedDescriptionKey: "No persistent store is at \(url.path)."])
         }
-        return [NSStoreTypeKey: storeType, NSStoreUUIDKey: data.uuid]
+        return data.metadata(type: storeType)
     }
 
     /// Recorded: a store's metadata is its type and identifier.

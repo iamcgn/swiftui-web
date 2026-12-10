@@ -26,6 +26,8 @@ public let NSSQLitePragmasOption = "NSSQLitePragmasOption"
 public let NSPersistentStoreUbiquitousContainerIdentifierKey = "NSPersistentStoreUbiquitousContainerIdentifierKey"
 public let NSStoreUUIDKey = "NSStoreUUID"
 public let NSStoreTypeKey = "NSStoreType"
+/// The metadata key for the version hashes of the model that wrote the store, by entity name.
+public let NSStoreModelVersionHashesKey = "NSStoreModelVersionHashes"
 
 // MARK: - Store data
 
@@ -37,6 +39,8 @@ final class _CDStoreData {
     var rows: [String: _CDRow] = [:]
     var counters: [String: Int] = [:]
     var uuid: String
+    /// The version hashes of the model the store was last opened with, by entity name.
+    var versionHashes: [String: Data]?
     var generation = 0
     private var coordinators: [_CDWeakCoordinator] = []
 
@@ -81,6 +85,7 @@ final class _CDStoreData {
         if let data = open[name] {
             data.rows = [:]
             data.counters = [:]
+            data.versionHashes = nil
             data.generation += 1
             data.didChange(onMain: false)
         }
@@ -115,7 +120,7 @@ final class _CDStoreData {
 
     /// The rows as JSON (what the host keeps).
     func encoded() throws -> String {
-        var file = _CDStoreFile(counters: counters, uuid: uuid, rows: [:])
+        var file = _CDStoreFile(counters: counters, uuid: uuid, hashes: versionHashes?.mapValues { $0.base64EncodedString() }, rows: [:])
         for (key, row) in rows {
             var values: [String: _CDStoredValue] = [:]
             for (property, value) in row { if let stored = _CDStoredValue(value) { values[property] = stored } }
@@ -132,6 +137,7 @@ final class _CDStoreData {
         }
         counters = file.counters
         uuid = file.uuid ?? uuid
+        versionHashes = file.hashes?.compactMapValues { Data(base64Encoded: $0) }
         rows = [:]
         for (key, values) in file.rows {
             var row: _CDRow = [:]
@@ -139,6 +145,14 @@ final class _CDStoreData {
             rows[key] = row
         }
         generation += 1
+    }
+
+    /// The store's metadata: its type, its identifier, and the version hashes of the model that
+    /// wrote it.
+    func metadata(type: String) -> [String: Any] {
+        var metadata: [String: Any] = [NSStoreUUIDKey: uuid, NSStoreTypeKey: type]
+        if let versionHashes { metadata[NSStoreModelVersionHashesKey] = versionHashes }
+        return metadata
     }
 
     /// Writes the rows through the host (a persistent store with a host).
@@ -168,6 +182,9 @@ struct _CDStoreFile: Codable {
     var format = 1
     var counters: [String: Int]
     var uuid: String?
+    /// The model's version hashes (base64) by entity name; stores written before they were
+    /// recorded have none.
+    var hashes: [String: String]?
     var rows: [String: [String: _CDStoredValue]]
 }
 
@@ -261,7 +278,7 @@ open class NSPersistentStore: @unchecked Sendable {
     }
 
     public var metadata: [String: Any]! {
-        get { [NSStoreUUIDKey: _data.uuid, NSStoreTypeKey: type] }
+        get { _data.metadata(type: type) }
         set {}
     }
 
@@ -381,6 +398,9 @@ open class NSPersistentStoreCoordinator: @unchecked Sendable {
         store.isReadOnly = store.isReadOnly || description.isReadOnly
         store.persistentStoreCoordinator = self
         persistentStores.append(store)
+        // The store now belongs to this model (Core Data writes the model's hashes into a new
+        // store's metadata, and a migration's into the store it makes).
+        if !managedObjectModel.entities.isEmpty { data.versionHashes = managedObjectModel.entityVersionHashesByName }
         data.attach(self)
         storeChanges += 1
         store.didAdd(to: self)
@@ -457,6 +477,7 @@ open class NSPersistentStoreCoordinator: @unchecked Sendable {
         let target = try _CDStoreData.named(to)
         target.rows = copy?.rows ?? [:]
         target.counters = copy?.counters ?? [:]
+        target.versionHashes = copy?.versionHashes
         target.generation += 1
         try target.flush()
         target.didChange(onMain: false)

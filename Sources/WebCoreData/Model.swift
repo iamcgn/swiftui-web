@@ -47,6 +47,14 @@ open class NSPropertyDescription: Hashable, CustomStringConvertible, @unchecked 
     public init() { name = "" }
     init(name: String) { self.name = name }
 
+    /// A digest of what makes the property's stored form (its name, type and optionality), which
+    /// a store records to tell which model version wrote it. Not Core Data's own digest: one
+    /// computed the same way on every platform here.
+    public var versionHash: Data { _cdVersionHash(_versionHashText) }
+    var _versionHashText: String {
+        "\(name)|\(isOptional)|\(isTransient)|\(versionHashModifier ?? "")"
+    }
+
     public static func == (lhs: NSPropertyDescription, rhs: NSPropertyDescription) -> Bool { lhs === rhs }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     open var description: String { "\(type(of: self))(\(name))" }
@@ -63,6 +71,8 @@ open class NSAttributeDescription: NSPropertyDescription, @unchecked Sendable {
     public var allowsCloudEncryption = false
 
     public override init() { super.init() }
+
+    override var _versionHashText: String { super._versionHashText + "|a\(attributeType.rawValue)" }
 
     /// A generated model's attribute (the CoreDataModel plugin).
     public static func _generated(_ name: String, _ type: NSAttributeType, optional: Bool, transient: Bool = false, defaultValue: Any? = nil) -> NSAttributeDescription {
@@ -91,6 +101,10 @@ open class NSRelationshipDescription: NSPropertyDescription, @unchecked Sendable
     var _inverseName: String?
 
     public override init() { super.init() }
+
+    override var _versionHashText: String {
+        super._versionHashText + "|r\(destinationEntity?.name ?? _destinationName ?? "")|\(isToMany)|\(isOrdered)|\(minCount)|\(maxCount)"
+    }
 
     /// A generated model's relationship (the CoreDataModel plugin).
     public static func _generated(_ name: String, destination: String, inverse: String?, toMany: Bool, ordered: Bool = false,
@@ -205,6 +219,14 @@ open class NSEntityDescription: Hashable, CustomStringConvertible, @unchecked Se
         return entity
     }
 
+    /// A digest of the entity's stored form: its name, its superentity, and its properties'
+    /// digests (see `NSPropertyDescription.versionHash`).
+    public var versionHash: Data {
+        var text = "\(name ?? "")|\(superentity?.name ?? _superentityName ?? "")|\(isAbstract)|\(versionHashModifier ?? "")"
+        for property in properties.sorted(by: { $0.name < $1.name }) { text += "\n" + property._versionHashText }
+        return _cdVersionHash(text)
+    }
+
     public static func == (lhs: NSEntityDescription, rhs: NSEntityDescription) -> Bool { lhs === rhs }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     open var description: String { "NSEntityDescription(\(name ?? "?"))" }
@@ -226,28 +248,44 @@ open class NSManagedObjectModel: CustomStringConvertible, @unchecked Sendable {
     public init() {}
 
     /// The model whose compiled form is at the URL: here, the generated model with the URL's
-    /// file name (`Model.momd` is the model of `Model.xcdatamodeld`).
+    /// file name (`Model.momd` is the model of `Model.xcdatamodeld`), or, for a version's
+    /// compiled model inside a bundle (`Model.momd/Model 2.mom`, or `.omo`), that version.
     public convenience init?(contentsOf url: URL, _ fileID: String = #fileID) {
-        let file = url.lastPathComponent
-        let name = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
-        guard let model = _CDModelRegistry.model(named: name.isEmpty ? file : name, module: _cdModule(fileID)) else { return nil }
-        self.init()
-        _entities = model.entities
-        _configurations = model._configurations
-        for entity in _entities where entity.managedObjectModel == nil { entity.managedObjectModel = self }
+        guard let model = NSManagedObjectModel._registered(at: url, module: _cdModule(fileID)) else { return nil }
+        self.init(copying: model)
     }
 
     /// The model at the URL, as a function value (`urls.compactMap(NSManagedObjectModel.init(contentsOf:))`,
     /// Dime's store snapshot): a model already registered under the URL's file name.
     @_disfavoredOverload
     public convenience init?(contentsOf url: URL) {
-        let file = url.lastPathComponent
-        let name = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
-        guard let model = _CDModelRegistry.model(named: name.isEmpty ? file : name, module: nil) else { return nil }
+        guard let model = NSManagedObjectModel._registered(at: url, module: nil) else { return nil }
+        self.init(copying: model)
+    }
+
+    convenience init(copying model: NSManagedObjectModel) {
         self.init()
         _entities = model.entities
         _configurations = model._configurations
+        _versionName = model._versionName
+        _isEarlierVersion = model._isEarlierVersion
         for entity in _entities where entity.managedObjectModel == nil { entity.managedObjectModel = self }
+    }
+
+    /// The registered model a compiled model's URL names: a version in a bundle
+    /// (`Model.momd/Model 2.mom`), or the model by its file name (`Model.momd`).
+    static func _registered(at url: URL, module: String?) -> NSManagedObjectModel? {
+        func stem(_ file: String) -> String {
+            let name = file.split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".")
+            return name.isEmpty ? file : name
+        }
+        let file = url.lastPathComponent
+        let parent = url.deletingLastPathComponent().lastPathComponent
+        if url.pathExtension == "mom" || url.pathExtension == "omo", parent.hasSuffix(".momd"),
+           let version = _CDModelRegistry.version(stem(file), of: stem(parent), module: module) {
+            return version
+        }
+        return _CDModelRegistry.model(named: stem(file), module: module)
     }
 
     /// The model made by merging the models found (here: every generated model registered).
@@ -279,8 +317,25 @@ open class NSManagedObjectModel: CustomStringConvertible, @unchecked Sendable {
         return entities.filter { names.contains($0.name ?? "") }
     }
     public func fetchRequestTemplate(forName name: String) -> NSFetchRequest<NSFetchRequestResult>? { nil }
-    public var entityVersionHashesByName: [String: Data] { [:] }
-    public func isConfiguration(withName configuration: String?, compatibleWithStoreMetadata metadata: [String: Any]) -> Bool { true }
+    /// Each entity's `versionHash`, by name (what a store records of the model that wrote it).
+    public var entityVersionHashesByName: [String: Data] {
+        Dictionary(entities.compactMap { e in e.name.map { ($0, e.versionHash) } }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Whether the configuration's entities are the ones the store's metadata records. A store
+    /// that records none (written before stores kept their model's digests) opens with any model
+    /// but an earlier version of a bundle's model.
+    public func isConfiguration(withName configuration: String?, compatibleWithStoreMetadata metadata: [String: Any]) -> Bool {
+        guard let stored = metadata[NSStoreModelVersionHashesKey] as? [String: Data] else { return !_isEarlierVersion }
+        let entities = self.entities(forConfigurationName: configuration) ?? []
+        if configuration == nil, stored.count != entities.count { return false }
+        return entities.allSatisfy { entity in entity.name.map { stored[$0] == entity.versionHash } ?? true }
+    }
+
+    /// The version's name in its bundle ("Model/Model 2"), for a version's model.
+    var _versionName: String?
+    /// Whether this is a bundle's version other than its current one.
+    var _isEarlierVersion = false
 
     /// Connects the entities: superentities, relationship destinations and inverses.
     func link() {
@@ -309,12 +364,30 @@ open class NSManagedObjectModel: CustomStringConvertible, @unchecked Sendable {
     }
 
     /// A generated model (the CoreDataModel plugin): its entities linked, and registered by name.
-    public static func _generated(name: String, entities: [NSEntityDescription], configurations: [String: [String]] = [:]) -> NSManagedObjectModel {
+    /// The current version's name, for a bundle (`.xcdatamodeld`) with versions: the model is
+    /// that version too.
+    public static func _generated(name: String, entities: [NSEntityDescription], configurations: [String: [String]] = [:],
+                                  currentVersion: String? = nil) -> NSManagedObjectModel {
         let model = NSManagedObjectModel()
         model._entities = entities
         model._configurations = configurations
         model.link()
         _CDModelRegistry.register(model, named: name)
+        if let currentVersion { _CDModelRegistry.register(model, version: currentVersion, of: name) }
+        return model
+    }
+
+    /// An earlier version of a generated bundle's model: its entities' objects are plain
+    /// managed objects, as Core Data makes them while it migrates a store.
+    public static func _generatedVersion(_ version: String, of bundle: String, entities: [NSEntityDescription],
+                                         configurations: [String: [String]] = [:]) -> NSManagedObjectModel {
+        let model = NSManagedObjectModel()
+        model._entities = entities
+        model._configurations = configurations
+        model._versionName = bundle + "/" + version
+        model._isEarlierVersion = true
+        model.link()
+        _CDModelRegistry.register(model, version: version, of: bundle)
         return model
     }
 
@@ -361,6 +434,41 @@ enum _CDModelRegistry {
         "_SwiftUIWebCoreDataModel_" + String(model.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
     }
 
+    // Each bundle's versions ("Model/Model 2"), apart from the models above: an earlier version
+    // is no part of the merged model, and its entities are not the generated classes'.
+    nonisolated(unsafe) private static var versions: [String: NSManagedObjectModel] = [:]
+    nonisolated(unsafe) static var mappings: [(name: String, source: (version: String, bundle: String),
+                                               destination: (version: String, bundle: String), module: String, model: NSMappingModel)] = []
+
+    static func register(_ model: NSManagedObjectModel, version: String, of bundle: String) {
+        versions[bundle + "/" + version] = model
+    }
+
+    /// The generated type's name for an earlier version of a bundle's model.
+    static func typeName(forVersion version: String, of bundle: String) -> String {
+        typeName(for: bundle) + "__" + String(version.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+    }
+
+    /// A version of a bundle's model: an earlier one's own generated type, or the current one
+    /// (registered with the bundle's model).
+    static func version(_ version: String, of bundle: String, module: String?) -> NSManagedObjectModel? {
+        if let model = versions[bundle + "/" + version] { return model }
+        guard let module else { return nil }
+        if let type = _cdType(named: typeName(forVersion: version, of: bundle), in: module, kind: "O") as? _GeneratedCoreDataModel.Type {
+            return type.model
+        }
+        if let type = _cdType(named: typeName(for: bundle), in: module, kind: "O") as? _GeneratedCoreDataModel.Type {
+            _ = type.model
+        }
+        return versions[bundle + "/" + version]
+    }
+
+    static func register(_ mapping: NSMappingModel, named name: String, source: (version: String, bundle: String),
+                         destination: (version: String, bundle: String), module: String) {
+        mappings.removeAll { $0.name == name && $0.module == module }
+        mappings.append((name: name, source: source, destination: destination, module: module, model: mapping))
+    }
+
     static func model(named name: String, module: String?) -> NSManagedObjectModel? {
         if let model = models[name] { return model }
         if let module, let type = _cdType(named: typeName(for: name), in: module, kind: "O") as? _GeneratedCoreDataModel.Type {
@@ -374,6 +482,8 @@ enum _CDModelRegistry {
     static func registerGenerated(module: String?) {
         guard let module, let index = _cdType(named: "_SwiftUIWebCoreDataModels", in: module, kind: "O") as? _GeneratedCoreDataModelIndex.Type else { return }
         for type in index.models { _ = type.model }
+        for type in index.versions { _ = type.model }
+        for type in index.mappings { _ = type.mapping }
     }
 
     static func entity(named name: String) -> NSEntityDescription? {
@@ -397,4 +507,33 @@ enum _CDModelRegistry {
 /// The index of a module's generated models (the CoreDataModel plugin).
 public protocol _GeneratedCoreDataModelIndex {
     static var models: [any _GeneratedCoreDataModel.Type] { get }
+    /// The earlier versions of the module's bundles.
+    static var versions: [any _GeneratedCoreDataModel.Type] { get }
+    /// The module's mapping models (`.xcmappingmodel`).
+    static var mappings: [any _GeneratedCoreDataMapping.Type] { get }
+}
+
+extension _GeneratedCoreDataModelIndex {
+    public static var versions: [any _GeneratedCoreDataModel.Type] { [] }
+    public static var mappings: [any _GeneratedCoreDataMapping.Type] { [] }
+}
+
+/// What the CoreDataModel plugin generates for each mapping model: the mapping, made once.
+public protocol _GeneratedCoreDataMapping {
+    static var mapping: NSMappingModel { get }
+}
+
+/// A digest of a description's text: four 64-bit FNV-1a passes with different offsets, so the
+/// same text gives the same 32 bytes on every platform.
+func _cdVersionHash(_ text: String) -> Data {
+    var bytes: [UInt8] = []
+    for seed: UInt64 in [0xcbf2_9ce4_8422_2325, 0x8422_2325_cbf2_9ce4, 0x9e37_79b9_7f4a_7c15, 0x0123_4567_89ab_cdef] {
+        var hash = seed
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        for shift in stride(from: 56, through: 0, by: -8) { bytes.append(UInt8(truncatingIfNeeded: hash >> UInt64(shift))) }
+    }
+    return Data(bytes)
 }
