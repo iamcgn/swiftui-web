@@ -3165,6 +3165,12 @@
           "noFixture": "Nothing to draw; CoreRuntimeTests ARKitTests checks the unsupported configurations, the failed run and the anchors"
         },
         {
+          "api": "MTLCreateSystemDefaultDevice / MTLDevice / MTLBuffer / MTLTexture / MTLLibrary / MTLRenderPipelineState / MTLDepthStencilState / MTLCommandQueue / MTLRenderCommandEncoder / MTL descriptors, regions and formats (Metal)",
+          "status": "stub",
+          "notes": "pf-everyday (2026-12-10, OscarWeather's radar and wind layers): a page has no Metal GPU, so MTLCreateSystemDefaultDevice() returns nil and MTLCopyAllDevices() is empty, as on a Mac without a Metal-capable GPU, and apps take the fallback they already have. The protocols apps store, the descriptors (texture, render pipeline with its color attachments, depth-stencil, sampler, render pass, vertex), the pixel, blend, compare and primitive enums and MTLRegionMake2D and the other region helpers are here, in the Shadows package on wasm.",
+          "noFixture": "Nothing to draw, as no device exists; the coverage sweep builds OscarWeather's Metal layers against it"
+        },
+        {
           "api": "CTTelephonyNetworkInfo / CTCarrier / CTCellularData / CTRadioAccessTechnology (CoreTelephony)",
           "status": "stub",
           "notes": "pf-everyday (2026-11-26, OldOS's status bar): a page has no cellular radio, so the network info names no carrier and no radio technology, the notifiers never fire, and cellular data reads not restricted. The radio technology constants and change notifications are Apple's names.",

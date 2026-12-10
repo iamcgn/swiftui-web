@@ -124,7 +124,11 @@ public actor SpeechAnalyzer {
     private var analysis: Task<Void, Never>?
     private var finishAfter: CMTime?
     private var finished = false
-    /// Set once the input sequence has ended, so nothing more will come.
+    /// How many input sequences are being read. An analyzer can go on with a new sequence after
+    /// one ends, so the input has ended only while none is being read.
+    private var openInputs = 0
+    /// Set once every input sequence started has ended, so nothing more will come until another
+    /// starts.
     private var inputEnded = false
     /// Finalizations waiting for the audio through their time to be taken.
     private var finalizeWaiters: [(time: CMTime, resume: CheckedContinuation<Void, Never>)] = []
@@ -182,13 +186,21 @@ public actor SpeechAnalyzer {
     /// Starts analyzing `inputSequence` and returns: the analysis goes on as the audio comes.
     public func start<InputSequence: AsyncSequence & Sendable>(inputSequence: InputSequence) async throws where InputSequence.Element == AnalyzerInput {
         try await prepareToAnalyze(in: nil)
-        analysis = Task { _ = try? await self.analyzeSequence(inputSequence) }
+        // Counted before returning, so a finalization asked for right after waits for this input.
+        _beginInput()
+        analysis = Task { _ = try? await self._read(inputSequence) }
     }
 
     /// Analyzes `inputSequence` until it ends, and returns the time where its audio ends. The
     /// sequence is read outside the actor, each buffer handed in as it comes.
     @discardableResult
     public nonisolated func analyzeSequence<InputSequence: AsyncSequence & Sendable>(_ inputSequence: InputSequence) async throws -> CMTime? where InputSequence.Element == AnalyzerInput {
+        await _beginInput()
+        return try await _read(inputSequence)
+    }
+
+    /// Reads an input sequence already counted as open, and counts it as ended when it ends.
+    private nonisolated func _read<InputSequence: AsyncSequence & Sendable>(_ inputSequence: InputSequence) async throws -> CMTime? where InputSequence.Element == AnalyzerInput {
         var last: CMTime?
         do {
             for try await input in inputSequence {
@@ -196,6 +208,7 @@ public actor SpeechAnalyzer {
                 last = end
             }
         } catch {
+            await _endInput()
             await _finishModules(throwing: error)
             throw error
         }
@@ -203,8 +216,17 @@ public actor SpeechAnalyzer {
         return last
     }
 
-    /// The input has ended: finalizations still waiting for audio go ahead with what came.
+    /// An input sequence starts: until it ends, finalizations wait for its audio.
+    private func _beginInput() {
+        openInputs += 1
+        inputEnded = false
+    }
+
+    /// An input sequence has ended. Once none is left, finalizations still waiting for audio go
+    /// ahead with what came.
     private func _endInput() {
+        openInputs = max(openInputs - 1, 0)
+        guard openInputs == 0 else { return }
         inputEnded = true
         _resumeFinalizations(through: nil)
     }

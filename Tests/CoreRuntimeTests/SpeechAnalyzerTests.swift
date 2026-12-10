@@ -194,6 +194,34 @@ extension AVAudioAndSpeechTests {
         try await analyzer.finalizeAndFinishThroughEndOfInput()
     }
 
+    /// An analyzer goes on with a new input sequence after one ends (#736): a finalization asked
+    /// for once the second sequence has started waits for its audio, though the first has ended.
+    @Test func finalizingAfterASecondInputStartsWaitsForThatInput() async throws {
+        _SpeechHost._reset()
+        let detector = SpeechDetector(detectionOptions: SpeechDetector.DetectionOptions(sensitivityLevel: .medium), reportResults: true)
+        let analyzer = SpeechAnalyzer(modules: [detector])
+        let (first, firstBuilder) = AsyncStream<AnalyzerInput>.makeStream()
+        firstBuilder.finish()
+        _ = try await analyzer.analyzeSequence(first)
+        let (second, builder) = AsyncStream<AnalyzerInput>.makeStream()
+        try await analyzer.start(inputSequence: second)
+        let done = WaitFlag()
+        let finalizing = Task {
+            try await analyzer.finalize(through: CMTime(seconds: 0.2))
+            await done.set()
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await !done.value)
+        builder.yield(tenthOfASecond(0))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await !done.value)
+        // Ending the second sequence lets the finalization go ahead with what came.
+        builder.finish()
+        try await finalizing.value
+        #expect(await done.value)
+        try await analyzer.finalizeAndFinishThroughEndOfInput()
+    }
+
     actor WaitFlag {
         private(set) var value = false
         func set() { value = true }
