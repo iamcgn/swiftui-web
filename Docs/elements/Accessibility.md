@@ -132,6 +132,20 @@ them on every chart). The modifier keeps the representable and makes the descrip
 asked, as VoiceOver would; the browser has no audio graph to give it to, so nothing is announced
 yet. UIKit's `UIColor.accessibilityName` names a colour in plain words ("dark blue", "pale pink").
 
+## Chained modifiers and the newer surface
+
+An accessibility modifier returns `ModifiedContent<Self, AccessibilityAttachmentModifier>`, and a
+second one chained onto it adds its attributes to that same attachment (the `ModifiedContent`
+forms), so a run of modifiers is one node, with the answers nesting gives: the first label
+applied wins, actions and custom content keep their order. The `isEnabled:` forms apply only
+while enabled. `accessibilityZoomAction` and `accessibilityScrollAction` become named custom
+actions (Zoom In and Out; Scroll Up, Down, Left and Right with the edge they scroll towards).
+`AccessibilityCustomContentKey` labels custom content, `accessibilityRotor(_:entries:entryID:
+entryLabel:)` resolves entries by a key path, and a `Text` or `Label` returned from
+`accessibilityLabel(content:)` becomes the label. Accepted without effect: activation, drag and
+drop points, scroll status, text content types, labeled pairs, linked groups, default focus and
+a tab's own accessibility modifiers.
+
 ## Not yet covered
 
 VoiceOver and IME sessions by hand (`pf-browser-sessions`), the semantics of ghosts and
@@ -140,4 +154,4 @@ entries (accepted), the `magicTap`, `delete` and `showMenu` kinds reachable only
 `performAccessibilityAction` (no web gesture maps to them); a VoiceOver pass over
 `Examples/UIKitSettings` by hand (the browser's accessible tree stands in for it in the smoke
 test); `UIAccessibility.post` in a SwiftUI app (SwiftUI's `AccessibilityNotification` is not
-modelled yet); `accessibilityPath`, `accessibilityActivationPoint`.
+modelled yet); `accessibilityPath`; `accessibilityActivationPoint` (accepted).

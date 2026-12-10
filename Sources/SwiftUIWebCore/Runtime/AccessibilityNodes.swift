@@ -2,15 +2,15 @@
 // images), accessibility modifier nodes hide, relabel or combine the elements below them.
 
 @MainActor
-package final class AccessibilityNode<Content: View>: TypedNode<ModifiedContent<Content, _AccessibilityModifier>> {
+package final class AccessibilityNode<Content: View>: TypedNode<ModifiedContent<Content, AccessibilityAttachmentModifier>> {
     package private(set) var child: TypedNode<Content>!
 
-    init(_ context: _NodeContext<ModifiedContent<Content, _AccessibilityModifier>>) {
+    init(_ context: _NodeContext<ModifiedContent<Content, AccessibilityAttachmentModifier>>) {
         super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
         child = Content._makeNode(_NodeContext(view: context.view.content, parent: self, environment: context.environment))
     }
 
-    override package func update(view: ModifiedContent<Content, _AccessibilityModifier>, environment: EnvironmentValues, force: Bool) {
+    override package func update(view: ModifiedContent<Content, AccessibilityAttachmentModifier>, environment: EnvironmentValues, force: Bool) {
         self.view = view
         self.environment = environment
         clearNeedsUpdate()
