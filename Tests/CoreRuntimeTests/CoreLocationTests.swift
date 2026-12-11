@@ -275,6 +275,35 @@ import CoreLocation
         #expect(Browser.watches.isEmpty)
     }
 
+    @Test func aMonitorFindsItsConditionsAfterAReload() async {
+        Browser.install()
+        CLLocationManager._resetForTesting()
+        let name = "reload-\(UUID().uuidString)"
+        let monitor = await CLMonitor(name)
+        let park = CLMonitor.CircularGeographicCondition(center: CLLocationCoordinate2D(latitude: 1, longitude: 2), radius: 300)
+        await monitor.add(park, identifier: "park", assuming: .unsatisfied)
+        let beacon = UUID()
+        await monitor.add(CLMonitor.BeaconIdentityCondition(uuid: beacon, major: 3), identifier: "door")
+        let before = await monitor.record(for: "park")?.lastEvent
+        // A reload: the page's own records are gone, the defaults keep theirs.
+        CLMonitor._forgetPageRecords()
+        let reloaded = await CLMonitor(name)
+        #expect(await reloaded.identifiers == ["park", "door"])
+        let circle = await reloaded.record(for: "park")?.condition as? CLMonitor.CircularGeographicCondition
+        #expect(circle?.center == park.center && circle?.radius == 300)
+        #expect(await reloaded.record(for: "park")?.lastEvent.state == before?.state)
+        let restored = await reloaded.record(for: "park")?.lastEvent.date
+        #expect(abs((restored ?? .distantPast).timeIntervalSince(before?.date ?? .distantFuture)) < 0.001)
+        let door = await reloaded.record(for: "door")
+        #expect((door?.condition as? CLMonitor.BeaconIdentityCondition)?.uuid == beacon && door?.lastEvent.conditionUnsupported == true)
+        // Removing every condition leaves nothing for the next reload.
+        await reloaded.remove("park")
+        await reloaded.remove("door")
+        CLMonitor._forgetPageRecords()
+        #expect(await CLMonitor(name).identifiers.isEmpty)
+        await settled { Browser.watches.isEmpty }
+    }
+
     @Test func aMonitorWithoutAHostSaysLocationIsDenied() async {
         Browser.remove()
         CLLocationManager._resetForTesting()
@@ -387,7 +416,25 @@ private final class PushHandler: CLLocationPushServiceExtension, @unchecked Send
     }
 }
 
+/// An extension that implements only the async form, as Apple's documentation allows.
+private final class AsyncPushHandler: NSObject, CLLocationPushServiceExtension, @unchecked Sendable {
+    var payloads: [String] = []
+    func didReceiveLocationPushPayload(_ payload: [String: Any]) async {
+        payloads.append(payload["kind"] as? String ?? "")
+    }
+    func serviceExtensionWillTerminate() {}
+}
+
 @Suite struct CoreLocationPushTests {
+    @Test func anAsyncOnlyExtensionAnswersTheCompletionForm() async {
+        let handler = AsyncPushHandler()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            handler.didReceiveLocationPushPayload(["kind": "share"]) { done.resume() }
+        }
+        await handler.didReceiveLocationPushPayload(["kind": "find"])
+        #expect(handler.payloads == ["share", "find"])
+    }
+
     @Test func pushExtensionsHandlePayloadsTheyAreGiven() async {
         let handler = PushHandler()
         await handler.didReceiveLocationPushPayload(["kind": "find"])
