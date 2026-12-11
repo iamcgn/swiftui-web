@@ -610,12 +610,39 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
 
     /// Where the knob's centre sits for the current value, in local coordinates; the value runs
     /// from the trailing end in a right-to-left layout (sw-rtl).
-    private var knobCenterX: CGFloat {
+    private var knobCenterX: CGFloat { centerX(for: view.value.get()) }
+
+    /// Where a value sits on the track, in local coordinates.
+    private func centerX(for value: Double) -> CGFloat {
         let travel = max(0, frame.width - 2 * PlatformMetrics.sliderKnobInset)
         let span = view.range.upperBound - view.range.lowerBound
-        let t = span > 0 ? (view.value.get() - view.range.lowerBound) / span : 0
+        let t = span > 0 ? (value - view.range.lowerBound) / span : 0
         let fraction = CGFloat(min(max(t, 0), 1))
         return PlatformMetrics.sliderKnobInset + travel * (rightToLeft ? 1 - fraction : fraction)
+    }
+
+    /// The values a press, drag or adjustment can reach: the range, narrowed by `enabledBounds`.
+    private var reachable: ClosedRange<Double> {
+        guard let bounds = view.enabledBounds else { return view.range }
+        let lower = min(max(bounds.lowerBound, view.range.lowerBound), view.range.upperBound)
+        let upper = max(min(bounds.upperBound, view.range.upperBound), lower)
+        return lower...upper
+    }
+
+    /// The fill runs between the knob and this point: the neutral value's, else the leading end.
+    private func fillAnchorX(_ bounds: CGRect, track: CGRect) -> CGFloat {
+        if let neutral = view.neutralValue { return bounds.minX + centerX(for: neutral) }
+        return rightToLeft ? track.maxX : track.minX
+    }
+
+    /// The marks a slider with iOS 26 ticks draws, at the values the ticks name.
+    private func appendTicks(_ ticks: [Double], into list: inout DisplayList, bounds: CGRect, top: CGFloat, alpha: Double) {
+        let ink = environment
+        for value in ticks where value >= view.range.lowerBound && value <= view.range.upperBound {
+            let x = bounds.minX + centerX(for: value)
+            let tick = CGRect(x: x - PlatformMetrics.sliderTickSize / 2, y: top, width: PlatformMetrics.sliderTickSize, height: PlatformMetrics.sliderTickSize)
+            list.append(.fillRRect(tick, cornerRadius: tick.width / 2, ink._ink(alpha)))
+        }
     }
 
     private var rightToLeft: Bool { environment.layoutDirection == .rightToLeft }
@@ -628,14 +655,16 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         list.append(.fillRRect(track, cornerRadius: track.height / 2, black(PlatformMetrics.sliderTrackAlpha)))
         let knobX = bounds.minX + knobCenterX
-        let filled = rightToLeft
-            ? CGRect(x: knobX, y: track.minY, width: max(0, track.maxX - knobX), height: track.height)
-            : CGRect(x: track.minX, y: track.minY, width: max(0, knobX - track.minX), height: track.height)
+        let anchorX = fillAnchorX(bounds, track: track)
+        let filled = CGRect(x: min(anchorX, knobX), y: track.minY, width: abs(knobX - anchorX), height: track.height)
         if PlatformMetrics.sliderFillsWithAccent {
             // iOS: the accent fill, a white round knob with a soft shadow (ios/slider/basic; the
             // Catalyst goldens draw a Mac-shaped knob there, Docs/elements/iOS.md).
             let accent = Color.accentColor.resolve(in: environment)
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent.multiplyingAlpha(by: enabled ? 1 : PlatformMetrics.sliderDisabledAccentAlpha)))
+            if let ticks = view.ticks {
+                appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
+            }
             let knobSize = PlatformMetrics.sliderKnobSize
             let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
             list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1.5).insetBy(dx: -1, dy: -1), cornerRadius: knob.height / 2 + 1,
@@ -644,7 +673,9 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             return
         }
         list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
-        if let step = view.step, step > 0 {
+        if let ticks = view.ticks {
+            appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
+        } else if let step = view.step, step > 0 {
             let span = view.range.upperBound - view.range.lowerBound
             let count = span > 0 ? Int((span / step).rounded()) : 0
             if count > 0 && count <= 200 {
@@ -681,7 +712,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         if let step = view.step, step > 0 {
             value = view.range.lowerBound + ((value - view.range.lowerBound) / step).rounded() * step
         }
-        return min(max(value, view.range.lowerBound), view.range.upperBound)
+        let reach = reachable
+        return min(max(value, reach.lowerBound), reach.upperBound)
     }
 
     private func set(_ value: Double) {
@@ -727,7 +759,8 @@ extension SliderTrackNode: _Adjustable {
     }
 
     package func setValue(_ value: Double) {
-        let clamped = min(max(value, view.range.lowerBound), view.range.upperBound)
+        let reach = reachable
+        let clamped = min(max(value, reach.lowerBound), reach.upperBound)
         guard clamped != view.value.get() else { return }
         view.value.set(clamped)
         runtime.setNeedsDisplay()
