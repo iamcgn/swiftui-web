@@ -46,6 +46,13 @@ public struct NegativeAppShortcutPhrase: ExpressibleByStringInterpolation {
     }
 }
 
+/// The phrases that should not run any of the app's shortcuts.
+public struct NegativeAppShortcutPhrases: Sendable {
+    /// The phrases, as text.
+    public let phrases: [String]
+    public init(phrases: [NegativeAppShortcutPhrase]) { self.phrases = phrases.map(\.text) }
+}
+
 /// A shortcut the app offers without the user setting it up: an intent and its phrases.
 public struct AppShortcut {
     /// The intent's type name.
@@ -80,10 +87,13 @@ public enum AppShortcutsBuilder {
 public protocol AppShortcutsProvider: Sendable {
     @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get }
     static var shortcutTileColor: ShortcutTileColor { get }
+    /// Phrases that sound like the app's shortcuts but should not run them.
+    static var negativePhrases: NegativeAppShortcutPhrases { get }
 }
 
 extension AppShortcutsProvider {
     public static var shortcutTileColor: ShortcutTileColor { .navy }
+    public static var negativePhrases: NegativeAppShortcutPhrases { NegativeAppShortcutPhrases(phrases: []) }
     /// Tells Siri the shortcuts' parameter options changed. Nothing listens on the web.
     public static func updateAppShortcutParameters() {}
 }
@@ -93,16 +103,121 @@ public enum ShortcutTileColor: Hashable, Sendable {
     case red, orange, tangerine, yellow, lime, teal, lightBlue, blue, navy, grape, purple, pink, grayBlue, grayGreen, grayBrown
 }
 
-/// The donations the app made, for deleting them. There are none on the web.
+/// The donations the app made, so it can delete them. On iOS Siri learns from them; nothing
+/// learns on the web, but the manager keeps them for the page's life, so deleting the ones that
+/// match a predicate behaves as it does on iOS.
 public struct IntentDonationManager: Sendable {
     public static var shared: IntentDonationManager { IntentDonationManager() }
-    public func deleteDonations(matching predicate: IntentDonationMatchingPredicate) async throws {}
+
+    struct Donation {
+        let identifier: IntentDonationIdentifier
+        let intentType: String
+        let entities: [EntityIdentifier]
+    }
+
+    private final class Log: @unchecked Sendable {
+        let lock = NSLock()
+        var donations: [Donation] = []
+    }
+
+    private static let log = Log()
+
+    /// Keeps a donation of an intent, with the entities its parameters hold.
+    static func record<Intent: AppIntent>(_ intent: Intent) -> IntentDonationIdentifier {
+        let donation = Donation(identifier: IntentDonationIdentifier(), intentType: Intent.persistentIdentifier,
+                                entities: entityIdentifiers(in: intent))
+        log.lock.lock()
+        log.donations.append(donation)
+        log.lock.unlock()
+        return donation.identifier
+    }
+
+    /// The entities an intent's parameters hold, one or many.
+    private static func entityIdentifiers(in intent: some AppIntent) -> [EntityIdentifier] {
+        Mirror(reflecting: intent).children.flatMap { child -> [EntityIdentifier] in
+            guard let parameter = child.value as? any _EntityHolding else { return [] }
+            return parameter._entityIdentifiers
+        }
+    }
+
+    /// Donates an intent the app ran, as `intent.donate()` does.
+    @discardableResult
+    public func donate<Intent: AppIntent>(intent: Intent) -> IntentDonationIdentifier { Self.record(intent) }
+
+    /// Donates an intent the app ran, as `intent.donate()` does.
+    @discardableResult
+    public func donate<Intent: AppIntent>(intent: Intent) async throws -> IntentDonationIdentifier { Self.record(intent) }
+
+    /// Donates an intent the app ran with its result.
+    @discardableResult
+    public func donate<Intent: AppIntent>(intent: Intent, result: some IntentResult) async throws -> IntentDonationIdentifier { Self.record(intent) }
+
+    /// Deletes the donations that match.
+    public func deleteDonations(matching predicate: IntentDonationMatchingPredicate) async throws {
+        Self.log.lock.lock()
+        Self.log.donations.removeAll { predicate.matches($0) }
+        Self.log.lock.unlock()
+    }
+
+    /// How many kept donations match; 0 after deleting them.
+    public func _donationCount(matching predicate: IntentDonationMatchingPredicate) -> Int {
+        Self.log.lock.lock()
+        defer { Self.log.lock.unlock() }
+        return Self.log.donations.filter { predicate.matches($0) }.count
+    }
+}
+
+/// A parameter that can say which entities it holds.
+protocol _EntityHolding {
+    var _entityIdentifiers: [EntityIdentifier] { get }
+}
+
+extension IntentParameter: _EntityHolding {
+    var _entityIdentifiers: [EntityIdentifier] {
+        guard case .set(let value) = valueState else { return [] }
+        if let entity = value as? any AppEntity { return [identifier(of: entity)] }
+        if let entities = value as? [any AppEntity] { return entities.map { identifier(of: $0) } }
+        return []
+    }
+
+    private func identifier(of entity: some AppEntity) -> EntityIdentifier { EntityIdentifier(for: entity) }
 }
 
 /// Which donations to delete.
 public struct IntentDonationMatchingPredicate: Sendable {
-    public static func intentType<Intent: AppIntent>(_ intentType: Intent.Type) -> IntentDonationMatchingPredicate { IntentDonationMatchingPredicate() }
-    public static func donationIdentifiers(_ donationIdentifiers: [IntentDonationIdentifier]) -> IntentDonationMatchingPredicate { IntentDonationMatchingPredicate() }
+    private let test: @Sendable (IntentDonationManager.Donation) -> Bool
+
+    private init(_ test: @escaping @Sendable (IntentDonationManager.Donation) -> Bool) { self.test = test }
+
+    func matches(_ donation: IntentDonationManager.Donation) -> Bool { test(donation) }
+
+    /// Every donation of an intent type.
+    public static func intentType<Intent: AppIntent>(_ intentType: Intent.Type) -> IntentDonationMatchingPredicate {
+        let name = Intent.persistentIdentifier
+        return IntentDonationMatchingPredicate { $0.intentType == name }
+    }
+
+    /// The donations of an intent type whose parameters hold an entity.
+    public static func intentType<Intent: AppIntent>(_ intentType: Intent.Type, entityIdentifier: EntityIdentifier) -> IntentDonationMatchingPredicate {
+        let name = Intent.persistentIdentifier
+        return IntentDonationMatchingPredicate { $0.intentType == name && $0.entities.contains(entityIdentifier) }
+    }
+
+    /// Every donation whose parameters hold an entity.
+    public static func entityIdentifier(_ entityIdentifier: EntityIdentifier) -> IntentDonationMatchingPredicate {
+        IntentDonationMatchingPredicate { $0.entities.contains(entityIdentifier) }
+    }
+
+    /// One donation.
+    public static func donationIdentifier(_ donationIdentifier: IntentDonationIdentifier) -> IntentDonationMatchingPredicate {
+        IntentDonationMatchingPredicate { $0.identifier == donationIdentifier }
+    }
+
+    /// Several donations.
+    public static func donationIdentifiers(_ donationIdentifiers: [IntentDonationIdentifier]) -> IntentDonationMatchingPredicate {
+        let identifiers = Set(donationIdentifiers)
+        return IntentDonationMatchingPredicate { identifiers.contains($0.identifier) }
+    }
 }
 
 // MARK: SwiftUI

@@ -43,15 +43,16 @@ extension AppIntent {
     public static var description: IntentDescription? { nil }
     public static var parameterSummary: some ParameterSummary { IntentParameterSummary<Self>() }
 
-    /// Offers the intent to Siri's suggestions. Nothing learns from donations on the web.
+    /// Offers the intent to Siri's suggestions. Nothing learns from donations on the web, but
+    /// `IntentDonationManager` keeps them, so the app can delete them.
     @discardableResult
-    public func donate() async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }
+    public func donate() async throws -> IntentDonationIdentifier { IntentDonationManager.record(self) }
     @discardableResult
-    public func donate() -> IntentDonationIdentifier { IntentDonationIdentifier() }
+    public func donate() -> IntentDonationIdentifier { IntentDonationManager.record(self) }
     @discardableResult
-    public func donate(result: some IntentResult) async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }
+    public func donate(result: some IntentResult) async throws -> IntentDonationIdentifier { IntentDonationManager.record(self) }
     @discardableResult
-    public func donate(result: some IntentResult) -> IntentDonationIdentifier { IntentDonationIdentifier() }
+    public func donate(result: some IntentResult) -> IntentDonationIdentifier { IntentDonationManager.record(self) }
 
     /// Runs the intent and answers its value.
     public func callAsFunction(donate donateOnCompletion: Bool = true) async throws -> Self.PerformResult.Value where Self.PerformResult: ReturnsValue {
