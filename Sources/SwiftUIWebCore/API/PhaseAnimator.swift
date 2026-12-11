@@ -34,11 +34,14 @@ public struct PhaseAnimator<Phase: Equatable, Content: View>: View {
     }
 }
 
-/// The modified view handed to a `phaseAnimator` or `keyframeAnimator` content closure.
-public struct PlaceholderContentView<Value: View>: View {
-    package let value: Value
-    package init(_ value: Value) { self.value = value }
-    public var body: some View { value }
+/// The modified view handed to a `phaseAnimator` or `keyframeAnimator` content closure, or to a
+/// `Transition`'s body. `Value` names what made it (a view, or a transition, which is not a
+/// view), so the view it stands for is held erased.
+public struct PlaceholderContentView<Value>: View {
+    package let content: AnyView
+    package init(_ value: Value) where Value: View { content = AnyView(value) }
+    package init(content: AnyView) { self.content = content }
+    public var body: some View { content }
 }
 
 extension View {
