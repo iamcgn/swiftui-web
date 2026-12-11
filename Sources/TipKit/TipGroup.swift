@@ -5,6 +5,8 @@ import SwiftUI
 
 /// A tip of any type, answering as the tip it wraps.
 public struct AnyTip: Tip {
+    /// A tip's identifier.
+    public typealias ID = String
     let base: any Tip
 
     public init(_ tip: any Tip) {
