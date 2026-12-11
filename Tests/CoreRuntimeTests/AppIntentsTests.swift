@@ -578,4 +578,79 @@ private struct ShowCardIntent: AppIntent {
         #expect(VideoCategory.allCases.count == 3)
     }
 }
+private struct CardSnippet: SnippetIntent {
+    static var title: LocalizedStringResource { "Card" }
+    @Parameter(title: "Name") var name: String
+    func perform() async throws -> some IntentResult & ShowsSnippetView { .result(view: Text(name)) }
+}
+
+private struct ShowNamedCardIntent: AppIntent {
+    static var title: LocalizedStringResource { "Show Named Card" }
+    func perform() async throws -> IntentResultContainer<Int, Never, _SnippetIntentContainer, IntentDialog> {
+        let card = CardSnippet()
+        card.name = "Ridge"
+        return .result(value: 7, dialog: "Here", snippetIntent: card)
+    }
+}
+
+/// As IceCubes' inline post intents declare it: a dialog-only result where a snippet view is promised.
+private struct PostedIntent: AppIntent {
+    static var title: LocalizedStringResource { "Posted" }
+    @Parameter(title: "Failed", default: false) var failed: Bool
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+        if failed { return .result(dialog: "Couldn't post") }
+        return .result(dialog: "Posted")
+    }
+}
+
+private struct SaidIntent: AppIntent {
+    static var title: LocalizedStringResource { "Said" }
+    func perform() async throws -> some IntentResult & ProvidesDialog { .result(dialog: "Said") }
+}
+
+private final class Gate: @unchecked Sendable {
+    let entered = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+    let finished = DispatchSemaphore(value: 0)
+}
+
+private func slowFirst(_ gate: Gate) -> Int {
+    gate.entered.signal()
+    gate.release.wait()
+    return 1
+}
+
+@Suite struct AppIntentsSnippetResultTests {
+    @Test func aSnippetIntentResultKeepsItsIntent() async throws {
+        let result = try await ShowNamedCardIntent().perform()
+        #expect(result.value == 7 && result.dialog?.full.key == "Here")
+        let card = try #require(result.snippetIntent?.intent as? CardSnippet)
+        #expect(card.name == "Ridge")
+        let empty = try await ShowCardIntent().perform()
+        #expect(empty.snippetIntent?.intent is EmptySnippetIntent)
+    }
+
+    @Test func aDialogOnlyResultCanPromiseASnippetView() async throws {
+        let posted = try await PostedIntent().perform()
+        let container = try #require(posted as? IntentResultContainer<Never, Never, _SnippetViewContainer, IntentDialog>)
+        #expect(container.dialog?.full.key == "Posted" && container.snippet != nil)
+        let said = try await SaidIntent().perform()
+        #expect((said as? IntentResultContainer<Never, Never, Never, IntentDialog>)?.dialog?.full.key == "Said")
+    }
+
+    @Test func aReadStartedBeforeAReplacementDoesNotCacheTheOldValue() throws {
+        let manager = AppDependencyManager()
+        let gate = Gate()
+        manager.add(key: "k", dependency: slowFirst(gate))
+        DispatchQueue.global().async {
+            _ = try? manager.value(Int.self, key: "k")
+            gate.finished.signal()
+        }
+        gate.entered.wait()
+        manager.add(key: "k", dependency: 2)
+        gate.release.signal()
+        gate.finished.wait()
+        #expect(try manager.value(Int.self, key: "k") == 2)
+    }
+}
 #endif

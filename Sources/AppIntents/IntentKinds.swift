@@ -291,41 +291,41 @@ extension IntentResult {
     // Results that show another intent's snippet.
 
     public static func result<Snippet: SnippetIntent>(snippetIntent: Snippet) -> Self where Self == IntentResultContainer<Never, Never, _SnippetIntentContainer, Never> {
-        .init()
+        .init(snippetIntent: snippetIntent)
     }
 
     public static func result<Snippet: SnippetIntent>(dialog: IntentDialog, snippetIntent: Snippet) -> Self where Self == IntentResultContainer<Never, Never, _SnippetIntentContainer, IntentDialog> {
-        .init(dialog: dialog)
+        .init(dialog: dialog, snippetIntent: snippetIntent)
     }
 
     public static func result<Value: _IntentValue, Snippet: SnippetIntent>(value: Value, snippetIntent: Snippet) -> Self where Self == IntentResultContainer<Value, Never, _SnippetIntentContainer, Never> {
-        .init(value: value)
+        .init(value: value, snippetIntent: snippetIntent)
     }
 
     public static func result<Value: _IntentValue, Snippet: SnippetIntent>(value: Value, dialog: IntentDialog, snippetIntent: Snippet) -> Self
     where Self == IntentResultContainer<Value, Never, _SnippetIntentContainer, IntentDialog> {
-        .init(value: value, dialog: dialog)
+        .init(value: value, dialog: dialog, snippetIntent: snippetIntent)
     }
 
     public static func result<OpensAppIntent: AppIntent, Snippet: SnippetIntent>(opensIntent: OpensAppIntent, snippetIntent: Snippet) -> Self
     where Self == IntentResultContainer<Never, OpensAppIntent, _SnippetIntentContainer, Never> {
-        .init(opensIntent: opensIntent)
+        .init(opensIntent: opensIntent, snippetIntent: snippetIntent)
     }
 
     public static func result<OpensAppIntent: AppIntent, Snippet: SnippetIntent>(opensIntent: OpensAppIntent, dialog: IntentDialog, snippetIntent: Snippet) -> Self
     where Self == IntentResultContainer<Never, OpensAppIntent, _SnippetIntentContainer, IntentDialog> {
-        .init(dialog: dialog, opensIntent: opensIntent)
+        .init(dialog: dialog, opensIntent: opensIntent, snippetIntent: snippetIntent)
     }
 
     public static func result<Value: _IntentValue, OpensAppIntent: AppIntent, Snippet: SnippetIntent>(value: Value, opensIntent: OpensAppIntent, snippetIntent: Snippet) -> Self
     where Self == IntentResultContainer<Value, OpensAppIntent, _SnippetIntentContainer, Never> {
-        .init(value: value, opensIntent: opensIntent)
+        .init(value: value, opensIntent: opensIntent, snippetIntent: snippetIntent)
     }
 
     public static func result<Value: _IntentValue, OpensAppIntent: AppIntent, Snippet: SnippetIntent>(value: Value, opensIntent: OpensAppIntent, dialog: IntentDialog,
                                                                                                     snippetIntent: Snippet) -> Self
     where Self == IntentResultContainer<Value, OpensAppIntent, _SnippetIntentContainer, IntentDialog> {
-        .init(value: value, dialog: dialog, opensIntent: opensIntent)
+        .init(value: value, dialog: dialog, opensIntent: opensIntent, snippetIntent: snippetIntent)
     }
 
     // Results that open an intent and show a view.

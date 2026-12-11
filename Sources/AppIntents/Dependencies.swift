@@ -36,6 +36,9 @@ public final class AppDependencyManager: @unchecked Sendable {
     private let lock = NSLock()
     private var makers: [AnyHashable: @Sendable () -> any Sendable] = [:]
     private var made: [AnyHashable: any Sendable] = [:]
+    /// How many times each key was added, so a read that started before a replacement doesn't
+    /// cache the old maker's value over the new one.
+    private var generations: [AnyHashable: Int] = [:]
 
     public init() {}
 
@@ -46,6 +49,7 @@ public final class AppDependencyManager: @unchecked Sendable {
         lock.lock()
         makers[key] = dependency
         made[key] = nil
+        generations[key, default: 0] += 1
         lock.unlock()
     }
 
@@ -55,6 +59,7 @@ public final class AppDependencyManager: @unchecked Sendable {
         lock.lock()
         let existing = made[key]
         let maker = makers[key]
+        let generation = generations[key, default: 0]
         lock.unlock()
         let value: any Sendable
         if let existing {
@@ -62,7 +67,7 @@ public final class AppDependencyManager: @unchecked Sendable {
         } else if let maker {
             value = maker()
             lock.lock()
-            made[key] = value
+            if generations[key, default: 0] == generation { made[key] = value }
             lock.unlock()
         } else {
             throw Error.failedToRetrieveDependency(String(describing: key.base), nil)
