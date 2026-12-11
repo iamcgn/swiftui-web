@@ -656,6 +656,25 @@ public func ~= (code: UNError.Code, error: any Error) -> Bool {
     (error as? UNError)?.code == code
 }
 
+// MARK: - Service extensions
+
+/// The extension that edits a remote notification's content before it shows (decrypting it,
+/// adding an attachment). A page receives no push notifications, so the system never calls one;
+/// an app's subclass builds, and its methods run when the app calls them itself.
+open class UNNotificationServiceExtension: @unchecked Sendable {
+    public init() {}
+
+    /// Edits the request's content and passes the result to the handler. By default, the
+    /// content unchanged.
+    open func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
+        contentHandler(request.content)
+    }
+
+    /// Called when the time to edit the content runs out, for the subclass to deliver what it
+    /// has. By default, nothing.
+    open func serviceExtensionTimeWillExpire() {}
+}
+
 // MARK: - Localized notification strings
 
 extension NSString {

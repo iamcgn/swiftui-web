@@ -62,6 +62,8 @@ extension Tip {
 extension Tips {
     /// A value a tip's rules read, kept by TipKit (`@Parameter static var isLoggedIn = false`).
     public final class Parameter<Value: Codable & Sendable>: Identifiable, @unchecked Sendable {
+        /// A parameter's identifier.
+        public typealias ID = String
         /// The parameter's identifier.
         public let id: String
         let defaultValue: Value
@@ -108,6 +110,8 @@ extension Tips {
             public subscript<T>(dynamicMember keyPath: KeyPath<DonationInfo, T>) -> T { info[keyPath: keyPath] }
         }
 
+        /// An event's identifier.
+        public typealias ID = String
         public let id: String
         let donationLimit: Tips.DonationLimit?
 
