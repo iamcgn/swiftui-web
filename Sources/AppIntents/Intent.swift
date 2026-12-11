@@ -265,7 +265,10 @@ public struct _SnippetViewContainer: @unchecked Sendable {
 }
 
 /// An intent whose view an intent shows as its result.
-public struct _SnippetIntentContainer: Sendable {}
+public struct _SnippetIntentContainer: @unchecked Sendable {
+    /// The intent whose snippet the result shows.
+    public let intent: any SnippetIntent
+}
 
 /// The result `.result(...)` makes.
 public struct IntentResultContainer<Value: _IntentValue, OpensAppIntent: AppIntent, Snippet, Dialog>: IntentResult, @unchecked Sendable {
@@ -275,12 +278,16 @@ public struct IntentResultContainer<Value: _IntentValue, OpensAppIntent: AppInte
     public var activityIdentifier: String?
     /// The snippet view, for a result that shows one.
     public var snippet: _SnippetViewContainer?
+    /// The snippet intent, for a result that shows another intent's snippet.
+    public var snippetIntent: _SnippetIntentContainer?
 
-    init(value: Value? = nil, dialog: IntentDialog? = nil, opensIntent: OpensAppIntent? = nil, snippet: _SnippetViewContainer? = nil) {
+    init(value: Value? = nil, dialog: IntentDialog? = nil, opensIntent: OpensAppIntent? = nil, snippet: _SnippetViewContainer? = nil,
+         snippetIntent: (any SnippetIntent)? = nil) {
         self.value = value
         self.dialog = dialog
         self.opensIntent = opensIntent
         self.snippet = snippet
+        self.snippetIntent = snippetIntent.map { _SnippetIntentContainer(intent: $0) }
     }
 }
 
@@ -329,7 +336,8 @@ extension IntentResult {
         .init(dialog: dialog, snippet: _SnippetViewContainer(view: AnyView(content())))
     }
 
-    public static func result<Content: View>(dialog: IntentDialog, view: Content) -> Self where Self == IntentResultContainer<Never, Never, _SnippetViewContainer, IntentDialog> {
+    /// A dialog with a view; with no view given, an empty one, as on iOS.
+    public static func result<Content: View>(dialog: IntentDialog, view: Content = EmptyView()) -> Self where Self == IntentResultContainer<Never, Never, _SnippetViewContainer, IntentDialog> {
         .init(dialog: dialog, snippet: _SnippetViewContainer(view: AnyView(view)))
     }
 
