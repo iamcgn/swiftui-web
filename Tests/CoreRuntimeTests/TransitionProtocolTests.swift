@@ -80,7 +80,7 @@ import SwiftUIWebHeadless
         #expect(AnyTransition(SlideTransition()).effects(insertion: true).fraction == CGSize(width: -1, height: 0))
         #expect(AnyTransition(OffsetTransition(CGSize(width: 3, height: 4))).effects(insertion: true).points == CGSize(width: 3, height: 4))
         #expect(AnyTransition(IdentityTransition()).effects(insertion: true).isIdentity)
-        #expect(AnyTransition(SymbolEffectTransition(effect: AppearSymbolEffect())).effects(insertion: true).symbols)
+        #expect(AnyTransition(SymbolEffectTransition.symbolEffect).effects(insertion: true).symbols)
         // An app's own transition is the identity here; combined with a built-in, it keeps the
         // built-in's effects and the animation it was given.
         #expect(AnyTransition(HalfFade()).effects(insertion: true).isIdentity)
