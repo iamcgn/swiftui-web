@@ -2,7 +2,7 @@
 // CredentialIdentities.swift): service identifiers, password, passkey and verification-code
 // identities, the requests AutoFill hands back, generated passwords and save requests, and the
 // identity store, which a page can't join and so reports disabled.
-import Foundation
+import WebFoundation
 import Testing
 import AuthenticationServices
 
