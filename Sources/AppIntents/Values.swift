@@ -115,8 +115,8 @@ public struct DisplayRepresentation: ExpressibleByStringLiteral, Equatable, @unc
     }
 
     /// The image beside a value: a symbol, a named image, a URL or image data.
-    public struct Image: Equatable, @unchecked Sendable {
-        public enum Source: Equatable, Sendable {
+    public struct Image: Hashable, Codable, @unchecked Sendable {
+        public enum Source: Hashable, Codable, Sendable {
             case systemName(String)
             case named(String)
             case url(URL)
@@ -127,9 +127,12 @@ public struct DisplayRepresentation: ExpressibleByStringLiteral, Equatable, @unc
         public let source: Source
         public var isTemplate: Bool
         public var displayStyle: DisplayStyle
+        /// The size a remote image is drawn at, in points, when the app gave one.
+        public private(set) var width: Int?
+        public private(set) var height: Int?
 
         /// How the image is framed.
-        public enum DisplayStyle: Equatable, Sendable {
+        public enum DisplayStyle: Hashable, Codable, Sendable {
             case `default`
             case circular
         }
@@ -166,6 +169,13 @@ public struct DisplayRepresentation: ExpressibleByStringLiteral, Equatable, @unc
             source = .data(data)
             self.isTemplate = isTemplate
             self.displayStyle = displayStyle
+        }
+
+        /// A remote image drawn at a given size.
+        public init(url: URL, width: Int, height: Int, isTemplate: Bool = false, displayStyle: DisplayStyle = .default) {
+            self.init(url: url, isTemplate: isTemplate, displayStyle: displayStyle)
+            self.width = width
+            self.height = height
         }
     }
 }

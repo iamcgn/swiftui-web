@@ -16,12 +16,16 @@ public struct IntentPerson: Hashable, Codable, Sendable {
     public enum Identifier: Hashable, Codable, Sendable {
         case contact(String)
         case applicationDefined(String)
+        /// A person the app has no identifier for.
+        case unknown
     }
 
     /// The person's name: as shown, or in parts.
     public enum Name: Hashable, Codable, Sendable {
         case displayName(String)
         case components(PersonNameComponents)
+        /// A person whose name the app doesn't know.
+        case unknown
     }
 
     /// A way to reach the person: an email address, a phone number or an app's own handle.
@@ -47,6 +51,9 @@ public struct IntentPerson: Hashable, Codable, Sendable {
             public static let pager = Label("pager")
             public static let school = Label("school")
             public static let other = Label("other")
+
+            /// A label of the app's own ("cottage").
+            public static func custom(_ name: String) -> Label { Label(name) }
         }
 
         public var value: Value
@@ -56,10 +63,15 @@ public struct IntentPerson: Hashable, Codable, Sendable {
             self.value = value
             self.label = label
         }
+
+        public init(_ value: Value, label: Label? = nil) { self.init(value: value, label: label) }
+        public init(emailAddress: String, label: Label? = nil) { self.init(value: .emailAddress(emailAddress), label: label) }
+        public init(phoneNumber: String, label: Label? = nil) { self.init(value: .phoneNumber(phoneNumber), label: label) }
+        public init(applicationDefined: String, label: Label? = nil) { self.init(value: .applicationDefined(applicationDefined), label: label) }
     }
 
     /// Which handles a person parameter asks for.
-    public enum ParameterMode: Hashable, Sendable {
+    public enum ParameterMode: String, Hashable, Sendable {
         case contact
         case email
         case phone
@@ -72,6 +84,8 @@ public struct IntentPerson: Hashable, Codable, Sendable {
     public var aliases: [Handle]
     /// Whether the person is the one using the app.
     public var isMe: Bool
+    /// The person's picture, when the app has one.
+    public var image: DisplayRepresentation.Image?
 
     public init(identifier: Identifier, name: Name, handle: Handle? = nil, aliases: [Handle] = [], isMe: Bool = false) {
         self.identifier = identifier
@@ -80,18 +94,39 @@ public struct IntentPerson: Hashable, Codable, Sendable {
         self.aliases = aliases
         self.isMe = isMe
     }
+
+    /// A person with a picture.
+    public init(identifier: Identifier, name: Name, handle: Handle? = nil, aliases: [Handle] = [], isMe: Bool = false, image: DisplayRepresentation.Image?) {
+        self.init(identifier: identifier, name: name, handle: handle, aliases: aliases, isMe: isMe)
+        self.image = image
+    }
+
+    /// A person known only by a way to reach them.
+    public init(handle: Handle) {
+        self.init(identifier: .unknown, name: .unknown, handle: handle)
+    }
 }
 
 extension IntentPerson: DisplayRepresentable, _IntentValue {
     public static var typeDisplayRepresentation: TypeDisplayRepresentation { "Person" }
 
     public var displayRepresentation: DisplayRepresentation {
+        let title: String
         switch name {
-        case .displayName(let name): return DisplayRepresentation(title: LocalizedStringResource(stringLiteral: name))
+        case .displayName(let name): title = name
         case .components(let components):
             let parts = [components.namePrefix, components.givenName, components.middleName, components.familyName, components.nameSuffix]
-            return DisplayRepresentation(title: LocalizedStringResource(stringLiteral: parts.compactMap { $0 }.joined(separator: " ")))
+            title = parts.compactMap { $0 }.joined(separator: " ")
+        case .unknown:
+            // A person with no name shows the way to reach them, as Contacts does.
+            switch handle?.value {
+            case .emailAddress(let text), .phoneNumber(let text), .applicationDefined(let text): title = text
+            case nil: title = "Unknown"
+            }
         }
+        var representation = DisplayRepresentation(title: LocalizedStringResource(stringLiteral: title))
+        representation.image = image
+        return representation
     }
 }
 
@@ -144,6 +179,10 @@ public struct IntentPaymentMethod: Hashable, Sendable {
         self.icon = icon
     }
 
+    public init(type: PaymentType, name: String, identificationHint: String? = nil, icon: DisplayRepresentation.Image? = nil) {
+        self.init(name: name, paymentType: type, identificationHint: identificationHint, icon: icon)
+    }
+
     public static func == (lhs: IntentPaymentMethod, rhs: IntentPaymentMethod) -> Bool {
         lhs.name == rhs.name && lhs.paymentType == rhs.paymentType && lhs.identificationHint == rhs.identificationHint
     }
@@ -192,6 +231,16 @@ extension ConfirmationActionName {
     public static var startNavigation: ConfirmationActionName { ConfirmationActionName(name: "Start Navigation") }
     public static var turnOff: ConfirmationActionName { ConfirmationActionName(name: "Turn Off") }
     public static var turnOn: ConfirmationActionName { ConfirmationActionName(name: "Turn On") }
+    public static var call: ConfirmationActionName { ConfirmationActionName(name: "Call") }
+    public static var `do`: ConfirmationActionName { ConfirmationActionName(name: "Do") }
+    public static var filter: ConfirmationActionName { ConfirmationActionName(name: "Filter") }
+    public static var find: ConfirmationActionName { ConfirmationActionName(name: "Find") }
+    public static var get: ConfirmationActionName { ConfirmationActionName(name: "Get") }
+    public static var open: ConfirmationActionName { ConfirmationActionName(name: "Open") }
+    public static var request: ConfirmationActionName { ConfirmationActionName(name: "Request") }
+    public static var search: ConfirmationActionName { ConfirmationActionName(name: "Search") }
+    public static var toggle: ConfirmationActionName { ConfirmationActionName(name: "Toggle") }
+    public static var view: ConfirmationActionName { ConfirmationActionName(name: "View") }
 }
 
 // MARK: - Views
