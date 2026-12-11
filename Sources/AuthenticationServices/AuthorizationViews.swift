@@ -42,13 +42,23 @@ public struct AuthorizationController {
     nonisolated init() {}
 
     /// Asks for a credential from `requests` and returns it; throws `ASAuthorizationError`.
+    public func performRequests(_ requests: [ASAuthorizationRequest]) async throws -> ASAuthorizationResult {
+        try await performRequests(requests, options: [])
+    }
+
+    /// Asks for a credential from `requests`, as `options` allow, and returns it.
     public func performRequests(_ requests: [ASAuthorizationRequest],
-                                options: ASAuthorizationController.RequestOptions = []) async throws -> ASAuthorizationResult {
+                                options: ASAuthorizationController.RequestOptions) async throws -> ASAuthorizationResult {
         try await run(requests) { $0.performRequests(options: options) }
     }
 
+    /// Asks for a credential from `request` and returns it.
+    public func performRequest(_ request: ASAuthorizationRequest) async throws -> ASAuthorizationResult {
+        try await performRequests([request], options: [])
+    }
+
     public func performRequest(_ request: ASAuthorizationRequest,
-                               options: ASAuthorizationController.RequestOptions = []) async throws -> ASAuthorizationResult {
+                               options: ASAuthorizationController.RequestOptions) async throws -> ASAuthorizationResult {
         try await performRequests([request], options: options)
     }
 

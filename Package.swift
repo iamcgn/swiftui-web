@@ -263,7 +263,7 @@ let package = Package(
         // Web sign-in, passkeys, saved passwords and Sign in with Apple's button, over the hooks
         // SwiftUIWebCanvas installs (a sign-in window, `navigator.credentials`).
         .target(name: "AuthenticationServicesHost", swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", "CryptoKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", "CryptoKit", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The motion manager over the browser's motion events.
         .target(name: "CoreMotionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreMotion", dependencies: ["CoreMotionHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -339,7 +339,7 @@ let package = Package(
         ),
         // Intents, entities and App Shortcuts. Nothing runs them from Siri or Shortcuts on the web;
         // Button(intent:) and Toggle(isOn:intent:) run them.
-        .target(name: "AppIntents", dependencies: ["SwiftUI", "CoreSpotlight", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AppIntents", dependencies: ["SwiftUI", "CoreSpotlight", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The representables (decision 0014, Phase 2): UIKit views hosted as SwiftUI leaves.
         .target(
             name: "SwiftUIWebUIKit",

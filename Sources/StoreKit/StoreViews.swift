@@ -71,6 +71,8 @@ public struct ProductViewStyleConfiguration {
     public let state: Product.TaskState
     public let hasCurrentEntitlement: Bool
     public let icon: Icon
+    /// Whether the view shows the product's description, as `productDescription(_:)` set it.
+    public internal(set) var descriptionVisibility: Visibility = .automatic
 
     /// Starts buying the product. There is no product to buy on the web, so nothing happens.
     public func purchase() {}
@@ -125,11 +127,19 @@ struct _StandardProductBody: View {
         }
     }
 
+    private var showsDescription: Bool {
+        switch configuration.descriptionVisibility {
+        case .hidden: false
+        case .visible: true
+        default: size != .compact
+        }
+    }
+
     @ViewBuilder private var details: some View {
         if let product = configuration.product {
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.displayName).font(.headline)
-                if size != .compact, !product.description.isEmpty {
+                if showsDescription, !product.description.isEmpty {
                     Text(product.description).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Text(product.displayPrice).font(.subheadline)
@@ -190,7 +200,16 @@ extension ProductViewStyle where Self == LargeProductViewStyle {
 /// Shows a product's style from the environment, or the automatic style.
 struct _ProductViewBody: View {
     @Environment(\._productViewStyle) private var style
-    let configuration: ProductViewStyleConfiguration
+    @Environment(\._productDescriptionVisibility) private var descriptionVisibility
+    let base: ProductViewStyleConfiguration
+
+    init(configuration: ProductViewStyleConfiguration) { base = configuration }
+
+    private var configuration: ProductViewStyleConfiguration {
+        var configuration = base
+        configuration.descriptionVisibility = descriptionVisibility
+        return configuration
+    }
 
     var body: some View {
         if let style {
@@ -655,4 +674,36 @@ public struct SubscriptionStorePolicyKind: Hashable, Sendable {
     package let name: String
     public static let termsOfService = SubscriptionStorePolicyKind(name: "termsOfService")
     public static let privacyPolicy = SubscriptionStorePolicyKind(name: "privacyPolicy")
+}
+
+// MARK: - Descriptions and placeholder icons
+
+private struct ProductDescriptionVisibilityKey: EnvironmentKey {
+    static let defaultValue = Visibility.automatic
+}
+
+extension EnvironmentValues {
+    var _productDescriptionVisibility: Visibility {
+        get { self[ProductDescriptionVisibilityKey.self] }
+        set { self[ProductDescriptionVisibilityKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Shows or hides the product descriptions of the product views in this view.
+    nonisolated public func productDescription(_ visibility: Visibility) -> some View {
+        environment(\._productDescriptionVisibility, visibility)
+    }
+}
+
+/// The icon a product view draws while its product loads: a rounded grey square.
+public struct AutomaticProductPlaceholderIcon: View {
+    public init() {}
+
+    public var body: some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(Color.secondary.opacity(0.2))
+            .frame(width: 44, height: 44)
+            .accessibilityHidden(true)
+    }
 }

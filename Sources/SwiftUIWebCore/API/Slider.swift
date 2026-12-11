@@ -11,6 +11,11 @@ public struct Slider<Label: View, ValueLabel: View>: View {
     package let minimumValueLabel: ValueLabel
     package let maximumValueLabel: ValueLabel
     package let onEditingChanged: _EditingBox
+    /// iOS 26: where the filled part of the track starts, and the part of the range a drag can reach.
+    package var neutralValue: Double?
+    package var enabledBounds: ClosedRange<Double>?
+    /// iOS 26: the values the track marks, in place of the step marks.
+    package var ticks: [Double]?
 
     package init(value: _SliderValue, range: ClosedRange<Double>, step: Double?, label: Label,
                  minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, onEditingChanged: @escaping (Bool) -> Void) {
@@ -34,7 +39,8 @@ public struct Slider<Label: View, ValueLabel: View>: View {
         let name = unlabelled ? (label as? Text)?.resolvedString : nil
         let track = HStack(alignment: .center, spacing: PlatformMetrics.controlLabelSpacing) {
             minimumValueLabel.font(.footnote).foregroundStyle(Color.secondary)._pixelAligned()
-            _SliderTrack(value: value, current: current, range: range, step: step, onEditingChanged: onEditingChanged, accessibilityName: name)._pixelAligned()
+            _SliderTrack(value: value, current: current, range: range, step: step, onEditingChanged: onEditingChanged, accessibilityName: name,
+                         neutralValue: neutralValue, enabledBounds: enabledBounds, ticks: ticks)._pixelAligned()
             maximumValueLabel.font(.footnote).foregroundStyle(Color.secondary)._pixelAligned()
         }
         switch formStyle {
@@ -160,6 +166,58 @@ extension Slider {
     }
 }
 
+// iOS 26: a neutral value the fill grows from, bounds a drag stays inside, a current-value
+// label (not drawn yet, decision 0021) and ticks, from a builder or one per step.
+extension Slider {
+    /// Creates a slider that fills from a neutral value and only reaches the enabled bounds.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
+                                        @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> some View,
+                                        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+                                        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value: _SliderValue(value), range: Double(bounds.lowerBound)...Double(bounds.upperBound), step: nil,
+                  label: label(), minimumValueLabel: minimumValueLabel(), maximumValueLabel: maximumValueLabel(), onEditingChanged: onEditingChanged)
+        _ = currentValueLabel()
+        self.neutralValue = neutralValue.map { Double($0) }
+        self.enabledBounds = enabledBounds.map { Double($0.lowerBound)...Double($0.upperBound) }
+    }
+
+    /// Creates a slider that also marks the ticks the builder lists.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
+                                        @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> some View,
+                                        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+                                        @SliderTickBuilder<V> ticks: () -> some SliderTickContent<V>,
+                                        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value: value, in: bounds, neutralValue: neutralValue, enabledBounds: enabledBounds, label: label, currentValueLabel: currentValueLabel,
+                  minimumValueLabel: minimumValueLabel, maximumValueLabel: maximumValueLabel, onEditingChanged: onEditingChanged)
+        self.ticks = _sliderTicks(ticks()).map { Double($0.value) }
+    }
+
+    /// Creates a stepped slider that marks the steps `tick` returns a tick for.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
+                                        @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> some View,
+                                        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+                                        tick: (V) -> SliderTick<V>?,
+                                        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value: _SliderValue(value), range: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step),
+                  label: label(), minimumValueLabel: minimumValueLabel(), maximumValueLabel: maximumValueLabel(), onEditingChanged: onEditingChanged)
+        _ = currentValueLabel()
+        self.neutralValue = neutralValue.map { Double($0) }
+        self.enabledBounds = enabledBounds.map { Double($0.lowerBound)...Double($0.upperBound) }
+        var marks: [Double] = []
+        let lower = Double(bounds.lowerBound), upper = Double(bounds.upperBound), spacing = Double(step)
+        if spacing > 0, upper >= lower {
+            let count = Int(((upper - lower) / spacing).rounded(.down))
+            if count <= 1000 {
+                for index in 0...count {
+                    let at = lower + Double(index) * spacing
+                    if let mark = tick(V(at)) { marks.append(Double(mark.value)) }
+                }
+            }
+        }
+        self.ticks = marks
+    }
+}
+
 /// The painted, draggable track (`SliderTrackNode`).
 public struct _SliderTrack: View {
     package let value: _SliderValue
@@ -169,9 +227,19 @@ public struct _SliderTrack: View {
     package let onEditingChanged: _EditingBox
     /// The slider's name when its label is not drawn.
     package let accessibilityName: String?
+    /// Where the filled part starts (the lower bound when nil).
+    package let neutralValue: Double?
+    /// The part of the range a press, drag or adjustment can reach (the whole range when nil).
+    package let enabledBounds: ClosedRange<Double>?
+    /// The values to mark on the track, in place of the step marks.
+    package let ticks: [Double]?
 
-    package init(value: _SliderValue, current: Double, range: ClosedRange<Double>, step: Double?, onEditingChanged: _EditingBox, accessibilityName: String? = nil) {
+    package init(value: _SliderValue, current: Double, range: ClosedRange<Double>, step: Double?, onEditingChanged: _EditingBox, accessibilityName: String? = nil,
+                 neutralValue: Double? = nil, enabledBounds: ClosedRange<Double>? = nil, ticks: [Double]? = nil) {
         self.accessibilityName = accessibilityName
+        self.neutralValue = neutralValue
+        self.enabledBounds = enabledBounds
+        self.ticks = ticks
         self.value = value
         self.current = current
         self.range = range

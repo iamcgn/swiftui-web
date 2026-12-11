@@ -3,8 +3,9 @@
 // satisfied while the browser's position is inside it; its state is decided by the first
 // position after it is added and reported again on each change, as the manager reports
 // circular regions. A page has no beacons: a beacon condition is kept and its events say
-// `conditionUnsupported`. Records last as long as the page: a monitor made again with the same
-// name finds its conditions, as a relaunched app does. Without a host (no geolocation) an
+// `conditionUnsupported`. Records are kept in the page's defaults (localStorage), so a monitor
+// made again with the same name, in this page or after a reload, finds its conditions and their
+// last events, as a relaunched app does. Without a host (no geolocation) an
 // added circular condition's event says the authorization is denied, globally.
 
 // MARK: - Conditions
@@ -77,10 +78,10 @@ public actor CLMonitor {
         public let persistenceUnavailable: Bool
         public let serviceSessionRequired: Bool
 
-        init(_ identifier: String, _ state: State, denied: Bool = false, deniedGlobally: Bool = false, unsupported: Bool = false) {
+        init(_ identifier: String, _ state: State, date: Date = Date(), denied: Bool = false, deniedGlobally: Bool = false, unsupported: Bool = false) {
             self.identifier = identifier
             self.state = state
-            date = Date()
+            self.date = date
             refinement = nil
             authorizationDenied = denied
             authorizationDeniedGlobally = deniedGlobally
@@ -118,8 +119,56 @@ public actor CLMonitor {
 
     // MARK: The monitor
 
-    /// Each name's records, for a monitor made again with that name.
+    /// Each name's records, for a monitor made again with that name in this page.
     nonisolated(unsafe) static var saved: [String: [(identifier: String, record: Record)]] = [:]
+
+    /// The defaults key that keeps every monitor's records across reloads.
+    static let storeKey = "CLMonitor.records"
+
+    /// A record as the defaults keep it.
+    private struct Stored: Codable {
+        var identifier: String
+        var circle: CircularGeographicCondition?
+        var beacon: BeaconIdentityCondition?
+        var state: UInt
+        var date: Date
+        var denied: Bool
+        var deniedGlobally: Bool
+        var unsupported: Bool
+    }
+
+    /// The records a monitor of this name kept before this page loaded.
+    private static func stored(_ name: String) -> [(identifier: String, record: Record)]? {
+        guard let data = UserDefaults.standard.data(forKey: storeKey),
+              let all = try? JSONDecoder().decode([String: [Stored]].self, from: data), let list = all[name] else { return nil }
+        return list.compactMap { item in
+            let condition: any CLCondition
+            if let circle = item.circle { condition = circle } else if let beacon = item.beacon { condition = beacon } else { return nil }
+            let event = Event(item.identifier, Event.State(rawValue: item.state) ?? .unknown, date: item.date,
+                              denied: item.denied, deniedGlobally: item.deniedGlobally, unsupported: item.unsupported)
+            return (item.identifier, Record(condition: condition, lastEvent: event))
+        }
+    }
+
+    /// Keeps this name's records in the defaults, for a monitor made after a reload.
+    private static func store(_ records: [(identifier: String, record: Record)], for name: String) {
+        var all = UserDefaults.standard.data(forKey: storeKey).flatMap { try? JSONDecoder().decode([String: [Stored]].self, from: $0) } ?? [:]
+        all[name] = records.map { identifier, record in
+            Stored(identifier: identifier, circle: record.condition as? CircularGeographicCondition,
+                   beacon: record.condition as? BeaconIdentityCondition, state: record.lastEvent.state.rawValue,
+                   date: record.lastEvent.date, denied: record.lastEvent.authorizationDenied,
+                   deniedGlobally: record.lastEvent.authorizationDeniedGlobally, unsupported: record.lastEvent.conditionUnsupported)
+        }
+        if all[name]?.isEmpty == true { all[name] = nil }
+        if all.isEmpty {
+            UserDefaults.standard.removeObject(forKey: storeKey)
+        } else if let data = try? JSONEncoder().encode(all) {
+            UserDefaults.standard.set(data, forKey: storeKey)
+        }
+    }
+
+    /// Forgets this page's records, as a reload does, keeping what the defaults hold.
+    package static func _forgetPageRecords() { saved.removeAll() }
 
     private enum Input: Sendable {
         case location(CLLocationCoordinate2D)
@@ -140,7 +189,7 @@ public actor CLMonitor {
 
     public init(_ name: String) async {
         self.name = name
-        records = Self.saved[name] ?? []
+        records = Self.saved[name] ?? Self.stored(name) ?? []
         let (stream, continuation) = AsyncStream.makeStream(of: Event.self)
         self.stream = stream
         self.continuation = continuation
@@ -201,7 +250,10 @@ public actor CLMonitor {
 
     private var needsWatch: Bool { records.contains { $0.record.condition is CircularGeographicCondition } }
 
-    private func save() { Self.saved[name] = records }
+    private func save() {
+        Self.saved[name] = records
+        Self.store(records, for: name)
+    }
 
     private func startWatchingIfNeeded() {
         guard watchID == nil, needsWatch, let watch = _CoreLocationHost.watch else { return }
@@ -432,9 +484,14 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
 /// The app extension that wakes for a location push. A page has no extensions and never
 /// receives location pushes, so nothing calls these; an app's extension type compiles and its
 /// methods can be called directly.
+///
+/// As on iOS, an extension implements either form of the payload method: each one's default
+/// calls the other.
 public protocol CLLocationPushServiceExtension: AnyObject {
     /// Handles a location push's payload, calling `completion` when done.
     func didReceiveLocationPushPayload(_ payload: [String: Any], completion: @escaping () -> Void)
+    /// Handles a location push's payload and returns when done.
+    func didReceiveLocationPushPayload(_ payload: [String: Any]) async
     /// Called just before the system ends the extension.
     func serviceExtensionWillTerminate()
 }
@@ -442,10 +499,21 @@ public protocol CLLocationPushServiceExtension: AnyObject {
 extension CLLocationPushServiceExtension {
     public func serviceExtensionWillTerminate() {}
 
-    /// Handles a location push's payload and returns when done.
     public func didReceiveLocationPushPayload(_ payload: [String: Any]) async {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             didReceiveLocationPushPayload(payload) { done.resume() }
+        }
+    }
+
+    public func didReceiveLocationPushPayload(_ payload: [String: Any], completion: @escaping () -> Void) {
+        // The async form is called through a closure made here, outside the task, so the task
+        // captures no generic Self (whose metatype isn't Sendable).
+        let receive: () async -> Void = { await self.didReceiveLocationPushPayload(payload) }
+        nonisolated(unsafe) let run = receive
+        nonisolated(unsafe) let completion = completion
+        Task {
+            await run()
+            completion()
         }
     }
 }

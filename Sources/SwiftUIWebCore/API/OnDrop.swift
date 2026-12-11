@@ -21,9 +21,24 @@ public enum DropOperation: Hashable, Sendable {
 }
 
 /// What a drop delegate proposes for the drag at its location.
-public struct DropProposal: Sendable {
+public struct DropProposal: Sendable, CustomDebugStringConvertible {
     public let operation: DropOperation
-    public init(operation: DropOperation) { self.operation = operation }
+    /// The operation for drops outside the source app, when it differs (nil otherwise).
+    public let operationOutsideApplication: DropOperation?
+    public init(operation: DropOperation) {
+        self.operation = operation
+        self.operationOutsideApplication = nil
+    }
+    /// A proposal with one operation inside the source app and another outside it. A page
+    /// is one app, so drops use `withinApplication`.
+    public init(withinApplication: DropOperation, outsideApplication: DropOperation) {
+        self.operation = withinApplication
+        self.operationOutsideApplication = outsideApplication
+    }
+    public var debugDescription: String {
+        guard let outside = operationOutsideApplication else { return "DropProposal(operation: \(operation))" }
+        return "DropProposal(withinApplication: \(operation), outsideApplication: \(outside))"
+    }
 }
 
 /// The current state of a drop: where it is, and what it carries.
