@@ -274,7 +274,7 @@ public final class Runtime {
     package var openWindows: [OpenWindow] = []
     package var nextWindowIdentity = 1
     /// Drag and drop (Runtime/DragDropNodes.swift): the drag in progress and the source a press may lift.
-    package var dragSession: DragSession?
+    package var dragSession: _ActiveDrag?
     package var pendingDrag: (source: ViewNode & _DragSource, start: CGPoint)?
     /// Frames recorded by `matchedGeometryEffect` sources (Runtime/MatchedGeometryNodes.swift).
     package var matchedGeometry: [MatchedGeometryKey: MatchedGeometryRecord] = [:]
