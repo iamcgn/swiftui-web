@@ -572,3 +572,25 @@ extension View {
         environment(\._tabViewStyle, style)
     }
 }
+
+/// Where a tab view shows its tabs.
+public struct TabBarPlacement: Hashable, Sendable {
+    package let value: Int
+
+    /// A bar along the bottom of the screen.
+    public static let bottomBar = TabBarPlacement(value: 0)
+    /// A bar along the top of the screen.
+    public static let topBar = TabBarPlacement(value: 1)
+    /// A sidebar.
+    public static let sidebar = TabBarPlacement(value: 2)
+    /// An ornament beside the window (visionOS).
+    public static let ornament = TabBarPlacement(value: 3)
+    /// A page indicator (watchOS).
+    public static let pageIndicator = TabBarPlacement(value: 4)
+}
+
+extension EnvironmentValues {
+    /// Where the enclosing tab view shows its tabs, when the system has placed them. The runtime
+    /// does not report it, so it is nil (decision 0021).
+    public var tabBarPlacement: TabBarPlacement? { nil }
+}

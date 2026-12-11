@@ -209,6 +209,28 @@ extension View {
     nonisolated public func previewDisplayName(_ value: String?) -> some View { self }
     /// Gives a `PreviewProvider` preview a context, such as WidgetKit's widget size (accepted).
     nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { self }
+    /// Turns a `PreviewProvider` preview to an orientation (accepted; the gallery shows the
+    /// profile's own).
+    nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
+}
+
+/// The orientation of the interface from the user's point of view, as a preview asks for it.
+public struct InterfaceOrientation: CaseIterable, Identifiable, Equatable, Sendable {
+    /// The orientation's name.
+    public let id: String
+
+    private init(id: String) { self.id = id }
+
+    /// The device upright, with its top up.
+    public static let portrait = InterfaceOrientation(id: "portrait")
+    /// The device upside down.
+    public static let portraitUpsideDown = InterfaceOrientation(id: "portraitUpsideDown")
+    /// The device on its side, turned so its top points left.
+    public static let landscapeLeft = InterfaceOrientation(id: "landscapeLeft")
+    /// The device on its side, turned so its top points right.
+    public static let landscapeRight = InterfaceOrientation(id: "landscapeRight")
+
+    public static var allCases: [InterfaceOrientation] { [.portrait, .portraitUpsideDown, .landscapeLeft, .landscapeRight] }
 }
 
 /// A key for a value a preview context holds.

@@ -135,7 +135,7 @@
         {
           "api": "#Preview / PreviewTrait / PreviewModifier / PreviewProvider",
           "status": "partial",
-          "notes": "The macro keeps each #Preview body as a registration (SwiftUIWebMacros, prebuilt swift-syntax); _PreviewRegistry.all finds them natively in the binary's conformance records and the gallery shows the fixtures' previews (preview/) from a generated index; fixedLayout sizes, PreviewModifier wraps with an awaited shared context (2026-10-11); PreviewProvider and the preview* modifiers compile without effect",
+          "notes": "previewInterfaceOrientation and InterfaceOrientation compile (accepted; the gallery shows the profile's own orientation). The macro keeps each #Preview body as a registration (SwiftUIWebMacros, prebuilt swift-syntax); _PreviewRegistry.all finds them natively in the binary's conformance records and the gallery shows the fixtures' previews (preview/) from a generated index; fixedLayout sizes, PreviewModifier wraps with an awaited shared context (2026-10-11); PreviewProvider and the preview* modifiers compile without effect",
           "fixtures": [],
           "noFixture": "A preview body is not a screen: the macro plugin's expansion is held by PreviewTests, not a golden."
         }
@@ -554,6 +554,24 @@
             "tabview/basic",
             "tabview/sized"
           ]
+        },
+        {
+          "api": "tabBarPlacement / TabBarPlacement",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-11): the placements compile and compare; the environment value is nil, because the runtime does not report where it put the tabs (decision 0021).",
+          "noFixture": "A value with nothing to draw."
+        },
+        {
+          "api": "sensoryFeedback / SensoryFeedback (press, release, selection)",
+          "status": "approximate",
+          "notes": "pf-everyday (2026-12-11): every feedback compiles, including the iOS 26 press, release and selection forms with their control kinds and selection states. A page has no haptic engine, so the modifiers leave the view as it is.",
+          "noFixture": "Haptics have nothing to draw."
+        },
+        {
+          "api": "onPencilDoubleTap / onPencilSqueeze / PencilDoubleTapGestureValue / PencilSqueezeGestureValue / PencilSqueezeGesturePhase / PencilHoverPose / PencilPreferredAction / preferredPencilDoubleTapAction / preferredPencilSqueezeAction",
+          "status": "approximate",
+          "notes": "pf-everyday (2026-12-11): the Apple Pencil API compiles. A page receives no Pencil double tap or squeeze, so the actions never run (decision 0021). The preferred actions are Apple's defaults: switch to the eraser on a double tap, the contextual palette on a squeeze.",
+          "noFixture": "No Pencil input reaches a page."
         },
         {
           "api": "ContentUnavailableView (label/description/actions, title+image, .search)",
