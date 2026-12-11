@@ -97,7 +97,7 @@ import SwiftUIWebCore
         nonisolated func corners(in size: CGSize?) -> RoundedRectangularShapeCorners? { .fixed(30) }
     }
 
-    @Test func customContainersGiveTheirCorners() {
+    @MainActor @Test func customContainersGiveTheirCorners() {
         func path<V: View>(_ view: V) -> String {
             let runtime = Runtime()
             runtime.mount(view)
