@@ -55,15 +55,15 @@ extension Edge {
         /// minimum.
         public struct Style: Sendable, Hashable {
             package enum Kind: Sendable, Hashable { case fixed(CGFloat), concentric(minimum: CGFloat) }
-            package let kind: Kind
+            package var kind: Kind
             package init(kind: Kind) { self.kind = kind }
 
             /// A corner concentric with the container's.
             public static var concentric: Style { Style(kind: .concentric(minimum: 0)) }
             /// A corner concentric with the container's, rounded at least `minimum`.
             public static func concentric(minimum: CGFloat = 0) -> Style { Style(kind: .concentric(minimum: minimum)) }
-            /// A corner concentric with the container's, rounded at least as much as `minimum`.
-            public static func concentric(minimum: Style) -> Style { Style(kind: .concentric(minimum: minimum.fallbackRadius)) }
+            /// A corner concentric with the container's, rounded at least as much as `minimum`, if given.
+            public static func concentric(minimum: Style?) -> Style { Style(kind: .concentric(minimum: minimum?.fallbackRadius ?? 0)) }
             /// A corner with a fixed radius.
             public static func fixed(_ radius: CGFloat) -> Style { Style(kind: .fixed(radius)) }
 

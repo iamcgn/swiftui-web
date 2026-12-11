@@ -51,6 +51,7 @@ public struct Rectangle: Sendable {
 extension Rectangle: InsettableShape, _InsetPathProviding {
     nonisolated public func path(in rect: CGRect) -> Path { Path(rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Rectangle> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<Rectangle>
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -84,6 +85,7 @@ extension RoundedRectangle: InsettableShape, _InsetPathProviding {
     }
 
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<RoundedRectangle> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<RoundedRectangle>
 
     public typealias AnimatableData = CGSize.AnimatableData
     public var animatableData: AnimatableData {
@@ -125,6 +127,7 @@ extension UnevenRoundedRectangle: InsettableShape, _InsetPathProviding {
     }
 
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<UnevenRoundedRectangle> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<UnevenRoundedRectangle>
 
     public typealias AnimatableData = RectangleCornerRadii.AnimatableData
     public var animatableData: AnimatableData {
@@ -210,7 +213,24 @@ extension ConcentricRectangle: InsettableShape, _InsetPathProviding {
     }
 
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<ConcentricRectangle> { _InsetShape(shape: self, amount: amount) }
-    public typealias AnimatableData = EmptyAnimatableData
+
+    /// The corners' fixed radii and concentric minimums.
+    public typealias AnimatableData = RoundedRectangularShapeCorners.AnimatableData
+    public var animatableData: AnimatableData {
+        get {
+            RoundedRectangularShapeCorners(topLeading: topLeadingCorner, topTrailing: topTrailingCorner,
+                                           bottomLeading: bottomLeadingCorner, bottomTrailing: bottomTrailingCorner).animatableData
+        }
+        set {
+            var corners = RoundedRectangularShapeCorners(topLeading: topLeadingCorner, topTrailing: topTrailingCorner,
+                                                         bottomLeading: bottomLeadingCorner, bottomTrailing: bottomTrailingCorner)
+            corners.animatableData = newValue
+            topLeadingCorner = corners.topLeading
+            topTrailingCorner = corners.topTrailing
+            bottomLeadingCorner = corners.bottomLeading
+            bottomTrailingCorner = corners.bottomTrailing
+        }
+    }
 }
 
 // MARK: - Circle, Ellipse, Capsule
@@ -236,6 +256,7 @@ extension Circle: InsettableShape, _InsetPathProviding {
     }
 
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Circle> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<Circle>
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -248,6 +269,7 @@ public struct Ellipse: Sendable {
 extension Ellipse: InsettableShape, _InsetPathProviding {
     nonisolated public func path(in rect: CGRect) -> Path { Path(ellipseIn: rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Ellipse> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<Ellipse>
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -264,6 +286,7 @@ extension Capsule: InsettableShape, _InsetPathProviding {
         return Path(roundedRect: rect, cornerRadius: radius, style: style)
     }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Capsule> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<Capsule>
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -300,6 +323,7 @@ extension ContainerRelativeShape: InsettableShape, _InsetPathProviding {
         return resolution.path(rect, resolution.inset + amount)
     }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<ContainerRelativeShape> { _InsetShape(shape: self, amount: amount) }
+    public typealias InsetShape = _InsetShape<ContainerRelativeShape>
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -336,6 +360,11 @@ package final class _ContainerShapeContext {
             }
         case is Rectangle:
             return { _ in RectangleCornerRadii() }
+        case is Circle:
+            return { _ in nil }
+        case let rounded as any RoundedRectangularShape:
+            // A shape of the app's own that says how its corners are rounded.
+            return { rect in rounded.corners(in: rect.size)?.fallbackRadii }
         default:
             return { _ in nil }
         }
