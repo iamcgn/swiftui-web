@@ -711,6 +711,12 @@
           ]
         },
         {
+          "api": "RoundedRectangularShape / RoundedRectangularShapeCorners / Edge.Corner.Set / Edge.Corner.Style literals / RectangleCornerInsets / containerCornerInsets / ConcentricRectangle pairwise forms",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-11): Rectangle, RoundedRectangle, UnevenRoundedRectangle, Capsule and Circle say how their corners are rounded (corners(in:): fixed radii no larger than half the shorter side; a capsule or circle without a size an unbounded radius), and a container shape of the app's own that adopts RoundedRectangularShape gives a ConcentricRectangle inside it its radii. RoundedRectangularShapeCorners and Edge.Corner.Style animate their radii (a fixed corner's radius, a concentric corner's minimum) and a ConcentricRectangle animates with them; a style is a fixed radius from a number literal. The six pairwise ConcentricRectangle initializers and rect(...) forms. Edge.Corner.Set is an option set of corners. GeometryProxy.containerCornerInsets is zero: a page has no device or window corners to measure (decision 0021).",
+          "noFixture": "Corner styles are values and radii; CornerShapeTests check them and the concentric paint headlessly."
+        },
+        {
           "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction) / Path's own, returning Path",
           "status": "full",
           "notes": "Combined paths from flattened geometry (edges cut at crossings, fragments classified by winding or even-odd, chained into loops with holes oriented); a circle against a square in every operation, filled and stroked, is pixel-identical to SwiftUI in Tier B/C; curves are 16-segment polygons (Docs/elements/Shape.md); on a Path they return a Path (iOS 17), so a shape's path(in:) can return one (OscarWeather's ticket shape, 2026-12-01)",
