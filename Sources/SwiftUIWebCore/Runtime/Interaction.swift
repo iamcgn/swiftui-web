@@ -454,7 +454,7 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
     }
 
     private func event(_ point: CGPoint) -> GestureEvent {
-        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin)
+        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin, modifiers: runtime.pointerModifiers)
     }
 
     /// A content shape beneath the gesture decides where it is hit (sw-shape-shortcuts).
