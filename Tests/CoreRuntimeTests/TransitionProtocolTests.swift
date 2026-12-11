@@ -100,9 +100,9 @@ import SwiftUIWebHeadless
         let custom = commands(runtime(HalfFade().apply(content: square, phase: .willAppear)))
         #expect(custom.contains("beginGroup(opacity: 0.5)"))
         #expect(!commands(runtime(HalfFade().apply(content: square, phase: .identity))).contains("beginGroup(opacity: 0.5)"))
-        // Moving out towards the leading edge: a view's width to the left of its place.
+        // Moving out towards the leading edge: drawn in its place, shifted a view's width to the left.
         let moved = commands(runtime(MoveTransition(edge: .leading).apply(content: square, phase: .didDisappear)))
-        #expect(moved.contains("fillRect(100, 80, 40, 40) \(Self.red)"))
+        #expect(moved == ["save", "concat(1, 0, 0, 1, -40, 0)", "fillRect(140, 80, 40, 40) \(Self.red)", "restore"])
         let inPlace = commands(runtime(MoveTransition(edge: .leading).apply(content: square, phase: .identity)))
         #expect(inPlace.contains("fillRect(140, 80, 40, 40) \(Self.red)"))
         #expect(commands(runtime(OpacityTransition().apply(content: square, phase: .willAppear))) != inPlace)
