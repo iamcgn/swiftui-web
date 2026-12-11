@@ -7,6 +7,7 @@ import WebFoundation
 import SwiftUI
 
 /// The appearance a UIKit tip view gives its hosted tip.
+@MainActor
 struct _TipUIAppearance {
     var viewStyle: any TipViewStyle = _DefaultTipViewStyle()
     var backgroundStyle: (any ShapeStyle)?
