@@ -263,7 +263,7 @@ let package = Package(
         // Web sign-in, passkeys, saved passwords and Sign in with Apple's button, over the hooks
         // SwiftUIWebCanvas installs (a sign-in window, `navigator.credentials`).
         .target(name: "AuthenticationServicesHost", swiftSettings: [.treatAllWarnings(as: .error)]),
-        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", "CryptoKit", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AuthenticationServices", dependencies: ["SwiftUI", "AuthenticationServicesHost", "CryptoKit", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The motion manager over the browser's motion events.
         .target(name: "CoreMotionHost", swiftSettings: [.treatAllWarnings(as: .error)]),
         .target(name: "CoreMotion", dependencies: ["CoreMotionHost", .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
