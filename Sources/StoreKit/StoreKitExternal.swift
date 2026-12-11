@@ -129,7 +129,7 @@ public enum ExternalLinkAccount {
 
 /// Binds a payment method to the customer's App Store account. There is no account on the web,
 /// so binding fails as not eligible.
-public struct PaymentMethodBinding: Sendable {
+public struct PaymentMethodBinding: Hashable, Sendable {
     /// Why a binding failed.
     public enum PaymentMethodBindingError: Error, Equatable, Hashable, Sendable {
         case invalidPinningID

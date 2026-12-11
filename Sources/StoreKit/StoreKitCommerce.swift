@@ -15,7 +15,7 @@ import SwiftUI
 
 /// A product the app's server describes to the App Store with a signed request, for apps with a
 /// large or changing catalog.
-public struct AdvancedCommerceProduct: Identifiable, Sendable, CustomDebugStringConvertible {
+public struct AdvancedCommerceProduct: Identifiable, Hashable, Sendable, CustomDebugStringConvertible {
     public typealias ID = String
     public typealias ProductType = Product.ProductType
     public typealias PurchaseResult = Product.PurchaseResult
@@ -54,6 +54,9 @@ public struct AdvancedCommerceProduct: Identifiable, Sendable, CustomDebugString
     public var latestTransaction: VerificationResult<Transaction>? { get async { nil } }
 
     public var debugDescription: String { "AdvancedCommerceProduct(id: \(id))" }
+
+    public static func == (lhs: AdvancedCommerceProduct, rhs: AdvancedCommerceProduct) -> Bool { lhs.id == rhs.id }
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 #if os(WASI)
