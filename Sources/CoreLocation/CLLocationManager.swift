@@ -294,6 +294,7 @@ open class CLLocationManager: NSObject {
         managers.removeAll()
         CLServiceSession.live.removeAll()
         CLMonitor.saved.removeAll()
+        UserDefaults.standard.removeObject(forKey: CLMonitor.storeKey)
     }
 
     /// Tells each manager whose authorization changed, and each service session.
