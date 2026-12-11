@@ -33,7 +33,7 @@ extension _DropTarget {
 
 /// A drag in progress: the app's own (a source, a preview) or one from outside (an item of
 /// the host's types, its data arriving with the drop).
-package struct DragSession {
+package struct _ActiveDrag {
     package var item: _TransferItem
     package weak var source: ViewNode?
     package weak var previewNode: ViewNode?
@@ -71,7 +71,7 @@ package final class DraggableNode<Content: View, Payload: Transferable, Preview:
 package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLayoutModifierNode<Content, _DropDestinationModifier<T>>, _DropTarget {
     private var targeted = false
 
-    package func accepts(_ item: _TransferItem) -> Bool { item.canLoad(as: T.self) }
+    package func accepts(_ item: _TransferItem) -> Bool { modifier.isEnabled && item.canLoad(as: T.self) }
 
     package func setTargeted(_ targeted: Bool) {
         guard targeted != self.targeted else { return }
@@ -82,6 +82,10 @@ package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLa
 
     package func perform(_ item: _TransferItem, at point: CGPoint) -> Bool {
         guard let value = item.load(as: T.self) else { return false }
+        if let sessionAction = modifier.sessionAction {
+            sessionAction([value], point, frame.size)
+            return true
+        }
         return modifier.action([value], point)
     }
 
@@ -118,7 +122,7 @@ extension Runtime {
         let origin = source.frameInRoot.origin
         let grab = preview === source ? CGPoint(x: start.x - origin.x, y: start.y - origin.y)
             : CGPoint(x: preview.frame.width / 2, y: preview.frame.height / 2)
-        dragSession = DragSession(item: source.makeDragItem(), source: source, previewNode: preview, grab: grab, location: point, target: nil)
+        dragSession = _ActiveDrag(item: source.makeDragItem(), source: source, previewNode: preview, grab: grab, location: point, target: nil)
         for node in simultaneousPressNodes { node.pressEnded(inside: false) }
         simultaneousPressNodes = []
         if let pressed = pressedNode {
@@ -202,7 +206,7 @@ extension Runtime {
         }
         if dragSession == nil || dragSession?.item.isExternal == true && dragSession?.item.external.map(\.type) != types {
             let items = types.map { ExternalDragItem(type: $0, text: UTType(_mime: $0).isText ? "" : nil, data: Data()) }
-            dragSession = DragSession(item: _TransferItem(external: items), source: nil, previewNode: nil, grab: .zero, location: point, target: nil, isSystemDrag: true)
+            dragSession = _ActiveDrag(item: _TransferItem(external: items), source: nil, previewNode: nil, grab: .zero, location: point, target: nil, isSystemDrag: true)
         }
         updateDrag(to: point)
         if dragSession?.target != nil { return true }
@@ -238,7 +242,7 @@ extension Runtime {
         }
         guard var session = dragSession else {
             // A drop without any dragover (synthetic hosts): target and deliver in one go.
-            dragSession = DragSession(item: _TransferItem(external: items), source: nil, previewNode: nil, grab: .zero, location: point, target: nil, isSystemDrag: true)
+            dragSession = _ActiveDrag(item: _TransferItem(external: items), source: nil, previewNode: nil, grab: .zero, location: point, target: nil, isSystemDrag: true)
             updateDrag(to: point)
             if dragSession?.target == nil, let (tree, local) = platformTree(at: point) {
                 cancelDrag()

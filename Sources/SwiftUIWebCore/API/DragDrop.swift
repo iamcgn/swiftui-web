@@ -617,6 +617,10 @@ extension _DraggableModifier: ViewModifier {
 public struct _DropDestinationModifier<T: Transferable> {
     package let action: ([T], CGPoint) -> Bool
     package let isTargeted: (Bool) -> Void
+    /// A disabled destination accepts nothing, so drags pass over it untargeted.
+    package var isEnabled = true
+    /// The iOS 26 form's action, which also gets the destination's size.
+    package var sessionAction: (([T], CGPoint, CGSize) -> Void)?
 }
 
 extension _DropDestinationModifier: ViewModifier {
@@ -650,5 +654,18 @@ extension View {
                                                              action: @escaping ([T], CGPoint) -> Bool,
                                                              isTargeted: @escaping (Bool) -> Void = { _ in }) -> some View {
         modifier(_DropDestinationModifier(action: action, isTargeted: isTargeted))
+    }
+
+    /// Makes this view a drop destination for dragged values of `type` (iOS 26). `action` gets
+    /// the values and a drop session that has ended with a copy; while `isEnabled` is false the
+    /// view takes no drops.
+    nonisolated public func dropDestination<T: Transferable>(for type: T.Type = T.self, isEnabled: Bool = true,
+                                                             action: @escaping ([T], DropSession) -> Void) -> some View {
+        var destination = _DropDestinationModifier<T>(action: { _, _ in false }, isTargeted: { _ in })
+        destination.isEnabled = isEnabled
+        destination.sessionAction = { values, point, size in
+            action(values, DropSession(location: point, size: size, itemsCount: values.count, phase: .ended(.copy)))
+        }
+        return modifier(destination)
     }
 }
