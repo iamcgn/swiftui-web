@@ -506,11 +506,13 @@ extension CLLocationPushServiceExtension {
     }
 
     public func didReceiveLocationPushPayload(_ payload: [String: Any], completion: @escaping () -> Void) {
-        nonisolated(unsafe) let handler = self
-        nonisolated(unsafe) let payload = payload
+        // The async form is called through a closure made here, outside the task, so the task
+        // captures no generic Self (whose metatype isn't Sendable).
+        let receive: () async -> Void = { await self.didReceiveLocationPushPayload(payload) }
+        nonisolated(unsafe) let run = receive
         nonisolated(unsafe) let completion = completion
         Task {
-            await handler.didReceiveLocationPushPayload(payload)
+            await run()
             completion()
         }
     }
