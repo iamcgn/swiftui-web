@@ -6,7 +6,7 @@
 @_exported import WebFoundation
 
 /// The sizes a widget can take.
-public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringConvertible {
+public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     case systemSmall = 0
     case systemMedium = 1
     case systemLarge = 2
@@ -28,16 +28,24 @@ public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringCon
         case .accessoryInline: "accessoryInline"
         }
     }
+
+    public var debugDescription: String { "WidgetFamily.\(description)" }
 }
 
 /// A widget the user has configured.
-public struct WidgetInfo: Sendable, CustomStringConvertible {
+public struct WidgetInfo: Hashable, Identifiable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    public typealias ID = String
+
     /// The widget's kind, as its configuration names it.
     public let kind: String
     /// The size the user chose.
     public let family: WidgetFamily
 
+    /// The widget's identity: its kind and size.
+    public var id: String { "\(kind).\(family)" }
+
     public var description: String { "WidgetInfo(kind: \(kind), family: \(family))" }
+    public var debugDescription: String { description }
 }
 
 /// The app's way to tell its widgets that their data changed.
@@ -63,12 +71,49 @@ public final class WidgetCenter: @unchecked Sendable {
 
     /// Tells the system the app's widgets may have changed which kinds they offer.
     public func invalidateConfigurationRecommendations() {}
+
+    /// Tells the system the relevance of the widgets of one kind changed (none on the web).
+    public func invalidateRelevance(ofKind kind: String) {}
+
+    /// The push token the app's widgets are updated with; a page gets none.
+    public var currentPushInfo: WidgetPushInfo? { nil }
+
+    /// The keys of an `NSUserActivity`'s user info when a tap on a widget or a Live Activity
+    /// opens the app.
+    public enum UserInfoKey {
+        /// The kind of the widget that was tapped.
+        public static let kind = "WGWidgetUserInfoKeyKind"
+        /// The family of the widget that was tapped.
+        public static let family = "WGWidgetUserInfoKeyFamily"
+        /// The identifier of the Live Activity that was tapped.
+        public static let activityID = "ActivityKitUserInfoKeyActivityID"
+    }
+}
+
+/// The activity type of the `NSUserActivity` the app continues when a Live Activity is tapped.
+public let NSUserActivityTypeLiveActivity = "NSUserActivityTypeLiveActivity"
+
+/// A widget's push token, for its server to update it with.
+public struct WidgetPushInfo: Hashable, Sendable {
+    /// The token the app's server sends updates with.
+    public let token: Data
+}
+
+/// Told when the push token of the app's widgets changes, so its server can update them.
+public protocol WidgetPushHandler {
+    init()
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo])
 }
 
 /// A control the user has added to Control Center, the Lock Screen or the Action button.
-public struct ControlInfo: Sendable, CustomStringConvertible {
+public struct ControlInfo: Hashable, Identifiable, Sendable, CustomStringConvertible {
+    public typealias ID = String
+
     /// The control's kind, as its configuration names it.
     public let kind: String
+
+    /// The control's identity: its kind.
+    public var id: String { kind }
 
     public var description: String { "ControlInfo(kind: \(kind))" }
 }
