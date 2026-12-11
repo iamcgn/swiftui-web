@@ -138,17 +138,17 @@ import SwiftUIWebHeadless
     }
 
     @Test func columnsSortedWithAComparator() {
-        let name: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn("Name", value: \.name, comparator: String.StandardComparator.localizedStandard)
+        let name: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn("Name", value: \.name, comparator: ComparableComparator<String>())
         #expect(name._column.keyPath == (\Fruit.name as PartialKeyPath<Fruit>))
         #expect(TableTests.fruits.sorted(using: name._column.makeComparator!(.reverse)).map(\.id) == [3, 2, 1])
-        let color: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn(Text("Color"), value: \.color, comparator: String.StandardComparator.localizedStandard) {
+        let color: TableColumn<Fruit, KeyPathComparator<Fruit>, Text, Text> = TableColumn(Text("Color"), value: \.color, comparator: ComparableComparator<String>()) {
             Text($0.color)
         }
         #expect(color._column.title == "Color")
         #expect(TableTests.fruits.sorted(using: color._column.makeComparator!(.forward)).map(\.id) == [1, 3, 2])
         // The column passes to the table like any sortable one.
         #expect(label(runtime(Table(TableTests.fruits, sortOrder: .constant([])) {
-            TableColumn("Name", value: \.name, comparator: String.StandardComparator.localizedStandard)
+            TableColumn("Name", value: \.name, comparator: ComparableComparator<String>())
             TableColumn("Count", value: \.count) { Text("\($0.count)") }
         })) == "Name, Count")
     }
