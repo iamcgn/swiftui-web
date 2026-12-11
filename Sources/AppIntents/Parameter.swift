@@ -50,6 +50,8 @@ public final class IntentParameter<Value: _IntentValue & Sendable>: AnyIntentVal
     public internal(set) var supportsNegativeNumbers: Bool = true
     /// The name of a measurement parameter's default unit ("miles"), when it has one.
     public internal(set) var defaultUnitName: String?
+    /// The parameter's resolvers, run on a value of another type (`resolvers:`).
+    var resolveValue: ((Any, IntentParameter<Value>) async throws -> Any?)?
     private var value: Value?
 
     /// The parameter's state: unset until the app or a default gives it a value.
