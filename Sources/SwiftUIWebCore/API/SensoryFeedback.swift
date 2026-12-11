@@ -8,6 +8,7 @@ public struct SensoryFeedback: Equatable, Sendable {
         case success, warning, error, selection, increase, decrease, start, stop, alignment, levelChange, pathComplete
         case impact(weight: Weight, intensity: Double)
         case flexibleImpact(flexibility: Flexibility, intensity: Double)
+        case press(Int), release(Int), selectionState(Int)
     }
     package let kind: Kind
 
@@ -47,6 +48,40 @@ public struct SensoryFeedback: Equatable, Sendable {
     public static func impact(flexibility: Flexibility, intensity: Double = 1) -> SensoryFeedback {
         SensoryFeedback(kind: .flexibleImpact(flexibility: flexibility, intensity: intensity))
     }
+
+    /// The feedback of pressing down on a kind of control.
+    public struct PressFeedback: Hashable, Sendable {
+        package let value: Int
+        public static let button = PressFeedback(value: 0)
+        public static let buttonIconOnly = PressFeedback(value: 1)
+        public static let slider = PressFeedback(value: 2)
+        public static let tab = PressFeedback(value: 3)
+        public static let toggle = PressFeedback(value: 4)
+    }
+
+    /// The feedback of letting go of a kind of control.
+    public struct ReleaseFeedback: Hashable, Sendable {
+        package let value: Int
+        public static let slider = ReleaseFeedback(value: 0)
+    }
+
+    /// The feedback of a selection reaching a state: on, off, or a limit of its range.
+    public struct SelectionFeedback: Hashable, Sendable {
+        package let value: Int
+        public static let on = SelectionFeedback(value: 0)
+        public static let off = SelectionFeedback(value: 1)
+        public static let minimum = SelectionFeedback(value: 2)
+        public static let maximum = SelectionFeedback(value: 3)
+    }
+
+    /// The feedback of pressing down on a control of the given kind.
+    public static func press(_ feedback: PressFeedback) -> SensoryFeedback { SensoryFeedback(kind: .press(feedback.value)) }
+
+    /// The feedback of letting go of a control of the given kind.
+    public static func release(_ feedback: ReleaseFeedback) -> SensoryFeedback { SensoryFeedback(kind: .release(feedback.value)) }
+
+    /// The feedback of a selection turning on or off or reaching a limit.
+    public static func selection(_ feedback: SelectionFeedback) -> SensoryFeedback { SensoryFeedback(kind: .selectionState(feedback.value)) }
 }
 
 extension View {
