@@ -57,8 +57,15 @@ open class ShortcutsUIButton: UIView {
 
     public required init?(coder: NSCoder) { return nil }
 
+    #if canImport(ObjectiveC)
     /// Adds an action for the button's events, as on a control.
     open func addTarget(_ target: Any?, action: Selector, for controlEvents: UIControl.Event) {
+        control.addTarget(target, action: action, for: controlEvents)
+    }
+    #endif
+
+    /// The closure form of target-action, as `UIControl` takes it where there are no selectors.
+    open func addTarget(_ target: AnyObject? = nil, action: @escaping (UIControl) -> Void, for controlEvents: UIControl.Event) {
         control.addTarget(target, action: action, for: controlEvents)
     }
 

@@ -141,6 +141,6 @@ private struct ShowPaceIntent: URLRepresentableIntent {
         #expect(button.style == .darkOutline)
         #expect(button.isHidden)
         #expect(button.sizeThatFits(CGSize(width: 200, height: 50)) == .zero)
-        button.addTarget(nil, action: Selector(("openShortcuts")), for: .touchUpInside)
+        button.addTarget(action: { _ in }, for: .touchUpInside)
     }
 }
