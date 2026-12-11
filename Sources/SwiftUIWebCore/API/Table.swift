@@ -15,6 +15,8 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
     package let sortOrder: Binding<[KeyPathComparator<Value>]>?
     /// An outline table's children key path (`Table(_:children:columns:)`).
     package var children: KeyPath<Value, [Value]?>?
+    /// The visibility and order the app keeps for the columns (`columnCustomization:`).
+    package var columnCustomization: Binding<TableColumnCustomization<Value>>?
     /// The outline rows the user expanded.
     @State private var expanded: Set<AnyHashable> = []
     @Environment(\._tableStyle) private var tableStyle
@@ -134,6 +136,17 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         self.sortOrder = sortOrder
     }
 
+    /// A table of every part: what the column customization initializers make.
+    package init(_data data: Data, columns: [_AnyTableColumn<Value>], selection: _ListSelection?, sortOrder: Binding<[KeyPathComparator<Value>]>?,
+                 children: KeyPath<Value, [Value]?>? = nil, columnCustomization: Binding<TableColumnCustomization<Value>>?) {
+        self.data = data
+        self.columns = columns
+        self.selection = selection
+        self.sortOrder = sortOrder
+        self.children = children
+        self.columnCustomization = columnCustomization
+    }
+
     /// Creates an outline table: rows with children show a disclosure triangle, their children
     /// indented when expanded.
     public init(_ data: Data, children: KeyPath<Value, [Value]?>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
@@ -161,7 +174,7 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
     }
 
     /// The visible rows: every top-level row and, under the expanded ones, their children.
-    private func rows() -> [_TableRow] {
+    private func rows(_ columns: [_AnyTableColumn<Value>]) -> [_TableRow] {
         var result: [_TableRow] = []
         // No closures over `row`: the release wasm build's region isolation would count the
         // main-actor-isolated closures as sending the (non-Sendable) row.
@@ -178,18 +191,40 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         return result
     }
 
+    /// The columns shown: those the customization (or, where it has none, the column's default)
+    /// doesn't hide, in the customization's order.
+    private func shownColumns() -> [_AnyTableColumn<Value>] {
+        let customization = columnCustomization?.wrappedValue
+        var shown: [_AnyTableColumn<Value>] = []
+        for column in columns {
+            var visibility = Visibility.automatic
+            if let customization, let id = column.customizationID { visibility = customization[visibility: id] }
+            if visibility == .automatic { visibility = column.defaultVisibility }
+            if visibility != .hidden { shown.append(column) }
+        }
+        guard let order = customization?.order, !order.isEmpty else { return shown }
+        // Columns the order names come in its order; the others keep their places after them.
+        let ranked = shown.enumerated().map { index, column -> (Int, Int, _AnyTableColumn<Value>) in
+            let rank = column.customizationID.flatMap { order.firstIndex(of: $0) } ?? order.count
+            return (rank, index, column)
+        }
+        return ranked.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }.map(\.2)
+    }
+
     public var body: some View {
         // Read the bindings here so observation tracks the models they come from.
         let _: Void = selection?.read() ?? ()
         let order = sortOrder?.wrappedValue ?? []
-        let rows = rows()
+        let columns = shownColumns()
+        let rows = rows(columns)
         let options = _TableOptions(bordered: tableStyle.bordered, hidesHeaders: headers == .hidden,
                                     bands: rowBackgrounds == .enabled || ((rowBackgrounds ?? .automatic) == .automatic && tableStyle.alternatesRowBackgrounds),
                                     outline: children != nil)
         let toggle: _TableToggle? = children == nil ? nil : _TableToggle { [self] id in if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) } }
         let descriptors = columns.enumerated().map { index, column -> _TableColumnDescriptor in
             let sorted = column.keyPath.flatMap { keyPath in order.first.flatMap { $0.keyPath == keyPath ? $0.order : nil } }
-            return _TableColumnDescriptor(title: column.title, width: column.width, sortable: column.keyPath != nil, sortOrder: sorted, index: index)
+            return _TableColumnDescriptor(title: column.title, width: column.width, sortable: column.keyPath != nil, sortOrder: sorted, index: index,
+                                          alignment: column.alignment, resizable: !column.disabledBehavior.contains(.resize))
         }
         let sort = sortOrder.map { binding in
             _TableSort { index in
@@ -394,6 +429,11 @@ public struct _AnyTableColumn<RowValue: Identifiable> {
     /// The compared key path of a sortable column, and how to build its comparator.
     package var keyPath: PartialKeyPath<RowValue>?
     package var makeComparator: ((SortOrder) -> KeyPathComparator<RowValue>)?
+    /// The column's customization ID, default visibility, alignment and turned-off customizations.
+    package var customizationID: String?
+    package var defaultVisibility: Visibility = .automatic
+    package var alignment: TableColumnAlignment = .automatic
+    package var disabledBehavior: TableColumnCustomizationBehavior = []
 
     package init(title: String, content: @escaping (RowValue) -> AnyView,
                  keyPath: PartialKeyPath<RowValue>? = nil, makeComparator: ((SortOrder) -> KeyPathComparator<RowValue>)? = nil) {
@@ -473,6 +513,49 @@ extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
     }
 }
 
+extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
+    /// Creates a column sorted by a key path's value with the given comparator (a value that
+    /// isn't `Comparable`, or one compared another way): clicking its header sorts by it.
+    public init<V, C: SortComparator>(_ titleKey: LocalizedStringKey, value: KeyPath<RowValue, V> & Sendable, comparator: C,
+                                      @ViewBuilder content: @escaping (RowValue) -> Content) where C.Compared == V, C: Sendable {
+        self.init(_column: Self._comparedColumn(title: Text(titleKey).resolvedString, value: value, comparator: comparator, content: content))
+    }
+
+    public init<V, C: SortComparator>(_ text: Text, value: KeyPath<RowValue, V> & Sendable, comparator: C,
+                                      @ViewBuilder content: @escaping (RowValue) -> Content) where C.Compared == V, C: Sendable {
+        self.init(_column: Self._comparedColumn(title: text.resolvedString, value: value, comparator: comparator, content: content))
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, V, C: SortComparator>(_ title: S, value: KeyPath<RowValue, V> & Sendable, comparator: C,
+                                                         @ViewBuilder content: @escaping (RowValue) -> Content) where C.Compared == V, C: Sendable {
+        self.init(_column: Self._comparedColumn(title: String(title), value: value, comparator: comparator, content: content))
+    }
+
+    private static func _comparedColumn<V, C: SortComparator>(title: String, value: KeyPath<RowValue, V> & Sendable, comparator: C,
+                                                              content: @escaping (RowValue) -> Content) -> _AnyTableColumn<RowValue>
+    where C.Compared == V, C: Sendable {
+        _AnyTableColumn(title: title, content: { AnyView(content($0)) }, keyPath: value,
+                        makeComparator: { KeyPathComparator(value, comparator: comparator, order: $0) })
+    }
+}
+
+extension TableColumn where Sort == KeyPathComparator<RowValue>, Content == Text, Label == Text {
+    /// Creates a column that shows a string key path's value, sorted with the given comparator.
+    public init<C: SortComparator>(_ titleKey: LocalizedStringKey, value: KeyPath<RowValue, String> & Sendable, comparator: C) where C.Compared == String, C: Sendable {
+        self.init(titleKey, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
+
+    public init<C: SortComparator>(_ text: Text, value: KeyPath<RowValue, String> & Sendable, comparator: C) where C.Compared == String, C: Sendable {
+        self.init(text, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: SortComparator>(_ title: S, value: KeyPath<RowValue, String> & Sendable, comparator: C) where C.Compared == String, C: Sendable {
+        self.init(title, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
+}
+
 extension TableColumn where Sort == KeyPathComparator<RowValue>, Content == Text, Label == Text {
     /// Creates a sortable column that shows a string key path's value.
     public init(_ titleKey: LocalizedStringKey, value: KeyPath<RowValue, String> & Sendable) {
@@ -511,6 +594,7 @@ extension TableColumn where Sort == Never, Label == Text {
 extension TableColumn: TableColumnContent {
     public typealias TableRowValue = RowValue
     public typealias TableColumnSortComparator = Sort
+    public typealias TableColumnBody = Never
     public var tableColumnBody: Never { return fatalError() }
     nonisolated public static func _makeContent(content: _GraphValue<TableColumn>, inputs: _TableColumnInputs) -> _TableColumnOutputs {
         _TableColumnOutputs(columns: [content.value()._column])
@@ -597,12 +681,18 @@ public struct _TableColumnDescriptor: Equatable {
     package let sortable: Bool
     package let sortOrder: SortOrder?
     package let index: Int
-    package init(title: String, width: _TableColumnWidth, sortable: Bool, sortOrder: SortOrder?, index: Int) {
+    /// Where the cells and title sit across the column, and whether its header divider drags.
+    package var alignment: TableColumnAlignment = .automatic
+    package var resizable = true
+    package init(title: String, width: _TableColumnWidth, sortable: Bool, sortOrder: SortOrder?, index: Int,
+                 alignment: TableColumnAlignment = .automatic, resizable: Bool = true) {
         self.title = title
         self.width = width
         self.sortable = sortable
         self.sortOrder = sortOrder
         self.index = index
+        self.alignment = alignment
+        self.resizable = resizable
     }
 }
 
