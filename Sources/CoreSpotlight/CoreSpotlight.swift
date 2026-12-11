@@ -63,6 +63,8 @@ open class CSSearchableItemAttributeSet: @unchecked Sendable {
     open var namedLocation: String?
     open var rating: Double?
     open var ratingDescription: String?
+    /// The values of the app's own attributes, by key name.
+    var customValues: [String: Any] = [:]
 
     public init() {}
     /// A set for content of the type.
