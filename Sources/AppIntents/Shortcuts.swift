@@ -154,9 +154,14 @@ public struct IntentDonationManager: Sendable {
 
     /// Deletes the donations that match.
     public func deleteDonations(matching predicate: IntentDonationMatchingPredicate) async throws {
-        Self.log.lock.lock()
-        Self.log.donations.removeAll { predicate.matches($0) }
-        Self.log.lock.unlock()
+        Self.removeDonations(matching: predicate)
+    }
+
+    /// Takes matching donations out of the log (synchronous, as the lock must not span a suspension).
+    static func removeDonations(matching predicate: IntentDonationMatchingPredicate) {
+        log.lock.lock()
+        log.donations.removeAll { predicate.matches($0) }
+        log.lock.unlock()
     }
 
     /// How many kept donations match; 0 after deleting them.
