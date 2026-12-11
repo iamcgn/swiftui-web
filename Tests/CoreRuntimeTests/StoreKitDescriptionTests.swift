@@ -8,6 +8,8 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 import StoreKit
 
+#if !os(WASI)
+
 private final class VisibilityLog {
     var seen: [Visibility] = []
 }
@@ -65,3 +67,4 @@ private func needsHashable<T: Hashable>(_: T.Type) -> Bool { true }
         #expect(Set([binding, try await PaymentMethodBinding(id: "pin-1")]).count == 1)
     }
 }
+#endif
