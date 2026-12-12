@@ -66,8 +66,9 @@ import WebFoundation
         #expect(early.occurrenceDate == early.startDate && !early.isDetached)
         #expect(early.status == .none && early.organizer == nil && !early.hasAttendees)
         early.availability = .busy
-        early.timeZone = TimeZone(identifier: "Europe/Paris")
-        #expect(early.availability == .busy && early.timeZone?.identifier == "Europe/Paris")
+        let zone = TimeZone(secondsFromGMT: 3600)
+        early.timeZone = zone
+        #expect(early.availability == .busy && early.timeZone == zone)
         #expect(!early.refresh() && early.creationDate == nil)
         #expect(early.calendarItemExternalIdentifier == early.calendarItemIdentifier)
     }
