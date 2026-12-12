@@ -210,7 +210,14 @@ extension Group: TableColumnContent where Content: TableColumnContent {
 
 extension Group {
     /// A group of columns (a `Group` inside `TableColumnBuilder`).
+    @_disfavoredOverload
     public init<R, C>(@TableColumnBuilder<R, C> content: () -> Content) where Content: TableColumnContent, R == Content.TableRowValue, C == Content.TableColumnSortComparator {
+        self.init(_content: content())
+    }
+
+    /// A group of unsortable columns: tried first, so a key-path column in it, which could be
+    /// sortable or not, is the unsortable one a table that doesn't sort takes.
+    public init<R>(@TableColumnBuilder<R, Never> content: () -> Content) where Content: TableColumnContent, R == Content.TableRowValue, Content.TableColumnSortComparator == Never {
         self.init(_content: content())
     }
 }
