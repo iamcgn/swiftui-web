@@ -15,6 +15,8 @@ public struct GestureEvent: Sendable {
     public var clock: Double
     /// The node's origin in the window, for global coordinate spaces.
     public var windowOrigin: CGPoint
+    /// The modifier keys held when the event arrived.
+    public var modifiers: EventModifiers = []
 }
 
 /// One pinch event in the node's space: the cumulative scale and rotation (radians) since the
@@ -250,6 +252,57 @@ final class DragRecognizer: _GestureRecognizer<DragGesture.Value> {
         start = nil
         last = nil
         phase = .possible
+    }
+}
+
+/// `SpatialEventGesture`: reports the press as one contact, active from the first event and
+/// ended (or cancelled) on release. Each press gets a new contact identity.
+@MainActor
+final class SpatialEventRecognizer: _GestureRecognizer<SpatialEventCollection> {
+    let global: Bool
+    private var contact = 0
+    private var pressing = false
+
+    init(global: Bool) { self.global = global }
+
+    private func collection(_ event: GestureEvent, phase: SpatialEventCollection.Event.Phase) -> SpatialEventCollection {
+        let location = global ? CGPoint(x: event.location.x + event.windowOrigin.x, y: event.location.y + event.windowOrigin.y) : event.location
+        return SpatialEventCollection([SpatialEventCollection.Event(id: .init(value: contact), timestamp: event.time, kind: .touch, location: location, phase: phase, modifierKeys: event.modifiers)])
+    }
+
+    private var lastEvent: GestureEvent?
+
+    override func began(_ event: GestureEvent) {
+        contact += 1
+        pressing = true
+        lastEvent = event
+        emitChanged(collection(event, phase: .active))
+    }
+
+    override func moved(_ event: GestureEvent) {
+        guard pressing else { return }
+        lastEvent = event
+        emitChanged(collection(event, phase: .active))
+    }
+
+    override func ended(_ event: GestureEvent, inside: Bool) {
+        guard pressing else { finish(); return }
+        pressing = false
+        lastEvent = nil
+        emitEnded(collection(event, phase: .ended))
+        phase = .possible
+    }
+
+    override func cancel() {
+        if pressing, let lastEvent {
+            pressing = false
+            self.lastEvent = nil
+            emitEnded(collection(lastEvent, phase: .cancelled))
+            phase = .possible
+            return
+        }
+        pressing = false
+        finish()
     }
 }
 
@@ -536,7 +589,7 @@ package final class GestureNode<Content: View, G: Gesture>: UnaryLayoutModifierN
     }
 
     private func event(_ point: CGPoint) -> GestureEvent {
-        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin)
+        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin, modifiers: runtime.pointerModifiers)
     }
 
     /// The mask's `.gesture` bit: without it the node's own gesture never runs.
