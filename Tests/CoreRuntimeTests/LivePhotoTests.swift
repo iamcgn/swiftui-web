@@ -41,8 +41,8 @@ private final class Editor: PHContentEditingController {
     func cancelContentEditing() {}
 }
 
-// Serialized: the tests share the library's save handler.
-@Suite(.serialized) @MainActor struct LivePhotoTests {
+// In the photo library suite, which is serialized: these tests share its save handler.
+extension PhotoLibraryTests {
     private func savedAsset() throws -> PHAsset {
         let photo = still
         nonisolated(unsafe) var identifier: String?
