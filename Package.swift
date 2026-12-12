@@ -496,7 +496,9 @@ let package = Package(
         .testTarget(
             name: "NativeFidelityTests",
             dependencies: ["SwiftUI", "SwiftUIWebNative", "SwiftUIWebHeadless", "FixtureKit", "SwiftUIWebFixtures"],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
+            // On macOS too: Testing's AppKit overlay imports Apple's CoreTransferable, and the
+            // package's module of that name (built for SwiftUIWebCore) is found in its place.
+            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"])]
         ),
         .testTarget(
             name: "BrowserTests",
