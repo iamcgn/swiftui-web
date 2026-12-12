@@ -45,6 +45,10 @@ extension TrackedContent: TableRowContent where Content: TableRowContent {
     }
 
     nonisolated var tableRowBody: Never { return fatalError() }
+
+    nonisolated static func _makeRows(content: _GraphValue<TrackedContent<Content>>, inputs: _TableRowInputs) -> _TableRowOutputs {
+        Content._makeRows(content: content[\.body], inputs: inputs)
+    }
 }
 
 /// Rotor content of its own: a type whose `body` lists entries.
@@ -93,6 +97,14 @@ private func comparator<C: TableColumnContent>(of content: C.Type) -> Any.Type {
         let value = _GraphValue { NumberName(number: 7, name: "seven") }
         #expect(value[\.name].value() == "seven")
         #expect(value[\.number].value() == 7)
+    }
+
+    @Test func wrappedRowContentMakesItsContentsRows() {
+        // A wrapper forwards to its content's rows, as perception's tracking view does.
+        let tracked: TrackedContent<TableRow<TableTests.Fruit>> = TrackedContent { TableRow(TableTests.fruits[1]) }
+        let rows: [_DeclaredTableRow<TableTests.Fruit>] = _tableRows(tracked)
+        let ids: [Int] = rows.map { $0.value.id }
+        #expect(ids == [2])
     }
 
     @Test func emptyColumnContentMakesNoColumns() {

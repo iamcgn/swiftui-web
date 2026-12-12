@@ -220,93 +220,93 @@ extension TableColumnContent {
 
 extension Table {
     /// Creates a table whose columns' visibility and order follow `columnCustomization`.
-    public init(_ data: Data, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: nil, sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: nil, sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(single: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: nil, sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(single: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: nil, sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: nil, sortOrder: nil,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(single: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: nil, sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(single: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>]) {
-        self.init(_data: data, columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent>(_ data: Data, children: KeyPath<Value, [Value]?>, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns) where Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value> {
+        self.init(_data: data, columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
                   children: children, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: nil, sortOrder: nil,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: _ListSelection(single: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: nil,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, Never> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == Never, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: nil,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: nil, sortOrder: sortOrder,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: nil, sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: _ListSelection(single: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Value.ID?>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(single: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 
-    public init(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> [_AnyTableColumn<Value>], @TableRowBuilder<Value> rows: () -> [TableRow<Value>]) where Data == [Value] {
-        self.init(_data: rows().map(\.value), columns: columns(), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
+    public init<Columns: TableColumnContent, Rows: TableRowContent>(of valueType: Value.Type, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[KeyPathComparator<Value>]>, columnCustomization: Binding<TableColumnCustomization<Value>>, @TableColumnBuilder<Value, KeyPathComparator<Value>> columns: () -> Columns, @TableRowBuilder<Value> rows: () -> Rows) where Data == [Value], Columns.TableRowValue == Value, Columns.TableColumnSortComparator == KeyPathComparator<Value>, Rows.TableRowValue == Value {
+        self.init(_declaredRows: _tableRows(rows()), columns: _tableColumns(columns()), selection: _ListSelection(multiple: selection), sortOrder: sortOrder,
                   children: nil, columnCustomization: columnCustomization)
     }
 }
