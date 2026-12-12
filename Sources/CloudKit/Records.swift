@@ -258,10 +258,6 @@ open class CKShare: CKRecord, @unchecked Sendable {
         public static let thumbnailImageData = "cloudkit.thumbnailImageData"
         public static let shareType = "cloudkit.type"
     }
-    /// The record type of shares.
-    public enum SystemType {
-        public static let share = "cloudkit.share"
-    }
 
     /// What a participant may do with the shared records.
     public enum ParticipantPermission: Int, Sendable, Hashable {
@@ -278,10 +274,33 @@ open class CKShare: CKRecord, @unchecked Sendable {
 
     /// Someone the share is for.
     open class Participant: @unchecked Sendable {
+        /// A participant's identifier within its share.
+        public typealias ID = String
+
         open var permission: ParticipantPermission = .unknown
         open var role: ParticipantRole = .unknown
         open internal(set) var acceptanceStatus: ParticipantAcceptanceStatus = .unknown
-        init() {}
+        /// Who the participant is.
+        open internal(set) var userIdentity: CKUserIdentity
+        /// The participant's identifier within its share.
+        open internal(set) var participantID: ID = UUID().uuidString
+        /// When the participant joined the share (nil until the share is saved).
+        open internal(set) var dateAddedToShare: Date?
+        /// Whether the owner approved this participant's request to join.
+        open internal(set) var isApprovedRequester = false
+
+        init(userIdentity: CKUserIdentity = CKUserIdentity(lookupInfo: nil)) {
+            self.userIdentity = userIdentity
+        }
+
+        /// A participant who joins through a link that works once.
+        open class func oneTimeURLParticipant() -> Participant {
+            let participant = Participant()
+            participant.role = .privateUser
+            participant.permission = .readOnly
+            participant.acceptanceStatus = .pending
+            return participant
+        }
     }
 
     /// What anyone with the link may do.
@@ -297,19 +316,41 @@ open class CKShare: CKRecord, @unchecked Sendable {
         return owner
     }()
     open internal(set) var currentUserParticipant: Participant?
+    /// Whether people the share wasn't sent to may ask to join it.
+    open var allowsAccessRequests = false
+    /// The people who asked to join and wait for the owner's answer.
+    open internal(set) var requesters: [AccessRequester] = []
+    /// The people who may no longer ask to join.
+    open internal(set) var blockedIdentities: [BlockedIdentity] = []
 
     /// A share of `rootRecord` and the records that name it as their parent.
     public init(rootRecord: CKRecord) {
-        super.init(recordType: SystemType.share, recordID: CKRecord.ID(zoneID: rootRecord.recordID.zoneID))
+        super.init(recordType: CKRecord.SystemType.share, recordID: CKRecord.ID(zoneID: rootRecord.recordID.zoneID))
     }
     public init(rootRecord: CKRecord, shareID: CKRecord.ID) {
-        super.init(recordType: SystemType.share, recordID: shareID)
+        super.init(recordType: CKRecord.SystemType.share, recordID: shareID)
     }
     /// A share of every record in a zone.
     public init(recordZoneID: CKRecordZone.ID) {
-        super.init(recordType: SystemType.share, recordID: CKRecord.ID(recordName: "cloudkit.zoneshare", zoneID: recordZoneID))
+        super.init(recordType: CKRecord.SystemType.share, recordID: CKRecord.ID(recordName: "cloudkit.zoneshare", zoneID: recordZoneID))
     }
 
     open func addParticipant(_ participant: Participant) { participants.append(participant) }
     open func removeParticipant(_ participant: Participant) { participants.removeAll { $0 === participant } }
+
+    /// Turns down requests to join; the requesters may ask again.
+    open func denyRequesters(_ requesters: [AccessRequester]) {
+        self.requesters.removeAll { requester in requesters.contains { $0 === requester } }
+    }
+    /// Turns down requests to join and stops those people asking again.
+    open func blockRequesters(_ requesters: [AccessRequester]) {
+        denyRequesters(requesters)
+        blockedIdentities += requesters.map { BlockedIdentity(userIdentity: $0.userIdentity) }
+    }
+    /// Lets blocked people ask to join again.
+    open func unblockIdentities(_ blockedIdentities: [BlockedIdentity]) {
+        self.blockedIdentities.removeAll { identity in blockedIdentities.contains { $0 === identity } }
+    }
+    /// The link a one-time participant joins through: nil, as the share is never saved here.
+    open func oneTimeURL(for participantID: Participant.ID) -> URL? { nil }
 }

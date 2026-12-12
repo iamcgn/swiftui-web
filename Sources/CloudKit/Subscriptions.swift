@@ -3,7 +3,9 @@
 // notification is never made from a remote notification's payload.
 @_exported import WebFoundation
 #if os(WASI)
-import class WebCoreData.NSPredicate
+// Exported here as in Records.swift: a plain scoped import of the same class in one file can
+// drop the module's re-export of it, depending on how the compiler orders the files.
+@_exported import class WebCoreData.NSPredicate
 #endif
 
 /// A request for a push when records change.
