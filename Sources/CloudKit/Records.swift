@@ -15,6 +15,12 @@
 public let CKCurrentUserDefaultName = "__defaultOwner__"
 /// The name of the current user's default owner, as older code names it.
 public let CKOwnerDefaultName = "__defaultOwner__"
+/// The name of every container's default zone.
+public let CKRecordZoneDefaultName = "_defaultZone"
+/// The record type of the records that stand for users.
+public let CKRecordTypeUserRecord = "Users"
+/// The field key a record's parent is kept under.
+public let CKRecordParentKey = "parent"
 
 /// A value a record can hold in a field.
 public protocol CKRecordValueProtocol {}

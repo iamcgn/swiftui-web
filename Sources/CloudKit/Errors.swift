@@ -71,6 +71,7 @@ public struct CKError: CustomNSError, LocalizedError, Hashable, @unchecked Senda
         case serverResponseLost = 34
         case assetNotAvailable = 35
         case accountTemporarilyUnavailable = 36
+        case participantAlreadyInvited = 37
     }
 
     public let code: Code
@@ -148,6 +149,7 @@ public struct CKError: CustomNSError, LocalizedError, Hashable, @unchecked Senda
     public static var serverResponseLost: Code { .serverResponseLost }
     public static var assetNotAvailable: Code { .assetNotAvailable }
     public static var accountTemporarilyUnavailable: Code { .accountTemporarilyUnavailable }
+    public static var participantAlreadyInvited: Code { .participantAlreadyInvited }
 
     /// The error every request gets here: no iCloud account is signed in.
     static var _signedOut: CKError {

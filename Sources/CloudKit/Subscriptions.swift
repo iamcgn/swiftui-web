@@ -136,11 +136,14 @@ open class CKNotification: @unchecked Sendable {
     public let badge: NSNumber?
     public let soundName: String?
     public let category: String?
+    /// The user who owns the subscription that sent the push.
+    public let subscriptionOwnerUserRecordID: CKRecord.ID?
 
     init(type: NotificationType) {
         notificationType = type
         notificationID = nil; subscriptionID = nil; containerIdentifier = nil; isPruned = false
         alertBody = nil; title = nil; subtitle = nil; badge = nil; soundName = nil; category = nil
+        subscriptionOwnerUserRecordID = nil
     }
 
     /// The CloudKit notification a remote notification carries: none reach a page, so there is
