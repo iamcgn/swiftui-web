@@ -150,10 +150,11 @@ public enum CommandsBuilder {
         menus += c9._commandMenus
         return _CommandsGroup(menus)
     }
-    public static func buildIf<C: Commands>(_ c: C?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
+    public static func buildIf(_ c: (any Commands)?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
     /// Commands behind an `if #available`, erased to their menus.
     public static func buildLimitedAvailability(_ c: any Commands) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
-    public static func buildOptional<C: Commands>(_ c: C?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
+    /// An `if` without `else`: existential, so the missing branch needs no type of its own.
+    public static func buildOptional(_ c: (any Commands)?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
     public static func buildEither<C: Commands>(first c: C) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
     public static func buildEither<C: Commands>(second c: C) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
     public static func buildExpression<C: Commands>(_ c: C) -> C { c }
