@@ -143,7 +143,7 @@ nonisolated private func tabValueType<C: TabContent>(_ content: C) -> C.TabValue
         let optional: Tab<Int, Text, DefaultTabLabel>? = Tab("One", systemImage: "1.circle", value: 1) { Text("one") }
         #expect(tabValueType(optional) == Int.self)
         let named: Tab<String, Text, DefaultTabLabel> = Tab("One", systemImage: "1.circle", value: "one") { Text("one") }
-        let grouped = Group { named }
+        let grouped: Group<Tab<String, Text, DefaultTabLabel>> = Group { named }
         #expect(tabValueType(grouped) == String.self)
         let decimal: Tab<Double, Text, DefaultTabLabel> = Tab("One", systemImage: "1.circle", value: 1.5) { Text("one") }
         let section = TabSection("Section") { decimal }
