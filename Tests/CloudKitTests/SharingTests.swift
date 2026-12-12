@@ -4,6 +4,14 @@ import Foundation
 import Testing
 import CloudKit
 
+// On wasm the SDK's Foundation and WebFoundation both declare URL; CloudKit's is WebFoundation's.
+#if os(WASI)
+import WebFoundation
+private typealias SharedURL = WebFoundation.URL
+#else
+private typealias SharedURL = URL
+#endif
+
 @Suite struct SharingTests {
     @Test func participantsAndRequesters() throws {
         let share = CKShare(rootRecord: CKRecord(recordType: "Note"))
@@ -60,7 +68,7 @@ import CloudKit
 
     @Test func requestsFailSignedOut() async throws {
         let container = CKContainer(identifier: "iCloud.test")
-        let link = try #require(URL(string: "https://www.icloud.com/share/0abc"))
+        let link = try #require(SharedURL(string: "https://www.icloud.com/share/0abc"))
         do {
             _ = try await container.shareMetadata(for: link)
             Issue.record("expected an error")
@@ -94,7 +102,7 @@ import CloudKit
 
     @Test func operationsEndSignedOut() throws {
         let container = CKContainer(identifier: "iCloud.test")
-        let link = try #require(URL(string: "https://www.icloud.com/share/0abc"))
+        let link = try #require(SharedURL(string: "https://www.icloud.com/share/0abc"))
 
         let metadataResult = Box<Result<Void, any Error>>()
         let perShare = Box<Bool>()
