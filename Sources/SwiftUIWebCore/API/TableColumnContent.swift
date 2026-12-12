@@ -166,13 +166,6 @@ public struct TableColumnBuilder<RowValue: Identifiable, Sort> {
     }
 }
 
-extension TableColumnBuilder where Sort == Never {
-    /// A column that could sort, in a table that doesn't: it shows unsorted.
-    @_disfavoredOverload
-    public static func buildExpression<S, Content, Label>(_ column: TableColumn<RowValue, S, Content, Label>) -> TableColumn<RowValue, Never, Content, Label> {
-        TableColumn(_column: column._column)
-    }
-}
 
 // MARK: - Containers
 

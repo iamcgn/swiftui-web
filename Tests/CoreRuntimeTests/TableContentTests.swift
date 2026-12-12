@@ -134,7 +134,7 @@ import SwiftUIWebHeadless
     }
 
     /// The column builder makes a tuple of its pieces; an unsortable column takes a sorting
-    /// table's comparator type, and a column that could sort shows in a table that doesn't.
+    /// table's comparator type, and a key-path column in a table that doesn't sort is unsortable.
     @Test func columnBuilderMakesTuplesOfItsPieces() {
         #expect(_tableColumns(sortedColumns(true)).map(\.title) == ["Name", "Color", "Count", "A", "B"])
         #expect(_tableColumns(sortedColumns(false)).map(\.title) == ["Name", "Color", "A", "B"])
