@@ -5,12 +5,16 @@
 // draws the widget's view for each entry at the family's size, one under another.
 import SwiftUI
 import AppIntents
+import ActivityKit
 
 /// The widget size a preview shows a widget's view at.
 public struct WidgetPreviewContext: PreviewContext, Sendable {
     public let family: WidgetFamily
 
     public init(family: WidgetFamily) { self.family = family }
+
+    /// A value the preview runs with: each key's default here.
+    public subscript<Key: PreviewContextKey>(key: Key.Type) -> Key.Value { Key.defaultValue }
 }
 
 // MARK: - The preview macros
@@ -43,12 +47,37 @@ public macro Preview<W: Widget, Provider: AppIntentTimelineProvider>(
     timelineProvider: @escaping @MainActor () -> Provider
 ) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
 
+/// Previews a Live Activity's view of one kind (its Lock Screen view, or a presentation of its
+/// Dynamic Island) for attributes, with each state its builder lists.
+@freestanding(declaration)
+public macro Preview<Attributes: ActivityAttributes, W: Widget>(
+    _ name: String? = nil, as viewKind: ActivityPreviewViewKind, using attributes: Attributes, widget: @escaping @MainActor () -> W,
+    @PreviewActivityBuilder<Attributes.ContentState> contentStates: @escaping @MainActor () async -> [Attributes.ContentState]
+) = #externalMacro(module: "SwiftUIWebMacros", type: "WidgetPreviewMacro")
+
+/// Builds a Live Activity preview's states: each state it lists, and arrays of them, in order.
+@resultBuilder
+public struct PreviewActivityBuilder<State> {
+    public static func buildExpression(_ state: State) -> [State] { [state] }
+    public static func buildExpression(_ states: [State]) -> [State] { states }
+    public static func buildBlock(_ components: [State]...) -> [State] { components.flatMap { $0 } }
+    public static func buildPartialBlock(first: [State]) -> [State] { first }
+    public static func buildPartialBlock(accumulated: [State], next: [State]) -> [State] { accumulated + next }
+    public static func buildOptional(_ component: [State]?) -> [State] { component ?? [] }
+    public static func buildEither(first component: [State]) -> [State] { component }
+    public static func buildEither(second component: [State]) -> [State] { component }
+    public static func buildArray(_ components: [[State]]) -> [State] { components.flatMap { $0 } }
+    public static func buildLimitedAvailability(_ component: [State]) -> [State] { component }
+}
+
 /// Builds a preview's timeline: each entry it lists, and arrays of them, in order.
 @resultBuilder
 public struct PreviewTimelineBuilder<Entry: TimelineEntry> {
     public static func buildExpression(_ entry: Entry) -> [Entry] { [entry] }
     public static func buildExpression(_ entries: [Entry]) -> [Entry] { entries }
     public static func buildBlock(_ components: [Entry]...) -> [Entry] { components.flatMap { $0 } }
+    public static func buildPartialBlock(first: [Entry]) -> [Entry] { first }
+    public static func buildPartialBlock(accumulated: [Entry], next: [Entry]) -> [Entry] { accumulated + next }
     public static func buildOptional(_ component: [Entry]?) -> [Entry] { component ?? [] }
     public static func buildEither(first component: [Entry]) -> [Entry] { component }
     public static func buildEither(second component: [Entry]) -> [Entry] { component }
@@ -91,6 +120,9 @@ public struct _WidgetPreview: View {
     let configuration: @MainActor @Sendable () -> any WidgetConfiguration
     let load: @MainActor @Sendable () async -> [any TimelineEntry]
     @State private var entries: [any TimelineEntry]?
+    /// A Live Activity preview's views, made when it appears; nil for a widget's preview.
+    var activity: _ActivityPreviewContent? = nil
+    @State private var activityViews: [AnyView]?
 
     public init<W: Widget, Entry: TimelineEntry>(family: WidgetFamily, widget: @escaping @MainActor @Sendable () -> W,
                                                  @PreviewTimelineBuilder<Entry> timeline: @escaping @MainActor @Sendable () async -> [Entry]) {
@@ -128,7 +160,39 @@ public struct _WidgetPreview: View {
         }
     }
 
+    /// A Live Activity's view of one kind for each state the builder lists.
+    public init<W: Widget, Attributes: ActivityAttributes>(
+        family viewKind: ActivityPreviewViewKind, intent attributes: Attributes, widget: @escaping @MainActor @Sendable () -> W,
+        @PreviewActivityBuilder<Attributes.ContentState> contentStates: @escaping @MainActor () async -> [Attributes.ContentState]
+    ) {
+        family = .systemMedium
+        configuration = { widget().body }
+        load = { [] }
+        activity = _ActivityPreviewContent(load: {
+            let configuration = widget().body as? any _ActivityPreviewConfiguration
+            return await contentStates().map {
+                configuration?._previewView(attributes: attributes, state: $0, isStale: false, kind: viewKind) ?? AnyView(Color.clear)
+            }
+        })
+    }
+
     public var body: some View {
+        if activity != nil {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ForEach(Array((activityViews ?? []).enumerated()), id: \.offset) { $0.element }
+                }
+                .padding()
+            }
+            .task {
+                if let activity { activityViews = await activity.load() }
+            }
+        } else {
+            widgetEntries
+        }
+    }
+
+    @ViewBuilder private var widgetEntries: some View {
         let size = TimelineProviderContext.size(of: family)
         let configuration = configuration() as? any _EntryViewConfiguration
         let shown = (entries ?? []).enumerated().map { (offset: $0.offset, view: configuration?._entryView(for: $0.element)) }
@@ -146,4 +210,9 @@ public struct _WidgetPreview: View {
         .environment(\.widgetFamily, family)
         .task { entries = await load() }
     }
+}
+
+/// A Live Activity preview's views: the activity's view of the kind asked for, for each state.
+struct _ActivityPreviewContent {
+    let load: @MainActor () async -> [AnyView]
 }

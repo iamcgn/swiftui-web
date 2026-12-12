@@ -202,9 +202,17 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                 let area = CGRect(x: columnFrame.minX + leading, y: rowFrame.minY + PlatformMetrics.tableCellTop,
                                   width: max(0, columnFrame.width - leading - PlatformMetrics.tableCellTrailingInset),
                                   height: rowFrame.height - 2 * PlatformMetrics.tableCellTop)
+                // A column's alignment places its cells across the room (leading by default).
+                let fraction = column < view.columns.count ? view.columns[column].alignment.fraction : 0
                 for node in cell.layoutChildren {
                     let size = node.sizeThatFits(ProposedViewSize(area.size))
-                    node.place(at: CGPoint(x: area.minX, y: area.minY), anchor: .topLeading, proposal: ProposedViewSize(width: area.width, height: size.height), by: self)
+                    if fraction == 0 {
+                        node.place(at: CGPoint(x: area.minX, y: area.minY), anchor: .topLeading, proposal: ProposedViewSize(width: area.width, height: size.height), by: self)
+                    } else {
+                        let width = min(size.width, area.width)
+                        node.place(at: CGPoint(x: area.minX + ((area.width - width) * fraction).rounded(), y: area.minY), anchor: .topLeading,
+                                   proposal: ProposedViewSize(width: width, height: size.height), by: self)
+                    }
                 }
             }
         }
@@ -310,9 +318,18 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                 let font = _fontFor(size: PlatformMetrics.tableHeaderFontSize, weight: column.sortOrder == nil ? .regular : .bold)
                 let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
                 let titleInset = headerTitleInset + (index == 0 ? firstColumnIndent : 0)
+                // The title follows the column's alignment: across the room between its insets,
+                // short of the sort chevron.
+                var titleX = rect.minX + titleInset
+                let fraction = column.alignment.fraction
+                if fraction > 0 {
+                    let chevronRoom = column.sortOrder == nil ? 0 : PlatformMetrics.tableChevronSize.width + PlatformMetrics.tableChevronTrailing
+                    let room = cellEnd - chevronRoom - headerTitleInset - titleX
+                    titleX += max(0, ((room - _textWidth(column.title, font: font)) * fraction).rounded())
+                }
                 list.withSavedState { list in
                     list.append(.clipRect(CGRect(x: rect.minX, y: rect.minY, width: cellEnd - rect.minX, height: rect.height)))
-                    _drawText(column.title, font: font, lineTop: CGPoint(x: rect.minX + titleInset, y: rect.minY + (rect.height - line) / 2 + headerTitleOffset),
+                    _drawText(column.title, font: font, lineTop: CGPoint(x: titleX, y: rect.minY + (rect.height - line) / 2 + headerTitleOffset),
                               color: primary, into: &list)
                 }
                 if let order = column.sortOrder {
@@ -383,6 +400,8 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         let aligned = aligned
         guard headerHeight > 0, point.y < aligned.minY + headerHeight else { return nil }
         for index in columnFrames.indices {
+            // A column that turned off resizing has no divider to drag.
+            if index < view.columns.count, !view.columns[index].resizable { continue }
             let rect = visibleColumnFrame(index)
             let isLast = index == columnFrames.count - 1
             if isLast, rect.maxX + PlatformMetrics.tableIntercellSpacing >= aligned.maxX - trailingMargin { continue }

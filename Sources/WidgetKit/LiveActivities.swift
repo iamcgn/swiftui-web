@@ -56,9 +56,11 @@ public struct ActivityConfiguration<Attributes: ActivityAttributes>: _WidgetConf
 
 /// The sizes a Live Activity's Lock Screen view takes: the iPhone's (medium) and the smaller one
 /// of the Apple Watch's Smart Stack and CarPlay.
-public enum ActivityFamily: Hashable, Sendable, CaseIterable {
+public enum ActivityFamily: String, Hashable, Sendable, CaseIterable, CustomStringConvertible {
     case small
     case medium
+
+    public var description: String { rawValue }
 }
 
 extension WidgetConfiguration {
@@ -154,6 +156,10 @@ public struct DynamicIsland {
 public struct DynamicIslandMode: Hashable, Sendable {
     let name: String
     public static let compact = DynamicIslandMode(name: "compact")
+    /// The compact presentation's view before the camera.
+    public static let compactLeading = DynamicIslandMode(name: "compactLeading")
+    /// The compact presentation's view after the camera.
+    public static let compactTrailing = DynamicIslandMode(name: "compactTrailing")
     public static let minimal = DynamicIslandMode(name: "minimal")
     public static let expanded = DynamicIslandMode(name: "expanded")
 }
@@ -174,6 +180,8 @@ public struct DynamicIslandExpandedRegionVerticalPlacement: Hashable, Sendable {
     let name: String
     /// Under the camera, when the view is too wide beside it.
     public static let belowIfTooWide = DynamicIslandExpandedRegionVerticalPlacement(name: "belowIfTooWide")
+    /// Beside the camera, however wide the view is.
+    public static let `default` = DynamicIslandExpandedRegionVerticalPlacement(name: "default")
 }
 
 /// A region of the expanded Dynamic Island, as it was made.
@@ -194,6 +202,9 @@ public struct DynamicIslandExpandedRegion<Content: View>: DynamicIslandContent {
     public init(_ position: DynamicIslandExpandedRegionPosition, priority: Double = 0, @ViewBuilder content: () -> Content) {
         region = _DynamicIslandRegion(position: position, priority: priority, view: AnyView(content()))
     }
+
+    /// The region with other margins around its view; kept by nothing here.
+    public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?) -> DynamicIslandExpandedRegion<Content> { self }
 }
 
 /// The regions the expanded Dynamic Island's builder made.
@@ -210,6 +221,8 @@ public enum DynamicIslandExpandedContentBuilder {
         [region.region]
     }
     public static func buildBlock(_ parts: [_DynamicIslandRegion]...) -> [_DynamicIslandRegion] { parts.flatMap { $0 } }
+    public static func buildPartialBlock(first part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
+    public static func buildPartialBlock(accumulated: [_DynamicIslandRegion], next: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { accumulated + next }
     public static func buildOptional(_ part: [_DynamicIslandRegion]?) -> [_DynamicIslandRegion] { part ?? [] }
     public static func buildEither(first part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
     public static func buildEither(second part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
@@ -217,5 +230,103 @@ public enum DynamicIslandExpandedContentBuilder {
     public static func buildLimitedAvailability(_ part: [_DynamicIslandRegion]) -> [_DynamicIslandRegion] { part }
     public static func buildFinalResult(_ regions: [_DynamicIslandRegion]) -> DynamicIslandExpandedContent<EmptyView> {
         DynamicIslandExpandedContent(regions: regions)
+    }
+}
+
+// MARK: - Previews
+
+/// Which of a Live Activity's views a preview shows: its Lock Screen view, or a presentation of
+/// its Dynamic Island.
+public enum ActivityPreviewViewKind: Hashable, Sendable {
+    /// The presentations of the Dynamic Island a preview can show.
+    public enum DynamicIslandPreviewViewState: Hashable, Sendable {
+        case compact
+        case expanded
+        case minimal
+    }
+
+    case content
+    case dynamicIsland(DynamicIslandPreviewViewState)
+}
+
+extension ActivityAttributes {
+    /// A `PreviewProvider`'s preview of the activity's view for a state. Apple's tools find the
+    /// activity's configuration in the widget extension; a page cannot, so this draws nothing,
+    /// and the `#Preview(_:as:using:widget:contentStates:)` macro, which names the widget, is
+    /// the preview that shows the activity.
+    @MainActor
+    public func previewContext(_ contentState: ContentState, isStale: Bool = false, viewKind: ActivityPreviewViewKind) -> some View {
+        EmptyView()
+    }
+}
+
+/// A configuration that draws a Live Activity's views for attributes and a state of its kind.
+public protocol _ActivityPreviewConfiguration {
+    @MainActor func _previewView(attributes: Any, state: Any, isStale: Bool, kind: ActivityPreviewViewKind) -> AnyView?
+}
+
+extension ActivityConfiguration: _ActivityPreviewConfiguration {
+    @MainActor public func _previewView(attributes: Any, state: Any, isStale: Bool, kind: ActivityPreviewViewKind) -> AnyView? {
+        guard let attributes = attributes as? Attributes, let state = state as? Attributes.ContentState else { return nil }
+        let context = ActivityViewContext(_attributes: attributes, state: state, isStale: isStale)
+        switch kind {
+        case .content: return _lockScreenView(for: context)
+        case .dynamicIsland(let presentation): return _dynamicIsland(for: context)._preview(presentation)
+        }
+    }
+}
+
+extension DynamicIsland {
+    /// A presentation of the island as a preview draws it: dark content on a black capsule (compact
+    /// and minimal) or rounded rectangle (expanded), at an iPhone's island sizes.
+    @MainActor
+    public func _preview(_ presentation: ActivityPreviewViewKind.DynamicIslandPreviewViewState) -> AnyView {
+        switch presentation {
+        case .compact:
+            return AnyView(
+                HStack {
+                    _compactLeading
+                    Spacer(minLength: 40)
+                    _compactTrailing
+                }
+                .padding(.horizontal, 12)
+                .frame(width: 250, height: 37)
+                .background(Color.black)
+                .clipShape(Capsule())
+                .environment(\.colorScheme, .dark)
+            )
+        case .minimal:
+            return AnyView(
+                _minimal
+                    .frame(width: 37, height: 37)
+                    .background(Color.black)
+                    .clipShape(Circle())
+                    .environment(\.colorScheme, .dark)
+            )
+        case .expanded:
+            let regions = _expandedRegions
+            func views(at position: DynamicIslandExpandedRegionPosition) -> [AnyView] {
+                regions.filter { $0.position == position }.map(\.view)
+            }
+            let leading = views(at: .leading), center = views(at: .center)
+            let trailing = views(at: .trailing), bottom = views(at: .bottom)
+            return AnyView(
+                VStack(spacing: 8) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading) { ForEach(leading.indices, id: \.self) { leading[$0] } }
+                        Spacer(minLength: 0)
+                        VStack { ForEach(center.indices, id: \.self) { center[$0] } }
+                        Spacer(minLength: 0)
+                        VStack(alignment: .trailing) { ForEach(trailing.indices, id: \.self) { trailing[$0] } }
+                    }
+                    ForEach(bottom.indices, id: \.self) { bottom[$0] }
+                }
+                .padding(16)
+                .frame(width: 370)
+                .background(Color.black)
+                .clipShape(RoundedRectangle(cornerRadius: 44))
+                .environment(\.colorScheme, .dark)
+            )
+        }
     }
 }
