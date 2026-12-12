@@ -92,8 +92,12 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
     private func collectTabs() -> [Tab] {
         let entries = _collectOptions(content)
         var result: [Tab] = []
+        let customization = environment._tabViewCustomization?.wrappedValue ?? TabViewCustomization()
         for (index, entry) in entries.enumerated() {
             let tag: AnyHashable = entry.node.layoutValue(for: TagKey.self) ?? AnyHashable(index)
+            // A tab the customization hides, or one hidden by default, leaves the bar.
+            guard customization.showsInTabBar(entry.node.layoutValue(for: _TabCustomizationIDKey.self),
+                                              byDefault: entry.node.layoutValue(for: _TabDefaultVisibilityKey.self)) else { continue }
             let titled = entry.node.descendants(where: { $0 is any _TabItemTitled }).first as? any _TabItemTitled ?? Self.tabItem(above: entry.node)
             let badge = (Self.modifier(above: entry.node) { $0 as? any _TabBadgeProviding })?.badgeText
                 ?? (entry.node.descendants(where: { $0 is any _TabBadgeProviding }).first as? any _TabBadgeProviding)?.badgeText

@@ -61,8 +61,7 @@ public enum TabContentBuilder<SelectionValue: Hashable> {
 }
 
 /// The role of a tab: `.search`, the tab iOS sets apart at the end of the bar.
-/// As in SwiftUI, only `Sendable`.
-public struct TabRole: Sendable {
+public struct TabRole: Hashable, Sendable {
     package let tag: UInt8
     public static let search = TabRole(tag: 0)
     /// The tab a supported tab bar sets apart with a prominent look (iOS 27). The page's bar
@@ -77,20 +76,31 @@ public struct Tab<Value: Hashable, Content: View, Label: View>: TabContent {
     nonisolated(unsafe) package let value: Value?
     nonisolated(unsafe) package let content: Content
     nonisolated(unsafe) package let label: Label
+    package let role: TabRole?
 
     /// Creates a tab with a custom label (a role sets it apart: `.search` is the last tab, as
     /// on iOS, where it already is in the builder's order).
-    nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
+    nonisolated public init(value: Value, role: TabRole?, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
         self.value = value
         self.content = content()
         self.label = label()
+        self.role = role
     }
 
     public var body: some View {
         if let value {
-            leaf.tabItem { label }.tag(value)
+            leaf.tabItem { shownLabel }.tag(value)
         } else {
-            leaf.tabItem { label }
+            leaf.tabItem { shownLabel }
+        }
+    }
+
+    /// The label, or Search with a magnifying glass for a search tab without one.
+    @ViewBuilder private var shownLabel: some View {
+        if Label.self == EmptyView.self, role == .search {
+            SwiftUIWebCore.Label("Search", systemImage: "magnifyingglass")
+        } else {
+            label
         }
     }
 
@@ -106,45 +116,45 @@ public typealias DefaultTabLabel = SwiftUIWebCore.Label<Text, Image>
 
 extension Tab where Label == DefaultTabLabel {
     /// Creates a tab with a title and a system image, selected by `value`.
-    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
     /// Creates a tab with a title and a catalog image, selected by `value`.
-    nonisolated public init(_ title: LocalizedStringKey, image: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ title: LocalizedStringKey, image: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol>(_ title: S, image: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
 
     /// Creates a tab selected by a value of an optional selection (`TabView(selection:)` over
     /// `T?`).
-    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, systemImage: String, value: T, role: TabRole? = nil,
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, systemImage: String, value: T, role: TabRole?,
                              @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, systemImage: String, value: T, role: TabRole? = nil,
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, systemImage: String, value: T, role: TabRole?,
                                                 @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
-    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: String, value: T, role: TabRole? = nil,
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: String, value: T, role: TabRole?,
                              @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: String, value: T, role: TabRole? = nil,
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: String, value: T, role: TabRole?,
                                                 @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
@@ -154,23 +164,23 @@ extension Tab where Label == DefaultTabLabel {
 // one on): the label's text is the resource's string, as `Text(_:)` gives it.
 extension Tab where Label == DefaultTabLabel {
     @_disfavoredOverload
-    nonisolated public init(_ titleResource: LocalizedStringResource, systemImage: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ titleResource: LocalizedStringResource, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { Self.resourceLabel(titleResource, Image(systemName: systemImage)) }
     }
 
     @_disfavoredOverload
-    nonisolated public init(_ titleResource: LocalizedStringResource, image: String, value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ titleResource: LocalizedStringResource, image: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(value: value, role: role, content: content) { Self.resourceLabel(titleResource, Image(image)) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<T: Hashable>(_ titleResource: LocalizedStringResource, systemImage: String, value: T, role: TabRole? = nil,
+    nonisolated public init<T: Hashable>(_ titleResource: LocalizedStringResource, systemImage: String, value: T, role: TabRole?,
                                          @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { Self.resourceLabel(titleResource, Image(systemName: systemImage)) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<T: Hashable>(_ titleResource: LocalizedStringResource, image: String, value: T, role: TabRole? = nil,
+    nonisolated public init<T: Hashable>(_ titleResource: LocalizedStringResource, image: String, value: T, role: TabRole?,
                                          @ViewBuilder content: () -> Content) where Value == T? {
         self.init(value: .some(value), role: role, content: content) { Self.resourceLabel(titleResource, Image(image)) }
     }
@@ -182,40 +192,41 @@ extension Tab where Label == DefaultTabLabel {
 
 extension Tab where Value == Never {
     /// Creates a tab with a custom label, selected by its position.
-    nonisolated public init(role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
+    nonisolated public init(role: TabRole?, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
         value = nil
         self.content = content()
         self.label = label()
+        self.role = role
     }
 }
 
 extension Tab where Value == Never, Label == DefaultTabLabel {
     /// Creates a tab with a title and a system image, selected by its position.
-    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
     }
 
-    nonisolated public init(_ title: LocalizedStringKey, image: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ title: LocalizedStringKey, image: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
 
     @_disfavoredOverload
-    nonisolated public init<S: StringProtocol>(_ title: S, image: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { SwiftUIWebCore.Label(title, image: image) }
     }
 
     @_disfavoredOverload
-    nonisolated public init(_ titleResource: LocalizedStringResource, systemImage: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ titleResource: LocalizedStringResource, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { Self.resourceLabel(titleResource, Image(systemName: systemImage)) }
     }
 
     @_disfavoredOverload
-    nonisolated public init(_ titleResource: LocalizedStringResource, image: String, role: TabRole? = nil, @ViewBuilder content: () -> Content) {
+    nonisolated public init(_ titleResource: LocalizedStringResource, image: String, role: TabRole?, @ViewBuilder content: () -> Content) {
         self.init(role: role, content: content) { Self.resourceLabel(titleResource, Image(image)) }
     }
 }
@@ -406,6 +417,7 @@ public struct _TabViewHost {
     package let selection: _TabSelection
     package let content: AnyView
     @Environment(\._tabViewStyle) private var style
+    @Environment(\._tabViewCustomization) private var customization
 
     package init(selection: _TabSelection, content: AnyView) {
         self.selection = selection
@@ -417,6 +429,8 @@ extension _TabViewHost: View {
     public var body: some View {
         // Read the selection here so a change re-renders the tab view.
         selection.read()
+        // And the customization, so a tab it hides or shows changes the bar.
+        _ = customization?.wrappedValue
         if style._isPaged {
             return AnyView(_PagedTabViewPrimitive(selection: selection, content: content, showsIndex: style._indexDisplayMode.shows))
         }
