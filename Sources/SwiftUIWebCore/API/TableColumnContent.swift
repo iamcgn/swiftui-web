@@ -75,6 +75,7 @@ public struct TableColumnBuilder<RowValue: Identifiable, Sort> {
     }
 
     /// An unsortable column in a table that sorts: it takes the table's comparator type.
+    @_disfavoredOverload
     public static func buildExpression<Content, Label>(_ column: TableColumn<RowValue, Never, Content, Label>) -> TableColumn<RowValue, Sort, Content, Label> {
         TableColumn(_column: column._column)
     }
@@ -167,6 +168,7 @@ public struct TableColumnBuilder<RowValue: Identifiable, Sort> {
 
 extension TableColumnBuilder where Sort == Never {
     /// A column that could sort, in a table that doesn't: it shows unsorted.
+    @_disfavoredOverload
     public static func buildExpression<S, Content, Label>(_ column: TableColumn<RowValue, S, Content, Label>) -> TableColumn<RowValue, Never, Content, Label> {
         TableColumn(_column: column._column)
     }
