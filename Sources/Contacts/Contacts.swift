@@ -55,6 +55,14 @@ public struct CNError: Error, Sendable, Equatable {
         case validationTypeMismatch = 301
         case predicateInvalid = 400
         case policyViolation = 500
+        case clientIdentifierInvalid = 600
+        case clientIdentifierDoesNotExist = 601
+        case clientIdentifierCollision = 602
+        case changeHistoryExpired = 603
+        case changeHistoryInvalidAnchor = 604
+        case changeHistoryInvalidFetchRequest = 605
+        case vCardMalformed = 700
+        case vCardSummarizationError = 701
     }
     public let code: Code
     public init(_ code: Code) { self.code = code }

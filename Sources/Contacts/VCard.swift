@@ -1,0 +1,426 @@
+// Contacts' vCard reading and writing, the person's contact preferences, a property a picker hands
+// back, and the change-history request types. vCards are text an app shares or imports, so they
+// work in full on the web: `data(with:)` writes vCard 3.0 as the Contacts app does, and
+// `contacts(with:)` reads 2.1, 3.0 and 4.0 cards back into contacts.
+@_exported import WebFoundation
+#if os(WASI)
+import WebCoreData   // NSPredicate, which Apple's Foundation declares
+#endif
+
+// MARK: - vCard
+
+/// Turns contacts into vCard data and back.
+public final class CNContactVCardSerialization: NSObject, @unchecked Sendable {
+    /// The keys a contact needs fetched before it can be written as a vCard.
+    public class func descriptorForRequiredKeys() -> any CNKeyDescriptor { CNContactVCardSerializationKey }
+
+    /// vCard 3.0 text for the contacts, one card each, in UTF-8.
+    public class func data(with contacts: [Any]) throws -> Data {
+        var lines: [String] = []
+        for case let contact as CNContact in contacts { lines += card(for: contact) }
+        return Data((lines.map { $0 + "\r\n" }.joined()).utf8)
+    }
+
+    /// The contacts in vCard data. Throws `vCardMalformed` when the data holds no card or is not text.
+    public class func contacts(with data: Data) throws -> [CNContact] {
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            throw CNError(.vCardMalformed)
+        }
+        var contacts: [CNContact] = []
+        var current: CNMutableContact?
+        for line in unfold(text) {
+            guard let property = _VCardLine(line) else { continue }
+            switch property.name {
+            case "BEGIN" where property.value.uppercased() == "VCARD": current = CNMutableContact()
+            case "END" where property.value.uppercased() == "VCARD":
+                if let contact = current { contacts.append(contact) }
+                current = nil
+            default:
+                if let contact = current { apply(property, to: contact) }
+            }
+        }
+        guard !contacts.isEmpty else { throw CNError(.vCardMalformed) }
+        return contacts
+    }
+
+    // MARK: Writing
+
+    static func card(for contact: CNContact) -> [String] {
+        var lines = ["BEGIN:VCARD", "VERSION:3.0", "PRODID:-//SwiftUI Web//Contacts//EN"]
+        let names = [contact.familyName, contact.givenName, contact.middleName, contact.namePrefix, contact.nameSuffix]
+        lines.append("N:" + names.map(escape).joined(separator: ";"))
+        let formatted = CNContactFormatter.string(from: contact, style: .fullName) ?? ""
+        lines.append("FN:" + escape(formatted.isEmpty ? contact.organizationName : formatted))
+        if !contact.nickname.isEmpty { lines.append("NICKNAME:" + escape(contact.nickname)) }
+        if !contact.organizationName.isEmpty || !contact.departmentName.isEmpty {
+            lines.append("ORG:" + escape(contact.organizationName) + ";" + escape(contact.departmentName))
+        }
+        if !contact.jobTitle.isEmpty { lines.append("TITLE:" + escape(contact.jobTitle)) }
+        if contact.contactType == .organization { lines.append("X-ABShowAs:COMPANY") }
+        for (field, value) in [("X-PHONETIC-FIRST-NAME", contact.phoneticGivenName),
+                               ("X-PHONETIC-MIDDLE-NAME", contact.phoneticMiddleName),
+                               ("X-PHONETIC-LAST-NAME", contact.phoneticFamilyName)] where !value.isEmpty {
+            lines.append(field + ":" + escape(value))
+        }
+        for number in contact.phoneNumbers {
+            lines.append("TEL" + types(phoneTypes[number.label ?? ""] ?? labelTypes(number.label)) + ":" + escape(number.value.stringValue))
+        }
+        for email in contact.emailAddresses {
+            lines.append("EMAIL" + types(["INTERNET"] + labelTypes(email.label)) + ":" + escape(email.value as String))
+        }
+        for address in contact.postalAddresses {
+            let value = address.value
+            let parts = ["", "", value.street, value.city, value.state, value.postalCode, value.country]
+            lines.append("ADR" + types(labelTypes(address.label)) + ":" + parts.map(escape).joined(separator: ";"))
+        }
+        for url in contact.urlAddresses {
+            lines.append("URL" + types(labelTypes(url.label)) + ":" + escape(url.value as String))
+        }
+        if let birthday = contact.birthday, let month = birthday.month, let day = birthday.day {
+            let year = birthday.year.map { pad($0, 4) } ?? "-"
+            lines.append("BDAY:" + year + "-" + pad(month, 2) + "-" + pad(day, 2))
+        }
+        if !contact.note.isEmpty { lines.append("NOTE:" + escape(contact.note)) }
+        if let image = contact.imageData { lines.append("PHOTO;ENCODING=b;TYPE=JPEG:" + image.base64EncodedString()) }
+        lines.append("END:VCARD")
+        return lines
+    }
+
+    static func pad(_ number: Int, _ width: Int) -> String {
+        let digits = String(number)
+        return String(repeating: "0", count: max(0, width - digits.count)) + digits
+    }
+
+    static func types(_ types: [String]) -> String { types.isEmpty ? "" : ";type=" + types.joined(separator: ";type=") }
+
+    /// The vCard types for a label: HOME, WORK and OTHER by name, a custom label as itself.
+    static func labelTypes(_ label: String?) -> [String] {
+        switch label {
+        case nil: []
+        case CNLabelHome?: ["HOME"]
+        case CNLabelWork?: ["WORK"]
+        case CNLabelOther?: ["OTHER"]
+        case CNLabelSchool?: ["SCHOOL"]
+        case CNLabelURLAddressHomePage?: ["HOMEPAGE"]
+        case let custom?: [custom.uppercased()]
+        }
+    }
+
+    static let phoneTypes: [String: [String]] = [
+        CNLabelPhoneNumberMobile: ["CELL", "VOICE"], CNLabelPhoneNumberiPhone: ["IPHONE", "CELL", "VOICE"],
+        CNLabelPhoneNumberMain: ["MAIN"], CNLabelPhoneNumberHomeFax: ["HOME", "FAX"],
+        CNLabelPhoneNumberWorkFax: ["WORK", "FAX"], CNLabelPhoneNumberOtherFax: ["OTHER", "FAX"],
+        CNLabelPhoneNumberPager: ["PAGER"], CNLabelHome: ["HOME", "VOICE"], CNLabelWork: ["WORK", "VOICE"],
+        CNLabelOther: ["OTHER", "VOICE"],
+    ]
+
+    static func escape(_ text: String) -> String {
+        var out = ""
+        for character in text {
+            switch character {
+            case "\\": out += "\\\\"
+            case ",": out += "\\,"
+            case ";": out += "\\;"
+            case "\n", "\r\n": out += "\\n"
+            default: out.append(character)
+            }
+        }
+        return out
+    }
+
+    // MARK: Reading
+
+    /// The card's logical lines: a line that starts with a space or tab continues the one before.
+    static func unfold(_ text: String) -> [String] {
+        var lines: [String] = []
+        for raw in text.split(omittingEmptySubsequences: true, whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
+            if let first = raw.first, first == " " || first == "\t", !lines.isEmpty {
+                lines[lines.count - 1] += raw.dropFirst()
+            } else {
+                lines.append(String(raw))
+            }
+        }
+        return lines
+    }
+
+    /// Splits a structured value at unescaped semicolons and unescapes each part.
+    static func components(_ value: String) -> [String] {
+        var parts: [String] = [], current = "", escaped = false
+        for character in value {
+            if escaped {
+                current.append(character == "n" || character == "N" ? "\n" : character)
+                escaped = false
+            } else if character == "\\" {
+                escaped = true
+            } else if character == ";" {
+                parts.append(current)
+                current = ""
+            } else {
+                current.append(character)
+            }
+        }
+        parts.append(current)
+        return parts
+    }
+
+    static func unescape(_ value: String) -> String { components(value).joined(separator: ";") }
+
+    /// The label a set of vCard types reads as.
+    static func label(phone types: Set<String>) -> String? {
+        if types.contains("IPHONE") { return CNLabelPhoneNumberiPhone }
+        if types.contains("FAX") {
+            return types.contains("HOME") ? CNLabelPhoneNumberHomeFax : types.contains("WORK") ? CNLabelPhoneNumberWorkFax : CNLabelPhoneNumberOtherFax
+        }
+        if types.contains("CELL") { return CNLabelPhoneNumberMobile }
+        if types.contains("MAIN") { return CNLabelPhoneNumberMain }
+        if types.contains("PAGER") { return CNLabelPhoneNumberPager }
+        return label(types)
+    }
+
+    static func label(_ types: Set<String>) -> String? {
+        if types.contains("HOME") { return CNLabelHome }
+        if types.contains("WORK") { return CNLabelWork }
+        if types.contains("SCHOOL") { return CNLabelSchool }
+        if types.contains("HOMEPAGE") { return CNLabelURLAddressHomePage }
+        if types.contains("OTHER") { return CNLabelOther }
+        return nil
+    }
+
+    static func apply(_ property: _VCardLine, to contact: CNMutableContact) {
+        let value = property.value
+        switch property.name {
+        case "N":
+            let parts = components(value) + Array(repeating: "", count: 5)
+            contact.familyName = parts[0]
+            contact.givenName = parts[1]
+            contact.middleName = parts[2]
+            contact.namePrefix = parts[3]
+            contact.nameSuffix = parts[4]
+        case "FN":
+            if contact.givenName.isEmpty && contact.familyName.isEmpty && contact.organizationName.isEmpty {
+                let words = unescape(value).split(separator: " ").map(String.init)
+                contact.givenName = words.first ?? ""
+                contact.familyName = words.dropFirst().joined(separator: " ")
+            }
+        case "NICKNAME": contact.nickname = unescape(value)
+        case "ORG":
+            let parts = components(value)
+            contact.organizationName = parts.first ?? ""
+            contact.departmentName = parts.dropFirst().first ?? ""
+        case "TITLE": contact.jobTitle = unescape(value)
+        case "NOTE": contact.note = unescape(value)
+        case "X-ABSHOWAS" where value.uppercased() == "COMPANY": contact.contactType = .organization
+        case "X-PHONETIC-FIRST-NAME": contact.phoneticGivenName = unescape(value)
+        case "X-PHONETIC-MIDDLE-NAME": contact.phoneticMiddleName = unescape(value)
+        case "X-PHONETIC-LAST-NAME": contact.phoneticFamilyName = unescape(value)
+        case "TEL":
+            let number = CNPhoneNumber(stringValue: unescape(value).replacingOccurrences(of: "tel:", with: ""))
+            contact.phoneNumbers.append(CNLabeledValue(label: label(phone: property.types), value: number))
+        case "EMAIL":
+            contact.emailAddresses.append(CNLabeledValue(label: label(property.types), value: unescape(value) as NSString))
+        case "URL":
+            contact.urlAddresses.append(CNLabeledValue(label: label(property.types), value: unescape(value) as NSString))
+        case "ADR":
+            let parts = components(value) + Array(repeating: "", count: 7)
+            let address = CNMutablePostalAddress()
+            address.street = [parts[1], parts[2]].filter { !$0.isEmpty }.joined(separator: "\n")
+            address.city = parts[3]
+            address.state = parts[4]
+            address.postalCode = parts[5]
+            address.country = parts[6]
+            contact.postalAddresses.append(CNLabeledValue(label: label(property.types), value: address))
+        case "BDAY":
+            contact.birthday = birthday(unescape(value))
+        case "PHOTO":
+            let encoded = value.hasPrefix("data:") ? String(value[value.index(after: value.firstIndex(of: ",") ?? value.startIndex)...]) : value
+            if property.parameters["ENCODING"].map({ ["B", "BASE64"].contains($0.uppercased()) }) ?? value.hasPrefix("data:") {
+                contact.imageData = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters)
+            }
+        default: break
+        }
+    }
+
+    /// A birthday in a card: 1990-04-12, 19900412, --04-12 or --0412 (no year).
+    static func birthday(_ text: String) -> DateComponents? {
+        let date = text.split(separator: "T").first.map(String.init) ?? text
+        let digits = date.filter(\.isNumber)
+        var components = DateComponents()
+        if date.hasPrefix("--") || digits.count == 4 {
+            guard digits.count >= 4 else { return nil }
+            components.month = Int(digits.prefix(2))
+            components.day = Int(digits.dropFirst(2).prefix(2))
+        } else {
+            guard digits.count >= 8 else { return nil }
+            components.year = Int(digits.prefix(4))
+            components.month = Int(digits.dropFirst(4).prefix(2))
+            components.day = Int(digits.dropFirst(6).prefix(2))
+        }
+        return components
+    }
+}
+
+/// The key that asks a fetch for everything a vCard holds.
+let CNContactVCardSerializationKey = "vCardSerialization"
+
+/// One line of a card: its name (without any group prefix), its parameters and its value.
+struct _VCardLine {
+    let name: String
+    let parameters: [String: String]
+    let types: Set<String>
+    let value: String
+
+    init?(_ line: String) {
+        guard let colon = Self.firstUnquotedColon(line) else { return nil }
+        let head = line[..<colon]
+        value = String(line[line.index(after: colon)...])
+        var pieces = head.split(separator: ";").map(String.init)
+        guard !pieces.isEmpty else { return nil }
+        let full = pieces.removeFirst()
+        name = (full.split(separator: ".").last.map(String.init) ?? full).uppercased()
+        var parameters: [String: String] = [:], types: Set<String> = []
+        for piece in pieces {
+            let pair = piece.split(separator: "=", maxSplits: 1).map(String.init)
+            let key = pair.count == 2 ? pair[0].uppercased() : "TYPE"
+            let raw = (pair.count == 2 ? pair[1] : pair[0]).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            if key == "TYPE" {
+                for type in raw.split(separator: ",") { types.insert(type.uppercased()) }
+            } else {
+                parameters[key] = raw
+            }
+        }
+        self.parameters = parameters
+        self.types = types
+    }
+
+    static func firstUnquotedColon(_ line: String) -> String.Index? {
+        var quoted = false
+        var index = line.startIndex
+        while index < line.endIndex {
+            let character = line[index]
+            if character == "\"" { quoted.toggle() } else if character == ":" && !quoted { return index }
+            index = line.index(after: index)
+        }
+        return nil
+    }
+}
+
+// MARK: - Preferences and properties
+
+/// How the person likes contacts sorted and which country their numbers default to.
+public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
+    private static let _shared = CNContactsUserDefaults()
+    public class func shared() -> CNContactsUserDefaults { _shared }
+    /// The order the person sorts contacts in: by family name, as the system default is.
+    public var sortOrder: CNContactSortOrder { .familyName }
+    /// The person's region, from the browser's locale.
+    public var countryCode: String { Locale.current.region?.identifier.lowercased() ?? "us" }
+}
+
+/// One property of a contact a person picked: a number, an address, a name.
+public final class CNContactProperty: NSObject, @unchecked Sendable {
+    public let contact: CNContact
+    public let key: String
+    public let value: Any?
+    public let identifier: String?
+    public let label: String?
+    init(contact: CNContact, key: String, value: Any?, identifier: String?, label: String?) {
+        self.contact = contact
+        self.key = key
+        self.value = value
+        self.identifier = identifier
+        self.label = label
+        super.init()
+    }
+}
+
+extension CNContact {
+    /// A comparator that orders contacts by name, in the order given.
+    public class func comparator(forNameSortOrder sortOrder: CNContactSortOrder) -> (Any, Any) -> ComparisonResult {
+        { lhs, rhs in
+            guard let a = lhs as? CNContact, let b = rhs as? CNContact else { return .orderedSame }
+            let keyA = sortKey(a, sortOrder), keyB = sortKey(b, sortOrder)
+            return keyA.localizedCaseInsensitiveCompare(keyB)
+        }
+    }
+
+    static func sortKey(_ contact: CNContact, _ order: CNContactSortOrder) -> String {
+        let fallback = contact.organizationName
+        let parts = order == .givenName ? [contact.givenName, contact.familyName] : [contact.familyName, contact.givenName]
+        let key = parts.filter { !$0.isEmpty }.joined(separator: " ")
+        return key.isEmpty ? fallback : key
+    }
+}
+
+// MARK: - Change history
+
+/// A result and the history token it was read at.
+public final class CNFetchResult<ValueType>: NSObject, @unchecked Sendable {
+    public let value: ValueType
+    public let currentHistoryToken: Data
+    init(value: ValueType, currentHistoryToken: Data) {
+        self.value = value
+        self.currentHistoryToken = currentHistoryToken
+        super.init()
+    }
+}
+
+/// A request for the changes made to the store since a token.
+open class CNChangeHistoryFetchRequest: NSObject, @unchecked Sendable {
+    open var startingToken: Data?
+    open var additionalContactKeyDescriptors: [any CNKeyDescriptor]?
+    open var shouldUnifyResults = true
+    open var mutableObjects = false
+    open var includeGroupChanges = false
+    open var excludedTransactionAuthors: [String]?
+    public override init() { super.init() }
+}
+
+/// Something that handles each kind of change-history event.
+public protocol CNChangeHistoryEventVisitor: NSObjectProtocol {
+    func visit(_ event: CNChangeHistoryDropEverythingEvent)
+    func visit(_ event: CNChangeHistoryAddContactEvent)
+    func visit(_ event: CNChangeHistoryUpdateContactEvent)
+    func visit(_ event: CNChangeHistoryDeleteContactEvent)
+}
+
+/// A change made to the store.
+open class CNChangeHistoryEvent: NSObject, @unchecked Sendable {
+    open func accept(_ visitor: any CNChangeHistoryEventVisitor) {}
+}
+
+/// Drop every contact read before: the history no longer reaches the token.
+public final class CNChangeHistoryDropEverythingEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A contact was added.
+public final class CNChangeHistoryAddContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let contact: CNContact
+    public let containerIdentifier: String?
+    init(contact: CNContact, containerIdentifier: String?) {
+        self.contact = contact
+        self.containerIdentifier = containerIdentifier
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A contact was changed.
+public final class CNChangeHistoryUpdateContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let contact: CNContact
+    init(contact: CNContact) {
+        self.contact = contact
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A contact was deleted.
+public final class CNChangeHistoryDeleteContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let contactIdentifier: String
+    init(contactIdentifier: String) {
+        self.contactIdentifier = contactIdentifier
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
