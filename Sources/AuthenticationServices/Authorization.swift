@@ -484,6 +484,8 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest: ASA
     open var credentialParameters: [ASAuthorizationPublicKeyCredentialParameters] = [.init(algorithm: .ES256)]
     open var excludedCredentials: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor]?
     open var residentKeyPreference: ASAuthorizationPublicKeyCredentialResidentKeyPreference = .preferred
+    /// The client data a browser made the request from (`createCredentialRegistrationRequest(clientData:…)`).
+    package var _clientData: ASPublicKeyCredentialClientData?
 
     init(provider: ASAuthorizationSecurityKeyPublicKeyCredentialProvider, relyingPartyIdentifier: String, challenge: Data, name: String, userID: Data) {
         self.relyingPartyIdentifier = relyingPartyIdentifier
@@ -502,6 +504,8 @@ open class ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest: ASAuth
     open var allowedCredentials: [ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor] = []
     /// A legacy U2F app ID the key's credential may have been made under (WebAuthn's `appid`).
     open var appID: String?
+    /// The client data a browser made the request from (`createCredentialAssertionRequest(clientData:)`).
+    package var _clientData: ASPublicKeyCredentialClientData?
 
     init(provider: ASAuthorizationSecurityKeyPublicKeyCredentialProvider, relyingPartyIdentifier: String, challenge: Data) {
         self.relyingPartyIdentifier = relyingPartyIdentifier
