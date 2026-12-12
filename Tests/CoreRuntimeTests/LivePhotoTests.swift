@@ -51,7 +51,8 @@ private final class Editor: PHContentEditingController {
             request.addResource(with: .photo, data: photo, options: nil)
             identifier = request.placeholderForCreatedAsset?.localIdentifier
         }
-        return try #require(PHAsset.fetchAssets(withLocalIdentifiers: [try #require(identifier)], options: nil).firstObject)
+        let created = try #require(identifier)
+        return try #require(PHAsset.fetchAssets(withLocalIdentifiers: [created], options: nil).firstObject)
     }
 
     @Test func anEditReplacesThePhotoAndKeepsItsAdjustment() async throws {
