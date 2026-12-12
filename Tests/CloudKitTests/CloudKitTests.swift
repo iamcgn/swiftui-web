@@ -12,9 +12,12 @@ import CloudKit
 import WebFoundation
 private typealias RecordNumber = WebFoundation.NSNumber
 private typealias RecordString = WebFoundation.NSString
+// Queries take Core Data's predicate, which CloudKit re-exports; the SDK's Foundation has its own.
+private typealias QueryPredicate = CloudKit.NSPredicate
 #else
 private typealias RecordNumber = NSNumber
 private typealias RecordString = NSString
+private typealias QueryPredicate = NSPredicate
 #endif
 
 /// Collects what a callback hands over (the callbacks run before the call returns).
@@ -61,7 +64,7 @@ final class Box<T>: @unchecked Sendable {
             Issue.record("unexpected \(error)")
         }
         await #expect(throws: CKError(.notAuthenticated)) {
-            _ = try await database.records(matching: CKQuery(recordType: "Note", predicate: NSPredicate(value: true)))
+            _ = try await database.records(matching: CKQuery(recordType: "Note", predicate: QueryPredicate(value: true)))
         }
         await #expect(throws: CKError(.notAuthenticated)) { _ = try await database.allRecordZones() }
 
@@ -74,7 +77,7 @@ final class Box<T>: @unchecked Sendable {
 
     @Test func operationsEndWithTheError() {
         let database = CKContainer(identifier: "iCloud.test").privateCloudDatabase
-        let query = CKQueryOperation(query: CKQuery(recordType: "Note", predicate: NSPredicate(value: true)))
+        let query = CKQueryOperation(query: CKQuery(recordType: "Note", predicate: QueryPredicate(value: true)))
         let queryResult = Box<Result<CKQueryOperation.Cursor?, any Error>>()
         let matched = Box<Bool>()
         query.recordMatchedBlock = { _, _ in matched.value = true }
@@ -166,7 +169,7 @@ final class Box<T>: @unchecked Sendable {
     }
 
     @Test func queriesAndSubscriptions() {
-        let query = CKQuery(recordType: "Note", predicate: NSPredicate(value: true))
+        let query = CKQuery(recordType: "Note", predicate: QueryPredicate(value: true))
         #expect(query.recordType == "Note")
         #if !os(Linux)
         // swift-corelibs-foundation has no key-based sort descriptors (no key-value coding).
@@ -175,7 +178,7 @@ final class Box<T>: @unchecked Sendable {
         #endif
         #expect(CKQueryOperation.maximumResults == 0)
 
-        let subscription = CKQuerySubscription(recordType: "Note", predicate: NSPredicate(value: true), subscriptionID: "notes",
+        let subscription = CKQuerySubscription(recordType: "Note", predicate: QueryPredicate(value: true), subscriptionID: "notes",
                                                options: [.firesOnRecordCreation, .firesOnRecordUpdate])
         let info = CKSubscription.NotificationInfo()
         info.shouldSendContentAvailable = true
