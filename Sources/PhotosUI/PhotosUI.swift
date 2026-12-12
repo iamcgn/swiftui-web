@@ -19,6 +19,7 @@ public struct PHPickerFilter: Hashable, Sendable {
         case images, videos, livePhotos, depthEffectPhotos, bursts, panoramas, screenshots, screenRecordings
         case cinematicVideos, slomoVideos, timelapseVideos, spatialMedia
         case any([PHPickerFilter]), all([PHPickerFilter]), not(PHPickerFilter)
+        case playbackStyle(PHAsset.PlaybackStyle)
     }
     let kind: Kind
 
@@ -41,6 +42,9 @@ public struct PHPickerFilter: Hashable, Sendable {
     public static func all(of subfilters: [PHPickerFilter]) -> PHPickerFilter { PHPickerFilter(kind: .all(subfilters)) }
     /// Assets the filter does not offer.
     public static func not(_ filter: PHPickerFilter) -> PHPickerFilter { PHPickerFilter(kind: .not(filter)) }
+    /// Assets that play in the style: stills, animations and live photos are photos to a file
+    /// panel, videos and loops are videos.
+    public static func playbackStyle(_ playbackStyle: PHAsset.PlaybackStyle) -> PHPickerFilter { PHPickerFilter(kind: .playbackStyle(playbackStyle)) }
 
     /// Whether the filter offers photos and videos: what a file panel can tell apart (a
     /// screenshot or a live photo is a photo to it).
@@ -48,6 +52,12 @@ public struct PHPickerFilter: Hashable, Sendable {
         switch kind {
         case .images, .livePhotos, .depthEffectPhotos, .bursts, .panoramas, .screenshots, .spatialMedia: return (true, false)
         case .videos, .screenRecordings, .cinematicVideos, .slomoVideos, .timelapseVideos: return (false, true)
+        case .playbackStyle(let style):
+            switch style {
+            case .image, .imageAnimated, .livePhoto: return (true, false)
+            case .video, .videoLooping: return (false, true)
+            case .unsupported: return (false, false)
+            }
         case .any(let filters): return filters.reduce((false, false)) { ($0.0 || $1._accepts.images, $0.1 || $1._accepts.videos) }
         case .all(let filters): return filters.reduce((true, true)) { ($0.0 && $1._accepts.images, $0.1 && $1._accepts.videos) }
         case .not(let filter):
@@ -409,11 +419,24 @@ public struct PHPickerConfiguration: Hashable, Sendable {
     public var preselectedAssetIdentifiers: [String] = []
     public var mode: Mode = .default
     public var disabledCapabilities: PHPickerCapabilities = []
+    /// The edges where the picker drops its content margins (kept: the picker is a file panel).
+    public var edgesWithoutContentMargins: NSDirectionalRectEdge = []
+
+    /// Changes to a shown picker's configuration: the ones set apply.
+    public struct Update: Hashable, Sendable {
+        public var selectionLimit: Int?
+        public var edgesWithoutContentMargins: NSDirectionalRectEdge?
+        public init() {}
+    }
 
     public init() {}
     /// A configuration whose results carry the assets' identifiers in the library.
     public init(photoLibrary: PHPhotoLibrary) {}
 }
+
+public typealias PHPickerConfigurationAssetRepresentationMode = PHPickerConfiguration.AssetRepresentationMode
+public typealias PHPickerConfigurationSelection = PHPickerConfiguration.Selection
+public typealias PHPickerMode = PHPickerConfiguration.Mode
 
 /// An item the person chose in a UIKit photo picker.
 public struct PHPickerResult: Hashable, @unchecked Sendable {
@@ -447,7 +470,7 @@ public protocol PHPickerViewControllerDelegate: AnyObject {
 /// UIKit's photo picker: presented, it opens the host's file panel for the configuration's
 /// photos or videos, then hands the delegate an item provider for each file chosen.
 open class PHPickerViewController: UIViewController {
-    public let configuration: PHPickerConfiguration
+    public private(set) var configuration: PHPickerConfiguration
     open weak var delegate: (any PHPickerViewControllerDelegate)?
     private var opened = false
 
@@ -474,6 +497,24 @@ open class PHPickerViewController: UIViewController {
             self.delegate?.picker(self, didFinishPicking: chosen.map { PHPickerViewController.result(for: $0) })
         }
     }
+
+    /// Applies an update's settings to the configuration (a panel already open keeps the
+    /// selection limit it opened with).
+    public func updatePicker(using configuration: PHPickerConfiguration.Update) {
+        if let limit = configuration.selectionLimit { self.configuration.selectionLimit = limit }
+        if let edges = configuration.edgesWithoutContentMargins { self.configuration.edgesWithoutContentMargins = edges }
+    }
+
+    /// Deselects assets (a file panel's choice is the person's, so nothing changes).
+    public func deselectAssets(withIdentifiers identifiers: [String]) {}
+    /// Reorders the selection (a file panel keeps the order the person chose in).
+    public func moveAsset(withIdentifier identifier: String, afterAssetWithIdentifier preceding: String?) {}
+    /// Scrolls the picker to where it began (a file panel has no grid to scroll).
+    public func scrollToInitialPosition() {}
+    /// Shows larger items (a file panel's own view decides).
+    public func zoomIn() {}
+    /// Shows smaller items (a file panel's own view decides).
+    public func zoomOut() {}
 
     /// The result for a chosen file: a provider of its bytes under its content type.
     @MainActor

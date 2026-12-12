@@ -115,6 +115,8 @@ open class PHAsset: PHObject, @unchecked Sendable {
     open private(set) var representsBurst = false
     /// The asset's bytes, its content type and file name (saved this session).
     package private(set) var _resource: (data: Data, type: String, name: String)?
+    /// How the asset's last edit was made, for the app that reopens it.
+    package var _adjustmentData: PHAdjustmentData?
 
     public override init() { super.init() }
 
@@ -352,6 +354,8 @@ open class PHAssetChangeRequest: NSObject, @unchecked Sendable {
     open var location: CLLocation?
     open var isFavorite = false
     open var isHidden = false
+    /// An app's edit of the asset's photo, applied when the change block ends.
+    open var contentEditingOutput: PHContentEditingOutput?
 
     package init(_editing asset: PHAsset? = nil) {
         _editing = asset
@@ -414,8 +418,23 @@ open class PHAssetChangeRequest: NSObject, @unchecked Sendable {
                 throw PHPhotosError(.identifierNotFound)
             }
             let old = _PhotoLibraryStore.saved[index]
-            _PhotoLibraryStore.saved[index] = PHAsset(localIdentifier: old.localIdentifier, mediaType: old.mediaType, resource: old._resource,
-                                                      creationDate: creationDate, location: location, isFavorite: isFavorite, isHidden: isHidden)
+            var resource = old._resource
+            var adjustment = old._adjustmentData
+            if let output = contentEditingOutput {
+                // The rendered photo replaces the asset's, and is saved as a download.
+                guard output.adjustmentData != nil, let data = try? Data(contentsOf: output.renderedContentURL) else {
+                    throw PHPhotosError(.invalidResource)
+                }
+                let type = _PhotoLibraryStore.imageType(of: data)
+                let stem = old._resource.flatMap { $0.name.split(separator: ".").first.map(String.init) } ?? "Photo"
+                resource = (data, type, stem + (type == "image/png" ? ".png" : ".jpg"))
+                adjustment = output.adjustmentData
+            }
+            let edited = PHAsset(localIdentifier: old.localIdentifier, mediaType: old.mediaType, resource: resource,
+                                 creationDate: creationDate, location: location, isFavorite: isFavorite, isHidden: isHidden)
+            edited._adjustmentData = adjustment
+            _PhotoLibraryStore.saved[index] = edited
+            if contentEditingOutput != nil, let resource { _PhotoLibraryStore.save(resource) }
             return
         }
         guard let resource = try _resource() else { return }
