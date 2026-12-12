@@ -257,12 +257,16 @@ extension ASAuthorizationPlatformPublicKeyCredentialProvider {
 extension ASAuthorizationSecurityKeyPublicKeyCredentialProvider {
     /// A browser's security-key registration, signing its client data's challenge.
     public func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, displayName: String, name: String, userID: Data) -> ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest {
-        createCredentialRegistrationRequest(challenge: clientData.challenge, displayName: displayName, name: name, userID: userID)
+        let request = createCredentialRegistrationRequest(challenge: clientData.challenge, displayName: displayName, name: name, userID: userID)
+        request._clientData = clientData
+        return request
     }
 
     /// A browser's security-key sign-in, signing its client data's challenge.
     public func createCredentialAssertionRequest(clientData: ASPublicKeyCredentialClientData) -> ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest {
-        createCredentialAssertionRequest(challenge: clientData.challenge)
+        let request = createCredentialAssertionRequest(challenge: clientData.challenge)
+        request._clientData = clientData
+        return request
     }
 }
 
