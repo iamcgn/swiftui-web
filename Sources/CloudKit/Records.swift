@@ -74,8 +74,16 @@ open class CKRecordZone: CustomStringConvertible, @unchecked Sendable {
         public static let zoneWideSharing = Capabilities(rawValue: 1 << 3)
     }
 
+    /// How a zone's records are encrypted: one key per record, or one for the whole zone.
+    public enum EncryptionScope: Int, Sendable, Hashable {
+        case perRecord = 0
+        case perZone = 1
+    }
+
     public let zoneID: ID
     open var capabilities: Capabilities
+    /// How the zone's records are encrypted (set before the zone is first saved).
+    open var encryptionScope: EncryptionScope = .perRecord
     /// The share of the whole zone, when it is shared.
     open var share: CKRecord.Reference?
 
@@ -164,6 +172,9 @@ open class CKRecord: CustomStringConvertible, @unchecked Sendable {
     /// The share the record belongs to.
     open internal(set) var share: Reference?
 
+    /// The fields kept encrypted on the server, read and written apart from the plain ones.
+    public let encryptedValues: any CKRecordKeyValueSetting = _CKEncryptedValues()
+
     private var fields: [FieldKey: any CKRecordValueProtocol] = [:]
     private var order: [FieldKey] = []
     private var changed: [FieldKey] = []
@@ -171,6 +182,42 @@ open class CKRecord: CustomStringConvertible, @unchecked Sendable {
     public init(recordType: RecordType, recordID: ID = ID()) {
         self.recordType = recordType
         self.recordID = recordID
+    }
+
+    /// A record rebuilt from the system fields `encodeSystemFields(with:)` archived: its type,
+    /// identity, change tag and dates, with none of its values (nil when the archive holds no
+    /// record).
+    public required init?(coder: NSCoder) {
+        guard let recordType = _CKSystemFieldsKey.string(coder, .recordType),
+              let recordName = _CKSystemFieldsKey.string(coder, .recordName) else { return nil }
+        self.recordType = recordType
+        recordID = ID(recordName: recordName,
+                      zoneID: CKRecordZone.ID(zoneName: _CKSystemFieldsKey.string(coder, .zoneName) ?? CKRecordZone.ID.defaultZoneName,
+                                              ownerName: _CKSystemFieldsKey.string(coder, .ownerName) ?? CKCurrentUserDefaultName))
+        recordChangeTag = _CKSystemFieldsKey.string(coder, .changeTag)
+        creationDate = _CKSystemFieldsKey.date(coder, .creationDate)
+        modificationDate = _CKSystemFieldsKey.date(coder, .modificationDate)
+    }
+
+    /// A copy of the record: its identity, system fields, values and encrypted values.
+    open func copy(with zone: NSZone? = nil) -> Any {
+        let copy = CKRecord(recordType: recordType, recordID: recordID)
+        _copyFields(to: copy)
+        return copy
+    }
+
+    func _copyFields(to copy: CKRecord) {
+        copy.creationDate = creationDate
+        copy.modificationDate = modificationDate
+        copy.creatorUserRecordID = creatorUserRecordID
+        copy.lastModifiedUserRecordID = lastModifiedUserRecordID
+        copy.recordChangeTag = recordChangeTag
+        copy.parent = parent
+        copy.share = share
+        copy.fields = fields
+        copy.order = order
+        copy.changed = changed
+        (copy.encryptedValues as? _CKEncryptedValues)?.take(from: encryptedValues as? _CKEncryptedValues)
     }
     public convenience init(recordType: RecordType, zoneID: CKRecordZone.ID) {
         self.init(recordType: recordType, recordID: ID(zoneID: zoneID))
@@ -333,6 +380,28 @@ open class CKShare: CKRecord, @unchecked Sendable {
     /// A share of every record in a zone.
     public init(recordZoneID: CKRecordZone.ID) {
         super.init(recordType: CKRecord.SystemType.share, recordID: CKRecord.ID(recordName: "cloudkit.zoneshare", zoneID: recordZoneID))
+    }
+    /// A share rebuilt from its archived system fields, with none of its values or participants.
+    public required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+    private init(copying share: CKShare) {
+        super.init(recordType: share.recordType, recordID: share.recordID)
+    }
+
+    /// A copy of the share: its record fields, link permission, participants and requests.
+    open override func copy(with zone: NSZone? = nil) -> Any {
+        let copy = CKShare(copying: self)
+        _copyFields(to: copy)
+        copy.publicPermission = publicPermission
+        copy.url = url
+        copy.participants = participants
+        copy.owner = owner
+        copy.currentUserParticipant = currentUserParticipant
+        copy.allowsAccessRequests = allowsAccessRequests
+        copy.requesters = requesters
+        copy.blockedIdentities = blockedIdentities
+        return copy
     }
 
     open func addParticipant(_ participant: Participant) { participants.append(participant) }

@@ -23,6 +23,9 @@ open class CKOperation: Operation, @unchecked Sendable {
     open var group: CKOperationGroup?
     /// A unique identifier of the operation.
     public let operationID: ID = UUID().uuidString
+    /// Runs when a long-lived operation is saved to run on after the app quits (never here, as
+    /// every operation ends signed out).
+    open var longLivedOperationWasPersistedBlock: (() -> Void)?
 
     public required override init() { super.init() }
 
