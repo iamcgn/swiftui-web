@@ -1,8 +1,4 @@
-#if os(WASI)
-import WebFoundation
-#else
-import Foundation
-#endif
+import WebFoundation   // LocalizedStringResource
 
 // Tab view customization (iOS 18): a tab's customization identifier and default visibility,
 // the customization a tab view keeps (which tabs show, the order of a section's tabs), and
