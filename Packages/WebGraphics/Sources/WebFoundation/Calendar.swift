@@ -202,6 +202,21 @@ public struct Locale: Hashable, Sendable, Codable, CustomStringConvertible {
     public var description: String { identifier }
 }
 
+extension Locale {
+    /// A numbering system: the digits numbers are written with, by its CLDR identifier ("latn",
+    /// "arab", "deva" ...).
+    public struct NumberingSystem: Hashable, Sendable, Codable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
+        public let identifier: String
+        public init(_ identifier: String) { self.identifier = identifier.lowercased() }
+        public init(stringLiteral value: String) { self.init(value) }
+        public var debugDescription: String { identifier }
+        /// The numbering systems numbers can be formatted in here.
+        public static var availableNumberingSystems: [Locale.NumberingSystem] {
+            ["latn", "arab", "arabext", "beng", "deva", "fullwide", "gujr", "guru", "hanidec", "khmr", "knda", "laoo", "mlym", "mymr", "orya", "taml", "telu", "thai", "tibt"]
+        }
+    }
+}
+
 public struct DateComponents: Hashable, Sendable, Codable, CustomStringConvertible {
     public var calendar: Calendar?
     public var timeZone: TimeZone?

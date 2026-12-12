@@ -339,7 +339,7 @@ let package = Package(
         ),
         // Intents, entities and App Shortcuts. Nothing runs them from Siri or Shortcuts on the web;
         // Button(intent:) and Toggle(isOn:intent:) run them.
-        .target(name: "AppIntents", dependencies: ["SwiftUI", "CoreSpotlight", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "AppIntents", dependencies: ["SwiftUI", "SwiftUIWebMacros", "CoreSpotlight", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The representables (decision 0014, Phase 2): UIKit views hosted as SwiftUI leaves.
         .target(
             name: "SwiftUIWebUIKit",
