@@ -369,18 +369,18 @@ extension Group where Content: View {
     }
 }
 
-extension ForEach where Data == SubviewsCollection, ID == Subview.ID, Content: View {
+extension ForEach where Data == ForEachSubviewCollection<Content>, ID == Subview.ID, Content: View {
     /// Each subview of `view` through `content`.
     @MainActor
     public init<V: View>(subviews view: V, @ViewBuilder content: @escaping (Subview) -> Content) {
-        self.init(_Subviews.subviews(of: view), id: \.id, content: content)
+        self.init(ForEachSubviewCollection(_Subviews.subviews(of: view).elements), id: \.id, content: content)
     }
 }
 
-extension ForEach where Data == SectionCollection, ID == SectionConfiguration.ID, Content: View {
+extension ForEach where Data == ForEachSectionCollection<Content>, ID == SectionConfiguration.ID, Content: View {
     /// Each section of `view` through `content`.
     @MainActor
     public init<V: View>(sections view: V, @ViewBuilder content: @escaping (SectionConfiguration) -> Content) {
-        self.init(_Subviews.sections(of: view), id: \.id, content: content)
+        self.init(ForEachSectionCollection(_Subviews.sections(of: view).elements), id: \.id, content: content)
     }
 }

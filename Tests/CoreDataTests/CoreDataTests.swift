@@ -859,6 +859,58 @@ struct CoreDataTests {
         #expect(texts(runtime) == ["unread: Emma", "read: Beloved,Dune"])
     }
 
+    final class SectionsBox {
+        var sections: SectionedFetchResults<Bool, Book>?
+        var configuration: Binding<SectionedFetchRequest<Bool, Book>.Configuration>?
+    }
+
+    /// Regrouped through the results' section identifier and the request's configuration.
+    struct RegroupableReadingList: View {
+        @SectionedFetchRequest(sectionIdentifier: \Book.isRead, sortDescriptors: [SortDescriptor(\Book.title)])
+        private var sections: SectionedFetchResults<Bool, Book>
+        let box: SectionsBox
+        var body: some View {
+            let _ = { box.sections = sections; box.configuration = $sections }()
+            VStack {
+                ForEach(sections) { section in
+                    Text("\(section.id ? "yes" : "no"): \(section.compactMap(\.title).joined(separator: ","))")
+                }
+            }
+        }
+    }
+
+    @Test func sectionedResultsRegroupThroughTheirConfiguration() throws {
+        let container = try container()
+        let context = container.viewContext
+        let dune = book("Dune", in: context)
+        dune.isRead = true
+        dune.pages = 400
+        book("Emma", in: context).pages = 200
+        let beloved = book("Beloved", in: context)
+        beloved.isRead = true
+        beloved.pages = 100
+        let box = SectionsBox()
+        let runtime = Runtime()
+        runtime.mount(RegroupableReadingList(box: box).environment(\.managedObjectContext, context))
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime) == ["yes: Beloved,Dune", "no: Emma"])
+        #expect(box.sections?.sectionIdentifier == \Book.isRead)
+        #expect(box.configuration?.wrappedValue.sortDescriptors == [SortDescriptor(\Book.title)])
+
+        // Setting the results' section identifier regroups them.
+        box.sections?.sectionIdentifier = \Book._isLong
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime) == ["no: Beloved,Emma", "yes: Dune"])
+        #expect(box.sections?.sectionIdentifier == \Book._isLong)
+
+        // So does the configuration, with its predicate.
+        box.configuration?.wrappedValue.sectionIdentifier = \Book.isRead
+        box.configuration?.wrappedValue.nsPredicate = NSPredicate(format: "pages > %d", 150)
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime) == ["yes: Dune", "no: Emma"])
+        #expect(box.configuration?.wrappedValue.sectionIdentifier == \Book.isRead)
+    }
+
     @Test func actionsReadTheResultsOfTheLatestBody() throws {
         let container = try container()
         let runtime = Runtime()
@@ -1067,4 +1119,9 @@ private struct Shelf: View {
     var body: some View {
         VStack { ForEach(books) { Text($0.title ?? "") } }
     }
+}
+
+extension Book {
+    /// Over 300 pages (a computed section identifier).
+    var _isLong: Bool { pages > 300 }
 }

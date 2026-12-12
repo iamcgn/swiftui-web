@@ -61,6 +61,14 @@ extension FetchRequest.Configuration where Result: NSManagedObject {
     }
 }
 
+extension SectionedFetchRequest.Configuration where Result: NSManagedObject {
+    /// The configuration's sort descriptors as Foundation `SortDescriptor`s.
+    public var sortDescriptors: [SortDescriptor<Result>] {
+        get { nsSortDescriptors.compactMap { SortDescriptor($0, comparing: Result.self) } }
+        set { nsSortDescriptors = newValue.map { NSSortDescriptor($0) } }
+    }
+}
+
 extension FetchRequest where Result: NSManagedObject {
     /// A request for the objects of `Result`'s entity, sorted by Foundation sort descriptors.
     @_disfavoredOverload

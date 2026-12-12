@@ -47,6 +47,8 @@ final class _FetchBox: WebCombine.ObservableObject, @unchecked Sendable {
     private var signature: String?
     var predicateOverride: NSPredicate??
     var sortOverride: [NSSortDescriptor]?
+    /// The section identifier set through sectioned results (`sectionIdentifier`).
+    var sectionOverride: AnyKeyPath?
     /// The results fetched for the view's latest body (`[Result]`), until the next update.
     private var snapshot: Any?
 
@@ -73,6 +75,7 @@ final class _FetchBox: WebCombine.ObservableObject, @unchecked Sendable {
             signature = new
             predicateOverride = nil
             sortOverride = nil
+            sectionOverride = nil
         }
     }
 
@@ -91,6 +94,16 @@ final class _FetchBox: WebCombine.ObservableObject, @unchecked Sendable {
     func setSortDescriptors(_ descriptors: [NSSortDescriptor]) {
         sortOverride = descriptors
         objectWillChange.send()
+    }
+
+    func setSectionIdentifier(_ keyPath: AnyKeyPath) {
+        sectionOverride = keyPath
+        objectWillChange.send()
+    }
+
+    /// The section identifier: the one set through the results, else the request's.
+    func sectionIdentifier<Root, Value>(_ initial: KeyPath<Root, Value>) -> KeyPath<Root, Value> {
+        sectionOverride as? KeyPath<Root, Value> ?? initial
     }
 
     /// Fetches the request's results for the body about to be evaluated.
@@ -210,6 +223,12 @@ extension FetchRequest where Result: NSManagedObject {
 
 /// A collection of results retrieved from a Core Data persistent store.
 public struct FetchedResults<Result: NSFetchRequestResult>: RandomAccessCollection {
+    public typealias Element = Result
+    public typealias Index = Int
+    public typealias Indices = Range<Int>
+    public typealias Iterator = IndexingIterator<FetchedResults<Result>>
+    public typealias SubSequence = Slice<FetchedResults<Result>>
+
     let results: [Result]
     let box: _FetchBox?
     let request: NSFetchRequest<Result>?
@@ -247,12 +266,38 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable, Result: NSFetch
     @Environment(\.managedObjectContext) private var context
     @StateObject private var box = _FetchBox()
     private let request: NSFetchRequest<Result>
-    private let section: (Result) -> SectionIdentifier
+    private let section: KeyPath<Result, SectionIdentifier>
     private let animation: Animation?
 
     /// The fetched results, by section.
     public var wrappedValue: SectionedFetchResults<SectionIdentifier, Result> {
-        SectionedFetchResults(results: box.results(request, in: context), section: section, box: box, request: request)
+        SectionedFetchResults(results: box.results(request, in: context), sectionIdentifier: box.sectionIdentifier(section), box: box, request: request)
+    }
+
+    /// The request's configuration, as a binding (`$items.sectionIdentifier`).
+    public var projectedValue: Binding<Configuration> {
+        let box = self.box
+        let request = self.request
+        let section = self.section
+        return Binding(
+            get: {
+                Configuration(sectionIdentifier: box.sectionIdentifier(section), nsPredicate: box.predicate(request),
+                              nsSortDescriptors: box.sortDescriptors(request))
+            },
+            set: { configuration in
+                box.predicateOverride = .some(configuration.nsPredicate)
+                box.sortOverride = configuration.nsSortDescriptors
+                box.sectionOverride = configuration.sectionIdentifier
+                box.objectWillChange.send()
+            }
+        )
+    }
+
+    /// The request's section identifier, predicate and sort descriptors.
+    public struct Configuration {
+        public var sectionIdentifier: KeyPath<Result, SectionIdentifier>
+        public var nsPredicate: NSPredicate?
+        public var nsSortDescriptors: [NSSortDescriptor]
     }
 
     /// Fetches for the body about to be evaluated (the runtime calls this before each body).
@@ -262,7 +307,7 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable, Result: NSFetch
 
     public init(fetchRequest: NSFetchRequest<Result>, sectionIdentifier: KeyPath<Result, SectionIdentifier>, animation: Animation? = nil) {
         request = fetchRequest
-        section = { $0[keyPath: sectionIdentifier] }
+        section = sectionIdentifier
         self.animation = animation
     }
 
@@ -292,6 +337,13 @@ extension SectionedFetchRequest where Result: NSManagedObject {
 public struct SectionedFetchResults<SectionIdentifier: Hashable, Result: NSFetchRequestResult>: RandomAccessCollection {
     /// A collection of fetched results that share a section identifier.
     public struct Section: Identifiable, RandomAccessCollection {
+        public typealias ID = SectionIdentifier
+        public typealias Element = Result
+        public typealias Index = Int
+        public typealias Indices = Range<Int>
+        public typealias Iterator = IndexingIterator<SectionedFetchResults<SectionIdentifier, Result>.Section>
+        public typealias SubSequence = Slice<SectionedFetchResults<SectionIdentifier, Result>.Section>
+
         public let id: SectionIdentifier
         let elements: [Result]
         public var startIndex: Int { elements.startIndex }
@@ -299,19 +351,27 @@ public struct SectionedFetchResults<SectionIdentifier: Hashable, Result: NSFetch
         public subscript(position: Int) -> Result { elements[position] }
     }
 
+    public typealias Element = Section
+    public typealias Index = Int
+    public typealias Indices = Range<Int>
+    public typealias Iterator = IndexingIterator<SectionedFetchResults<SectionIdentifier, Result>>
+    public typealias SubSequence = Slice<SectionedFetchResults<SectionIdentifier, Result>>
+
     let sections: [Section]
+    let section: KeyPath<Result, SectionIdentifier>
     let box: _FetchBox?
     let request: NSFetchRequest<Result>?
 
-    init(results: [Result], section: (Result) -> SectionIdentifier, box: _FetchBox?, request: NSFetchRequest<Result>?) {
+    init(results: [Result], sectionIdentifier: KeyPath<Result, SectionIdentifier>, box: _FetchBox?, request: NSFetchRequest<Result>?) {
         var order: [SectionIdentifier] = []
         var grouped: [SectionIdentifier: [Result]] = [:]
         for result in results {
-            let id = section(result)
+            let id = result[keyPath: sectionIdentifier]
             if grouped[id] == nil { order.append(id) }
             grouped[id, default: []].append(result)
         }
         sections = order.map { Section(id: $0, elements: grouped[$0] ?? []) }
+        section = sectionIdentifier
         self.box = box
         self.request = request
     }
@@ -319,6 +379,12 @@ public struct SectionedFetchResults<SectionIdentifier: Hashable, Result: NSFetch
     public var startIndex: Int { sections.startIndex }
     public var endIndex: Int { sections.endIndex }
     public subscript(position: Int) -> Section { sections[position] }
+
+    /// The key path the results are grouped by; setting it regroups them.
+    public var sectionIdentifier: KeyPath<Result, SectionIdentifier> {
+        get { section }
+        nonmutating set { box?.setSectionIdentifier(newValue) }
+    }
 
     public var nsPredicate: NSPredicate? {
         get { request.flatMap { box?.predicate($0) } }

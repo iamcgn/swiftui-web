@@ -187,24 +187,7 @@ public struct EditActions<Data>: OptionSet, Sendable {
     public static var all: EditActions<Data> { [.delete, .move] }
 }
 
-extension ForEach where Content: View {
-    /// A binding-backed collection whose rows can be deleted and moved through the binding.
-    public init<C>(_ data: Binding<C>, editActions: EditActions<C>, @ViewBuilder content: @escaping (Binding<C.Element>) -> Content)
-    where Data == LazyMapSequence<C.Indices, (C.Index, ID)>, ID == C.Element.ID,
-          C: MutableCollection, C: RandomAccessCollection, C: RangeReplaceableCollection, C.Element: Identifiable, C.Index: Hashable
-    {
-        self.init(data, id: \.id, editActions: editActions, content: content)
-    }
-
-    public init<C>(_ data: Binding<C>, id: KeyPath<C.Element, ID>, editActions: EditActions<C>, @ViewBuilder content: @escaping (Binding<C.Element>) -> Content)
-    where Data == LazyMapSequence<C.Indices, (C.Index, ID)>,
-          C: MutableCollection, C: RandomAccessCollection, C: RangeReplaceableCollection, C.Index: Hashable
-    {
-        self.init(data, id: id, content: content)
-        if editActions.contains(.delete) { _onDelete = { offsets in data.wrappedValue.remove(atOffsets: offsets) } }
-        if editActions.contains(.move) { _onMove = { offsets, destination in data.wrappedValue.move(fromOffsets: offsets, toOffset: destination) } }
-    }
-}
+// The binding-backed `editActions:` forms are in EditableCollections.swift.
 
 // More constrained than Apple's SwiftUI declarations of the same names (`MutableCollection`),
 // so these win the overload when the SDK's module is visible beside this one on macOS.
