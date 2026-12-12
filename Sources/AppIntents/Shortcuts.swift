@@ -61,6 +61,8 @@ public struct AppShortcut {
     public let phrases: [String]
     public let shortTitle: LocalizedStringResource?
     public let systemImageName: String?
+    /// How the shortcut offers one of the intent's parameters, if it does.
+    public internal(set) var _parameterPresentation: AppShortcutParameterPresentationInfo? = nil
 
     public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource? = nil, systemImageName: String? = nil) {
         intentIdentifier = Intent.persistentIdentifier
