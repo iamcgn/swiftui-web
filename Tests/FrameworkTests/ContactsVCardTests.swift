@@ -31,7 +31,7 @@ import WebFoundation
         let text = try #require(String(data: data, encoding: .utf8))
         #expect(text.hasPrefix("BEGIN:VCARD\r\nVERSION:3.0\r\n"))
         #expect(text.contains("N:Lovelace;Ada;;;\r\n") && text.contains("FN:Ada Lovelace\r\n"))
-        #expect(text.contains("ORG:Analytical\; Engines;\r\n"))
+        #expect(text.contains("ORG:Analytical\\; Engines;\r\n"))
         #expect(text.contains("TEL;type=CELL;type=VOICE:+44 20 7946 0000\r\n"))
         #expect(text.contains("BDAY:1815-12-10\r\n") && text.contains("NOTE:First line\\nSecond\\, with a comma\r\n"))
 
