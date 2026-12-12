@@ -39,6 +39,33 @@ public enum CKSyncEngineAccountChangeType: Int, Sendable {
     case signIn = 0, signOut, switchAccounts
 }
 
+/// The kind of an event, as Objective-C code names it.
+public enum CKSyncEngineEventType: Int, Sendable {
+    case stateUpdate = 0, accountChange, fetchedDatabaseChanges, fetchedRecordZoneChanges, sentDatabaseChanges,
+         sentRecordZoneChanges, willFetchChanges, willFetchRecordZoneChanges, didFetchRecordZoneChanges, didFetchChanges,
+         willSendChanges, didSendChanges
+}
+
+/// Why the engine syncs, as Objective-C code names it.
+public enum CKSyncEngineSyncReason: Int, Sendable {
+    case scheduled = 0, manual
+}
+
+/// Why a zone went away, as Objective-C code names it.
+public enum CKSyncEngineZoneDeletionReason: Int, Sendable {
+    case deleted = 0, purged, encryptedDataReset
+}
+
+/// The kind of a pending record change, as Objective-C code names it.
+public enum CKSyncEnginePendingRecordZoneChangeType: Int, Sendable {
+    case saveRecord = 0, deleteRecord
+}
+
+/// The kind of a pending zone change, as Objective-C code names it.
+public enum CKSyncEnginePendingDatabaseChangeType: Int, Sendable {
+    case saveZone = 0, deleteZone
+}
+
 /// The app's side of a sync engine: it hears every event and gives the changes to send.
 public protocol CKSyncEngineDelegate: AnyObject, Sendable {
     /// An event from the engine, such as a state update the app should save.

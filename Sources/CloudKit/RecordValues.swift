@@ -117,3 +117,59 @@ extension CKContainer {
     /// A long-lived operation still running: with no account, this throws.
     public func longLivedOperation(for operationID: CKOperation.ID) async throws -> CKOperation? { throw CKError._signedOut }
 }
+
+// MARK: - Walking a record's fields
+
+extension CKRecord {
+    /// What happens to a record holding a reference when the target is deleted.
+    public typealias ReferenceAction = Reference.Action
+}
+
+/// Walks a record's fields in the order they were first set.
+public struct CKRecordKeyValueIterator: IteratorProtocol {
+    public typealias Element = (String, any CKRecordValueProtocol)
+    private let record: CKRecord
+    private let keys: [String]
+    private var index = 0
+
+    init(_ record: CKRecord) {
+        self.record = record
+        keys = record.allKeys()
+    }
+
+    public mutating func next() -> Element? {
+        while index < keys.count {
+            let key = keys[index]
+            index += 1
+            if let value = record.object(forKey: key) { return (key, value) }
+        }
+        return nil
+    }
+}
+
+extension CKRecord: Sequence {
+    public typealias Iterator = CKRecordKeyValueIterator
+    /// The record's fields and their values.
+    public func makeIterator() -> CKRecordKeyValueIterator { CKRecordKeyValueIterator(self) }
+
+    /// The words of the record's text fields, lowercased, each once: what CloudKit matches a
+    /// `self CONTAINS` token search against.
+    public func allTokens() -> [String] {
+        var seen = Set<String>(), tokens: [String] = []
+        for key in allKeys() {
+            let texts: [String]
+            switch object(forKey: key) {
+            case let text as String: texts = [text]
+            case let list as [String]: texts = list
+            default: texts = []
+            }
+            for text in texts {
+                for word in text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }) {
+                    let token = String(word)
+                    if seen.insert(token).inserted { tokens.append(token) }
+                }
+            }
+        }
+        return tokens
+    }
+}
