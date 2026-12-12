@@ -116,8 +116,9 @@ open class CKFetchWebAuthTokenOperation: CKDatabaseOperation, @unchecked Sendabl
 
 // MARK: - Sorting by distance
 
+#if os(WASI)
 /// Orders records by how far a location field is from a place, nearest first.
-open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
+open class CKLocationSortDescriptor: NSSortDescriptor {
     /// The place distances are measured from.
     public let relativeLocation: CLLocation
 
@@ -125,10 +126,44 @@ open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
         self.relativeLocation = relativeLocation
         super.init(key: key, ascending: true)
     }
+}
+#elseif canImport(Darwin)
+/// Orders records by how far a location field is from a place, nearest first.
+open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
+    /// The place distances are measured from.
+    public let relativeLocation: CLLocation
 
-    #if !os(WASI)
+    public init(key: String, relativeLocation: CLLocation) {
+        self.relativeLocation = relativeLocation
+        super.init(key: key, ascending: true, selector: nil)
+    }
+
+    /// Foundation's own initializers land here (its `init(key:ascending:)` calls it): a
+    /// descriptor made that way measures from latitude and longitude zero.
+    public override init(key: String?, ascending: Bool, selector: Selector?) {
+        relativeLocation = CLLocation(latitude: 0, longitude: 0)
+        super.init(key: key, ascending: ascending, selector: selector)
+    }
+
     /// An archived descriptor can't be read back: CloudKit's archive keeps the location in a
     /// form only Apple's framework reads.
     public required init?(coder: NSCoder) { return nil }
-    #endif
 }
+#else
+/// Orders records by how far a location field is from a place, nearest first. Linux's
+/// Foundation sorts only by key paths, so here the descriptor keeps its key itself.
+open class CKLocationSortDescriptor: NSObject, @unchecked Sendable {
+    /// The place distances are measured from.
+    public let relativeLocation: CLLocation
+    /// The location field the records are ordered by.
+    public let key: String?
+    /// Nearest first.
+    public let ascending = true
+
+    public init(key: String, relativeLocation: CLLocation) {
+        self.relativeLocation = relativeLocation
+        self.key = key
+        super.init()
+    }
+}
+#endif
