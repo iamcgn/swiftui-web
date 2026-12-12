@@ -547,6 +547,23 @@ extension TableColumn where Sort == KeyPathComparator<RowValue>, Content == Text
     }
 }
 
+extension TableColumn where Sort == Never, Content == Text, Label == Text {
+    /// Creates an unsortable column that shows a string key path's value (in a table that
+    /// doesn't sort, or a group of its columns).
+    public init(_ titleKey: LocalizedStringKey, value: KeyPath<RowValue, String> & Sendable) {
+        self.init(titleKey) { Text($0[keyPath: value]) }
+    }
+
+    public init(_ text: Text, value: KeyPath<RowValue, String> & Sendable) {
+        self.init(text) { Text($0[keyPath: value]) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, value: KeyPath<RowValue, String> & Sendable) {
+        self.init(title) { Text($0[keyPath: value]) }
+    }
+}
+
 extension TableColumn where Sort == Never, Label == Text {
     /// Creates an unsortable column with the given content.
     public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: @escaping (RowValue) -> Content) {
