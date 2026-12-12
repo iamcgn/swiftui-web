@@ -277,7 +277,7 @@ public struct _DefaultCustomizedToolbarContent<Base: CustomizableToolbarContent>
     nonisolated(unsafe) package let base: Base
     package let showsByDefault: Bool?
 
-    public var body: Never { fatalError("_DefaultCustomizedToolbarContent has no body") }
+    public var body: Never { return fatalError("_DefaultCustomizedToolbarContent has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] {
         let items = base._toolbarItems
         guard let showsByDefault else { return items }
