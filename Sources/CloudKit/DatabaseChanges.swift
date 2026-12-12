@@ -118,7 +118,7 @@ open class CKFetchWebAuthTokenOperation: CKDatabaseOperation, @unchecked Sendabl
 
 #if os(WASI)
 /// Orders records by how far a location field is from a place, nearest first.
-open class CKLocationSortDescriptor: NSSortDescriptor {
+open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
     /// The place distances are measured from.
     public let relativeLocation: CLLocation
 
