@@ -101,8 +101,10 @@ private func comparator<C: TableColumnContent>(of content: C.Type) -> Any.Type {
 
     @Test func wrappedRowContentMakesItsContentsRows() {
         // A wrapper forwards to its content's rows, as perception's tracking view does.
-        let tracked = TrackedContent { TableRow(TableTests.fruits[1]) }
-        #expect(_tableRows(tracked).map(\.value.id) == [2])
+        let tracked: TrackedContent<TableRow<TableTests.Fruit>> = TrackedContent { TableRow(TableTests.fruits[1]) }
+        let rows: [_DeclaredTableRow<TableTests.Fruit>] = _tableRows(tracked)
+        let ids: [Int] = rows.map { $0.value.id }
+        #expect(ids == [2])
     }
 
     @Test func emptyColumnContentMakesNoColumns() {
