@@ -63,7 +63,8 @@ private final class ModificationDelegate: NSObject, ASAccountAuthenticationModif
     }
 
     @Test func urlScopesComeFromWebAddressesOnly() throws {
-        let scope = try #require(ASAutoFillURLScope(url: try #require(URL(string: "https://Example.com:8443/login"))))
+        let address = try #require(URL(string: "https://Example.com:8443/login"))
+        let scope = try #require(ASAutoFillURLScope(url: address))
         #expect(scope.scheme == .https && scope.host == "example.com" && scope.port == 8443 && scope.path == "/login")
         #expect(scope.url.absoluteString == "https://example.com:8443/login")
         #expect(ASAutoFillURLScope(url: try #require(URL(string: "http://example.com/"))) == ASAutoFillURLScope(scheme: .http, host: "example.com"))
