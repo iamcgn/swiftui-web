@@ -4,8 +4,15 @@
 // system's surfaces pick the first one both sides read. SwiftUI re-exports this module, so an
 // app that only imports SwiftUI sees it as before; a model file can import it on its own, as
 // IceCubes' does.
-// Apple's frameworks re-export Foundation: a file importing only this module names Data.
+// Apple's frameworks re-export Foundation: a file importing only this module names Data. Only on
+// wasm, where WebFoundation is the substrate's own: on Apple platforms it is Foundation itself,
+// whose `ObservableObject` (Combine's) would sit beside WebCombine's in every file of
+// SwiftUIWebCore, which re-exports this module.
+#if os(WASI)
 @_exported import WebFoundation
+#else
+import WebFoundation
+#endif
 // UTType, which Apple's module takes from UniformTypeIdentifiers.
 @_exported import struct WebGraphics.UTType
 import WebGraphics
