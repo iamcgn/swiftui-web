@@ -19,6 +19,7 @@ public enum ASAuthorizationResult: @unchecked Sendable {
     case passkeyRegistration(ASAuthorizationPlatformPublicKeyCredentialRegistration)
     case securityKeyAssertion(ASAuthorizationSecurityKeyPublicKeyCredentialAssertion)
     case securityKeyRegistration(ASAuthorizationSecurityKeyPublicKeyCredentialRegistration)
+    case passkeyAccountCreation(ASAuthorizationAccountCreationPlatformPublicKeyCredential)
 
     package init?(_ authorization: ASAuthorization) {
         switch authorization.credential {
@@ -28,6 +29,7 @@ public enum ASAuthorizationResult: @unchecked Sendable {
         case let credential as ASAuthorizationPlatformPublicKeyCredentialRegistration: self = .passkeyRegistration(credential)
         case let credential as ASAuthorizationSecurityKeyPublicKeyCredentialAssertion: self = .securityKeyAssertion(credential)
         case let credential as ASAuthorizationSecurityKeyPublicKeyCredentialRegistration: self = .securityKeyRegistration(credential)
+        case let credential as ASAuthorizationAccountCreationPlatformPublicKeyCredential: self = .passkeyAccountCreation(credential)
         default: return nil
         }
     }
