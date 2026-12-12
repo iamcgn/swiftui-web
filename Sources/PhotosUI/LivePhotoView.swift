@@ -51,7 +51,7 @@ open class PHLivePhotoView: UIView {
     /// The part of the photo shown, in unit coordinates.
     open var contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
     /// The press that plays the photo (playback here begins and ends at once).
-    open private(set) var playbackGestureRecognizer: UIGestureRecognizer = UILongPressGestureRecognizer(target: nil, action: nil)
+    open private(set) var playbackGestureRecognizer: UIGestureRecognizer = UILongPressGestureRecognizer()
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
