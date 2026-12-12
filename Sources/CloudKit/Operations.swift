@@ -19,6 +19,8 @@ open class CKOperation: Operation, @unchecked Sendable {
     }
 
     open var configuration = Configuration()
+    /// The group the operation belongs to, for the CloudKit console's logs.
+    open var group: CKOperationGroup?
     /// A unique identifier of the operation.
     public let operationID: ID = UUID().uuidString
 
