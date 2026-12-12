@@ -80,7 +80,7 @@ public struct TableColumnBuilder<RowValue: Identifiable, Sort> {
         TableColumn(_column: column._column)
     }
 
-    public static func buildBlock<Content: TableColumnContent>(_ content: Content) -> Content { content }
+    public static func buildBlock<Content: TableColumnContent>(_ content: Content) -> Content where Content.TableRowValue == RowValue, Content.TableColumnSortComparator == Sort { content }
 
     public static func buildBlock<C0: TableColumnContent, C1: TableColumnContent>(_ c0: C0, _ c1: C1) -> TupleTableColumnContent<RowValue, Sort, (C0, C1)>
     where C0.TableRowValue == RowValue, C0.TableColumnSortComparator == Sort, C1.TableRowValue == RowValue, C1.TableColumnSortComparator == Sort {

@@ -217,10 +217,11 @@ extension TableHeaderRowContent: TableRowContent {
 /// A result builder that creates table row content from closures.
 @resultBuilder
 public struct TableRowBuilder<Value: Identifiable> {
-    /// Content as itself: a body that never returns (`fatalError()`) is `Never`'s.
-    public static func buildExpression<Content: TableRowContent>(_ content: Content) -> Content { content }
+    /// Row content of the table's row value, as itself: the value types the rows a builder
+    /// closure makes, as a `ForEach` or `Section` of rows infers it.
+    public static func buildExpression<Content: TableRowContent>(_ content: Content) -> Content where Content.TableRowValue == Value { content }
 
-    public static func buildBlock<C: TableRowContent>(_ content: C) -> C { content }
+    public static func buildBlock<C: TableRowContent>(_ content: C) -> C where C.TableRowValue == Value { content }
 
     public static func buildBlock<C0: TableRowContent, C1: TableRowContent>(_ c0: C0, _ c1: C1) -> TupleTableRowContent<Value, (C0, C1)>
     where Value == C0.TableRowValue, C0.TableRowValue == C1.TableRowValue {
@@ -273,13 +274,13 @@ public struct TableRowBuilder<Value: Identifiable> {
     }
 
     /// An `if` without `else`: its content's rows when the condition holds.
-    public static func buildIf<C: TableRowContent>(_ content: C?) -> C? { content }
+    public static func buildIf<C: TableRowContent>(_ content: C?) -> C? where C.TableRowValue == Value { content }
 
-    public static func buildEither<T: TableRowContent, F: TableRowContent>(first: T) -> _ConditionalContent<T, F> where T.TableRowValue == F.TableRowValue {
+    public static func buildEither<T: TableRowContent, F: TableRowContent>(first: T) -> _ConditionalContent<T, F> where T.TableRowValue == Value, T.TableRowValue == F.TableRowValue {
         _ConditionalContent(storage: .trueContent(first))
     }
 
-    public static func buildEither<T: TableRowContent, F: TableRowContent>(second: F) -> _ConditionalContent<T, F> where T.TableRowValue == F.TableRowValue {
+    public static func buildEither<T: TableRowContent, F: TableRowContent>(second: F) -> _ConditionalContent<T, F> where T.TableRowValue == Value, T.TableRowValue == F.TableRowValue {
         _ConditionalContent(storage: .falseContent(second))
     }
 }
