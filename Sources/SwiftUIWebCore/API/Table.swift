@@ -189,8 +189,15 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
                 var cells: [AnyView] = []
                 for column in columns { cells.append(column.content(row.value)) }
                 for decorate in row._decoration.cells { cells = cells.map(decorate) }
-                if let binding = row.isExpanded { bindings[id] = binding }
-                let isExpanded = row.isExpanded?.wrappedValue ?? expanded.contains(id)
+                // No `??` here: its autoclosure would capture `id`, which the release wasm
+                // build's region isolation counts as sending it.
+                let isExpanded: Bool
+                if let binding = row.isExpanded {
+                    bindings[id] = binding
+                    isExpanded = binding.wrappedValue
+                } else {
+                    isExpanded = expanded.contains(id)
+                }
                 result.append(_TableRow(id: id, cells: cells, level: level, hasChildren: row.children != nil, isExpanded: isExpanded,
                                         selectable: row._decoration.selectable))
                 if let children = row.children, isExpanded { for child in children { addDeclared(child, level: level + 1) } }
