@@ -458,7 +458,7 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                     return
                 }
             }
-            guard let selection = view.selection else { return }
+            guard let selection = view.selection, row.selectable else { return }
             selection.toggle(row.id)
             selectionAnchor = index
             runtime.focus(semanticsIdentifier: identifier)
@@ -507,10 +507,12 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         case .end: target = ids.count - 1
         default: return false
         }
+        // Rows whose selection is disabled are left out of what the keys select.
         if press.modifiers.contains(.shift), let anchor = selectionAnchor ?? current {
             selectionAnchor = anchor
-            selection.select(Array(ids[min(anchor, target)...max(anchor, target)]))
-        } else {
+            let span = view.rows[min(anchor, target)...max(anchor, target)]
+            selection.select(span.filter(\.selectable).map(\.id))
+        } else if view.rows[target].selectable {
             selectionAnchor = target
             selection.select([ids[target]])
         }
