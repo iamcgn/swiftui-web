@@ -505,6 +505,9 @@ public enum TextMetricsRequests {
         for word in ["No Mail", "No Items", "Nothing Here", "No Results"] {
             requests.append(TextMetricRequest(word, .style("title3", weight: "bold")))
         }
+        // ios/unavailable/sizes: the action is a plain button in the subheadline style.
+        requests.append(TextMetricRequest("Retry", .style("subheadline")))
+        requests.append(TextMetricRequest("Retry", .style("subheadline"), width: 320))
         for word in ["Try again later.", "Add one.", "Search again.", "Check the spelling or try a new search."] {
             requests.append(TextMetricRequest(word, .style("title3")))
             requests.append(TextMetricRequest(word, .style("title3"), width: 320))

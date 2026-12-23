@@ -594,10 +594,11 @@
         {
           "api": "ContentUnavailableView (label/description/actions, title+image, .search) / SearchUnavailableContent",
           "status": "full",
-          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. Open: macOS 27 list insets and buttons. ContentUnavailableView.search is built from SearchUnavailableContent's Label, Description and Actions, as Apple's is (2026-12-15)",
+          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. iOS 27 measured on its own (2026-12-23, ios/unavailable/sizes): a primary title, a secondary 40.5 pt symbol 16 from the top and 20 above the title, the description 3 below, small actions 30 below it, 19 beneath (16 with actions): 123.5, 181.5 and 202.5 tall. Open: macOS 27 list insets and buttons. ContentUnavailableView.search is built from SearchUnavailableContent's Label, Description and Actions, as Apple's is (2026-12-15)",
           "fixtures": [
             "unavailable/corners",
             "ios/unavailable/basic",
+            "ios/unavailable/sizes",
             "unavailable/basic"
           ]
         },

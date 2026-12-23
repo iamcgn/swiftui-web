@@ -177,6 +177,21 @@ extension PlatformMetricsTable {
         t.datePills = true
         t.listSelectionInset = 0
         t.listSelectionCornerRadius = 0
+        // ContentUnavailableView (iOS 27, ios/unavailable/sizes probed 2026-12-23): 16 above the
+        // symbol (a 56.5 × 40.5 tray), the title 20 below it, the description 3 below the title
+        // and 27 above what follows; 19 beneath (label 123.5, + description 181.5), the
+        // small actions 3 further down and 16 from the bottom (202.5).
+        t.unavailableIconSize = 40.5
+        t.unavailableTopPadding = 16
+        t.unavailableIconGap = 20
+        t.unavailableDescriptionGap = 3
+        t.unavailableDescriptionBottom = 27
+        t.unavailableActionsGap = 3
+        t.unavailableBottomPadding = 19
+        t.unavailableActionsBottomPadding = 16
+        t.unavailableTitleIsPrimary = true
+        t.unavailableIconIsSecondary = true
+        t.unavailableActionsAreSmall = true
         t.listSelectionFill = RGBA(r: 209, g: 209, b: 214)
         t.listEditLeadingInset = 40
         t.listEditGripWidth = 40

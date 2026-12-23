@@ -557,6 +557,9 @@ extension PlatformMetrics {
     package static var unavailableActionsGap: CGFloat { current.unavailableActionsGap }
     package static var unavailableBottomPadding: CGFloat { current.unavailableBottomPadding }
     package static var unavailableActionsBottomPadding: CGFloat { current.unavailableActionsBottomPadding }
+    package static var unavailableTitleIsPrimary: Bool { current.unavailableTitleIsPrimary }
+    package static var unavailableIconIsSecondary: Bool { current.unavailableIconIsSecondary }
+    package static var unavailableActionsAreSmall: Bool { current.unavailableActionsAreSmall }
     package static var gridItemSpacing: CGFloat { current.gridItemSpacing }
     package static var disclosureRowPadding: CGFloat { current.disclosureRowPadding }
     package static var disclosureChevronWidth: CGFloat { current.disclosureChevronWidth }
