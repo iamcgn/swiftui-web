@@ -56,7 +56,9 @@ jobs:
               scripts/build-wasm.sh "$APP" > "$GITHUB_WORKSPACE/size/$side-build.log" 2>&1 \
                 || { tail -50 "$GITHUB_WORKSPACE/size/$side-build.log"; exit 1; }
               git checkout -- "$APP/Package.swift"
-              cp "$APP/.build/wasm/wasm32-unknown-wasip1/release/$NAME.wasm" "$GITHUB_WORKSPACE/size/$side-linked.wasm"
+              # The linked module (before PackageToJS's wasm-opt): Swift 6.4's default build system
+              # keeps it outside wasm32-unknown-wasip1/release, so the newest one outside PackageToJS's outputs.
+              cp "$(find "$APP/.build/wasm" -name "$NAME.wasm" -not -path '*/outputs/*' -type f -print0 | xargs -0 ls -t | head -1)" "$GITHUB_WORKSPACE/size/$side-linked.wasm"
               cp "$APP/.build/wasm/plugins/PackageToJS/outputs/Package/$NAME.wasm" "$GITHUB_WORKSPACE/size/$side.wasm"
             )
           done
