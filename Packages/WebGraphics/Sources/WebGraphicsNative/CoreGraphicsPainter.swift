@@ -70,6 +70,8 @@ public final class CoreGraphicsPainter {
         case masked
         /// The group draws into a bitmap; `endGroup` draws it back through the projection.
         case projection(parent: CGContext, projection: DisplayProjection, device: CGRect)
+        /// Masked content inside a transparency layer of its own.
+        case maskedLayer
     }
 
     public func paint(_ list: DisplayList, into root: CGContext) {
@@ -172,7 +174,11 @@ public final class CoreGraphicsPainter {
                 } else {
                     ctx.clip(to: .null)
                 }
-                groups.append(.masked)
+                // The content composites as one picture through the mask: drawn straight under
+                // the clip, two overlapping fills under a half mask would each be halved and
+                // show their overlap (`canvas/draw-layer`).
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                groups.append(.maskedLayer)
             case .beginProjection(let projection, let bounds):
                 // The group paints into a bitmap covering its device-space box, as it would
                 // without the projection; `endGroup` draws the bitmap back in strips.
@@ -216,6 +222,9 @@ public final class CoreGraphicsPainter {
                     ctx = parent
                     if let image { Self.draw(image, at: device, through: projection, into: parent) }
                 case .masked:
+                    ctx.restoreGState()
+                case .maskedLayer:
+                    ctx.endTransparencyLayer()
                     ctx.restoreGState()
                 case .mask(let parent, let device):
                     // A mask without content: drop the bitmap (or the empty clip).
