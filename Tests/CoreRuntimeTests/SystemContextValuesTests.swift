@@ -189,7 +189,8 @@ import SwiftUIWebHeadless
                 runtime.mount(importer)
             }
             for _ in 0..<3 { runtime.layout(in: CGSize(width: 50, height: 50)) }
-            let request = try? #require(requests.first)
+            #expect(requests.count == 1)
+            let request = requests.first
             if filtered {
                 let test = request?.isURLEnabled
                 #expect(test?(URL(fileURLWithPath: "/notes/allowed.txt")) == true)
