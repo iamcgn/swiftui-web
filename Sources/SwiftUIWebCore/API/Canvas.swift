@@ -83,6 +83,10 @@ package final class _GraphicsRecorder {
     /// The union of the bounds of the operations recorded since a `drawLayer` began (the box
     /// its layer is composited over; a text's ink is not in the list's own extent).
     package var extent = CGRect.null
+    /// Whether an operation blended with a mode that reads or erases the destination's alpha
+    /// (the Porter-Duff operators): the drawing's destination is the canvas's own layer, as in
+    /// SwiftUI, so the canvas paints in a group and not straight onto what is under it.
+    package var blendsWithOwnLayer = false
 
     package init(environment: EnvironmentValues, textEngine: any TextEngine, scale: CGFloat) {
         self.environment = environment
@@ -240,14 +244,22 @@ public struct GraphicsContext {
     /// Records one operation inside the context's state: its opacity group, its clips, and the
     /// filters and blend mode as effect groups over `bounds` (each operation on its own, as
     /// SwiftUI applies them).
-    @MainActor private func withState(bounds: CGRect = .zero, _ body: (inout DisplayList) -> Void) {
+    ///
+    /// `coverage` is the shape a fill or stroke covers. Core Graphics composites inside the shape
+    /// only, which matters for the blend modes that change the canvas where the source is clear
+    /// (`copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop`): their blend group
+    /// composites over its whole bounds, so the shape is a clip around it.
+    @MainActor private func withState(bounds: CGRect = .zero, coverage: (path: Path, eoFill: Bool)? = nil, _ body: (inout DisplayList) -> Void) {
         if !bounds.isEmpty { recorder.extent = recorder.extent.union(bounds) }
         let needsGroup = opacity < 1
-        let needsClip = !clips.isEmpty
+        let confined = confinesBlend ? coverage : nil
+        if blendMode._displayMode?._readsDestinationAlpha == true { recorder.blendsWithOwnLayer = true }
+        let needsClip = !clips.isEmpty || confined != nil
         if needsGroup { recorder.list.append(.beginGroup(opacity: opacity)) }
         if needsClip {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
+            if let confined { recorder.list.append(.clipPath(confined.path, eoFill: confined.eoFill)) }
         }
         var stages: [EffectStage] = []
         var projection = CGAffineTransform.identity
@@ -383,6 +395,14 @@ public struct GraphicsContext {
                             0, 0, 0, slope, (inclusive ? 1 : 0) - slope * edge])
     }
 
+    /// Whether the blend mode changes the canvas where the source is clear, so that a fill or
+    /// stroke is confined to its shape by a clip (see `withState`).
+    private var confinesBlend: Bool { blendMode._displayMode?._changesDestinationUnderClearSource ?? false }
+
+    /// The colour a fill or stroke paints with: `clear` erases under the whole shape whatever
+    /// the colour's alpha, so its source is opaque.
+    private func ink(_ color: RGBA) -> RGBA { blendMode == .clear ? RGBA(r: 0, g: 0, b: 0) : color }
+
     /// Appends commands recorded in another space, `base` mapping the context's untransformed
     /// space into it (a text run's glyphs for a text renderer): drawn through the context's
     /// transform, opacity and clips.
@@ -435,10 +455,17 @@ public struct GraphicsContext {
             return
         }
         if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
-            withState(bounds: transformed.boundingRect) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
+            withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
             return
         }
-        let color = shading.resolve(in: environment)
+        let color = ink(shading.resolve(in: environment))
+        if confinesBlend {
+            // The shape is the clip: the colour fills its box, so the shape's edge is covered
+            // once (by the clip), not twice.
+            let box = transformed.boundingRect
+            withState(bounds: box, coverage: (transformed, style.isEOFilled)) { $0.append(.fillRect(box.insetBy(dx: -1, dy: -1), color)) }
+            return
+        }
         withState(bounds: transformed.boundingRect) { $0.append(.fillPath(transformed, color, eoFill: style.isEOFilled)) }
     }
 
@@ -450,14 +477,18 @@ public struct GraphicsContext {
     /// Strokes a path with the given shading and stroke style.
     @MainActor private func _stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         guard opacity > 0 else { return }
-        let color = shading.resolve(in: environment)
+        let color = ink(shading.resolve(in: environment))
         let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
         var scaled = style
         scaled.lineWidth = style.lineWidth * (scale > 0 ? scale : 1)
         let transformed = path.applying(transform)
         let bounds = transformed.boundingRect.insetBy(dx: -scaled.lineWidth, dy: -scaled.lineWidth)
         if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
-            withState(bounds: bounds) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
+            withState(bounds: bounds, coverage: confinesBlend ? (transformed.strokedPath(scaled), false) : nil) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
+            return
+        }
+        if confinesBlend {
+            withState(bounds: bounds, coverage: (transformed.strokedPath(scaled), false)) { $0.append(.fillRect(bounds.insetBy(dx: -1, dy: -1), color)) }
             return
         }
         withState(bounds: bounds) { $0.append(.strokePath(transformed, style: scaled, color)) }
