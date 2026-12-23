@@ -296,7 +296,7 @@ package final class PresentationNode: ViewNode {
                     return
                 }
                 let margin = PlatformMetrics.sheetMargin
-                let y = min(max(margin, (source.midY - size.height / 2).rounded()), max(margin, window.height - size.height - margin))
+                let y = min(max(margin, (source.midY - size.height / 2).rounded(.down)), max(margin, window.height - size.height - margin))
                 panel = CGRect(x: x, y: y, width: size.width, height: size.height)
                 arrow = nil
                 contentFrame = panel
