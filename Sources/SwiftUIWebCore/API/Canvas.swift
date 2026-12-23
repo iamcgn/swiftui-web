@@ -255,7 +255,6 @@ public struct GraphicsContext {
         let confined = confinesBlend ? coverage : nil
         if blendMode._displayMode?._readsDestinationAlpha == true { recorder.blendsWithOwnLayer = true }
         let needsClip = !clips.isEmpty || confined != nil
-        if needsGroup { recorder.list.append(.beginGroup(opacity: opacity)) }
         if needsClip {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
@@ -280,37 +279,46 @@ public struct GraphicsContext {
             default: stages.append(.effect(filter.effect(in: environment)))
             }
         }
-        if let mode = blendMode._displayMode, mode != .normal { stages.append(.effect(.blend(mode))) }
-        for mask in layerMasks {
-            recorder.list.append(.beginMask(bounds: bounds))
-            if mask.inverse {
-                // An inverse layer masks by one minus its alpha (measured, `canvas/clip-layer`):
-                // the mask is the operation's whole box with the layer erased from it, in ops
-                // every painter already has. The box is a point wider than the operation so its
-                // own antialiased edge never thins the drawing's.
-                let cover = bounds.insetBy(dx: -1, dy: -1)
-                recorder.list.append(.fillRect(cover, RGBA(r: 0, g: 0, b: 0)))
-                recorder.list.append(.beginBlend(.destinationOut, bounds: cover))
-                recorder.list.commands += mask.commands
-                recorder.list.append(.endGroup)
+        // The blend mode is the outermost group: the operation is finished first (its filters,
+        // the layer masks, the context's opacity) and then blended with the canvas, as SwiftUI
+        // does (`canvas/blend-effects`). Inside another group it would blend with that group's
+        // empty layer, which is no blend at all.
+        var blending = PaintContext(origin: .zero, scale: recorder.scale)
+        if let mode = blendMode._displayMode, mode != .normal { blending.effects = [.blend(mode)] }
+        let alpha = opacity, masks = layerMasks
+        blending.withEffects(bounds.applying(projection), into: &recorder.list) { list in
+            if needsGroup { list.append(.beginGroup(opacity: alpha)) }
+            for mask in masks {
+                list.append(.beginMask(bounds: bounds))
+                if mask.inverse {
+                    // An inverse layer masks by one minus its alpha (measured, `canvas/clip-layer`):
+                    // the mask is the operation's whole box with the layer erased from it, in ops
+                    // every painter already has. The box is a point wider than the operation so its
+                    // own antialiased edge never thins the drawing's.
+                    let cover = bounds.insetBy(dx: -1, dy: -1)
+                    list.append(.fillRect(cover, RGBA(r: 0, g: 0, b: 0)))
+                    list.append(.beginBlend(.destinationOut, bounds: cover))
+                    list.commands += mask.commands
+                    list.append(.endGroup)
+                } else {
+                    list.commands += mask.commands
+                }
+                list.append(.beginMasked)
+            }
+            if projection == .identity {
+                record(stages[...], bounds: bounds, into: &list, body)
             } else {
-                recorder.list.commands += mask.commands
+                record(stages[...], bounds: bounds.applying(projection), into: &list) { list in
+                    list.append(.save)
+                    list.append(.concat(projection))
+                    body(&list)
+                    list.append(.restore)
+                }
             }
-            recorder.list.append(.beginMasked)
+            for _ in masks { list.append(.endGroup) }
+            if needsGroup { list.append(.endGroup) }
         }
-        if projection == .identity {
-            record(stages[...], bounds: bounds, into: &recorder.list, body)
-        } else {
-            record(stages[...], bounds: bounds.applying(projection), into: &recorder.list) { list in
-                list.append(.save)
-                list.append(.concat(projection))
-                body(&list)
-                list.append(.restore)
-            }
-        }
-        for _ in layerMasks { recorder.list.append(.endGroup) }
         if needsClip { recorder.list.append(.restore) }
-        if needsGroup { recorder.list.append(.endGroup) }
     }
 
     /// One step between an operation and the canvas, outermost first: an effect group, or an
@@ -397,7 +405,10 @@ public struct GraphicsContext {
 
     /// Whether the blend mode changes the canvas where the source is clear, so that a fill or
     /// stroke is confined to its shape by a clip (see `withState`).
-    private var confinesBlend: Bool { blendMode._displayMode?._changesDestinationUnderClearSource ?? false }
+    ///
+    /// Not under a filter: a filtered operation is a picture of its own (a blur reaches past the
+    /// shape), composited over its bounds.
+    private var confinesBlend: Bool { filters.isEmpty && (blendMode._displayMode?._changesDestinationUnderClearSource ?? false) }
 
     /// The colour a fill or stroke paints with: `clear` erases under the whole shape whatever
     /// the colour's alpha, so its source is opaque.
