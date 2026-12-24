@@ -157,14 +157,24 @@ open class UIPopoverPresentationController: UIPresentationController {
     /// The direction the arrow points once presented.
     public internal(set) var arrowDirection: UIPopoverArrowDirection = .unknown
 
-    /// The rectangle the popover points at, in the window.
-    func sourceFrame(in window: UIView) -> CGRect? {
+    /// The rectangle the popover points at, in `container` (the presentation container over the
+    /// window). A bar button item is found among the window's bars (a navigation bar or a
+    /// toolbar), not inside the container, which holds only the presented card.
+    func sourceFrame(in container: UIView) -> CGRect? {
         if let sourceView {
             let rect = sourceRect.isNull ? sourceView.bounds : sourceRect
-            return sourceView.convert(rect, to: window)
+            return sourceView.convert(rect, to: container)
         }
-        if let barButtonItem, let platter = window.firstDescendant(where: { ($0 as? BarPlatterButton)?.item === barButtonItem }) {
-            return platter.convert(platter.bounds, to: window)
+        if let barButtonItem {
+            // An item with a custom view points at that view, not at the slot holding it.
+            if let custom = barButtonItem.customView, custom.window != nil, !custom.isDescendant(of: container) {
+                return custom.convert(custom.bounds, to: container)
+            }
+            let root = container.window ?? container
+            let platter = root.firstDescendant { view in
+                !view.isDescendant(of: container) && (view as? BarPlatterButton)?.item === barButtonItem
+            }
+            if let platter { return platter.convert(platter.bounds, to: container) }
         }
         return nil
     }
