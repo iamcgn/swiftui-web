@@ -3,7 +3,10 @@
 # spread around the decision 0006 budget). Runs on changes to Tools/Size or by hand.
 name: Size reproducibility
 on:
+  # Main only: a branch that changes these files would otherwise queue a laptop run on every
+  # push. Dispatch the workflow on a branch to try it there.
   push:
+    branches: [main]
     paths: ['Tools/Size/**', '.github/workflows/size-repro.yml']
   workflow_dispatch:
 env:
@@ -25,11 +28,14 @@ jobs:
         run: |
           . ~/.swiftly/env.sh
           mkdir -p .build/size
+          # The linked module (before PackageToJS's wasm-opt): Swift 6.4's default build system
+          # keeps it outside wasm32-unknown-wasip1/release, so look for the newest one.
+          linked() { find Examples/Counter/.build/wasm -name Counter.wasm -not -path '*/outputs/*' -type f -print0 | xargs -0 ls -t | head -1; }
           for n in a b; do
             rm -rf Examples/Counter/.build
             scripts/build-wasm.sh Examples/Counter
             cp Examples/Counter/.build/wasm/plugins/PackageToJS/outputs/Package/Counter.wasm .build/size/$n.wasm
-            cp Examples/Counter/.build/wasm/wasm32-unknown-wasip1/release/Counter.wasm .build/size/$n-linked.wasm
+            cp "$(linked)" .build/size/$n-linked.wasm
             scripts/size-gate.sh Examples/Counter 99999999
             # The same objects linked again with a map, to name what lies at each data address. The
             # map flag goes in Counter's wasm-only linker settings (a command-line -Xlinker also
@@ -40,7 +46,7 @@ jobs:
             (cd Examples/Counter && . ../../scripts/env.sh && swift build --swift-sdk "swift-$(cat ../../.swift-version)-RELEASE_wasm" \
               --scratch-path .build/wasm -c release -Xswiftc -Osize -Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen --product Counter)
             cp .build/size/Package.swift.orig Examples/Counter/Package.swift
-            cp Examples/Counter/.build/wasm/wasm32-unknown-wasip1/release/Counter.wasm .build/size/$n-mapped.wasm
+            cp "$(linked)" .build/size/$n-mapped.wasm
             ls -l .build/size
           done
       - name: Compare the two
