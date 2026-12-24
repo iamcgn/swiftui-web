@@ -4,6 +4,12 @@
 extension PlatformMetricsTable {
     package static let iOS: PlatformMetricsTable = {
         let t = PlatformMetricsTable()
+        applyIOS(to: t)
+        return t
+    }()
+
+    /// Sets the iOS values on `t` (a table holding macOS's).
+    package static func applyIOS(to t: PlatformMetricsTable) {
         t.disabledLabelOpacity = 0.24                                   // ios/toggle/basic `disabled`: 52 over the label's 215
         // Buttons (ios/button/basic): body labels, 12 pt sideways and 7 pt vertical padding in a capsule.
         t.buttonHorizontalPadding = 12
@@ -210,6 +216,5 @@ extension PlatformMetricsTable {
         t.listSelectionFill = RGBA(r: 209, g: 209, b: 214)
         t.listEditLeadingInset = 40
         t.listEditGripWidth = 40
-        return t
-    }()
+    }
 }

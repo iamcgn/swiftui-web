@@ -292,8 +292,10 @@ enum Generator {
             .write(to: dir.appendingPathComponent("frames.json"))
 
         let uiKitVersion = Bundle(identifier: "com.apple.UIKit")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
         let meta: [String: Any] = [
             "macOS": osVersion,
+            "os": "iOS \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion == 0 ? "" : ".\(os.patchVersion)"),   // decision 0028
             "uiKit": uiKitVersion,
             "scale": 2,
             "generated": ISO8601DateFormatter().string(from: Date()),

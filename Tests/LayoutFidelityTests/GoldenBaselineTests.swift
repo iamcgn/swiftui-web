@@ -1,0 +1,69 @@
+// Decision 0028: the goldens move to macOS 27.0.1 and iOS 27.2 family by family. Each golden's
+// meta.json says which OS it came from; FixtureKit's generated `GoldenBaselines.previous` lists
+// the fixtures still on the previous baseline, which FixtureRunner runs against that baseline's
+// metrics. This keeps the generated list equal to what the goldens on disk say
+// (`scripts/golden-baselines.py --write` after recapturing a family).
+#if !os(WASI)
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import FixtureKit
+import SwiftUIWebFixtures
+import Foundation
+
+@Suite struct GoldenBaselineTests {
+    private struct Meta: Decodable {
+        let os: String?
+        let macOS: String?
+    }
+
+    /// The OS's major version a golden's meta.json records ("os": "iOS 27.2" since the decision,
+    /// the bare "macOS": "26.2.0" before it).
+    private static func major(of meta: Meta) -> Int? {
+        if let os = meta.os, let version = os.split(separator: " ").last { return version.split(separator: ".").first.flatMap { Int($0) } }
+        return meta.macOS?.split(separator: ".").first.flatMap { Int($0) }
+    }
+
+    private static func previousOnDisk() throws -> Set<String> {
+        let root = Goldens.root
+        var previous: Set<String> = []
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.lastPathComponent == "meta.json" else { continue }
+            let name = url.deletingLastPathComponent().path.dropFirst(root.path.count).drop { $0 == "/" }
+            guard !name.hasPrefix("uikit/") else { continue }
+            let meta = try JSONDecoder().decode(Meta.self, from: Data(contentsOf: url))
+            let major = try #require(Self.major(of: meta), "\(name): meta.json names no OS")
+            if major < 27 { previous.insert(String(name)) }
+        }
+        return previous
+    }
+
+    @Test func theGeneratedListMatchesTheGoldensOnDisk() throws {
+        let onDisk = try Self.previousOnDisk()
+        let missing = onDisk.subtracting(GoldenBaselines.previous).sorted()
+        let stale = GoldenBaselines.previous.subtracting(onDisk).sorted()
+        #expect(missing.isEmpty, "on the previous baseline but not listed (run scripts/golden-baselines.py --write): \(missing)")
+        #expect(stale.isEmpty, "listed but no longer on the previous baseline (run scripts/golden-baselines.py --write): \(stale)")
+    }
+
+    /// A fixture on the previous baseline runs with that baseline's profile, a moved one with
+    /// the profile the runtime ships.
+    @Test @MainActor func runnersTakeTheBaselineTheirGoldenCameFrom() throws {
+        let fixtures = AllFixtures.all
+        if let old = fixtures.first(where: { GoldenBaselines.previous.contains($0.name) }) {
+            #expect(FixtureRunner(old).runtime.rootEnvironment.platformProfile.isPreviousBaseline)
+        }
+        if let moved = fixtures.first(where: { !GoldenBaselines.previous.contains($0.name) }) {
+            #expect(!FixtureRunner(moved).runtime.rootEnvironment.platformProfile.isPreviousBaseline)
+        }
+    }
+
+    /// Until a family moves a metric, the previous tables hold the same values as the shipped ones.
+    @Test func thePreviousProfilesKeepTheirPlatform() {
+        #expect(PlatformProfile.iOS26.isIOS && !PlatformProfile.macOS26.isIOS)
+        #expect(PlatformProfile.iOS26.isPreviousBaseline && PlatformProfile.macOS26.isPreviousBaseline)
+        #expect(!PlatformProfile.iOS.isPreviousBaseline && !PlatformProfile.macOS.isPreviousBaseline)
+    }
+}
+#endif

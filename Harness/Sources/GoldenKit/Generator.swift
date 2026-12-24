@@ -213,6 +213,25 @@ public enum Generator {
         return "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
     }
 
+    /// The OS the golden was captured on, by name: "macOS 27.0.1" or "iOS 27.2" (decision 0028;
+    /// the "macOS" key holds the bare version on either platform and stays for older readers).
+    static var osName: String {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        #if os(iOS)
+        let name = "iOS"
+        #else
+        let name = "macOS"
+        #endif
+        return "\(name) \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion == 0 ? "" : ".\(os.patchVersion)")
+    }
+
+    /// The OS build ("24B8117"), read from the version string ("Version 27.2 (Build 24B8117)").
+    static var osBuild: String {
+        let text = ProcessInfo.processInfo.operatingSystemVersionString
+        guard let start = text.range(of: "(Build "), let end = text[start.upperBound...].firstIndex(of: ")") else { return "" }
+        return String(text[start.upperBound..<end])
+    }
+
     static func generateTextMetrics(into root: URL) throws {
         var entries: [String: [String: Double]] = [:]
         var fonts: [String: [String: Double]] = [:]
@@ -301,6 +320,8 @@ public enum Generator {
         let swiftUIVersion = Bundle(identifier: "com.apple.SwiftUI")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
         let meta: [String: Any] = [
             "macOS": osVersion,
+            "os": osName,
+            "osBuild": osBuild,
             "swiftUI": swiftUIVersion,
             "scale": 2,
             "generated": ISO8601DateFormatter().string(from: Date()),
