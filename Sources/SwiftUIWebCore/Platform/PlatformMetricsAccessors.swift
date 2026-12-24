@@ -692,6 +692,7 @@ extension PlatformMetrics {
     package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
     package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
     package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
+    package static var disabledLinkRowOpacity: Double { current.disabledLinkRowOpacity }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }
     package static var navigationLargeTitleTop: CGFloat { current.navigationLargeTitleTop }

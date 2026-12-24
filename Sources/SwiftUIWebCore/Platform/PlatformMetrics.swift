@@ -872,6 +872,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronAlpha = 0.3
     package var listLinkChevronColor = RGBA(r: 60, g: 60, b: 67)       // tertiaryLabel: (197, 197, 199) over white at 0.3 (ios/nav/basic, ios/controls/settings)
     package var listLinkChevronColorDark = RGBA(r: 235, g: 235, b: 245) // the dark tertiaryLabel (UIKit's documented value; no dark golden shows a chevron)
+    package var disabledLinkRowOpacity = 0.5                       // a link row with no stack above it: label and chevron (iOS 26/27, macOS 27)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
