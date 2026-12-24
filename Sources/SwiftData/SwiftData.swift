@@ -984,7 +984,20 @@ public final class _ModelStore: @unchecked Sendable {
     private var contexts: [_WeakContext] = []
     final class _WeakContext { weak var context: ModelContext?; init(_ context: ModelContext) { self.context = context } }
     func attach(_ context: ModelContext) { contexts.append(_WeakContext(context)); contexts.removeAll { $0.context == nil } }
-    func didSave(by saver: ModelContext) { for entry in contexts { entry.context?.storeDidSave(by: saver) } }
+    func didSave(by saver: ModelContext) {
+        for entry in contexts { entry.context?.storeDidSave(by: saver) }
+        for watcher in saveWatchers { watcher.run() }
+    }
+    /// Told after every save in any context of the store (`HistoryObserver`).
+    private var saveWatchers: [(id: Int, run: @Sendable () -> Void)] = []
+    private var nextSaveWatcher = 1
+    /// Tells `run` after every save in the store; the returned closure stops it.
+    func watchSaves(_ run: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        let id = nextSaveWatcher
+        nextSaveWatcher += 1
+        saveWatchers.append((id, run))
+        return { [weak self] in self?.saveWatchers.removeAll { $0.id == id } }
+    }
 
     /// Rows another context saved that `context` does not hold yet: made and adopted, their
     /// relationships resolved (what one context's `@Query` sees after a model actor's save).
