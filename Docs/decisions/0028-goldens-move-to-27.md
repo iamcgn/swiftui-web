@@ -36,7 +36,8 @@ sizes).
   (`PlatformMetricsPrevious.swift`: a family's PR that changes a metric sets its old value
   there, naming a fixture that still needs it). `FixtureRunner` picks the profile from
   `GoldenBaselines.previous`, a list generated from the goldens' `meta.json`
-  (`scripts/golden-baselines.py --write`; `GoldenBaselineTests` fails when it is stale). All
+  (`scripts/golden-baselines.py --write`; `GoldenBaselineTests` fails when a golden from the
+  previous baseline is not listed, and `--check` when the list differs at all). All
   three tiers run fixtures through `FixtureRunner`, so they agree.
 - `scripts/gen-goldens-sim.sh` captures on iOS 27.2 by default (`IOS_RUNTIME` still selects
   another runtime). `scripts/gen-goldens.sh` captures on the Mac it runs on; the Mac is on

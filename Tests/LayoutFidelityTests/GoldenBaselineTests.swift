@@ -1,7 +1,7 @@
 // Decision 0028: the goldens move to macOS 27.0.1 and iOS 27.2 family by family. Each golden's
 // meta.json says which OS it came from; FixtureKit's generated `GoldenBaselines.previous` lists
 // the fixtures still on the previous baseline, which FixtureRunner runs against that baseline's
-// metrics. This keeps the generated list equal to what the goldens on disk say
+// metrics. This checks the generated list against what the goldens on disk say
 // (`scripts/golden-baselines.py --write` after recapturing a family).
 #if !os(WASI)
 import Testing
@@ -39,12 +39,14 @@ import Foundation
         return previous
     }
 
-    @Test func theGeneratedListMatchesTheGoldensOnDisk() throws {
+    /// Every golden from the previous baseline is listed. A listed fixture whose golden has since
+    /// been recaptured is not a failure here: a PR that recaptures goldens can merge beside one
+    /// that regenerated the list, and that fixture's own frames and pixels fail if the two
+    /// baselines differ for it. `scripts/golden-baselines.py --check` is the strict form.
+    @Test func everyGoldenOnThePreviousBaselineIsListed() throws {
         let onDisk = try Self.previousOnDisk()
         let missing = onDisk.subtracting(GoldenBaselines.previous).sorted()
-        let stale = GoldenBaselines.previous.subtracting(onDisk).sorted()
         #expect(missing.isEmpty, "on the previous baseline but not listed (run scripts/golden-baselines.py --write): \(missing)")
-        #expect(stale.isEmpty, "listed but no longer on the previous baseline (run scripts/golden-baselines.py --write): \(stale)")
     }
 
     /// A fixture on the previous baseline runs with that baseline's profile, a moved one with
