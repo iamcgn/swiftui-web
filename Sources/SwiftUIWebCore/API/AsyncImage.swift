@@ -168,7 +168,7 @@ package struct WeakAsyncImageNode {
 }
 
 package struct AsyncImageURLSessionKey: EnvironmentKey {
-    package nonisolated(unsafe) static let defaultValue: URLSession? = nil
+    package static let defaultValue: URLSession? = nil
 }
 
 extension EnvironmentValues {
