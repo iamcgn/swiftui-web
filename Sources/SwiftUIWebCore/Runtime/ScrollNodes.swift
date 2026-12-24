@@ -2,6 +2,12 @@
 // offset, programmatic scrolling and user scrolling (wheel, pan, momentum). Measured behaviours
 // are in Docs/elements/ScrollView.md; every constant is in PlatformMetrics.
 
+/// A scroll view that can glide to a programmatic target (`withAnimation { proxy.scrollTo(id) }`).
+@MainActor
+package protocol _ScrollGliding: AnyObject {
+    var isGliding: Bool { get }
+}
+
 /// A node `ScrollViewProxy.scrollTo` can address.
 @MainActor
 package protocol _ScrollTarget: AnyObject {
@@ -74,7 +80,7 @@ extension _Scrollable {
     package var dismissesKeyboardOnScroll: Bool { false }
 }
 
-package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, _ScrollTarget, _Scrollable, _RelativeFrameContainer {
+package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, _ScrollTarget, _Scrollable, _RelativeFrameContainer, _ScrollGliding {
     override package var clipsHitTesting: Bool { true }
     package private(set) var child: TypedNode<VStack<Content>>!
 
@@ -750,6 +756,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         indicatorHold = PlatformMetrics.scrollerHoldSeconds
     }
 
+    package var isGliding: Bool { scrollAnimation != nil }
+
     private func stopScrollAnimation() {
         guard scrollAnimation != nil else { return }
         scrollAnimation = nil
@@ -1028,6 +1036,11 @@ extension Runtime {
 
     /// Advances scroll momentum and indicator fades by `elapsed` seconds. Hosts call this once
     /// per frame; true means another frame is needed.
+    /// Whether a scroll view is gliding to a programmatic target under an animation.
+    public var isGlidingToScrollTarget: Bool {
+        animatingScrollNodes.contains { ($0 as? _ScrollGliding)?.isGliding == true }
+    }
+
     public func advanceScrollAnimations(elapsed: Double) -> Bool {
         animatingScrollNodes.removeAll { !$0.isMounted }
         animatingScrollNodes = animatingScrollNodes.filter { $0.advance(elapsed: elapsed) }
