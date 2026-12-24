@@ -18,7 +18,7 @@ Apple docs: [offset(x:y:)](https://developer.apple.com/documentation/swiftui/vie
 | `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)` | implemented: the turned view in perspective, as measured (2026-12-23, `transform/perspective`; see "Perspective") |
 | `projectionEffect(_:)`, `ProjectionTransform` (`init(CGAffineTransform)`, `affine`, `concatenating`, `inverted`, `invert`, `isAffine`, `CGPoint.applying`) | implemented: the whole matrix about the view's origin, perspective terms included (`transform/3d` `projected`, `transform/perspective` `projected`) |
 | `GeometryEffect` (`effectValue(size:)`, `animatableData`, `ignoredByLayout()`), `View.modifier(_: GeometryEffect)` | implemented: the effect's projection at the view's size about the origin, perspective terms included (`transform/perspective` `effect`); a changed `animatableData` tweens under an animation (`transform/3d` `skewed`, exact) |
-| Hit testing through rotations, scales, affine, projection and 3D effects | implemented: a press maps back through the effect's inverse (`hitTestTransform`), so a turned button is hit where it paints |
+| Hit testing through rotations, scales, affine, projection and 3D effects | implemented: a press maps back through the effect's inverse (`hitTestTransform`), so a turned button is hit where it paints; a window's root view too (2026-12-24: the runtime's own hit tests for presses, pinches, context menus, drags, drops and sideways swipes took only a root view's offset, `RootEffectHitTests`) |
 
 ## Behaviour
 

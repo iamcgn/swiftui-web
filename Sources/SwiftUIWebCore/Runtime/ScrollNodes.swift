@@ -1056,7 +1056,7 @@ extension Runtime {
     /// The deepest list under `point` that takes sideways scrolls as swipes.
     private func swipeWheelReceiver(at point: CGPoint) -> (ViewNode & _SwipeWheelReceiving)? {
         for node in root.layoutChildren.reversed() {
-            let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if let hit = node.hitTest(local, where: { $0 is _SwipeWheelReceiving }) { return hit as? (ViewNode & _SwipeWheelReceiving) }
         }
         return nil
