@@ -1709,7 +1709,7 @@
         {
           "api": "CALayer (cornerRadius / cornerCurve / maskedCorners / border / shadow / opacity / mask / backgroundColor / sublayers / zPosition)",
           "status": "partial",
-          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; open: layer transforms beyond translation, CAShapeLayer paths beyond fills and strokes isOpaque is kept as a drawing hint (#997).",
+          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); open: layer transforms beyond translation, CAShapeLayer paths beyond fills and strokes.",
           "fixtures": [
             "uikit/view/layers"
           ]
