@@ -915,8 +915,10 @@
         {
           "api": "Shape shortcuts: .rect, .rect(cornerRadius:style:), .rect(cornerSize:), .rect(cornerRadii:), .rect(topLeadingRadius:…), .circle, .ellipse, .capsule, .capsule(style:), .containerRelative, .buttonBorder; ButtonBorderShape; buttonBorderShape(_:)",
           "status": "partial",
-          "notes": "The iOS 17 static shortcuts on Shape, so `.background(.red, in: .rect(cornerRadius: 8))`, `.clipShape(.circle)` and `.contentShape(.rect)` read as written; `ButtonBorderShape` (automatic, capsule, roundedRectangle, roundedRectangle(radius:), circle) as an InsettableShape, the automatic one a radius-8 rounded rectangle (unmeasured); `buttonBorderShape(_:)` stores the shape in the environment, the button styles keep their measured looks (decision 0021, 2026-10-12)",
-          "noFixture": "ContentShapeTests.shortcutsAreTheShapes: each shortcut’s path is the shape’s."
+          "notes": "The iOS 17 static shortcuts on Shape, so `.background(.red, in: .rect(cornerRadius: 8))`, `.clipShape(.circle)` and `.contentShape(.rect)` read as written; `ButtonBorderShape` (automatic, capsule, roundedRectangle, roundedRectangle(radius:), circle) as an InsettableShape, drawn as measured on macOS 27 (shape/button-border, 2026-12-23): automatic is the environment's `buttonBorderShape`, a capsule by default; roundedRectangle rounds by ceil(0.175 × height); circle is the centred circle of the shorter side; outside a view every spelling's path is the rectangle, as SwiftUI's is. `buttonBorderShape(_:)` stores the shape in the environment; the button styles keep their measured looks and do not take it (decision 0021, 2026-10-12)",
+          "fixtures": [
+            "shape/button-border"
+          ]
         },
         {
           "api": "Button(_:systemImage:action:) / (_:systemImage:role:action:) / (_:image:action:) / (_:image:role:action:) / (role:action:)",
