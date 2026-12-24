@@ -357,9 +357,19 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
+    /// The bottom bar's width (ios/tabs/basic, ios/tabs/badges; the rule measured with one to
+    /// five tabs on iOS 27.0): the first pill starts `tabPillEdge` inside the capsule, pills are
+    /// `tabPillOverlap` closer than their width, a pill holds the longest label with
+    /// `tabPillLabelPadding` at each side, the capsule stays `tabBarCapsuleMinimumSideInset`
+    /// off the window's edges by overlapping the pills up to `tabPillMaximumOverlap`.
+    package var tabPillEdge: CGFloat = 2
+    package var tabPillOverlap: CGFloat = 7.25
+    package var tabPillMaximumOverlap: CGFloat = 10.25
+    package var tabPillLabelPadding: CGFloat = 19
+    package var tabBarCapsuleMinimumSideInset: CGFloat = 23
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
-    package var tabIconTop: CGFloat = 7.5                         // from the pill's top
+    package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
