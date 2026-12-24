@@ -182,6 +182,17 @@ struct BackgroundTasksTests {
         #expect(_BackgroundTasksHost.appRefreshActions.count == 1)
     }
 
+    @Test func swiftUIsProcessingTaskActionRunsAsTheTask() async throws {
+        let ran = Box(0)
+        _ = WindowGroup { Text("Library") }
+            .backgroundTask(.processingTask("reindex")) { ran.value += 1 }
+        #expect(_BackgroundTasksHost.processingActions["reindex"] != nil && _BackgroundTasksHost.appRefreshActions.isEmpty)
+        try BGTaskScheduler.shared.submit(BGProcessingTaskRequest(identifier: "reindex"))
+        _BackgroundTasksHost.setInBackground(true)
+        #expect(await eventually { ran.value == 1 })
+        _BackgroundTasksHost.setInBackground(false)
+    }
+
     @Test func aPageIsADeviceWithoutLiveActivities() async {
         let info = ActivityAuthorizationInfo()
         #expect(!info.areActivitiesEnabled && !info.frequentPushesEnabled)

@@ -80,7 +80,7 @@ import SwiftUIWebCore
 
     @Test func theSmallestDetentIsWhereTheSheetRests() throws {
         #expect(try cardTop([.medium, .height(200)]) == 667 - 200)
-        #expect(try cardTop([.medium]) == 667 - (667 * 351.0 / 667).rounded())
+        #expect(try cardTop([.medium]) == 312.5)   // ios/sheet/medium: 354.5 up from the bottom
         #expect(try cardTop([.fraction(0.5)]) == 667 - (646 * 0.5).rounded())
         #expect(try cardTop([.medium, .large]) == 21)
     }

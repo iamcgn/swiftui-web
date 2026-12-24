@@ -151,8 +151,11 @@ public struct PhotosPickerItem: Hashable, Sendable {
 
     /// The item as `T`: the bytes as `Data`, or one of `T`'s importers fed the file (a photo
     /// representation, a file representation the importer reads from a URL). Nil when `T`
-    /// imports none of the item's types.
-    public func loadTransferable<T: Transferable>(type: T.Type) async throws -> T? {
+    /// imports none of the item's types. It runs on the caller's actor: a type whose conformance
+    /// is main-actor isolated (an app with main-actor default isolation, IceCubes' GIF and movie
+    /// files) can be loaded from a main-actor method, which Swift 6.4 refuses for a call that
+    /// leaves the actor.
+    nonisolated(nonsending) public func loadTransferable<T: Transferable>(type: T.Type) async throws -> T? {
         _load(T.self)
     }
 

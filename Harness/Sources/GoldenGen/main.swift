@@ -22,12 +22,19 @@ final class AppKitHost: GoldenHost {
     /// capture at those frames. The panels' own chrome (glass, shadow, corners) belongs to the
     /// window server and needs screen recording to capture, so it stays out.
     private let capturesWindows: Bool
+    /// `Fixture.rendersOffscreen`: the picture is `ImageRenderer`'s, which draws layers turned
+    /// in 3D; `cacheDisplay` leaves them out.
+    var rendersOffscreen = false
+    private let root: AnyView
+    private let colorScheme: ColorScheme
 
     init(_ view: AnyView, size: CGSize, colorScheme: ColorScheme, capturesWindows: Bool = false) {
         // A CLI process never becomes active, so the offscreen window is never key; controls
         // would draw their inactive look (grey prominent buttons). This is the environment
         // value SwiftUI reads for that, so set it as a key window would.
         let root = AnyView(Self.root(view, collector: collector, colorScheme: colorScheme).environment(\.controlActiveState, .key))
+        self.root = root
+        self.colorScheme = colorScheme
         hosting = NSHostingView(rootView: root)
         hosting.frame = CGRect(origin: .zero, size: size)
         self.capturesWindows = capturesWindows
@@ -85,7 +92,17 @@ final class AppKitHost: GoldenHost {
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
         else { throw NSError(domain: "GoldenGen", code: 1, userInfo: [NSLocalizedDescriptionKey: "no bitmap"]) }
         rep.size = bounds.size
-        hosting.cacheDisplay(in: bounds, to: rep)
+        if rendersOffscreen {
+            let renderer = ImageRenderer(content: root.frame(width: bounds.width, height: bounds.height).environment(\.colorScheme, colorScheme))
+            renderer.scale = CGFloat(scale)
+            guard let image = renderer.cgImage, let context = NSGraphicsContext(bitmapImageRep: rep) else {
+                throw NSError(domain: "GoldenGen", code: 3, userInfo: [NSLocalizedDescriptionKey: "no offscreen image"])
+            }
+            context.cgContext.draw(image, in: bounds)
+            context.flushGraphics()
+        } else {
+            hosting.cacheDisplay(in: bounds, to: rep)
+        }
         let presented = presentedWindows()
         if !presented.isEmpty, let context = NSGraphicsContext(bitmapImageRep: rep) {
             // The presented windows' content over the main capture (flipped: y from the top).

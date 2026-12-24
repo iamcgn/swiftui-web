@@ -4,12 +4,21 @@
 extension PlatformMetricsTable {
     package static let iOS: PlatformMetricsTable = {
         let t = PlatformMetricsTable()
+        applyIOS(to: t)
+        return t
+    }()
+
+    /// Sets the iOS values on `t` (a table holding macOS's).
+    package static func applyIOS(to t: PlatformMetricsTable) {
         t.disabledLabelOpacity = 0.24                                   // ios/toggle/basic `disabled`: 52 over the label's 215
         // Buttons (ios/button/basic): body labels, 12 pt sideways and 7 pt vertical padding in a capsule.
         t.buttonHorizontalPadding = 12
         t.buttonVerticalPadding = 7
         t.buttonHeight = 38.5
-        t.buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 41.0 / 255)
+        // The bordered fill is the system fill grey, not black ink: (118, 118, 124) at 41/255 —
+        // (233, 233, 234) on white, where black at 41/255 drew (214) — and (118, 118, 128) at
+        // 82/255 in the dark appearance (ios/button/basic, ios/button/looks, ios/dark/controls).
+        t.buttonFill = Color(storage: .dynamic(light: RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255), dark: RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)))
         // Control sizes and the disabled look (ios/button/looks): mini and small are 31 pt capsules
         // of a subheadline label 10 in; large and extra large 54.5 pt capsules of a body label
         // 20 in; a disabled prominent button wears the bordered fill with its label at 17 %,
@@ -34,30 +43,41 @@ extension PlatformMetricsTable {
         t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
-        // Toggle (ios/toggle/basic): iOS 26's switch fills its 66 × 30 frame at the row's trailing
-        // edge, a 38 × 25 white pill knob 2.5 in (0.5 from the on end), green (52, 199, 89) when on.
+        // Toggle (ios/toggle/basic, ios/controls/settings): iOS 26's switch has a 66 × 30 frame at
+        // the row's trailing edge and a 68 × 30 capsule from the frame's leading edge (2 past its
+        // trailing one), a 38 × 25 white pill knob 2.5 in from either end, green (52, 199, 89) when on.
         t.switchFrameSize = CGSize(width: 66, height: 30)
-        t.switchSize = CGSize(width: 66, height: 30)
+        t.switchSize = CGSize(width: 68, height: 30)
         t.switchKnobSize = CGSize(width: 38, height: 25)
         t.switchKnobInset = 2.5
         t.switchLabelSpacing = 8
-        // Slider (ios/slider/basic): 31 pt rows, the accent fill; painted with the iOS round knob.
+        // Slider (ios/slider/basic, iOS 26): 31 pt rows, a 6 pt track with the accent fill, a
+        // 38 × 25 capsule thumb (its shadow 13/255 above, 18/255 below, fading over some 12 pt),
+        // 3 pt dots (198, 198, 200) under a stepped slider's track.
         t.sliderHeight = 31
-        t.sliderTrackHeight = 4
-        t.sliderKnobSize = CGSize(width: 27, height: 27)
-        t.sliderKnobInset = 13.5
-        t.sliderTrackAlpha = 26.0 / 255
+        t.sliderTrackHeight = 6
+        t.sliderKnobSize = CGSize(width: 38, height: 25)
+        t.sliderKnobInset = 19
+        t.sliderTrackAlpha = 25.0 / 255
+        t.sliderTickSize = 3
         t.sliderFillsWithAccent = true
-        t.sliderKnobShadowAlpha = 0.15
-        // Stepper (ios/stepper/basic): a 94 × 32 frame holding a 93 × 28 pill, − | + glyphs.
+        t.sliderKnobShadowAlpha = 0.12
+        t.sliderKnobShadowRadius = 5
+        t.sliderKnobShadowOffset = 1
+        // Stepper (ios/stepper/basic on the iPhone SE simulator, re-measured 2026-12-23): a 94 × 32
+        // frame holding a 93 × 32 capsule filled (238), black − | + glyphs, a divider (185) 4 in
+        // from its top and bottom; the disabled one is drawn the same.
         t.stepperSize = CGSize(width: 94, height: 32)
-        t.stepperPillInset = CGSize(width: 0.5, height: 2)
-        t.stepperCornerRadius = 14
-        t.stepperFill = 11.0 / 255
+        t.stepperPillInset = CGSize(width: 0.5, height: 0)
+        t.stepperCornerRadius = 16
+        t.stepperFill = 17.0 / 255
+        t.stepperGlyphAlpha = 1
+        t.stepperDividerVerticalInset = 4
+        t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
-        t.stepperDisabledFill = 12.0 / 255
-        t.stepperDividerAlpha = 75.0 / 255
+        t.stepperDisabledFill = 17.0 / 255
+        t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.
         t.textFieldHeight = 34
         t.textFieldMultilinePadding = 8
@@ -75,6 +95,10 @@ extension PlatformMetricsTable {
         t.textFieldPlainExtraHeight = 1.5
         t.textFieldPlainEmptyExtraHeight = 1.5                          // ios/dark/controls `emptyField`: 26 with only the placeholder, like with text
         t.textFieldPlainTextOffset = -0.75
+        t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
+        t.textFieldVerticalTextShift = -1.5
+        t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
+        t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
         t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
         t.secureBulletDiameter = 7
@@ -83,22 +107,32 @@ extension PlatformMetricsTable {
         t.secureBulletBaselineOffset = 6.75
         // Picker (ios/picker/basic): the menu is a borderless value + chevrons; the segmented control fills its width.
         t.popUpHeight = 40.5
-        t.popUpTextInset = 13.5
-        t.popUpChevronGap = 4
-        t.popUpChevronWidth = 9
-        t.popUpChevronTrailing = 13.5
-        t.popUpChevronRise = 4.25
-        t.popUpChevronStroke = 2
+        t.popUpTextInset = 12
+        t.popUpChevronGap = 6.25
+        t.popUpRowChevronRoom = 13
+        // The menu button's chevrons (ios/picker/basic): ink 8.5 × 12.5, 2.5 between the pair,
+        // 14 from the trailing edge and 6.5 after the value, whose text sits a point low.
+        t.popUpChevronWidth = 7
+        t.popUpChevronTrailing = 14.75
+        t.popUpChevronRise = 3.5
+        t.popUpChevronStroke = 1.5
+        t.popUpChevronOffset = 2
+        t.popUpTextDrop = 1
         t.segmentedHeight = 31
         t.segmentedFill = 31.0 / 255
         t.segmentedCornerRadius = 15.5
-        t.segmentedSelectedInset = CGSize(width: 7, height: 2)
+        // The capsule is (118, 118, 128) at 31/255 (dark: 61/255), drawn 32 tall from the 31 pt
+        // frame's top; the selected pill 2 inside it; titles in the opaque label colour.
+        t.segmentedTint = RGBA(r: 118, g: 118, b: 128)
+        t.segmentedTintAlphaDark = 61.0 / 255
+        t.segmentedBottomOverflow = 1
+        t.segmentedSelectedInset = CGSize(width: 2, height: 2)
         t.segmentedSelectedIsWhite = true
-        t.segmentedTextAlpha = 221.0 / 255
-        t.segmentedSelectedTextAlpha = 216.0 / 255
+        t.segmentedTextAlpha = 1
+        t.segmentedSelectedTextAlpha = 1
         t.segmentedFontWeight = 500
         t.segmentedSelectedFontWeight = 600
-        t.segmentedTextTop = 7
+        t.segmentedTextTop = 8
         // Lists and forms: inset grouped cards on a grey ground, 56 pt rows (ios/list/basic, ios/form/basic).
         t.listRowMinimumHeight = 56
         // Label rows (ios/label/list): the icon at the large image scale, centred in a 24 pt slot
@@ -127,6 +161,7 @@ extension PlatformMetricsTable {
         t.navigationBarLargeHeight = 116.5
         t.navigationBarInlineHeight = 64
         t.navigationLargeTitleCollapse = 52.5                           // ios/nav/scroll: the bars' difference
+        t.navigationLargeTitleGlassBlur = 1.5                           // ios/nav/scroll row1: the title's edges under the glass
         t.navigationTitleInset = 16                                     // the large title starts 16 in (ios/nav/basic pixels)
         t.navigationLargeTitleTop = 64                                  // its line starts 64 down: the S of Settings ends at 101 (ios/nav/basic pixels)
         t.sheetNavigationBarTopInset = 5.5                              // ios/sheet/nav (iOS 27)
@@ -136,9 +171,18 @@ extension PlatformMetricsTable {
         t.sheetsCentred = false
         t.sheetTopInset = 21
         t.sheetCornerRadius = 39
-        t.sheetMediumHeightFraction = 351.0 / 667
-        t.sheetMediumSideInset = 6
-        t.sheetMediumBottomInset = 6
+        t.sheetMediumHeightFraction = 354.5 / 667
+        t.sheetMediumSideInset = 8
+        t.sheetMediumBottomInset = 7.5
+        t.sheetMediumScalesContent = true
+        t.sheetMediumBottomCornerRadius = 21
+        t.sheetMediumGlassFill = RGBA(red: 1, green: 1, blue: 1, alpha: 0.5)
+        t.sheetMediumGlassBlur = 1.5
+        t.sheetMediumHairlineStops = [(0, 0.04), (0.12, 0.2), (0.3, 0.35), (0.9, 0.35), (1, 0.1)]
+        t.sheetMediumHighlightStops = [(0, 0.85), (0.04, 0), (0.97, 0), (1, 0.6)]
+        t.sheetGrabberSize = CGSize(width: 57, height: 4)
+        t.sheetGrabberTop = 5.5
+        t.sheetGrabberAlpha = 0.26
         t.presentationDimAlpha = 0.2
         // iOS 27 alerts and dialogs (ios/alert/basic, ios/alert/stacked, ios/dialog/basic on the
         // iOS 27 simulator, 2026-10-11): a 320 pt glass panel (237) centred in the window, the
@@ -149,28 +193,38 @@ extension PlatformMetricsTable {
         t.alertWidth = 320
         t.alertCornerRadius = 34
         t.alertFill = RGBA(r: 237, g: 237, b: 237)
-        t.alertInsets = EdgeInsets(top: 25, leading: 16, bottom: 16, trailing: 16)
-        t.alertTextInset = 15.5
+        t.alertInsets = EdgeInsets(top: 26, leading: 16, bottom: 16, trailing: 16)
+        t.alertTextInset = 14
         t.alertTitleMessageGap = 10.5
-        t.alertMessageButtonsGap = 21
+        t.alertMessageButtonsGap = 20
         t.alertButtonHeight = 48
-        t.alertButtonGap = 16
+        t.alertButtonGap = 8
         t.alertStackedButtonGap = 8
-        t.alertRowButtonInset = 4
+        t.alertRowButtonInset = 0
         t.alertButtonFillAlpha = 31.0 / 255                             // (206) over 237
         t.alertDestructiveColor = RGBA(r: 216, g: 63, b: 56)
         t.alertTitleLineSpacing = 5
+        t.alertMessageLineSpacing = 5
+        t.alertTitleFontWeight = 600
+        t.alertButtonFontWeight = 500
+        t.alertCancelFontWeight = 500
+        t.alertButtonTextDrop = 1
         t.alertCancelFilled = false
         t.alertPlainButtonColorIsAccent = false
         t.dialogsArePopovers = true
         t.dialogCentredOnSource = true
+        // iOS 27 (ios/dialog/source): the arrow's tip touches the source, 13 from the panel; its base is 31 wide.
+        t.dialogSourceGap = 0
+        t.dialogArrowHeight = 13
+        t.dialogArrowWidth = 31
+        t.dialogEdgeMargin = 9.5
         t.dialogWidth = 241
         t.dialogCornerRadius = 32.5
-        t.dialogInsets = EdgeInsets(top: 25, leading: 16.5, bottom: 16, trailing: 16.5)
-        t.dialogTextInset = 15.5
+        t.dialogInsets = EdgeInsets(top: 26.5, leading: 16.5, bottom: 16, trailing: 16.5)
+        t.dialogTextInset = 13.5
         t.dialogMessageSize = 15
-        t.dialogTitleMessageGap = 10.5
-        t.dialogMessageButtonsGap = 21
+        t.dialogTitleMessageGap = 9.5
+        t.dialogMessageButtonsGap = 20.5
         t.dialogButtonHeight = 48
         t.dialogButtonGap = 8
         t.dialogGlassFill = RGBA(r: 254, g: 254, b: 254)
@@ -197,6 +251,5 @@ extension PlatformMetricsTable {
         t.listSelectionFill = RGBA(r: 209, g: 209, b: 214)
         t.listEditLeadingInset = 40
         t.listEditGripWidth = 40
-        return t
-    }()
+    }
 }

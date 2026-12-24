@@ -37,6 +37,12 @@ public struct TextField<Label: View>: View {
         get { storage.onCommit }
         nonmutating set { storage.onCommit = newValue }
     }
+    /// A searchable's field: Return runs the searchable's `.search` actions, not the `.text`
+    /// ones where the field is drawn (a navigation bar or toolbar).
+    package var searchSubmit: _SubmitHandlers? {
+        get { storage.searchSubmit }
+        nonmutating set { storage.searchSubmit = newValue }
+    }
 
     /// Creates a text field with a text label generated from a localized title string.
     public init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) where Label == Text {
@@ -261,6 +267,7 @@ public struct TextField<Label: View>: View {
         configuration.onEditingChanged = onEditingChanged
         configuration.onCommit = onCommit
         configuration.selection = selection
+        configuration.searchSubmit = searchSubmit
         configuration.isStyleConfiguration = true
         return configuration
     }
@@ -268,7 +275,7 @@ public struct TextField<Label: View>: View {
     @ViewBuilder private func _fieldBody(style: any TextFieldStyle) -> some View {
         let core = _TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure, style: style,
                                   axis: axis, commitsOnSubmit: commitsOnSubmit, onEditingChanged: onEditingChanged, onCommit: onCommit,
-                                  selection: selection)
+                                  selection: selection, searchSubmit: searchSubmit)
         switch formStyle {
         case nil:
             core
@@ -278,7 +285,8 @@ public struct TextField<Label: View>: View {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
                             content: AnyView(_TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure,
                                                             style: PlainTextFieldStyle(), fitsText: true, axis: axis, commitsOnSubmit: commitsOnSubmit,
-                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection)),
+                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection,
+                                                            searchSubmit: searchSubmit)),
                             mode: .grouped)
         }
     }
@@ -301,6 +309,7 @@ package final class _TextFieldStorage {
     package var onEditingChanged: ((Bool) -> Void)?
     package var onCommit: (() -> Void)?
     package var selection: Binding<TextSelection?>?
+    package var searchSubmit: _SubmitHandlers?
     package var isStyleConfiguration = false
 
     package init(text: Binding<String>, prompt: Text?, isSecure: Bool) {
@@ -438,27 +447,46 @@ public struct SubmitTriggers: OptionSet, Sendable {
     public static let search = SubmitTriggers(rawValue: 1 << 1)
 }
 
-package struct SubmitActionKey: EnvironmentKey {
-    package static let defaultValue: _ActionBox? = nil
+/// The `onSubmit` actions in effect at a view, outermost first, each with the triggers it
+/// answers. A submit runs every one up the hierarchy that takes its trigger, as SwiftUI's do,
+/// until a `submitScope` cuts the list off.
+package struct _SubmitHandlers: Sendable {
+    package struct Entry: Sendable {
+        let triggers: SubmitTriggers
+        let action: _ActionBox
+    }
+    package var entries: [Entry] = []
+
+    /// Runs, innermost first, the actions whose triggers include `trigger`.
+    @MainActor package func run(_ trigger: SubmitTriggers) {
+        for entry in entries.reversed() where entry.triggers.contains(trigger) { entry.action.run() }
+    }
+}
+
+package struct SubmitHandlersKey: EnvironmentKey {
+    package static let defaultValue = _SubmitHandlers()
 }
 
 extension EnvironmentValues {
-    /// The action text fields run when the user presses Return.
-    package var submitAction: _ActionBox? {
-        get { self[SubmitActionKey.self] }
-        set { self[SubmitActionKey.self] = newValue }
+    /// The actions a submit runs: Return in a text field (`.text`), or in a searchable's field
+    /// (`.search`, from the searchable's environment).
+    package var submitHandlers: _SubmitHandlers {
+        get { self[SubmitHandlersKey.self] }
+        set { self[SubmitHandlersKey.self] = newValue }
     }
 }
 
 extension View {
     /// Adds an action to perform when the user submits a value to this view (Return in a field).
     nonisolated public func onSubmit(_ action: @escaping () -> Void) -> some View {
-        environment(\.submitAction, _ActionBox(plain: action))
+        onSubmit(of: .text, action)
     }
 
-    /// Adds an action to perform when the user submits a value through one of the triggers.
+    /// Adds an action to perform when the user submits a value through one of the triggers:
+    /// `.text` for text fields, `.search` for a `searchable` field below.
     nonisolated public func onSubmit(of triggers: SubmitTriggers, _ action: @escaping () -> Void) -> some View {
-        environment(\.submitAction, _ActionBox(plain: action))
+        let entry = _SubmitHandlers.Entry(triggers: triggers, action: _ActionBox(plain: action))
+        return transformEnvironment(\.submitHandlers) { $0.entries.append(entry) }
     }
 
     /// Sets whether to disable autocorrection for this view (the host's input element).
@@ -474,7 +502,7 @@ extension View {
     /// Prevents submit actions this view triggers from reaching `onSubmit` handlers above it
     /// while `isBlocking` holds.
     nonisolated public func submitScope(_ isBlocking: Bool = true) -> some View {
-        transformEnvironment(\.submitAction) { if isBlocking { $0 = nil } }
+        transformEnvironment(\.submitHandlers) { if isBlocking { $0.entries = [] } }
     }
 
     /// Sets the text content type for this view, which the system uses to offer suggestions
@@ -570,10 +598,12 @@ public struct _TextFieldCore: View {
     package let onCommit: (() -> Void)?
     /// `TextField(text:selection:)`: follows the host's selection and sets it.
     package let selection: Binding<TextSelection?>?
+    /// A searchable's field: Return runs these `.search` actions (TextField.searchSubmit).
+    package let searchSubmit: _SubmitHandlers?
 
     package init(text: Binding<String>, placeholder: String, isSecure: Bool, style: any TextFieldStyle, fitsText: Bool = false,
                  axis: Axis? = nil, commitsOnSubmit: Bool = false, onEditingChanged: ((Bool) -> Void)? = nil, onCommit: (() -> Void)? = nil,
-                 selection: Binding<TextSelection?>? = nil) {
+                 selection: Binding<TextSelection?>? = nil, searchSubmit: _SubmitHandlers? = nil) {
         self.text = text
         self.placeholder = placeholder
         self.isSecure = isSecure
@@ -584,6 +614,7 @@ public struct _TextFieldCore: View {
         self.onEditingChanged = onEditingChanged
         self.onCommit = onCommit
         self.selection = selection
+        self.searchSubmit = searchSubmit
     }
 
     public typealias Body = Never
