@@ -303,3 +303,59 @@ public final class HistoryObserver: Observable, CustomDebugStringConvertible {
 
     public var debugDescription: String { "HistoryObserver(eventCounter: \(counter), observedModels: \(observedModels.map { "\($0)" }))" }
 }
+
+// MARK: - Context notifications, identifiers and enumeration
+
+extension ModelContext {
+    /// Posted when the context is about to process pending inserts, changes and deletes.
+    public static let willSave = Notification.Name("ModelContextWillSave")
+    /// Posted when the context finishes a save; `userInfo` holds the identifiers it wrote.
+    public static let didSave = Notification.Name("ModelContextDidSave")
+
+    /// The keys of a context notification's `userInfo`.
+    public enum NotificationKey: String {
+        case deletedIdentifiers
+        case insertedIdentifiers
+        case invalidatedAllIdentifiers
+        case updatedIdentifiers
+        case queryGeneration
+        case historyTokens
+    }
+
+    /// A save's identifiers by kind, from the transaction it recorded (empty when it changed nothing).
+    static func saveUserInfo(_ transaction: DefaultHistoryTransaction?) -> [AnyHashable: Any] {
+        var inserted: [PersistentIdentifier] = [], updated: [PersistentIdentifier] = [], deleted: [PersistentIdentifier] = []
+        for change in transaction?.changes ?? [] {
+            switch change {
+            case .insert(let insert): inserted.append(insert.changedPersistentIdentifier)
+            case .update(let update): updated.append(update.changedPersistentIdentifier)
+            case .delete(let delete): deleted.append(delete.changedPersistentIdentifier)
+            }
+        }
+        var info: [AnyHashable: Any] = [
+            NotificationKey.insertedIdentifiers.rawValue: inserted,
+            NotificationKey.updatedIdentifiers.rawValue: updated,
+            NotificationKey.deletedIdentifiers.rawValue: deleted,
+        ]
+        if let transaction { info[NotificationKey.historyTokens.rawValue] = [transaction.storeIdentifier: transaction.token] }
+        return info
+    }
+
+    /// The identifiers of the models the descriptor selects, in its order.
+    public func fetchIdentifiers<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [PersistentIdentifier] {
+        try fetch(descriptor).map(\.persistentModelID)
+    }
+
+    /// The identifiers of the models the descriptor selects, as a collection; `batchSize` changes
+    /// nothing, as every model is already in memory.
+    public func fetchIdentifiers<T: PersistentModel>(_ descriptor: FetchDescriptor<T>, batchSize: Int) throws -> FetchResultsCollection<PersistentIdentifier> {
+        FetchResultsCollection(try fetchIdentifiers(descriptor))
+    }
+
+    /// Runs `block` for each model the descriptor selects, in its order. The models are fetched
+    /// first, so the block may change or delete them.
+    public func enumerate<T: PersistentModel>(_ fetch: FetchDescriptor<T>, batchSize: Int = 5000, allowEscapingMutations: Bool = false,
+                                              block: (T) throws -> Void) throws {
+        for model in try self.fetch(fetch) { try block(model) }
+    }
+}

@@ -859,7 +859,9 @@ public final class ModelContext: @unchecked Sendable {
         noteChange()
     }
 
-    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil) throws {
+    /// Deletes every model of `T` the predicate accepts. Models have no subclasses here, so
+    /// `includeSubclasses` changes nothing.
+    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil, includeSubclasses: Bool = true) throws {
         for model in try fetch(FetchDescriptor<T>(predicate: predicate)) { delete(model) }
     }
 
@@ -915,15 +917,17 @@ public final class ModelContext: @unchecked Sendable {
 
     /// Writes every model's values to the store (the host keeps them for the next open).
     public func save() throws {
+        NotificationCenter.default.post(name: ModelContext.willSave, object: self)
         for identifier in order {
             guard let model = models[identifier] else { continue }
             container.store.put(model)
         }
         try container.store.flush()   // a refused write leaves the changes pending
-        container.store.commitHistory(author: author)
+        let transaction = container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
         container.store.didSave(by: self)
+        NotificationCenter.default.post(name: ModelContext.didSave, object: self, userInfo: Self.saveUserInfo(transaction))
     }
 
     public func rollback() { pending = false }

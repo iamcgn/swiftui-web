@@ -7,13 +7,15 @@
 // observer groups by its key path (nil in the section titled "") and keeps the section's sort
 // first; element(at:) and indexPath(for:) map between the two; Observation reports a change to
 // results; a HistoryObserver counts only the saves of its models and authors, from its token on;
-// and fetch(_:batchSize:) gives the same models as a plain fetch.
+// fetch(_:batchSize:) gives the same models as a plain fetch; fetchIdentifiers and enumerate walk
+// the descriptor's models in order; and didSave carries the identifiers a save wrote.
 import Testing
 import SwiftUI
 import SwiftData
 import Observation
 import SwiftUIWebCore
 import SwiftUIWebHeadless
+import WebFoundation
 
 #if !os(WASI)
 
@@ -171,6 +173,50 @@ final class ObservedAuthor {
         let batched = try context.fetch(descriptor, batchSize: 1)
         #expect(batched.map(\.title) == ["A", "B"])
     }
+
+    @Test func identifiersAndEnumerationFollowTheDescriptor() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        let b = ObservedBook(title: "B", genre: "x"), a = ObservedBook(title: "A", genre: "x")
+        context.insert(b)
+        context.insert(a)
+        let descriptor = FetchDescriptor<ObservedBook>(sortBy: [SortDescriptor(\.title)])
+        #expect(try context.fetchIdentifiers(descriptor) == [a.persistentModelID, b.persistentModelID])
+        #expect(Array(try context.fetchIdentifiers(descriptor, batchSize: 1)) == [a.persistentModelID, b.persistentModelID])
+        var seen: [String] = []
+        try context.enumerate(descriptor) { seen.append($0.title) }
+        #expect(seen == ["A", "B"])
+        try context.delete(model: ObservedBook.self, where: #Predicate<ObservedBook> { $0.title == "A" }, includeSubclasses: false)
+        #expect(try context.fetch(descriptor).map(\.title) == ["B"])
+    }
+
+    @Test func didSaveCarriesTheIdentifiersWritten() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let seen = Box()
+        let token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { note in
+            seen.inserted = note.userInfo?[ModelContext.NotificationKey.insertedIdentifiers.rawValue] as? [PersistentIdentifier] ?? []
+            seen.deleted = note.userInfo?[ModelContext.NotificationKey.deletedIdentifiers.rawValue] as? [PersistentIdentifier] ?? []
+            seen.saves += 1
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        let book = ObservedBook(title: "Dune", genre: "SF")
+        context.insert(book)
+        try context.save()
+        #expect(seen.saves == 1)
+        #expect(seen.inserted == [book.persistentModelID])
+        let identifier = book.persistentModelID
+        context.delete(book)
+        try context.save()
+        #expect(seen.deleted == [identifier])
+    }
+}
+
+private final class Box: @unchecked Sendable {
+    var inserted: [PersistentIdentifier] = []
+    var deleted: [PersistentIdentifier] = []
+    var saves = 0
 }
 
 private final class Flag: @unchecked Sendable {
