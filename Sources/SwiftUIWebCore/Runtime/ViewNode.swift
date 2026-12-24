@@ -142,6 +142,9 @@ open class ViewNode {
     /// The transform this node paints its content through, in its own coordinates (rotation,
     /// scale, affine and 3D effects); hit testing maps points through its inverse.
     package var hitTestTransform: CGAffineTransform { .identity }
+    /// The projection a node paints its content through (3D rotations, projections, geometry
+    /// effects), in its own coordinates; a press maps back through it instead of `hitTestTransform`.
+    package var hitTestProjection: ProjectionTransform? { nil }
 
     /// Whether points outside this node's bounds cannot hit its descendants (scroll views clip;
     /// other containers let offset or transformed children be hit where they paint).

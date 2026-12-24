@@ -67,8 +67,17 @@ extension ViewNode {
             let shift = child.hitTestOffset
             var local = CGPoint(x: point.x - child.frame.minX - shift.x, y: point.y - child.frame.minY - shift.y)
             // A transformed child is hit where it paints: the point goes back through its transform.
-            let transform = child.hitTestTransform
-            if transform != .identity, transform.a * transform.d - transform.b * transform.c != 0 { local = local.applying(transform.inverted()) }
+            if let projection = child.hitTestProjection {
+                // Through a projection: no hit where it cannot be inverted (a view seen edge
+                // on) or where the point comes from behind the eye.
+                var inverse = projection
+                guard inverse.invert() else { continue }
+                local = local.applying(inverse)
+                guard projection.w(at: local) > 0 else { continue }
+            } else {
+                let transform = child.hitTestTransform
+                if transform != .identity, transform.a * transform.d - transform.b * transform.c != 0 { local = local.applying(transform.inverted()) }
+            }
             if child.clipsHitTesting, !child.contains(local) { continue }
             if let hit = child.hitTest(local, where: predicate) { return hit }
         }

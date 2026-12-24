@@ -1,0 +1,87 @@
+{
+  "fixture" : "transform\/perspective",
+  "frames" : {
+    "aboutX" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 165,
+      "y" : 55
+    },
+    "aboutY" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 45,
+      "y" : 55
+    },
+    "aboutZ" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 405,
+      "y" : 55
+    },
+    "back" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 180,
+      "y" : 175
+    },
+    "depth" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 300,
+      "y" : 175
+    },
+    "diagonal" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 60,
+      "y" : 175
+    },
+    "effect" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 165,
+      "y" : 295
+    },
+    "faded" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 405,
+      "y" : 295
+    },
+    "flat" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 285,
+      "y" : 295
+    },
+    "leading" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 285,
+      "y" : 55
+    },
+    "projected" : {
+      "height" : 70,
+      "width" : 70,
+      "x" : 45,
+      "y" : 295
+    },
+    "stack" : {
+      "height" : 310,
+      "width" : 430,
+      "x" : 45,
+      "y" : 55
+    },
+    "strong" : {
+      "height" : 60,
+      "width" : 40,
+      "x" : 420,
+      "y" : 180
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 520
+  }
+}

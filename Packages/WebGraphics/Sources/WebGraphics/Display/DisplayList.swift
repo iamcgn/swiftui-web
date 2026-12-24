@@ -128,6 +128,11 @@ public enum DisplayCommand: Equatable, Sendable {
     /// the content, which shows through the mask's alpha within `bounds`.
     case beginMask(bounds: CGRect)
     case beginMasked
+    /// Starts a group (ended by `endGroup`) drawn through a perspective projection: the group
+    /// paints into a layer as if nothing were applied, and the layer is drawn back with every
+    /// point `p` at `projection.apply(p)`, in the coordinates current where the group starts.
+    /// `bounds` is the area the group paints in (DisplayProjection.swift).
+    case beginProjection(DisplayProjection, bounds: CGRect)
     case endGroup
     /// Blurs what has been painted so far within `path` (a Gaussian whose sigma is `radius`
     /// points; the content keeps its alpha) and saturates it by `saturation` (1 leaves it), in
@@ -220,6 +225,7 @@ extension DisplayCommand: CustomStringConvertible {
         case .beginBlend(let mode, let bounds): return "beginBlend(\(mode)\(r(bounds)))"
         case .beginMask(let bounds): return "beginMask\(r(bounds))"
         case .beginMasked: return "beginMasked"
+        case .beginProjection(let projection, let bounds): return "beginProjection(\(projection.values.map(f).joined(separator: ", "))\(r(bounds)))"
         case .endGroup: return "endGroup"
         case .backdropBlur(let path, let bounds, let radius, let saturation): return "backdropBlur(\(path.elements.count) elements\(r(bounds)) r=\(f(radius))\(saturation == 1 ? "" : " sat=\(f(saturation))"))"
         case .concat(let t): return "concat(\(f(t.a)), \(f(t.b)), \(f(t.c)), \(f(t.d)), \(f(t.tx)), \(f(t.ty)))"

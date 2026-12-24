@@ -138,7 +138,7 @@ package final class TransformNode<Content: View>: UnaryLayoutModifierNode<Conten
     }
 }
 
-/// `rotation3DEffect`: the rotation's affine part about the anchor (Docs/elements/Transform.md).
+/// `rotation3DEffect`: the turned view in perspective (Docs/elements/Transform.md).
 @MainActor
 package final class Rotation3DNode<Content: View>: UnaryLayoutModifierNode<Content, _Rotation3DEffect> {
     override package var paintsOutsideFrame: Bool { true }
@@ -150,21 +150,26 @@ package final class Rotation3DNode<Content: View>: UnaryLayoutModifierNode<Conte
         tweenEffect(from: old, to: current)
     }
 
-    private var local: CGAffineTransform { _Rotation3DEffect.affine(radians: presentedEffect(current)[0], axis: modifier.axis) }
-
-    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let transform = aboutAnchor(local, origin: context.origin, size: node.presentedFrame.size, anchor: modifier.anchor)
-        paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
+    private func projection(size: CGSize) -> ProjectionTransform {
+        _Rotation3DEffect.projection(radians: presentedEffect(current)[0], axis: modifier.axis, anchor: modifier.anchor, anchorZ: modifier.anchorZ,
+                                     perspective: modifier.perspective, size: size)
     }
 
-    override package var hitTestTransform: CGAffineTransform { aboutAnchor(local, origin: .zero, size: frame.size, anchor: modifier.anchor) }
+    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
+        let size = node.presentedFrame.size
+        paintProjected(projection(size: size), origin: context.origin, size: size, into: &list) { list in
+            super.paintTarget(target, in: node, into: &list, context: context)
+        }
+    }
+
+    override package var hitTestProjection: ProjectionTransform? { projection(size: frame.size) }
 }
 
-/// `projectionEffect`: the projection's affine part about the view's origin.
+/// `projectionEffect`: the projection about the view's origin.
 @MainActor
 package final class ProjectionNode<Content: View>: UnaryLayoutModifierNode<Content, _ProjectionEffect> {
     override package var paintsOutsideFrame: Bool { true }
-    private var current: [Double] { let t = modifier.transform.affine; return [t.a, t.b, t.c, t.d, t.tx, t.ty] }
+    private var current: [Double] { modifier.transform.values }
 
     override package func update(view: ModifiedContent<Content, _ProjectionEffect>, environment: EnvironmentValues, force: Bool) {
         let old = presentedEffect(current)
@@ -172,18 +177,19 @@ package final class ProjectionNode<Content: View>: UnaryLayoutModifierNode<Conte
         tweenEffect(from: old, to: current)
     }
 
-    private var local: CGAffineTransform { let v = presentedEffect(current); return CGAffineTransform(a: v[0], b: v[1], c: v[2], d: v[3], tx: v[4], ty: v[5]) }
+    private var local: ProjectionTransform { ProjectionTransform(values: presentedEffect(current)) }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let transform = aboutAnchor(local, origin: context.origin, size: node.presentedFrame.size, anchor: .topLeading)
-        paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
+        paintProjected(local, origin: context.origin, size: node.presentedFrame.size, into: &list) { list in
+            super.paintTarget(target, in: node, into: &list, context: context)
+        }
     }
 
-    override package var hitTestTransform: CGAffineTransform { local }
+    override package var hitTestProjection: ProjectionTransform? { local }
 }
 
-/// A custom `GeometryEffect`: its projection's affine part at the view's size, about the
-/// origin; its animatable data tweens under an animation and the effect is re-evaluated at the
+/// A custom `GeometryEffect`: its projection at the view's size, about the origin; its
+/// animatable data tweens under an animation and the effect is re-evaluated at the
 /// tweened value while painting.
 @MainActor
 package final class GeometryEffectNode<Content: View, Effect: GeometryEffect>: UnaryLayoutModifierNode<Content, _GeometryEffectModifier<Effect>> {
@@ -211,16 +217,17 @@ package final class GeometryEffectNode<Content: View, Effect: GeometryEffect>: U
     }
 
     /// The effect at the presented animatable data.
-    private var presentedTransform: CGAffineTransform {
+    private var presentedTransform: ProjectionTransform {
         var effect = modifier.effect
         effect.animatableData = presentedData
-        return effect.effectValue(size: frame.size).affine
+        return effect.effectValue(size: frame.size)
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let transform = aboutAnchor(presentedTransform, origin: context.origin, size: node.presentedFrame.size, anchor: .topLeading)
-        paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
+        paintProjected(presentedTransform, origin: context.origin, size: node.presentedFrame.size, into: &list) { list in
+            super.paintTarget(target, in: node, into: &list, context: context)
+        }
     }
 
-    override package var hitTestTransform: CGAffineTransform { presentedTransform }
+    override package var hitTestProjection: ProjectionTransform? { presentedTransform }
 }

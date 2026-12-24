@@ -156,8 +156,9 @@ package final class VisualEffectNode<Content: View>: UnaryLayoutModifierNode<Con
             return transformed(CGAffineTransform(translationX: offset.width, y: offset.height), anchor: .topLeading)
         case .rotation(let angle, let anchor):
             return transformed(CGAffineTransform(rotationAngle: CGFloat(angle.radians)), anchor: anchor)
-        case .rotation3D(let angle, let axis, let anchor):
-            return transformed(_Rotation3DEffect.affine(radians: angle.radians, axis: axis), anchor: anchor)
+        case .rotation3D(let angle, let axis, let anchor, let anchorZ, let perspective):
+            let projection = _Rotation3DEffect.projection(radians: angle.radians, axis: axis, anchor: anchor, anchorZ: anchorZ, perspective: perspective, size: size)
+            return paintProjected(projection, origin: context.origin, size: size, into: &list) { list in paint(inner, target, node, &list, context) }
         case .transform(let transform):
             return transformed(transform, anchor: .topLeading)
         }
@@ -191,7 +192,8 @@ extension _VisualEffectStep {
         case (.scale(let x, _), .scale(let y, let anchor)): return .scale(mixSize(x, y), anchor: anchor)
         case (.offset(let x), .offset(let y)): return .offset(mixSize(x, y))
         case (.rotation(let x, _), .rotation(let y, let anchor)): return .rotation(mixAngle(x, y), anchor: anchor)
-        case (.rotation3D(let x, _, _), .rotation3D(let y, let axis, let anchor)): return .rotation3D(mixAngle(x, y), axis: axis, anchor: anchor)
+        case (.rotation3D(let x, _, _, _, _), .rotation3D(let y, let axis, let anchor, let anchorZ, let perspective)):
+            return .rotation3D(mixAngle(x, y), axis: axis, anchor: anchor, anchorZ: anchorZ, perspective: perspective)
         case (.transform(let x), .transform(let y)):
             return .transform(CGAffineTransform(a: mixLength(x.a, y.a), b: mixLength(x.b, y.b), c: mixLength(x.c, y.c), d: mixLength(x.d, y.d), tx: mixLength(x.tx, y.tx), ty: mixLength(x.ty, y.ty)))
         case (.blur(let x, _), .blur(let y, let opaque)): return .blur(mixLength(x, y), opaque: opaque)
