@@ -61,7 +61,38 @@ package struct _DocumentLaunchParts {
 /// the accessories behind and over it.
 package struct _DocumentLaunchContent {
     package let parts: _DocumentLaunchParts
+    /// `documentLaunchTitle(_:)` and `documentLaunchSubtitle(_:)` around the launch scene or view.
+    @Environment(\._documentLaunchTitle) private var launchTitle
+    @Environment(\._documentLaunchSubtitle) private var launchSubtitle
     package init(parts: _DocumentLaunchParts) { self.parts = parts }
+}
+
+package struct _DocumentLaunchTitleKey: EnvironmentKey { package static let defaultValue: Text? = nil }
+package struct _DocumentLaunchSubtitleKey: EnvironmentKey { package static let defaultValue: Text? = nil }
+
+extension EnvironmentValues {
+    package var _documentLaunchTitle: Text? {
+        get { self[_DocumentLaunchTitleKey.self] }
+        set { self[_DocumentLaunchTitleKey.self] = newValue }
+    }
+    package var _documentLaunchSubtitle: Text? {
+        get { self[_DocumentLaunchSubtitleKey.self] }
+        set { self[_DocumentLaunchSubtitleKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Replaces the title of a `DocumentLaunchView` inside (iOS 27).
+    nonisolated public func documentLaunchTitle(_ title: Text) -> some View { environment(\._documentLaunchTitle, title) }
+    /// Adds a line under the title of a `DocumentLaunchView` inside (iOS 27).
+    nonisolated public func documentLaunchSubtitle(_ subtitle: Text) -> some View { environment(\._documentLaunchSubtitle, subtitle) }
+}
+
+extension Scene {
+    /// Replaces the title of a `DocumentGroupLaunchScene` inside (iOS 27).
+    public func documentLaunchTitle(_ title: Text) -> some Scene { environment(\._documentLaunchTitle, title) }
+    /// Adds a line under the title of a `DocumentGroupLaunchScene` inside (iOS 27).
+    public func documentLaunchSubtitle(_ subtitle: Text) -> some Scene { environment(\._documentLaunchSubtitle, subtitle) }
 }
 
 extension _DocumentLaunchContent: View {
@@ -75,7 +106,8 @@ extension _DocumentLaunchContent: View {
                 parts.background
                 if let accessory = parts.backgroundAccessory { accessory(geometry) }
                 VStack(spacing: 20) {
-                    if let title = parts.title { title.font(.largeTitle.bold()).multilineTextAlignment(.center) }
+                    if let title = launchTitle ?? parts.title { title.font(.largeTitle.bold()).multilineTextAlignment(.center) }
+                    if let launchSubtitle { launchSubtitle.font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     HStack(spacing: 12) { parts.actions }
                 }
                 .padding()

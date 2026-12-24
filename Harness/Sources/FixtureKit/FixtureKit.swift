@@ -70,6 +70,21 @@ public struct Fixture: Sendable {
         return copy
     }
 
+    /// Whether the harness takes the fixture's picture with SwiftUI's `ImageRenderer` instead of
+    /// from the window: a window capture leaves out layers turned in 3D (`rotation3DEffect`
+    /// about the x or y axis, perspective projections), and a `drawingGroup` draws them broken.
+    /// Frames still come from the window. The renderer draws its own copy of the view, so such
+    /// a fixture has no steps, and it resolves the default font differently (decision 0010), so
+    /// it holds no text.
+    public var rendersOffscreen = false
+
+    /// The same fixture pictured by `ImageRenderer`.
+    public func rendersOffscreen(_ flag: Bool = true) -> Fixture {
+        var copy = self
+        copy.rendersOffscreen = flag
+        return copy
+    }
+
     /// Whether the harness rasterises the fixture through SwiftUI's own renderer (`drawingGroup`)
     /// instead of the window's layer tree: layer filters (colour effects, blur, blend modes) are
     /// applied by the render server on screen and skipped by an offscreen capture, while the

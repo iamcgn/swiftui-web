@@ -859,7 +859,9 @@ public final class ModelContext: @unchecked Sendable {
         noteChange()
     }
 
-    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil) throws {
+    /// Deletes every model of `T` the predicate accepts. Models have no subclasses here, so
+    /// `includeSubclasses` changes nothing.
+    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil, includeSubclasses: Bool = true) throws {
         for model in try fetch(FetchDescriptor<T>(predicate: predicate)) { delete(model) }
     }
 
@@ -915,15 +917,17 @@ public final class ModelContext: @unchecked Sendable {
 
     /// Writes every model's values to the store (the host keeps them for the next open).
     public func save() throws {
+        NotificationCenter.default.post(name: ModelContext.willSave, object: self)
         for identifier in order {
             guard let model = models[identifier] else { continue }
             container.store.put(model)
         }
         try container.store.flush()   // a refused write leaves the changes pending
-        container.store.commitHistory(author: author)
+        let transaction = container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
         container.store.didSave(by: self)
+        NotificationCenter.default.post(name: ModelContext.didSave, object: self, userInfo: Self.saveUserInfo(transaction))
     }
 
     public func rollback() { pending = false }
@@ -984,7 +988,20 @@ public final class _ModelStore: @unchecked Sendable {
     private var contexts: [_WeakContext] = []
     final class _WeakContext { weak var context: ModelContext?; init(_ context: ModelContext) { self.context = context } }
     func attach(_ context: ModelContext) { contexts.append(_WeakContext(context)); contexts.removeAll { $0.context == nil } }
-    func didSave(by saver: ModelContext) { for entry in contexts { entry.context?.storeDidSave(by: saver) } }
+    func didSave(by saver: ModelContext) {
+        for entry in contexts { entry.context?.storeDidSave(by: saver) }
+        for watcher in saveWatchers { watcher.run() }
+    }
+    /// Told after every save in any context of the store (`HistoryObserver`).
+    private var saveWatchers: [(id: Int, run: @Sendable () -> Void)] = []
+    private var nextSaveWatcher = 1
+    /// Tells `run` after every save in the store; the returned closure stops it.
+    func watchSaves(_ run: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        let id = nextSaveWatcher
+        nextSaveWatcher += 1
+        saveWatchers.append((id, run))
+        return { [weak self] in self?.saveWatchers.removeAll { $0.id == id } }
+    }
 
     /// Rows another context saved that `context` does not hold yet: made and adopted, their
     /// relationships resolved (what one context's `@Query` sees after a model actor's save).

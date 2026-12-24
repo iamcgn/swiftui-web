@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates the iOS goldens on a real iOS simulator (decision 0015): the SwiftUI iOS fixtures
 # (ios/…, Fixtures/Goldens/ios, GoldenGenIOS) or the UIKit fixtures (uikit/…, Fixtures/Goldens/uikit,
-# UIKitGoldenGen). The device is an iPhone SE (3rd generation) on iOS 26, the one current iPhone
+# UIKitGoldenGen). The device is an iPhone SE (3rd generation) on iOS 27.2, the one current iPhone
 # with a 2× screen, so frames land on the same half-point grid as the runtime and the macOS goldens.
 # The harness is built with SwiftPM against the iPhoneSimulator SDK, wrapped in an app bundle,
 # installed and launched with its console attached; the app writes straight into the repository
@@ -29,11 +29,17 @@ case "${IOS_DEVICE:-iphone}" in
   ipad) DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"; DEVICE_LABEL="iPad"; DEVICE_FAMILY_IPAD="<integer>2</integer>" ;;
   *) DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation"; DEVICE_LABEL="SE"; DEVICE_FAMILY_IPAD="" ;;
 esac
-# The harness built with Xcode 27's SDK no longer loads on the iOS 26.0 runtime (a SwiftUI
-# conformance it references is missing there); IOS_RUNTIME selects another installed runtime,
-# e.g. IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-0 (the golden's meta.json records the host).
-RUNTIME="${IOS_RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-26-0}"
-DEVICE_NAME="SwiftUIWeb ${DEVICE_LABEL}${IOS_RUNTIME:+ ${IOS_RUNTIME##*.}}"
+# The baseline is iOS 27.2 (decision 0028: the goldens move there from iOS 26.0 family by family;
+# each golden's meta.json records the OS it came from, and scripts/golden-baselines.py lists the
+# families). IOS_RUNTIME selects another installed runtime, e.g.
+# IOS_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-0. The harness built with Xcode 27's SDK
+# no longer loads on the iOS 26.0 runtime (a SwiftUI conformance it references is missing there),
+# so a golden still on iOS 26.0 cannot be recaptured as it was: recapture its family on 27.2.
+RUNTIME="${IOS_RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-27-2}"
+case "$RUNTIME" in
+  *.iOS-26-0) DEVICE_NAME="SwiftUIWeb ${DEVICE_LABEL}" ;;          # the device the 26.0 goldens name
+  *) DEVICE_NAME="SwiftUIWeb ${DEVICE_LABEL} ${RUNTIME##*.}" ;;
+esac
 UDID="$(xcrun simctl list devices -j | python3 -c '
 import json, sys
 name, runtime = sys.argv[1], sys.argv[2]

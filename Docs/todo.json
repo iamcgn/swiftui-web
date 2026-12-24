@@ -645,6 +645,35 @@
       "done": "2026-10-04"
     },
     {
+      "id": "sw-transform-perspective",
+      "framework": "SwiftUI",
+      "area": "Transform",
+      "title": "Perspective for 3D turns and projections",
+      "detail": "Done 2026-12-23: rotation3DEffect, projectionEffect, geometry effects and visualEffect's 3D turn draw in perspective as measured on macOS 27 (eye at max(width, height) / perspective, vanishing point at the anchor, anchorZ, the mirrored back, nothing when a corner is behind the eye), through a projection group in the display list (a layer drawn back in one-pixel affine strips, a mesh in WebGL) since no painter has a projective transform; presses map back through the projection. The harness pictures such fixtures with ImageRenderer (Fixture.rendersOffscreen).",
+      "kind": "approximate",
+      "priority": "soon",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Transform.md"
+      ],
+      "done": "2026-12-23"
+    },
+    {
+      "id": "sw-rtl-effects",
+      "framework": "SwiftUI",
+      "area": "Transform",
+      "title": "Geometry effects in a right-to-left layout",
+      "detail": "Done 2026-12-23: measured on macOS 27 (layout/rtl-effects, layout/rtl-perspective), every geometry effect applies in mirrored coordinates in a right-to-left layout. Before, only layout mirrored: an offset moved the wrong way, rotations turned the wrong way and anchors counted from the left. Rectangle, RoundedRectangle, Circle, Ellipse and Capsule are fixed shapes as SwiftUI's are, so their trims, offsets and rotations no longer mirror.",
+      "kind": "approximate",
+      "priority": "soon",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Transform.md",
+        "Docs/elements/Layout.md"
+      ],
+      "done": "2026-12-23"
+    },
+    {
       "id": "sw-animation",
       "framework": "SwiftUI",
       "area": "Animation",

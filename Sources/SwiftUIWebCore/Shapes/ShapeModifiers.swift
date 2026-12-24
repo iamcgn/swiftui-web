@@ -183,6 +183,7 @@ public struct _SizedShape<Content: Shape> {
 }
 
 extension _SizedShape: Shape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: CGRect(origin: rect.origin, size: size)) }
 
     public typealias AnimatableData = AnimatablePair<Content.AnimatableData, CGSize.AnimatableData>
@@ -209,6 +210,7 @@ public struct _TrimmedShape<Content: Shape> {
 }
 
 extension _TrimmedShape: Shape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).trimmedPath(from: startFraction, to: endFraction) }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
 
@@ -239,6 +241,7 @@ public struct _StrokedShape<Content: Shape> {
 }
 
 extension _StrokedShape: Shape, _StrokeOutline {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     public static var role: ShapeRole { .stroke }
 
     nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).strokedPath(style) }
@@ -270,6 +273,7 @@ public struct _AnchoredSizedShape<Content: Shape> {
 }
 
 extension _AnchoredSizedShape: Shape {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
         let origin = CGPoint(x: rect.minX + (rect.width - size.width) * anchor.x, y: rect.minY + (rect.height - size.height) * anchor.y)
         return shape.path(in: CGRect(origin: origin, size: size))

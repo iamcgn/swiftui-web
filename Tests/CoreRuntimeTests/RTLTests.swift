@@ -174,11 +174,67 @@ import SwiftUIWebHeadless
         }
     }
 
+    /// Geometry effects apply in mirrored coordinates (measured, `layout/rtl-effects`): the view is
+    /// 40 × 20 at 130…170 × 40…60.
+    @Test func geometryEffectsMirror() {
+        func transform<V: View>(_ view: V) -> CGAffineTransform {
+            for case .concat(let transform) in runtime(view).render(scale: 2).commands { return transform }
+            return .identity
+        }
+        func box() -> some View { Color.red.frame(width: 40, height: 20) }
+        func near(_ p: CGPoint, _ x: CGFloat, _ y: CGFloat) -> Bool { abs(p.x - x) < 1e-6 && abs(p.y - y) < 1e-6 }
+        let corner = CGPoint(x: 130, y: 40)
+        // An offset and a translation move the other way.
+        #expect(near(corner.applying(transform(box().offset(x: 12, y: 4))), 118, 44))
+        #expect(near(corner.applying(transform(box().transformEffect(CGAffineTransform(translationX: 12, y: 0)))), 118, 40))
+        #expect(near(corner.applying(transform(box().visualEffect { content, _ in content.offset(x: 12) })), 118, 40))
+        // A quarter turn about the leading anchor: about the right edge's middle (170, 50), and
+        // anticlockwise, so the top left corner goes below the anchor.
+        #expect(near(corner.applying(transform(box().rotationEffect(.degrees(90), anchor: .leading))), 160, 90))
+        // A unit point counts from the right edge too: the left edge moves, the right one stays.
+        let scale = transform(box().scaleEffect(x: 2, y: 1, anchor: UnitPoint(x: 0, y: 0.5)))
+        #expect(near(corner.applying(scale), 90, 40) && near(CGPoint(x: 170, y: 40).applying(scale), 170, 40))
+        // A custom effect and a projection, about the top right corner.
+        struct Turn: GeometryEffect {
+            func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(rotationAngle: .pi / 2)) }
+        }
+        #expect(near(corner.applying(transform(box().modifier(Turn()))), 170, 80))
+        #expect(near(corner.applying(transform(box().projectionEffect(ProjectionTransform(CGAffineTransform(translationX: 12, y: 0))))), 118, 40))
+        #expect(near(corner.applying(transform(box().rotation3DEffect(.degrees(90), axis: (x: 0, y: 0, z: 1), anchor: .leading))), 160, 90))
+        // A left-to-right island inside keeps its effects as written.
+        #expect(near(corner.applying(transform(box().offset(x: 12).environment(\.layoutDirection, .leftToRight))), 142, 40))
+    }
+
+    @Test func pressesFollowMirroredEffects() {
+        var pressed = 0
+        let r = runtime(Button("A") { pressed += 1 }.buttonStyle(.plain)._probe("a").offset(x: 60))
+        let frame = r.probeFrames["a"]!
+        // Drawn 60 to the left of its frame.
+        r.pointerDown(at: CGPoint(x: frame.midX + 60, y: frame.midY)); r.pointerUp(at: CGPoint(x: frame.midX + 60, y: frame.midY))
+        #expect(pressed == 0)
+        r.pointerDown(at: CGPoint(x: frame.midX - 60, y: frame.midY)); r.pointerUp(at: CGPoint(x: frame.midX - 60, y: frame.midY))
+        #expect(pressed == 1)
+        var turned = 0
+        let t = runtime(HStack { Button("A") { turned += 1 }.buttonStyle(.plain).frame(width: 40, height: 20)._probe("a").rotationEffect(.degrees(90), anchor: .leading) })
+        let anchor = CGPoint(x: t.probeFrames["a"]!.maxX, y: t.probeFrames["a"]!.midY)
+        // The button hangs below the right edge's middle.
+        t.pointerDown(at: CGPoint(x: anchor.x, y: anchor.y + 20)); t.pointerUp(at: CGPoint(x: anchor.x, y: anchor.y + 20))
+        #expect(turned == 1)
+    }
+
     @Test func shapesAndImagesFlipByTheirBehaviour() {
         #expect(LayoutDirectionBehavior.mirrors == .mirrors(in: .rightToLeft))
         #expect(LayoutDirectionBehavior.mirrors.flips(in: .rightToLeft) && !LayoutDirectionBehavior.mirrors.flips(in: .leftToRight))
         #expect(!LayoutDirectionBehavior.fixed.flips(in: .rightToLeft) && LayoutDirectionBehavior.mirrors(in: .leftToRight).flips(in: .leftToRight))
-        #expect(Rectangle().layoutDirectionBehavior == .mirrors)
+        // SwiftUI's own values (macOS 27): the shapes that are their own mirror image are fixed,
+        // and what is made of one keeps that; the rest mirror, an erased shape included.
+        #expect(Rectangle().layoutDirectionBehavior == .fixed && RoundedRectangle(cornerRadius: 4).layoutDirectionBehavior == .fixed)
+        #expect(Circle().layoutDirectionBehavior == .fixed && Ellipse().layoutDirectionBehavior == .fixed && Capsule().layoutDirectionBehavior == .fixed)
+        #expect(Circle().trim(from: 0, to: 0.25).layoutDirectionBehavior == .fixed && Rectangle().offset(x: 10).layoutDirectionBehavior == .fixed)
+        #expect(Rectangle().rotation(.degrees(20)).layoutDirectionBehavior == .fixed && Circle().inset(by: 2).layoutDirectionBehavior == .fixed)
+        #expect(Circle().stroke(lineWidth: 2).layoutDirectionBehavior == .fixed && Circle().size(width: 10, height: 10).layoutDirectionBehavior == .fixed)
+        #expect(UnevenRoundedRectangle(topLeadingRadius: 4).layoutDirectionBehavior == .mirrors && Path(CGRect(x: 0, y: 0, width: 1, height: 1)).layoutDirectionBehavior == .mirrors)
+        #expect(AnyShape(Circle()).layoutDirectionBehavior == .mirrors && Circle().union(Rectangle()).layoutDirectionBehavior == .mirrors)
         // A triangle pointing right fills a path whose rightmost point becomes the leftmost.
         struct Arrow: Shape {
             func path(in rect: CGRect) -> Path {

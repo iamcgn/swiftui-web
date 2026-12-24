@@ -15,9 +15,9 @@ Apple docs: [offset(x:y:)](https://developer.apple.com/documentation/swiftui/vie
 | `transformEffect(_:)` | implemented |
 | `AnyTransition.scale`, `.scale(_:anchor:)` | implemented: the ghost scales about the anchor (2026-10-04) |
 | Animating the parameters | implemented (`withAnimation`, `animation(_:value:)`) |
-| `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)` | implemented (2026-10-04), approximate: the painters apply the affine part of the rotation about the anchor (a turn about the vertical axis narrows the view by the cosine, about the horizontal axis flattens it, about the depth axis rotates it); `perspective` and `anchorZ` are accepted, the trapezoid of a perspective projection is not drawn. The harness cannot capture turns about the x and y axes (`transform/3d` holds the z turn) |
-| `projectionEffect(_:)`, `ProjectionTransform` (`init(CGAffineTransform)`, `affine`, `concatenating`, `inverted`, `isAffine`, `CGPoint.applying`) | implemented: the affine part about the view's origin (`transform/3d` `projected`, exact) |
-| `GeometryEffect` (`effectValue(size:)`, `animatableData`, `ignoredByLayout()`), `View.modifier(_: GeometryEffect)` | implemented: the effect's projection at the view's size, its affine part about the origin; a changed `animatableData` tweens under an animation (`transform/3d` `skewed`, exact) |
+| `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)` | implemented: the turned view in perspective, as measured (2026-12-23, `transform/perspective`; see "Perspective") |
+| `projectionEffect(_:)`, `ProjectionTransform` (`init(CGAffineTransform)`, `affine`, `concatenating`, `inverted`, `invert`, `isAffine`, `CGPoint.applying`) | implemented: the whole matrix about the view's origin, perspective terms included (`transform/3d` `projected`, `transform/perspective` `projected`) |
+| `GeometryEffect` (`effectValue(size:)`, `animatableData`, `ignoredByLayout()`), `View.modifier(_: GeometryEffect)` | implemented: the effect's projection at the view's size about the origin, perspective terms included (`transform/perspective` `effect`); a changed `animatableData` tweens under an animation (`transform/3d` `skewed`, exact) |
 | Hit testing through rotations, scales, affine, projection and 3D effects | implemented: a press maps back through the effect's inverse (`hitTestTransform`), so a turned button is hit where it paints |
 
 ## Behaviour
@@ -51,12 +51,98 @@ parameter tweens, hit testing through an offset and the scale transition. wasm j
 ## 3D and projections (macOS 26.6, `transform/3d`, 2026-10-04)
 
 A 45° turn about the depth axis, a projection skewing by half the height, and a custom
-`GeometryEffect` skew: Tier A exact, Tier C 0.00 %. Turns about the x and y axes are out of the
-golden set: the harness's `cacheDisplay` drops the layer Apple turns about the vertical axis and
-draws the one turned about the horizontal axis untransformed at the window's origin.
+`GeometryEffect` skew: Tier A exact, Tier C 0.00 %. Turns about the x and y axes are in
+`transform/perspective` (below): the harness's `cacheDisplay` drops the layer Apple turns about
+the vertical axis and draws the one turned about the horizontal axis untransformed at the
+window's origin.
 `Transform3DTests` cover the affine parts of 3D rotations and projections, an animated geometry
 effect, hit testing through a rotation and a scale, and the scale transition's anchor.
 
+## Perspective (macOS 27.0.1, `transform/perspective`, 2026-12-23)
+
+Measured from `ImageRenderer` pictures (a window capture leaves out the layers SwiftUI turns in
+3D, and `drawingGroup` draws them broken, so the fixture is `rendersOffscreen`: frames from the
+window, pixels from the renderer; no text, since the renderer resolves the default font
+differently).
+
+| Fact | Measured |
+|---|---|
+| The eye's distance | `max(width, height) / perspective` from the view's plane: a 100 × 100 card turned 45° about y has a near edge 154.5 tall and a far edge 74.5 tall; 120 × 60 and 60 × 120 cards grow by the factors a distance of 120 gives; `perspective: 2` halves the distance (near edge 341 tall), `perspective: 0` is flat (71 wide, 100 tall) |
+| Direction | a positive turn about y brings the left edge nearer, about x the bottom edge; the axis is normalised (`(0, 2, 0)` is `(0, 1, 0)`) |
+| The vanishing point | the anchor: turned about `.bottomTrailing`, that corner and the edges through it stay where they were |
+| `anchorZ` | the view sits that far behind the point it turns about: 45° about y with `anchorZ: 20` puts the edges at −62.75 and +14.25 from the centre (127 and 67 tall). A turn about z with `anchorZ: 20` shrinks the view by 1.2. With no turn at all there is no effect |
+| Past a quarter turn | the back shows, mirrored (120° about y); at exactly a quarter turn nothing is drawn |
+| Behind the eye | when any corner would be at or behind the eye nothing is drawn (70° about y: drawn at perspective 2, where the nearest corner's divisor is 0.06; nothing at 2.2 and 3; a projection with `m13 = −0.012` on a 100 pt card) |
+| `ProjectionTransform` | row vectors: `x' = (x·m11 + y·m21 + m31) / w`, `w = x·m13 + y·m23 + m33`; `m13 = 0.004, m23 = 0.002` puts a 100 pt card's corners at (71.5, 0), (62.5, 62.5), (0, 83.25); `m33 = 2` halves the view |
+| Outside the frame | what the view paints outside its frame (a shadow offset by 40) is projected with it |
+
+The rule the measurements fit, to 0.1 pt on every corner read: with `R` the rotation about the
+normalised axis (y down, z towards the viewer), a point `(u, v)` from the anchor goes to
+`(X, Y, Z) = R · (u, v, −anchorZ)` and is drawn at `anchor + (X, Y) / (1 − Z · perspective /
+max(width, height))` (`_Rotation3DEffect.projection`, `Transform3DTests.turnsProjectAsMeasured`).
+
+### Drawing it
+
+No painter has a projective transform (Canvas2D, CoreGraphics and Cairo are affine), so a
+perspective projection is a group in the display list: `beginProjection(projection, bounds)` …
+`endGroup` (`ViewNode.paintProjected`). The painters draw the group into a layer as if nothing
+were applied, as SwiftUI does (Core Animation turns a rasterised layer), and draw the layer back
+through the projection:
+
+- **Canvas2D, CoreGraphics, Cairo**: in strips (`DisplayProjection.strips`, and the same steps
+  in the Canvas2D script). The divisor `w` is constant along one family of parallel lines in the
+  layer; those land on parallel lines, and along each the projection is affine. A strip one
+  device pixel thick along those lines is the layer drawn through the affine transform that
+  agrees with the projection on the strip's middle line; in the strip it stays within three
+  quarters of a pixel of the projection (`Transform3DTests.projectionStripsCoverTheLayer`). Strips are added together in a second layer (`lighter`,
+  `plusLighter`, `CAIRO_OPERATOR_ADD`), so the two parts of a pixel that two strips share sum
+  to the whole and no seam shows, also in translucent content; for turns about x or y the
+  strips are whole pixel columns or rows. More than 1024 pixels across get thicker strips.
+- **WebGL**: the layer's texture on a mesh of about eight-pixel cells, each vertex where the
+  projection puts it.
+
+A projection without perspective terms (`perspective: 0`, a turn about z, an affine
+`projectionEffect`) stays one `concat`, with no layer. The layer is at the view's own
+resolution, so the near side of a turned view is magnified from it, as on Apple's side.
+
+Hit testing maps a press back through the whole projection (`hitTestProjection`); a point that
+comes from behind the eye, or a view seen edge on, is not hit. `visualEffect`'s and
+`scrollTransition`'s `rotation3DEffect` draw the same way.
+
+## Right to left (macOS 27.0.1, `layout/rtl-effects`, `layout/rtl-perspective`, 2026-12-23)
+
+In a right-to-left layout SwiftUI applies every geometry effect in mirrored coordinates: with
+`M` the mirror of the view's frame about its vertical centre line (`x → width − x`), an effect
+`T` given in the view's coordinates is drawn as `M·T·M`. The view itself is not flipped (the
+two mirrors cancel on its content). Measured on views 20 to 30 pt wide:
+
+| Effect | Left to right | Right to left |
+|---|---|---|
+| `offset(x: 12)`, `offset(CGSize(12, 4))` | 12 pt right | 12 pt left (y unchanged) |
+| `offset(x: -12)` | 12 pt left | 12 pt right |
+| `transformEffect(translation 12)`, `projectionEffect(translation 12)`, `visualEffect { $0.offset(x: 12) }` | 12 pt right | 12 pt left |
+| `rotationEffect(30°)` | Clockwise | Anticlockwise by the same angle |
+| `rotationEffect(30°, anchor: .leading)` | About the left edge's middle | About the right edge's middle, anticlockwise |
+| `scaleEffect(x: 2, anchor: .leading)` and `anchor: UnitPoint(x: 0, y: 0.5)` | Grows to the right | Grows to the left: a unit point's x counts from the right edge, named or not |
+| `transformEffect(rotation 0.4)`, a `GeometryEffect` returning a rotation and a translation | About the top left corner | About the top right corner, the other way |
+| `rotation3DEffect(…, anchor: .leading, perspective:)`, a `projectionEffect` with perspective terms | | The mirror image of the left-to-right picture, about the mirrored anchor |
+| `Image(systemName: "arrow.right").rotationEffect(45°)` | Points down and right | Points up and right: the turn mirrors, the symbol does not |
+| `shadow(x: 8)` | Shadow to the right | Shadow to the right (not mirrored) |
+
+Presses map back through the mirrored effect. A left-to-right island inside a right-to-left
+layout applies its effects as written.
+
+A shape modifier follows its shape's `layoutDirectionBehavior` instead. SwiftUI's own values
+(read from the framework): `Rectangle`, `RoundedRectangle`, `Circle`, `Ellipse` and `Capsule`
+are `.fixed`, and so is a trim, offset, rotation, scale, inset, size, transform or stroke of
+one; `UnevenRoundedRectangle`, `Path`, `ContainerRelativeShape`, `ButtonBorderShape`, a custom
+shape, `AnyShape` (of any shape) and the boolean operations mirror. So
+`Rectangle().offset(x: 10)` moves right and `Circle().trim(from: 0, to: 0.25)` stays the
+bottom right quarter in a right-to-left layout, while the same modifiers on a custom shape
+or on `AnyShape(Rectangle().offset(x: 10))` mirror.
+
 ## Not yet covered
 
-Perspective (3D turns draw their affine part), `anchorZ`, effects on ghosts other than scale.
+Effects on ghosts other than scale. In the Canvas2D painter a projection group's layer is the
+size of the canvas, so a part of the view outside the canvas is not in it even where the
+projection would bring it in. PDF output draws a projected group unprojected.

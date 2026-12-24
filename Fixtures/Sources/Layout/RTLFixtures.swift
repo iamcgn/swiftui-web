@@ -119,6 +119,86 @@ public enum RTLFixtures {
         .environment(\.layoutDirection, .rightToLeft)
     }
 
+    /// Effects under a right-to-left layout: which of them mirror.
+    public static let effects = Fixture("layout/rtl-effects", size: CGSize(width: 320, height: 420)) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 30) {
+                box(.orange, 20, 20).offset(x: 12).probe("offsetX")
+                box(.red, 20, 20).offset(CGSize(width: 12, height: 4)).probe("offsetSize")
+                box(.blue, 20, 20).offset(x: -12, y: 4).probe("offsetNegative")
+                box(.green, 20, 20).transformEffect(CGAffineTransform(translationX: 12, y: 0)).probe("transform")
+            }
+            HStack(spacing: 30) {
+                box(.orange, 30, 12).rotationEffect(.degrees(30)).probe("rotation")
+                box(.red, 30, 12).rotationEffect(.degrees(30), anchor: .leading).probe("rotationLeading")
+                box(.blue, 20, 20).scaleEffect(x: 2, y: 1, anchor: .leading).probe("scaleLeading")
+                box(.green, 20, 20).scaleEffect(x: 2, y: 1, anchor: UnitPoint(x: 0, y: 0.5)).probe("scaleUnit")
+            }
+            HStack(spacing: 30) {
+                box(.orange, 20, 20).shadow(color: .black, radius: 0, x: 8, y: 0).probe("shadow")
+                box(.red, 30, 20).overlay(alignment: .leading) { box(.black, 8, 8) }.probe("overlay")
+                box(.blue, 30, 20).overlay { box(.black, 8, 8).offset(x: 8) }.probe("overlayOffset")
+                box(.green, 30, 20).mask(alignment: .leading) { box(.black, 16, 20) }.probe("mask")
+            }
+            HStack(spacing: 30) {
+                box(.orange, 30, 20).rotation3DEffect(.degrees(45), axis: (x: 0, y: 0, z: 1), anchor: .leading).probe("turnZ")
+                box(.red, 30, 20).projectionEffect(ProjectionTransform(CGAffineTransform(translationX: 12, y: 0))).probe("projection")
+                box(.blue, 30, 20).visualEffect { content, _ in content.offset(x: 12) }.probe("visualOffset")
+                box(.green, 30, 20).alignmentGuide(.leading) { _ in 10 }.probe("guide")
+            }
+            HStack(spacing: 30) {
+                Rectangle().fill(.orange).frame(width: 30, height: 20).clipShape(Rectangle().offset(x: 10)).probe("shapeOffset")
+                Rectangle().fill(.red).frame(width: 20, height: 20).position(x: 30, y: 10).frame(width: 60, height: 20).probe("position")
+                Path { $0.addRect(CGRect(x: 0, y: 0, width: 10, height: 20)) }.fill(.blue).frame(width: 30, height: 20).probe("path")
+                Canvas { context, size in context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: size.height)), with: .color(.green)) }.frame(width: 30, height: 20).probe("canvas")
+            }
+            HStack(spacing: 30) {
+                box(.orange, 30, 20).padding(.leading, 10).background(Color.gray).probe("padding")
+                box(.red, 20, 20).frame(width: 50, alignment: .leading).background(Color.gray).probe("frame")
+                RoundedRectangle(cornerRadius: 0).fill(.blue).frame(width: 30, height: 20).clipShape(UnevenRoundedRectangle(topLeadingRadius: 10)).probe("uneven")
+                Circle().trim(from: 0, to: 0.25).stroke(.green, lineWidth: 4).frame(width: 24, height: 24).probe("trim")
+            }
+            HStack(spacing: 30) {
+                box(.orange, 30, 12).transformEffect(CGAffineTransform(rotationAngle: 0.4)).probe("transformTurn")
+                box(.red, 30, 12).modifier(FixtureSlide()).probe("geometryEffect")
+                box(.blue, 30, 30).rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0).probe("turnY")
+                Image(systemName: "arrow.right").rotationEffect(.degrees(45)).probe("imageTurn")
+            }
+            HStack(spacing: 30) {
+                Rectangle().offset(x: 10).fill(.orange).frame(width: 30, height: 20).probe("fixedOffset")
+                Rectangle().rotation(.degrees(20)).fill(.red).frame(width: 30, height: 12).probe("fixedRotation")
+                Rectangle().scale(x: 0.5, anchor: .leading).fill(.blue).frame(width: 30, height: 20).probe("fixedScale")
+                Capsule().trim(from: 0, to: 0.3).stroke(.green, lineWidth: 4).frame(width: 40, height: 20).probe("fixedTrim")
+            }
+            HStack(spacing: 30) {
+                FixtureSlab().offset(x: 10).fill(.orange).frame(width: 30, height: 20).probe("mirroredOffset")
+                FixtureSlab().rotation(.degrees(20)).fill(.red).frame(width: 30, height: 12).probe("mirroredRotation")
+                AnyShape(Rectangle().offset(x: 10)).fill(.blue).frame(width: 30, height: 20).probe("erasedOffset")
+                FixtureSlab().trim(from: 0, to: 0.3).stroke(.green, lineWidth: 4).frame(width: 40, height: 20).probe("mirroredTrim")
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    /// Perspective under a right-to-left layout, pictured by `ImageRenderer` as
+    /// `transform/perspective` is: the turns and a projection mirror with the layout.
+    public static let perspective = Fixture("layout/rtl-perspective", size: CGSize(width: 320, height: 130)) {
+        HStack(spacing: 40) {
+            RTLCard().rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.6).probe("leading")
+            RTLCard().rotation3DEffect(.degrees(40), axis: (x: 1, y: 1, z: 0)).probe("diagonal")
+            RTLCard().projectionEffect(RTLFixtures.keystone).probe("projection")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+    .rendersOffscreen()
+
+    /// A projection that narrows the view towards its trailing edge and moves it 6 pt along x.
+    static var keystone: ProjectionTransform {
+        var projection = ProjectionTransform(CGAffineTransform(translationX: 6, y: 0))
+        projection.m13 = 0.006
+        return projection
+    }
+
     public static let scroll = Fixture("layout/rtl-scroll", size: CGSize(width: 200, height: 80)) {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
@@ -149,5 +229,33 @@ public enum RTLFixtures {
         .environment(\.layoutDirection, .rightToLeft)
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective]
+}
+
+/// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).
+struct FixtureSlide: GeometryEffect {
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(rotationAngle: 0.4).concatenating(CGAffineTransform(translationX: 10, y: 0)))
+    }
+}
+
+/// A rectangle as a custom shape, which mirrors in a right-to-left layout as custom shapes do.
+struct FixtureSlab: Shape {
+    func path(in rect: CGRect) -> Path { Path(rect) }
+}
+
+/// A card with a different colour at each corner, so a mirrored projection shows.
+struct RTLCard: View {
+    var body: some View {
+        ZStack {
+            Color.blue
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { Color.red.frame(width: 16, height: 16); Spacer(minLength: 0); Color.green.frame(width: 16, height: 16) }
+                Spacer(minLength: 0)
+                HStack(spacing: 0) { Color.orange.frame(width: 16, height: 16); Spacer(minLength: 0); Color.black.frame(width: 16, height: 16) }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        }
+        .frame(width: 60, height: 60)
+    }
 }

@@ -934,13 +934,21 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                                           origin: CGPoint(x: origin.x, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
                 }
                 if scroll > 0, profile.isIOS {
-                    // iOS 26 (ios/nav/scroll `row1`): the title fades as it travels under the bar's
-                    // glass, the window colour thinning to nothing over the inline zone; it is
-                    // not clipped.
+                    // iOS 26 (ios/nav/scroll `row1`, 40 pt of scroll): the title keeps its colour as
+                    // it travels under the bar's glass, which blurs it (a sigma of 1.5 pt fits the
+                    // golden) and tints the window colour above it; it is neither clipped nor
+                    // faded (iOS 27.0 draws it sharp and black until the bar collapses).
                     let progress = min(1, scroll / bar.collapseDistance)
-                    list.append(.drawText(title, DisplayFont(font), origin: origin, color.multiplyingAlpha(by: 1 - progress)))
-                    drawSubtitle(alpha: 1 - progress)
-                    paintGlass(strength: min(1, progress * 4), into: &list, bounds: bounds)
+                    let strength = min(1, progress * 4)
+                    let blur = PlatformMetrics.navigationLargeTitleGlassBlur * strength
+                    if blur > 0 {
+                        let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationBarLargeHeight + PlatformMetrics.navigationSubtitleLargeExtra)
+                        list.append(.beginFilter(.blur(radius: blur, opaque: false), bounds: band))
+                    }
+                    list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                    drawSubtitle(alpha: 1)
+                    if blur > 0 { list.append(.endGroup) }
+                    paintGlass(strength: strength, into: &list, bounds: bounds)
                 } else {
                     if scroll > 0 {
                         list.append(.save)
