@@ -120,8 +120,13 @@ public final class NativeSceneHost: NSObject, NSApplicationDelegate {
             } else if !request.extensions.isEmpty {
                 panel.allowedContentTypes = request.extensions.compactMap { UTType(filenameExtension: $0) }
             }
+            // `fileDialogURLEnabled`: the panel greys out the files the test rejects.
+            let filter = request.isURLEnabled.map(OpenPanelURLFilter.init)
+            panel.delegate = filter
+            defer { panel.delegate = nil }
             guard panel.runModal() == .OK else { completion([]); return }
-            let files = panel.urls.compactMap { url -> HostFile? in
+            let chosen = panel.urls.filter { url in filter.map { $0.isEnabled(url) } ?? true }
+            let files = chosen.compactMap { url -> HostFile? in
                 guard let data = try? Data(contentsOf: url) else { return nil }
                 return HostFile(data: data, name: url.lastPathComponent, mimeType: UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream", url: url)
             }
@@ -957,5 +962,19 @@ extension RuntimeView: NSDraggingSource {
         host.scene.externalDragEnded(dropped: operation != [])
         needsDisplay = true
     }
+}
+
+/// An open panel's delegate that enables only the files a test accepts (folders stay enabled, so
+/// the person can still browse into them).
+@MainActor final class OpenPanelURLFilter: NSObject, NSOpenSavePanelDelegate {
+    private let test: @Sendable (URL) -> Bool
+    init(_ test: @escaping @Sendable (URL) -> Bool) { self.test = test }
+
+    func isEnabled(_ url: URL) -> Bool {
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { return true }
+        return test(url)
+    }
+
+    func panel(_ sender: Any, shouldEnable url: URL) -> Bool { isEnabled(url) }
 }
 #endif
