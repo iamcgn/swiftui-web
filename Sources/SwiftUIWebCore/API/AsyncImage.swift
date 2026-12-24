@@ -6,6 +6,9 @@ import WebFoundation
 #else
 import Foundation
 #endif
+#if canImport(FoundationNetworking) && !os(WASI)
+import FoundationNetworking   // Linux keeps URLRequest and URLSession here
+#endif
 
 /// The phases of loading an image.
 public enum AsyncImagePhase: Sendable {
@@ -67,6 +70,27 @@ public struct AsyncImage<Content: View>: View {
         self.scale = scale
         self.transaction = transaction
         self.content = content
+    }
+
+    // MARK: Requests (iOS 27)
+    // The host loads an image by its URL (the browser through an image element), so a
+    // request's URL is what is loaded; its headers, method and cache policy are not sent.
+
+    /// Loads and displays the image the request names; a placeholder while it loads.
+    public init(request: URLRequest, scale: CGFloat = 1) where Content == _AsyncImageDefaultContent {
+        self.init(url: request.url, scale: scale)
+    }
+
+    /// Loads the image the request names, showing `content` for it and `placeholder` until then.
+    public init<I: View, P: View>(request: URLRequest?, scale: CGFloat = 1, @ViewBuilder content: @escaping @MainActor (Image) -> I,
+                                  @ViewBuilder placeholder: @escaping @MainActor () -> P) where Content == _ConditionalContent<I, P> {
+        self.init(url: request?.url, scale: scale, content: content, placeholder: placeholder)
+    }
+
+    /// Loads the image the request names, showing `content` for every phase.
+    public init(request: URLRequest?, scale: CGFloat = 1, transaction: Transaction = Transaction(),
+                @ViewBuilder content: @escaping @MainActor (AsyncImagePhase) -> Content) {
+        self.init(url: request?.url, scale: scale, transaction: transaction, content: content)
     }
 
     public typealias Body = Never
@@ -141,4 +165,25 @@ package protocol _AsyncImageReloading: AnyObject {
 
 package struct WeakAsyncImageNode {
     weak var node: (any _AsyncImageReloading)?
+}
+
+package struct AsyncImageURLSessionKey: EnvironmentKey {
+    package nonisolated(unsafe) static let defaultValue: URLSession? = nil
+}
+
+extension EnvironmentValues {
+    /// The session `asyncImageURLSession(_:)` set; nil for the shared one.
+    package var _asyncImageURLSession: URLSession? {
+        get { self[AsyncImageURLSessionKey.self] }
+        set { self[AsyncImageURLSessionKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Sets the session the `AsyncImage`s inside load with (iOS 27). The host's image loader
+    /// fetches every image itself (the browser through an image element), so the session is
+    /// kept in the environment and not used for the download.
+    nonisolated public func asyncImageURLSession(_ urlSession: URLSession) -> some View {
+        environment(\._asyncImageURLSession, urlSession)
+    }
 }

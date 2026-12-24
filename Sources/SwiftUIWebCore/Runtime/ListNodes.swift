@@ -643,7 +643,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         /// macOS: a trackpad's sideways scroll accumulated over the row.
         var wheel: CGFloat = 0
     }
-    private var swipe: Swipe?
+    private var swipe: Swipe? {
+        didSet { reportSwipePresentation(from: oldValue) }
+    }
     /// The mounted action strips per row (by the row node), per edge.
     private var strips: [ObjectIdentifier: [HorizontalEdge: TypedNode<AnyView>]] = [:]
 
@@ -745,6 +747,24 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     private func stripWidth(_ index: Int, _ edge: HorizontalEdge) -> CGFloat {
         guard index < elements.count, let strip = strips[ObjectIdentifier(elements[index].node)]?[edge], let target = stripNode(strip) else { return 0 }
         return target.frame.width
+    }
+
+    /// The row and edge whose actions a swipe state shows: any offset off the rest.
+    private func presentedSwipe(_ state: Swipe?) -> (node: ViewNode, edge: HorizontalEdge)? {
+        guard let state, state.offset != 0, elements.indices.contains(state.row) else { return nil }
+        return (elements[state.row].node, state.offset < 0 ? .trailing : .leading)
+    }
+
+    /// Tells a row's `onPresentationChanged` when its actions come into view or go.
+    private func reportSwipePresentation(from old: Swipe?) {
+        let before = presentedSwipe(old), after = presentedSwipe(swipe)
+        guard before?.node !== after?.node || before?.edge != after?.edge else { return }
+        func report(_ shown: (node: ViewNode, edge: HorizontalEdge)?, _ value: Bool) {
+            guard let shown, let element = elements.first(where: { $0.node === shown.node }) else { return }
+            for set in actionSets(for: element) where set.edge == shown.edge { set.onPresentationChanged?(value) }
+        }
+        report(before, false)
+        report(after, true)
     }
 
     private func closeSwipe() {
