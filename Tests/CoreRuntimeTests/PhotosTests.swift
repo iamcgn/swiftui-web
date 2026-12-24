@@ -54,6 +54,16 @@ private struct Movie: Transferable {
     }
 }
 
+/// A movie whose conformance is main-actor isolated, as every conformance is in a module with
+/// main-actor default isolation (IceCubes' StatusKit and its GIF and movie files).
+@MainActor private struct IsolatedMovie: @MainActor Transferable {
+    nonisolated let url: URL
+    nonisolated init(url: URL) { self.url = url }
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { IsolatedMovie(url: $0.file) }
+    }
+}
+
 @Suite @MainActor struct PhotosPickerTests {
     private func run(_ runtime: Runtime) {
         for _ in 0..<3 { runtime.layout(in: CGSize(width: 100, height: 100)) }
@@ -108,6 +118,10 @@ private struct Movie: Transferable {
         #expect(movie.url.lastPathComponent == "clip.mp4")
         // A photo is not a movie.
         #expect(try await model.items[1].loadTransferable(type: Movie.self) == nil)
+        // The load runs on the caller's actor, so a main-actor conformance loads from here (Swift
+        // 6.4 refuses one that leaves the actor: IceCubes' three loads in its editor).
+        let isolated = try #require(try await model.items[0].loadTransferable(type: IsolatedMovie.self))
+        #expect(isolated.url.lastPathComponent == "clip.mp4")
     }
 
     @Test func cancellingKeepsTheSelection() {
