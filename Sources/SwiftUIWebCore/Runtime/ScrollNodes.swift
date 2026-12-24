@@ -274,12 +274,25 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             if let rect = targetRect(id: target.id) {
                 let offset = offset(scrollingTo: rect, anchor: target.anchor)
                 if offset != contentOffset, let animation {
-                    // An animated scroll starts where the content is and glides there frame by frame.
-                    scrollAnimation = (contentOffset, offset, animation, 0, contentOffset)
+                    // An animated scroll arrives where a jump would: the offset is set first, so
+                    // whatever it sets off (a large title collapsing, which moves the offset to
+                    // keep the content put) happens as for a jump, and then the content is put
+                    // back where it was, with that adjustment, to glide there frame by frame.
+                    let start = contentOffset
+                    contentOffset = offset
+                    let final = contentOffset
+                    var from = CGPoint(x: start.x + final.x - offset.x, y: start.y + final.y - offset.y)
+                    // Back at the very top a collapsed bar would expand again.
+                    if final.y != offset.y { from.y = max(from.y, min(final.y, 1)) }
+                    from = clamped(from)
+                    contentOffset = from
+                    scrollAnimation = (from, final, animation, 0, contentOffset)
                     velocity = .zero
                     settle = nil
                     phase = .animating
                     runtime.animate(self)
+                    placeContent(proposal: contentProposal)
+                    materializeLazyContent(proposal: contentProposal)
                 } else if offset != contentOffset {
                     scrollAnimation = nil
                     contentOffset = offset
