@@ -45,9 +45,12 @@ on:
       - .github/workflows/landing.yml
   workflow_dispatch:
 concurrency:
-  # One deploy at a time on main; a pull request's build only replaces its own earlier one.
+  # One deploy at a time on main; a pull request's build only replaces its own earlier one. A
+  # deploy that has started on main finishes: with merges landing faster than a deploy gets
+  # through the laptop's queue, each push cancelled the one before, and from Dec 24 the site
+  # published nothing for a day. A newer push still replaces a deploy that is only waiting.
   group: ${{ github.event_name == 'pull_request' && format('landing-pr-{0}', github.event.pull_request.number) || 'landing-pages' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: write
 env:
