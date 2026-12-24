@@ -172,6 +172,8 @@ extension PlatformMetrics {
     package static var sliderKnobShadowOffset: CGFloat { current.sliderKnobShadowOffset }
     package static var sliderTickSize: CGFloat { current.sliderTickSize }
     package static var sliderTickTop: CGFloat { current.sliderTickTop }
+    package static var sliderStepDotOffset: CGFloat { current.sliderStepDotOffset }
+    package static var sliderStepDotAlpha: Double { current.sliderStepDotAlpha }
     package static var sliderIdealWidth: CGFloat { current.sliderIdealWidth }
     package static var stepperSize: CGSize { current.stepperSize }
     package static var stepperBaseline: CGFloat { current.stepperBaseline }
@@ -235,6 +237,11 @@ extension PlatformMetrics {
     package static var alertStackedButtonGap: CGFloat { current.alertStackedButtonGap }
     package static var alertRowButtonInset: CGFloat { current.alertRowButtonInset }
     package static var alertTitleLineSpacing: CGFloat { current.alertTitleLineSpacing }
+    package static var alertMessageLineSpacing: CGFloat { current.alertMessageLineSpacing }
+    package static var alertTitleFontWeight: Int { current.alertTitleFontWeight }
+    package static var alertButtonFontWeight: Int { current.alertButtonFontWeight }
+    package static var alertCancelFontWeight: Int { current.alertCancelFontWeight }
+    package static var alertButtonTextDrop: CGFloat { current.alertButtonTextDrop }
     package static var alertCancelFilled: Bool { current.alertCancelFilled }
     package static var alertPlainButtonColorIsAccent: Bool { current.alertPlainButtonColorIsAccent }
     package static var alertDestructiveColor: RGBA { current.alertDestructiveColor }
@@ -264,10 +271,15 @@ extension PlatformMetrics {
     package static var tabBarGlassSigma: CGFloat { current.tabBarGlassSigma }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
+    package static var tabPillEdge: CGFloat { current.tabPillEdge }
+    package static var tabPillOverlap: CGFloat { current.tabPillOverlap }
+    package static var tabPillMaximumOverlap: CGFloat { current.tabPillMaximumOverlap }
+    package static var tabPillLabelPadding: CGFloat { current.tabPillLabelPadding }
+    package static var tabBarCapsuleMinimumSideInset: CGFloat { current.tabBarCapsuleMinimumSideInset }
     package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }
-    package static var tabIconTop: CGFloat { current.tabIconTop }
+    package static var tabIconCentre: CGFloat { current.tabIconCentre }
     package static var tabLabelSize: CGFloat { current.tabLabelSize }
     package static var tabLabelBaseline: CGFloat { current.tabLabelBaseline }
     package static var datePills: Bool { current.datePills }
@@ -637,6 +649,7 @@ extension PlatformMetrics {
     package static var stepperGlyphSize: CGFloat { current.stepperGlyphSize }
     package static var stepperGlyphStroke: CGFloat { current.stepperGlyphStroke }
     package static var stepperGlyphAlpha: Double { current.stepperGlyphAlpha }
+    package static var stepperDisabledDims: Bool { current.stepperDisabledDims }
     package static var stepperMinusCenterX: CGFloat { current.stepperMinusCenterX }
     package static var stepperPlusCenterX: CGFloat { current.stepperPlusCenterX }
     package static var textFieldTextOffset: CGFloat { current.textFieldTextOffset }
@@ -644,11 +657,20 @@ extension PlatformMetrics {
     package static var textFieldPlainEmptyExtraHeight: CGFloat { current.textFieldPlainEmptyExtraHeight }
     package static var controlsUsePlainSpacing: Bool { current.controlsUsePlainSpacing }
     package static var textFieldPlainTextOffset: CGFloat { current.textFieldPlainTextOffset }
+    package static var textFieldVerticalTextOffset: CGFloat? { current.textFieldVerticalTextOffset }
+    package static var textFieldVerticalTextShift: CGFloat { current.textFieldVerticalTextShift }
+    package static var textFieldVerticalBorderAlpha: Double? { current.textFieldVerticalBorderAlpha }
+    package static var textFieldVerticalPlaceholder: RGBA? { current.textFieldVerticalPlaceholder }
     package static var textFieldBorderInside: Bool { current.textFieldBorderInside }
     package static var textFieldPlaceholder: RGBA? { current.textFieldPlaceholder }
     package static var textFieldPlaceholderDark: RGBA? { current.textFieldPlaceholderDark }
     package static var segmentedSelectedInset: CGSize { current.segmentedSelectedInset }
     package static var segmentedSelectedIsWhite: Bool { current.segmentedSelectedIsWhite }
+    package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
+    package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
+    package static var segmentedTint: RGBA? { current.segmentedTint }
+    package static var segmentedTintAlphaDark: Double { current.segmentedTintAlphaDark }
+    package static var segmentedBottomOverflow: CGFloat { current.segmentedBottomOverflow }
     package static var segmentedFontSize: CGFloat { current.segmentedFontSize }
     package static var segmentedFontWeight: Int { current.segmentedFontWeight }
     package static var segmentedSelectedFontWeight: Int { current.segmentedSelectedFontWeight }
@@ -682,11 +704,13 @@ extension PlatformMetrics {
     package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
     package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
     package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
+    package static var disabledLinkRowOpacity: Double { current.disabledLinkRowOpacity }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }
     package static var navigationLargeTitleTop: CGFloat { current.navigationLargeTitleTop }
     package static var navigationTitleInset: CGFloat { current.navigationTitleInset }
     package static var navigationLargeTitleCollapse: CGFloat { current.navigationLargeTitleCollapse }
+    package static var navigationLargeTitleGlassBlur: CGFloat { current.navigationLargeTitleGlassBlur }
     package static var navigationGlassHeight: CGFloat { current.navigationGlassHeight }
     package static var navigationSubtitleLargeExtra: CGFloat { current.navigationSubtitleLargeExtra }
     package static var navigationSubtitleLargeTitleShift: CGFloat { current.navigationSubtitleLargeTitleShift }

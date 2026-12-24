@@ -104,9 +104,12 @@ extension _SafeAreaPaddingModifier: ViewModifier {
 public struct _IgnoresSafeAreaModifier: Equatable {
     public var regions: SafeAreaRegions
     public var edges: Edge.Set
-    public init(regions: SafeAreaRegions, edges: Edge.Set) {
+    /// Where content smaller than the grown frame sits in it (iOS 27); nil centres it in the safe frame.
+    public var alignment: Alignment?
+    public init(regions: SafeAreaRegions, edges: Edge.Set, alignment: Alignment? = nil) {
         self.regions = regions
         self.edges = edges
+        self.alignment = alignment
     }
 }
 
@@ -164,6 +167,13 @@ extension View {
     /// Expands this view out of its safe area on `edges`.
     nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View {
         modifier(_IgnoresSafeAreaModifier(regions: regions, edges: edges))
+    }
+
+    /// Expands into the safe area and places the content in the grown frame by `alignment`
+    /// (iOS 27): `.bottom` puts a short view against the screen's bottom edge, under the home
+    /// indicator. A nil alignment centres it in the safe frame, as the older form does.
+    nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all, alignment: Alignment?) -> some View {
+        modifier(_IgnoresSafeAreaModifier(regions: regions, edges: edges, alignment: alignment))
     }
 
     /// The older spelling of `ignoresSafeArea`.

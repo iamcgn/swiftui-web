@@ -179,7 +179,10 @@ public final class FixtureRunner {
         // Match the Apple golden generator, independent of the host machine's locale.
         environment.locale = Locale(identifier: "en_US")
         environment.colorScheme = fixture.colorScheme
-        environment.platformProfile = fixture.platform == .iOS ? .iOS : .macOS
+        // A fixture whose golden is still from the previous baseline runs against that baseline's
+        // metrics (decision 0028; GoldenBaselines.swift is generated from the goldens' meta.json).
+        let previous = GoldenBaselines.previous.contains(fixture.name)
+        environment.platformProfile = fixture.platform == .iOS ? (previous ? .iOS26 : .iOS) : (previous ? .macOS26 : .macOS)
         runtime = Runtime(environment: environment)
         if let textEngine { runtime.textEngine = textEngine }
         runtime.assetCatalog = assets

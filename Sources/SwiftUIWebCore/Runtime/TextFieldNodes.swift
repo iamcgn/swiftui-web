@@ -131,16 +131,29 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
 
     /// Where the text line sits below the centred position (iOS: 0.75 down in a bezel, at the
     /// top of the plain style's frame).
-    private var textOffset: CGFloat { bezel == .plain ? PlatformMetrics.textFieldPlainTextOffset : PlatformMetrics.textFieldTextOffset }
+    private var textOffset: CGFloat {
+        if bezel == .plain { return PlatformMetrics.textFieldPlainTextOffset }
+        return isVertical ? PlatformMetrics.textFieldVerticalTextOffset ?? PlatformMetrics.textFieldTextOffset : PlatformMetrics.textFieldTextOffset
+    }
+
+    /// The distance between the lines as drawn: a vertical field's pitch (iOS: 26 for the 24.5 pt
+    /// body line, `ios/textfield/vertical`), each line centred in its slot.
+    private var drawnPitch: CGFloat { isVertical ? linePitch : metrics.lineHeight }
+
+    /// Where the first line's box starts in a frame of `height` holding `lines` lines.
+    private func textTop(height: CGFloat, lines: Int) -> CGFloat {
+        let pitch = drawnPitch
+        return (height - pitch * CGFloat(lines)) / 2 + (pitch - metrics.lineHeight) / 2 + textOffset
+    }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let size = sizeThatFits(proposal)
         let lines = isVertical ? lineCount(width: max(0, size.width - insets.leading - insets.trailing)) : 1
-        let top = (size.height - metrics.lineHeight * CGFloat(lines)) / 2 + textOffset
+        let top = textTop(height: size.height, lines: lines)
         let first = top + metrics.baseline
         return ViewDimensions(size: size, explicit: [
             VerticalAlignment.firstTextBaseline.key: first,
-            VerticalAlignment.lastTextBaseline.key: first + metrics.lineHeight * CGFloat(lines - 1),
+            VerticalAlignment.lastTextBaseline.key: first + drawnPitch * CGFloat(lines - 1),
         ])
     }
 
@@ -150,8 +163,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let lineHeight = metrics.lineHeight
         let width = max(0, frame.width - insets.leading - insets.trailing)
         let lines = isVertical ? lineCount(width: width) : 1
-        let height = lineHeight * CGFloat(lines)
-        return CGRect(x: insets.leading, y: (frame.height - height) / 2 + textOffset, width: width, height: height)
+        let height = drawnPitch * CGFloat(lines - 1) + lineHeight
+        // iOS draws a bordered vertical field's text a little further out than it wraps it.
+        let shift = isVertical && bezel != .plain ? PlatformMetrics.textFieldVerticalTextShift : 0
+        return CGRect(x: insets.leading + shift, y: textTop(height: frame.height, lines: lines), width: width, height: height)
     }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
@@ -160,7 +175,13 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         if bezel != .plain && PlatformMetrics.textFieldBorderInside {
             // iOS: a 0.5 pt border inside the frame (ios/textfield/basic).
             let border = PlatformMetrics.textFieldBorderWidth, radius = PlatformMetrics.textFieldCornerRadius
-            list.append(.fillRRect(bounds, cornerRadius: radius, environment._ink(PlatformMetrics.textFieldBorderAlpha)))
+            if isVertical, let alpha = PlatformMetrics.textFieldVerticalBorderAlpha {
+                // A vertical field's border is fainter and a point wide, half of it outside the
+                // frame (ios/textfield/vertical: (227) on both sides of the edge).
+                list.append(.fillRRect(bounds.insetBy(dx: -border, dy: -border), cornerRadius: radius + border, environment._ink(alpha)))
+            } else {
+                list.append(.fillRRect(bounds, cornerRadius: radius, environment._ink(PlatformMetrics.textFieldBorderAlpha)))
+            }
             list.append(.fillRRect(bounds.insetBy(dx: border, dy: border), cornerRadius: radius - border,
                                    environment._controlBackground.multiplyingAlpha(by: enabled || environment._isDark ? 1 : PlatformMetrics.textFieldDisabledFillAlpha)))
             // A disabled field on the dark appearance is a shade lighter, (5, 5, 5) (ios/dark/controls).
@@ -184,13 +205,12 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let text = displayText
         let rect = context.absoluteRect(textRect)
         let font = resolvedFont
-        let lineHeight = metrics.lineHeight
         let baseline = CGPoint(x: rect.minX, y: rect.minY + metrics.baseline)
         let focused = runtime.focusedTextFieldIdentifier == identifier && enabled
         if focused { paintSelection(into: &list, rect: rect, text: text) }
         if text.isEmpty {
             if !view.placeholder.isEmpty {
-                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
             }
         } else if view.isSecure {
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
@@ -213,7 +233,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                         for fragment in line.fragments where !fragment.text.isEmpty {
                             list.append(.drawText(fragment.text, DisplayFont(font), origin: CGPoint(x: rect.minX + fragment.x, y: y), color))
                         }
-                        y += lineHeight
+                        y += drawnPitch
                     }
                 } else {
                     list.append(.drawText(text, DisplayFont(font), origin: baseline, color))
@@ -262,7 +282,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             let from = line == start.line ? start.x : 0
             let to = line == end.line ? end.x : rect.width
             guard to > from else { continue }
-            list.append(.fillRect(CGRect(x: rect.minX + from, y: rect.minY + lineHeight * CGFloat(line), width: to - from, height: lineHeight), color))
+            list.append(.fillRect(CGRect(x: rect.minX + from, y: rect.minY + drawnPitch * CGFloat(line), width: to - from, height: lineHeight), color))
         }
     }
 
@@ -277,7 +297,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             let from = line == start.line ? start.x : 0
             let to = line == end.line ? end.x : rect.width
             guard to > from else { continue }
-            list.append(.fillRect(CGRect(x: rect.minX + from, y: rect.minY + lineHeight * CGFloat(line + 1) - 1.5, width: to - from, height: 1), caretColor))
+            list.append(.fillRect(CGRect(x: rect.minX + from, y: rect.minY + drawnPitch * CGFloat(line) + lineHeight - 1.5, width: to - from, height: 1), caretColor))
         }
     }
 
@@ -288,7 +308,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let lineHeight = metrics.lineHeight
         let caret = position(of: selection.lowerBound, in: text, width: rect.width)
         let width = PlatformMetrics.textCaretWidth
-        list.append(.fillRect(CGRect(x: rect.minX + caret.x - width / 2, y: rect.minY + lineHeight * CGFloat(caret.line), width: width, height: lineHeight), caretColor))
+        list.append(.fillRect(CGRect(x: rect.minX + caret.x - width / 2, y: rect.minY + drawnPitch * CGFloat(caret.line), width: width, height: lineHeight), caretColor))
     }
 
     // MARK: Interaction
@@ -306,7 +326,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                                  textRect: rect, font: DisplayFont(resolvedFont), isEnabled: environment.isEnabled)
         if isVertical {
             info.isMultiline = true
-            info.lineHeight = metrics.lineHeight
+            info.lineHeight = drawnPitch
             info.firstBaseline = metrics.baseline
         }
         info.paintsCaret = true
