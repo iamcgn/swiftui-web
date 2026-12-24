@@ -33,6 +33,8 @@ extension PlatformMetricsTable {
         t.buttonDisabledLabelAlpha = 0.24
         t.buttonProminentDisabledLabelAlpha = 0.17
         t.buttonProminentDisabledUsesPlainFill = true
+        t.buttonProminentDisabledKeepsTint = false
+        t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
         // Toggle (ios/toggle/basic, ios/controls/settings): iOS 26's switch has a 66 × 30 frame at
