@@ -43,7 +43,11 @@ jobs:
           # how many unfinished jobs, other than this run's, want a runner label.
           beat() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?status=success&per_page=1" \
                      -q '.workflow_runs[0].updated_at | fromdate' 2>/dev/null || true; }
-          up() { local b; b=$(beat "$1"); [ -n "$b" ] && [ $(( $(date +%s) - b )) -le 2700 ]; }
+          # GitHub drops scheduled runs when busy (Dec 24: the laptop-sweep beat stopped for four
+          # hours while that runner sat idle and every Mac job queued on laptop-ci), so a beat
+          # counts for three hours. A runner counted up while it is down only makes a job wait
+          # for it, as it would wait for laptop-ci: there are no GitHub Macs to fall back to.
+          up() { local b; b=$(beat "$1"); [ -n "$b" ] && [ $(( $(date +%s) - b )) -le 10800 ]; }
           waiting() {
             local busy=0 run n status
             for status in queued in_progress; do
