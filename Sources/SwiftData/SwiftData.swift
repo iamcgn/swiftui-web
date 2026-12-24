@@ -704,6 +704,8 @@ public final class ModelContext: @unchecked Sendable {
     private var order: [PersistentIdentifier] = []
     private var pending = false
     private var inTransaction = 0
+    /// Models deleted since the last save: the store keeps their rows until then.
+    private var pendingDeletes: [any PersistentModel] = []
     private(set) var changeCount = 0
     /// The store generation this context last synced to (`_ModelStore.sync`).
     var syncedGeneration = 0
@@ -725,9 +727,12 @@ public final class ModelContext: @unchecked Sendable {
     func storeDidSave(by saver: ModelContext) { for observer in observers { observer.run(saver.isMainActorContext) } }
 
     public var hasChanges: Bool { pending }
-    public var insertedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { $0._storage.identifier.isTemporary } }
+    /// Models inserted since the last save: the store has no row for them yet.
+    public var insertedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { !container.store.hasRow($0._storage.identifier) } }
     public var changedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { $0.hasChanges } }
-    public var deletedModelsArray: [any PersistentModel] { [] }
+    public var deletedModelsArray: [any PersistentModel] { pendingDeletes }
+    /// Deleted in this context and not saved yet (a sync must not bring the row back).
+    func isPendingDelete(_ identifier: PersistentIdentifier) -> Bool { pendingDeletes.contains { $0._storage.identifier == identifier } }
 
     func noteChange() {
         pending = true
@@ -802,6 +807,7 @@ public final class ModelContext: @unchecked Sendable {
         }
         model._storage.context = self
         model._storage.isDeleted = false
+        pendingDeletes.removeAll { $0 === model }
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
         models[model._storage.identifier] = model
         // Related models not yet in the context come along (SwiftData inserts a graph); one that
@@ -855,7 +861,9 @@ public final class ModelContext: @unchecked Sendable {
         order.removeAll { $0 == model._storage.identifier }
         model._storage.isDeleted = true
         model._storage.context = nil
-        container.store.remove(model._storage.identifier)
+        // The row goes at the next save (until then other contexts still see it, and rollback
+        // brings the model back).
+        if container.store.hasRow(model._storage.identifier) { pendingDeletes.append(model) }
         noteChange()
     }
 
@@ -915,6 +923,8 @@ public final class ModelContext: @unchecked Sendable {
 
     /// Writes every model's values to the store (the host keeps them for the next open).
     public func save() throws {
+        for model in pendingDeletes { container.store.remove(model._storage.identifier) }
+        pendingDeletes = []
         for identifier in order {
             guard let model = models[identifier] else { continue }
             container.store.put(model)
@@ -926,7 +936,33 @@ public final class ModelContext: @unchecked Sendable {
         container.store.didSave(by: self)
     }
 
-    public func rollback() { pending = false }
+    /// Discards pending inserts and deletes and restores changed models to their saved values.
+    public func rollback() {
+        let store = container.store
+        inTransaction += 1   // the writes below restore; they are not changes to autosave
+        for model in pendingDeletes {
+            model._storage.isDeleted = false
+            _adopt(model)
+        }
+        pendingDeletes = []
+        for model in _allModels where !store.hasRow(model._storage.identifier) { _forget(model) }
+        let kept = _allModels
+        for model in kept {
+            guard let values = store.row(model._storage.identifier) else { continue }
+            for property in type(of: model)._persistedProperties where property.kind == .attribute {
+                if let value = values[property.name], property.read(model) != value { property.write(model, value, self) }
+            }
+        }
+        for model in kept {
+            guard let values = store.row(model._storage.identifier) else { continue }
+            for property in type(of: model)._persistedProperties where property.kind != .attribute {
+                if let value = values[property.name], property.read(model) != value { property.write(model, value, self) }
+            }
+        }
+        for model in kept { model._storage.hasChanges = false }
+        inTransaction -= 1
+        pending = false
+    }
     public func processPendingChanges() {}
 
     /// Tells `run` after every save (for `@Query`); the returned closure stops it.
@@ -997,7 +1033,7 @@ public final class _ModelStore: @unchecked Sendable {
         for model in context._allModels where rows[model._storage.identifier] == nil && !model._storage.hasChanges {
             context._forget(model)
         }
-        for identifier in ordered {
+        for identifier in ordered where !context.isPendingDelete(identifier) {
             guard let type = schema.entity(named: identifier.entityName), let values = rows[identifier] else { continue }
             if let registered = context.registeredModelAny(for: identifier) {
                 // Registered already: its attributes follow the row unless this context has
@@ -1065,6 +1101,9 @@ public final class _ModelStore: @unchecked Sendable {
             type(of: model)._recordChange(in: self, model._storage.identifier, from: previous, to: values)
         }
     }
+
+    func hasRow(_ identifier: PersistentIdentifier) -> Bool { rows[identifier] != nil }
+    func row(_ identifier: PersistentIdentifier) -> [String: _StoredValue]? { rows[identifier] }
 
     func remove(_ identifier: PersistentIdentifier) {
         if let previous = rows.removeValue(forKey: identifier) {
