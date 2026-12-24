@@ -656,6 +656,22 @@ public enum TextMetricsRequests {
         for word in ["Plain text stays", "Redacted text", "Button", "Toggle", "Unredacted inside", "Secret", "Visible under privacy", "Hidden secret", "Balance:", "$1,234", "Invalidated"] {
             requests.append(TextMetricRequest(word, defaultFont))
         }
+        // redacted/fonts and redacted/views: a placeholder's line is its font's own, so the
+        // text is laid out unconstrained in every font that is not the default design.
+        for size in [11, 13, 17, 22, 26] as [CGFloat] {
+            for design in ["monospaced", "serif", "rounded"] {
+                requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: size, weight: "regular", design: design)))
+            }
+            requests.append(TextMetricRequest("MMMMMMMMMM", .custom("Abel-Regular", size: size)))
+        }
+        requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: 17, weight: "bold", design: "rounded")))
+        requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: 17, weight: "regular", design: "monospaced", italic: true)))
+        for design in ["monospaced", "serif", "rounded"] {
+            requests.append(TextMetricRequest("Redacted text", .system(size: 17, weight: "regular", design: design)))
+        }
+        requests.append(TextMetricRequest("Redacted text", .custom("Abel-Regular", size: 17)))
+        requests.append(TextMetricRequest("Two lines of redacted text that wrap", .system(size: 17, weight: "regular", design: "serif")))
+        for word in ["Label", "In", "stack", "Placeholder"] { requests.append(TextMetricRequest(word, defaultFont)) }
         requests.append(TextMetricRequest("Title", .style("title")))
         requests.append(TextMetricRequest("Two lines of redacted text that wrap around inside a narrow frame", defaultFont, width: 200))
         requests.append(TextMetricRequest("Two lines of redacted text that wrap around inside a narrow frame", defaultFont))

@@ -33,7 +33,7 @@ import SwiftUIWebHeadless
         #expect(self.runtime(Text("a b c d e").redacted(reason: .placeholder)._probe("t")).probeFrames["t"]?.width == 56.5)
         #expect(self.runtime(Text("MMMMMMMMM").redacted(reason: .placeholder)._probe("t")).probeFrames["t"]?.width == 56.5)
         #expect(_Placeholder.advance(for: ResolvedFont(family: "system", size: 22, weight: .regular, italic: false, textStyle: nil)) == 10.5)
-        #expect(_Placeholder.advance(for: ResolvedFont(family: "system", size: 15, weight: .regular, italic: false, textStyle: nil)) == 7.1)
+        #expect(abs(_Placeholder.advance(for: ResolvedFont(family: "system", size: 15, weight: .regular, italic: false, textStyle: nil)) - 7.0965) < 0.0001)
     }
 
     @Test func wrappedPlaceholdersStretchAllButTheLastLine() {
@@ -60,6 +60,45 @@ import SwiftUIWebHeadless
         var environment = EnvironmentValues()
         environment.redactionReasons = [.placeholder, .privacy]
         #expect(environment._drawsPlaceholders && environment.redactionReasons.contains(.privacy))
+    }
+
+    @Test func otherFontsTakeTheirOwnAdvanceAndLine() {
+        func font(_ family: String, _ size: CGFloat) -> ResolvedFont { ResolvedFont(family: family, size: size, weight: .regular, italic: false, textStyle: nil) }
+        // Measured on redacted/fonts: the rounded design is wider than the default, and the
+        // monospaced and serif designs and any named family share one narrower advance.
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("system", 17)) == 79)
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("system-rounded", 17)) == 87)
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("system-monospaced", 17)) == 78)
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("system-serif", 26)) == 117.5)
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("Menlo", 11)) == 53.5)
+        #expect(_Placeholder.width(of: "MMMMMMMMMM", font: font("system-rounded", 22)) == 111)
+        // Six characters at 13 pt are 38 wide, eleven 69 and thirteen 82.
+        #expect(_Placeholder.width(of: "Button", font: font("system", 13)) == 38)
+        #expect(_Placeholder.width(of: "Placeholder", font: font("system", 13)) == 69)
+        #expect(_Placeholder.width(of: "Redacted text", font: font("system", 13)) == 82)
+
+        // The bar is two thirds of the size in those fonts and 0.7036 of it in the rounded design.
+        let profile = EnvironmentValues().platformProfile
+        #expect(([11, 13, 17, 22, 26] as [CGFloat]).map { _Placeholder.barHeight(for: font("system-monospaced", $0), profile: profile) } == [7.5, 9, 11.5, 15, 17.5])
+        #expect(([11, 13, 17, 22, 26] as [CGFloat]).map { _Placeholder.barHeight(for: font("Abel-Regular", $0), profile: profile) } == [7.5, 9, 11.5, 15, 17.5])
+        #expect(([11, 13, 17, 22, 26] as [CGFloat]).map { _Placeholder.barHeight(for: font("system-rounded", $0), profile: profile) } == [8, 9.5, 12, 15.5, 18.5])
+        #expect(([11, 13, 17, 22, 26] as [CGFloat]).map { _Placeholder.barHeight(for: font("system", $0), profile: profile) } == [8, 9.5, 12, 16, 18.5])
+
+        // The line is the font's own: a 17 pt serif text is 21 high, as the engine lays it out,
+        // where the system font's is 20.
+        let serif = font("system-serif", 17)
+        let runtime = Runtime()
+        runtime.textEngine = RecordedTextEngine(entries: [
+            RecordedTextEngine.key(font: serif, width: nil, string: "MMMMMMMMMM"): .init(width: 160, height: 21, firstBaseline: 16.5, lastBaseline: 16.5),
+        ])
+        runtime.mount(VStack(spacing: 0) {
+            Text("MMMMMMMMMM").font(.system(size: 17, design: .serif))._probe("serif")
+            Text("MMMMMMMMMM").font(.system(size: 17))._probe("system")
+        }.redacted(reason: .placeholder))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(runtime.probeFrames["serif"]?.size == CGSize(width: 78, height: 21))
+        #expect(runtime.probeFrames["system"]?.size == CGSize(width: 79, height: 20))
+        #expect((runtime.textEngine as? RecordedTextEngine)?.misses.isEmpty == true)
     }
 
     @Test func symbolPlaceholdersTakeTheMeasuredFrameAndSquare() {
