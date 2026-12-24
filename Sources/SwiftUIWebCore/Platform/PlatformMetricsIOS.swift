@@ -100,6 +100,14 @@ extension PlatformMetricsTable {
         t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
         t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
         t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
+        // iOS 27.2's search field (ios/search/basic): a glass capsule with a dark edge and a white
+        // rim, a black semibold magnifier and a placeholder at (146, 145, 150) over the field.
+        t.searchFieldEdgeAlpha = 0.25
+        t.searchFieldEdgeEndAlpha = 0.08
+        t.searchFieldRimAlpha = 1
+        t.searchMagnifierWeight = .semibold
+        t.searchGlyphsArePrimary = true
+        t.searchPlaceholder = RGBA(r: 60, g: 60, b: 67, a: 0.54)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
         t.secureBulletDiameter = 7
         t.secureBulletPitch = 10.5

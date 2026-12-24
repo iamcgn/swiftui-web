@@ -126,7 +126,14 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         for (index, screen) in screens.enumerated() {
             let bar = bar(over: screen.nodes, index: index, previousLarge: previousLarge, hiddenBySearch: false)
             previousLarge = bar?.large ?? false
-            let actual = bar?.large ?? false
+            var actual = bar?.large ?? false
+            // A presented search hides the bar: a grouped list under it gets its own 35 pt top
+            // inset back (ios/search/presented: the list at 10, its first row at 45), except
+            // under the scope band (ios/search/active `typed`: the row at the list's top).
+            if actual, let search = search(over: screen.nodes), search.isPresented, !search.searchSource.keepsBar,
+               runtime.activeSearchScopes == nil {
+                actual = false
+            }
             let subtitled = actual && bar?.subtitle != nil
             if let entry = screen.entry {
                 if entry.largeBar != actual || entry.subtitledBar != subtitled {
@@ -870,7 +877,11 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             list.append(.save)
             list.append(.concat(CGAffineTransform(translationX: shift, y: 0)))
         }
-        if bar != nil, let top = nodes.first,
+        // A presented search hides the bar and keeps the ground (ios/search/presented); its
+        // suggestions cover the screen in the window's colour (ios/search/active).
+        let search = bar == nil ? search(over: nodes) : nil
+        let searching = search?.isPresented == true && search?.showsSuggestions == false
+        if bar != nil || searching, let top = nodes.first,
            let ground = (top.descendants(where: { $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
             list.append(.fillRect(bounds, ground.resolve(in: environment)))
         } else if environment.platformProfile.isIOS {
