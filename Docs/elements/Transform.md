@@ -109,6 +109,38 @@ Hit testing maps a press back through the whole projection (`hitTestProjection`)
 comes from behind the eye, or a view seen edge on, is not hit. `visualEffect`'s and
 `scrollTransition`'s `rotation3DEffect` draw the same way.
 
+## Right to left (macOS 27.0.1, `layout/rtl-effects`, `layout/rtl-perspective`, 2026-12-23)
+
+In a right-to-left layout SwiftUI applies every geometry effect in mirrored coordinates: with
+`M` the mirror of the view's frame about its vertical centre line (`x → width − x`), an effect
+`T` given in the view's coordinates is drawn as `M·T·M`. The view itself is not flipped (the
+two mirrors cancel on its content). Measured on views 20 to 30 pt wide:
+
+| Effect | Left to right | Right to left |
+|---|---|---|
+| `offset(x: 12)`, `offset(CGSize(12, 4))` | 12 pt right | 12 pt left (y unchanged) |
+| `offset(x: -12)` | 12 pt left | 12 pt right |
+| `transformEffect(translation 12)`, `projectionEffect(translation 12)`, `visualEffect { $0.offset(x: 12) }` | 12 pt right | 12 pt left |
+| `rotationEffect(30°)` | Clockwise | Anticlockwise by the same angle |
+| `rotationEffect(30°, anchor: .leading)` | About the left edge's middle | About the right edge's middle, anticlockwise |
+| `scaleEffect(x: 2, anchor: .leading)` and `anchor: UnitPoint(x: 0, y: 0.5)` | Grows to the right | Grows to the left: a unit point's x counts from the right edge, named or not |
+| `transformEffect(rotation 0.4)`, a `GeometryEffect` returning a rotation and a translation | About the top left corner | About the top right corner, the other way |
+| `rotation3DEffect(…, anchor: .leading, perspective:)`, a `projectionEffect` with perspective terms | | The mirror image of the left-to-right picture, about the mirrored anchor |
+| `Image(systemName: "arrow.right").rotationEffect(45°)` | Points down and right | Points up and right: the turn mirrors, the symbol does not |
+| `shadow(x: 8)` | Shadow to the right | Shadow to the right (not mirrored) |
+
+Presses map back through the mirrored effect. A left-to-right island inside a right-to-left
+layout applies its effects as written.
+
+A shape modifier follows its shape's `layoutDirectionBehavior` instead. SwiftUI's own values
+(read from the framework): `Rectangle`, `RoundedRectangle`, `Circle`, `Ellipse` and `Capsule`
+are `.fixed`, and so is a trim, offset, rotation, scale, inset, size, transform or stroke of
+one; `UnevenRoundedRectangle`, `Path`, `ContainerRelativeShape`, `ButtonBorderShape`, a custom
+shape, `AnyShape` (of any shape) and the boolean operations mirror. So
+`Rectangle().offset(x: 10)` moves right and `Circle().trim(from: 0, to: 0.25)` stays the
+bottom right quarter in a right-to-left layout, while the same modifiers on a custom shape
+or on `AnyShape(Rectangle().offset(x: 10))` mirror.
+
 ## Not yet covered
 
 Effects on ghosts other than scale. In the Canvas2D painter a projection group's layer is the

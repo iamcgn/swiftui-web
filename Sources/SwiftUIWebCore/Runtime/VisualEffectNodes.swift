@@ -134,8 +134,12 @@ package final class VisualEffectNode<Content: View>: UnaryLayoutModifierNode<Con
         let inner = steps.dropLast()
         let size = node.presentedFrame.size
         func transformed(_ local: CGAffineTransform, anchor: UnitPoint) {
-            let p = CGPoint(x: context.origin.x + size.width * anchor.x, y: context.origin.y + size.height * anchor.y)
-            let transform = CGAffineTransform(translationX: -p.x, y: -p.y).concatenating(local).concatenating(CGAffineTransform(translationX: p.x, y: p.y))
+            // In the view's own coordinates, mirrored in a right-to-left layout as every
+            // geometry effect is, then placed.
+            let p = CGPoint(x: size.width * anchor.x, y: size.height * anchor.y)
+            let about = CGAffineTransform(translationX: -p.x, y: -p.y).concatenating(local).concatenating(CGAffineTransform(translationX: p.x, y: p.y))
+            let transform = CGAffineTransform(translationX: -context.origin.x, y: -context.origin.y).concatenating(directed(about, width: size.width))
+                .concatenating(CGAffineTransform(translationX: context.origin.x, y: context.origin.y))
             paintTransformed(transform, into: &list) { list in paint(inner, target, node, &list, context) }
         }
         var effects = context
@@ -158,7 +162,7 @@ package final class VisualEffectNode<Content: View>: UnaryLayoutModifierNode<Con
             return transformed(CGAffineTransform(rotationAngle: CGFloat(angle.radians)), anchor: anchor)
         case .rotation3D(let angle, let axis, let anchor, let anchorZ, let perspective):
             let projection = _Rotation3DEffect.projection(radians: angle.radians, axis: axis, anchor: anchor, anchorZ: anchorZ, perspective: perspective, size: size)
-            return paintProjected(projection, origin: context.origin, size: size, into: &list) { list in paint(inner, target, node, &list, context) }
+            return paintProjected(directed(projection, width: size.width), origin: context.origin, size: size, into: &list) { list in paint(inner, target, node, &list, context) }
         case .transform(let transform):
             return transformed(transform, anchor: .topLeading)
         }

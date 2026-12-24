@@ -27,6 +27,23 @@ extension ViewNode {
         presentation?.effect?.value(at: runtime.animationClock) ?? current
     }
 
+    /// A geometry effect of a view `width` wide, given in the view's own coordinates, as this
+    /// node's layout direction has it. In a right-to-left layout SwiftUI applies every geometry
+    /// effect in mirrored coordinates: an offset moves the other way, a rotation turns the
+    /// other way, and an anchor or an origin is measured from the right edge. The view itself
+    /// is not flipped (Docs/elements/Transform.md, "Right to left").
+    package func directed(_ transform: CGAffineTransform, width: CGFloat) -> CGAffineTransform {
+        guard environment.layoutDirection == .rightToLeft, transform != .identity else { return transform }
+        let mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: width, ty: 0)
+        return mirror.concatenating(transform).concatenating(mirror)
+    }
+
+    package func directed(_ projection: ProjectionTransform, width: CGFloat) -> ProjectionTransform {
+        guard environment.layoutDirection == .rightToLeft else { return projection }
+        let mirror = ProjectionTransform(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: width, ty: 0))
+        return mirror.concatenating(projection).concatenating(mirror)
+    }
+
     /// Paints `body` inside a transform about the node's frame.
     package func paintTransformed(_ transform: CGAffineTransform, into list: inout DisplayList, body: (inout DisplayList) -> Void) {
         if transform == .identity { body(&list); return }
@@ -60,14 +77,18 @@ package final class OffsetNode<Content: View>: UnaryLayoutModifierNode<Content, 
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let offset = presentedOffset
-        paintTransformed(CGAffineTransform(translationX: offset.width, y: offset.height), into: &list) { list in
+        let offset = hitTestOffset
+        paintTransformed(CGAffineTransform(translationX: offset.x, y: offset.y), into: &list) { list in
             super.paintTarget(target, in: node, into: &list, context: context)
         }
     }
 
-    /// Hit testing follows the offset.
-    override package var hitTestOffset: CGPoint { CGPoint(x: presentedOffset.width, y: presentedOffset.height) }
+    /// Where the content is drawn and hit: the offset, along x the other way in a
+    /// right-to-left layout.
+    override package var hitTestOffset: CGPoint {
+        let offset = presentedOffset
+        return CGPoint(x: environment.layoutDirection == .rightToLeft ? -offset.width : offset.width, y: offset.height)
+    }
 }
 
 @MainActor
@@ -81,14 +102,16 @@ package final class RotationNode<Content: View>: UnaryLayoutModifierNode<Content
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let radians = presentedEffect(current)[0]
-        let transform = aboutAnchor(CGAffineTransform(rotationAngle: CGFloat(radians)), origin: context.origin, size: node.presentedFrame.size, anchor: modifier.anchor)
+        let transform = aboutAnchor(local(size: node.presentedFrame.size), origin: context.origin, size: .zero, anchor: .topLeading)
         paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
     }
 
-    override package var hitTestTransform: CGAffineTransform {
-        aboutAnchor(CGAffineTransform(rotationAngle: CGFloat(presentedEffect(current)[0])), origin: .zero, size: frame.size, anchor: modifier.anchor)
+    /// The turn in the coordinates of a view of `size`.
+    private func local(size: CGSize) -> CGAffineTransform {
+        directed(aboutAnchor(CGAffineTransform(rotationAngle: CGFloat(presentedEffect(current)[0])), origin: .zero, size: size, anchor: modifier.anchor), width: size.width)
     }
+
+    override package var hitTestTransform: CGAffineTransform { local(size: frame.size) }
 }
 
 @MainActor
@@ -102,15 +125,17 @@ package final class ScaleNode<Content: View>: UnaryLayoutModifierNode<Content, _
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let v = presentedEffect(current)
-        let transform = aboutAnchor(CGAffineTransform(scaleX: CGFloat(v[0]), y: CGFloat(v[1])), origin: context.origin, size: node.presentedFrame.size, anchor: modifier.anchor)
+        let transform = aboutAnchor(local(size: node.presentedFrame.size), origin: context.origin, size: .zero, anchor: .topLeading)
         paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
     }
 
-    override package var hitTestTransform: CGAffineTransform {
+    /// The scale in the coordinates of a view of `size`.
+    private func local(size: CGSize) -> CGAffineTransform {
         let v = presentedEffect(current)
-        return aboutAnchor(CGAffineTransform(scaleX: CGFloat(v[0]), y: CGFloat(v[1])), origin: .zero, size: frame.size, anchor: modifier.anchor)
+        return directed(aboutAnchor(CGAffineTransform(scaleX: CGFloat(v[0]), y: CGFloat(v[1])), origin: .zero, size: size, anchor: modifier.anchor), width: size.width)
     }
+
+    override package var hitTestTransform: CGAffineTransform { local(size: frame.size) }
 }
 
 @MainActor
@@ -125,17 +150,17 @@ package final class TransformNode<Content: View>: UnaryLayoutModifierNode<Conten
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        let v = presentedEffect(current)
-        let local = CGAffineTransform(a: v[0], b: v[1], c: v[2], d: v[3], tx: v[4], ty: v[5])
         // Applied in the view's local space: about its origin.
-        let transform = aboutAnchor(local, origin: context.origin, size: node.presentedFrame.size, anchor: .topLeading)
+        let transform = aboutAnchor(local(width: node.presentedFrame.width), origin: context.origin, size: .zero, anchor: .topLeading)
         paintTransformed(transform, into: &list) { list in super.paintTarget(target, in: node, into: &list, context: context) }
     }
 
-    override package var hitTestTransform: CGAffineTransform {
+    private func local(width: CGFloat) -> CGAffineTransform {
         let v = presentedEffect(current)
-        return CGAffineTransform(a: v[0], b: v[1], c: v[2], d: v[3], tx: v[4], ty: v[5])
+        return directed(CGAffineTransform(a: v[0], b: v[1], c: v[2], d: v[3], tx: v[4], ty: v[5]), width: width)
     }
+
+    override package var hitTestTransform: CGAffineTransform { local(width: frame.width) }
 }
 
 /// `rotation3DEffect`: the turned view in perspective (Docs/elements/Transform.md).
@@ -151,8 +176,8 @@ package final class Rotation3DNode<Content: View>: UnaryLayoutModifierNode<Conte
     }
 
     private func projection(size: CGSize) -> ProjectionTransform {
-        _Rotation3DEffect.projection(radians: presentedEffect(current)[0], axis: modifier.axis, anchor: modifier.anchor, anchorZ: modifier.anchorZ,
-                                     perspective: modifier.perspective, size: size)
+        directed(_Rotation3DEffect.projection(radians: presentedEffect(current)[0], axis: modifier.axis, anchor: modifier.anchor, anchorZ: modifier.anchorZ,
+                                              perspective: modifier.perspective, size: size), width: size.width)
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
@@ -180,12 +205,13 @@ package final class ProjectionNode<Content: View>: UnaryLayoutModifierNode<Conte
     private var local: ProjectionTransform { ProjectionTransform(values: presentedEffect(current)) }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
-        paintProjected(local, origin: context.origin, size: node.presentedFrame.size, into: &list) { list in
+        let size = node.presentedFrame.size
+        paintProjected(directed(local, width: size.width), origin: context.origin, size: size, into: &list) { list in
             super.paintTarget(target, in: node, into: &list, context: context)
         }
     }
 
-    override package var hitTestProjection: ProjectionTransform? { local }
+    override package var hitTestProjection: ProjectionTransform? { directed(local, width: frame.width) }
 }
 
 /// A custom `GeometryEffect`: its projection at the view's size, about the origin; its
@@ -220,7 +246,7 @@ package final class GeometryEffectNode<Content: View, Effect: GeometryEffect>: U
     private var presentedTransform: ProjectionTransform {
         var effect = modifier.effect
         effect.animatableData = presentedData
-        return effect.effectValue(size: frame.size)
+        return directed(effect.effectValue(size: frame.size), width: frame.width)
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {

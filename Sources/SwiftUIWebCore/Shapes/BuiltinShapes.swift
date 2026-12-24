@@ -31,6 +31,7 @@ public struct _InsetShape<Base: _InsetPathProviding> {
 }
 
 extension _InsetShape: InsettableShape, _InsetPathProviding {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path { shape._insetPath(in: rect, by: amount) }
     nonisolated public func _insetPath(in rect: CGRect, by extra: CGFloat) -> Path { shape._insetPath(in: rect, by: amount + extra) }
     nonisolated public func inset(by extra: CGFloat) -> _InsetShape<Base> { _InsetShape(shape: shape, amount: amount + extra) }
@@ -53,6 +54,10 @@ public struct Rectangle: Sendable {
 }
 
 extension Rectangle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path { Path(rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Rectangle> { _InsetShape(shape: self, amount: amount) }
     public typealias InsetShape = _InsetShape<Rectangle>
@@ -78,6 +83,10 @@ public struct RoundedRectangle: Sendable {
 }
 
 extension RoundedRectangle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         Path(roundedRect: rect, cornerSize: cornerSize, style: style)
     }
@@ -248,6 +257,10 @@ public struct Circle: Sendable {
 }
 
 extension Circle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let square = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
@@ -273,6 +286,10 @@ public struct Ellipse: Sendable {
 }
 
 extension Ellipse: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path { Path(ellipseIn: rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Ellipse> { _InsetShape(shape: self, amount: amount) }
     public typealias InsetShape = _InsetShape<Ellipse>
@@ -287,6 +304,10 @@ public struct Capsule: Sendable {
 }
 
 extension Capsule: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         let radius = min(rect.width, rect.height) / 2
         return Path(roundedRect: rect, cornerRadius: radius, style: style)
