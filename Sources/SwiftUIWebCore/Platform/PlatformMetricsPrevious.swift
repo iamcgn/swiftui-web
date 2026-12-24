@@ -27,6 +27,30 @@ extension PlatformMetricsTable {
         t.navigationLargeTitleGlassBlur = 1.5
         t.navigationBarMaterialAlpha = 0
         t.navigationBarHairline = nil
+        // iOS 26.0's search field: 46 pt in a 76 pt band (60 presented, 12 from the sides), a
+        // flat fill with a soft shadow, a grey regular magnifier (ios/search/active).
+        t.searchBandHeight = 76
+        t.searchPresentedBandHeight = 60
+        t.searchFieldHeight = 46
+        t.searchPresentedFieldInset = 12
+        t.searchFieldTop = 1
+        t.searchPresentedFieldTop = 0.5
+        t.searchFieldFill = RGBA(r: 252, g: 253, b: 255, a: 0.8)
+        t.searchFieldEdgeAlpha = 0
+        t.searchFieldEdgeEndAlpha = 0
+        t.searchFieldRimAlpha = 0
+        t.searchMagnifierWeight = .regular
+        t.searchGlyphsArePrimary = false
+        t.searchPlaceholder = nil
+        t.searchFieldShadowAlpha = 0.08
+        t.searchFieldShadowRadius = 8
+        t.searchMagnifierInset = 20
+        t.searchMagnifierSize = 17
+        t.searchTextInset = 48
+        t.searchClearTrailing = 21
+        t.searchScopeBandHeight = 44
+        t.searchCancelTop = 0
+        t.searchTokenLeading = 0
     }
 
     package static let macOS26: PlatformMetricsTable = {
