@@ -8,7 +8,6 @@
 // `applyMacOS26` for a macOS default, in `applyIOS26` for an iOS override), naming a fixture
 // that still needs it. Nothing here is read by an app. The file goes when no golden is left on
 // the previous baseline.
-import Foundation
 
 extension PlatformMetricsTable {
     /// macOS 26.2's values of the metrics the macOS 27.0.1 goldens moved.
