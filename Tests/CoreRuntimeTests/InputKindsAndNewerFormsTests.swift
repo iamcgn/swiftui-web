@@ -1,11 +1,11 @@
 // More forms from the coverage scan's missing keys: gestures limited to kinds of input, the
 // aligned ignoresSafeArea, the document launch title and subtitle, hinge contexts, alignment
 // merging, optional anchor sources and corner insets.
+import Foundation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
-import UniformTypeIdentifiers
 
 #if !os(WASI)
 @Suite @MainActor struct InputKindsAndNewerFormsTests {
