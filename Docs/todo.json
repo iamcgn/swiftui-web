@@ -1358,6 +1358,20 @@
       "done": "2026-10-11"
     },
     {
+      "id": "sw-symbol-ink",
+      "framework": "SwiftUI",
+      "area": "Image",
+      "title": "Symbol stand-ins at the SF Symbol's size and weight",
+      "detail": "The stand-in glyph filled its symbol's frame and its stroke followed the icon's scale: a 13 pt star was 16.5 x 16 against SF's 14 x 13.5. Measured the ink's place in the frame for the 1,510 names with a stand-in (scripts/symbol-ink.swift, Fixtures/Goldens/symbol/ink.txt) and the stroke at three weights; the painter fits the outline to the ink and strokes at 8.5 % of the point size (symbol/ink).",
+      "kind": "approximate",
+      "priority": "later",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Image.md"
+      ],
+      "done": "2026-12-24"
+    },
+    {
       "id": "sw-asyncimage",
       "framework": "SwiftUI",
       "area": "AsyncImage",

@@ -23,7 +23,7 @@ const pixelTolerance = Number(opt('--pixel-tolerance', browserName === 'firefox'
 // SF on macOS; those fixtures are held to a looser bound and listed as approximate.
 // texteditor/basic: NSTextView sets SF tighter between letters and wider at spaces than SwiftUI's
 // Text does, so its paragraph keeps one more word on the first line.
-const approximate = ['uikit/label/fitting', 'uikit/stack/distribution', 'uikit/label/fonts', 'uikit/textview/looks', 'datepicker/looks', 'ios/datepicker/wheel', 'ios/representable/hostingsafearea-tabs', 'text/fit', 'uikit/label/wrapping', 'uikit/label/tabular', 'uikit/table/selfsizing', 'uikit/textview/basic', 'uikit/draw/text', 'text/system-fonts', 'button/styles', 'progress/indeterminate', 'splitview/basic', 'splitview/widths', 'splitview/three',
+const approximate = ['symbol/ink', 'uikit/label/fitting', 'uikit/stack/distribution', 'uikit/label/fonts', 'uikit/textview/looks', 'datepicker/looks', 'ios/datepicker/wheel', 'ios/representable/hostingsafearea-tabs', 'text/fit', 'uikit/label/wrapping', 'uikit/label/tabular', 'uikit/table/selfsizing', 'uikit/textview/basic', 'uikit/draw/text', 'text/system-fonts', 'button/styles', 'progress/indeterminate', 'splitview/basic', 'splitview/widths', 'splitview/three',
   'texteditor/basic', 'symboleffect/basic', 'unavailable/basic', 'unavailable/corners', 'ios/unavailable/basic'];
 const frameCount = () => page.evaluate(() => window.__swiftuiwebDebug.frameCount());
 // ios/symbol/ and ios/label/: the symbol table extrapolates iOS's 28 and 34 pt styles from the macOS sizes (within 1.5 pt),
@@ -50,7 +50,7 @@ const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.m
 // ios/nav/subtitle-scroll's steps come from iOS 27, whose bar over scrolled content is plain; the
 // runtime paints iOS 26's glass and fading title (ios/nav/scroll, Docs/elements/iOS.md).
 const stepFramesOnly = ['uikit/nav/search-results/scroll', 'ios/nav/subtitle-scroll/row1', 'ios/nav/subtitle-scroll/row2', 'ios/nav/subtitle-scroll/row8'];
-const framesOnly = (name) => name.startsWith('symbol/') || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
+const framesOnly = (name) => (name.startsWith('symbol/') && name !== 'symbol/ink') || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
 mkdirSync(out, { recursive: true });
 
 function goldens(dir, prefix = '') {

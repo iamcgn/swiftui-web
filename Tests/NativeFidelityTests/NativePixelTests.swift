@@ -35,6 +35,7 @@ enum NativeGoldens {
     static let approximate: Set<String> = ["datepicker/looks", "ios/datepicker/wheel", "ios/representable/hostingsafearea-tabs", "text/system-fonts", "text/fit", "button/styles", "progress/indeterminate",
                                            "texteditor/basic",   // NSTextView's tighter letters and wider spaces wrap one more word onto the first line
                                            "symboleffect/basic",   // four 26 pt stand-in glyphs against SF Symbols (3.2 %)
+                                           "symbol/ink",   // 66 stand-in glyphs against SF Symbols: other drawings at the same size and weight
                                            "unavailable/basic", "unavailable/corners", "ios/unavailable/basic",   // 36 pt stand-in symbols above the titles
                                            "charts/bar", "charts/line", "charts/area", "charts/scales"]   // Swift Charts modelled from measurements (Docs/elements/Charts.md)
     /// Probes allowed two points (symbol sizes the metrics table scales to), as in Tier A.
@@ -184,7 +185,7 @@ struct Bitmap {
         runner.runtime.symbolMetricsDidLoad(NativeGoldens.symbolMetrics)
         // scroll/flash: the capture missed Apple's flash; ours paints the knob at rest.
         // frameworks/: Apple's Map, VideoPlayer and WebView against painted stand-ins and OpenStreetMap tiles.
-        let framesOnly = name.hasPrefix("symbol/") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash" || name == "ios/nav/list-scroll"
+        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash" || name == "ios/nav/list-scroll"
         compare(runner.layoutFrames(), to: golden.frames, label: name)
         try comparePixels(runner, fixture: fixture, png: "image@2x.png", label: name, framesOnly: framesOnly, painter: painter)
         for (index, step) in (golden.steps ?? []).enumerated() where index < fixture.stepNames.count {

@@ -130,10 +130,25 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             let size = environment._resolvedFont.size
             return CGSize(width: (size * 1.18).rounded(), height: (size * 1.145).rounded())
         }
-        if let symbolSize { return CGSize(width: symbolSize.width, height: symbolSize.height) }
+        if let symbolSize {
+            // A resizable symbol's own size is its ink's, not its layout frame's (symbol/ink
+            // `ownSize`, `fitted`): what `scaledToFit` keeps the shape of.
+            if view.resizing != nil, let symbol {
+                let own = (symbol.glyph.ink ?? .typical).resizableSize(pointSize: Double(symbolInkPointSize))
+                return CGSize(width: own.width, height: own.height)
+            }
+            return CGSize(width: symbolSize.width, height: symbolSize.height)
+        }
         if case .drawing(let drawing) = view.source { return drawing.size }
         if case .renderer(let renderer) = view.source { return renderer.size }
         return resource?.pointSize(scheme: environment.colorScheme, idiom: environment.assetIdiom) ?? .zero
+    }
+
+    /// The point size a symbol's ink is scaled to: the font's, times the image scale's share
+    /// (the frames' measured 0.81 and 1.28; a resizable symbol's were not measured apart).
+    private var symbolInkPointSize: CGFloat {
+        let scale: CGFloat = environment.imageScale == .small ? 0.81 : environment.imageScale == .large ? 1.28 : 1
+        return environment._resolvedFont.size * scale
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -288,12 +303,14 @@ extension ImageNode: _ImageDrawProviding {
 }
 
 extension ImageNode {
-    /// Draws the symbol's stand-in glyph: the outline (on Lucide's 24 × 24 grid) scaled uniformly
-    /// to fit the frame and centred, stroked in the foreground colour with a width that follows
-    /// the font weight; `.fill` symbols are filled too, `.circle.fill` symbols fill their first
+    /// Draws the symbol's stand-in glyph: the outline (on Lucide's 24 × 24 grid) fitted to the
+    /// part of the frame the SF Symbol's ink covers, stroked in the foreground colour as heavily
+    /// as SF Symbols are at that size and font weight (`_SymbolPainter.placement`); `.fill` symbols are filled too, `.circle.fill` symbols fill their first
     /// element and stroke the rest in the knockout colour.
     private func paintSymbol(into list: inout DisplayList, context: PaintContext) {
-        guard let symbol else { return }
+        guard var symbol else { return }
+        // A resizable symbol's frame is its ink's; otherwise the ink sits where SF's does.
+        if view.resizing != nil { symbol.glyph.ink = (symbol.glyph.ink ?? .typical).resizable(pointSize: Double(symbolInkPointSize)) }
         let bounds = absoluteBounds(context)
         guard bounds.width > 0, bounds.height > 0 else { return }
         var effects = symbolEffectPresentation()
