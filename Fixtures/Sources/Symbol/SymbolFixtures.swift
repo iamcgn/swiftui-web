@@ -276,5 +276,50 @@ public enum SymbolFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = catalogs + [basic, variants, extended, renderingModes, canvasShadings]
+    /// Where a symbol's ink sits in its frame and how heavy its strokes are (sw-symbol-ink):
+    /// ten plain symbols in fixed cells at 26 and 13 pt in three weights, then resized ones.
+    /// The pixels are compared: the stand-ins are other drawings, but of the same size and weight.
+    public static let ink = Fixture("symbol/ink", size: CGSize(width: 420, height: 390)) {
+        let names = ["plus", "minus", "xmark", "checkmark", "circle", "square", "chevron.right", "star", "heart", "magnifyingglass"]
+        VStack(spacing: 0) {
+            ForEach(Array([Font.Weight.regular, .semibold, .bold].enumerated()), id: \.offset) { weight in
+                HStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        Image(systemName: name).frame(width: 40, height: 44)
+                    }
+                }
+                .font(.system(size: 26, weight: weight.element))
+                .probe("large\(weight.offset)")
+            }
+            ForEach(Array([Font.Weight.regular, .semibold, .bold].enumerated()), id: \.offset) { weight in
+                HStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        Image(systemName: name).frame(width: 40, height: 26)
+                    }
+                }
+                .font(.system(size: 13, weight: weight.element))
+                .probe("body\(weight.offset)")
+            }
+            HStack(spacing: 0) {
+                Image(systemName: "star").resizable().frame(width: 40, height: 40).frame(width: 70, height: 60).probe("resized")
+                Image(systemName: "star").resizable().frame(width: 60, height: 30).frame(width: 70, height: 60).probe("stretched")
+                Image(systemName: "chevron.right").resizable().scaledToFit().probe("fitted").frame(width: 50, height: 40).frame(width: 70, height: 60)
+                Image(systemName: "star.fill").font(.system(size: 26)).frame(width: 70, height: 60).probe("filled")
+                Image(systemName: "xmark.circle.fill").font(.system(size: 26)).frame(width: 70, height: 60).probe("enclosed")
+                Image(systemName: "ellipsis").font(.system(size: 26)).frame(width: 70, height: 60).probe("flat")
+            }
+            // The size a resizable symbol has of its own, and the shape it keeps when fitted.
+            HStack(spacing: 0) {
+                Image(systemName: "chevron.right").resizable().fixedSize().probe("ownSize").frame(width: 70, height: 60)
+                Image(systemName: "ellipsis").resizable().fixedSize().probe("ownFlat").frame(width: 70, height: 60)
+                Image(systemName: "ellipsis").resizable().scaledToFit().probe("fittedFlat").frame(width: 60, height: 40).frame(width: 70, height: 60)
+                Image(systemName: "chevron.right").resizable().scaledToFill().probe("filling").frame(width: 30, height: 30).clipped().frame(width: 70, height: 60)
+                Image(systemName: "star").resizable().fixedSize().font(.system(size: 26)).probe("ownLarge").frame(width: 70, height: 60)
+                Image(systemName: "star").resizable().aspectRatio(contentMode: .fit).probe("fittedStar").frame(width: 60, height: 50).frame(width: 70, height: 60)
+            }
+        }
+        .frame(width: 420, height: 390)
+    }
+
+    public static let all: [Fixture] = catalogs + [basic, variants, extended, renderingModes, canvasShadings, ink]
 }

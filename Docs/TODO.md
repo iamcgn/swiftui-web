@@ -31,6 +31,7 @@ Generated from `Docs/todo.json` by `scripts/gen-progress.py`; edit the JSON, not
 
 ## Landed
 
+- ☑ 2026-12-24 **Symbol stand-ins at the SF Symbol's size and weight** `sw-symbol-ink` · SwiftUI · Image
 - ☑ 2026-12-23 **Perspective for 3D turns and projections** `sw-transform-perspective` · SwiftUI · Transform
 - ☑ 2026-12-23 **Geometry effects in a right-to-left layout** `sw-rtl-effects` · SwiftUI · Transform
 - ☑ 2026-12-23 **Shadows drawn by SwiftUI's renderer: canvases and drawing groups** `sw-renderer-shadows` · SwiftUI · Effects
