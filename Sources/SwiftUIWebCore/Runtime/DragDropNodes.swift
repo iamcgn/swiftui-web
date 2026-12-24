@@ -138,7 +138,7 @@ extension Runtime {
     /// The drag source under `point`, if any (window coordinates).
     package func dragSource(at point: CGPoint) -> (ViewNode & _DragSource)? {
         for node in root.layoutChildren.reversed() {
-            let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if let hit = node.hitTest(local, where: { $0 is _DragSource }) { return hit as? (ViewNode & _DragSource) }
         }
         return nil
@@ -147,7 +147,7 @@ extension Runtime {
     /// The drop target under `point` that accepts `item`, if any.
     package func dropTarget(at point: CGPoint, for item: _TransferItem) -> (ViewNode & _DropTarget)? {
         for node in root.layoutChildren.reversed() {
-            let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if let hit = node.hitTest(local, where: { ($0 as? _DropTarget)?.accepts(item) ?? false }) {
                 return hit as? (ViewNode & _DropTarget)
             }
