@@ -65,9 +65,11 @@ import SwiftUI
         runtime.layout(in: size)
         #expect(runtime.probeFrames["row10"]?.minY == 100, "halfway through a linear second")
         #expect(model.phases.contains(.animating))
+        #expect(runtime.isAnimating, "hosts wait for a glide as for any other animation")
         _ = runtime.advanceScrollAnimations(elapsed: 0.6)
         runtime.layout(in: size)
         #expect(runtime.probeFrames["row10"]?.minY == 0)
+        #expect(!runtime.isAnimating)
         #expect(model.phases.last == .idle)
         #expect(!runtime.advanceScrollAnimations(elapsed: 0.1))
     }
