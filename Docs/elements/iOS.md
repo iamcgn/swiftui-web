@@ -126,9 +126,32 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   window dims 20 % black; the card is white, the window's width, from 21 to the bottom (31 on
   iOS 26) with 39 pt top corners, its content centred in it and clipped to the card
   (`sheetsFillWindow`, `sheetTopInset`, `sheetCornerRadius`). With `presentationDetents([.medium])`
-  (`ios/sheet/medium`) the card floats: 351/667 of the window tall, 6 in from the sides and the
-  bottom, every corner 39, the regular material ((239) over the dimmed white); with
-  `presentationDragIndicator(.visible)` a 36 × 5 grabber 5 below the top at black 25 %. A
+  (`ios/sheet/medium`, iOS 27.0, re-measured 2026-12-23; the capture is reproducible to 2/255,
+  so this is the resting state) the card floats and is the window-wide sheet drawn smaller:
+  - the card spans x 8 … 367 and y 312.5 … 659.5 of the 375 × 667 window (`sheetMediumSideInset`
+    8, `sheetMediumBottomInset` 7.5, `sheetMediumHeightFraction` 354.5/667 rounded to the half
+    point; it was 6 / 6 / 351 from the iOS 26 capture);
+  - its content is laid out 375 wide (and 347 × 375/359 = 362.5 tall) and scaled by 359/375 =
+    0.957 about the card's centre (`sheetMediumScalesContent`; `floatingContentScale`): the body
+    line's ink is 210 wide where the same text in the large sheet is 219, the title 76 against
+    79.5; frames stay unscaled and presses go back through the scale;
+  - top corners 39 × 0.957 = 37.3, bottom corners about 21 (`sheetMediumBottomCornerRadius`;
+    fitted to the edge's inset by depth: 32 / 20.5 / 15 / 11.5 at 0.75 / 3.75 / 6.75 / 9.75 under
+    the top, 16 / 9 / 6 / 3.5 at 0.75 / 3.25 / 5.75 / 8.25 above the bottom), continuous;
+  - glass: Apple's fill reads 226 … 232 over the dimmed white (204) and what is behind shows
+    through softened (the presenting button's blue (59, 134, 247) reads about (178, 213, 251)
+    through it). Drawn as a backdrop blur of 1.5 under white at 0.5 (`sheetMediumGlassBlur`,
+    `sheetMediumGlassFill`): the ground is 229.5, the ghost comes out greyer than Apple's
+    ((185, 210, 230)) — the glass's vibrancy is not modelled. A hairline outside the card
+    (ink, by height: (191) over (198) at the top, (125) over (193) down the sides, (172) over
+    (188) at the bottom; `sheetMediumHairlineStops`) and a white line inside the top (252) and
+    bottom (246) edges (`sheetMediumHighlightStops`). Apple also darkens the dim around the
+    card from 204 to about 195 (a wide shadow): not drawn. Dark appearance: unmeasured, keeps
+    `presentationGlassFill`;
+  - with `presentationDragIndicator(.visible)` a 57 × 4 grabber 5.5 below the card's top,
+    (170, 170, 173) (`sheetGrabberSize`, `sheetGrabberTop`, ink at 0.26 over the glass).
+  Only the 375 pt window is measured: the scale is taken as (width − 16) / width, and
+  `fraction`, `height` and custom detents float the same way (unmeasured). A
   representable in a sheet lays out like any leaf (`ios/representable/sheet`).
 - **A navigation stack in a sheet** (`ios/sheet/nav`, `ios/sheet/nav-titled`, iOS 27,
   sw-ios-sheet-nav, 2026-10-12): the stack has a bar of its own, 5.5 lower than at the window's
