@@ -554,11 +554,25 @@ public final class ModelContainer: @unchecked Sendable {
     /// The store: rows by identifier, with their values, per entity.
     let store: _ModelStore
 
-    public init(for schema: Schema, configurations: [ModelConfiguration]) throws {
+    public convenience init(for schema: Schema, configurations: [ModelConfiguration]) throws {
+        try self.init(for: schema, migrationPlan: nil, configurations: configurations)
+    }
+
+    /// A container whose store, written by an earlier version of the schema, is brought up to
+    /// this one by the plan's stages.
+    public init(for schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)?, configurations: [ModelConfiguration]) throws {
         self.schema = schema
         self.configurations = configurations.isEmpty ? [ModelConfiguration(schema: schema)] : configurations
         let first = self.configurations[0]
-        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly)
+        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly, migrationPlan: migrationPlan)
+        try runDidMigrate()
+    }
+
+    /// A container over a store already open (a migration stage's context on an earlier schema).
+    init(schema: Schema, store: _ModelStore) {
+        self.schema = schema
+        configurations = [ModelConfiguration(schema: schema)]
+        self.store = store
     }
     public convenience init(for schema: Schema, configurations: ModelConfiguration...) throws { try self.init(for: schema, configurations: configurations) }
     public convenience init(for types: any PersistentModel.Type..., configurations: ModelConfiguration...) throws {
@@ -1080,7 +1094,7 @@ public final class _ModelStore: @unchecked Sendable {
     private var counters: [String: Int] = [:]
     /// What the saves changed (`HistoryTransaction`), kept while the container is open.
     let historyState = _HistoryState()
-    init(name: String, schema: Schema, inMemory: Bool) throws {
+    init(name: String, schema: Schema, inMemory: Bool, migrationPlan: (any SchemaMigrationPlan.Type)? = nil) throws {
         self.name = name
         self.schema = schema
         self.inMemory = inMemory
@@ -1093,14 +1107,29 @@ public final class _ModelStore: @unchecked Sendable {
         do { json = try host.load(name) } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
         guard let json else { return }   // the first open: empty
         guard let stored = _StoreCodec.decode(json, store: name) else { throw SwiftDataError.corruptStore(name) }
-        // Another schema version wrote the store: no migration here, and its bytes stay as they
-        // are — the container fails to open rather than saving over them.
-        guard stored.version == schema.version.description else {
-            throw SwiftDataError.incompatibleSchema(name, stored: stored.version, expected: schema.version.description)
-        }
         rows = stored.rows
         counters = stored.counters
+        // Another schema version wrote the store: the migration plan's stages bring it up to this
+        // one, or the container fails to open and the bytes stay as they are.
+        guard stored.version == schema.version.description else {
+            guard let migrationPlan else {
+                throw SwiftDataError.incompatibleSchema(name, stored: stored.version, expected: schema.version.description)
+            }
+            try migrate(from: stored.version, plan: migrationPlan)
+            try flush()
+            return
+        }
     }
+    /// A migration's didMigrate closures, run once the container is open on the new schema.
+    var pendingDidMigrate: [(ModelContext) throws -> Void] = []
+    /// Replaces the rows and counters (a migration stage's result).
+    func adopt(rows: [PersistentIdentifier: [String: _StoredValue]], counters: [String: Int]) {
+        self.rows = rows
+        self.counters = counters
+        generation += 1
+    }
+    var allRows: [PersistentIdentifier: [String: _StoredValue]] { rows }
+    var allCounters: [String: Int] { counters }
 
     func nextIdentifier(for entity: String) -> PersistentIdentifier {
         let number = (counters[entity] ?? 0) + 1
