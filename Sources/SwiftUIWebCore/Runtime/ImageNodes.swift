@@ -329,18 +329,24 @@ extension ImageNode {
             list.append(.endGroup)
             return
         }
-        if let value = view.variableValue, value < 1 {
-            // The whole glyph dimmed to 30 %, its leading `value` of the width lit (measured:
-            // SF Symbols dim their inactive layers to 30 %).
-            list.append(.beginGroup(opacity: 0.3))
-            _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
-            list.append(.endGroup)
-            guard value > 0 else { return }
-            list.append(.save)
-            list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width * value, height: bounds.height)))
-            _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
-            list.append(.restore)
-            return
+        // A variable value lights a symbol's variable layers one by one and draws the rest
+        // faint; a symbol without such layers (most) draws the same at any value (measured:
+        // `SystemSymbolVariable`). The stand-in has no such layers, so the part of it inside
+        // the box SwiftUI's lit layers cover is lit.
+        if let value = view.variableValue, let symbolName, let variable = SystemSymbolVariable.layers(named: symbolName) {
+            let level = variable.level(for: value)
+            if level < variable.count {
+                list.append(.beginGroup(opacity: SystemSymbolVariable.unlitOpacity))
+                _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+                list.append(.endGroup)
+                guard let box = variable.levels[level] else { return }
+                list.append(.save)
+                list.append(.clipRect(CGRect(x: bounds.minX + bounds.width * CGFloat(box.x0), y: bounds.minY + bounds.height * CGFloat(box.y0),
+                                             width: bounds.width * CGFloat(box.x1 - box.x0), height: bounds.height * CGFloat(box.y1 - box.y0))))
+                _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+                list.append(.restore)
+                return
+            }
         }
         _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient,
                              layers: gradient == nil ? symbolLayerColors(symbol.glyph.mode, color: color) : nil, into: &list)
