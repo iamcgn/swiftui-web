@@ -131,6 +131,7 @@ extension PlatformMetricsTable {
         t.navigationBarLargeHeight = 116.5
         t.navigationBarInlineHeight = 64
         t.navigationLargeTitleCollapse = 52.5                           // ios/nav/scroll: the bars' difference
+        t.navigationLargeTitleGlassBlur = 1.5                           // ios/nav/scroll row1: the title's edges under the glass
         t.navigationTitleInset = 16                                     // the large title starts 16 in (ios/nav/basic pixels)
         t.navigationLargeTitleTop = 64                                  // its line starts 64 down: the S of Settings ends at 101 (ios/nav/basic pixels)
         t.sheetNavigationBarTopInset = 5.5                              // ios/sheet/nav (iOS 27)
