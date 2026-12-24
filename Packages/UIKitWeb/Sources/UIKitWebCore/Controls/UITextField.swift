@@ -376,11 +376,14 @@ open class UITextField: UIControl {
             return layout.size.width
         }
         // A laid-out line leaves out its trailing spaces, but the caret after a typed space
-        // stands past it: measure up to a visible character and take that character off.
+        // stands past it: the text up to them, then a space's advance (measured between two
+        // visible characters) for each.
         func width(_ string: String) -> CGFloat {
-            guard let last = string.last else { return 0 }
-            guard last.isWhitespace else { return measured(string) }
-            return measured(string + "x") - measured("x")
+            let trailing = string.reversed().prefix { $0.isWhitespace }.count
+            guard trailing > 0 else { return string.isEmpty ? 0 : measured(string) }
+            let body = String(string.dropLast(trailing))
+            let space = measured("x x") - measured("xx")
+            return (body.isEmpty ? 0 : measured(body)) + CGFloat(trailing) * space
         }
         let total = width(whole)
         let inset: CGFloat
