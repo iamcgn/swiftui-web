@@ -109,6 +109,11 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     private var appliedDefaultAnchor = false
     private var pendingTarget: (id: AnyHashable, anchor: UnitPoint?)?
+    /// The animation of the transaction that asked for `pendingTarget` (withAnimation around
+    /// scrollTo or a scroll position change): the content glides to the target under it.
+    private var pendingTargetAnimation: Animation?
+    /// A programmatic scroll gliding to its target; scrolling by hand stops it.
+    private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double)?
     private var lastContentSize: CGSize?
 
     /// The scroll phase, published to the `onScrollPhaseChange` nodes above.
@@ -257,9 +262,19 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                 lastContentSize = contentSize
                 placeContent(proposal: contentProposal)
             }
+            let animation = pendingTargetAnimation
+            pendingTargetAnimation = nil
             if let rect = targetRect(id: target.id) {
                 let offset = offset(scrollingTo: rect, anchor: target.anchor)
-                if offset != contentOffset {
+                if offset != contentOffset, let animation {
+                    // An animated scroll starts where the content is and glides there frame by frame.
+                    scrollAnimation = (contentOffset, offset, animation, 0)
+                    velocity = .zero
+                    settle = nil
+                    phase = .animating
+                    runtime.animate(self)
+                } else if offset != contentOffset {
+                    scrollAnimation = nil
                     contentOffset = offset
                     placeContent(proposal: contentProposal)
                     materializeLazyContent(proposal: contentProposal)
@@ -429,6 +444,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             break
         case .id(let id, let anchor):
             pendingTarget = (id, anchor ?? runtime.layoutScrollTargetAnchor ?? positioning.positionAnchor)
+            pendingTargetAnimation = runtime.updateAnimation
         case .edge(let edge):
             let maximum = maximumOffset
             switch edge {
@@ -618,6 +634,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     package func scrollTo(id: AnyHashable, anchor: UnitPoint?) -> Bool {
         guard targets.contains(where: { $0.id == id }) || identifiedNode(id) != nil || lazyProviders.contains(where: { $0.hasPlaceholder(id: id) }) else { return false }
         pendingTarget = (id, anchor)
+        let transaction = Transaction._current
+        pendingTargetAnimation = transaction?.disablesAnimations == true ? nil : transaction?.animation
         // The target is resolved in the next full layout (the fast path only moves frames).
         runtime.requestFullLayout()
         return true
@@ -625,6 +643,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     package func scroll(by delta: CGSize) -> CGSize {
         guard isScrollEnabled else { return delta }
+        stopScrollAnimation()
         // Right-to-left: offset 0 is the trailing end (the content is placed mirrored), so a
         // leftward swipe lowers the offset.
         let mirrored = mirrorsPlacements
@@ -659,6 +678,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     }
 
     package func beginTracking() {
+        stopScrollAnimation()
         settle = nil
         wheelIdle = 0
         trackingStartOffset = contentOffset
@@ -730,8 +750,34 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         indicatorHold = PlatformMetrics.scrollerHoldSeconds
     }
 
+    private func stopScrollAnimation() {
+        guard scrollAnimation != nil else { return }
+        scrollAnimation = nil
+        if phase == .animating { phase = .idle }
+    }
+
     package func advance(elapsed: Double) -> Bool {
         var animating = false
+        if var glide = scrollAnimation {
+            glide.elapsed += elapsed
+            let animation = glide.animation
+            // A repeating animation glides once.
+            let end = animation.totalDuration.isFinite ? animation.totalDuration : animation.delay + animation.duration / max(animation.speed, 0.0001)
+            let done = glide.elapsed >= end
+            let fraction = done ? 1 : animation.value(at: glide.elapsed)
+            contentOffset = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
+            runtime.noteScrolled(self)
+            runtime.requestLayout(invalidatingSizes: false)
+            updatePositionBinding()
+            if done {
+                scrollAnimation = nil
+                phase = .idle
+            } else {
+                scrollAnimation = glide
+                animating = true
+            }
+            indicatorHold = PlatformMetrics.scrollerHoldSeconds
+        }
         if var state = settle {
             state.elapsed += elapsed
             let duration = environment.platformProfile.metrics.scrollTargetSettleSeconds
