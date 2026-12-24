@@ -185,7 +185,12 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
     private func paintIOS(into list: inout DisplayList, context: PaintContext) {
         let frame = absoluteBounds(context)
         let size = PlatformMetrics.switchSize
-        let track = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+        // The capsule starts at the frame's leading edge and runs past its trailing one when it is
+        // wider (ios/controls/settings: 68 wide on the 66 pt frame, 238 ... 306 in the 320 window;
+        // ios/toggle/basic clips it at the window's edge). Mirrored right to left (unmeasured).
+        let frameWidth = PlatformMetrics.switchFrameSize.width
+        let leading = environment.layoutDirection == .rightToLeft ? frame.midX + frameWidth / 2 - size.width : frame.midX - frameWidth / 2
+        let track = CGRect(x: leading, y: frame.midY - size.height / 2, width: size.width, height: size.height)
         let enabled = environment.isEnabled
         let dim = enabled ? 1.0 : 0.5
         // The off track is the fill grey (ios/toggle/basic: (118, 118, 124) at 41/255; dark,
@@ -197,18 +202,16 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         list.append(.fillRRect(track, cornerRadius: track.height / 2, fill))
         let inset = PlatformMetrics.switchKnobInset
         let knobSize = PlatformMetrics.switchKnobSize
-        // The knob sits 2 pt nearer the on end than the off one (measured 0.5 and 2.5 in).
-        let rightToLeft = environment.layoutDirection == .rightToLeft
-        let knobX: CGFloat
-        switch (view.isOn, rightToLeft) {
-        case (true, false): knobX = track.maxX - max(0.5, inset - 2) - knobSize.width
-        case (false, false): knobX = track.minX + inset
-        case (true, true): knobX = track.minX + max(0.5, inset - 2)
-        case (false, true): knobX = track.maxX - inset - knobSize.width
-        }
+        // The knob sits `inset` from the capsule's end on either side.
+        let onTrailing = view.isOn != (environment.layoutDirection == .rightToLeft)
+        let knobX = onTrailing ? track.maxX - inset - knobSize.width : track.minX + inset
         let knob = CGRect(x: knobX, y: track.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
-        list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1).insetBy(dx: -0.5, dy: -0.5), cornerRadius: knob.height / 2 + 0.5,
-                               RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.switchKnobShadowAlpha * dim)))
+        // No shadow under the knob on iOS 26 (ios/toggle/basic, ios/dark/controls: the track's
+        // colour runs to the knob's edge on every side); a profile that sets the alpha draws one.
+        if PlatformMetrics.switchKnobShadowAlpha > 0 {
+            list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1).insetBy(dx: -0.5, dy: -0.5), cornerRadius: knob.height / 2 + 0.5,
+                                   RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.switchKnobShadowAlpha * dim)))
+        }
         list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255, a: 1)))
     }
 }

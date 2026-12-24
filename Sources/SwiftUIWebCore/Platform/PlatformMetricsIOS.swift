@@ -9,7 +9,10 @@ extension PlatformMetricsTable {
         t.buttonHorizontalPadding = 12
         t.buttonVerticalPadding = 7
         t.buttonHeight = 38.5
-        t.buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 41.0 / 255)
+        // The bordered fill is the system fill grey, not black ink: (118, 118, 124) at 41/255 —
+        // (233, 233, 234) on white, where black at 41/255 drew (214) — and (118, 118, 128) at
+        // 82/255 in the dark appearance (ios/button/basic, ios/button/looks, ios/dark/controls).
+        t.buttonFill = Color(storage: .dynamic(light: RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255), dark: RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)))
         // Control sizes and the disabled look (ios/button/looks): mini and small are 31 pt capsules
         // of a subheadline label 10 in; large and extra large 54.5 pt capsules of a body label
         // 20 in; a disabled prominent button wears the bordered fill with its label at 17 %,
@@ -32,10 +35,11 @@ extension PlatformMetricsTable {
         t.buttonProminentDisabledUsesPlainFill = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
-        // Toggle (ios/toggle/basic): iOS 26's switch fills its 66 × 30 frame at the row's trailing
-        // edge, a 38 × 25 white pill knob 2.5 in (0.5 from the on end), green (52, 199, 89) when on.
+        // Toggle (ios/toggle/basic, ios/controls/settings): iOS 26's switch has a 66 × 30 frame at
+        // the row's trailing edge and a 68 × 30 capsule from the frame's leading edge (2 past its
+        // trailing one), a 38 × 25 white pill knob 2.5 in from either end, green (52, 199, 89) when on.
         t.switchFrameSize = CGSize(width: 66, height: 30)
-        t.switchSize = CGSize(width: 66, height: 30)
+        t.switchSize = CGSize(width: 68, height: 30)
         t.switchKnobSize = CGSize(width: 38, height: 25)
         t.switchKnobInset = 2.5
         t.switchLabelSpacing = 8

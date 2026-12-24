@@ -174,7 +174,9 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   `ios/tabs/second` starts on the second tab instead of stepping there.
 - **Compact date picker in a form** (`ios/datepicker/compact`): the row spans its width with
   the label leading; each value sits in a pill at the trailing edge ("Mar 15, 2025", "11:09 AM"
-  in 17 pt, 13.5 of padding each side, 8 pt corners, black 6.3 %), the pills 5 apart; a date
+  in 17 pt, 13.5 of padding each side of the time and 11.75 each side of the date —
+  re-measured 2026-12-23: the date pill is x 219.5 … 342.5, 123 wide, where 13.5 a side drew
+  127 (`datePillDatePadding`) — 8 pt corners, black 6.3 %), the pills 5 apart; a date
   alone is 38.5 tall, a picker with a time 40, and the row is that plus 30. Disabled, the pills
   go and the texts stay black. The fixture's hour has two digits: iOS 26 sizes the time pill for
   the wider of its own time and the current one.
@@ -198,3 +200,28 @@ their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection com
 (`Docs/elements/UIKit/UIFont.md`), it draws the Mac switch and slider knob, a Mac window's greys
 in the dark appearance with premultiplied PNGs, and the compact date picker, tab bars and sheets
 as an iPad would. Nothing from it is committed; `meta.json`'s `host` names the producer.
+
+## Small looks re-measured against the iOS 26.0 goldens (2026-12-23)
+
+Colours read with the goldens composited as straight alpha over the fixture's ground.
+
+- **A navigation link row's chevron** is the tertiary label colour, (60, 60, 67) at 0.3: (197, 197,
+  199) on white in `ios/nav/basic` and `ios/controls/settings`. It was black at 0.3, (178).
+  `listLinkChevronColor`; dark takes UIKit's (235, 235, 245) at 0.3, which no golden shows.
+- **The switch's knob has no shadow**: in `ios/toggle/basic` the off track's (233, 233, 234) and
+  the on track's (52, 199, 89) run to the knob's edge above, below and beside it, and
+  `ios/dark/controls` shows the same over (38, 38, 41). The 15 % line that was drawn a point
+  under the knob (198 on the off track, (44, 169, 76) on the on one) is gone
+  (`switchKnobShadowAlpha` 0).
+- **The bordered button's fill** is the system fill grey, (118, 118, 124) at 41/255: (233, 233,
+  234) on white in `ios/button/basic` and `ios/button/looks`, and (118, 118, 128) at 82/255 in
+  `ios/dark/controls` ((38, 38, 41) on black). It was black at 41/255, (214), and white at
+  41/255 in the dark appearance, (41).
+- **The switch's capsule is 68 wide on its 66 pt frame**: in `ios/controls/settings` both the on
+  and the off capsule span x 238 … 306 where the frame ends at 304 (`ios/form/basic` and
+  `ios/dark/form`: 222 … 290 on a frame ending at 288), and the knob is 2.5 from either end
+  (on: its right edge at 303.5). `ios/toggle/basic` has the switch at the window's edge, which
+  clips the 2 pt and made the on knob look 0.5 from the end. `switchSize` 68 × 30 drawn from
+  the frame's leading edge; mirrored right to left, unmeasured.
+- **The compact date picker's date pill** is 123 wide for "Mar 15, 2025" (see above).
+

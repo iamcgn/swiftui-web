@@ -336,6 +336,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
     package var datePillPadding: CGFloat = 13.5                   // each side of the text
+    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text (the time's pill keeps datePillPadding)
     package var datePillCornerRadius: CGFloat = 8
     package var datePillAlpha = 16.0 / 255                        // (239) over white
     package var datePillGap: CGFloat = 5
@@ -769,7 +770,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
     package var switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)        // ios/toggle/basic
     package var switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)    // ios/dark/controls: (38, 38, 41) on black
-    package var switchKnobShadowAlpha = 0.15
+    package var switchKnobShadowAlpha = 0.0                          // iOS 26: none (ios/toggle/basic, ios/dark/controls); was 0.15, a dark line under the knob
     package var sliderFillsWithAccent = false
     package var sliderDisabledAccentAlpha = 0.5
     package var stepperPillInset = CGSize(width: 0, height: 0)
@@ -825,6 +826,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronSize = CGSize(width: 7, height: 12)
     package var listLinkChevronTrailing: CGFloat = 2
     package var listLinkChevronAlpha = 0.3
+    package var listLinkChevronColor = RGBA(r: 60, g: 60, b: 67)       // tertiaryLabel: (197, 197, 199) over white at 0.3 (ios/nav/basic, ios/controls/settings)
+    package var listLinkChevronColorDark = RGBA(r: 235, g: 235, b: 245) // the dark tertiaryLabel (UIKit's documented value; no dark golden shows a chevron)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
