@@ -18,11 +18,26 @@ package struct FileDialogsKey: EnvironmentKey {
     package static let defaultValue = _FileDialogs()
 }
 
+/// Which files a file dialog lets the person choose (`fileDialogURLEnabled`): nil enables all.
+package struct FileDialogURLEnabledKey: EnvironmentKey {
+    package static let defaultValue: (@Sendable (URL) -> Bool)? = nil
+}
+
 extension EnvironmentValues {
     package var _fileDialogs: _FileDialogs {
         get { self[FileDialogsKey.self] }
         set { self[FileDialogsKey.self] = newValue }
     }
+    package var _fileDialogURLEnabled: (@Sendable (URL) -> Bool)? {
+        get { self[FileDialogURLEnabledKey.self] }
+        set { self[FileDialogURLEnabledKey.self] = newValue }
+    }
+}
+
+/// What the modifiers above a file dialog set for it.
+package struct _FileDialogOptions {
+    /// Whether the dialog lets a file be chosen (a macOS host's open panel greys out the rest).
+    package var isURLEnabled: (@Sendable (URL) -> Bool)?
 }
 
 /// Why a file dialog could not run: the host has no panel for it.
@@ -49,6 +64,7 @@ package struct _FileDialogTrigger<Content: View>: View {
     let isPresented: Binding<Bool>
     let present: _FileDialogPresenter
     @Environment(\._fileDialogs) var dialogs
+    @Environment(\._fileDialogURLEnabled) var isURLEnabled
 
     package init(content: Content, isPresented: Binding<Bool>, present: _FileDialogPresenter) {
         self.content = content
@@ -57,17 +73,18 @@ package struct _FileDialogTrigger<Content: View>: View {
     }
 
     package var body: some View {
-        let dialogs = self.dialogs, present = self.present
+        let dialogs = self.dialogs, present = self.present, options = _FileDialogOptions(isURLEnabled: isURLEnabled)
         return content.onChange(of: isPresented.wrappedValue, initial: true) { _, shown in
-            if shown { present.run(dialogs.runtime) }
+            if shown { present.run(dialogs.runtime, options) }
         }
     }
 }
 
 /// A file dialog's presentation, given the runtime (a class so field reflection ignores it).
 package final class _FileDialogPresenter {
-    package let run: @MainActor (Runtime?) -> Void
-    package init(_ run: @escaping @MainActor (Runtime?) -> Void) { self.run = run }
+    package let run: @MainActor (Runtime?, _FileDialogOptions) -> Void
+    package init(_ run: @escaping @MainActor (Runtime?) -> Void) { self.run = { runtime, _ in run(runtime) } }
+    package init(withOptions run: @escaping @MainActor (Runtime?, _FileDialogOptions) -> Void) { self.run = run }
 }
 
 /// `fileImporter`: when the binding turns true, the host's open panel for the types; the
@@ -90,13 +107,15 @@ public struct _FileImporterModifier {
 extension _FileImporterModifier: ViewModifier {
     public func body(content: Content) -> some View {
         let isPresented = self.isPresented, types = self.types, multiple = allowsMultiple, box = self.box
-        return _FileDialogTrigger(content: content, isPresented: isPresented, present: _FileDialogPresenter { runtime in
-            _FileImporterModifier.present(isPresented: isPresented, types: types, allowsMultiple: multiple, box: box, runtime: runtime)
-        })
+        return _FileDialogTrigger(content: content, isPresented: isPresented, present: _FileDialogPresenter(withOptions: { runtime, options in
+            _FileImporterModifier.present(isPresented: isPresented, types: types, allowsMultiple: multiple, box: box, runtime: runtime,
+                                          isURLEnabled: options.isURLEnabled)
+        }))
     }
 
     @MainActor
-    package static func present(isPresented: Binding<Bool>, types: [UTType], allowsMultiple: Bool, box: _FileDialogBox, runtime: Runtime?) {
+    package static func present(isPresented: Binding<Bool>, types: [UTType], allowsMultiple: Bool, box: _FileDialogBox, runtime: Runtime?,
+                                isURLEnabled: (@Sendable (URL) -> Bool)? = nil) {
         guard let open = runtime?.fileOpenHandler else {
             isPresented.wrappedValue = false
             box.completion(.failure(_FileDialogError(description: "No open panel: the host installs none.")))
@@ -104,7 +123,7 @@ extension _FileImporterModifier: ViewModifier {
         }
         let extensions = types.compactMap(\.preferredFilenameExtension)
         let imagesOnly = !types.isEmpty && types.allSatisfy { $0.conforms(to: .image) }
-        open(HostFileOpenRequest(extensions: extensions, allowsMultiple: allowsMultiple, imagesOnly: imagesOnly)) { files in
+        open(HostFileOpenRequest(extensions: extensions, allowsMultiple: allowsMultiple, imagesOnly: imagesOnly, isURLEnabled: isURLEnabled)) { files in
             isPresented.wrappedValue = false
             let urls = files.map { $0.url ?? _TransferItem.storeFile($0.data, name: $0.name) }
             if urls.isEmpty { box.cancellation() } else { box.completion(.success(allowsMultiple ? urls : [urls[0]])) }
