@@ -134,9 +134,18 @@ extension PlatformMetricsTable {
         t.sheetsCentred = false
         t.sheetTopInset = 21
         t.sheetCornerRadius = 39
-        t.sheetMediumHeightFraction = 351.0 / 667
-        t.sheetMediumSideInset = 6
-        t.sheetMediumBottomInset = 6
+        t.sheetMediumHeightFraction = 354.5 / 667
+        t.sheetMediumSideInset = 8
+        t.sheetMediumBottomInset = 7.5
+        t.sheetMediumScalesContent = true
+        t.sheetMediumBottomCornerRadius = 21
+        t.sheetMediumGlassFill = RGBA(red: 1, green: 1, blue: 1, alpha: 0.5)
+        t.sheetMediumGlassBlur = 1.5
+        t.sheetMediumHairlineStops = [(0, 0.04), (0.12, 0.2), (0.3, 0.35), (0.9, 0.35), (1, 0.1)]
+        t.sheetMediumHighlightStops = [(0, 0.85), (0.04, 0), (0.97, 0), (1, 0.6)]
+        t.sheetGrabberSize = CGSize(width: 57, height: 4)
+        t.sheetGrabberTop = 5.5
+        t.sheetGrabberAlpha = 0.26
         t.presentationDimAlpha = 0.2
         // iOS 27 alerts and dialogs (ios/alert/basic, ios/alert/stacked, ios/dialog/basic on the
         // iOS 27 simulator, 2026-10-11): a 320 pt glass panel (237) centred in the window, the
