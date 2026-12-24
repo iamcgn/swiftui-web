@@ -6,6 +6,7 @@
 @MainActor
 package protocol _ScrollGliding: AnyObject {
     var isGliding: Bool { get }
+    func stopGlide()
 }
 
 /// A node `ScrollViewProxy.scrollTo` can address.
@@ -649,7 +650,17 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     package func scroll(by delta: CGSize) -> CGSize {
         guard isScrollEnabled else { return delta }
-        stopScrollAnimation()
+        let offsetBefore = contentOffset
+        defer {
+            // A layout adjustment during a glide (the navigation bar keeping the content put as
+            // its large title collapses) carries the glide with it.
+            if var glide = scrollAnimation, contentOffset != offsetBefore {
+                let shift = CGPoint(x: contentOffset.x - offsetBefore.x, y: contentOffset.y - offsetBefore.y)
+                glide.from = CGPoint(x: glide.from.x + shift.x, y: glide.from.y + shift.y)
+                glide.to = CGPoint(x: glide.to.x + shift.x, y: glide.to.y + shift.y)
+                scrollAnimation = glide
+            }
+        }
         // Right-to-left: offset 0 is the trailing end (the content is placed mirrored), so a
         // leftward swipe lowers the offset.
         let mirrored = mirrorsPlacements
@@ -758,6 +769,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     package var isGliding: Bool { scrollAnimation != nil }
 
+    package func stopGlide() { stopScrollAnimation() }
+
     private func stopScrollAnimation() {
         guard scrollAnimation != nil else { return }
         scrollAnimation = nil
@@ -772,8 +785,6 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             // A repeating animation glides once.
             let end = animation.totalDuration.isFinite ? animation.totalDuration : animation.delay + animation.duration / max(animation.speed, 0.0001)
             let done = glide.elapsed >= end
-            // The target can move as the glide changes the layout (a large title collapsing).
-            if let rect = targetRect(id: glide.id) { glide.to = offset(scrollingTo: rect, anchor: glide.anchor) }
             let fraction = done ? 1 : animation.value(at: glide.elapsed)
             contentOffset = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
             runtime.noteScrolled(self)
@@ -782,9 +793,6 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             if done {
                 scrollAnimation = nil
                 phase = .idle
-                // Arrive as a jump would: the target resolves once more in the next full layout.
-                pendingTarget = (glide.id, glide.anchor)
-                runtime.requestFullLayout()
             } else {
                 scrollAnimation = glide
                 animating = true
@@ -997,6 +1005,8 @@ extension Runtime {
     private func scroll(by delta: CGSize, through nodes: [ViewNode & _Scrollable]) -> CGSize {
         var remaining = delta
         for node in nodes {
+            // Scrolling by hand stops a glide to a programmatic target.
+            (node as? _ScrollGliding)?.stopGlide()
             let before = node.contentOffset
             remaining = node.scroll(by: remaining)
             if node.contentOffset != before { node.showIndicators() }
