@@ -197,6 +197,41 @@ import WebGraphics
         #expect(manager.numberOfGlyphs == 0)
     }
 
+    /// The extra line fragment is where the insertion point goes after a final newline or in
+    /// an empty text: the container's width by a line under the last line, its used part the
+    /// padding either side, and it counts in the used rectangle.
+    @Test func aFinalNewlineGetsAnExtraLineFragment() {
+        let view = textView("Hello", width: 200)
+        let manager = view.layoutManager
+        let container = view.textContainer
+        #expect(manager.extraLineFragmentRect == .zero)
+        #expect(manager.extraLineFragmentUsedRect == .zero)
+        #expect(manager.extraLineFragmentTextContainer == nil)
+        let plain = manager.usedRect(for: container)
+        #expect(plain.height == 20.5)
+
+        view.textStorage.replaceCharacters(in: NSRange(location: 5, length: 0), with: "\n")
+        #expect(view.text == "Hello\n")
+        #expect(manager.extraLineFragmentRect == CGRect(x: 0, y: 20.5, width: 200, height: 20.5))
+        #expect(manager.extraLineFragmentUsedRect == CGRect(x: 0, y: 20.5, width: 10, height: 20.5))
+        #expect(manager.extraLineFragmentTextContainer === container)
+        let used = manager.usedRect(for: container)
+        #expect(used.minY == 0 && used.height == 41)
+        #expect(used.width == plain.width)
+        // The newline belongs to the first line; nothing else is laid out after it.
+        var lineRange = NSRange(location: 0, length: 0)
+        #expect(manager.lineFragmentRect(forGlyphAt: 5, effectiveRange: &lineRange) == CGRect(x: 0, y: 0, width: 200, height: 20.5))
+        #expect(lineRange == NSRange(location: 0, length: 6))
+
+        // An empty text's extra line fragment is at the top, its used part where the alignment puts it.
+        view.text = ""
+        #expect(manager.extraLineFragmentRect == CGRect(x: 0, y: 0, width: 200, height: 20.5))
+        #expect(manager.extraLineFragmentUsedRect == CGRect(x: 0, y: 0, width: 10, height: 20.5))
+        #expect(manager.usedRect(for: container) == CGRect(x: 0, y: 0, width: 10, height: 20.5))
+        view.textAlignment = .center
+        #expect(manager.extraLineFragmentUsedRect == CGRect(x: 95, y: 0, width: 10, height: 20.5))
+    }
+
     /// A stand-alone storage's paragraph style spaces its lines (GistHub's Markdown, through
     /// StyledTextKit, sets `lineSpacing = 2` and `paragraphSpacing = 12`): line spacing under
     /// each line, paragraph spacing (and the next paragraph's spacing before) under a
