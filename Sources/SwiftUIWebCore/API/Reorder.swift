@@ -1,8 +1,8 @@
 // The iOS 27 reorder API: `reorderable()` rows inside a `reorderContainer` that hears each move
 // as a `ReorderDifference` (the moved items' identifiers, and the item they go before or the
 // end of a collection). In a List the rows move as `onMove` moves them (a drag on macOS, edit
-// mode's handles on iOS); rows in other containers are accepted and not dragged yet, since the
-// drag's lift and gap are still to be measured.
+// mode's handles on iOS); in other containers a drag on a row moves it (Runtime/ReorderNodes.swift),
+// without the lift and gap, whose look is still to be measured.
 
 /// The empty identifier of a container's one collection (`reorderable()`).
 public struct ReorderableSingleCollectionIdentifier: Hashable, Sendable {

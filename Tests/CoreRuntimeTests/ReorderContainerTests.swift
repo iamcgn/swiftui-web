@@ -15,6 +15,7 @@ import SwiftUIWebHeadless
         var single: [ReorderDifference<String, ReorderableSingleCollectionIdentifier>] = []
         var shelved: [ReorderDifference<String, Shelf>] = []
         var enabled = true
+        var tapped: [String] = []
     }
 
     private let size = CGSize(width: 320, height: 300)
@@ -89,6 +90,57 @@ import SwiftUIWebHeadless
         let r = runtime(Shelves(model: model))
         drag(r, from: "Cherry", toBelow: "Date")
         #expect(model.shelved == [ReorderDifference(sources: ["Cherry"], destination: .init(position: .end, collectionID: .bottom))])
+    }
+
+    struct Stacked: View {
+        let model: Model
+        var body: some View {
+            VStack(spacing: 8) {
+                ForEach(model.fruits) { fruit in
+                    Button(fruit.name) { model.tapped.append(fruit.name) }.frame(width: 200, height: 30)._probe(fruit.name)
+                }
+                .reorderable()
+            }
+            .reorderContainer(for: Fruit.self, isEnabled: model.enabled) { model.single.append($0) }
+        }
+    }
+
+    private func press(_ r: Runtime, from: String, toBelow: String, type: PointerType = .mouse, hold: Double = 0) {
+        let start = r.probeFrames[from]!, end = r.probeFrames[toBelow]!
+        r.pointerDown(at: CGPoint(x: start.midX, y: start.midY), type: type, time: 10)
+        r.pointerMoved(to: CGPoint(x: start.midX, y: start.midY + 10), time: 10 + hold)
+        r.pointerMoved(to: CGPoint(x: start.midX, y: end.maxY + 3), time: 10 + hold + 0.1)
+        r.pointerUp(at: CGPoint(x: start.midX, y: end.maxY + 3), time: 10 + hold + 0.2)
+        r.layout(in: size)
+    }
+
+    /// Outside a List: a drag on a row reorders it (the lift and gap are not drawn yet).
+    @Test func aDragInAStackReordersItsRows() {
+        let model = Model()
+        let r = runtime(Stacked(model: model))
+        press(r, from: "Apple", toBelow: "Cherry")
+        #expect(model.single == [ReorderDifference(sources: ["Apple"], destination: .init(position: .before("Date")))])
+        #expect(model.tapped.isEmpty, "the drag took the press from the button")
+        press(r, from: "Date", toBelow: "Date")
+        #expect(model.single.count == 1, "a row dropped where it was does not move")
+        // A tap still presses the row's button.
+        let banana = r.probeFrames["Banana"]!
+        r.pointerDown(at: CGPoint(x: banana.midX, y: banana.midY), time: 20)
+        r.pointerUp(at: CGPoint(x: banana.midX, y: banana.midY), time: 20.05)
+        #expect(model.tapped == ["Banana"])
+    }
+
+    @Test func aTouchReordersOnlyAfterAHold() {
+        let model = Model()
+        let r = runtime(Stacked(model: model))
+        press(r, from: "Apple", toBelow: "Cherry", type: .touch)
+        #expect(model.single.isEmpty, "a quick touch drag is a scroll")
+        press(r, from: "Apple", toBelow: "Cherry", type: .touch, hold: 0.6)
+        #expect(model.single.count == 1)
+        model.enabled = false
+        r.layout(in: size)
+        press(r, from: "Apple", toBelow: "Cherry")
+        #expect(model.single.count == 1, "a disabled container reorders nothing")
     }
 
     @Test func theTypesReadAsTheDocumentationAppliesThem() {
