@@ -58,7 +58,7 @@ What the iPhone changed against the Catalyst goldens of 2026-09-05: text 2 to 4 
 the text styles' own metrics (body's baseline at 18.5, callout's line 23.5, footnote's 19); the
 0.5 pt divider; the 66 × 30 iOS 26 switch; list rows whose toggle, stepper and menu picker are
 their label's line; a borderless button spacing plainly below; navigation bars of 116.5 (large)
-and 64 (inline) with the title 16 in; a scrolled large title fading under the bar's glass with the
+and 64 (inline) with the title 16 in; a scrolled large title blurred under the bar's glass with the
 content showing through; opaque screens; a plain list painting black only behind its rows in the
 dark appearance; the palette below.
 
@@ -98,9 +98,13 @@ at 47 % over a (117, 117, 130) 24 % fill.
 At rest the bar is transparent over the screen's ground (`ios/nav/basic`, `ios/nav/inline`).
 Once content has scrolled under it (`ios/nav/scroll` `row1`, `row8`) a tint of the ink at 37/255
 sits at the window's top and eases out over 80 pt (218 at the top, 231 at 40 pt, 246 at 60, 253
-at 80 over white), full after a quarter of the collapse; the large title travels with the content
-and fades over the collapse instead of being clipped, and the scroll view keeps painting up to the
-window's top (`_navigationBarOverhang`), so the rows show through the glass.
+at 80 over white), full after a quarter of the collapse; the large title travels with the content,
+neither clipped nor faded, and the scroll view keeps painting up to the window's top
+(`_navigationBarOverhang`), so the rows show through the glass. Under the glass the title keeps
+its colour and is blurred (measured 2026-12-23 on `row1`, 40 pt of scroll: its darkest ink is
+(15), and the rest capture moved up 40 pt, blurred with a sigma of 1.5 pt and multiplied by the
+tint fits the golden with a mean error of 5.5 of 255, against 22.8 unblurred; it was drawn
+unblurred at 24 % of its colour). The blur here is that sigma, growing with the glass.
 
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint

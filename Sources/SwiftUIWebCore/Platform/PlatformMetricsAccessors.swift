@@ -678,6 +678,7 @@ extension PlatformMetrics {
     package static var navigationLargeTitleTop: CGFloat { current.navigationLargeTitleTop }
     package static var navigationTitleInset: CGFloat { current.navigationTitleInset }
     package static var navigationLargeTitleCollapse: CGFloat { current.navigationLargeTitleCollapse }
+    package static var navigationLargeTitleGlassBlur: CGFloat { current.navigationLargeTitleGlassBlur }
     package static var navigationGlassHeight: CGFloat { current.navigationGlassHeight }
     package static var navigationSubtitleLargeExtra: CGFloat { current.navigationSubtitleLargeExtra }
     package static var navigationSubtitleLargeTitleShift: CGFloat { current.navigationSubtitleLargeTitleShift }
