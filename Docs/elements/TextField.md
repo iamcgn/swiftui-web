@@ -82,6 +82,7 @@ The plain style keeps these goldens off the rounded bezel, whose metrics moved o
 | Ideal width (`fixedSize`) | the shown text's unrounded width plus 4: "Hello" 34.95, "1,234" 37.3, "$12.50" 45.09, the placeholder "Placeholder" 75.56 when empty (ours rounds widths to the half point: within 2) | `fixedText`, `int`, `currency`, `fixedEmpty` |
 | Formatted text | `.number` 1,234 and 3.14159, `.percent` 25%, `.currency(code: "USD")` $12.50, `NumberFormatter()` 42 | `int`, `double`, `percent`, `currency`, `formatter` |
 | iPhone, plain two lines | 52 (two 26 pt lines); rounded 60 (the lines plus 8); a rounded single line 34 | `plain`, `rounded`, `short` |
+| iPhone, drawing (measured 2026-12-23 on the same iOS 26 golden) | the lines 26 apart, each at the top of its 26 pt slot (cap tops 6 and 32 below a plain field's top; drawn 24.5 apart before); in the rounded border the first line's box 3.75 down (1.25 higher than a one-line horizontal field's) and the text 1.5 further out than the 7.5 it wraps at (ink at 44.5 for a field at 37.5); the border a point wide across the frame's edge, (227) on both sides, where a horizontal field has half a point of (204) inside; the placeholder (197, 197, 199) | pixels of `plain`, `rounded`, `short`, `reserved` |
 | iPhone, rounded empty field with three reserved lines | 84.287: two 26 pt lines, the placeholder's own 24.287 and 8 (a rule not yet pinned down; the probe is approximate) | `reserved` |
 
 ## Verification (2026-09-02; forms 2026-10-03)

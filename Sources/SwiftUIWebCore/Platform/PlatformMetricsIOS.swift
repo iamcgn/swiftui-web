@@ -45,23 +45,33 @@ extension PlatformMetricsTable {
         t.switchKnobSize = CGSize(width: 38, height: 25)
         t.switchKnobInset = 2.5
         t.switchLabelSpacing = 8
-        // Slider (ios/slider/basic): 31 pt rows, the accent fill; painted with the iOS round knob.
+        // Slider (ios/slider/basic, iOS 26): 31 pt rows, a 6 pt track with the accent fill, a
+        // 38 × 25 capsule thumb (its shadow 13/255 above, 18/255 below, fading over some 12 pt),
+        // 3 pt dots (198, 198, 200) under a stepped slider's track.
         t.sliderHeight = 31
-        t.sliderTrackHeight = 4
-        t.sliderKnobSize = CGSize(width: 27, height: 27)
-        t.sliderKnobInset = 13.5
-        t.sliderTrackAlpha = 26.0 / 255
+        t.sliderTrackHeight = 6
+        t.sliderKnobSize = CGSize(width: 38, height: 25)
+        t.sliderKnobInset = 19
+        t.sliderTrackAlpha = 25.0 / 255
+        t.sliderTickSize = 3
         t.sliderFillsWithAccent = true
-        t.sliderKnobShadowAlpha = 0.15
-        // Stepper (ios/stepper/basic): a 94 × 32 frame holding a 93 × 28 pill, − | + glyphs.
+        t.sliderKnobShadowAlpha = 0.12
+        t.sliderKnobShadowRadius = 5
+        t.sliderKnobShadowOffset = 1
+        // Stepper (ios/stepper/basic on the iPhone SE simulator, re-measured 2026-12-23): a 94 × 32
+        // frame holding a 93 × 32 capsule filled (238), black − | + glyphs, a divider (185) 4 in
+        // from its top and bottom; the disabled one is drawn the same.
         t.stepperSize = CGSize(width: 94, height: 32)
-        t.stepperPillInset = CGSize(width: 0.5, height: 2)
-        t.stepperCornerRadius = 14
-        t.stepperFill = 11.0 / 255
+        t.stepperPillInset = CGSize(width: 0.5, height: 0)
+        t.stepperCornerRadius = 16
+        t.stepperFill = 17.0 / 255
+        t.stepperGlyphAlpha = 1
+        t.stepperDividerVerticalInset = 4
+        t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
-        t.stepperDisabledFill = 12.0 / 255
-        t.stepperDividerAlpha = 75.0 / 255
+        t.stepperDisabledFill = 17.0 / 255
+        t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.
         t.textFieldHeight = 34
         t.textFieldMultilinePadding = 8
@@ -79,6 +89,10 @@ extension PlatformMetricsTable {
         t.textFieldPlainExtraHeight = 1.5
         t.textFieldPlainEmptyExtraHeight = 1.5                          // ios/dark/controls `emptyField`: 26 with only the placeholder, like with text
         t.textFieldPlainTextOffset = -0.75
+        t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
+        t.textFieldVerticalTextShift = -1.5
+        t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
+        t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
         t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
         t.secureBulletDiameter = 7
@@ -87,22 +101,32 @@ extension PlatformMetricsTable {
         t.secureBulletBaselineOffset = 6.75
         // Picker (ios/picker/basic): the menu is a borderless value + chevrons; the segmented control fills its width.
         t.popUpHeight = 40.5
-        t.popUpTextInset = 13.5
-        t.popUpChevronGap = 4
-        t.popUpChevronWidth = 9
-        t.popUpChevronTrailing = 13.5
-        t.popUpChevronRise = 4.25
-        t.popUpChevronStroke = 2
+        t.popUpTextInset = 12
+        t.popUpChevronGap = 6.25
+        t.popUpRowChevronRoom = 13
+        // The menu button's chevrons (ios/picker/basic): ink 8.5 × 12.5, 2.5 between the pair,
+        // 14 from the trailing edge and 6.5 after the value, whose text sits a point low.
+        t.popUpChevronWidth = 7
+        t.popUpChevronTrailing = 14.75
+        t.popUpChevronRise = 3.5
+        t.popUpChevronStroke = 1.5
+        t.popUpChevronOffset = 2
+        t.popUpTextDrop = 1
         t.segmentedHeight = 31
         t.segmentedFill = 31.0 / 255
         t.segmentedCornerRadius = 15.5
-        t.segmentedSelectedInset = CGSize(width: 7, height: 2)
+        // The capsule is (118, 118, 128) at 31/255 (dark: 61/255), drawn 32 tall from the 31 pt
+        // frame's top; the selected pill 2 inside it; titles in the opaque label colour.
+        t.segmentedTint = RGBA(r: 118, g: 118, b: 128)
+        t.segmentedTintAlphaDark = 61.0 / 255
+        t.segmentedBottomOverflow = 1
+        t.segmentedSelectedInset = CGSize(width: 2, height: 2)
         t.segmentedSelectedIsWhite = true
-        t.segmentedTextAlpha = 221.0 / 255
-        t.segmentedSelectedTextAlpha = 216.0 / 255
+        t.segmentedTextAlpha = 1
+        t.segmentedSelectedTextAlpha = 1
         t.segmentedFontWeight = 500
         t.segmentedSelectedFontWeight = 600
-        t.segmentedTextTop = 7
+        t.segmentedTextTop = 8
         // Lists and forms: inset grouped cards on a grey ground, 56 pt rows (ios/list/basic, ios/form/basic).
         t.listRowMinimumHeight = 56
         // Label rows (ios/label/list): the icon at the large image scale, centred in a 24 pt slot

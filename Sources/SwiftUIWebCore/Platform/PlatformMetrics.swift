@@ -235,6 +235,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderKnobShadowOffset: CGFloat = 1
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
+    package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
+    package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
     package var sliderIdealWidth: CGFloat = 100                          // unverified
 
     // Stepper (fixtures stepper/*)
@@ -822,6 +824,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
     package var stepperGlyphAlpha = 218.0 / 255
+    package var stepperDisabledDims = true                         // iOS: false, the simulator draws a disabled stepper like an enabled one
     package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white
     package var textFieldDisabledDimsText = true                     // iOS: a disabled field keeps its text's colour (ios/dark/controls)
     package var stepperMinusCenterX: CGFloat = 23.5
@@ -833,15 +836,29 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// distances win (ios/layout/controls: 14.54 under a body text, 8.04 above one).
     package var controlsUsePlainSpacing = false
     package var textFieldPlainTextOffset: CGFloat = 0
+    /// A bordered vertical (`axis: .vertical`) field's text: its offset from the centred position
+    /// when it differs from a one-line field's, and how far sideways it is drawn from where it
+    /// wraps (iOS 26, `ios/textfield/vertical`: 1 up, 1.5 out).
+    package var textFieldVerticalTextOffset: CGFloat? = nil
+    package var textFieldVerticalTextShift: CGFloat = 0
+    /// iOS: a bordered vertical field's border, a point wide across the frame's edge at this alpha.
+    package var textFieldVerticalBorderAlpha: Double? = nil
+    /// iOS: a vertical field's placeholder in the light appearance, placeholderText over white (197, 197, 199).
+    package var textFieldVerticalPlaceholder: RGBA? = nil
     package var textFieldBorderInside = false
     package var textFieldPlaceholder: RGBA? = nil
     package var textFieldPlaceholderDark: RGBA? = nil
     package var segmentedSelectedInset = CGSize(width: 0, height: 0)
     package var segmentedSelectedIsWhite = false
+    package var segmentedTint: RGBA?                                 // iOS: the capsule's colour, at `segmentedFill` (dark: `segmentedTintAlphaDark`)
+    package var segmentedTintAlphaDark = 0.0
+    package var segmentedBottomOverflow: CGFloat = 0                 // iOS: the capsule is drawn this far past its frame's bottom
     package var segmentedFontSize: CGFloat = 13
     package var segmentedFontWeight = 400
     package var segmentedSelectedFontWeight = 400
     package var segmentedTextTop: CGFloat = 0                        // 0: centred in the segment
+    package var popUpRowChevronRoom: CGFloat = 13                    // iOS: what a list row's menu value adds for its chevrons (ios/form/basic)
+    package var popUpTextDrop: CGFloat = 0                           // iOS: the menu button's value under its centred position
     package var popUpChevronRise: CGFloat = 0                        // 0: the macOS chevron pair
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
