@@ -10,6 +10,9 @@ jobs:
   browser-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    # Second pass: only Tier B and Ember, with system-ui and sans-serif mapped to Inter (a free
+    # font close to SF's widths) instead of DejaVu, to see how many misses are font widths only.
+    env: { ONLY_FONTS: "1" }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true, persist-credentials: false }
@@ -50,17 +53,30 @@ jobs:
           chmod +x "$RUNNER_TEMP/shim-bin/node"
           echo "$RUNNER_TEMP/shim-bin" >> "$GITHUB_PATH"
           echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
-          fc-match sans-serif; fc-match serif; fc-match monospace
+          sudo apt-get install -y -qq fonts-inter
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="strong"><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+            <alias binding="strong"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f >/dev/null
+          fc-match sans-serif; fc-match system-ui; fc-match serif; fc-match monospace
       - name: Tier B (gallery vs goldens)
         continue-on-error: true
         run: . ~/.swiftly/env.sh && scripts/tier-b.sh --port ${PORT_8766}
-      - name: Host elements and the map (sw-frameworks)
+      - if: env.ONLY_FONTS != '1'
+        name: Host elements and the map (sw-frameworks)
         continue-on-error: true
         run: |
           python3 -m http.server ${PORT_8770} --bind 127.0.0.1 --directory Examples/Gallery >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8770}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node frameworks-probe.mjs http://127.0.0.1:${PORT_8770}/index.html)
-      - name: Interaction suite
+      - if: env.ONLY_FONTS != '1'
+        name: Interaction suite
         continue-on-error: true
         run: |
           server=$(scripts/ci-serve-port.sh Examples/Gallery 8767)
@@ -69,10 +85,12 @@ jobs:
           (cd Playwright && node interactions.mjs http://127.0.0.1:8767/index.html --out ../.build/interactions) || status=$?
           kill $server
           exit $status
-      - name: Landing frame budget and the Controls demo probe
+      - if: env.ONLY_FONTS != '1'
+        name: Landing frame budget and the Controls demo probe
         continue-on-error: true
         run: . ~/.swiftly/env.sh && scripts/frame-budget.sh
-      - name: Counter smoke test, size gate and WebGL painter
+      - if: env.ONLY_FONTS != '1'
+        name: Counter smoke test, size gate and WebGL painter
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -82,7 +100,8 @@ jobs:
           (cd Playwright && node counter.mjs http://127.0.0.1:${PORT_8765}/index.html --shot ../.build/counter.png)
           scripts/size-gate.sh Examples/Counter
           (cd Playwright && node webgl-painter-probe.mjs http://127.0.0.1:${PORT_8765}/index.html --out ../.build/apps/webgl-painter)
-      - name: SceneKit through WebGL
+      - if: env.ONLY_FONTS != '1'
+        name: SceneKit through WebGL
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -90,7 +109,8 @@ jobs:
           python3 -m http.server ${PORT_8786} --bind 127.0.0.1 --directory Examples/SceneDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8786}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node scenekit-webgl-probe.mjs http://127.0.0.1:${PORT_8786}/index.html --out ../.build/apps/scenekit-webgl)
-      - name: Core Data notes
+      - if: env.ONLY_FONTS != '1'
+        name: Core Data notes
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -98,7 +118,8 @@ jobs:
           python3 -m http.server ${PORT_8771} --bind 127.0.0.1 --directory Examples/CoreDataNotes >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8771}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node coredata-notes.mjs http://127.0.0.1:${PORT_8771}/index.html --shot ../.build/coredata-notes.png)
-      - name: UIKit counter
+      - if: env.ONLY_FONTS != '1'
+        name: UIKit counter
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -110,7 +131,8 @@ jobs:
           kill $server
           [ $status -eq 0 ]
           scripts/size-gate.sh Examples/UIKitCounter
-      - name: UIKit settings
+      - if: env.ONLY_FONTS != '1'
+        name: UIKit settings
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -119,7 +141,8 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8768}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node uikit-settings.mjs http://127.0.0.1:${PORT_8768}/index.html --shot ../.build/uikit-settings.png)
           scripts/size-gate.sh Examples/UIKitSettings
-      - name: Launches
+      - if: env.ONLY_FONTS != '1'
+        name: Launches
         continue-on-error: true
         run: |
           . ~/.swiftly/env.sh
@@ -129,11 +152,13 @@ jobs:
           (cd Playwright && node fixture-server.mjs ${PORT_8777} >/dev/null 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8769}/index.html >/dev/null && curl -sf http://127.0.0.1:${PORT_8776}/fixtures/country.json >/dev/null && curl -sf http://127.0.0.1:${PORT_8777}/fixtures/country.json >/dev/null && break; sleep 1; done
           (cd Playwright && node launches-probe.mjs "http://127.0.0.1:${PORT_8769}/index.html?cross=http://127.0.0.1:${PORT_8776}&slow=http://127.0.0.1:${PORT_8777}")
-      - name: Speech in Linux Chrome (expected to be Mac-only; tried to see)
+      - if: env.ONLY_FONTS != '1'
+        name: Speech in Linux Chrome (expected to be Mac-only; tried to see)
         continue-on-error: true
         timeout-minutes: 20
         run: google-chrome --version; cd Playwright && node speech-probe.mjs http://127.0.0.1:${PORT_8769}/index.html
-      - name: Apps — trees at their pins
+      - if: env.ONLY_FONTS != '1'
+        name: Apps — trees at their pins
         continue-on-error: true
         run: scripts/check-apps.sh --verify
       - name: Apps — build and play the stock-SDK apps
@@ -147,12 +172,13 @@ jobs:
             for i in $(seq 1 60); do curl -sf http://127.0.0.1:$3/index.html >/dev/null && break; sleep 1; done
             (cd Playwright && node $4 "http://127.0.0.1:$3/index.html?platform=ios" --out ../.build/apps/$5) || fail="$fail $1-probe"
           }
-          play Scrumdinger --debug ${PORT_8773} scrumdinger-probe.mjs scrumdinger
+          if [ "$ONLY_FONTS" != 1 ]; then play Scrumdinger --debug ${PORT_8773} scrumdinger-probe.mjs scrumdinger
+          fi
           play Ember "" ${PORT_8780} ember-probe.mjs ember
-          play ChartsExamples "" ${PORT_8781} charts-probe.mjs charts
-          play Buttoncraft --debug ${PORT_8782} buttoncraft-probe.mjs buttoncraft
-          play SimpleScores --debug ${PORT_8784} simplescores-probe.mjs simplescores
-          play SimpleToDo --debug ${PORT_8785} simpletodo-probe.mjs simpletodo
+          [ "$ONLY_FONTS" = 1 ] || play ChartsExamples "" ${PORT_8781} charts-probe.mjs charts
+          [ "$ONLY_FONTS" = 1 ] || play Buttoncraft --debug ${PORT_8782} buttoncraft-probe.mjs buttoncraft
+          [ "$ONLY_FONTS" = 1 ] || play SimpleScores --debug ${PORT_8784} simplescores-probe.mjs simplescores
+          [ "$ONLY_FONTS" = 1 ] || play SimpleToDo --debug ${PORT_8785} simpletodo-probe.mjs simpletodo
           for app in scrumdinger ember charts buttoncraft simplescores simpletodo; do
             printf '%s: ' $app; grep -o '"full_app_pass": *[a-z]*' .build/apps/$app/report.json 2>/dev/null || echo "no report"
           done
