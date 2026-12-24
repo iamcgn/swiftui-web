@@ -33,12 +33,14 @@ on:
   # A pull request builds the page only when it changes the page itself. The deploy job is not a
   # required check, and each build holds the laptop's laptop-ci runner for about 20 minutes, so a
   # change elsewhere (Sources, Packages, Apps) waits for main's push, whose deploy checks the
-  # budgets (Gallery, Progress) and publishes.
+  # budgets (Gallery, Progress) and publishes. Most parity PRs update the progress page's numbers
+  # (ProgressData.swift) and nothing else of the page: that alone builds nothing either.
   pull_request:
     paths:
       - Examples/Landing/**
       - Examples/Gallery/**
       - Examples/Progress/**
+      - '!Examples/Progress/Sources/Progress/ProgressData.swift'
       - scripts/build-landing.sh
       - scripts/deploy-landing.sh
       - scripts/assets.py
