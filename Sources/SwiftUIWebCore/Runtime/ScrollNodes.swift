@@ -119,7 +119,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// scrollTo or a scroll position change): the content glides to the target under it.
     private var pendingTargetAnimation: Animation?
     /// A programmatic scroll gliding to its target; scrolling by hand stops it.
-    private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double)?
+    private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double, id: AnyHashable, anchor: UnitPoint?)?
     private var lastContentSize: CGSize?
 
     /// The scroll phase, published to the `onScrollPhaseChange` nodes above.
@@ -274,7 +274,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                 let offset = offset(scrollingTo: rect, anchor: target.anchor)
                 if offset != contentOffset, let animation {
                     // An animated scroll starts where the content is and glides there frame by frame.
-                    scrollAnimation = (contentOffset, offset, animation, 0)
+                    scrollAnimation = (contentOffset, offset, animation, 0, target.id, target.anchor)
                     velocity = .zero
                     settle = nil
                     phase = .animating
@@ -772,6 +772,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             // A repeating animation glides once.
             let end = animation.totalDuration.isFinite ? animation.totalDuration : animation.delay + animation.duration / max(animation.speed, 0.0001)
             let done = glide.elapsed >= end
+            // The target can move as the glide changes the layout (a large title collapsing).
+            if let rect = targetRect(id: glide.id) { glide.to = offset(scrollingTo: rect, anchor: glide.anchor) }
             let fraction = done ? 1 : animation.value(at: glide.elapsed)
             contentOffset = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
             runtime.noteScrolled(self)
@@ -780,6 +782,9 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             if done {
                 scrollAnimation = nil
                 phase = .idle
+                // Arrive as a jump would: the target resolves once more in the next full layout.
+                pendingTarget = (glide.id, glide.anchor)
+                runtime.requestFullLayout()
             } else {
                 scrollAnimation = glide
                 animating = true
