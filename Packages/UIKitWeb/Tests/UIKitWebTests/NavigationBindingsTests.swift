@@ -228,4 +228,18 @@ extension UIMutableTraits {
         #expect(controller.tabBar.items?[1].badgeValue == "3" && made.count == 3)
         #expect(controller.tab(forIdentifier: "missing") == nil)
     }
+
+    @Test func aTextFieldsCaretMovesPastATrailingSpace() {
+        let field = UITextField(frame: CGRect(x: 20, y: 20, width: 280, height: 34))
+        field.text = "Hello  "
+        let afterWord = field.caretRect(for: UITextPosition(offset: 5)).minX
+        let afterSpace = field.caretRect(for: UITextPosition(offset: 6)).minX
+        let afterBoth = field.caretRect(for: UITextPosition(offset: 7)).minX
+        // Each space typed at the end moves the caret on by the same advance, as UIKit's does.
+        #expect(afterSpace > afterWord && afterBoth > afterSpace)
+        #expect(abs((afterBoth - afterSpace) - (afterSpace - afterWord)) < 0.5)
+        // A selected trailing space has a width.
+        let space = field.firstRect(for: field.textRange(from: UITextPosition(offset: 5), to: UITextPosition(offset: 6))!)
+        #expect(space.width > 0)
+    }
 }

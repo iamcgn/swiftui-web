@@ -371,10 +371,16 @@ open class UITextField: UIControl {
         let whole = isSecureTextEntry ? String(repeating: "•", count: (text ?? "").count) : (text ?? "")
         let prefixText = String(decoding: Array((text ?? "").utf16).prefix(offset), as: UTF16.self)
         let prefix = isSecureTextEntry ? String(repeating: "•", count: prefixText.count) : prefixText
-        func width(_ string: String) -> CGFloat {
-            guard !string.isEmpty else { return 0 }
+        func measured(_ string: String) -> CGFloat {
             let layout = UIKitScene.shared.textEngine.layout([StyledRun(string, font: resolvedFont.resolved)], options: TextLayoutOptions(lineLimit: 1), width: nil)
             return layout.size.width
+        }
+        // A laid-out line leaves out its trailing spaces, but the caret after a typed space
+        // stands past it: measure up to a visible character and take that character off.
+        func width(_ string: String) -> CGFloat {
+            guard let last = string.last else { return 0 }
+            guard last.isWhitespace else { return measured(string) }
+            return measured(string + "x") - measured("x")
         }
         let total = width(whole)
         let inset: CGFloat
