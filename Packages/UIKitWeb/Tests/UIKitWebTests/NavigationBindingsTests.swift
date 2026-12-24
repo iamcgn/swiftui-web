@@ -194,6 +194,19 @@ extension UIMutableTraits {
         let word = field.firstRect(for: field.textRange(from: field.beginningOfDocument, to: field.position(from: field.beginningOfDocument, offset: 3)!)!)
         #expect(word.minX == start.minX && word.width > 0 && word.maxX < end.minX)
         #expect(field.compare(field.beginningOfDocument, to: field.endOfDocument) == .orderedAscending)
+
+        // A point maps to the nearest character boundary on the line: before the text, after
+        // it, and between characters at whichever edge is closer, whatever the point's y.
+        #expect(field.closestPosition(to: CGPoint(x: start.minX - 40, y: -100))?.offset == 0)
+        #expect(field.closestPosition(to: CGPoint(x: end.minX + 40, y: 500))?.offset == field.endOfDocument.offset)
+        let third = field.caretRect(for: UITextPosition(offset: 3)).minX, fourth = field.caretRect(for: UITextPosition(offset: 4)).minX
+        #expect(field.closestPosition(to: CGPoint(x: third + (fourth - third) * 0.3, y: 10))?.offset == 3)
+        #expect(field.closestPosition(to: CGPoint(x: third + (fourth - third) * 0.7, y: 10))?.offset == 4)
+        // A composed emoji is one character: no position falls inside it.
+        field.text = "a👍🏽b"
+        let afterA = field.caretRect(for: UITextPosition(offset: 1)).minX, afterEmoji = field.caretRect(for: UITextPosition(offset: 5)).minX
+        let inside = field.closestPosition(to: CGPoint(x: (afterA + afterEmoji) / 2 + 0.5, y: 10))?.offset
+        #expect(inside == 1 || inside == 5)
     }
 
     @Test func tabsShowTheirControllersAndSelectByTab() {

@@ -350,6 +350,25 @@ open class UITextField: UIControl {
         return CGRect(x: x, y: rect.minY, width: 2, height: min(rect.height, resolvedFont.lineHeight))
     }
 
+    /// The character boundary nearest the point along the field's one line: the caret before
+    /// the first character left of the text, after the last one right of it, and between two
+    /// characters at whichever edge is closer. Only the point's x counts, as the field has one
+    /// line. Boundaries fall between whole characters, so a composed emoji is never split.
+    open func closestPosition(to point: CGPoint) -> UITextPosition? {
+        var best = 0
+        var bestDistance = abs(caretRect(for: UITextPosition(offset: 0)).minX - point.x)
+        var offset = 0
+        for character in text ?? "" {
+            offset += character.utf16.count
+            let distance = abs(caretRect(for: UITextPosition(offset: offset)).minX - point.x)
+            if distance < bestDistance {
+                best = offset
+                bestDistance = distance
+            }
+        }
+        return UITextPosition(offset: best)
+    }
+
     /// The rectangle a range takes on the line (view coordinates).
     open func firstRect(for range: UITextRange) -> CGRect {
         let characters = characterRange(range)
