@@ -293,8 +293,15 @@ enum Generator {
 
         let uiKitVersion = Bundle(identifier: "com.apple.UIKit")?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
         let os = ProcessInfo.processInfo.operatingSystemVersion
+        // The build ("24B8117"), read from "Version 27.2 (Build 24B8117)" as GoldenKit does.
+        let versionText = ProcessInfo.processInfo.operatingSystemVersionString
+        var osBuild = ""
+        if let start = versionText.range(of: "(Build "), let end = versionText[start.upperBound...].firstIndex(of: ")") {
+            osBuild = String(versionText[start.upperBound..<end])
+        }
         let meta: [String: Any] = [
             "macOS": osVersion,
+            "osBuild": osBuild,
             "os": "iOS \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion == 0 ? "" : ".\(os.patchVersion)"),   // decision 0028
             "uiKit": uiKitVersion,
             "scale": 2,
