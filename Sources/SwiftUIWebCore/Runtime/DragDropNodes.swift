@@ -44,7 +44,21 @@ package struct _ActiveDrag {
     package weak var target: (ViewNode & _DropTarget)?
     /// Whether the host's system drag carries the session (its own pointer events stop).
     package var isSystemDrag = false
+    /// The source's drag session (`onDragSessionUpdated`), for a drag from this app's views.
+    package var sessionID = 0
+    package var sessionUpdated: ((DragSession) -> Void)?
+
+    /// Tells the source's `onDragSessionUpdated` of a phase.
+    package func report(_ phase: DragSession.Phase) {
+        guard let sessionUpdated else { return }
+        let origin = source?.frameInRoot.origin ?? .zero
+        sessionUpdated(DragSession(id: DragSession.ID(rawValue: sessionID), draggedItemIndex: 0,
+                                   location: CGPoint(x: location.x - origin.x, y: location.y - origin.y), phase: phase,
+                                   itemIDs: item.allItems.compactMap { _identity(of: $0.value) }))
+    }
 }
+
+@MainActor private var _dragSessionCount = 0
 
 @MainActor
 package final class DraggableNode<Content: View, Payload: Transferable, Preview: View>: UnaryLayoutModifierNode<Content, _DraggableModifier<Payload, Preview>>, _DragSource {
@@ -112,15 +126,19 @@ package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLa
             var operation = DropOperation.copy
             if let configure = environment._dropConfiguration {
                 let configuration = configure(DropSession(id: id, location: point, size: frame.size, itemsCount: values.count, phase: .active,
-                                                          localSession: local))
+                                                          localSession: local, suggestedOperations: item.suggestedOperations))
                 operation = configuration.operation
                 if let count = configuration.acceptedItemCount { values = Array(values.prefix(max(0, count))) }
             }
             guard operation != .cancel, operation != .forbidden else { return false }
+            // An operation the source's dragConfiguration does not allow is refused (copy always is).
+            if operation != .copy, let allowed = item.configuredOperations, !allowed.contains(operation.set) { return false }
+            runtime.lastDropOperation = operation
             sessionAction(values, point, frame.size, id, local, operation)
             if let updated = environment._dropSessionUpdated {
                 for phase in [DropSession.Phase.ended(operation), .dataTransferCompleted] {
-                    updated(DropSession(id: id, location: point, size: frame.size, itemsCount: values.count, phase: phase, localSession: local))
+                    updated(DropSession(id: id, location: point, size: frame.size, itemsCount: values.count, phase: phase,
+                                        localSession: local, suggestedOperations: item.suggestedOperations))
                 }
             }
             return true
@@ -158,12 +176,22 @@ extension Runtime {
     /// Lifts the payload of `source`, pressed at `start`, with the pointer now at `point`.
     package func beginDrag(from source: ViewNode & _DragSource, pressedAt start: CGPoint, at point: CGPoint) {
         // A drag container's payload can be empty: then nothing lifts.
-        guard let item = source.makeDragItem() else { return }
+        guard var item = source.makeDragItem() else { return }
+        if let configuration = source.environment._dragConfiguration {
+            item.configuredOperations = configuration.allowedWithinApp.union(.copy)
+        }
         let preview = source.previewNode
         let origin = source.frameInRoot.origin
         let grab = preview === source ? CGPoint(x: start.x - origin.x, y: start.y - origin.y)
             : CGPoint(x: preview.frame.width / 2, y: preview.frame.height / 2)
-        dragSession = _ActiveDrag(item: item, source: source, previewNode: preview, grab: grab, location: point, target: nil)
+        var session = _ActiveDrag(item: item, source: source, previewNode: preview, grab: grab, location: start, target: nil)
+        if let updated = source.environment._dragSessionUpdated {
+            _dragSessionCount += 1
+            session.sessionID = _dragSessionCount
+            session.sessionUpdated = updated
+        }
+        dragSession = session
+        session.report(.initial)
         for node in simultaneousPressNodes { node.pressEnded(inside: false) }
         simultaneousPressNodes = []
         if let pressed = pressedNode {
@@ -176,7 +204,9 @@ extension Runtime {
 
     package func updateDrag(to point: CGPoint) {
         guard var session = dragSession else { return }
+        let moved = session.location != point
         session.location = point
+        if moved { session.report(.active) }
         let target = dropTarget(at: point, for: session.item)
         if target !== session.target {
             session.target?.setTargeted(false)
@@ -197,6 +227,8 @@ extension Runtime {
         dragSession = nil
         setPointerStyle(nil)
         session.target?.setTargeted(false)
+        session.report(.ending(.cancel))
+        session.report(.ended(.cancel))
         requestLayout()
         setNeedsDisplay()
     }
@@ -329,11 +361,19 @@ extension Runtime {
         dragSession = nil
         setPointerStyle(nil)
         var accepted = false
+        lastDropOperation = nil
+        var landed = session
+        landed.location = point
         if let target = session.target {
             let origin = target.frameInRoot.origin
             accepted = target.perform(session.item, at: CGPoint(x: point.x - origin.x, y: point.y - origin.y))
             target.setTargeted(false)
         }
+        // The source hears how the drag ended: the destination's operation, or cancel.
+        let operation = accepted ? (lastDropOperation ?? .copy) : .cancel
+        landed.report(.ending(operation))
+        landed.report(.ended(operation))
+        if accepted { landed.report(.dataTransferCompleted) }
         requestLayout()
         setNeedsDisplay()
         return accepted

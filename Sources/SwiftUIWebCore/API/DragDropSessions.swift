@@ -256,12 +256,50 @@ public struct DropConfiguration: Sendable {
     }
 }
 
-extension View {
-    /// Allows `configuration`'s operations for drags that start in this view. A page's drags
-    /// always copy, so the configuration is accepted and has no effect.
-    nonisolated public func dragConfiguration(_ configuration: DragConfiguration) -> some View { self }
+extension DropOperation {
+    /// The operation as a member of a set.
+    package var set: DropOperation.Set {
+        switch self {
+        case .cancel: .cancel
+        case .forbidden: .forbidden
+        case .copy: .copy
+        case .move: .move
+        }
+    }
+}
 
-    /// Calls `onUpdate` as a drag from this view changes. The page's drag does not report its
-    /// phases yet, so the closure is not called.
-    nonisolated public func onDragSessionUpdated(_ onUpdate: @escaping (DragSession) -> Void) -> some View { self }
+private struct _DragConfigurationKey: EnvironmentKey {
+    static let defaultValue: DragConfiguration? = nil
+}
+
+private struct _DragSessionUpdatedKey: EnvironmentKey {
+    static let defaultValue: ((DragSession) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    package var _dragConfiguration: DragConfiguration? {
+        get { self[_DragConfigurationKey.self] }
+        set { self[_DragConfigurationKey.self] = newValue }
+    }
+    package var _dragSessionUpdated: ((DragSession) -> Void)? {
+        get { self[_DragSessionUpdatedKey.self] }
+        set { self[_DragSessionUpdatedKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Allows `configuration`'s operations for drags that start in this view: a destination in
+    /// the app whose `dropConfiguration` asks for an operation the source does not allow takes no
+    /// drop (copy is always allowed), and destinations see the allowed set as their sessions'
+    /// suggested operations. A drag that leaves the page always copies.
+    nonisolated public func dragConfiguration(_ configuration: DragConfiguration) -> some View {
+        environment(\._dragConfiguration, configuration)
+    }
+
+    /// Calls `onUpdate` as a drag from this view changes: initial as it lifts, active as it
+    /// moves, then ending and ended with the operation the drop took (cancel when nothing took
+    /// it) and, after a drop, the data transferred.
+    nonisolated public func onDragSessionUpdated(_ onUpdate: @escaping (DragSession) -> Void) -> some View {
+        environment(\._dragSessionUpdated, onUpdate)
+    }
 }
