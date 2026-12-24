@@ -23,32 +23,48 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonCornerRadius: CGFloat = 6
     package var buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 19.0 / 255)
     package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
+    /// A borderless button's label: the ink at half strength (button/styles `borderless`,
+    /// button/looks `destructiveBorderless`: black at 128 of 255).
+    package var buttonBorderlessLabel = Color(storage: .system(.controlInk), opacityMultiplier: 128.0 / 255)
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
-    // Control sizes (button/looks on macOS 26.6: mini 13, small 16, regular 20, large 28 tall, so
-    // the 26.2 regular's 24 shifts by the same amounts; the fonts are AppKit's control fonts;
-    // approximate). iOS overrides measure ios/button/looks.
-    package var buttonMiniHeight: CGFloat = 17
+    // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
+    // extra large around 9, 11, 13, 13 and 13 pt labels padded 8, 10, 12, 14 and 18; the mini and
+    // small bezels' corners are 4 and 5, and the large and extra large ones are capsules. iOS
+    // overrides measure ios/button/looks.
+    package var buttonMiniHeight: CGFloat = 13
     package var buttonSmallHeight: CGFloat = 20
-    package var buttonLargeHeight: CGFloat = 32
-    package var buttonMiniFontSize: CGFloat = 10
+    package var buttonLargeHeight: CGFloat = 28
+    package var buttonExtraLargeHeight: CGFloat = 36
+    package var buttonMiniFontSize: CGFloat = 9
     package var buttonSmallFontSize: CGFloat = 11
-    package var buttonLargeFontSize: CGFloat = 15
+    package var buttonLargeFontSize: CGFloat = 13
     package var buttonMiniHorizontalPadding: CGFloat = 8
     package var buttonSmallHorizontalPadding: CGFloat = 10
-    package var buttonLargeHorizontalPadding: CGFloat = 12
-    package var buttonMiniVerticalPadding: CGFloat = 2.5             // a 12 pt line in 17
-    package var buttonSmallVerticalPadding: CGFloat = 3.5            // a 13 pt line in 20
-    package var buttonLargeVerticalPadding: CGFloat = 7              // an 18 pt line in 32
+    package var buttonLargeHorizontalPadding: CGFloat = 14
+    package var buttonExtraLargeHorizontalPadding: CGFloat = 18
+    package var buttonMiniVerticalPadding: CGFloat = 1               // an 11 pt line in 13
+    package var buttonSmallVerticalPadding: CGFloat = 3              // a 14 pt line in 20
+    package var buttonLargeVerticalPadding: CGFloat = 6              // a 16 pt line in 28
+    package var buttonExtraLargeVerticalPadding: CGFloat = 10        // a 16 pt line in 36
+    package var buttonMiniCornerRadius: CGFloat = 4
+    package var buttonSmallCornerRadius: CGFloat = 5
     package var buttonSmallUsesTextStyle = false                     // iOS: mini and small labels are the subheadline
-    // The disabled look (button/looks: a 26.6 inactive window reads the label at 30 % and a
-    // plain button's at 50 %; the bezel's fill is unverified). iOS overrides measure ios/button/looks.
-    package var buttonDisabledLabelAlpha = 0.3
-    package var buttonProminentDisabledLabelAlpha = 0.3
+    // The disabled look (button/looks, macOS 27.0.1): the label at a third of its 86 % (73 of
+    // 255 for 219) over the fill at half strength (10 of 255); a prominent button keeps its
+    // accent at 69 % under a white label at half strength; a plain button's label at 50 %. iOS
+    // overrides measure ios/button/looks.
+    package var buttonDisabledLabelAlpha = 1.0 / 3
+    package var buttonProminentDisabledLabelAlpha = 0.5
+    package var buttonProminentDisabledFillAlpha = 176.0 / 255
+    package var buttonProminentDisabledKeepsTint = true              // iOS: the bordered fill with a faint label
     package var buttonPlainDisabledAlpha = 0.5
     package var buttonDisabledFillAlpha = 0.5
     package var buttonProminentDisabledUsesPlainFill = false         // iOS: a disabled prominent button wears the bordered fill
-    package var buttonDestructiveTintsLabel = true                   // a destructive bordered button's red label (unverified on macOS: the inactive window shows none)
+    // button/looks, macOS 27.0.1: a destructive role changes nothing in the harness's window (the
+    // bordered label stays the label colour, the prominent fill the accent, the borderless label
+    // grey). iOS tints all three red (ios/button/looks).
+    package var buttonDestructiveTintsLabel = false
 
     // Toggle (macOS 26.2: fixtures toggle/basic, toggle/styles; pixels sampled from goldens, Docs/elements/Toggle.md)
     package var checkboxSize: CGFloat = 16
@@ -766,8 +782,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // the ios/ goldens); macOS keeps its look through the values above.
     package var switchFrameSize = CGSize(width: 54, height: 24)     // the switch's layout frame; the painted capsule is switchSize
     package var switchOnColor = RGBA(r: 52, g: 199, b: 89)          // iOS systemGreen
-    package var switchOffAlpha = 0.09
-    package var switchOffAlphaDark = 0.22                            // iOS dark: (57, 57, 60) on black, not measured (Catalyst's switch is Mac-shaped)
+    package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
+    package var switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)        // ios/toggle/basic
+    package var switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)    // ios/dark/controls: (38, 38, 41) on black
     package var switchKnobShadowAlpha = 0.15
     package var sliderFillsWithAccent = false
     package var sliderDisabledAccentAlpha = 0.5
@@ -776,6 +793,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
     package var stepperGlyphAlpha = 218.0 / 255
+    package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white
+    package var textFieldDisabledDimsText = true                     // iOS: a disabled field keeps its text's colour (ios/dark/controls)
     package var stepperMinusCenterX: CGFloat = 23.5
     package var stepperPlusCenterX: CGFloat = 70
     package var textFieldTextOffset: CGFloat = 0
@@ -837,6 +856,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
+    // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
+    package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
+    package var navigationSubtitleLargeTitleShift: CGFloat = 4.5       // the large title sits this much lower over a subtitle
+    package var navigationSubtitleLargeBaseline: CGFloat = 18          // the subtitle's baseline below the large title's
+    package var navigationSubtitleInlineTitleBaseline: CGFloat = 28.25 // the inline title's baseline from the bar's top (15 pt semibold)
+    package var navigationSubtitleInlineBaseline: CGFloat = 48.25      // the inline subtitle's baseline from the bar's top (12 pt)
     // The back button of a pushed screen (ios/nav/push, ios/nav/push-inline): a glass circle at the
     // bar's leading edge with a chevron; the slide of a push or pop is not measurable from goldens.
     // Toolbar items in an iOS navigation bar (ios/sheet/nav, iOS 27 on the iPhone SE, 2026-10-12):

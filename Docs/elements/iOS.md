@@ -36,8 +36,9 @@ Catalyst route of decision 0013 remains as a comparison tool); the metrics live 
 | ProgressView (circular) | a 32 pt ring or spinner | always the 20 pt spinner, a value included: eight spokes from 38 % to 12 % black, the darkest pointing left; a label below it in the secondary colour |
 | List (plain) | 8 pt margins | white, rows 56 with content 16 in, separators 16 in; headers 32 below the previous row, 10 above the next |
 | Form | columns | an inset grouped list; a menu picker row keeps its label and puts the value and chevron, in the secondary colour, at the trailing edge; sliders lose their label; text fields are plain; a toggle, stepper or menu picker row is its label's 24.5 pt line and the control overflows it (rows stay 56) |
-| NavigationStack | content-sized; no bar (the window's title) | fills its proposal (`ios/nav/sizing`: 320 × 267.5 above a text in a 300 pt column); each screen under its own bar: 117 pt with the large title (34 pt bold, 20 in, its line 65.5 down) or 64 pt inline (headline, centred), none for an untitled root or a pushed screen with neither title nor back button (`ios/nav/push-noback` fills the stack); a large title takes the list's 35 pt top inset, an inline one does not; `.automatic` on a pushed screen inherits the previous screen's large title (`ios/nav/push`: 117 over the detail) |
+| NavigationStack | content-sized; no bar (the window's title) | fills its proposal (`ios/nav/sizing`: 320 × 267.5 above a text in a 300 pt column); each screen under its own bar: 117 pt with the large title (34 pt bold, 20 in, its line 65.5 down; 16 in and 64 down on the iPhone) or 64 pt inline (headline, centred), none for an untitled root or a pushed screen with neither title nor back button (`ios/nav/push-noback` fills the stack); a large title takes the list's 35 pt top inset, an inline one does not; `.automatic` on a pushed screen inherits the previous screen's large title (`ios/nav/push`: 117 over the detail) |
 | Large title on scroll | — | the title scrolls up with the screen's content, clipped under the 64 pt inline zone; once the content has scrolled its full 53 pt the bar is the inline one, the content frame grows by 53 and its offset shrinks by 53 so what is on screen stays put (`ios/nav/scroll`: a 40 pt scroll leaves the bar large, a far one collapses it); back at the top it expands again (UIKit leaves a programmatic scroll to the top collapsed; a drag expands it) |
+| `navigationSubtitle` | not shown | measured on the iPhone SE simulator (iOS 27.0, 2026-12-23). Under a large title the bar is 139 pt, 22.5 more (`ios/nav/subtitle`: the list at 139 against 116.5), the title sits 4.5 lower and the subtitle is an 11 pt medium line in the secondary colour, 16 in like the title, its baseline 18 below the title's. The inline bar stays 64 pt (`ios/nav/subtitle-inline`): the title drops to 15 pt semibold with its baseline 28.25 down and the subtitle is 12 pt regular, secondary, its baseline 48.25 down, each centred. The subtitle scrolls with the large title and the bar collapses once both lines are gone, 75 pt (139 − 64) instead of 52.5: a 40 pt scroll leaves it large, an 80 pt one collapses it to the inline title over the subtitle (`ios/nav/subtitle-scroll`) |
 | Search field | the window toolbar | iOS 26 puts a navigation stack's `searchable` in a 46 pt capsule at the bottom of the screen (28 in, the content 76 shorter); presented, the bar hides, the field moves down beside a 48 pt cancel circle, suggestions replace the content and an active scope bar takes a 44 pt band at the top (`ios/search/*`, Docs/elements/Toolbar.md "iOS") |
 | DatePicker (wheel) | the field | `.wheel`: a 320 × 216 picker of three columns on a cylinder, the selected row on a 30 pt band, 23 pt labels shrinking and fading away from it (`ios/datepicker/wheel`, Docs/elements/DatePicker.md "iOS wheel") |
 | Back button | none | a pushed screen's bar (unless `navigationBarBackButtonHidden`): a 44 pt circle at (10, 10) filled (246, 246, 246) at 66 % (white behind it reads 249.5, the grey ground 243), a chevron 8 × 16 between its tips of a 3 pt round stroke, its centre 1.5 left and 0.5 below the circle's, in the accent colour; the large title keeps its place below it; pressing pops |
@@ -78,8 +79,11 @@ light appearance; in the dark one a black window, black text fields, a plain lis
 its rows only, and the grouped values, a black ground with (28, 28, 30) cards. A navigation
 screen is opaque: the list's ground, else the window's colour (`ios/nav/push-noback`,
 `ios/dark/nav`). Measured in `ios/dark/controls`: the bordered button's fill (118, 121, 128) at
-32 % (the light one (118, 118, 124) at 16 %), the slider's unfilled track and the stepper's pill
-at the light alphas in white, the placeholder white at 25 %, the selected segment (191, 191, 204)
+32 % (the light one (118, 118, 124) at 16 %), the slider's unfilled track at the light alpha in
+white, the switch's off track (118, 118, 128) at 82/255 ((38, 38, 41) on black; the light one
+(118, 118, 124) at 41/255) and its on track (48, 209, 88), the stepper's pill (230, 230, 242) at
+20/255 with opaque white glyphs, a disabled rounded field (5, 5, 5) with its text undimmed
+(re-measured 2026-12-23), the placeholder white at 25 %, the selected segment (191, 191, 204)
 at 47 % over a (117, 117, 130) 24 % fill.
 
 ## Scroll content under the bar (iPhone SE simulator, iOS 26, `ios/nav/list-scroll`, `ios/nav/ignores`, 2026-10-04)
@@ -97,6 +101,15 @@ sits at the window's top and eases out over 80 pt (218 at the top, 231 at 40 pt,
 at 80 over white), full after a quarter of the collapse; the large title travels with the content
 and fades over the collapse instead of being clipped, and the scroll view keeps painting up to the
 window's top (`_navigationBarOverhang`), so the rows show through the glass.
+
+iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
+the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
+sits at the top, and the collapsed bar is the plain ground over a 0.5 pt hairline (230) at 64.
+The frames are the same on both. The runtime still paints iOS 26's glass, so the scrolled steps of
+`ios/nav/subtitle-scroll` are compared by frames only; the iOS 27 look is open.
+
+The large title's line starts 64 down (`ios/nav/basic` pixels: the S of "Settings" spans 76 to
+101; it was drawn 1.5 lower until 2026-12-23).
 
 ## Presentations, the tab bar, date pills and selection (iPhone SE simulator, iOS 26.0, 2026-09-18)
 
@@ -175,8 +188,7 @@ The materials' blur is approximated by their colour and the shadows by rings. No
 a sheet offering both detents and dragging between them, the tab pill's selection animation,
 a tap on a date pill (iOS opens a calendar popover), a dialog whose source sits at the window's
 edge (the panel is clamped 16 inside). The blur inside the navigation bar's glass is
-approximated by the tint alone. Dark-appearance switch and slider tracks are painted with the
-light alphas in white. The iOS 26 sheets, tab bars, date pills and the single selection keep
+approximated by the tint alone. The iOS 26 sheets, tab bars, date pills and the single selection keep
 their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection come from iOS 27.
 
 ## The Catalyst route (decision 0013), kept for comparison
