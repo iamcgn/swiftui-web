@@ -120,7 +120,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// scrollTo or a scroll position change): the content glides to the target under it.
     private var pendingTargetAnimation: Animation?
     /// A programmatic scroll gliding to its target; scrolling by hand stops it.
-    private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double, id: AnyHashable, anchor: UnitPoint?)?
+    private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double, placed: CGPoint)?
     private var lastContentSize: CGSize?
 
     /// The scroll phase, published to the `onScrollPhaseChange` nodes above.
@@ -275,7 +275,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                 let offset = offset(scrollingTo: rect, anchor: target.anchor)
                 if offset != contentOffset, let animation {
                     // An animated scroll starts where the content is and glides there frame by frame.
-                    scrollAnimation = (contentOffset, offset, animation, 0, target.id, target.anchor)
+                    scrollAnimation = (contentOffset, offset, animation, 0, contentOffset)
                     velocity = .zero
                     settle = nil
                     phase = .animating
@@ -650,17 +650,6 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     package func scroll(by delta: CGSize) -> CGSize {
         guard isScrollEnabled else { return delta }
-        let offsetBefore = contentOffset
-        defer {
-            // A layout adjustment during a glide (the navigation bar keeping the content put as
-            // its large title collapses) carries the glide with it.
-            if var glide = scrollAnimation, contentOffset != offsetBefore {
-                let shift = CGPoint(x: contentOffset.x - offsetBefore.x, y: contentOffset.y - offsetBefore.y)
-                glide.from = CGPoint(x: glide.from.x + shift.x, y: glide.from.y + shift.y)
-                glide.to = CGPoint(x: glide.to.x + shift.x, y: glide.to.y + shift.y)
-                scrollAnimation = glide
-            }
-        }
         // Right-to-left: offset 0 is the trailing end (the content is placed mirrored), so a
         // leftward swipe lowers the offset.
         let mirrored = mirrorsPlacements
@@ -786,11 +775,23 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             let end = animation.totalDuration.isFinite ? animation.totalDuration : animation.delay + animation.duration / max(animation.speed, 0.0001)
             let done = glide.elapsed >= end
             let fraction = done ? 1 : animation.value(at: glide.elapsed)
-            contentOffset = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
-            // Setting the offset can collapse a large title, whose adjustment shifts the glide.
-            if let shifted = scrollAnimation {
-                glide.from = shifted.from
-                glide.to = shifted.to
+            // Layout keeps the content put as things around it change (the navigation bar
+            // shrinking its large title, collapsing it): whatever moved the offset since the last
+            // frame carries the glide with it, so it ends where an unanimated scrollTo would.
+            let shift = CGPoint(x: contentOffset.x - glide.placed.x, y: contentOffset.y - glide.placed.y)
+            glide.from = CGPoint(x: glide.from.x + shift.x, y: glide.from.y + shift.y)
+            glide.to = CGPoint(x: glide.to.x + shift.x, y: glide.to.y + shift.y)
+            let placed = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
+            glide.placed = placed
+            scrollAnimation = glide
+            contentOffset = placed
+            // Setting the offset can itself collapse a large title, whose adjustment moves it.
+            if contentOffset != placed, var adjusted = scrollAnimation {
+                let shift = CGPoint(x: contentOffset.x - placed.x, y: contentOffset.y - placed.y)
+                adjusted.from = CGPoint(x: adjusted.from.x + shift.x, y: adjusted.from.y + shift.y)
+                adjusted.to = CGPoint(x: adjusted.to.x + shift.x, y: adjusted.to.y + shift.y)
+                adjusted.placed = contentOffset
+                glide = adjusted
             }
             runtime.noteScrolled(self)
             runtime.requestLayout(invalidatingSizes: false)
