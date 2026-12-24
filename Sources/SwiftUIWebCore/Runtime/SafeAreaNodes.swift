@@ -233,6 +233,14 @@ package final class IgnoresSafeAreaNode<Content: View>: UnaryLayoutModifierNode<
     override package func size(forChild childSize: CGSize, proposal: ProposedViewSize) -> CGSize {
         let insets = ignored
         var size = childSize
+        // With an alignment (iOS 27) the resulting frame is the expanded bounds: the modifier
+        // takes the safe size it was offered and a fixed-size child sits in the grown frame by
+        // the alignment ("the alignment of this view inside the resulting frame").
+        if modifier.alignment != nil {
+            if let width = proposal.width { size.width = width }
+            if let height = proposal.height { size.height = height }
+            return size
+        }
         if let width = proposal.width { size.width -= min(insets.leading + insets.trailing, max(0, childSize.width - width)) }
         if let height = proposal.height { size.height -= min(insets.top + insets.bottom, max(0, childSize.height - height)) }
         return size
