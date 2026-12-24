@@ -853,7 +853,7 @@
         {
           "api": "Image(systemName:) / Image(systemName:variableValue:) / Image.Scale / imageScale(_:) / View.fontWeight / View.bold",
           "status": "partial",
-          "notes": "Measured SF Symbol layout for the whole catalog (9388 names at the text-style sizes, 13 pt weights and image scales; scaled elsewhere): 240 built in, the rest fetched by the browser host on first use (symbol-metrics.txt, symbol/extended); OS 26 sizes kept for the iOS profile. Lucide icons (ISC) stand in for the glyphs (1551 names), the dashed square for the others; a variable value lights the symbol's variable layers level by level as measured (45 symbols, SystemSymbolVariable; the unlit part at 30.2 %) and leaves a symbol without such layers whole (2026-12-24, symbol/variable-value); rendering modes accepted (one layer).Ink and stroke (2026-12-24, symbol/ink): each stand-in is fitted to the part of the frame its SF Symbol's ink covers (measured for 1,510 names, SystemSymbolInk) and stroked as heavily as SF Symbols are at that size and weight; a resizable symbol's ink fills its frame. flipsForRightToLeftLayoutDirection (2026-10-09): symbols are not mirrored unless asked (layout/rtl-shapes). View.layoutDirectionBehavior(_:) mirrors any view in the direction it names (.mirrors, .mirrors(in:)) or keeps it (.fixed) (2026-12-18).",
+          "notes": "Measured SF Symbol layout for the whole catalog (9388 names at the text-style sizes, 13 pt weights and image scales; scaled elsewhere): 240 built in, the rest fetched by the browser host on first use (symbol-metrics.txt, symbol/extended); OS 26 sizes kept for the iOS profile. Lucide icons (ISC) stand in for the glyphs (1551 names), the dashed square for the others; a variable value lights the symbol's variable layers level by level as measured (45 symbols, SystemSymbolVariable; the unlit part at 30.2 %) and leaves a symbol without such layers whole (2026-12-24, symbol/variable-value); rendering modes accepted (one layer). Ink and stroke (2026-12-24, symbol/ink): each stand-in is fitted to the part of the frame its SF Symbol's ink covers (measured for 1,510 names, SystemSymbolInk) and stroked as heavily as SF Symbols are at that size and weight; a resizable symbol's ink fills its frame. flipsForRightToLeftLayoutDirection (2026-10-09): symbols are not mirrored unless asked (layout/rtl-shapes). View.layoutDirectionBehavior(_:) mirrors any view in the direction it names (.mirrors, .mirrors(in:)) or keeps it (.fixed) (2026-12-18).",
           "fixtures": [
             "symbol/basic",
             "symbol/catalog-13",
@@ -1522,11 +1522,13 @@
         {
           "api": "redacted(reason:) / RedactionReasons / privacySensitive / unredacted",
           "status": "partial",
-          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. Catalog images are approximate (Docs/elements/Redaction.md)",
+          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. The advance follows the font (the rounded design wider, every other design and family narrower than the default) on the font's own line, and privacy hides sensitive images, symbols, labels and the texts of buttons and stacks (redacted/views, redacted/fonts, 2026-12-23). Not done: a redacted checkbox's square and a redacted switch's grey track (Docs/elements/Redaction.md)",
           "fixtures": [
             "redacted/placeholder",
             "redacted/widths",
-            "redacted/privacy"
+            "redacted/privacy",
+            "redacted/views",
+            "redacted/fonts"
           ]
         },
         {
