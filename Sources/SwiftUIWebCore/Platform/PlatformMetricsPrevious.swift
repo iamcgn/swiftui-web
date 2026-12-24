@@ -22,6 +22,11 @@ extension PlatformMetricsTable {
         // iOS 27.2 starts a grouped row's content 20 inside its card; 26.0 and 27.0 drew it 16 in
         // (ios/nav/basic, ios/dark/list, ios/representable/list).
         t.listGroupedContentInset = 16
+        // iOS 26.0's bar over scrolled content: a grey tint easing out over 80 pt, the large
+        // title blurred under it (ios/dark/nav, ios/representable/hostingnav).
+        t.navigationLargeTitleGlassBlur = 1.5
+        t.navigationBarMaterialAlpha = 0
+        t.navigationBarHairline = nil
     }
 
     package static let macOS26: PlatformMetricsTable = {

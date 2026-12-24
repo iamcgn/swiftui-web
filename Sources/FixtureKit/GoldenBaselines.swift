@@ -75,8 +75,6 @@ public enum GoldenBaselines {
         "ios/dark/text",
         "ios/layout/controls",
         "ios/menu/basic",
-        "ios/nav/ignores",
-        "ios/nav/scroll",
         "ios/picker/basic",
         "ios/representable/form",
         "ios/representable/list",

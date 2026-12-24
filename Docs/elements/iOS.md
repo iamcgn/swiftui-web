@@ -106,6 +106,18 @@ its colour and is blurred (measured 2026-12-23 on `row1`, 40 pt of scroll: its d
 tint fits the golden with a mean error of 5.5 of 255, against 22.8 unblurred; it was drawn
 unblurred at 24 % of its colour). The blur here is that sigma, growing with the glass.
 
+### iOS 27.2 (`ios/nav/scroll`, `ios/nav/ignores`, recaptured 2026-12-24)
+
+The tint is gone. While the large title is still scrolling (`row1`, 40 pt) it stays sharp and
+black with nothing over it, and the rows show under it as they are. The collapsed bar (`row8`)
+is a material over the top 64 pt: what is behind it blurred under the window colour (black row
+text reads 229 to 243 through it and a (242, 242, 247) grouped ground 251, which fits the window
+colour at 0.69; the blur's sigma of 3 pt is fitted, not measured), with a (230, 230, 230)
+hairline along its bottom edge (y 63.5 to 64). Tier C against the 27.2 goldens: `row1` 8.31 →
+0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. The dark appearance is
+not measured (the window colour at the same alpha, no hairline). Fixtures still on the iOS 26.0
+goldens keep the tint above (`PlatformMetricsPrevious.swift`).
+
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
 sits at the top, and the collapsed bar is the plain ground over a 0.5 pt hairline (230) at 64.
