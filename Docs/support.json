@@ -686,7 +686,7 @@
         {
           "api": "Rectangle / RoundedRectangle (circular, continuous) / UnevenRoundedRectangle / Circle / Ellipse / Capsule",
           "status": "full",
-          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes).",
+          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes). Rectangle, RoundedRectangle, Circle, Ellipse and Capsule are .fixed as SwiftUI's are, and so is a trim, offset, rotation, scale, inset, size or stroke of one (2026-12-23, layout/rtl-effects).",
           "fixtures": [
             "shape/builtin",
             "shape/layout",
@@ -801,7 +801,7 @@
         {
           "api": "visualEffect / scrollTransition / VisualEffect / ScrollTransitionPhase / ScrollTransitionConfiguration / CoordinateSpace.scrollView",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. The shader effects (colorEffect, distortionEffect, layerEffect) add nothing, as Metal shaders can't run in a browser (see the Shader row). Not done: the 3D rotation's perspective",
+          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. The shader effects (colorEffect, distortionEffect, layerEffect) add nothing, as Metal shaders can't run in a browser (see the Shader row). The 3D rotation is drawn in perspective (2026-12-23, see the transform row)",
           "noFixture": "Nothing measured yet: CoreRuntimeTests check the painted effects, the phases and the scroll fast path"
         },
         {
@@ -1267,12 +1267,15 @@
         {
           "api": "offset / rotationEffect / scaleEffect / transformEffect / AnyTransition.scale",
           "status": "partial",
-          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect (the affine part; perspective not drawn), GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04) Right-to-left (2026-10-09): offset(x:) and position(x:) mirror with the layout (layout/rtl-shapes); UnitPoints and gradients do not.",
+          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
           "fixtures": [
             "transform/basic",
             "transform/steps",
             "transform/3d",
-            "layout/rtl-shapes"
+            "transform/perspective",
+            "layout/rtl-shapes",
+            "layout/rtl-effects",
+            "layout/rtl-perspective"
           ]
         },
         {

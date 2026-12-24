@@ -448,6 +448,74 @@ enum PainterScript {
         const width = m.width + left + (m.actualBoundingBoxRight || 0) + (spacing + tabularSlot) * text.length;
         unionDeviceBox(ctx, box, x - left, y - ascent, x - left + width, y + descent, 2);
       }
+      // A projection (nine values, row-major, row vectors) between the coordinates the
+      // transform `t` (a, b, c, d, e, f) takes to the device, as one between device coordinates:
+      // back through `t`, the projection, then `t`.
+      function projectionMultiply(p, q) {
+        const r = new Array(9);
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+          r[row * 3 + col] = p[row * 3] * q[col] + p[row * 3 + 1] * q[3 + col] + p[row * 3 + 2] * q[6 + col];
+        }
+        return r;
+      }
+      function projectionToDevice(m, t) {
+        const det = t.a * t.d - t.b * t.c;
+        if (!det) return null;
+        const inv = [t.d / det, -t.b / det, 0, -t.c / det, t.a / det, 0, (t.c * t.f - t.d * t.e) / det, (t.b * t.e - t.a * t.f) / det, 1];
+        return projectionMultiply(projectionMultiply(inv, m), [t.a, t.b, 0, t.c, t.d, 0, t.e, t.f, 1]);
+      }
+      // The strips that draw the part x0…x1, y0…y1 of a layer through the device-space
+      // projection `m` within the target box: each is the band's four corners (8 numbers) and
+      // the affine transform the layer is drawn through inside it (6 numbers). The same steps
+      // as DisplayProjection.strips (Swift), which explains them.
+      function projectionStrips(m, x0, y0, x1, y1, tx0, ty0, tx1, ty1, limit) {
+        const out = [];
+        if (!(x1 > x0 && y1 > y0 && tx1 > tx0 && ty1 > ty0)) return out;
+        const m11 = m[0], m12 = m[1], m13 = m[2], m21 = m[3], m22 = m[4], m23 = m[5], m31 = m[6], m32 = m[7], m33 = m[8];
+        const far = 2 * (Math.max(Math.abs(tx0), Math.abs(tx1)) + Math.max(Math.abs(ty0), Math.abs(ty1))) + 4;
+        const gradient = Math.sqrt(m13 * m13 + m23 * m23);
+        if (gradient < 1e-12) {
+          if (!(m33 > 0)) return out;
+          out.push([-far, -far, far, -far, far, far, -far, far, m11 / m33, m12 / m33, m21 / m33, m22 / m33, m31 / m33, m32 / m33]);
+          return out;
+        }
+        const ax = m13 / gradient, ay = m23 / gradient;
+        const lx = -ay, ly = ax;
+        const positions = [x0 * ax + y0 * ay, x1 * ax + y0 * ay, x1 * ax + y1 * ay, x0 * ax + y1 * ay];
+        const t0 = Math.max(Math.min(positions[0], positions[1], positions[2], positions[3]), (0.001 - m33) / gradient);
+        const t1 = Math.max(positions[0], positions[1], positions[2], positions[3]);
+        if (!(t1 > t0)) return out;
+        const middle = (x0 + x1) / 2 * lx + (y0 + y1) / 2 * ly;
+        let vx = lx * m11 + ly * m21, vy = lx * m12 + ly * m22;
+        const length = Math.sqrt(vx * vx + vy * vy);
+        if (!(length > 1e-12)) return out;
+        vx /= length; vy /= length;
+        const nx = -vy, ny = vx;
+        const a = nx * (ax * m11 + ay * m21) + ny * (ax * m12 + ay * m22);
+        const b = nx * m31 + ny * m32;
+        const q0 = (a * t0 + b) / (gradient * t0 + m33), q1 = (a * t1 + b) / (gradient * t1 + m33);
+        const reach = [tx0 * nx + ty0 * ny, tx1 * nx + ty0 * ny, tx1 * nx + ty1 * ny, tx0 * nx + ty1 * ny];
+        const low = Math.floor(Math.max(Math.min(q0, q1), Math.min(reach[0], reach[1], reach[2], reach[3]) - 1));
+        const high = Math.ceil(Math.min(Math.max(q0, q1), Math.max(reach[0], reach[1], reach[2], reach[3]) + 1));
+        if (!(high > low)) return out;
+        const thickness = Math.max(1, Math.ceil((high - low) / Math.max(1, limit)));
+        for (let from = low; from < high; from += thickness) {
+          const to = from + thickness;
+          const mid = (from + to) / 2;
+          const denominator = mid * gradient - a;
+          if (!(Math.abs(denominator) > 1e-12)) continue;
+          const t = Math.min(Math.max((b - mid * m33) / denominator, t0), t1);
+          const px = ax * t + lx * middle, py = ay * t + ly * middle;
+          const w = gradient * t + m33;
+          const ix = (px * m11 + py * m21 + m31) / w, iy = (px * m12 + py * m22 + m32) / w;
+          const ta = (m11 - ix * m13) / w, tb = (m12 - iy * m13) / w;
+          const tc = (m21 - ix * m23) / w, td = (m22 - iy * m23) / w;
+          out.push([nx * from - vx * far, ny * from - vy * far, nx * from + vx * far, ny * from + vy * far,
+                    nx * to + vx * far, ny * to + vy * far, nx * to - vx * far, ny * to - vy * far,
+                    ta, tb, tc, td, ix - ta * px - tc * py, iy - tb * px - td * py]);
+        }
+        return out;
+      }
       // Returns the loop's own milliseconds (the host's frame split separates them from the encode).
       function paint(rootCtx, buf, strings, dpr, w, h, bitmaps) {
         const started = performance.now();
@@ -491,6 +559,40 @@ enum PainterScript {
               if (g.filter) {
                 if (g.filter.matrix) applyColorMatrix(g.off.getContext('2d'), g.bounds, g.filter.matrix);
                 else source = blurred(g.off, g.bounds, g.filter.sigma, g.filter.opaque);
+              }
+              if (g.projection) {
+                // The layer drawn back through the projection: strips added together in a
+                // second offscreen (no seam between them), which is then drawn as it is.
+                const outer = groups.length ? groups[groups.length - 1].box : null;
+                const r = clampedBox(g.box, source.width, source.height, 0);
+                if (r) {
+                  const sum = takeOffscreen(source.width, source.height);
+                  const sctx = sum.getContext('2d');
+                  sctx.setTransform(1, 0, 0, 1, 0, 0);
+                  sctx.clearRect(0, 0, sum.width, sum.height);
+                  sctx.globalCompositeOperation = 'lighter';
+                  sctx.imageSmoothingEnabled = true;
+                  sctx.imageSmoothingQuality = 'high';
+                  const strips = projectionStrips(g.projection, r.x, r.y, r.x + r.w, r.y + r.h, 0, 0, sum.width, sum.height, 1024);
+                  for (let k = 0; k < strips.length; k++) {
+                    const s = strips[k];
+                    sctx.save();
+                    sctx.beginPath();
+                    sctx.moveTo(s[0], s[1]); sctx.lineTo(s[2], s[3]); sctx.lineTo(s[4], s[5]); sctx.lineTo(s[6], s[7]);
+                    sctx.closePath();
+                    sctx.clip();
+                    sctx.setTransform(s[8], s[9], s[10], s[11], s[12], s[13]);
+                    sctx.drawImage(source, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+                    sctx.restore();
+                  }
+                  parent.save();
+                  parent.setTransform(1, 0, 0, 1, 0, 0);
+                  parent.drawImage(sum, 0, 0);
+                  if (outer) unionDeviceBox(parent, outer, 0, 0, sum.width, sum.height, 0);
+                  parent.restore();
+                }
+                ctx = parent; box = outer;
+                break;
               }
               parent.save();
               parent.setTransform(1, 0, 0, 1, 0, 0);
@@ -582,6 +684,16 @@ enum PainterScript {
                 if (box) unionDeviceBox(ctx, box, b.x, b.y, b.x + b.w, b.y + b.h, 0);
                 ctx.restore();
               }
+              break;
+            }
+            case 26: {
+              i += 4;
+              const pm = [];
+              for (let k = 0; k < 9; k++) pm.push(buf[i++]);
+              const o = beginOffscreen(ctx, dpr, w, h);
+              // A projection that cannot be taken to the device (a degenerate transform) draws nothing.
+              groups.push({ ctx: ctx, off: o.off, opacity: 1, projection: projectionToDevice(pm, ctx.getTransform()) || [0, 0, 0, 0, 0, 0, 0, 0, 0], box: emptyBox() });
+              ctx = o.octx; box = groups[groups.length - 1].box;
               break;
             }
             case 21: {

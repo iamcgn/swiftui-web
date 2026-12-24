@@ -41,10 +41,14 @@ public protocol GoldenHost: AnyObject {
     /// Lets the animations a behaviour step started finish before the step is captured
     /// (goldens hold end states). The default waits for nothing.
     func settle()
+    var rendersOffscreen: Bool { get set }
 }
 
 extension GoldenHost {
     public func settle() {}
+    /// `Fixture.rendersOffscreen`: the picture comes from SwiftUI's `ImageRenderer`. Hosts that
+    /// cannot do that keep their window capture.
+    public var rendersOffscreen: Bool { get { false } set {} }
 }
 
 extension GoldenHost {
@@ -269,6 +273,7 @@ public enum Generator {
         let instance = fixture.instantiate()
         let sized = instance.view.frame(width: fixture.size.width, height: fixture.size.height)
         let host = platform.makeHost(fixture.rasterized ? AnyView(sized.drawingGroup()) : AnyView(sized), fixture.size, fixture.colorScheme, fixture.capturesWindow)
+        host.rendersOffscreen = fixture.rendersOffscreen
         let initialFrames = host.frames()
         let image = try host.png(scale: 2)
         try image.data.write(to: dir.appendingPathComponent("image@2x.png"))
