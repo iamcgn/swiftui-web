@@ -4,19 +4,19 @@
     "labelAccount" : {
       "height" : 24.5,
       "width" : 32.5,
-      "x" : 32,
+      "x" : 36,
       "y" : 60.25
     },
     "labelFruit" : {
       "height" : 24.5,
       "width" : 32.5,
-      "x" : 32,
+      "x" : 36,
       "y" : 408.25
     },
     "labelPreferences" : {
       "height" : 24.5,
       "width" : 32.5,
-      "x" : 32,
+      "x" : 36,
       "y" : 234.25
     },
     "list" : {
@@ -27,38 +27,38 @@
     },
     "rowAccount" : {
       "height" : 24.5,
-      "width" : 256,
-      "x" : 32,
+      "width" : 248,
+      "x" : 36,
       "y" : 60.25
     },
     "rowFruit" : {
       "height" : 24.5,
-      "width" : 256,
-      "x" : 32,
+      "width" : 248,
+      "x" : 36,
       "y" : 408.25
     },
     "rowPreferences" : {
       "height" : 24.5,
-      "width" : 256,
-      "x" : 32,
+      "width" : 248,
+      "x" : 36,
       "y" : 234.25
     },
     "valueAccount" : {
       "height" : 24.5,
       "width" : 42,
-      "x" : 246,
+      "x" : 242,
       "y" : 60.25
     },
     "valueFruit" : {
       "height" : 24.5,
       "width" : 42,
-      "x" : 246,
+      "x" : 242,
       "y" : 408.25
     },
     "valuePreferences" : {
       "height" : 24.5,
       "width" : 42,
-      "x" : 246,
+      "x" : 242,
       "y" : 234.25
     }
   },
