@@ -1,0 +1,189 @@
+{
+  "fixture" : "shape\/button-border",
+  "frames" : {
+    "automatic-small" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 19,
+      "y" : 107
+    },
+    "automatic-square" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 19,
+      "y" : 139
+    },
+    "automatic-wide" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 19,
+      "y" : 57
+    },
+    "background" : {
+      "height" : 32,
+      "width" : 49,
+      "x" : 215,
+      "y" : 237
+    },
+    "capsule-small" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 223,
+      "y" : 107
+    },
+    "capsule-square" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 175,
+      "y" : 139
+    },
+    "capsule-wide" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 313,
+      "y" : 57
+    },
+    "circle-small" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 291,
+      "y" : 107
+    },
+    "circle-square" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 227,
+      "y" : 139
+    },
+    "circle-wide" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 411,
+      "y" : 57
+    },
+    "clip" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 117,
+      "y" : 233
+    },
+    "controlSizes" : {
+      "height" : 30,
+      "width" : 382,
+      "x" : 19,
+      "y" : 193
+    },
+    "environment" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 272,
+      "y" : 233
+    },
+    "extraLarge" : {
+      "height" : 30,
+      "width" : 70,
+      "x" : 331,
+      "y" : 193
+    },
+    "large" : {
+      "height" : 30,
+      "width" : 70,
+      "x" : 253,
+      "y" : 193
+    },
+    "mini" : {
+      "height" : 30,
+      "width" : 70,
+      "x" : 19,
+      "y" : 193
+    },
+    "radius12-small" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 155,
+      "y" : 107
+    },
+    "radius12-square" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 123,
+      "y" : 139
+    },
+    "radius12-wide" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 215,
+      "y" : 57
+    },
+    "regular" : {
+      "height" : 30,
+      "width" : 70,
+      "x" : 175,
+      "y" : 193
+    },
+    "rounded-small" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 87,
+      "y" : 107
+    },
+    "rounded-square" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 71,
+      "y" : 139
+    },
+    "rounded-wide" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 117,
+      "y" : 57
+    },
+    "row-small" : {
+      "height" : 22,
+      "width" : 332,
+      "x" : 19,
+      "y" : 107
+    },
+    "row-square" : {
+      "height" : 44,
+      "width" : 252,
+      "x" : 19,
+      "y" : 139
+    },
+    "row-wide" : {
+      "height" : 40,
+      "width" : 482,
+      "x" : 19,
+      "y" : 57
+    },
+    "smallControl" : {
+      "height" : 30,
+      "width" : 70,
+      "x" : 97,
+      "y" : 193
+    },
+    "stack" : {
+      "height" : 216,
+      "width" : 482,
+      "x" : 19,
+      "y" : 57
+    },
+    "strokeBorder" : {
+      "height" : 40,
+      "width" : 90,
+      "x" : 19,
+      "y" : 233
+    },
+    "uses" : {
+      "height" : 40,
+      "width" : 343,
+      "x" : 19,
+      "y" : 233
+    }
+  },
+  "size" : {
+    "height" : 330,
+    "width" : 520
+  }
+}

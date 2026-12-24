@@ -448,9 +448,45 @@ extension EnvironmentValues {
     }
 }
 
-/// Runs `body` with `ContainerRelativeShape` resolving against `node`'s container, if any.
+extension ButtonBorderShape {
+    /// The border shape of the environment a view is drawing, clipping or hit testing its shape
+    /// in (`_withContainerShape`); nil outside one. Kept per thread off the browser, as the
+    /// container shape's resolution is.
+    package static var _environmentKind: Kind? {
+        get {
+            #if os(WASI)
+            return _environmentStorage
+            #else
+            return (Thread.current.threadDictionary[_environmentKey] as? _KindBox)?.kind
+            #endif
+        }
+        set {
+            #if os(WASI)
+            _environmentStorage = newValue
+            #else
+            Thread.current.threadDictionary[_environmentKey] = newValue.map(_KindBox.init)
+            #endif
+        }
+    }
+    #if os(WASI)
+    nonisolated(unsafe) private static var _environmentStorage: Kind?
+    #else
+    private static let _environmentKey = "SwiftUIWeb.ButtonBorderShape.environment"
+    private final class _KindBox {
+        let kind: Kind
+        init(_ kind: Kind) { self.kind = kind }
+    }
+    #endif
+}
+
+/// Runs `body` with `ContainerRelativeShape` resolving against `node`'s container, if any, and
+/// `ButtonBorderShape` against its environment.
 @MainActor
 package func _withContainerShape<R>(for node: ViewNode, _ body: () -> R) -> R {
+    // A `ButtonBorderShape` resolves against the node's environment too.
+    let outerBorder = ButtonBorderShape._environmentKind
+    ButtonBorderShape._environmentKind = node.environment.buttonBorderShape.kind
+    defer { ButtonBorderShape._environmentKind = outerBorder }
     guard let context = node.environment._containerShape else { return body() }
     let container = context.node?.frameInRoot ?? node.frameInRoot
     ContainerRelativeShape._resolution = _ContainerResolution(path: context.path, inset: context.inset(for: node.frameInRoot), radii: context.radii(container),

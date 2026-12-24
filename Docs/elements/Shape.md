@@ -164,6 +164,30 @@ Apple platforms.
 
 Tier A exact, Tier C 2.5 %, Tier B Chromium exact frames, pixels 0.14 %.
 
+## ButtonBorderShape as a shape (macOS 27.0.1, `shape/button-border`, `shape/paths.json` `border-*`, 2026-12-23)
+
+| Property | Value |
+|---|---|
+| `path(in:)` outside a view | the rectangle itself for every spelling (automatic, capsule, roundedRectangle, roundedRectangle(radius:), circle), and the inset rectangle after `inset(by:)`: the shape resolves only where a view draws it |
+| `.automatic` / `.buttonBorder` in a view | the environment's `buttonBorderShape`: under `.buttonBorderShape(.roundedRectangle)` it is that rounded rectangle, under `.roundedRectangle(radius: 2)` radius 2. With nothing set it is a capsule, pixel for pixel the `.capsule` spelling |
+| `.capsule` | `Capsule()` (continuous) to within 0.2 pt; upright in a tall frame. SwiftUI's ends are a little more pointed over the middle 6 pt of a 40 pt end (inset 1.04, 0.59 and 0.25 pt at 5.75, 3.75 and 1.75 pt from the middle, where `Capsule()`'s path gives 0.93, 0.40 and 0.09); the rest of the outline is the capsule's. Not reproduced |
+| `.roundedRectangle` | a continuous rounded rectangle whose radius is `ceil(0.175 × height)`: 3 at 12 and 16 pt, 4 at 20 and 22, 5 at 24 and 28, 6 at 32, 7 at 36 and 40, 8 at 44, 10 at 52, 11 at 60 (twelve heights, measured against reference rounded rectangles of radius 2 to 12). The width does not matter (20 to 200 wide at 40 pt: 7), nor does `controlSize` |
+| `.roundedRectangle(radius:)` | that radius, continuous |
+| `.circle` | the circle of the shorter side, centred in the frame |
+| `controlSize` | no effect on any spelling (mini to extraLarge) |
+| A spelled shape under `buttonBorderShape(_:)` | unchanged: only automatic reads the environment |
+| `strokeBorder` on the automatic shape | a capsule outline inside the frame; SwiftUI's has two small square remnants at the middle of its ends (not reproduced) |
+
+The fill, a clip (`clipShape(.buttonBorder)`), `background(_:in:)` and the content shape all
+resolve it: `_withContainerShape(for:)` sets the node's border shape for the time its paths are
+made, beside the container shape. Tier C 0.12 %.
+
+Found on the way: macOS 27 fits an oversized `RoundedRectangle(cornerSize:)` differently. A
+60 × 8 corner in 100 × 60 is now 50 × 6.667, the whole corner scaled until its width fits half
+the width; macOS 26.2 cut each side to half the shorter side (30 × 8). `Path.addRoundedRect`
+follows 27. Equal sides come to the same either way; the continuous style with unequal oversized
+sides was not measured and takes the same rule.
+
 ## Not yet covered
 
 `addArc(tangent1End:…)` verification, gradients and materials as shape styles,
