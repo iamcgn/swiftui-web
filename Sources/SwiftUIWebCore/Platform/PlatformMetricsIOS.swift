@@ -30,6 +30,8 @@ extension PlatformMetricsTable {
         t.buttonDisabledLabelAlpha = 0.24
         t.buttonProminentDisabledLabelAlpha = 0.17
         t.buttonProminentDisabledUsesPlainFill = true
+        t.buttonProminentDisabledKeepsTint = false
+        t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
         // Toggle (ios/toggle/basic): iOS 26's switch fills its 66 × 30 frame at the row's trailing
@@ -126,6 +128,7 @@ extension PlatformMetricsTable {
         t.navigationBarInlineHeight = 64
         t.navigationLargeTitleCollapse = 52.5                           // ios/nav/scroll: the bars' difference
         t.navigationTitleInset = 16                                     // the large title starts 16 in (ios/nav/basic pixels)
+        t.navigationLargeTitleTop = 64                                  // its line starts 64 down: the S of Settings ends at 101 (ios/nav/basic pixels)
         t.sheetNavigationBarTopInset = 5.5                              // ios/sheet/nav (iOS 27)
         // Sheets, alerts, dialogs, the tab bar, date pills and list selection (2026-09-18, the iPhone SE
         // simulator: ios/sheet/, ios/alert/, ios/dialog/, ios/tabs/, ios/datepicker/compact, ios/list/selection).
