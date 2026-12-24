@@ -89,6 +89,17 @@ jobs:
             Apps/.build/wasm-objc
           key: landing-wasm-${{ runner.os }}-${{ env.SWIFT_VERSION }}-${{ hashFiles('Examples/Landing/Package.resolved', 'Package.resolved', 'Apps/Package.resolved') }}
           restore-keys: landing-wasm-${{ runner.os }}-${{ env.SWIFT_VERSION }}-
+      # The cache keeps the host tools (swift-syntax and the macro plugins), not the wasm modules.
+      # Its key changes only with Package.resolved, so it holds objects from an older commit, and
+      # an incremental release build can keep a module's old object while the modules it inlined
+      # from were rebuilt: issue 1160's SwiftUI-2048 relinked the cached app object against a new
+      # SwiftUI and trapped at launch ("null function or function signature mismatch"), where the
+      # clean build before it passed.
+      - name: Build the wasm modules from scratch (keep the cached host tools)
+        run: |
+          for d in Examples/Landing Examples/Gallery Examples/Progress Apps; do
+            find "$d/.build" -maxdepth 2 -type d -name 'wasm32-unknown-wasi*' -prune -exec rm -rf {} + 2>/dev/null || true
+          done
       - name: Build the site
         run: . ~/.swiftly/env.sh && scripts/build-landing.sh
       # The site's own 2048 bundle, played before it is published: issue 578 was a blank board
