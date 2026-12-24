@@ -18,7 +18,7 @@ Apple docs: [offset(x:y:)](https://developer.apple.com/documentation/swiftui/vie
 | `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)` | implemented (2026-10-04), approximate: the painters apply the affine part of the rotation about the anchor (a turn about the vertical axis narrows the view by the cosine, about the horizontal axis flattens it, about the depth axis rotates it); `perspective` and `anchorZ` are accepted, the trapezoid of a perspective projection is not drawn. The harness cannot capture turns about the x and y axes (`transform/3d` holds the z turn) |
 | `projectionEffect(_:)`, `ProjectionTransform` (`init(CGAffineTransform)`, `affine`, `concatenating`, `inverted`, `isAffine`, `CGPoint.applying`) | implemented: the affine part about the view's origin (`transform/3d` `projected`, exact) |
 | `GeometryEffect` (`effectValue(size:)`, `animatableData`, `ignoredByLayout()`), `View.modifier(_: GeometryEffect)` | implemented: the effect's projection at the view's size, its affine part about the origin; a changed `animatableData` tweens under an animation (`transform/3d` `skewed`, exact) |
-| Hit testing through rotations, scales, affine, projection and 3D effects | implemented: a press maps back through the effect's inverse (`hitTestTransform`), so a turned button is hit where it paints |
+| Hit testing through rotations, scales, affine, projection and 3D effects | implemented: a press maps back through the effect's inverse (`hitTestTransform`), so a turned button is hit where it paints; a window's root view too (2026-12-24: the runtime's own hit tests for presses, pinches, context menus, drags, drops and sideways swipes took only a root view's offset, `RootEffectHitTests`) |
 
 ## Behaviour
 
