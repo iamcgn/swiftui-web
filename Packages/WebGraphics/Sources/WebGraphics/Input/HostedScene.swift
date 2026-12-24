@@ -260,10 +260,15 @@ public struct HostFileOpenRequest: Sendable {
     public var extensions: [String]
     public var allowsMultiple: Bool
     public var imagesOnly: Bool
-    public init(extensions: [String] = [], allowsMultiple: Bool = false, imagesOnly: Bool = false) {
+    /// Whether a file can be chosen (`fileDialogURLEnabled`): a host whose panel can grey out
+    /// files does (macOS's open panel); a browser's file picker can't, and offers them all.
+    public var isURLEnabled: (@Sendable (URL) -> Bool)?
+    public init(extensions: [String] = [], allowsMultiple: Bool = false, imagesOnly: Bool = false,
+                isURLEnabled: (@Sendable (URL) -> Bool)? = nil) {
         self.extensions = extensions
         self.allowsMultiple = allowsMultiple
         self.imagesOnly = imagesOnly
+        self.isURLEnabled = isURLEnabled
     }
 }
 
