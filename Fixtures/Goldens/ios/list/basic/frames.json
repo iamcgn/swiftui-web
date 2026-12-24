@@ -4,19 +4,19 @@
     "detailLabel" : {
       "height" : 24.5,
       "width" : 44,
-      "x" : 32,
+      "x" : 36,
       "y" : 280.75
     },
     "detailRow" : {
       "height" : 24.5,
-      "width" : 256,
-      "x" : 32,
+      "width" : 248,
+      "x" : 36,
       "y" : 280.75
     },
     "detailValue" : {
       "height" : 24.5,
       "width" : 42,
-      "x" : 246,
+      "x" : 242,
       "y" : 280.75
     },
     "list" : {
@@ -28,19 +28,19 @@
     "row1" : {
       "height" : 24.5,
       "width" : 44.5,
-      "x" : 32,
+      "x" : 36,
       "y" : 50.75
     },
     "row2" : {
       "height" : 24.5,
       "width" : 57,
-      "x" : 32,
+      "x" : 36,
       "y" : 106.75
     },
     "row3" : {
       "height" : 24.5,
       "width" : 52,
-      "x" : 32,
+      "x" : 36,
       "y" : 224.75
     }
   },

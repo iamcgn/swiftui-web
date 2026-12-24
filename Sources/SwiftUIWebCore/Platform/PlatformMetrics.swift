@@ -864,7 +864,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
     package var segmentedSelectedDark = RGBA(r: 191, g: 191, b: 204, a: 120.0 / 255)   // ios/dark/controls: the selected segment over the fill
     package var listGroupedMargin: CGFloat = 16                        // the card's inset from the list's edges
-    package var listGroupedContentInset: CGFloat = 16                  // a row's content inside the card
+    package var listGroupedContentInset: CGFloat = 20                  // a row's content inside the card (iOS 27.2; 16 through 27.0)
     package var listGroupedCornerRadius: CGFloat = 26
     package var listGroupedRowHeight: CGFloat = 56                     // minimum; else content + 2 × padding
     package var listGroupedRowPadding: CGFloat = 15
