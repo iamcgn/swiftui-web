@@ -17,6 +17,8 @@ public struct GestureEvent: Sendable {
     public var windowOrigin: CGPoint
     /// The modifier keys held when the event arrived.
     public var modifiers: EventModifiers = []
+    /// What pressed: a mouse or trackpad, a finger, or a pen (`GestureInputKinds` filters on it).
+    public var pointerType: PointerType = .mouse
 }
 
 /// One pinch event in the node's space: the cumulative scale and rotation (radians) since the
@@ -420,6 +422,58 @@ final class MapRecognizer<Base, Value>: _GestureRecognizer<Value> {
     override func cancel() { base.cancel(); finish() }
 }
 
+/// A gesture limited to some kinds of input (`inputKinds:`): a press by another kind fails it, so
+/// the press goes on to the views and gestures around it. A pinch has no pointer kind here, so
+/// it reaches the gesture unless only pencils are allowed.
+@MainActor
+final class InputKindsRecognizer<Value>: _GestureRecognizer<Value> {
+    let base: _GestureRecognizer<Value>
+    let kinds: GestureInputKinds
+    private var accepting = false
+
+    init(base: _GestureRecognizer<Value>, kinds: GestureInputKinds) {
+        self.base = base
+        self.kinds = kinds
+        super.init()
+        base.changedHandlers.append { [unowned self] value in self.emitChanged(value) }
+        base.endedHandlers.append { [unowned self] value in self.emitEnded(value) }
+    }
+
+    private func allows(_ type: PointerType) -> Bool {
+        switch type {
+        case .touch: kinds.contains(.directTouch)
+        case .pen: kinds.contains(.pencil)
+        case .mouse: kinds.contains(.pointer)
+        }
+    }
+
+    private var allowsPinch: Bool { !kinds.isDisjoint(with: [.directTouch, .indirectTouch, .pointer]) }
+
+    override var wantsFrames: Bool { accepting && base.wantsFrames }
+    override var recognizesPinch: Bool { allowsPinch && base.recognizesPinch }
+    override func began(_ event: GestureEvent) {
+        accepting = allows(event.pointerType)
+        if accepting { base.began(event) } else { fail() }
+    }
+    override func moved(_ event: GestureEvent) { if accepting { base.moved(event) } }
+    override func ended(_ event: GestureEvent, inside: Bool) {
+        if accepting { base.ended(event, inside: inside) }
+        accepting = false
+        finish()
+    }
+    override func tick(clock: Double) { if accepting { base.tick(clock: clock) } }
+    override func pinchBegan(_ event: PinchEvent) { if allowsPinch { base.pinchBegan(event) } }
+    override func pinchChanged(_ event: PinchEvent) { if allowsPinch { base.pinchChanged(event) } }
+    override func pinchEnded(_ event: PinchEvent, cancelled: Bool) { if allowsPinch { base.pinchEnded(event, cancelled: cancelled) }; finish() }
+    override func cancel() { base.cancel(); accepting = false; finish() }
+}
+
+/// Wraps `base` in an input-kind filter unless every kind is allowed.
+@MainActor
+func _limited<Value>(_ base: _GestureRecognizer<Value>, to kinds: GestureInputKinds) -> _GestureRecognizer<Value> {
+    kinds.isSuperset(of: [.directTouch, .indirectTouch, .pencil, .pointer]) ? base : InputKindsRecognizer(base: base, kinds: kinds)
+}
+
 /// `sequenced`: the first gesture until it ends, then the second within the same press.
 @MainActor
 final class SequenceRecognizer<F, S>: _GestureRecognizer<_SequenceValue<F, S>> {
@@ -591,7 +645,8 @@ package final class GestureNode<Content: View, G: Gesture>: UnaryLayoutModifierN
     }
 
     private func event(_ point: CGPoint) -> GestureEvent {
-        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin, modifiers: runtime.pointerModifiers)
+        GestureEvent(location: point, time: runtime.lastPointerTime, clock: runtime.animationClock, windowOrigin: frameInRoot.origin, modifiers: runtime.pointerModifiers,
+                     pointerType: runtime.lastPointerType)
     }
 
     /// The mask's `.gesture` bit: without it the node's own gesture never runs.

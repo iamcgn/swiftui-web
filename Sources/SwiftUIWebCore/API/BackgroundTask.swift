@@ -8,6 +8,7 @@ import BackgroundTasksHost
 public struct BackgroundTask<Request, Response>: Sendable {
     enum Kind: Sendable {
         case appRefresh(String)
+        case processing(String)
         case urlSession(String?)
         case urlSessionMatching(@Sendable (String) -> Bool)
     }
@@ -18,6 +19,10 @@ extension BackgroundTask where Request == Void, Response == Void {
     /// The app refresh task with the identifier (a `BGAppRefreshTaskRequest`'s).
     public static func appRefresh(_ identifier: String) -> BackgroundTask<Void, Void> {
         BackgroundTask(kind: .appRefresh(identifier))
+    }
+    /// The processing task with the identifier (a `BGProcessingTaskRequest`'s), iOS 27.
+    public static func processingTask(_ identifier: String) -> BackgroundTask<Void, Void> {
+        BackgroundTask(kind: .processing(identifier))
     }
     /// The background URL session with the identifier's events.
     public static func urlSession(_ identifier: String) -> BackgroundTask<Void, Void> {
@@ -45,6 +50,9 @@ extension Scene {
     ) -> some Scene {
         if case .appRefresh(let identifier) = task.kind, let request = () as? Request {
             _BackgroundTasksHost.appRefreshActions[identifier] = { _ = await action(request) }
+        }
+        if case .processing(let identifier) = task.kind, let request = () as? Request {
+            _BackgroundTasksHost.processingActions[identifier] = { _ = await action(request) }
         }
         return self
     }

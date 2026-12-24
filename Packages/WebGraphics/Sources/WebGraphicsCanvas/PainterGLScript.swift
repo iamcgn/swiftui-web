@@ -1562,11 +1562,64 @@ enum PainterGLScript {
         default: return null;
       }
     }
+    // A projection (nine values, row-major, row vectors) between the coordinates the transform
+    // `t` takes to the device, as one between device coordinates.
+    function projectionToDevice(p, t) {
+      const det = t[0] * t[3] - t[1] * t[2];
+      if (!det) return null;
+      const mul = (x, y) => {
+        const r = new Array(9);
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) r[row * 3 + col] = x[row * 3] * y[col] + x[row * 3 + 1] * y[3 + col] + x[row * 3 + 2] * y[6 + col];
+        return r;
+      };
+      const inv = [t[3] / det, -t[1] / det, 0, -t[2] / det, t[0] / det, 0, (t[2] * t[5] - t[3] * t[4]) / det, (t[1] * t[4] - t[0] * t[5]) / det, 1];
+      return mul(mul(inv, p), [t[0], t[1], 0, t[2], t[3], 0, t[4], t[5], 1]);
+    }
+    // A group drawn through a projection: its texture on a mesh of the box it painted, every
+    // vertex where the projection puts it (cells of about eight pixels, so the straight-line
+    // interpolation inside a cell stays within a small fraction of a pixel).
+    function projectGroup(g) {
+      const r = clampInts(g.box, W, H, 0);
+      const p = g.projection;
+      if (!r || !p) return;
+      // Two pixels more than the mesh covers, so its edge samples what the group left clear.
+      resolve(g.target, clampInts(g.box, W, H, 2));
+      useTexture(g.target.tex, false);
+      const saved = saveStyle();
+      kind = 2; cr = cg = cb = 0; ca = 1;
+      const nx = Math.min(96, Math.max(1, Math.ceil((r.x1 - r.x0) / 8))), ny = Math.min(96, Math.max(1, Math.ceil((r.y1 - r.y0) / 8)));
+      const box = emptyBox();
+      const at = (x, y) => {
+        const w = x * p[2] + y * p[5] + p[8];
+        return w > 0.001 ? [(x * p[0] + y * p[3] + p[6]) / w, (x * p[1] + y * p[4] + p[7]) / w, x / g.target.W, (H - y) / g.target.H] : null;
+      };
+      ensure(nx * ny * 6);
+      for (let j = 0; j < ny; j++) {
+        const ya = r.y0 + (r.y1 - r.y0) * j / ny, yb = r.y0 + (r.y1 - r.y0) * (j + 1) / ny;
+        for (let i = 0; i < nx; i++) {
+          const xa = r.x0 + (r.x1 - r.x0) * i / nx, xb = r.x0 + (r.x1 - r.x0) * (i + 1) / nx;
+          const a = at(xa, ya), b = at(xb, ya), c = at(xb, yb), d = at(xa, yb);
+          if (!a || !b || !c || !d) continue;
+          vert(a[0], a[1], a[2], a[3], xa, ya); vert(b[0], b[1], b[2], b[3], xb, ya); vert(c[0], c[1], c[2], c[3], xb, yb);
+          vert(a[0], a[1], a[2], a[3], xa, ya); vert(c[0], c[1], c[2], c[3], xb, yb); vert(d[0], d[1], d[2], d[3], xa, yb);
+          unionBox(box, Math.min(a[0], b[0], c[0], d[0]), Math.min(a[1], b[1], c[1], d[1]), Math.max(a[0], b[0], c[0], d[0]), Math.max(a[1], b[1], c[1], d[1]));
+        }
+      }
+      restoreStyle(saved);
+      if (box.x1 > box.x0) markPainted(box, 1);
+      // Drawn now: the target goes back to the pool below.
+      flush();
+    }
     function endGroup() {
       flush();
       const g = layers.pop();
       const parent = g.parent;
       layer = parent;
+      if (g.projection !== undefined) {
+        projectGroup(g);
+        releaseTarget(g.target, g.touched);
+        return;
+      }
       let region = g.box;
       if (g.filter && g.bounds) region = { x0: Math.min(region.x0, g.bounds.x0), y0: Math.min(region.y0, g.bounds.y0), x1: Math.max(region.x1, g.bounds.x1), y1: Math.max(region.y1, g.bounds.y1) };
       const r = clampInts(region, W, H, 0);
@@ -1764,6 +1817,13 @@ enum PainterGLScript {
               const mode = buf[i++];
               const x = buf[i++], y = buf[i++], rw = buf[i++], rh = buf[i++];
               pushLayer({ opacity: 1, blend: mode | 0, bounds: clampInts(deviceRectBox(m, x, y, rw, rh), W, H, 0) });
+              break;
+            }
+            case 26: {
+              i += 4;
+              const pm = [];
+              for (let k = 0; k < 9; k++) pm.push(buf[i++]);
+              pushLayer({ opacity: 1, projection: projectionToDevice(pm, m) });
               break;
             }
             case 21: { i += 4; pushLayer({ opacity: 1, maskPending: true }); break; }

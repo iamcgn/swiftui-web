@@ -17,10 +17,13 @@ package final class _ActionBox: @unchecked Sendable {
     /// A value link's value (`NavigationLink(value:)`): in a list with a selection it is the
     /// row's selection tag.
     package private(set) var linkValue: AnyHashable?
+    /// A navigation link with no stack to push onto: its row's chevron is dimmed with its label.
+    package private(set) var isDisabledLink = false
     package init(_ run: @escaping @MainActor () -> Void) { self.run = run }
-    package init(linkValue: AnyHashable?, _ run: @escaping @MainActor () -> Void) {
+    package init(linkValue: AnyHashable?, isDisabledLink: Bool = false, _ run: @escaping @MainActor () -> Void) {
         self.run = run
         self.linkValue = linkValue
+        self.isDisabledLink = isDisabledLink
     }
     /// A plain closure, as Apple's `onTapGesture`, `onAppear`, `onSubmit` and the like take
     /// (a Swift 6 app passes a stored `() -> Void` to them); it runs on the main actor.

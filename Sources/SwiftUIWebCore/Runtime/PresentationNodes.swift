@@ -81,6 +81,16 @@ package final class PresentationNode: ViewNode {
     /// iOS (`sheetsFillWindow`): the height a sheet that offers no `large` detent rests at, from
     /// the window's bottom edge to the card's top, worked out in layout; nil rests at `large`.
     private var floatingDetentHeight: CGFloat?
+    /// iOS: the scale a floating card draws its content at, about the card's centre (the card's
+    /// width over the window's; 1 elsewhere). The content's frames stay unscaled, as SwiftUI's do.
+    package private(set) var floatingContentScale: CGFloat = 1
+    /// `floatingContentScale` about the card's centre, in the window's coordinates.
+    private var floatingContentTransform: CGAffineTransform {
+        guard floatingContentScale != 1 else { return .identity }
+        return CGAffineTransform(translationX: -panel.midX, y: -panel.midY)
+            .concatenating(CGAffineTransform(scaleX: floatingContentScale, y: floatingContentScale))
+            .concatenating(CGAffineTransform(translationX: panel.midX, y: panel.midY))
+    }
 
     /// The smallest height among the sheet's detents (none of them `large`): the medium detent's
     /// measured height, a fraction or a point height, a custom detent's `height(in:)` with the
@@ -95,7 +105,7 @@ package final class PresentationNode: ViewNode {
         let heights = options.detents.compactMap { detent -> CGFloat? in
             switch detent.kind {
             case .large: return nil
-            case .medium: return (window.height * m.sheetMediumHeightFraction).rounded()
+            case .medium: return (window.height * m.sheetMediumHeightFraction * 2).rounded() / 2   // to the half point: the card's top is at 312.5 of 667
             case .fraction(let fraction): return (largest * fraction).rounded()
             case .height(let height): return height
             case .custom: return detent.resolveHeight(context)
@@ -246,13 +256,17 @@ package final class PresentationNode: ViewNode {
             // iOS: the large detent's card from `sheetTopInset` to the bottom, the medium detent's
             // card floating in from the sides and the bottom; the content centred in the card.
             floatingDetentHeight = restingDetentHeight(window: window)
+            floatingContentScale = 1
             if let height = floatingDetentHeight {
                 panel = CGRect(x: m.sheetMediumSideInset, y: window.height - height, width: window.width - 2 * m.sheetMediumSideInset, height: height - m.sheetMediumBottomInset)
+                // The floating card is the window-wide sheet drawn smaller: its content is laid
+                // out for the window's width and scaled about the card's centre.
+                if m.sheetMediumScalesContent, window.width > 0, panel.width > 0 { floatingContentScale = panel.width / window.width }
             } else {
                 panel = CGRect(x: 0, y: m.sheetTopInset, width: window.width, height: window.height - m.sheetTopInset)
             }
             arrow = nil
-            let size = target.sizeThatFits(ProposedViewSize(panel.size))
+            let size = target.sizeThatFits(ProposedViewSize(width: panel.width / floatingContentScale, height: panel.height / floatingContentScale))
             contentFrame = CGRect(x: panel.midX - size.width / 2, y: panel.midY - size.height / 2, width: size.width, height: size.height)
             target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: runtime.root)
             return
@@ -264,8 +278,25 @@ package final class PresentationNode: ViewNode {
             let source = anchor?.frameInRoot ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
             let x = min(max(0, (source.midX - size.width / 2).rounded(.down)), max(0, window.width - size.width))
             if m.dialogCentredOnSource {
+                // iOS 27 (ios/dialog/source, top-trailing, bottom-leading): above the source with
+                // an arrow down at it, else below with an arrow up, the panel on half points and
+                // 9.5 inside the window's sides; a source that leaves room on neither side (one
+                // filling the window, ios/dialog/basic) has the panel centred on it, no arrow.
+                func half(_ value: CGFloat) -> CGFloat { (value * 2).rounded() / 2 }
+                let edge = m.dialogEdgeMargin, reach = m.dialogArrowHeight + m.dialogSourceGap
+                let arrowX = min(max(edge, half(source.midX - size.width / 2)), max(edge, window.width - size.width - edge))
+                let above = half(source.minY - reach - size.height), below = half(source.maxY + reach)
+                if above >= edge || below + size.height <= window.height - edge {
+                    let isAbove = above >= edge
+                    panel = CGRect(x: arrowX, y: isAbove ? above : below, width: size.width, height: size.height)
+                    arrow = isAbove ? (.bottom, CGPoint(x: source.midX, y: panel.maxY + m.dialogArrowHeight))
+                                    : (.top, CGPoint(x: source.midX, y: panel.minY - m.dialogArrowHeight))
+                    contentFrame = panel
+                    target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: runtime.root)
+                    return
+                }
                 let margin = PlatformMetrics.sheetMargin
-                let y = min(max(margin, (source.midY - size.height / 2).rounded()), max(margin, window.height - size.height - margin))
+                let y = min(max(margin, (source.midY - size.height / 2).rounded(.down)), max(margin, window.height - size.height - margin))
                 panel = CGRect(x: x, y: y, width: size.width, height: size.height)
                 arrow = nil
                 contentFrame = panel
@@ -456,6 +487,48 @@ package final class PresentationNode: ViewNode {
         if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
     }
 
+    /// iOS: the floating (medium detent) card as measured in `ios/sheet/medium` — glass over a
+    /// blur of what is behind, a hairline around and a highlight along the top and bottom edges,
+    /// the grabber, and the content scaled about the card's centre (Docs/elements/iOS.md).
+    private func paintFloatingCard(_ rect: CGRect, into list: inout DisplayList, context: PaintContext) {
+        let m = metrics
+        let scale = floatingContentScale
+        let top = m.sheetCornerRadius * scale, bottom = m.sheetMediumBottomCornerRadius ?? top
+        let radii = RectangleCornerRadii(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top)
+        let card = Path(roundedRect: rect, cornerRadii: radii, style: .continuous)
+        if let glass = m.sheetMediumGlassFill {
+            list.append(.backdropBlur(card, bounds: rect, radius: m.sheetMediumGlassBlur))
+            list.append(.fillPath(card, environment._isDark ? m.presentationGlassFill : glass))
+            let ends = CGPoint(x: rect.minX, y: rect.minY), endsBottom = CGPoint(x: rect.minX, y: rect.maxY)
+            let line = 1 / max(context.scale, 1)
+            func stroke(_ path: Path, _ color: RGBA, _ stops: [(Double, Double)]) {
+                let gradient = DisplayGradient(kind: .linear(start: ends, end: endsBottom), stops: stops.map { DisplayGradient.Stop(location: $0.0, color: color.multiplyingAlpha(by: $0.1)) })
+                list.append(.strokeGradient(path, style: StrokeStyle(lineWidth: line), gradient))
+            }
+            // The dark hairline just outside the card: faint along the top, strongest down the sides.
+            let outer = Path(roundedRect: rect.insetBy(dx: -line / 2, dy: -line / 2), cornerRadii: RectangleCornerRadii(topLeading: top + line / 2, bottomLeading: bottom + line / 2, bottomTrailing: bottom + line / 2, topTrailing: top + line / 2), style: .continuous)
+            stroke(outer, environment._ink(1), m.sheetMediumHairlineStops)
+            // The light catching the top and bottom edges, just inside.
+            let inner = Path(roundedRect: rect.insetBy(dx: line / 2, dy: line / 2), cornerRadii: RectangleCornerRadii(topLeading: top - line / 2, bottomLeading: bottom - line / 2, bottomTrailing: bottom - line / 2, topTrailing: top - line / 2), style: .continuous)
+            stroke(inner, RGBA(r: 255, g: 255, b: 255), m.sheetMediumHighlightStops)
+        } else {
+            list.append(.fillPath(card, m.presentationGlassFill))
+        }
+        if options.dragIndicator == .visible {
+            let grabber = CGRect(x: rect.midX - m.sheetGrabberSize.width / 2, y: rect.minY + m.sheetGrabberTop, width: m.sheetGrabberSize.width, height: m.sheetGrabberSize.height)
+            list.append(.fillRRect(grabber, cornerRadius: m.sheetGrabberSize.height / 2, environment._ink(m.sheetGrabberAlpha)))
+        }
+        // The content is clipped to the card and drawn at the card's scale.
+        list.append(.save)
+        list.append(.clipPath(card))
+        if scale != 1 {
+            let centre = CGPoint(x: rect.midX, y: rect.midY)
+            list.append(.concat(CGAffineTransform(translationX: -centre.x, y: -centre.y).concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))))
+        }
+        if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
+        list.append(.restore)
+    }
+
     package func paintPresentation(into list: inout DisplayList, context: PaintContext) {
         if isHostedWindow { return }
         // The dim is always black; the panel, its shadow and border follow the appearance (unverified in dark).
@@ -473,20 +546,15 @@ package final class PresentationNode: ViewNode {
             // iOS: the large card's top corners only (it runs off the window), the medium card
             // in the glass fill with the grabber when asked for.
             if floatingDetentHeight != nil {
-                list.append(.fillRRect(rect, cornerRadius: m.sheetCornerRadius, m.presentationGlassFill))
-                if options.dragIndicator == .visible {
-                    let grabber = CGRect(x: rect.midX - m.sheetGrabberSize.width / 2, y: rect.minY + m.sheetGrabberTop, width: m.sheetGrabberSize.width, height: m.sheetGrabberSize.height)
-                    list.append(.fillRRect(grabber, cornerRadius: m.sheetGrabberSize.height / 2, black(m.sheetGrabberAlpha)))
-                }
-            } else {
-                let extended = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
-                list.append(.fillRRect(extended, cornerRadius: m.sheetCornerRadius, environment._windowBackground))
+                paintFloatingCard(rect, into: &list, context: context)
+                return
             }
+            let extended = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
+            list.append(.fillRRect(extended, cornerRadius: m.sheetCornerRadius, environment._windowBackground))
             // The content is clipped to the card: a navigation stack's ground (ios/sheet/nav)
             // would square the corners.
-            let card = floatingDetentHeight != nil ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
             list.append(.save)
-            list.append(.clipRRect(card, cornerRadius: m.sheetCornerRadius))
+            list.append(.clipRRect(extended, cornerRadius: m.sheetCornerRadius))
             if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
             list.append(.restore)
             return
@@ -499,8 +567,34 @@ package final class PresentationNode: ViewNode {
             for (spread, alpha) in [(3.0, 0.03), (8.0, 0.02), (16.0, 0.012), (28.0, 0.008)] {
                 list.append(.fillRRect(rect.insetBy(dx: -spread, dy: -spread).offsetBy(dx: 0, dy: spread / 4), cornerRadius: radius + spread, black(alpha)))
             }
-            list.append(.fillRRect(rect, cornerRadius: radius, fill))
-            if let arrow {
+            if let arrow, dialog, m.dialogCentredOnSource {
+                // iOS 27: a rounded arrow whose shoulders curve into the panel's edge; a corner
+                // beside the arrow shrinks to the room the arrow's base leaves it.
+                let h = m.dialogArrowHeight, w = m.dialogArrowWidth / 2
+                let tip = CGPoint(x: context.origin.x + arrow.tip.x, y: context.origin.y + arrow.tip.y)
+                let down = arrow.edge == .bottom
+                let leading = min(radius, max(0, tip.x - w - rect.minX)), trailing = min(radius, max(0, rect.maxX - tip.x - w))
+                let radii = RectangleCornerRadii(topLeading: down ? radius : leading, bottomLeading: down ? leading : radius,
+                                                 bottomTrailing: down ? trailing : radius, topTrailing: down ? radius : trailing)
+                list.append(.fillPath(Path(roundedRect: rect, cornerRadii: radii, style: .circular), fill))
+                // `depth` runs from the panel's edge (0) to the tip (h).
+                let base = down ? rect.maxY : rect.minY, sign: CGFloat = down ? 1 : -1
+                func point(_ dx: CGFloat, _ depth: CGFloat) -> CGPoint { CGPoint(x: tip.x + dx, y: base + sign * depth) }
+                var path = Path()
+                path.move(to: point(-w, -0.5))
+                path.addLine(to: point(-w, 0))
+                path.addQuadCurve(to: point(-w + 5.5, 2.5), control: point(-w + 3, 0))
+                path.addLine(to: point(-1.5, h - 1.5))
+                path.addQuadCurve(to: point(1.5, h - 1.5), control: point(0, h))
+                path.addLine(to: point(w - 5.5, 2.5))
+                path.addQuadCurve(to: point(w, 0), control: point(w - 3, 0))
+                path.addLine(to: point(w, -0.5))
+                path.closeSubpath()
+                list.append(.fillPath(path, fill))
+            } else {
+                list.append(.fillRRect(rect, cornerRadius: radius, fill))
+            }
+            if let arrow, !(dialog && m.dialogCentredOnSource) {
                 let h = m.dialogArrowHeight, w = m.dialogArrowWidth / 2
                 let tip = CGPoint(x: context.origin.x + arrow.tip.x, y: context.origin.y + arrow.tip.y)
                 var path = Path()
@@ -619,6 +713,8 @@ package final class PresentationNode: ViewNode {
         if kind.isWindow, windowOptions.resizable, resizeGripFrame.contains(point) { windowHandle.mode = .resize; return windowHandle }
         if kind.isWindow, dragBarFrame.contains(point) { windowHandle.mode = .move; return windowHandle }
         if let toolbarBar, let hit = toolbarBar.interactiveNode(at: point) { return hit }
+        // A floating card's content is drawn scaled: the point goes back to the content's space.
+        let point = floatingDetentHeight != nil && kind == .sheet ? point.applying(floatingContentTransform.inverted()) : point
         let local = CGPoint(x: point.x - target.frame.minX, y: point.y - target.frame.minY)
         guard target.contains(local) else { return nil }
         return target.hitTest(local, where: { $0.isInteractiveNode }) as? (ViewNode & _Interactive)

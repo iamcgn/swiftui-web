@@ -19,11 +19,11 @@ Catalyst route of decision 0013 remains as a comparison tool); the metrics live 
 | Button sizes and states | bezel sizes | `controlSize`: mini and small are 31 pt capsules of a subheadline label 10 in, large and extra large 54.5 pt capsules of a body label 20 in; a destructive prominent button is a red capsule with a white label; a disabled prominent one wears the bordered fill with its label at 17 %, a disabled plain one its label at 50 % (`ios/button/looks`) |
 | Bordered / prominent button | 24 pt rounded rect, 13 pt label | 38.5 pt capsule: body label, 12 pt sideways and 7 pt vertical padding; fill black 41/255 (prominent: the accent, white label) |
 | Toggle (automatic) | checkbox | a row filling the proposed width: label leading, the iOS 26 switch (66 × 30: a green (52, 199, 89) or (118, 118, 124) 16 % capsule filling its frame, a 38 × 25 white pill knob 2.5 in, 0.5 from the on end) trailing, text baselines at the row's top; hidden label = the switch alone; disabled: the track at half strength, the knob and the label as they are; in a list row the toggle is its label's 24.5 pt line and the switch overflows it |
-| Slider | 16 pt row, label before the track | 31 pt row filling the width, no label outside a form, accent fill; disabled: accent at 50 % |
-| Stepper | 20 × 26 arrows after the label | a row filling the width: label leading, a 94 × 32 control trailing (93 × 28 capsule, black 11/255, a 1 pt divider at 75/255, − and + of 13 pt / 2 pt strokes at 218/255); text baselines at the row's top; − left decrements |
+| Slider | 16 pt row, label before the track | 31 pt row filling the width, no label outside a form; a 6 pt track with the accent fill (unfilled: black at 25/255), a white 38 × 25 capsule thumb half a point above the track's centre whose centre travels from 19 to 19 from the end, with a soft shadow (13/255 above, 18/255 below, fading over some 12 pt); a stepped slider draws a 3 pt dot (198, 198, 200) per step 8.75 under the centre line; disabled: the whole control at 50 % as one layer (`ios/slider/basic`, iOS 26, re-measured 2026-12-23: Tier C 0.02 %, 2.94 % with the round knob it had) |
+| Stepper | 20 × 26 arrows after the label | a row filling the width: label leading, a 94 × 32 control trailing (a 93 × 32 capsule filled (238, 238, 239), black 17/255 here; a 1 pt divider (185) 4 in from its top and bottom; − and + of 13 pt / 2 pt strokes in black; around a list row's 24.5 pt line the capsule is still 32; a disabled one is drawn the same: re-measured 2026-12-23 on the simulator goldens, the 28 pt capsule, (244) fill and 218/255 glyphs dated from the Catalyst captures; iOS 27.0 differs only in the fill, (233)); text baselines at the row's top; − left decrements |
 | TextField | 24 pt bezel | 34 pt rounded border (0.5 pt black 20 % inside, 4 pt corners, text 7.5 in, baseline 23.5 down), 26 pt plain with the text at the top, empty or not; automatic = plain; placeholder (189, 189, 190); secure bullets 7 pt at a 10.5 pitch |
-| Picker (menu) | pop-up button with the label | the selected value in the accent colour with two chevrons, no box or label: 40.5 tall, 13.5 in each side, chevrons 9 wide 4 after the text |
-| Picker (segmented) | equal segments of the widest option + 21 | fills the proposed width, 31 tall, capsule black 31/255; the selected segment a white capsule inset 7 × 2; titles 13 pt medium (selected semibold), 7 pt down |
+| Picker (menu) | pop-up button with the label | the selected value in the accent colour with two chevrons, no box or label: 40.5 tall, the text 12 in and a point under centre; the chevrons' ink 8.5 × 12.5 (1.5 pt strokes, 2.5 between the pair), 6.5 after the text and 14 from the trailing edge (`ios/picker/basic`, re-measured 2026-12-23) |
+| Picker (segmented) | equal segments of the widest option + 21 | fills the proposed width in a 31 pt frame; the capsule is drawn 32 tall from the frame's top in (118, 118, 128) at 31/255 (dark: 61/255); the selected segment a white capsule 2 inside it (dark: (193, 193, 204) at 119/255); titles 13 pt medium (selected semibold), 8 pt down, in the opaque label colour — white on the dark appearance (`ios/picker/basic`, `ios/dark/controls`, re-measured 2026-12-23). Not matched: in the three-segment golden the selected middle pill is 103 × 24 (4 inside the capsule above and below) where a selected first segment's is 28 tall |
 | Disabled labels | 30 % | buttons 24 % (52 over 215); a toggle's or stepper's label is not dimmed |
 | Divider | 1 pt | 0.5 pt, a hairline (`ios/layout/basics`) |
 | Plain text field, empty | — | 26 pt, like one with text (`ios/dark/controls` `emptyField`) |
@@ -58,7 +58,7 @@ What the iPhone changed against the Catalyst goldens of 2026-09-05: text 2 to 4 
 the text styles' own metrics (body's baseline at 18.5, callout's line 23.5, footnote's 19); the
 0.5 pt divider; the 66 × 30 iOS 26 switch; list rows whose toggle, stepper and menu picker are
 their label's line; a borderless button spacing plainly below; navigation bars of 116.5 (large)
-and 64 (inline) with the title 16 in; a scrolled large title fading under the bar's glass with the
+and 64 (inline) with the title 16 in; a scrolled large title blurred under the bar's glass with the
 content showing through; opaque screens; a plain list painting black only behind its rows in the
 dark appearance; the palette below.
 
@@ -98,9 +98,13 @@ at 47 % over a (117, 117, 130) 24 % fill.
 At rest the bar is transparent over the screen's ground (`ios/nav/basic`, `ios/nav/inline`).
 Once content has scrolled under it (`ios/nav/scroll` `row1`, `row8`) a tint of the ink at 37/255
 sits at the window's top and eases out over 80 pt (218 at the top, 231 at 40 pt, 246 at 60, 253
-at 80 over white), full after a quarter of the collapse; the large title travels with the content
-and fades over the collapse instead of being clipped, and the scroll view keeps painting up to the
-window's top (`_navigationBarOverhang`), so the rows show through the glass.
+at 80 over white), full after a quarter of the collapse; the large title travels with the content,
+neither clipped nor faded, and the scroll view keeps painting up to the window's top
+(`_navigationBarOverhang`), so the rows show through the glass. Under the glass the title keeps
+its colour and is blurred (measured 2026-12-23 on `row1`, 40 pt of scroll: its darkest ink is
+(15), and the rest capture moved up 40 pt, blurred with a sigma of 1.5 pt and multiplied by the
+tint fits the golden with a mean error of 5.5 of 255, against 22.8 unblurred; it was drawn
+unblurred at 24 % of its colour). The blur here is that sigma, growing with the glass.
 
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
@@ -126,9 +130,32 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   window dims 20 % black; the card is white, the window's width, from 21 to the bottom (31 on
   iOS 26) with 39 pt top corners, its content centred in it and clipped to the card
   (`sheetsFillWindow`, `sheetTopInset`, `sheetCornerRadius`). With `presentationDetents([.medium])`
-  (`ios/sheet/medium`) the card floats: 351/667 of the window tall, 6 in from the sides and the
-  bottom, every corner 39, the regular material ((239) over the dimmed white); with
-  `presentationDragIndicator(.visible)` a 36 × 5 grabber 5 below the top at black 25 %. A
+  (`ios/sheet/medium`, iOS 27.0, re-measured 2026-12-23; the capture is reproducible to 2/255,
+  so this is the resting state) the card floats and is the window-wide sheet drawn smaller:
+  - the card spans x 8 … 367 and y 312.5 … 659.5 of the 375 × 667 window (`sheetMediumSideInset`
+    8, `sheetMediumBottomInset` 7.5, `sheetMediumHeightFraction` 354.5/667 rounded to the half
+    point; it was 6 / 6 / 351 from the iOS 26 capture);
+  - its content is laid out 375 wide (and 347 × 375/359 = 362.5 tall) and scaled by 359/375 =
+    0.957 about the card's centre (`sheetMediumScalesContent`; `floatingContentScale`): the body
+    line's ink is 210 wide where the same text in the large sheet is 219, the title 76 against
+    79.5; frames stay unscaled and presses go back through the scale;
+  - top corners 39 × 0.957 = 37.3, bottom corners about 21 (`sheetMediumBottomCornerRadius`;
+    fitted to the edge's inset by depth: 32 / 20.5 / 15 / 11.5 at 0.75 / 3.75 / 6.75 / 9.75 under
+    the top, 16 / 9 / 6 / 3.5 at 0.75 / 3.25 / 5.75 / 8.25 above the bottom), continuous;
+  - glass: Apple's fill reads 226 … 232 over the dimmed white (204) and what is behind shows
+    through softened (the presenting button's blue (59, 134, 247) reads about (178, 213, 251)
+    through it). Drawn as a backdrop blur of 1.5 under white at 0.5 (`sheetMediumGlassBlur`,
+    `sheetMediumGlassFill`): the ground is 229.5, the ghost comes out greyer than Apple's
+    ((185, 210, 230)) — the glass's vibrancy is not modelled. A hairline outside the card
+    (ink, by height: (191) over (198) at the top, (125) over (193) down the sides, (172) over
+    (188) at the bottom; `sheetMediumHairlineStops`) and a white line inside the top (252) and
+    bottom (246) edges (`sheetMediumHighlightStops`). Apple also darkens the dim around the
+    card from 204 to about 195 (a wide shadow): not drawn. Dark appearance: unmeasured, keeps
+    `presentationGlassFill`;
+  - with `presentationDragIndicator(.visible)` a 57 × 4 grabber 5.5 below the card's top,
+    (170, 170, 173) (`sheetGrabberSize`, `sheetGrabberTop`, ink at 0.26 over the glass).
+  Only the 375 pt window is measured: the scale is taken as (width − 16) / width, and
+  `fraction`, `height` and custom detents float the same way (unmeasured). A
   representable in a sheet lays out like any leaf (`ios/representable/sheet`).
 - **A navigation stack in a sheet** (`ios/sheet/nav`, `ios/sheet/nav-titled`, iOS 27,
   sw-ios-sheet-nav, 2026-10-12): the stack has a bar of its own, 5.5 lower than at the window's
@@ -145,19 +172,37 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   glass is approximate: a half-white fill, a faint rim and a soft shadow). A bar with items
   and no title exists at the inline height.
 - **Alert** (iOS 27, `ios/alert/basic` and `ios/alert/stacked` regenerated on the iOS 27
-  simulator, 2026-10-11; iOS 26's 299 pt card with an accent-filled cancel button is gone): a
-  320 pt glass card (237) centred with 34 pt corners over the 20 % dim; a 17 pt bold title
-  and a 15 pt secondary message leading-aligned 31.5 in, the title 25 from the top, the message
-  10.5 below it (a wrapped title's lines 5 further apart — one sample); 21 below the message the
-  48 pt capsule buttons (black 12 %, the (206) over 237): two share a row 16 apart, 20 from the
-  sides; one, or three and more, stack 8 apart 16 from the sides with the cancel button last;
-  16 from the bottom. The cancel label is semibold, the destructive one (216, 63, 56), the rest
-  the primary colour, all 17 pt. Tier C 1.2 % / 2.4 %.
-- **Confirmation dialog** (iOS 27, `ios/dialog/basic` regenerated 2026-10-11): a 241 pt white
-  panel with 32.5 pt corners centred on its source (kept 16 inside the window), no arrow, no
-  dim, a soft shadow; the same 17 pt bold title and 15 pt secondary message 31.5 in (25 from the
-  top, 10.5 apart), the actions 21 below stacked as 208 pt 48 pt capsules 8 apart (black 12 %),
-  16 from the bottom; the cancel button is not shown (a tap outside dismisses). Tier C 1.7 %.
+  simulator, 2026-10-11, measured again 2026-12-23; iOS 26's 299 pt card with an accent-filled
+  cancel button is gone): a 320 pt glass card (237) centred with 34 pt corners over the 20 % dim;
+  a 17 pt semibold title and a 15 pt secondary message leading-aligned 30 in, the title 26 from
+  the top, the message 10.5 below it (a wrapped title's or message's lines 5 further apart: the
+  title from `ios/alert/stacked`, the message from `ios/dialog/basic`); 20 below the message the
+  48 pt capsule buttons (black 12 %, the (206) over 237), 16 from the sides and 8 apart whether
+  two share a row (140 pt each) or one, or three and more, stack with the cancel button last;
+  16 from the bottom. Every label is 17 pt medium, the cancel one too, 1 below the capsule's
+  centre; the destructive one (216, 63, 56), the rest the primary colour. The stacked sample's
+  card is 1 taller than this gives (297 for 296; not reproduced). Tier C 0.5 % / 0.9 %.
+- **Confirmation dialog** (iOS 27, `ios/dialog/basic` regenerated 2026-10-11, measured again
+  2026-12-23): a 241 pt white panel with 32.5 pt corners centred on its source (its top rounded
+  down to a whole point, kept 16 inside the window), no arrow, no dim, a soft shadow; the same
+  17 pt semibold title and 15 pt secondary message 30 in (26.5 from the top, 9.5 apart, the
+  message's lines 23 apart), the actions 20.5 below stacked as 208 pt 48 pt capsules 8 apart
+  (black 12 %) with medium labels, 16 from the bottom; the cancel button is not shown (a tap
+  outside dismisses) and draws nothing. Tier C 0.65 %.
+  That golden attaches the dialog to a view filling the window. Attached to a button
+  (`ios/dialog/source`, `top-trailing`, `bottom-leading`, iOS 27, 2026-12-23) the panel sits
+  above the source with an arrow down at it: the arrow's tip touches the source's edge, the
+  panel's edge is 13 from it on half points (a button at y 321.25: the 294 pt panel at 14.5
+  to 308.5), the arrow's base about 31 wide with curved shoulders and a rounded tip. With no
+  room above (a button at the top) the panel goes below, arrow up (panel from 37.5 under a
+  24.5 pt button). The panel stays 9.5 inside the window's sides (x 124.5 to 365.5 for a
+  button at the trailing edge, 9.5 to 250.5 at the leading one) while the arrow stays on the
+  source's centre; the corner beside the arrow shrinks to the room its base leaves (about 11
+  for 32.5). A source with room on neither side has the panel centred on it, as above.
+  Tier C 1.55 to 1.73 %. Not reproduced: the rim line, the shadow under the arrow, the glass's
+  refraction of the source, and the source's lighter tint while the dialog is up. Not
+  measured: how close to the window's top the panel may come before it goes below (the
+  runtime uses the 9.5 of the sides).
 - **Full-screen cover** (`ios/sheet/fullscreen`, 2026-10-11): `fullScreenCover` fills the
   window with its content over the system background — no card, no inset, no dim. Tier C 0.75 %.
 - **Multiple selection in edit mode** (`ios/list/multiselect`, 2026-10-11): every row's content
@@ -174,7 +219,9 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   `ios/tabs/second` starts on the second tab instead of stepping there.
 - **Compact date picker in a form** (`ios/datepicker/compact`): the row spans its width with
   the label leading; each value sits in a pill at the trailing edge ("Mar 15, 2025", "11:09 AM"
-  in 17 pt, 13.5 of padding each side, 8 pt corners, black 6.3 %), the pills 5 apart; a date
+  in 17 pt, 13.5 of padding each side of the time and 11.75 each side of the date —
+  re-measured 2026-12-23: the date pill is x 219.5 … 342.5, 123 wide, where 13.5 a side drew
+  127 (`datePillDatePadding`) — 8 pt corners, black 6.3 %), the pills 5 apart; a date
   alone is 38.5 tall, a picker with a time 40, and the row is that plus 30. Disabled, the pills
   go and the texts stay black. The fixture's hour has two digits: iOS 26 sizes the time pill for
   the wider of its own time and the current one.
@@ -186,8 +233,7 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
 
 The materials' blur is approximated by their colour and the shadows by rings. Not measured:
 a sheet offering both detents and dragging between them, the tab pill's selection animation,
-a tap on a date pill (iOS opens a calendar popover), a dialog whose source sits at the window's
-edge (the panel is clamped 16 inside). The blur inside the navigation bar's glass is
+a tap on a date pill (iOS opens a calendar popover). The blur inside the navigation bar's glass is
 approximated by the tint alone. The iOS 26 sheets, tab bars, date pills and the single selection keep
 their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection come from iOS 27.
 
@@ -198,3 +244,28 @@ their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection com
 (`Docs/elements/UIKit/UIFont.md`), it draws the Mac switch and slider knob, a Mac window's greys
 in the dark appearance with premultiplied PNGs, and the compact date picker, tab bars and sheets
 as an iPad would. Nothing from it is committed; `meta.json`'s `host` names the producer.
+
+## Small looks re-measured against the iOS 26.0 goldens (2026-12-23)
+
+Colours read with the goldens composited as straight alpha over the fixture's ground.
+
+- **A navigation link row's chevron** is the tertiary label colour, (60, 60, 67) at 0.3: (197, 197,
+  199) on white in `ios/nav/basic` and `ios/controls/settings`. It was black at 0.3, (178).
+  `listLinkChevronColor`; dark takes UIKit's (235, 235, 245) at 0.3, which no golden shows.
+- **The switch's knob has no shadow**: in `ios/toggle/basic` the off track's (233, 233, 234) and
+  the on track's (52, 199, 89) run to the knob's edge above, below and beside it, and
+  `ios/dark/controls` shows the same over (38, 38, 41). The 15 % line that was drawn a point
+  under the knob (198 on the off track, (44, 169, 76) on the on one) is gone
+  (`switchKnobShadowAlpha` 0).
+- **The bordered button's fill** is the system fill grey, (118, 118, 124) at 41/255: (233, 233,
+  234) on white in `ios/button/basic` and `ios/button/looks`, and (118, 118, 128) at 82/255 in
+  `ios/dark/controls` ((38, 38, 41) on black). It was black at 41/255, (214), and white at
+  41/255 in the dark appearance, (41).
+- **The switch's capsule is 68 wide on its 66 pt frame**: in `ios/controls/settings` both the on
+  and the off capsule span x 238 … 306 where the frame ends at 304 (`ios/form/basic` and
+  `ios/dark/form`: 222 … 290 on a frame ending at 288), and the knob is 2.5 from either end
+  (on: its right edge at 303.5). `ios/toggle/basic` has the switch at the window's edge, which
+  clips the 2 pt and made the on knob look 0.5 from the end. `switchSize` 68 × 30 drawn from
+  the frame's leading edge; mirrored right to left, unmeasured.
+- **The compact date picker's date pill** is 123 wide for "Mar 15, 2025" (see above).
+

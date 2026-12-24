@@ -130,7 +130,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         switch style {
         case .segmented:
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
-            color = inScopeBar ? .primary : Color.black.opacity(enabled ? alpha : alpha / 2)
+            // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : Color.black).opacity(enabled ? alpha : alpha / 2)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
@@ -293,7 +294,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu where iOSRow:
             // The row fills the proposal: label leading, value and chevron ending at the trailing edge.
             let selectedWidth = zip(options, sizes).first(where: { isSelected($0.0) })?.1.width ?? widest
-            let valueWidth = selectedWidth + PlatformMetrics.popUpChevronGap + PlatformMetrics.popUpChevronWidth
+            let valueWidth = selectedWidth + PlatformMetrics.popUpRowChevronRoom
             let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? (labelWidth + valueWidth)
             // The row is its label's line (24.5 in ios/form/basic); the 40.5 pt control overflows it, centred.
             let height = labelSize.height
@@ -312,7 +313,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let height = max(PlatformMetrics.popUpHeight, labelSize.height)
             let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.popUpHeight) / 2, width: width, height: PlatformMetrics.popUpHeight)
             for index in options.indices {
-                options[index].frame = CGRect(x: control.minX + PlatformMetrics.popUpTextInset, y: control.minY + (control.height - sizes[index].height) / 2,
+                options[index].frame = CGRect(x: control.minX + PlatformMetrics.popUpTextInset,
+                                              y: control.minY + (control.height - sizes[index].height) / 2 + PlatformMetrics.popUpTextDrop,
                                               width: sizes[index].width, height: sizes[index].height)
             }
             return Plan(options: options, label: CGRect(x: 0, y: (height - labelSize.height) / 2, width: labelSize.width, height: labelSize.height),
@@ -374,7 +376,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             switch style {
             case .menu: origin = option.frame.origin
             case .segmented:
-                let top = PlatformMetrics.segmentedTextTop > 0 ? option.frame.minY + PlatformMetrics.segmentedTextTop : option.frame.midY - size.height / 2
+                // The titles sit a point lower in the control (drawn 32 tall) than in a search's scope bar.
+                let textTop = PlatformMetrics.segmentedTextTop - (inScopeBar ? PlatformMetrics.segmentedBottomOverflow : 0)
+                let top = PlatformMetrics.segmentedTextTop > 0 ? option.frame.minY + textTop : option.frame.midY - size.height / 2
                 origin = CGPoint(x: option.frame.midX - size.width / 2, y: top)
             case .radioGroup:
                 origin = CGPoint(x: option.frame.minX + PlatformMetrics.radioSize + PlatformMetrics.radioLabelSpacing,
@@ -425,12 +429,13 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let x0 = x1 - PlatformMetrics.popUpChevronWidth
             let midX = (x0 + x1) / 2, midY = control.midY, rise = PlatformMetrics.popUpChevronRise
             var chevrons = Path()
-            chevrons.move(to: CGPoint(x: x0, y: midY - 1.25))
-            chevrons.addLine(to: CGPoint(x: midX, y: midY - 1.25 - rise))
-            chevrons.addLine(to: CGPoint(x: x1, y: midY - 1.25))
-            chevrons.move(to: CGPoint(x: x0, y: midY + 1.25))
-            chevrons.addLine(to: CGPoint(x: midX, y: midY + 1.25 + rise))
-            chevrons.addLine(to: CGPoint(x: x1, y: midY + 1.25))
+            let feet = PlatformMetrics.popUpChevronOffset
+            chevrons.move(to: CGPoint(x: x0, y: midY - feet))
+            chevrons.addLine(to: CGPoint(x: midX, y: midY - feet - rise))
+            chevrons.addLine(to: CGPoint(x: x1, y: midY - feet))
+            chevrons.move(to: CGPoint(x: x0, y: midY + feet))
+            chevrons.addLine(to: CGPoint(x: midX, y: midY + feet + rise))
+            chevrons.addLine(to: CGPoint(x: x1, y: midY + feet))
             let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : Color.accentColor.resolve(in: environment)
             list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round), tint))
             return
@@ -472,15 +477,25 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             }
             return
         }
-        list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
-                               black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+        // iOS 26 (ios/picker/basic, ios/dark/controls): the capsule is drawn a point past its
+        // 31 pt frame below, in the tertiary fill colour; the selected pill sits 2 inside it.
+        let overflow = PlatformMetrics.segmentedBottomOverflow
+        let drawn = CGRect(x: control.minX, y: control.minY, width: control.width, height: control.height + overflow)
+        if let tint = PlatformMetrics.segmentedTint {
+            let alpha = environment._isDark ? PlatformMetrics.segmentedTintAlphaDark : PlatformMetrics.segmentedFill
+            list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: enabled ? alpha : alpha / 2)))
+        } else {
+            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
+                                   black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+        }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
-            let cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset.width, dy: inset.height)
+            var cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset.width, dy: inset.height)
+            cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
                 : black(enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2)
-            list.append(.fillRRect(cell, cornerRadius: min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
+            list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
         // come from an unfocused window).
@@ -656,24 +671,45 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let trackY = bounds.minY + (bounds.height - PlatformMetrics.sliderTrackHeight) / 2
         let track = CGRect(x: bounds.minX, y: trackY, width: bounds.width, height: PlatformMetrics.sliderTrackHeight)
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
+        if PlatformMetrics.sliderFillsWithAccent && !enabled { list.append(.beginGroup(opacity: PlatformMetrics.sliderDisabledAccentAlpha)) }
         list.append(.fillRRect(track, cornerRadius: track.height / 2, black(PlatformMetrics.sliderTrackAlpha)))
         let knobX = bounds.minX + knobCenterX
         let anchorX = fillAnchorX(bounds, track: track)
         let filled = CGRect(x: min(anchorX, knobX), y: track.minY, width: abs(knobX - anchorX), height: track.height)
         if PlatformMetrics.sliderFillsWithAccent {
-            // iOS: the accent fill, a white round knob with a soft shadow (ios/slider/basic; the
-            // Catalyst goldens draw a Mac-shaped knob there, Docs/elements/iOS.md).
+            // iOS 26 (ios/slider/basic, ios/dark/controls): the accent fill on a 6 pt track, a
+            // white 38 × 25 capsule thumb half a point above the track's centre with a soft
+            // shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
+            // disabled slider is the same drawing at half opacity as one layer (the thumb hides
+            // the track under it).
             let accent = Color.accentColor.resolve(in: environment)
-            list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent.multiplyingAlpha(by: enabled ? 1 : PlatformMetrics.sliderDisabledAccentAlpha)))
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent))
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
+            } else if let step = view.step, step > 0 {
+                let span = view.range.upperBound - view.range.lowerBound
+                let count = span > 0 ? Int((span / step).rounded()) : 0
+                if count > 0 && count <= 200 {
+                    let size = PlatformMetrics.sliderTickSize
+                    let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
+                    for index in 0...count {
+                        let x = bounds.minX + PlatformMetrics.sliderKnobInset - 0.5 + travel * CGFloat(index) / CGFloat(count)
+                        let tick = CGRect(x: x - size / 2, y: bounds.midY + PlatformMetrics.sliderStepDotOffset - size / 2, width: size, height: size)
+                        list.append(.fillRRect(tick, cornerRadius: size / 2, black(PlatformMetrics.sliderStepDotAlpha)))
+                    }
+                }
             }
-            guard environment._sliderThumbVisibility != .hidden else { return }
+            guard environment._sliderThumbVisibility != .hidden else {
+                if !enabled { list.append(.endGroup) }
+                return
+            }
             let knobSize = PlatformMetrics.sliderKnobSize
-            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
-            list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1.5).insetBy(dx: -1, dy: -1), cornerRadius: knob.height / 2 + 1,
-                                   RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha)))
-            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, enabled ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 128, g: 128, b: 128, a: 0.5)))
+            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - 0.5 - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
+            list.append(.beginShadow(RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha),
+                                     radius: PlatformMetrics.sliderKnobShadowRadius, offset: CGSize(width: 0, height: PlatformMetrics.sliderKnobShadowOffset)))
+            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255)))
+            list.append(.endGroup)
+            if !enabled { list.append(.endGroup) }
             return
         }
         list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
@@ -806,13 +842,18 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         let enabled = environment.isEnabled
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         if environment.platformProfile.isIOS {
-            // iOS (ios/stepper/basic): a capsule with a vertical divider, a − and a + of 2 pt strokes.
-            let pill = bounds.insetBy(dx: PlatformMetrics.stepperPillInset.width, dy: PlatformMetrics.stepperPillInset.height)
+            // iOS (ios/stepper/basic): a capsule the control's full height with a vertical divider, a −
+            // and a + of 2 pt strokes. In a list row the node is its label's line and the capsule
+            // keeps its height around it (ios/form/basic). Disabled, it is drawn the same.
+            let height = PlatformMetrics.stepperSize.height
+            let full = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
+            let pill = full.insetBy(dx: PlatformMetrics.stepperPillInset.width, dy: PlatformMetrics.stepperPillInset.height)
+            let dims = !enabled && PlatformMetrics.stepperDisabledDims
             let darkFill = environment._isDark ? PlatformMetrics.stepperFillDark : nil
             list.append(.fillRRect(pill, cornerRadius: PlatformMetrics.stepperCornerRadius,
-                                   darkFill.map { $0.multiplyingAlpha(by: enabled ? 1 : 0.5) } ?? black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
-            let divider = CGRect(x: context.round(bounds.midX) - 0.5, y: bounds.minY + PlatformMetrics.stepperDividerVerticalInset, width: 1,
-                                 height: bounds.height - 2 * PlatformMetrics.stepperDividerVerticalInset)
+                                   darkFill.map { $0.multiplyingAlpha(by: dims ? 0.5 : 1) } ?? black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
+            let divider = CGRect(x: context.round(bounds.midX) - 0.5, y: full.minY + PlatformMetrics.stepperDividerVerticalInset, width: 1,
+                                 height: full.height - 2 * PlatformMetrics.stepperDividerVerticalInset)
             list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
             let half = PlatformMetrics.stepperGlyphSize / 2, midY = bounds.midY
             var glyphs = Path()
@@ -821,7 +862,7 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))
             list.append(.strokePath(glyphs, style: StrokeStyle(lineWidth: PlatformMetrics.stepperGlyphStroke, lineCap: .butt),
-                                    black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (enabled ? 1 : 0.35))))
+                                    black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (dims ? 0.35 : 1))))
             return
         }
         list.append(.fillRRect(bounds, cornerRadius: PlatformMetrics.stepperCornerRadius,
