@@ -342,14 +342,18 @@ extension View {
     /// Sets what the file dialogs here show of the files they browse.
     nonisolated public func fileDialogBrowserOptions(_ options: FileDialogBrowserOptions) -> some View { self }
 
-    /// Sets which files the file dialogs here let the person pick. A browser's file picker
-    /// takes no test over each file, so the dialogs offer the files of their content types as
-    /// before.
+    /// Sets which files the file dialogs here let the person pick: a macOS host's open panel greys
+    /// out the files the predicate rejects. A browser's file picker takes no test over each file,
+    /// so there the dialogs offer the files of their content types as before.
     #if os(WASI) || os(Linux)
-    nonisolated public func fileDialogURLEnabled(_ predicate: WebFoundation.Predicate<URL>) -> some View { self }
+    nonisolated public func fileDialogURLEnabled(_ predicate: WebFoundation.Predicate<URL>) -> some View {
+        environment(\._fileDialogURLEnabled, { (try? predicate.evaluate($0)) ?? false })
+    }
     #else
     @available(macOS 14, iOS 17, *)
-    nonisolated public func fileDialogURLEnabled(_ predicate: Predicate<URL>) -> some View { self }
+    nonisolated public func fileDialogURLEnabled(_ predicate: Predicate<URL>) -> some View {
+        environment(\._fileDialogURLEnabled, { (try? predicate.evaluate($0)) ?? false })
+    }
     #endif
 
     /// Sets the label of the file dialogs' confirmation button.
