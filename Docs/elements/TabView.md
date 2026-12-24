@@ -54,12 +54,37 @@ selected tab on a 93.5 × 53.5 pill; the content fills the window less 83 at the
 and colours in `Docs/elements/iOS.md`; `TabItemNode` reads the label's first system image for
 the symbol.
 
+## The iOS bar's width (2026-12-23)
+
+Measured on the committed iOS 26.0 goldens (`ios/tabs/basic`, three tabs; `ios/tabs/badges`,
+five) and, for the rule, on the iPhone SE simulator with iOS 27.0 (one to five tabs, a long
+label; captures not committed, since the two releases differ in the constants below).
+
+The capsule is as wide as its tabs need and centred. Every tab has the same pill (only the
+selected one's is drawn), wide enough for the longest label; neighbouring pills overlap; the
+symbols are the filled variants, each centred on the same line whatever its height (an
+ellipsis as a house: 607.5 to 607.75 in the 667 pt window, 19.5 below the pill's top).
+
+| | iOS 26.0 (the goldens, used here) | iOS 27.0 |
+|---|---|---|
+| Pill | 93 to 93.5 wide (93.5 here) | 92 |
+| Pill to capsule edge | 2 from the body (the rim is 1.5 outside it) | 5 from the outline |
+| Overlap of neighbours | 7.25 (pills 86.25 apart) | 6 (86 apart) |
+| A longer label | not measured | the pill is the label and 19 at each side: "Notifications" (62.5 of ink) makes all three pills 101.5 and the capsule 302.5 |
+| Capsules | three tabs 270 | one tab 102, two 188, three 274, four and five 333 |
+| Least distance from the window's sides | 23 (five tabs: 329) | 21 |
+| Too many tabs to fit | five: pills 73 wide, 62.75 apart (overlap 10.25; here 73.2 and 62.95) | four: pills stay 92 and close up to 77 apart (overlap 15); five: pills 79, 61 apart (overlap 18) |
+
+So the pills first overlap more, up to a limit (10.25 here, 18 on iOS 27.0), and then narrow.
+With four tabs on iOS 26.0 that rule gives pills 88.9 wide and 78.65 apart, which is not
+measured (no iOS 26.0 capture of four tabs). `IOSTabBarWidthTests` cover the arithmetic.
+
 ## The Tab API, badges and the page style (macOS 26.6 `tabview/tab-api`; iPhone SE simulator `ios/tabs/badges`, `ios/tabs/page`; 2026-10-04)
 
 | Behaviour | Value | Fixture |
 |---|---|---|
 | macOS bar with the Tab API | the same segments and content placement as the `tabItem` form ("Home content" 86 × 16 at (137, 134), exact in Tier A); SwiftUI 7.6 paints the selected segment raised in white where 7.2 (the older goldens) filled it darker, shows no badge and does not dim the disabled title | `tabview/tab-api` |
-| iOS badges | a red (255, 59, 48) capsule 20 pt tall, at least 19.5 wide ("3"), 34.5 for "New"; its left edge 7.5 right of the symbol's centre, its top 4.5 above the symbol; the text 13 pt white centred; five tabs share the bar in 54 pt slots | `ios/tabs/badges` |
+| iOS badges | a red (255, 59, 48) capsule 20 pt tall, at least 19.5 wide ("3"), 34.5 for "New"; its left edge 7.5 right of the symbol's centre, its top 4.5 above the symbol; the text 13 pt white centred; five tabs fill the window less 23 at each side, their pills 62.95 apart ("The iOS bar's width") | `ios/tabs/badges` |
 | iOS page style | the selected page centred in the window (the 120 × 80 colour at (127.5, 293.5)); three 7 pt dots 18 apart on a row 21.5 above the bottom, the current one white and the others white at 45 % (the window behind them is clear, so over a white ground they do not show) | `ios/tabs/page` |
 
 ## Not yet covered

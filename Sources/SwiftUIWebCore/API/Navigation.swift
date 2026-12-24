@@ -228,10 +228,17 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
 
     @Environment(\._navigationContext) private var context
+    @Environment(\._hostNavigatesLinks) private var hostNavigates
     @Environment(\._inListRow) private var inListRow
     @Environment(\.platformProfile) private var platform
 
-    private var isEnabled: Bool { destination != nil || value != nil }
+    /// A link needs somewhere to push: with no `NavigationStack` or `NavigationSplitView` above
+    /// it, SwiftUI disables it (a disabled button's look outside a list; in a list row the label
+    /// and the chevron at half opacity: `ios/label/list`, Docs/elements/NavigationStack.md).
+    private var isEnabled: Bool { (destination != nil || value != nil) && hasStack }
+    /// Content a UIKit hosting controller shows keeps its links enabled: there the navigation
+    /// controller around the host is what SwiftUI pushes onto.
+    private var hasStack: Bool { context != nil || hostNavigates }
 
     public var body: some View {
         if let isActive, let destination {
@@ -243,16 +250,17 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
 
     @ViewBuilder private var linkBody: some View {
-        let action = _ActionBox(linkValue: value) { [context, destination, value] in
+        let action = _ActionBox(linkValue: value, isDisabledLink: !hasStack) { [context, destination, value] in
             guard let stack = context?.stack else { return }
             if let value { stack.push(value: value) } else if let destination { stack.push(view: destination) }
         }
+        let dimming = hasStack ? 1 : PlatformMetrics.disabledLinkRowOpacity
         if inListRow && platform.isIOS {
             // iOS: the label fills the row, which shows a chevron at its trailing edge.
-            label.frame(maxWidth: .infinity, alignment: .leading).layoutValue(key: NavigationLinkActivationKey.self, value: action)
+            label.frame(maxWidth: .infinity, alignment: .leading).opacity(dimming).layoutValue(key: NavigationLinkActivationKey.self, value: action)
         } else if inListRow {
             // A list row: the row itself is the press target (`ListContentNode`).
-            label.layoutValue(key: NavigationLinkActivationKey.self, value: action)
+            label.opacity(dimming).layoutValue(key: NavigationLinkActivationKey.self, value: action)
         } else {
             Button(action: action.run) { label }.disabled(!isEnabled)
         }
@@ -337,6 +345,19 @@ extension NavigationLink where Label == Text {
     @_disfavoredOverload
     public init<S: StringProtocol, V: Hashable>(_ title: S, tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination) {
         self.init(destination: destination(), tag: tag, selection: selection) { Text(title) }
+    }
+}
+
+/// Set by a host that navigates for its content (a `UIHostingController`): links with no
+/// SwiftUI stack above them stay enabled.
+package struct _HostNavigatesLinksKey: EnvironmentKey {
+    package static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    package var _hostNavigatesLinks: Bool {
+        get { self[_HostNavigatesLinksKey.self] }
+        set { self[_HostNavigatesLinksKey.self] = newValue }
     }
 }
 

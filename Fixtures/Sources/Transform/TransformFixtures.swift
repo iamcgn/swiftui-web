@@ -43,8 +43,8 @@ public enum TransformFixtures {
     }
 
     /// A 3D rotation about the depth axis, a projection and a custom `GeometryEffect`. Rotations
-    /// about the x and y axes are not capturable (the harness's `cacheDisplay` drops or misplaces
-    /// the layers Apple turns in perspective), so they stay out and are unit-tested only.
+    /// about the x and y axes are in `perspective` (the harness's `cacheDisplay` drops or
+    /// misplaces the layers Apple turns in perspective).
     public static let threeD = Fixture("transform/3d", size: CGSize(width: 320, height: 200)) {
         VStack(spacing: 30) {
             HStack(spacing: 40) {
@@ -60,7 +60,69 @@ public enum TransformFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, steps, threeD]
+    /// Turns about the x and y axes and perspective projections, pictured by `ImageRenderer`
+    /// (a window capture leaves these layers out). Each card carries a different colour in each
+    /// corner, so a mirrored or misplaced projection shows. No text: see `rendersOffscreen`.
+    public static let perspective = Fixture("transform/perspective", size: CGSize(width: 520, height: 420)) {
+        VStack(spacing: 50) {
+            HStack(spacing: 50) {
+                FixtureCard().rotation3DEffect(.degrees(45), axis: (x: 0, y: 1, z: 0)).probe("aboutY")
+                FixtureCard().rotation3DEffect(.degrees(45), axis: (x: 1, y: 0, z: 0)).probe("aboutX")
+                FixtureCard().rotation3DEffect(.degrees(60), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5).probe("leading")
+                FixtureCard().rotation3DEffect(.degrees(45), axis: (x: 0, y: 0, z: 1)).probe("aboutZ")
+            }
+            HStack(spacing: 50) {
+                FixtureCard().rotation3DEffect(.degrees(60), axis: (x: 1, y: 1, z: 0)).probe("diagonal")
+                FixtureCard().rotation3DEffect(.degrees(120), axis: (x: 0, y: 1, z: 0)).probe("back")
+                FixtureCard().rotation3DEffect(.degrees(45), axis: (x: 0, y: 1, z: 0), anchorZ: 20).probe("depth")
+                FixtureCard(width: 40, height: 60).rotation3DEffect(.degrees(-45), axis: (x: 0, y: 1, z: 0), perspective: 2).probe("strong")
+            }
+            HStack(spacing: 50) {
+                FixtureCard().projectionEffect(FixturePerspective.transform(0.004, 0.002)).probe("projected")
+                FixtureCard().modifier(FixturePerspective(x: -0.003, y: 0.005)).probe("effect")
+                FixtureCard().rotation3DEffect(.degrees(45), axis: (x: 0, y: 1, z: 0), perspective: 0).probe("flat")
+                FixtureCard().opacity(0.5).rotation3DEffect(.degrees(50), axis: (x: 1, y: -1, z: 0)).probe("faded")
+            }
+        }
+        .probe("stack")
+    }
+    .rendersOffscreen()
+
+    public static let all: [Fixture] = [basic, steps, threeD, perspective]
+}
+
+/// A card with a different colour in each corner.
+struct FixtureCard: View {
+    var width: CGFloat = 70
+    var height: CGFloat = 70
+    var body: some View {
+        ZStack {
+            Color.blue
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { Color.red.frame(width: 10, height: 10); Spacer(minLength: 0); Color.green.frame(width: 10, height: 10) }
+                Spacer(minLength: 0)
+                HStack(spacing: 0) { Color.yellow.frame(width: 10, height: 10); Spacer(minLength: 0); Color.black.frame(width: 10, height: 10) }
+            }
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+/// A geometry effect with perspective terms.
+struct FixturePerspective: GeometryEffect {
+    var x: CGFloat
+    var y: CGFloat
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(x, y) }
+        set { x = newValue.first; y = newValue.second }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform { Self.transform(x, y) }
+    static func transform(_ x: CGFloat, _ y: CGFloat) -> ProjectionTransform {
+        var transform = ProjectionTransform()
+        transform.m13 = x
+        transform.m23 = y
+        return transform
+    }
 }
 
 /// A custom geometry effect: a horizontal skew by `amount` of the height.

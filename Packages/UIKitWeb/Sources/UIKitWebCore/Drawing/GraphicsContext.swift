@@ -530,6 +530,8 @@ extension UIView.DrawingCache {
             case .beginFilter(let filter, let bounds): result.append(.beginFilter(filter, bounds: bounds.offsetBy(dx: offset.x, dy: offset.y)))
             case .beginBlend(let mode, let bounds): result.append(.beginBlend(mode, bounds: bounds.offsetBy(dx: offset.x, dy: offset.y)))
             case .beginMask(let bounds): result.append(.beginMask(bounds: bounds.offsetBy(dx: offset.x, dy: offset.y)))
+            case .beginProjection(let projection, let bounds):
+                result.append(.beginProjection(DisplayProjection(shift.inverted()).concatenating(projection).concatenating(DisplayProjection(shift)), bounds: bounds.offsetBy(dx: offset.x, dy: offset.y)))
             case .backdropBlur(let path, let bounds, let radius, let saturation):
                 result.append(.backdropBlur(path.applying(shift), bounds: bounds.offsetBy(dx: offset.x, dy: offset.y), radius: radius, saturation: saturation))
             case .fillRect(let rect, let color): result.append(.fillRect(rect.offsetBy(dx: offset.x, dy: offset.y), color))

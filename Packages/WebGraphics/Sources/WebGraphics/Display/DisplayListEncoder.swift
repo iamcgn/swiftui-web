@@ -35,6 +35,8 @@ public enum DisplayOp: Double, Sendable {
     case drawBitmap = 24
     /// rect, file count, file string indices, value count, values: a 3D scene (DisplayMesh)
     case drawMesh = 25
+    /// bounds, the projection's nine values (row-major); ended by endGroup
+    case beginProjection = 26
 }
 
 /// Path element tags inside an encoded path: tag, then coordinates.
@@ -116,6 +118,8 @@ public enum DisplayListEncoder {
                 out.ops += [DisplayOp.beginBlend.rawValue, Double(mode._index)]; rect(bounds)
             case .beginMask(let bounds): out.ops.append(DisplayOp.beginMask.rawValue); rect(bounds)
             case .beginMasked: out.ops.append(DisplayOp.beginMasked.rawValue)
+            case .beginProjection(let projection, let bounds):
+                out.ops.append(DisplayOp.beginProjection.rawValue); rect(bounds); out.ops += projection.values.map { Double($0) }
             case .endGroup: out.ops.append(DisplayOp.endGroup.rawValue)
             case .backdropBlur(let p, let bounds, let radius, let saturation): out.ops.append(DisplayOp.backdropBlur.rawValue); path(p); rect(bounds); out.ops += [radius, saturation]
             case .concat(let t): out.ops += [DisplayOp.concat.rawValue, t.a, t.b, t.c, t.d, t.tx, t.ty]
@@ -230,6 +234,7 @@ public enum DisplayListDecoder {
             case .beginBlend: let mode = Int(next()); out.append("beginBlend \(mode) \(f(rect()))")
             case .beginMask: out.append("beginMask \(f(rect()))")
             case .beginMasked: out.append("beginMasked")
+            case .beginProjection: let bounds = f(rect()); out.append("beginProjection \(bounds) \((0..<9).map { _ in next() })")
             case .endGroup: out.append("endGroup")
             case .backdropBlur: let p = path(); let bounds = f(rect()); out.append("backdropBlur \(p) \(bounds) r\(next()) sat\(next())")
             case .concat: out.append("concat \(next()),\(next()),\(next()),\(next()),\(next()),\(next())")

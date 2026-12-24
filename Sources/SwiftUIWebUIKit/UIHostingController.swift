@@ -116,6 +116,7 @@ final class BridgedBarItem {
     init(item: _ToolbarItemData) {
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
+        environment._hostNavigatesLinks = true
         runtime.rootEnvironment = environment
         runtime.mount(item.view)
         runtime.layout(in: CGSize(width: 320, height: 44))
@@ -166,6 +167,7 @@ final class _UIHostingView<Content: View>: UIView {
         self.rootView = rootView
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
+        environment._hostNavigatesLinks = true
         runtime = Runtime(environment: environment)
         runtime.paintsWindowBackground = false
         super.init(frame: .zero)

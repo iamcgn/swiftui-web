@@ -102,6 +102,15 @@ public final class CairoPainter {
             case .beginBlend(let mode, _):
                 cairo_push_group(context)
                 groups.append(.blend(mode))
+            case .beginProjection(let projection, let bounds):
+                // The group paints as if nothing were applied; `end` draws it back in strips.
+                // The projection is taken to device space under the transform the group opens in.
+                var matrix = cairo_matrix_t()
+                cairo_get_matrix(context, &matrix)
+                let transform = CGAffineTransform(a: CGFloat(matrix.xx), b: CGFloat(matrix.yx), c: CGFloat(matrix.xy), d: CGFloat(matrix.yy), tx: CGFloat(matrix.x0), ty: CGFloat(matrix.y0))
+                let (box, _) = deviceBox(context, bounds)
+                cairo_push_group(context)
+                groups.append(.projection(projection.conjugated(by: transform), box: box))
             case .beginMask:
                 cairo_push_group(context)
                 groups.append(.mask(nil))
@@ -184,6 +193,8 @@ public final class CairoPainter {
         case filter(DisplayFilter, box: CGRect, scale: CGFloat)
         case blend(BlendMode)
         case mask(OpaquePointer?)
+        /// The projection between device coordinates, and the group's device box.
+        case projection(DisplayProjection, box: CGRect)
     }
 
     private func end(_ group: Group, _ context: OpaquePointer) {
@@ -214,6 +225,43 @@ public final class CairoPainter {
             cairo_set_operator(context, Self.operator(for: mode))
             cairo_paint(context)
             cairo_restore(context)
+        case .projection(let projection, let box):
+            // Strips of the group, added together in a second group so no seam shows between
+            // them, then painted (DisplayProjection.swift). The group's pattern reproduces the
+            // content under the transform current when it is popped; under that transform
+            // followed by a strip's device-space transform it lands where the strip puts it.
+            let content = cairo_pop_group(context)!
+            var current = cairo_matrix_t()
+            cairo_get_matrix(context, &current)
+            var x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0
+            cairo_clip_extents(context, &x0, &y0, &x1, &y1)
+            let (visible, _) = deviceBox(context, CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
+            let target = visible.insetBy(dx: -1, dy: -1).integral
+            cairo_push_group(context)
+            cairo_set_operator(context, CAIRO_OPERATOR_ADD)
+            if !box.isNull, !target.isNull {
+                for strip in projection.strips(source: box.integral, target: target) {
+                    cairo_save(context)
+                    cairo_identity_matrix(context)
+                    cairo_new_path(context)
+                    cairo_move_to(context, Double(strip.quad[0].x), Double(strip.quad[0].y))
+                    for point in strip.quad.dropFirst() { cairo_line_to(context, Double(point.x), Double(point.y)) }
+                    cairo_close_path(context)
+                    cairo_clip(context)
+                    let t = strip.transform
+                    var device = cairo_matrix_t(xx: Double(t.a), yx: Double(t.b), xy: Double(t.c), yy: Double(t.d), x0: Double(t.tx), y0: Double(t.ty))
+                    var combined = cairo_matrix_t()
+                    cairo_matrix_multiply(&combined, &current, &device)
+                    cairo_set_matrix(context, &combined)
+                    cairo_set_source(context, content)
+                    cairo_pattern_set_filter(cairo_get_source(context), CAIRO_FILTER_BILINEAR)
+                    cairo_paint(context)
+                    cairo_restore(context)
+                }
+            }
+            cairo_pop_group_to_source(context)
+            cairo_paint(context)
+            cairo_pattern_destroy(content)
         case .mask(let mask):
             let content = cairo_pop_group(context)!
             cairo_set_source(context, content)

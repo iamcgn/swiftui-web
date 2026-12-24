@@ -37,6 +37,10 @@ public enum _BackgroundTasksHost {
     /// identifier: what an app refresh task with that identifier runs.
     public static var appRefreshActions: [String: @Sendable () async -> Void] = [:]
 
+    /// The actions of `.backgroundTask(.processingTask(identifier))`: what a processing task with
+    /// that identifier runs.
+    public static var processingActions: [String: @Sendable () async -> Void] = [:]
+
     /// Tests: forgets the state, the observers and the actions, and stops following the app's
     /// reports (tests set the state with `setInBackground`).
     public static func _reset() {
@@ -45,5 +49,6 @@ public enum _BackgroundTasksHost {
         observers.removeAll()
         scheduler = nil
         appRefreshActions.removeAll()
+        processingActions.removeAll()
     }
 }

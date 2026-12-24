@@ -117,3 +117,36 @@ public struct Alignment: Equatable, Hashable, Sendable {
     public static let trailingFirstTextBaseline = Alignment(horizontal: .trailing, vertical: .firstTextBaseline)
     public static let trailingLastTextBaseline = Alignment(horizontal: .trailing, vertical: .lastTextBaseline)
 }
+
+extension HorizontalAlignment {
+    /// Merges explicit alignment values the way a stack merges its children's guides (the
+    /// alignment's own rule: the mean for the built-in ones).
+    public func combineExplicit<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? {
+        [.leading, .center, .trailing].contains(self) ? _mean(values) : _combineExplicit(values, type: key.type)
+    }
+}
+
+extension VerticalAlignment {
+    /// Merges explicit alignment values (the mean for most; the first baseline takes the
+    /// smallest, the last baseline the largest; a custom alignment by its `AlignmentID`'s rule).
+    public func combineExplicit<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? {
+        if self == .firstTextBaseline { return values.compactMap { $0 }.min() }
+        if self == .lastTextBaseline { return values.compactMap { $0 }.max() }
+        return [.top, .center, .bottom].contains(self) ? _mean(values) : _combineExplicit(values, type: key.type)
+    }
+}
+
+private func _mean<S: Sequence>(_ values: S) -> CGFloat? where S.Element == CGFloat? {
+    let present = values.compactMap { $0 }
+    return present.isEmpty ? nil : present.reduce(0, +) / CGFloat(present.count)
+}
+
+private func _combineExplicit<S: Sequence>(_ values: S, type: any AlignmentID.Type) -> CGFloat? where S.Element == CGFloat? {
+    var result: CGFloat?
+    var n = 0
+    for case let value? in values {
+        type._combineExplicit(childValue: value, n, into: &result)
+        n += 1
+    }
+    return result
+}

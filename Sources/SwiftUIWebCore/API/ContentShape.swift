@@ -66,7 +66,7 @@ package protocol _ContentShapeProviding: AnyObject {
 package final class ContentShapeNode<Content: View>: UnaryLayoutModifierNode<Content, _ContentShapeModifier>, _ContentShapeProviding {
     package func _interactionShapeContains(_ point: CGPoint) -> Bool? {
         guard modifier.kinds.contains(.interaction) else { return nil }
-        return modifier.shape.path(in: CGRect(origin: .zero, size: frame.size)).contains(point, eoFill: modifier.eoFill)
+        return _withContainerShape(for: self) { modifier.shape.path(in: CGRect(origin: .zero, size: frame.size)) }.contains(point, eoFill: modifier.eoFill)
     }
 
     override package func contains(_ point: CGPoint) -> Bool {
@@ -174,13 +174,20 @@ public struct ButtonBorderShape: Sendable, Equatable {
 }
 
 extension ButtonBorderShape: InsettableShape {
-    /// The automatic shape is the bordered button's rounded rectangle (radius 8, decision 0021:
-    /// unmeasured; iOS 26's bordered buttons are capsules).
+    /// The shape a view draws (measured on macOS 27.0.1, `shape/button-border`, 2026-12-23):
+    /// the automatic shape is the environment's `buttonBorderShape`, a capsule when that is
+    /// automatic too; `roundedRectangle` rounds by `ceil(0.175 × height)` whatever the width
+    /// (3 at 12 and 16 pt, 4 at 22, 7 at 40, 11 at 60) and the control size; `circle` is the
+    /// circle of the shorter side, centred. Asked for its path outside a view, every spelling
+    /// answers the rectangle itself, as SwiftUI's does (`shape/paths.json` `border-*`).
     nonisolated public func path(in rect: CGRect) -> Path {
+        guard let environment = Self._environmentKind else { return Path(rect) }
+        var kind = self.kind
+        if kind == .automatic { kind = environment }
         switch kind {
-        case .automatic, .roundedRectangle(nil): return RoundedRectangle(cornerRadius: 8).path(in: rect)
+        case .automatic, .capsule: return Capsule().path(in: rect)
+        case .roundedRectangle(nil): return RoundedRectangle(cornerRadius: (0.175 * rect.height).rounded(.up)).path(in: rect)
         case .roundedRectangle(let radius?): return RoundedRectangle(cornerRadius: radius).path(in: rect)
-        case .capsule: return Capsule().path(in: rect)
         case .circle: return Circle().path(in: rect)
         }
     }
@@ -195,7 +202,7 @@ extension ButtonBorderShape: _InsetPathProviding {
 
 extension View {
     /// Sets the border shape for bordered buttons (kept in the environment; the styles draw their
-    /// measured shapes).
+    /// measured shapes, and `ButtonBorderShape.automatic` drawn as a shape takes it).
     nonisolated public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View {
         environment(\.buttonBorderShape, shape)
     }
