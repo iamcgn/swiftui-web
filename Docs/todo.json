@@ -1343,6 +1343,20 @@
       "done": "2026-10-11"
     },
     {
+      "id": "sw-symbol-variable",
+      "framework": "SwiftUI",
+      "area": "Image",
+      "title": "Variable values light a symbol's variable layers",
+      "detail": "Every symbol given a variable value below 1 was drawn faint with the leading share of its width lit. Measured (scripts/symbol-variable.swift): 1,460 of the 1,510 names with a stand-in have no variable layers and draw whole; the others light layer k of n from just above (k - 1) / n and draw the rest at 30.2 %. The stand-in is lit inside the measured box of each level (symbol/variable-value).",
+      "kind": "approximate",
+      "priority": "later",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Image.md"
+      ],
+      "done": "2026-12-24"
+    },
+    {
       "id": "sw-symbols",
       "framework": "SwiftUI",
       "area": "Image",
