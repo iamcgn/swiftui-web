@@ -1474,11 +1474,13 @@
         {
           "api": "redacted(reason:) / RedactionReasons / privacySensitive / unredacted",
           "status": "partial",
-          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. Catalog images are approximate (Docs/elements/Redaction.md)",
+          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. The advance follows the font (the rounded design wider, every other design and family narrower than the default) on the font's own line, and privacy hides sensitive images, symbols, labels and the texts of buttons and stacks (redacted/views, redacted/fonts, 2026-12-23). Not done: a redacted checkbox's square and a redacted switch's grey track (Docs/elements/Redaction.md)",
           "fixtures": [
             "redacted/placeholder",
             "redacted/widths",
-            "redacted/privacy"
+            "redacted/privacy",
+            "redacted/views",
+            "redacted/fonts"
           ]
         },
         {

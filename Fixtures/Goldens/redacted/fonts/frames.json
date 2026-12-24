@@ -1,0 +1,183 @@
+{
+  "fixture" : "redacted\/fonts",
+  "frames" : {
+    "abel11" : {
+      "height" : 14,
+      "width" : 53.5,
+      "x" : 332.75,
+      "y" : 68
+    },
+    "abel13" : {
+      "height" : 17,
+      "width" : 62.5,
+      "x" : 360.25,
+      "y" : 88
+    },
+    "abel17" : {
+      "height" : 22,
+      "width" : 78,
+      "x" : 409.25,
+      "y" : 111
+    },
+    "abel22" : {
+      "height" : 28,
+      "width" : 101,
+      "x" : 479.25,
+      "y" : 139
+    },
+    "abel26" : {
+      "height" : 33,
+      "width" : 117.5,
+      "x" : 532.25,
+      "y" : 173
+    },
+    "families" : {
+      "height" : 20,
+      "width" : 177,
+      "x" : 130.25,
+      "y" : 212
+    },
+    "mono11" : {
+      "height" : 14,
+      "width" : 53.5,
+      "x" : 130.25,
+      "y" : 68
+    },
+    "mono13" : {
+      "height" : 16,
+      "width" : 62.5,
+      "x" : 130.25,
+      "y" : 88.5
+    },
+    "mono17" : {
+      "height" : 20,
+      "width" : 78,
+      "x" : 130.25,
+      "y" : 112
+    },
+    "mono22" : {
+      "height" : 26,
+      "width" : 101,
+      "x" : 130.25,
+      "y" : 140
+    },
+    "mono26" : {
+      "height" : 30,
+      "width" : 117.5,
+      "x" : 130.25,
+      "y" : 174.5
+    },
+    "monoItalic" : {
+      "height" : 20,
+      "width" : 78,
+      "x" : 229.25,
+      "y" : 212
+    },
+    "rounded11" : {
+      "height" : 14,
+      "width" : 59.5,
+      "x" : 261.25,
+      "y" : 68
+    },
+    "rounded13" : {
+      "height" : 16,
+      "width" : 69,
+      "x" : 279.25,
+      "y" : 88.5
+    },
+    "rounded17" : {
+      "height" : 20,
+      "width" : 87,
+      "x" : 310.25,
+      "y" : 112
+    },
+    "rounded22" : {
+      "height" : 26,
+      "width" : 111,
+      "x" : 356.25,
+      "y" : 140
+    },
+    "rounded26" : {
+      "height" : 30,
+      "width" : 131,
+      "x" : 389.25,
+      "y" : 174.5
+    },
+    "roundedBold" : {
+      "height" : 20,
+      "width" : 87,
+      "x" : 130.25,
+      "y" : 212
+    },
+    "row11" : {
+      "height" : 14,
+      "width" : 256,
+      "x" : 130.25,
+      "y" : 68
+    },
+    "row13" : {
+      "height" : 17,
+      "width" : 292.5,
+      "x" : 130.25,
+      "y" : 88
+    },
+    "row17" : {
+      "height" : 22,
+      "width" : 357,
+      "x" : 130.25,
+      "y" : 111
+    },
+    "row22" : {
+      "height" : 28,
+      "width" : 450,
+      "x" : 130.25,
+      "y" : 139
+    },
+    "row26" : {
+      "height" : 33,
+      "width" : 519.5,
+      "x" : 130.25,
+      "y" : 173
+    },
+    "serif11" : {
+      "height" : 13,
+      "width" : 53.5,
+      "x" : 195.75,
+      "y" : 68.5
+    },
+    "serif13" : {
+      "height" : 16,
+      "width" : 62.5,
+      "x" : 204.75,
+      "y" : 88.5
+    },
+    "serif17" : {
+      "height" : 21,
+      "width" : 78,
+      "x" : 220.25,
+      "y" : 111.5
+    },
+    "serif22" : {
+      "height" : 26,
+      "width" : 101,
+      "x" : 243.25,
+      "y" : 140
+    },
+    "serif26" : {
+      "height" : 31,
+      "width" : 117.5,
+      "x" : 259.75,
+      "y" : 174
+    },
+    "stack" : {
+      "height" : 164,
+      "width" : 519.5,
+      "x" : 130.25,
+      "y" : 68
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 780
+  }
+}
