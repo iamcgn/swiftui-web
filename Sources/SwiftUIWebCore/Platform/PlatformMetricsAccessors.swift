@@ -272,6 +272,7 @@ extension PlatformMetrics {
     package static var tabLabelBaseline: CGFloat { current.tabLabelBaseline }
     package static var datePills: Bool { current.datePills }
     package static var datePillPadding: CGFloat { current.datePillPadding }
+    package static var datePillDatePadding: CGFloat { current.datePillDatePadding }
     package static var datePillCornerRadius: CGFloat { current.datePillCornerRadius }
     package static var datePillAlpha: Double { current.datePillAlpha }
     package static var datePillGap: CGFloat { current.datePillGap }
@@ -678,6 +679,8 @@ extension PlatformMetrics {
     package static var listPlainContentInset: CGFloat { current.listPlainContentInset }
     package static var listLinkChevronSize: CGSize { current.listLinkChevronSize }
     package static var listLinkChevronTrailing: CGFloat { current.listLinkChevronTrailing }
+    package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
+    package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
     package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }

@@ -470,7 +470,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 chevron.move(to: CGPoint(x: right - size.width, y: midY - size.height / 2))
                 chevron.addLine(to: CGPoint(x: right, y: midY))
                 chevron.addLine(to: CGPoint(x: right - size.width, y: midY + size.height / 2))
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listLinkChevronAlpha)))
+                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha)))
             }
         }
         // Rows removed under an animation linger as ghosts until their transition ends.
