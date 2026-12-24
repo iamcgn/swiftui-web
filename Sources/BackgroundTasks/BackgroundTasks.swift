@@ -240,7 +240,8 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
         lock.lock()
         let registered = handlers[request.identifier]
         lock.unlock()
-        let action = task is BGAppRefreshTask ? _BackgroundTasksHost.appRefreshActions[request.identifier] : nil
+        let action = task is BGAppRefreshTask ? _BackgroundTasksHost.appRefreshActions[request.identifier]
+            : task is BGProcessingTask ? _BackgroundTasksHost.processingActions[request.identifier] : nil
         guard registered != nil || action != nil else { return }
 
         let key = ObjectIdentifier(task)

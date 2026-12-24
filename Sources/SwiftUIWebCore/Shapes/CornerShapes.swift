@@ -408,3 +408,17 @@ extension Shape where Self == ConcentricRectangle {
         ConcentricRectangle(uniformLeadingCorners: uniformLeadingCorners, uniformTrailingCorners: uniformTrailingCorners)
     }
 }
+
+extension EdgeInsets {
+    /// These insets grown by the corner sizes on the given edges (iOS 26): an edge takes the
+    /// larger of its two corners' depths (the top the taller of its corners' heights, the
+    /// leading edge the wider of its corners' widths).
+    public func inset(by corners: RectangleCornerInsets, edges: Edge.Set = .all) -> EdgeInsets {
+        var result = self
+        if edges.contains(.top) { result.top += max(corners.topLeading.height, corners.topTrailing.height) }
+        if edges.contains(.bottom) { result.bottom += max(corners.bottomLeading.height, corners.bottomTrailing.height) }
+        if edges.contains(.leading) { result.leading += max(corners.topLeading.width, corners.bottomLeading.width) }
+        if edges.contains(.trailing) { result.trailing += max(corners.topTrailing.width, corners.bottomTrailing.width) }
+        return result
+    }
+}
