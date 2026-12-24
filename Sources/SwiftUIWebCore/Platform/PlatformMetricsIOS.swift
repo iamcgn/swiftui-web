@@ -84,6 +84,10 @@ extension PlatformMetricsTable {
         t.textFieldPlainExtraHeight = 1.5
         t.textFieldPlainEmptyExtraHeight = 1.5                          // ios/dark/controls `emptyField`: 26 with only the placeholder, like with text
         t.textFieldPlainTextOffset = -0.75
+        t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
+        t.textFieldVerticalTextShift = -1.5
+        t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
+        t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
         t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
         t.secureBulletDiameter = 7

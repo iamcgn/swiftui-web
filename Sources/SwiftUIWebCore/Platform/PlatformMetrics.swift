@@ -819,6 +819,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// distances win (ios/layout/controls: 14.54 under a body text, 8.04 above one).
     package var controlsUsePlainSpacing = false
     package var textFieldPlainTextOffset: CGFloat = 0
+    /// A bordered vertical (`axis: .vertical`) field's text: its offset from the centred position
+    /// when it differs from a one-line field's, and how far sideways it is drawn from where it
+    /// wraps (iOS 26, `ios/textfield/vertical`: 1 up, 1.5 out).
+    package var textFieldVerticalTextOffset: CGFloat? = nil
+    package var textFieldVerticalTextShift: CGFloat = 0
+    /// iOS: a bordered vertical field's border, a point wide across the frame's edge at this alpha.
+    package var textFieldVerticalBorderAlpha: Double? = nil
+    /// iOS: a vertical field's placeholder in the light appearance, placeholderText over white (197, 197, 199).
+    package var textFieldVerticalPlaceholder: RGBA? = nil
     package var textFieldBorderInside = false
     package var textFieldPlaceholder: RGBA? = nil
     package var textFieldPlaceholderDark: RGBA? = nil

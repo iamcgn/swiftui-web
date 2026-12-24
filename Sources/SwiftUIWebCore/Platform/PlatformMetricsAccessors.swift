@@ -646,6 +646,10 @@ extension PlatformMetrics {
     package static var textFieldPlainEmptyExtraHeight: CGFloat { current.textFieldPlainEmptyExtraHeight }
     package static var controlsUsePlainSpacing: Bool { current.controlsUsePlainSpacing }
     package static var textFieldPlainTextOffset: CGFloat { current.textFieldPlainTextOffset }
+    package static var textFieldVerticalTextOffset: CGFloat? { current.textFieldVerticalTextOffset }
+    package static var textFieldVerticalTextShift: CGFloat { current.textFieldVerticalTextShift }
+    package static var textFieldVerticalBorderAlpha: Double? { current.textFieldVerticalBorderAlpha }
+    package static var textFieldVerticalPlaceholder: RGBA? { current.textFieldVerticalPlaceholder }
     package static var textFieldBorderInside: Bool { current.textFieldBorderInside }
     package static var textFieldPlaceholder: RGBA? { current.textFieldPlaceholder }
     package static var textFieldPlaceholderDark: RGBA? { current.textFieldPlaceholderDark }
