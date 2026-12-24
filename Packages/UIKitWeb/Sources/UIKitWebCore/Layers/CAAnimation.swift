@@ -137,31 +137,253 @@ open class CABasicAnimation: CAPropertyAnimation {
     }
 }
 
+/// A basic animation that eases with a damped spring: `mass`, `stiffness` and `damping` give
+/// the spring's damping ratio, `settlingDuration` how long it takes to come to rest, and the
+/// presented value follows that spring over the animation's `duration` (set it to
+/// `settlingDuration` for the spring's own length, as apps do). iOS 17's
+/// `init(perceptualDuration:bounce:)` sets the stiffness and damping from SwiftUI's terms.
+@preconcurrency @MainActor
+open class CASpringAnimation: CABasicAnimation {
+    open var mass: CGFloat = 1
+    open var stiffness: CGFloat = 100
+    open var damping: CGFloat = 10
+    open var initialVelocity: CGFloat = 0
+    open var allowsOverdamping = false
+
+    public override init(keyPath path: String?) { super.init(keyPath: path) }
+
+    /// A spring that settles in about `perceptualDuration` seconds, bouncing more as `bounce`
+    /// goes from 0 to 1 (negative values overdamp).
+    public convenience init(perceptualDuration: Double, bounce: Double) {
+        self.init(keyPath: nil)
+        let duration = max(0.001, perceptualDuration)
+        let ratio = bounce >= 0 ? 1 - bounce : 1 / (1 + bounce)
+        let omega = 2 * Double.pi / duration
+        mass = 1
+        stiffness = CGFloat(omega * omega)
+        damping = CGFloat(2 * ratio * omega)
+        allowsOverdamping = bounce < 0
+        self.duration = settlingDuration
+    }
+
+    /// The spring's damping ratio: 1 is critically damped, less bounces.
+    var dampingRatio: Double {
+        let critical = 2 * (Double(stiffness) * Double(mass)).squareRoot()
+        guard critical > 0 else { return 1 }
+        let ratio = Double(damping) / critical
+        return allowsOverdamping ? ratio : min(1, ratio)
+    }
+
+    /// The perceptual duration: one period of the undamped spring.
+    public var perceptualDuration: Double {
+        guard stiffness > 0, mass > 0 else { return 0 }
+        return 2 * Double.pi / (Double(stiffness) / Double(mass)).squareRoot()
+    }
+
+    /// The bounce in SwiftUI's terms (1 − the damping ratio, or the overdamped equivalent).
+    public var bounce: Double {
+        let ratio = dampingRatio
+        return ratio <= 1 ? 1 - ratio : 1 / ratio - 1
+    }
+
+    /// The time until the spring comes within a thousandth of its target.
+    open var settlingDuration: Double {
+        guard stiffness > 0, mass > 0 else { return 0 }
+        let omega = (Double(stiffness) / Double(mass)).squareRoot()
+        let zeta = max(0.01, dampingRatio)
+        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001.
+        let rate = zeta <= 1 ? zeta * omega : omega * (zeta - (zeta * zeta - 1).squareRoot())
+        return -_log(0.001) / max(0.0001, rate)
+    }
+
+    override var curve: AnimationCurve {
+        .spring(damping: dampingRatio, velocity: Double(initialVelocity) * max(0, duration))
+    }
+}
+
+/// How a keyframe animation moves between its keyframes.
+public struct CAAnimationCalculationMode: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let linear = CAAnimationCalculationMode(rawValue: "linear")
+    public static let discrete = CAAnimationCalculationMode(rawValue: "discrete")
+    public static let paced = CAAnimationCalculationMode(rawValue: "paced")
+    public static let cubic = CAAnimationCalculationMode(rawValue: "cubic")
+    public static let cubicPaced = CAAnimationCalculationMode(rawValue: "cubicPaced")
+}
+
+/// Whether a layer moving along a keyframe path turns to follow it.
+public struct CAAnimationRotationMode: Hashable, Sendable, RawRepresentable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let rotateAuto = CAAnimationRotationMode(rawValue: "auto")
+    public static let rotateAutoReverse = CAAnimationRotationMode(rawValue: "autoReverse")
+}
+
 /// An animation through a series of values at `keyTimes` (evenly spread without any),
-/// interpolated piecewise (`calculationMode` linear and cubic; discrete holds each value);
-/// `path` is stored.
+/// interpolated piecewise (`calculationMode` linear and cubic; discrete holds each value; paced
+/// spreads the time by distance). A `path` moves a point property (`position`) along it, each
+/// segment taking an equal share of the time (by length when paced), curves sampled along
+/// their parameter; `rotationMode` turns the layer to the path's direction.
 @preconcurrency @MainActor
 open class CAKeyframeAnimation: CAPropertyAnimation {
     open var values: [Any]?
     open var keyTimes: [Double]?
     open var path: Path?
-    open var calculationMode = "linear"
+    open var calculationMode: CAAnimationCalculationMode = .linear
+    open var rotationMode: CAAnimationRotationMode?
+    /// Stored; each span uses the animation's own curve.
+    open var timingFunctions: [CAMediaTimingFunction]?
+
+    var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
-        guard let keyPath, let property = LayerKeyPath(keyPath), let values, !values.isEmpty else { return [] }
+        guard let keyPath, let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
+        if let path, property.property == .position, property.component == .whole,
+           let track = Self.track(path, keyTimes: keyTimes, paced: paced), !track.isEmpty {
+            var entries = [entry(layer: layer, property: property.property, window: window,
+                                 keyframes: track.map { ($0.time, AnimatableValue.point($0.point)) })]
+            if let rotationMode, let turn = LayerKeyPath("transform.rotation") {
+                let reverse = rotationMode == .rotateAutoReverse ? Double.pi : 0
+                let transform = turn.value(of: layer)
+                let angles = track.compactMap { sample in turn.value(from: sample.angle + reverse, model: transform).map { (sample.time, $0) } }
+                if !angles.isEmpty {
+                    var spin = entry(layer: layer, property: turn.property, window: window, keyframes: angles)
+                    spin.additive = false
+                    entries.append(spin)
+                }
+            }
+            return entries
+        }
+        guard let values, !values.isEmpty else { return [] }
         let converted = values.compactMap { property.value(from: $0, model: base) }
-        guard let first = converted.first, let last = converted.last else { return [] }
-        let times: [Double] = keyTimes?.count == converted.count ? keyTimes! : converted.indices.map { converted.count > 1 ? Double($0) / Double(converted.count - 1) : 0 }
-        var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: first, to: last)
+        guard !converted.isEmpty else { return [] }
+        let times: [Double]
+        if keyTimes?.count == converted.count, !paced {
+            times = keyTimes!
+        } else if paced, let spread = Self.pacedTimes(converted) {
+            times = spread
+        } else {
+            times = converted.indices.map { converted.count > 1 ? Double($0) / Double(converted.count - 1) : 0 }
+        }
+        return [entry(layer: layer, property: property.property, window: window, keyframes: Array(zip(times, converted)))]
+    }
+
+    private func entry(layer: CALayer, property: AnimatableProperty, window: ClosedRange<Double>, keyframes: [(Double, AnimatableValue)]) -> UIViewAnimationGroup.Entry {
+        var entry = UIViewAnimationGroup.Entry(layer: layer, property: property, from: keyframes[0].1, to: keyframes[keyframes.count - 1].1)
         entry.start = window.lowerBound
         entry.end = window.upperBound
         entry.curve = window == 0...1 ? nil : curve
-        entry.keyframes = Array(zip(times, converted))
-        entry.discrete = calculationMode == "discrete"
+        entry.keyframes = keyframes
+        entry.discrete = calculationMode == .discrete
         entry.additive = isAdditive
-        return [entry]
+        return entry
+    }
+
+    /// Key times spread by the distance between successive values (numbers and points); nil
+    /// for values without a distance or of no length.
+    static func pacedTimes(_ values: [AnimatableValue]) -> [Double]? {
+        guard values.count > 1 else { return values.isEmpty ? nil : [0] }
+        var lengths: [Double] = [0]
+        for index in 1..<values.count {
+            let step: Double
+            switch (values[index - 1], values[index]) {
+            case (.scalar(let a), .scalar(let b)): step = abs(b - a)
+            case (.point(let a), .point(let b)): step = distance(a, b)
+            default: return nil
+            }
+            lengths.append(lengths[index - 1] + step)
+        }
+        guard let total = lengths.last, total > 0 else { return nil }
+        return lengths.map { $0 / total }
+    }
+
+    /// The straight-line distance between two points.
+    static func distance(_ a: CGPoint, _ b: CGPoint) -> Double {
+        let dx = Double(b.x - a.x), dy = Double(b.y - a.y)
+        return (dx * dx + dy * dy).squareRoot()
+    }
+
+    /// A sample along a keyframe path: when it is reached, where, and the path's direction there.
+    struct PathSample { var time: Double; var point: CGPoint; var angle: Double }
+
+    /// Curves are followed through this many points.
+    static let curveSteps = 16
+
+    /// The path as timed samples: each segment (line, curve, or a subpath's close) takes an equal
+    /// share of the time, or the share of the given key times (one per segment end, the start
+    /// included), or its share of the length when `paced`. Nil for a path with no segment.
+    static func track(_ path: Path, keyTimes: [Double]?, paced: Bool) -> [PathSample]? {
+        // Each segment as its points, the segment's start first.
+        var segments: [[CGPoint]] = []
+        var current: CGPoint?
+        var subpathStart: CGPoint?
+        var origin: CGPoint?
+        func bezier(_ points: (CGFloat) -> CGPoint) -> [CGPoint] { (0...curveSteps).map { points(CGFloat($0) / CGFloat(curveSteps)) } }
+        for element in path.elements {
+            switch element {
+            case .move(let to):
+                current = to; subpathStart = to
+                if origin == nil { origin = to }
+            case .line(let to):
+                let from = current ?? to
+                segments.append([from, to]); current = to
+            case .quadCurve(let to, let c):
+                let p0 = current ?? to
+                segments.append(bezier { t in
+                    let u = 1 - t
+                    return CGPoint(x: u * u * p0.x + 2 * u * t * c.x + t * t * to.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * to.y)
+                })
+                current = to
+            case .curve(let to, let c1, let c2):
+                let p0 = current ?? to
+                segments.append(bezier { t in
+                    let u = 1 - t
+                    let a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
+                    return CGPoint(x: a * p0.x + b * c1.x + c * c2.x + d * to.x, y: a * p0.y + b * c1.y + c * c2.y + d * to.y)
+                })
+                current = to
+            case .closeSubpath:
+                if let from = current, let to = subpathStart, from != to { segments.append([from, to]) }
+                current = subpathStart
+            }
+        }
+        guard !segments.isEmpty else { return nil }
+        func length(_ points: [CGPoint]) -> Double {
+            zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) }
+        }
+        let total = segments.reduce(0) { $0 + length($1) }
+        // The time each segment starts and ends.
+        var bounds: [Double]
+        if paced, total > 0 {
+            bounds = [0]
+            for segment in segments { bounds.append(bounds[bounds.count - 1] + length(segment) / total) }
+        } else if let keyTimes, keyTimes.count == segments.count + 1 {
+            bounds = keyTimes
+        } else {
+            bounds = (0...segments.count).map { Double($0) / Double(segments.count) }
+        }
+        var samples: [PathSample] = []
+        for (index, segment) in segments.enumerated() {
+            let (t0, t1) = (bounds[index], bounds[index + 1])
+            let segmentLength = length(segment)
+            var walked = 0.0
+            for (step, point) in segment.enumerated() {
+                if step > 0 { walked += distance(segment[step - 1], point) }
+                // A segment's start repeats the previous one's end at the same time, with the new
+                // direction, so a turn at a corner is sudden as Core Animation's is.
+                // Within a segment: by length when paced, else along the curve's parameter.
+                let fraction = paced ? (segmentLength > 0 ? walked / segmentLength : 1) : Double(step) / Double(segment.count - 1)
+                let ahead = step + 1 < segment.count ? segment[step + 1] : point
+                let behind = step > 0 ? segment[step - 1] : point
+                let direction = ahead != point ? (point, ahead) : (behind, point)
+                let angle = Double(_atan2(direction.1.y - direction.0.y, direction.1.x - direction.0.x))
+                samples.append(PathSample(time: t0 + (t1 - t0) * fraction, point: point, angle: angle))
+            }
+        }
+        return samples
     }
 }
 
@@ -184,7 +406,8 @@ open class CAAnimationGroup: CAAnimation {
 
 /// A layer property an animation names: `opacity`, `position`, `position.x` / `.y`, `bounds`,
 /// `bounds.size.width` / `.height`, `transform`, `transform.scale`, `transform.rotation` (`.z`),
-/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`.
+/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, and a shape
+/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`.
 struct LayerKeyPath {
     enum Component { case whole, x, y, width, height, scale, rotation }
     let property: AnimatableProperty
@@ -207,24 +430,17 @@ struct LayerKeyPath {
         case "backgroundColor": property = .backgroundColor; component = .whole
         case "borderColor": property = .borderColor; component = .whole
         case "shadowOpacity": property = .shadowOpacity; component = .whole
+        case "strokeStart": property = .strokeStart; component = .whole
+        case "strokeEnd": property = .strokeEnd; component = .whole
+        case "lineWidth": property = .lineWidth; component = .whole
+        case "fillColor": property = .fillColor; component = .whole
+        case "strokeColor": property = .strokeColor; component = .whole
         default: return nil
         }
     }
 
     /// The layer's model value of the property.
-    @MainActor func value(of layer: CALayer) -> AnimatableValue {
-        switch property {
-        case .opacity: return .scalar(Double(layer.opacity))
-        case .position: return .point(layer.position)
-        case .bounds: return .rect(layer.bounds)
-        case .transform: return .transform(layer.transform.affine)
-        case .cornerRadius: return .scalar(Double(layer.cornerRadius))
-        case .borderWidth: return .scalar(Double(layer.borderWidth))
-        case .backgroundColor: return .color(layer.backgroundColor.flatMap { RGBA(cgColor: $0) })
-        case .borderColor: return .color(layer.borderColor.flatMap { RGBA(cgColor: $0) })
-        case .shadowOpacity: return .scalar(Double(layer.shadowOpacity))
-        }
-    }
+    @MainActor func value(of layer: CALayer) -> AnimatableValue { layer.modelValue(property) }
 
     /// The value painting shows now (a running animation's, else the model's).
     @MainActor func current(of layer: CALayer) -> AnimatableValue {
@@ -246,7 +462,7 @@ struct LayerKeyPath {
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth:
                 return number.map { .scalar($0) }
             case .position:
                 return (any as? CGPoint).map { .point($0) }
@@ -255,7 +471,7 @@ struct LayerKeyPath {
             case .transform:
                 if let transform = any as? CATransform3D { return .transform(transform.affine) }
                 return (any as? CGAffineTransform).map { .transform($0) }
-            case .backgroundColor, .borderColor:
+            case .backgroundColor, .borderColor, .fillColor, .strokeColor:
                 return Self.color(any).map { .color($0) }
             }
         case .x: return number.map { .point(CGPoint(x: CGFloat($0), y: model.point.y)) }

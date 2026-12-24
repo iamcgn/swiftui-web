@@ -235,6 +235,11 @@ extension PlatformMetrics {
     package static var alertStackedButtonGap: CGFloat { current.alertStackedButtonGap }
     package static var alertRowButtonInset: CGFloat { current.alertRowButtonInset }
     package static var alertTitleLineSpacing: CGFloat { current.alertTitleLineSpacing }
+    package static var alertMessageLineSpacing: CGFloat { current.alertMessageLineSpacing }
+    package static var alertTitleFontWeight: Int { current.alertTitleFontWeight }
+    package static var alertButtonFontWeight: Int { current.alertButtonFontWeight }
+    package static var alertCancelFontWeight: Int { current.alertCancelFontWeight }
+    package static var alertButtonTextDrop: CGFloat { current.alertButtonTextDrop }
     package static var alertCancelFilled: Bool { current.alertCancelFilled }
     package static var alertPlainButtonColorIsAccent: Bool { current.alertPlainButtonColorIsAccent }
     package static var alertDestructiveColor: RGBA { current.alertDestructiveColor }
@@ -264,10 +269,15 @@ extension PlatformMetrics {
     package static var tabBarGlassSigma: CGFloat { current.tabBarGlassSigma }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
+    package static var tabPillEdge: CGFloat { current.tabPillEdge }
+    package static var tabPillOverlap: CGFloat { current.tabPillOverlap }
+    package static var tabPillMaximumOverlap: CGFloat { current.tabPillMaximumOverlap }
+    package static var tabPillLabelPadding: CGFloat { current.tabPillLabelPadding }
+    package static var tabBarCapsuleMinimumSideInset: CGFloat { current.tabBarCapsuleMinimumSideInset }
     package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }
-    package static var tabIconTop: CGFloat { current.tabIconTop }
+    package static var tabIconCentre: CGFloat { current.tabIconCentre }
     package static var tabLabelSize: CGFloat { current.tabLabelSize }
     package static var tabLabelBaseline: CGFloat { current.tabLabelBaseline }
     package static var datePills: Bool { current.datePills }
@@ -682,11 +692,13 @@ extension PlatformMetrics {
     package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
     package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
     package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
+    package static var disabledLinkRowOpacity: Double { current.disabledLinkRowOpacity }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }
     package static var navigationLargeTitleTop: CGFloat { current.navigationLargeTitleTop }
     package static var navigationTitleInset: CGFloat { current.navigationTitleInset }
     package static var navigationLargeTitleCollapse: CGFloat { current.navigationLargeTitleCollapse }
+    package static var navigationLargeTitleGlassBlur: CGFloat { current.navigationLargeTitleGlassBlur }
     package static var navigationGlassHeight: CGFloat { current.navigationGlassHeight }
     package static var navigationSubtitleLargeExtra: CGFloat { current.navigationSubtitleLargeExtra }
     package static var navigationSubtitleLargeTitleShift: CGFloat { current.navigationSubtitleLargeTitleShift }

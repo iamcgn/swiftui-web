@@ -17,7 +17,7 @@ package protocol _ListGroundProviding: AnyObject {
 }
 
 @MainActor
-package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving {
+package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling {
     package var _groundColor: Color? { profile.cards ? profile.background : nil }
     package private(set) var child: TypedNode<Content>!
     private let identifier: Int
@@ -305,6 +305,31 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             backgrounds[key] = nil
         }
         layoutStrips()
+        updateSectionIndex()
+    }
+
+    // MARK: Section index
+
+    /// Registers these rows with the list's section index (iOS 26 `sectionIndexLabel`).
+    private func updateSectionIndex() {
+        view.sectionIndex?.rows = self
+    }
+
+    /// Scrolls the entry's section to the top of the viewport: by its place when it has been
+    /// made, else by its `ForEach` identity, which a lazy list makes it from.
+    package func scrollToIndexedSection(_ entry: _SectionIndexEntry) {
+        var ancestor = parent
+        while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }
+        guard let viewport = ancestor, let scrollable = viewport as? _Scrollable else { return }
+        let made = elements.first { element in
+            element.isSectionStart && element.node.layoutValue(for: SectionIndexLabelKey.self)?.text.resolvedString == entry.label
+        }
+        if let made {
+            let delta = frameInRoot.minY + made.frame.minY - viewport.frameInRoot.minY
+            _ = scrollable.scroll(by: CGSize(width: 0, height: delta))
+        } else if let id = entry.id, let target = viewport as? _ScrollTarget {
+            _ = target.scrollTo(id: id, anchor: .top)
+        }
     }
 
     override package var paintedChildren: [ViewNode] { elements.map(\.node) }
@@ -462,7 +487,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
             if editingAccessories, element.kind == .row { paintEditAccessories(for: element, into: &list, context: context) }
             // iOS: a navigation link row shows a chevron at its trailing edge.
-            if profile.linkChevron, element.kind == .row, element.node.layoutValue(for: NavigationLinkActivationKey.self) != nil {
+            if profile.linkChevron, element.kind == .row, let link = element.node.layoutValue(for: NavigationLinkActivationKey.self) {
                 let size = PlatformMetrics.listLinkChevronSize
                 let right = context.origin.x + element.contentFrame.maxX - PlatformMetrics.listLinkChevronTrailing
                 let midY = context.origin.y + element.frame.midY
@@ -470,7 +495,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 chevron.move(to: CGPoint(x: right - size.width, y: midY - size.height / 2))
                 chevron.addLine(to: CGPoint(x: right, y: midY))
                 chevron.addLine(to: CGPoint(x: right - size.width, y: midY + size.height / 2))
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha)))
+                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
             }
         }
         // Rows removed under an animation linger as ghosts until their transition ends.

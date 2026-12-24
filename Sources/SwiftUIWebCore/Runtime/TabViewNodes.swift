@@ -115,7 +115,8 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
                 // The selected tab takes `tint(_:)` when set, as UIKit's tab bar takes tintColor.
                 let tint: Color = selected ? (environment._tint ?? .accentColor) : .primary
                 text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: .medium)).foregroundStyle(tint))
-                let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize)).foregroundStyle(tint))
+                // A tab bar draws the filled variant of its symbols (ios/tabs/badges: house.fill, bell.fill, envelope.fill).
+                let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize)).foregroundStyle(tint).symbolVariant(.fill))
                 if index < icons.count {
                     icons[index].update(view: icon, environment: environment, force: false)
                 } else {
@@ -145,21 +146,46 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         return result
     }
 
-    /// iOS: the capsule at the window's bottom, a slot per tab sharing its width, the selected
-    /// tab's pill in its slot.
+    /// iOS: the capsule at the window's bottom, as wide as its tabs need. Every tab takes the
+    /// same pill (the selected one's is drawn), wide enough for the longest label, and
+    /// neighbouring pills overlap a little; once the capsule would pass the window's margins the
+    /// pills overlap more, and past the most they may overlap they narrow (measured on the
+    /// iPhone SE simulator with one to five tabs, Docs/elements/TabView.md).
     private func planBottomBar(size: CGSize) -> (tabs: [Tab], bar: CGRect, selected: Int?) {
         var tabs = collectTabs()
         let selected = tabs.firstIndex { view.selection.isSelected($0.tag) } ?? (tabs.isEmpty ? nil : 0)
-        let inset = PlatformMetrics.tabBarCapsuleSideInset
-        let bar = CGRect(x: inset, y: size.height - PlatformMetrics.tabBarCapsuleBottomInset - PlatformMetrics.tabBarCapsuleHeight,
-                         width: max(0, size.width - 2 * inset), height: PlatformMetrics.tabBarCapsuleHeight)
-        let slot = tabs.isEmpty ? 0 : (bar.width - 2 * PlatformMetrics.tabBarInnerPadding) / CGFloat(tabs.count)
-        let pill = PlatformMetrics.tabPillSize
+        let labelWidth = tabs.compactMap { $0.shown?.sizeThatFits(.unspecified).width }.max() ?? 0
+        let geometry = Self.bottomBarGeometry(count: tabs.count, labelWidth: labelWidth, windowWidth: size.width)
+        let bar = CGRect(x: (size.width - geometry.barWidth) / 2, y: size.height - PlatformMetrics.tabBarCapsuleBottomInset - PlatformMetrics.tabBarCapsuleHeight,
+                         width: geometry.barWidth, height: PlatformMetrics.tabBarCapsuleHeight)
+        let pillHeight = PlatformMetrics.tabPillSize.height
         for index in tabs.indices {
-            let centre = bar.minX + PlatformMetrics.tabBarInnerPadding + slot * (CGFloat(index) + 0.5)
-            tabs[index].segment = CGRect(x: centre - pill.width / 2, y: bar.minY + PlatformMetrics.tabPillTop, width: pill.width, height: pill.height)
+            let x = bar.minX + PlatformMetrics.tabPillEdge + geometry.pitch * CGFloat(index)
+            tabs[index].segment = CGRect(x: x, y: bar.minY + PlatformMetrics.tabPillTop, width: geometry.pillWidth, height: pillHeight)
         }
         return (tabs, bar, selected)
+    }
+
+    /// The bottom bar's widths for `count` tabs whose longest label is `labelWidth` wide.
+    package static func bottomBarGeometry(count: Int, labelWidth: CGFloat, windowWidth: CGFloat) -> (barWidth: CGFloat, pillWidth: CGFloat, pitch: CGFloat) {
+        guard count > 0 else { return (0, 0, 0) }
+        let edge = PlatformMetrics.tabPillEdge, gaps = CGFloat(count - 1)
+        let available = max(0, windowWidth - 2 * PlatformMetrics.tabBarCapsuleMinimumSideInset - 2 * edge)
+        var pill = max(PlatformMetrics.tabPillSize.width, labelWidth + 2 * PlatformMetrics.tabPillLabelPadding)
+        var pitch = pill - PlatformMetrics.tabPillOverlap
+        if pill + gaps * pitch > available {
+            if count == 1 {
+                pill = available
+            } else {
+                pitch = (available - pill) / gaps
+                let most = PlatformMetrics.tabPillMaximumOverlap
+                if pill - pitch > most {
+                    pill = (available + gaps * most) / CGFloat(count)
+                    pitch = pill - most
+                }
+            }
+        }
+        return (2 * edge + pill + gaps * pitch, pill, pitch)
     }
 
     /// The `tabItem` node between `node` and this tab view, if the modifier wraps the leaf.
@@ -225,8 +251,8 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
     }
 
-    /// iOS: the symbol 7.5 below the pill's top and the label on its baseline 44 below it, both
-    /// centred in the slot; the content fills the area above the bar's region.
+    /// iOS: the symbol centred 19.5 below the pill's top and the label on its baseline 44 below it,
+    /// both centred in the pill; the content fills the area above the bar's region.
     private func layoutBottomBar() {
         let plan = planBottomBar(size: frame.size)
         tabs = plan.tabs
@@ -236,7 +262,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             let pill = tab.segment
             if let icon = tab.icon {
                 let size = icon.sizeThatFits(.unspecified)
-                icon.place(at: CGPoint(x: pill.midX - size.width / 2, y: pill.minY + PlatformMetrics.tabIconTop), anchor: .topLeading,
+                icon.place(at: CGPoint(x: pill.midX - size.width / 2, y: pill.minY + PlatformMetrics.tabIconCentre - size.height / 2), anchor: .topLeading,
                            proposal: ProposedViewSize(size), by: self)
             }
             if let shown = tab.shown {

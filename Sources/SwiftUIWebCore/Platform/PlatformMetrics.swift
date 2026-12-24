@@ -318,6 +318,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var alertStackedButtonGap: CGFloat = 8                // iOS 27: one or three or more buttons stack 8 apart; two share a row
     package var alertRowButtonInset: CGFloat = 0                  // iOS 27: the two-button row sits 4 further in than the stack
     package var alertTitleLineSpacing: CGFloat = 0                // iOS 27: a wrapped title's lines 5 further apart (one sample)
+    package var alertMessageLineSpacing: CGFloat = 0              // iOS 27: a wrapped message's lines 5 further apart (ios/dialog/basic)
+    package var alertTitleFontWeight = 700                        // iOS 27: semibold (600)
+    package var alertButtonFontWeight = 400                       // iOS 27: medium (500), the cancel button too
+    package var alertCancelFontWeight = 600
+    package var alertButtonTextDrop: CGFloat = 0                  // iOS 27: a button's title sits 1 below the capsule's centre
     package var alertCancelFilled = true                          // iOS 26: the cancel button filled with the accent under white; 27: grey like the rest, bold
     package var alertPlainButtonColorIsAccent = true              // iOS 26: plain buttons in the accent; 27: primary
     package var alertDestructiveColor: RGBA = RGBA(r: 255, g: 56, b: 60)
@@ -335,6 +340,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dialogArrowHeight: CGFloat = 13
     package var dialogArrowWidth: CGFloat = 24                    // approximate: the base of the arrow at the panel's edge
     package var dialogSourceGap: CGFloat = 1.25                   // from the arrow's tip to the source's edge
+    package var dialogEdgeMargin: CGFloat = 0                     // iOS 27: the panel's distance from the window's sides (ios/dialog/top-trailing)
     package var dialogCentredOnSource = false                     // iOS 27: the panel is centred on its source (no arrow), clamped to the window
     package var dialogGlassFill: RGBA = RGBA(r: 245, g: 246, b: 246)    // iOS: the material over white, no dim
     package var dialogButtonFillAlpha = 16.0 / 255                // (230) over the panel's 245
@@ -351,9 +357,19 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
+    /// The bottom bar's width (ios/tabs/basic, ios/tabs/badges; the rule measured with one to
+    /// five tabs on iOS 27.0): the first pill starts `tabPillEdge` inside the capsule, pills are
+    /// `tabPillOverlap` closer than their width, a pill holds the longest label with
+    /// `tabPillLabelPadding` at each side, the capsule stays `tabBarCapsuleMinimumSideInset`
+    /// off the window's edges by overlapping the pills up to `tabPillMaximumOverlap`.
+    package var tabPillEdge: CGFloat = 2
+    package var tabPillOverlap: CGFloat = 7.25
+    package var tabPillMaximumOverlap: CGFloat = 10.25
+    package var tabPillLabelPadding: CGFloat = 19
+    package var tabBarCapsuleMinimumSideInset: CGFloat = 23
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
-    package var tabIconTop: CGFloat = 7.5                         // from the pill's top
+    package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
@@ -856,11 +872,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronAlpha = 0.3
     package var listLinkChevronColor = RGBA(r: 60, g: 60, b: 67)       // tertiaryLabel: (197, 197, 199) over white at 0.3 (ios/nav/basic, ios/controls/settings)
     package var listLinkChevronColorDark = RGBA(r: 235, g: 235, b: 245) // the dark tertiaryLabel (UIKit's documented value; no dark golden shows a chevron)
+    package var disabledLinkRowOpacity = 0.5                       // a link row with no stack above it: label and chevron (iOS 26/27, macOS 27)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
+    package var navigationLargeTitleGlassBlur: CGFloat = 0             // iOS: the sigma the bar's glass blurs the scrolling large title with
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
     // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
     package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
