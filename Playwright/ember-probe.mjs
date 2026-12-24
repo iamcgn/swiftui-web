@@ -7,13 +7,14 @@
 // JSON file through FileManager → localStorage), a search on hn.algolia.com from the Search
 // tab's searchable field, the Settings screen (its cache size through the byte-count format),
 // and a reload that skips the onboarding (UserDefaults) and keeps the bookmark.
-//   node ember-probe.mjs http://127.0.0.1:8779/index.html?platform=ios [--out ../.build/apps/ember]
+//   node ember-probe.mjs http://127.0.0.1:8779/index.html?platform=ios [--out ../.build/apps/ember] [--fake-feed]
 // Evidence goes to --out whatever happens: report.json (the tested commit, the app's pinned
 // revision, every flow's outcome, the problems, `full_app_pass`), the screenshots, a trace.
 // The story favicons come from icons.duckduckgo.com, which sends no CORS header: the browser
 // refuses them (the console says so for each) and the app shows its globe fallback — the app's
 // own path for a failed favicon, counted in `favicons_refused`, not a problem of the run.
 import { chromium } from 'playwright';
+import { installFakeHackerNews } from './ember-fake-hn.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -22,6 +23,7 @@ const url = process.argv[2];
 const outIndex = process.argv.indexOf('--out');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = outIndex > 0 ? process.argv[outIndex + 1] : join(root, '.build', 'apps', 'ember');
+const fakeFeed = process.argv.includes('--fake-feed');
 mkdirSync(out, { recursive: true });
 const git = (args) => { try { return execSync(`git ${args}`, { cwd: root, encoding: 'utf8' }).trim(); } catch { return 'unknown'; } };
 const dirty = git('status --porcelain --untracked-files=normal').split('\n').filter(Boolean);
@@ -169,7 +171,10 @@ process.on('unhandledRejection', async (e) => { problems.push('unhandled: ' + (e
 let releaseTopStories;
 const topStoriesHeld = new Promise(resolve => { releaseTopStories = resolve; });
 let topStoriesWaited = 0;
-await page.route(/hacker-news\.firebaseio\.com\/v0\/topstories\.json/, async route => { topStoriesWaited++; await topStoriesHeld; await route.continue(); });
+// With --fake-feed the app's two APIs come from ember-fake-hn.mjs (installed first, so the hold
+// below falls back to it); without it they are the live ones.
+if (fakeFeed) { await installFakeHackerNews(page); report.notes.push('--fake-feed: the Hacker News APIs were answered by ember-fake-hn.mjs, not the live ones.'); }
+await page.route(/hacker-news\.firebaseio\.com\/v0\/topstories\.json/, async route => { topStoriesWaited++; await topStoriesHeld; await route.fallback(); });
 begin('launch');
 await page.goto(url, { waitUntil: 'commit', timeout: 180000 });
 await loaded();
