@@ -684,6 +684,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var unavailableActionsGap: CGFloat = 6
     package var unavailableBottomPadding: CGFloat = 26
     package var unavailableActionsBottomPadding: CGFloat = 20
+    /// iOS 27 (ios/unavailable/sizes, probed 2026-12-23): the title in the primary colour and the
+    /// symbol in the secondary one (macOS: secondary and tertiary), the actions at the small
+    /// control size (a plain button's title in the subheadline style, 36.5 × 21 for "Retry").
+    package var unavailableTitleIsPrimary = false
+    package var unavailableIconIsSecondary = false
+    package var unavailableActionsAreSmall = false
 
     // Lazy grids (macOS 26.2: fixture lazy/grids, Docs/elements/Lazy.md)
     package var gridItemSpacing: CGFloat = 8

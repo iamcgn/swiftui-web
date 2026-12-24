@@ -41,7 +41,8 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
 
 /// The unavailable view's column: the label (with or without its icon), the description 6
 /// below it and 12 above what follows, the actions 6 below, 20 above everything and 26 beneath
-/// (20 when there are actions).
+/// (20 when there are actions). iOS has its own measures (16 above, 3, 27, 3, 19 and 16; small
+/// actions): `PlatformMetricsIOS`, `ios/unavailable/sizes`.
 struct _UnavailableColumn<Label: View, Description: View, Actions: View>: View {
     let label: Label
     let description: Description
@@ -57,7 +58,11 @@ struct _UnavailableColumn<Label: View, Description: View, Actions: View>: View {
                     .padding(.top, PlatformMetrics.unavailableDescriptionGap).padding(.bottom, PlatformMetrics.unavailableDescriptionBottom)
             }
             if hasActions {
-                HStack { actions }.padding(.top, PlatformMetrics.unavailableActionsGap)
+                let row = HStack { actions }
+                Group {
+                    if PlatformMetrics.unavailableActionsAreSmall { row.controlSize(.small) } else { row }
+                }
+                .padding(.top, PlatformMetrics.unavailableActionsGap)
             }
         }
         .padding(.top, PlatformMetrics.unavailableTopPadding)
@@ -67,7 +72,8 @@ struct _UnavailableColumn<Label: View, Description: View, Actions: View>: View {
 }
 
 /// The unavailable view's label: the icon (a symbol at 36 pt, the tertiary colour) above the
-/// title (title3 bold, secondary), 24 apart, both centred; without the icon when the column
+/// title (title3 bold, secondary), 24 apart, both centred (iOS: 40.5 pt and secondary, a
+/// primary title 20 below); without the icon when the column
 /// does not fit (`ViewThatFits` above).
 struct _UnavailableLabelStyle: LabelStyle {
     let showsIcon: Bool
@@ -75,9 +81,11 @@ struct _UnavailableLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: PlatformMetrics.unavailableIconGap) {
             if showsIcon {
-                configuration.icon.font(.system(size: PlatformMetrics.unavailableIconSize)).foregroundStyle(.tertiary)
+                configuration.icon.font(.system(size: PlatformMetrics.unavailableIconSize))
+                    .foregroundStyle(PlatformMetrics.unavailableIconIsSecondary ? HierarchicalShapeStyle.secondary : .tertiary)
             }
-            configuration.title.font(.title3).fontWeight(.bold).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            configuration.title.font(.title3).fontWeight(.bold)
+                .foregroundStyle(PlatformMetrics.unavailableTitleIsPrimary ? HierarchicalShapeStyle.primary : .secondary).multilineTextAlignment(.center)
         }
     }
 }

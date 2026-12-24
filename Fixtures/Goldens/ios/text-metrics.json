@@ -10710,6 +10710,12 @@
       "lastBaseline" : 16,
       "width" : 102.5
     },
+    "style:subheadline||Retry" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 36.5
+    },
     "style:subheadline||Save" : {
       "firstBaseline" : 16,
       "height" : 21,
@@ -10914,6 +10920,12 @@
       "lastBaseline" : 244,
       "width" : 0
     },
+    "style:subheadline|0.0|Retry" : {
+      "firstBaseline" : 16,
+      "height" : 113,
+      "lastBaseline" : 108,
+      "width" : 0
+    },
     "style:subheadline|0.0|Save" : {
       "firstBaseline" : 16,
       "height" : 88,
@@ -10973,6 +10985,12 @@
       "height" : 21,
       "lastBaseline" : 16,
       "width" : 84.5
+    },
+    "style:subheadline|320.0|Retry" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 36.5
     },
     "style:title:AXXXL||Title" : {
       "firstBaseline" : 58.5,
