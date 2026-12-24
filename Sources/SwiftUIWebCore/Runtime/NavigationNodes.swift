@@ -793,6 +793,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             for (((group, bar), chrome), bottom) in zip(zip(placed, chromes), bottoms) {
                 let taken = (bar?.height ?? 0) + (chrome?.top ?? 0) + (chrome?.bottom ?? 0) + bottom
                 let inner = taken > 0 ? ProposedViewSize(width: proposal.width, height: proposal.height.map { max(0, $0 - taken) }) : proposal
+                // macOS 27 centres each layer in the frame itself (a 44 pt root under a 16 pt
+                // presented screen hangs 14 out above and below); 26.6 grew the box to the
+                // largest layer (nav/path-change).
+                if PlatformMetrics.navigationLayersCentreInFrame { continue }
                 for node in group {
                     let size = node.sizeThatFits(inner)
                     box.width = max(box.width, size.width)

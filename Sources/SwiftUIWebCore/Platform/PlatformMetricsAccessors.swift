@@ -686,6 +686,7 @@ extension PlatformMetrics {
     package static var popUpChevronRise: CGFloat { current.popUpChevronRise }
     package static var destructiveColor: RGBA { current.destructiveColor }
     package static var segmentedSelectedDark: RGBA { current.segmentedSelectedDark }
+    package static var navigationLayersCentreInFrame: Bool { current.navigationLayersCentreInFrame }
     package static var listGroupedMargin: CGFloat { current.listGroupedMargin }
     package static var listGroupedContentInset: CGFloat { current.listGroupedContentInset }
     package static var listGroupedCornerRadius: CGFloat { current.listGroupedCornerRadius }
