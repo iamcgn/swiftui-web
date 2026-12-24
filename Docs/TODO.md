@@ -31,6 +31,7 @@ Generated from `Docs/todo.json` by `scripts/gen-progress.py`; edit the JSON, not
 
 ## Landed
 
+- ☑ 2026-12-24 **Symbol stand-ins at the SF Symbol's size and weight** `sw-symbol-ink` · SwiftUI · Image
 - ☑ 2026-10-23 **Speech, audio and notifications for the web** `pf-non-web-frameworks` · Platform · wasm
 - ☑ 2026-10-23 **Open-source apps as a check** `ap-app-ports` · Platform · Examples
 - ☑ 2026-10-23 **Speech over the Web Speech API** `pf-speech` · Platform · Platform
