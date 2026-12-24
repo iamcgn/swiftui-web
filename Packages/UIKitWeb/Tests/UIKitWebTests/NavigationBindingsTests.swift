@@ -230,7 +230,9 @@ extension UIMutableTraits {
     }
 
     @Test func aTextFieldsCaretMovesPastATrailingSpace() {
+        let (_, _, root) = scene()
         let field = UITextField(frame: CGRect(x: 20, y: 20, width: 280, height: 34))
+        root.view.addSubview(field)
         field.text = "Hello  "
         let afterWord = field.caretRect(for: UITextPosition(offset: 5)).minX
         let afterSpace = field.caretRect(for: UITextPosition(offset: 6)).minX
