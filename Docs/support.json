@@ -380,6 +380,7 @@
           "fixtures": [
             "canvas/basic",
             "canvas/sizing",
+            "canvas/shadow",
             "canvas/images",
             "canvas/tiled-source"
           ]
@@ -1275,11 +1276,12 @@
         {
           "api": "shadow(color:radius:x:y:) / Color.RGBColorSpace inits",
           "status": "full",
-          "notes": "A shadow group in the display list (op 18) around every element of the view (one around the composite under a compositingGroup); the browser and CoreGraphics painters blur the composite with sigma = radius; the default third-opaque linear black; Tier C pixel-identical (Docs/elements/Effects.md)",
+          "notes": "A shadow group in the display list (op 18) around every element of the view (one around the composite under a compositingGroup); the browser and CoreGraphics painters blur the composite with sigma = radius; the default third-opaque linear black; Tier C pixel-identical (Docs/elements/Effects.md) Inside a drawingGroup and in a Canvas, where SwiftUI's own renderer draws, the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid stroke blurs with sigma = radius / 2, as measured (2026-12-23, effects/shadow-group, canvas/shadow); the renderer's rounder shadow corners are not reproduced.",
           "fixtures": [
             "effects/shadow",
             "effects/shadow-profile",
-            "effects/shadow-offset"
+            "effects/shadow-offset",
+            "effects/shadow-group"
           ]
         },
         {
@@ -1335,10 +1337,11 @@
         {
           "api": "compositingGroup / drawingGroup / per-element effects",
           "status": "full",
-          "notes": "opacity, shadow, colour effects, blur and blendMode apply to every element of a view as SwiftUI does; compositingGroup and drawingGroup collect them into one group first. drawingGroup's opaque and colorMode are accepted: measured 2026-10-11, opaque leaves transparent pixels transparent and no colour mode changes a gradient's or an opacity's pixels, so nothing is rasterised (a gradient under a drawing group blends a few units differently from one outside, within Oklab's tolerance)",
+          "notes": "opacity, shadow, colour effects, blur and blendMode apply to every element of a view as SwiftUI does; compositingGroup and drawingGroup collect them into one group first. drawingGroup's opaque and colorMode are accepted: measured 2026-10-11, opaque leaves transparent pixels transparent and no colour mode changes a gradient's or an opacity's pixels, so nothing is rasterised (a gradient under a drawing group blends a few units differently from one outside, within Oklab's tolerance) A drawingGroup cuts its content off at the view's bounds, as measured (a shadow with no room inside the group does not show), and its simple shapes' shadows blur half as wide (2026-12-23, effects/shadow-group).",
           "fixtures": [
             "effects/compositing",
-            "effects/corners"
+            "effects/corners",
+            "effects/shadow-group"
           ]
         },
         {

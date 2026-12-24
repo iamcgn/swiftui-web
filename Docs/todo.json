@@ -645,6 +645,20 @@
       "done": "2026-10-04"
     },
     {
+      "id": "sw-renderer-shadows",
+      "framework": "SwiftUI",
+      "area": "Effects",
+      "title": "Shadows drawn by SwiftUI's renderer: canvases and drawing groups",
+      "detail": "Done 2026-12-23: measured on macOS 27 (canvas/shadow, effects/shadow-group), SwiftUI's renderer blurs the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid stroke with sigma = radius / 2, and every other shadow with sigma = radius as the window's layers do. Canvas operations and views inside a drawingGroup now follow that; a drawingGroup also cuts its content off at its bounds. Open: the fast shadows' rounder corners and fainter rings, capsules, and rectangles turned by other than a quarter turn.",
+      "kind": "approximate",
+      "priority": "soon",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Effects.md"
+      ],
+      "done": "2026-12-23"
+    },
+    {
       "id": "sw-animation",
       "framework": "SwiftUI",
       "area": "Animation",

@@ -242,6 +242,7 @@ public struct GraphicsContext {
         if let mode = blendMode._displayMode, mode != .normal { effects.append(.blend(mode)) }
         var context = PaintContext(origin: .zero, scale: recorder.scale)
         context.effects = effects
+        context.rasterized = true   // SwiftUI's renderer draws a canvas (the shadows of simple shapes)
         for mask in layerMasks {
             recorder.list.append(.beginMask(bounds: bounds))
             recorder.list.commands += mask

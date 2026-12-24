@@ -17,6 +17,12 @@ public struct PaintContext {
     /// A colour that replaces every text's (a list's selected row in a focused list paints
     /// its text white); nil for the texts' own.
     public var foregroundOverride: RGBA?
+    /// Whether the node is drawn by SwiftUI's own renderer rather than the window's layers: a
+    /// canvas's drawing, and the views inside a `drawingGroup`. That renderer blurs the shadow
+    /// of a filled rectangle, rounded rectangle or circle, and of a circle's solid stroke, half
+    /// as wide as it blurs anything else's and as the layers blur every shadow (measured,
+    /// Docs/elements/Effects.md).
+    public var rasterized = false
 
     public init(origin: CGPoint, scale: CGFloat) {
         self.origin = origin
@@ -42,13 +48,15 @@ public struct PaintContext {
         child.clipRect = clipRect
         child.effects = effects
         child.foregroundOverride = foregroundOverride
+        child.rasterized = rasterized
         return child
     }
 
     /// Wraps a leaf's or a group's drawing in the pending effects: the group commands opened
     /// over `bounds` before `body` runs and closed after it. Nothing is emitted when `body`
     /// draws nothing.
-    public func withEffects(_ bounds: CGRect, into list: inout DisplayList, _ body: (inout DisplayList) -> Void) {
+    /// `composite` says the drawing is a group's composite rather than one element's.
+    public func withEffects(_ bounds: CGRect, into list: inout DisplayList, composite: Bool = false, _ body: (inout DisplayList) -> Void) {
         guard !effects.isEmpty else {
             body(&list)
             return
@@ -62,9 +70,38 @@ public struct PaintContext {
         let box = painted.isNull ? bounds : bounds.union(painted)
         let inner = Array(list.commands[mark...])
         list.commands.removeSubrange(mark...)
-        for effect in effects { list.append(effect.begin(bounds: box)) }
+        let narrow = rasterized && !composite && effects.contains { if case .shadow = $0 { return true } else { return false } }
+            && PaintContext.drawsOneSimpleShape(inner)
+        for effect in effects { list.append(effect.begin(bounds: box, narrowShadow: narrow)) }
         list.commands += inner
         for _ in effects { list.append(.endGroup) }
+    }
+}
+
+extension PaintContext {
+    /// Whether `commands` draw one shape whose shadow SwiftUI's renderer blurs half as wide: a
+    /// fill of a rectangle, a rounded rectangle or a circle, or a circle's solid stroke, under
+    /// any transform or clip.
+    static func drawsOneSimpleShape(_ commands: [DisplayCommand]) -> Bool {
+        var found = false
+        for command in commands {
+            switch command {
+            case .save, .restore, .concat, .clipRect, .clipRRect, .clipPath:
+                continue
+            case .fillRect, .fillRRect:
+                guard !found else { return false }
+                found = true
+            case .fillPath(let path, _, _), .fillGradient(let path, _, _):
+                guard !found, path.isRoundedRectangle else { return false }
+                found = true
+            case .strokePath(let path, let style, _), .strokeGradient(let path, let style, _):
+                guard !found, style.dash.isEmpty, path.isCircle else { return false }
+                found = true
+            default:
+                return false
+            }
+        }
+        return found
     }
 }
 
@@ -76,10 +113,11 @@ public enum PendingEffect: Equatable, Sendable {
     case blend(BlendMode)
 
     /// The command that opens this effect's group over `bounds` (closed by `endGroup`).
-    public func begin(bounds: CGRect) -> DisplayCommand {
+    /// `narrowShadow` halves a shadow's blur (`PaintContext.rasterized`).
+    public func begin(bounds: CGRect, narrowShadow: Bool = false) -> DisplayCommand {
         switch self {
         case .opacity(let opacity): return .beginGroup(opacity: opacity)
-        case .shadow(let color, let radius, let offset): return .beginShadow(color, radius: radius, offset: offset)
+        case .shadow(let color, let radius, let offset): return .beginShadow(color, radius: narrowShadow ? radius / 2 : radius, offset: offset)
         case .filter(let filter): return .beginFilter(filter, bounds: bounds)
         case .blend(let mode): return .beginBlend(mode, bounds: bounds)
         }

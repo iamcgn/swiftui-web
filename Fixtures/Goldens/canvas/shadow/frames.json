@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/shadow",
+  "frames" : {
+    "canvas" : {
+      "height" : 340,
+      "width" : 360,
+      "x" : 20,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 360,
+    "width" : 400
+  }
+}
