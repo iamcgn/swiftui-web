@@ -487,7 +487,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
             if editingAccessories, element.kind == .row { paintEditAccessories(for: element, into: &list, context: context) }
             // iOS: a navigation link row shows a chevron at its trailing edge.
-            if profile.linkChevron, element.kind == .row, element.node.layoutValue(for: NavigationLinkActivationKey.self) != nil {
+            if profile.linkChevron, element.kind == .row, let link = element.node.layoutValue(for: NavigationLinkActivationKey.self) {
                 let size = PlatformMetrics.listLinkChevronSize
                 let right = context.origin.x + element.contentFrame.maxX - PlatformMetrics.listLinkChevronTrailing
                 let midY = context.origin.y + element.frame.midY
@@ -495,7 +495,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 chevron.move(to: CGPoint(x: right - size.width, y: midY - size.height / 2))
                 chevron.addLine(to: CGPoint(x: right, y: midY))
                 chevron.addLine(to: CGPoint(x: right - size.width, y: midY + size.height / 2))
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha)))
+                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
             }
         }
         // Rows removed under an animation linger as ghosts until their transition ends.
