@@ -160,7 +160,6 @@ public enum GoldenBaselines {
         "matched/anchors",
         "matched/follower",
         "menu/basic",
-        "nav/path-change",
         "observable/object",
         "paint/background-overlay",
         "paint/clipping",

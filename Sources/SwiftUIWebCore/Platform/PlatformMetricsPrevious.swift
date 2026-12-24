@@ -12,6 +12,9 @@
 extension PlatformMetricsTable {
     /// macOS 26.2's values of the metrics the macOS 27.0.1 goldens moved.
     package static func applyMacOS26(to t: PlatformMetricsTable) {
+        // macOS 26.6 centred a navigation stack's layers in a box as large as the largest one
+        // (nav/path-change on its 26.6.2 golden; any fixture still on that baseline).
+        t.navigationLayersCentreInFrame = false
     }
 
     /// iOS 26.0's values of the metrics the iOS 27.2 goldens moved.
