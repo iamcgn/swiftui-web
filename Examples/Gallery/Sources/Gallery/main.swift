@@ -286,6 +286,7 @@ final class Gallery {
         host!.mount(AnyView(
             instance.view
                 .frame(width: size.width, height: size.height)
+                .fixtureRasterized(fixture.rasterized)
                 // An iPhone draws a black window behind a dark fixture; the page stays light.
                 .background(fixture.platform == .iOS && fixture.colorScheme == .dark ? Color.black : Color.clear)
                 .environment(\.colorScheme, fixture.colorScheme)

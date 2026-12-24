@@ -369,9 +369,13 @@ public struct GraphicsContext {
             list.commands += inner.commands
             return box
         }
+        // SwiftUI's renderer draws a canvas: the shadow of one simple shape blurs half as wide
+        // (`PaintContext.rasterized`, `canvas/shadow`).
+        let narrow = split == stages.endIndex && effects.contains { if case .shadow = $0 { return true } else { return false } }
+            && PaintContext.drawsOneSimpleShape(inner.commands)
         var begins: [DisplayCommand] = []
         for effect in effects.reversed() {
-            begins.append(effect.begin(bounds: box))
+            begins.append(effect.begin(bounds: box, narrowShadow: narrow))
             switch effect {
             case .filter(.blur(let radius, let opaque)) where !opaque:
                 box = box.insetBy(dx: -(radius * 3).rounded(.up), dy: -(radius * 3).rounded(.up))

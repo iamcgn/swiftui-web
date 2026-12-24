@@ -120,6 +120,49 @@ public struct Path: Equatable, Sendable {
 
     public var isEmpty: Bool { elements.isEmpty }
 
+    /// Whether the path is one closed outline of horizontal and vertical lines with curved
+    /// corners between them: a rectangle, a rounded rectangle (uniform or not), a capsule or a
+    /// circle. An ellipse that is not a circle is not one, nor is an outline with a slanted
+    /// side. SwiftUI's renderer draws the shadows of these shapes differently
+    /// (`PaintContext.withEffects`).
+    public var isRoundedRectangle: Bool {
+        guard case .move(let start)? = elements.first, elements.last == .closeSubpath else { return false }
+        func aligned(_ a: CGPoint, _ b: CGPoint) -> Bool { abs(a.x - b.x) < 1e-6 || abs(a.y - b.y) < 1e-6 }
+        var point = start
+        var lines = 0, curves = 0
+        for element in elements.dropFirst().dropLast() {
+            switch element {
+            case .move, .closeSubpath: return false
+            case .line(let to):
+                guard aligned(point, to) else { return false }
+                if to != point { lines += 1 }
+                point = to
+            case .quadCurve(let to, _), .curve(let to, _, _):
+                if to != point { curves += 1 }
+                point = to
+            }
+        }
+        guard aligned(point, start) else { return false }
+        if curves == 0 { return lines >= 3 && lines <= 4 }
+        // Curves alone: a circle, or a rounded rectangle whose corners meet (a capsule's
+        // continuous corners take more than an ellipse's four curves).
+        if lines == 0 { return isCircle || curves > 4 }
+        return lines <= 4
+    }
+
+    /// Whether the path is one closed outline of curves alone, as wide as it is tall: a circle
+    /// as `addEllipse` and the rounded rectangles draw it.
+    public var isCircle: Bool {
+        guard case .move? = elements.first, elements.last == .closeSubpath, elements.count >= 6 else { return false }
+        for element in elements.dropFirst().dropLast() {
+            switch element {
+            case .quadCurve, .curve: continue
+            default: return false
+            }
+        }
+        return abs(bounds.width - bounds.height) < 1e-3
+    }
+
     /// The tight bounding rectangle of the path (curves by their extrema, as SwiftUI's;
     /// `CGRect.null` for an empty path).
     public var boundingRect: CGRect { bounds }

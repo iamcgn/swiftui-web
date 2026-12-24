@@ -439,5 +439,43 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse]
+    /// The shadow filter's blur profile, offsets and default colour, by what casts the shadow.
+    public static let shadow = Fixture("canvas/shadow", size: CGSize(width: 400, height: 360)) {
+        Canvas { context, size in
+            var blur10 = context
+            blur10.addFilter(.shadow(color: .black, radius: 10))
+            blur10.fill(Path(CGRect(x: 30, y: 30, width: 60, height: 60)), with: .color(.black))
+            var blur4 = context
+            blur4.addFilter(.shadow(color: .black, radius: 4, x: 10))
+            blur4.fill(Path(CGRect(x: 150, y: 30, width: 60, height: 60)), with: .color(.black))
+            var sharp = context
+            sharp.addFilter(.shadow(color: .red, radius: 0, x: 5, y: 5))
+            sharp.fill(Path(CGRect(x: 270, y: 30, width: 60, height: 60)), with: .color(.black))
+            var offset = context
+            offset.addFilter(.shadow(color: .black, radius: 8, x: 4, y: 4))
+            offset.fill(Path(ellipseIn: CGRect(x: 30, y: 150, width: 60, height: 60)), with: .color(.blue))
+            var plain = context
+            plain.addFilter(.shadow(radius: 16))
+            plain.fill(Path(CGRect(x: 150, y: 150, width: 60, height: 60)), with: .color(.green))
+            var line = context
+            line.addFilter(.shadow(color: .black, radius: 3, x: 0, y: 6))
+            line.stroke(Path(CGRect(x: 280, y: 160, width: 50, height: 40)), with: .color(.orange), lineWidth: 6)
+            // The renderer blurs the shadow of a filled rectangle, rounded rectangle or circle
+            // and of a circle's stroke half as wide as any other drawing's: the same radius on
+            // an outline with a slanted side, an ellipse, a ring and a rounded rectangle.
+            var six = context
+            six.addFilter(.shadow(color: .black, radius: 6))
+            var slanted = Path()
+            slanted.move(to: CGPoint(x: 20, y: 260)); slanted.addLine(to: CGPoint(x: 80, y: 260))
+            slanted.addLine(to: CGPoint(x: 80, y: 320)); slanted.addLine(to: CGPoint(x: 30, y: 320)); slanted.closeSubpath()
+            six.fill(slanted, with: .color(.black))
+            six.fill(Path(ellipseIn: CGRect(x: 110, y: 270, width: 60, height: 40)), with: .color(.black))
+            six.stroke(Path(ellipseIn: CGRect(x: 203, y: 263, width: 54, height: 54)), with: .color(.black), lineWidth: 6)
+            six.fill(Path(roundedRect: CGRect(x: 290, y: 260, width: 60, height: 60), cornerRadius: 12), with: .color(.black))
+        }
+        .frame(width: 360, height: 340)
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow]
 }
