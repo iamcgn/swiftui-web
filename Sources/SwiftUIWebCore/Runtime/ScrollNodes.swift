@@ -787,6 +787,11 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             let done = glide.elapsed >= end
             let fraction = done ? 1 : animation.value(at: glide.elapsed)
             contentOffset = clamped(CGPoint(x: glide.from.x + (glide.to.x - glide.from.x) * fraction, y: glide.from.y + (glide.to.y - glide.from.y) * fraction))
+            // Setting the offset can collapse a large title, whose adjustment shifts the glide.
+            if let shifted = scrollAnimation {
+                glide.from = shifted.from
+                glide.to = shifted.to
+            }
             runtime.noteScrolled(self)
             runtime.requestLayout(invalidatingSizes: false)
             updatePositionBinding()
