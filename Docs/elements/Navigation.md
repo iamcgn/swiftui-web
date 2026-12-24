@@ -63,6 +63,28 @@ the row is pressed; elsewhere it is a `Button` (default style) whose action push
 | Push | the pushed view is centred in the fixture (`Number 1` 58 × 16 at (131, 74), stack 68.5 × 52) and the root keeps its frame beneath it (`Root` at (145.75, 74)) | `nav/steps` steps `push1`, `push2` |
 | Pop | popping to a shorter path shows that entry; an empty path shows the root | steps `pop`, `popAll` |
 
+## A link with no stack above it (2026-12-23)
+
+Measured on the iPhone SE simulator (the committed iOS 26.0 `ios/label/list`, whose third row
+is such a link, and temporary fixtures on iOS 27.0, light and dark) and on macOS 27 with the
+golden harness (captures not committed).
+
+A `NavigationLink` (destination or value form) with no `NavigationStack` or
+`NavigationSplitView` above it is disabled:
+
+| Where | Look |
+|---|---|
+| Outside a list, iOS 27.0 | exactly a disabled `Button`: the title (184, 184, 185), a `Label`'s symbol the same grey |
+| Outside a list, macOS 27 | exactly a disabled bordered button: title (182) on the (243) bezel |
+| List row, iOS | the label at half opacity: text (127), dark (142) on the (28, 28, 30) card; the chevron (226, 226, 227), half of an enabled one's (197, 197, 199); the symbol the accent at half opacity on iOS 27.0 ((142, 193, 250)) but a grey (207) on iOS 26.0 |
+| List row, macOS 27 | the label at half opacity: text (147), symbol (127, 188, 255) |
+
+Here the link's button is disabled and a list row's label and chevron are drawn at half
+opacity (`disabledLinkRowOpacity`), so the symbol is the light blue of iOS 27.0 and macOS; the
+grey symbol of the iOS 26.0 golden is not reproduced. Content shown by a `UIHostingController`
+keeps its links enabled (in UIKit the navigation controller around the host takes the push;
+whether there is one is not checked). `StacklessNavigationLinkTests`.
+
 ## Verification (2026-09-02)
 
 Tier A: 5 fixtures exact (`nav/steps` steps included). Tier B, frames exact: Chromium ≤ 0.15 %

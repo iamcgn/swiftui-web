@@ -825,6 +825,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronSize = CGSize(width: 7, height: 12)
     package var listLinkChevronTrailing: CGFloat = 2
     package var listLinkChevronAlpha = 0.3
+    package var disabledLinkRowOpacity = 0.5                       // a link row with no stack above it: label and chevron (iOS 26/27, macOS 27)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
