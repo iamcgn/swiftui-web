@@ -4,6 +4,25 @@
 import SwiftUI
 import FixtureKit
 
+// The macOS harness builds every fixture against AppKit's SwiftUI, where the section index is
+// unavailable; these fixtures run on iOS only (`.platform(.iOS)`), as the representable ones do.
+private extension View {
+    @ViewBuilder func indexLabel(_ label: String?) -> some View {
+        #if canImport(UIKit)
+        sectionIndexLabel(label)
+        #else
+        self
+        #endif
+    }
+    @ViewBuilder func indexHidden() -> some View {
+        #if canImport(UIKit)
+        listSectionIndexVisibility(.hidden)
+        #else
+        self
+        #endif
+    }
+}
+
 public enum IOSSectionIndexFixtures {
     private static let titles = ["Account", "Preferences", "Fruit"]
 
@@ -13,7 +32,7 @@ public enum IOSSectionIndexFixtures {
                 HStack { Text("Row").probe("label\(title)"); Spacer(); Text("Value").probe("value\(title)") }.probe("row\(title)")
                 Text("Row")
             }
-            .sectionIndexLabel(label ? String(title.prefix(1)) : nil)
+            .indexLabel(label ? String(title.prefix(1)) : nil)
         }
     }
 
@@ -29,7 +48,7 @@ public enum IOSSectionIndexFixtures {
 
     /// Hidden: the labels are set and the list shows no index.
     public static let hidden = Fixture("ios/list/section-index-hidden", size: CGSize(width: 320, height: 568)) {
-        List { sections(titles) }.listSectionIndexVisibility(.hidden).probe("list")
+        List { sections(titles) }.indexHidden().probe("list")
     }.platform(.iOS)
 
     /// A section without a label is left out; one label alone still makes an index.
@@ -45,7 +64,7 @@ public enum IOSSectionIndexFixtures {
     public static let alphabet = Fixture("ios/list/section-index-alphabet", size: CGSize(width: 320, height: 568)) {
         List {
             ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init), id: \.self) { letter in
-                Section { Text("Row").probe("row\(letter)") }.sectionIndexLabel(letter)
+                Section { Text("Row").probe("row\(letter)") }.indexLabel(letter)
             }
         }
         .probe("list")
@@ -55,7 +74,7 @@ public enum IOSSectionIndexFixtures {
     public static let crowded = Fixture("ios/list/section-index-crowded", size: CGSize(width: 320, height: 300)) {
         List {
             ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init), id: \.self) { letter in
-                Section { Text("Row").probe("row\(letter)") }.sectionIndexLabel(letter)
+                Section { Text("Row").probe("row\(letter)") }.indexLabel(letter)
             }
         }
         .probe("list")
