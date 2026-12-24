@@ -49,7 +49,7 @@ package struct _ActiveDrag {
     package var sessionUpdated: ((DragSession) -> Void)?
 
     /// Tells the source's `onDragSessionUpdated` of a phase.
-    package func report(_ phase: DragSession.Phase) {
+    @MainActor package func report(_ phase: DragSession.Phase) {
         guard let sessionUpdated else { return }
         let origin = source?.frameInRoot.origin ?? .zero
         sessionUpdated(DragSession(id: DragSession.ID(rawValue: sessionID), draggedItemIndex: 0,
