@@ -53,6 +53,11 @@ enum NativeGoldens {
     static let pixelTolerance = 0.03
     /// Probes Apple reports but nothing reproduces (a hidden tab's stale frame), as in Tier A.
     static let ignoredProbes: [String: Set<String>] = [
+        // SwiftUI 8 (macOS 27) draws these steps where SwiftUI 7 did (the pictures are equal), but
+        // its GeometryReader probes keep the frames of the scroll before (a0 at -260 with the
+        // content back at the top): the pixels hold the step, the probes are not compared.
+        "lazy/pinned-headers/a7": ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "aH"],
+        "lazy/pinned-footers/b0-bottom": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "b0", "bF", "bH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "ios/list/footer": ["footer", "footer2"],

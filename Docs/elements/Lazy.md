@@ -90,6 +90,18 @@ Three sections of a 24 pt header, eight 20 pt rows and a 16 pt footer (200 pt ea
 | Duplicate ids | cells whose `ForEach` id another section already used are not created by Apple's grid (the fixture uses 10..<14) | `lazy/grid-sections` |
 | Grid alignment | `.trailing`: tracks end at the grid's trailing edge (x 44 of 240 for 196 pt), default cells at the trailing edge of their track, a `.leading` item at the leading edge, `.bottomTrailing` at the bottom of a 40 pt line; `.leading`: tracks at 0 | `lazy/grid-alignment` |
 
+### Recaptured on macOS 27.0.1 (SwiftUI 8.0.84, 2026-12-24)
+
+The pictures of every `lazy/` fixture and step are the same as on macOS 26.6 except that the
+captures no longer show a scroll indicator, and every frame is the same except in the two
+steps that scroll back up: `lazy/pinned-headers/a7` and `lazy/pinned-footers/b0-bottom`. There
+SwiftUI 8 draws the rows where SwiftUI 7 did (the content back at the top, or 44 pt down) but
+its `GeometryReader` probes still report the frames of the scroll before (`a0` at −260, where
+it was 284 pt further down), and the second section's rows report nothing. A longer wait and a
+forced display and layout pass change nothing. The positions in the table above for those two
+steps are therefore held by the pictures (0.00 % on the CoreGraphics painter), and their
+probes are not compared (`ignoredProbes`).
+
 ## Verification (2026-09-04, laziness and pinning 2026-09-19)
 
 Tier A: all eight fixtures exact (the lazy ones report the rows in view as a subset of ours).
