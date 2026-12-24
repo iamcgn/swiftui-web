@@ -226,8 +226,14 @@ public struct Path: Equatable, Sendable {
     /// adds a plain rectangle.
     public mutating func addRoundedRect(in rect: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous,
                                         transform: CGAffineTransform = .identity) {
-        let limit = min(rect.width, rect.height) / 2
-        let rx = min(cornerSize.width, limit), ry = min(cornerSize.height, limit)
+        // A corner too large for the rectangle shrinks as a whole, keeping its proportions, until
+        // its width fits half the width and its height half the height (macOS 27.0.1,
+        // `shape/paths.json` `rounded-circular-size-60x8`: 60 × 8 in 100 × 60 is 50 × 6.667;
+        // macOS 26.2 cut each side to half the shorter side instead, 30 × 8). Equal sides come
+        // to the same either way.
+        guard cornerSize.width > 0, cornerSize.height > 0, rect.width > 0, rect.height > 0 else { addRect(rect, transform: transform); return }
+        let fit = min(1, rect.width / 2 / cornerSize.width, rect.height / 2 / cornerSize.height)
+        let rx = cornerSize.width * fit, ry = cornerSize.height * fit
         guard rx > 0, ry > 0 else { addRect(rect, transform: transform); return }
         let radii = _CornerRadii(uniform: rx, ry)
         _RoundedRect(rect: rect, radii: radii, style: style).add(to: &self, transform: transform)

@@ -9,7 +9,10 @@ extension PlatformMetricsTable {
         t.buttonHorizontalPadding = 12
         t.buttonVerticalPadding = 7
         t.buttonHeight = 38.5
-        t.buttonFill = Color(storage: .system(.controlInk), opacityMultiplier: 41.0 / 255)
+        // The bordered fill is the system fill grey, not black ink: (118, 118, 124) at 41/255 —
+        // (233, 233, 234) on white, where black at 41/255 drew (214) — and (118, 118, 128) at
+        // 82/255 in the dark appearance (ios/button/basic, ios/button/looks, ios/dark/controls).
+        t.buttonFill = Color(storage: .dynamic(light: RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255), dark: RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)))
         // Control sizes and the disabled look (ios/button/looks): mini and small are 31 pt capsules
         // of a subheadline label 10 in; large and extra large 54.5 pt capsules of a body label
         // 20 in; a disabled prominent button wears the bordered fill with its label at 17 %,
@@ -34,10 +37,11 @@ extension PlatformMetricsTable {
         t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
-        // Toggle (ios/toggle/basic): iOS 26's switch fills its 66 × 30 frame at the row's trailing
-        // edge, a 38 × 25 white pill knob 2.5 in (0.5 from the on end), green (52, 199, 89) when on.
+        // Toggle (ios/toggle/basic, ios/controls/settings): iOS 26's switch has a 66 × 30 frame at
+        // the row's trailing edge and a 68 × 30 capsule from the frame's leading edge (2 past its
+        // trailing one), a 38 × 25 white pill knob 2.5 in from either end, green (52, 199, 89) when on.
         t.switchFrameSize = CGSize(width: 66, height: 30)
-        t.switchSize = CGSize(width: 66, height: 30)
+        t.switchSize = CGSize(width: 68, height: 30)
         t.switchKnobSize = CGSize(width: 38, height: 25)
         t.switchKnobInset = 2.5
         t.switchLabelSpacing = 8
@@ -136,9 +140,18 @@ extension PlatformMetricsTable {
         t.sheetsCentred = false
         t.sheetTopInset = 21
         t.sheetCornerRadius = 39
-        t.sheetMediumHeightFraction = 351.0 / 667
-        t.sheetMediumSideInset = 6
-        t.sheetMediumBottomInset = 6
+        t.sheetMediumHeightFraction = 354.5 / 667
+        t.sheetMediumSideInset = 8
+        t.sheetMediumBottomInset = 7.5
+        t.sheetMediumScalesContent = true
+        t.sheetMediumBottomCornerRadius = 21
+        t.sheetMediumGlassFill = RGBA(red: 1, green: 1, blue: 1, alpha: 0.5)
+        t.sheetMediumGlassBlur = 1.5
+        t.sheetMediumHairlineStops = [(0, 0.04), (0.12, 0.2), (0.3, 0.35), (0.9, 0.35), (1, 0.1)]
+        t.sheetMediumHighlightStops = [(0, 0.85), (0.04, 0), (0.97, 0), (1, 0.6)]
+        t.sheetGrabberSize = CGSize(width: 57, height: 4)
+        t.sheetGrabberTop = 5.5
+        t.sheetGrabberAlpha = 0.26
         t.presentationDimAlpha = 0.2
         // iOS 27 alerts and dialogs (ios/alert/basic, ios/alert/stacked, ios/dialog/basic on the
         // iOS 27 simulator, 2026-10-11): a 320 pt glass panel (237) centred in the window, the
@@ -179,6 +192,21 @@ extension PlatformMetricsTable {
         t.datePills = true
         t.listSelectionInset = 0
         t.listSelectionCornerRadius = 0
+        // ContentUnavailableView (iOS 27, ios/unavailable/sizes probed 2026-12-23): 16 above the
+        // symbol (a 56.5 × 40.5 tray), the title 20 below it, the description 3 below the title
+        // and 27 above what follows; 19 beneath (label 123.5, + description 181.5), the
+        // small actions 3 further down and 16 from the bottom (202.5).
+        t.unavailableIconSize = 40.5
+        t.unavailableTopPadding = 16
+        t.unavailableIconGap = 20
+        t.unavailableDescriptionGap = 3
+        t.unavailableDescriptionBottom = 27
+        t.unavailableActionsGap = 3
+        t.unavailableBottomPadding = 19
+        t.unavailableActionsBottomPadding = 16
+        t.unavailableTitleIsPrimary = true
+        t.unavailableIconIsSecondary = true
+        t.unavailableActionsAreSmall = true
         t.listSelectionFill = RGBA(r: 209, g: 209, b: 214)
         t.listEditLeadingInset = 40
         t.listEditGripWidth = 40

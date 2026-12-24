@@ -90,6 +90,7 @@ enum Goldens {
         // The ideal width is the unrounded text width plus 4; ours is rounded to the half point.
         "textfield/formatted": ["int", "double", "percent", "currency", "formatter", "fixedText", "fixedEmpty", "stack"],
         "symbol/basic": ["size24", "size40", "baselineText40", "largeSize24", "light", "black", "blue30", "chevronSemibold", "approximateRow", "stack", "button"],   // the button follows the approximate row
+        "ios/unavailable/sizes": ["labelIcon", "describedIcon", "actionsIcon"],   // the tray's frame is 56 wide here, 56.5 on iOS
         "unavailable/corners": ["inList", "inNav", "listDescription", "listIcon", "listLabel", "listTitle", "navIcon", "navLabel", "navTitle", "plainDescription", "plainIcon", "plainLabel", "plainTitle"],   // the 36 pt tray scales to 37.5 tall (Apple 36.5)
         "unavailable/basic": ["titled", "search", "stack"],   // the same stand-in symbols a point taller
         // UIKit's header label measures "Header" a point wider than SwiftUI's Text (37 for 36).

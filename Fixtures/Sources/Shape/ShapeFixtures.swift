@@ -290,7 +290,42 @@ public enum ShapeFixtures {
         }
     }
 
-    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners]
+    /// `ButtonBorderShape` drawn as a shape: each spelling filled in three frames, the
+    /// automatic one under each control size, stroked inside its frame and as a clip.
+    public static let buttonBorder = Fixture("shape/button-border", size: CGSize(width: 520, height: 330)) {
+        let shapes: [(String, ButtonBorderShape)] = [
+            ("automatic", .automatic), ("rounded", .roundedRectangle), ("radius12", .roundedRectangle(radius: 12)), ("capsule", .capsule), ("circle", .circle),
+        ]
+        let sizes: [(String, CGSize)] = [("wide", CGSize(width: 90, height: 40)), ("small", CGSize(width: 60, height: 22)), ("square", CGSize(width: 44, height: 44))]
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(sizes, id: \.0) { size in
+                HStack(spacing: 8) {
+                    ForEach(shapes, id: \.0) { shape in
+                        shape.1.fill(Color.blue).frame(width: size.1.width, height: size.1.height).probe("\(shape.0)-\(size.0)")
+                    }
+                }
+                .probe("row-\(size.0)")
+            }
+            HStack(spacing: 8) {
+                ButtonBorderShape.automatic.fill(Color.green).frame(width: 70, height: 30).controlSize(.mini).probe("mini")
+                ButtonBorderShape.automatic.fill(Color.green).frame(width: 70, height: 30).controlSize(.small).probe("smallControl")
+                ButtonBorderShape.automatic.fill(Color.green).frame(width: 70, height: 30).controlSize(.regular).probe("regular")
+                ButtonBorderShape.automatic.fill(Color.green).frame(width: 70, height: 30).controlSize(.large).probe("large")
+                ButtonBorderShape.automatic.fill(Color.green).frame(width: 70, height: 30).controlSize(.extraLarge).probe("extraLarge")
+            }
+            .probe("controlSizes")
+            HStack(spacing: 8) {
+                ButtonBorderShape.automatic.strokeBorder(Color.red, lineWidth: 4).frame(width: 90, height: 40).probe("strokeBorder")
+                Color.orange.frame(width: 90, height: 40).clipShape(.buttonBorder).probe("clip")
+                Text("Label").padding(8).background(Color.yellow, in: .buttonBorder).probe("background")
+                ButtonBorderShape.automatic.fill(Color.purple).frame(width: 90, height: 40).buttonBorderShape(.capsule).probe("environment")
+            }
+            .probe("uses")
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners, buttonBorder]
 }
 
 /// A rectangle used as a separator (`Shape.role`).

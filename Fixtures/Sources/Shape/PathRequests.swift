@@ -99,5 +99,19 @@ public enum PathRequests {
         PathRequest("stroked-line-square", .bounds) { Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: 50, y: 0)) }.strokedPath(StrokeStyle(lineWidth: 2, lineCap: .square)) },
         PathRequest("stroked-circle", .bounds) { Circle().path(in: CGRect(x: 0, y: 0, width: 40, height: 40)).strokedPath(StrokeStyle(lineWidth: 4)) },
         PathRequest("stroked-shape", .bounds) { Rectangle().stroke(lineWidth: 2).path(in: rect) },
+        // ButtonBorderShape as a shape.
+        PathRequest("border-automatic") { ButtonBorderShape.automatic.path(in: rect) },
+        PathRequest("border-automatic-60x22") { ButtonBorderShape.automatic.path(in: CGRect(x: 0, y: 0, width: 60, height: 22)) },
+        PathRequest("border-automatic-200x120") { ButtonBorderShape.automatic.path(in: CGRect(x: 0, y: 0, width: 200, height: 120)) },
+        PathRequest("border-automatic-12x12") { ButtonBorderShape.automatic.path(in: CGRect(x: 0, y: 0, width: 12, height: 12)) },
+        PathRequest("border-rounded") { ButtonBorderShape.roundedRectangle.path(in: rect) },
+        PathRequest("border-rounded-60x22") { ButtonBorderShape.roundedRectangle.path(in: CGRect(x: 0, y: 0, width: 60, height: 22)) },
+        PathRequest("border-rounded-radius-12") { ButtonBorderShape.roundedRectangle(radius: 12).path(in: rect) },
+        PathRequest("border-rounded-radius-40") { ButtonBorderShape.roundedRectangle(radius: 40).path(in: rect) },
+        PathRequest("border-capsule") { ButtonBorderShape.capsule.path(in: rect) },
+        PathRequest("border-circle") { ButtonBorderShape.circle.path(in: rect) },
+        PathRequest("border-circle-tall") { ButtonBorderShape.circle.path(in: CGRect(x: 0, y: 0, width: 30, height: 80)) },
+        PathRequest("border-automatic-inset-3") { ButtonBorderShape.automatic.inset(by: 3).path(in: rect) },
+        PathRequest("border-capsule-inset-3") { ButtonBorderShape.capsule.inset(by: 3).path(in: rect) },
     ]
 }

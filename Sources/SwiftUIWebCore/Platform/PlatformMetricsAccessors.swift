@@ -272,6 +272,7 @@ extension PlatformMetrics {
     package static var tabLabelBaseline: CGFloat { current.tabLabelBaseline }
     package static var datePills: Bool { current.datePills }
     package static var datePillPadding: CGFloat { current.datePillPadding }
+    package static var datePillDatePadding: CGFloat { current.datePillDatePadding }
     package static var datePillCornerRadius: CGFloat { current.datePillCornerRadius }
     package static var datePillAlpha: Double { current.datePillAlpha }
     package static var datePillGap: CGFloat { current.datePillGap }
@@ -560,6 +561,9 @@ extension PlatformMetrics {
     package static var unavailableActionsGap: CGFloat { current.unavailableActionsGap }
     package static var unavailableBottomPadding: CGFloat { current.unavailableBottomPadding }
     package static var unavailableActionsBottomPadding: CGFloat { current.unavailableActionsBottomPadding }
+    package static var unavailableTitleIsPrimary: Bool { current.unavailableTitleIsPrimary }
+    package static var unavailableIconIsSecondary: Bool { current.unavailableIconIsSecondary }
+    package static var unavailableActionsAreSmall: Bool { current.unavailableActionsAreSmall }
     package static var gridItemSpacing: CGFloat { current.gridItemSpacing }
     package static var disclosureRowPadding: CGFloat { current.disclosureRowPadding }
     package static var disclosureChevronWidth: CGFloat { current.disclosureChevronWidth }
@@ -675,6 +679,8 @@ extension PlatformMetrics {
     package static var listPlainContentInset: CGFloat { current.listPlainContentInset }
     package static var listLinkChevronSize: CGSize { current.listLinkChevronSize }
     package static var listLinkChevronTrailing: CGFloat { current.listLinkChevronTrailing }
+    package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
+    package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
     package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }

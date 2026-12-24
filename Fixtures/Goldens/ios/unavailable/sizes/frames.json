@@ -1,0 +1,87 @@
+{
+  "fixture" : "ios\/unavailable\/sizes",
+  "frames" : {
+    "actions" : {
+      "height" : 202.5,
+      "width" : 320,
+      "x" : 0,
+      "y" : 305
+    },
+    "actionsButton" : {
+      "height" : 21,
+      "width" : 36.5,
+      "x" : 141.75,
+      "y" : 470.5
+    },
+    "actionsDescription" : {
+      "height" : 28,
+      "width" : 78.5,
+      "x" : 120.75,
+      "y" : 412.5
+    },
+    "actionsIcon" : {
+      "height" : 40.5,
+      "width" : 56.5,
+      "x" : 131.75,
+      "y" : 321
+    },
+    "actionsTitle" : {
+      "height" : 28,
+      "width" : 125,
+      "x" : 97.5,
+      "y" : 381.5
+    },
+    "described" : {
+      "height" : 181.5,
+      "width" : 320,
+      "x" : 0,
+      "y" : 123.5
+    },
+    "describedDescription" : {
+      "height" : 28,
+      "width" : 127,
+      "x" : 96.5,
+      "y" : 231
+    },
+    "describedIcon" : {
+      "height" : 40.5,
+      "width" : 56.5,
+      "x" : 131.75,
+      "y" : 139.5
+    },
+    "describedTitle" : {
+      "height" : 28,
+      "width" : 70,
+      "x" : 125,
+      "y" : 200
+    },
+    "label" : {
+      "height" : 123.5,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "labelIcon" : {
+      "height" : 40.5,
+      "width" : 56.5,
+      "x" : 131.75,
+      "y" : 16
+    },
+    "labelTitle" : {
+      "height" : 28,
+      "width" : 84,
+      "x" : 118,
+      "y" : 76.5
+    },
+    "stack" : {
+      "height" : 640,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 640,
+    "width" : 320
+  }
+}

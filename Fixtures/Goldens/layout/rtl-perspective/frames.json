@@ -1,0 +1,27 @@
+{
+  "fixture" : "layout\/rtl-perspective",
+  "frames" : {
+    "diagonal" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 130,
+      "y" : 35
+    },
+    "leading" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 230,
+      "y" : 35
+    },
+    "projection" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 30,
+      "y" : 35
+    }
+  },
+  "size" : {
+    "height" : 130,
+    "width" : 320
+  }
+}

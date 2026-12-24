@@ -31,6 +31,7 @@ public struct _InsetShape<Base: _InsetPathProviding> {
 }
 
 extension _InsetShape: InsettableShape, _InsetPathProviding {
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path { shape._insetPath(in: rect, by: amount) }
     nonisolated public func _insetPath(in rect: CGRect, by extra: CGFloat) -> Path { shape._insetPath(in: rect, by: amount + extra) }
     nonisolated public func inset(by extra: CGFloat) -> _InsetShape<Base> { _InsetShape(shape: shape, amount: amount + extra) }
@@ -53,6 +54,10 @@ public struct Rectangle: Sendable {
 }
 
 extension Rectangle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path { Path(rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Rectangle> { _InsetShape(shape: self, amount: amount) }
     public typealias InsetShape = _InsetShape<Rectangle>
@@ -78,6 +83,10 @@ public struct RoundedRectangle: Sendable {
 }
 
 extension RoundedRectangle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         Path(roundedRect: rect, cornerSize: cornerSize, style: style)
     }
@@ -248,6 +257,10 @@ public struct Circle: Sendable {
 }
 
 extension Circle: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let square = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
@@ -273,6 +286,10 @@ public struct Ellipse: Sendable {
 }
 
 extension Ellipse: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path { Path(ellipseIn: rect) }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<Ellipse> { _InsetShape(shape: self, amount: amount) }
     public typealias InsetShape = _InsetShape<Ellipse>
@@ -287,6 +304,10 @@ public struct Capsule: Sendable {
 }
 
 extension Capsule: InsettableShape, _InsetPathProviding {
+    /// Fixed, as SwiftUI's is: the shape is its own mirror image, and what is made of it (a trim,
+    /// an offset, a rotation) does not mirror in a right-to-left layout.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     nonisolated public func path(in rect: CGRect) -> Path {
         let radius = min(rect.width, rect.height) / 2
         return Path(roundedRect: rect, cornerRadius: radius, style: style)
@@ -448,9 +469,45 @@ extension EnvironmentValues {
     }
 }
 
-/// Runs `body` with `ContainerRelativeShape` resolving against `node`'s container, if any.
+extension ButtonBorderShape {
+    /// The border shape of the environment a view is drawing, clipping or hit testing its shape
+    /// in (`_withContainerShape`); nil outside one. Kept per thread off the browser, as the
+    /// container shape's resolution is.
+    package static var _environmentKind: Kind? {
+        get {
+            #if os(WASI)
+            return _environmentStorage
+            #else
+            return (Thread.current.threadDictionary[_environmentKey] as? _KindBox)?.kind
+            #endif
+        }
+        set {
+            #if os(WASI)
+            _environmentStorage = newValue
+            #else
+            Thread.current.threadDictionary[_environmentKey] = newValue.map(_KindBox.init)
+            #endif
+        }
+    }
+    #if os(WASI)
+    nonisolated(unsafe) private static var _environmentStorage: Kind?
+    #else
+    private static let _environmentKey = "SwiftUIWeb.ButtonBorderShape.environment"
+    private final class _KindBox {
+        let kind: Kind
+        init(_ kind: Kind) { self.kind = kind }
+    }
+    #endif
+}
+
+/// Runs `body` with `ContainerRelativeShape` resolving against `node`'s container, if any, and
+/// `ButtonBorderShape` against its environment.
 @MainActor
 package func _withContainerShape<R>(for node: ViewNode, _ body: () -> R) -> R {
+    // A `ButtonBorderShape` resolves against the node's environment too.
+    let outerBorder = ButtonBorderShape._environmentKind
+    ButtonBorderShape._environmentKind = node.environment.buttonBorderShape.kind
+    defer { ButtonBorderShape._environmentKind = outerBorder }
     guard let context = node.environment._containerShape else { return body() }
     let container = context.node?.frameInRoot ?? node.frameInRoot
     ContainerRelativeShape._resolution = _ContainerResolution(path: context.path, inset: context.inset(for: node.frameInRoot), radii: context.radii(container),

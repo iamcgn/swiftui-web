@@ -19,6 +19,48 @@ public final class CoreGraphicsPainter {
         self.assetBase = assetBase
     }
 
+    /// Draws `image`, which sits at `device` in base space, through `projection` (base space to
+    /// base space): strips added together in a bitmap the size of what can show, which is then
+    /// drawn into `parent` (DisplayProjection.swift).
+    private static func draw(_ image: CGImage, at device: CGRect, through projection: DisplayProjection, into parent: CGContext) {
+        let ctm = parent.ctm
+        let visible = parent.boundingBoxOfClipPath.applying(ctm)
+        let corners = [CGPoint(x: device.minX, y: device.minY), CGPoint(x: device.maxX, y: device.minY),
+                       CGPoint(x: device.maxX, y: device.maxY), CGPoint(x: device.minX, y: device.maxY)]
+        var landed = visible
+        if corners.allSatisfy({ projection.w(at: $0) > 0.001 }) {
+            let points = corners.map(projection.apply)
+            let xs = points.map(\.x), ys = points.map(\.y)
+            landed = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!).insetBy(dx: -1, dy: -1)
+        }
+        let target = visible.intersection(landed).integral
+        guard !target.isNull, target.width >= 1, target.height >= 1,
+              let sum = CGContext(data: nil, width: Int(target.width), height: Int(target.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return }
+        sum.setAllowsAntialiasing(true)
+        sum.setShouldAntialias(true)
+        sum.interpolationQuality = .high
+        sum.setBlendMode(.plusLighter)
+        sum.translateBy(x: -target.minX, y: -target.minY)
+        for strip in projection.strips(source: device, target: target) {
+            sum.saveGState()
+            sum.beginPath()
+            sum.addLines(between: strip.quad)
+            sum.closePath()
+            sum.clip()
+            sum.concatenate(strip.transform)
+            sum.draw(image, in: device)
+            sum.restoreGState()
+        }
+        guard let result = sum.makeImage() else { return }
+        parent.saveGState()
+        parent.concatenate(ctm.inverted())
+        parent.interpolationQuality = .none
+        parent.draw(result, in: target)
+        parent.restoreGState()
+    }
+
     /// An open group: a transparency layer, or a bitmap the parent composites after filtering.
     private enum Group {
         case layer
@@ -26,6 +68,8 @@ public final class CoreGraphicsPainter {
         /// The mask draws into a bitmap; `beginMasked` turns it into a clip on the parent.
         case mask(parent: CGContext, device: CGRect)
         case masked
+        /// The group draws into a bitmap; `endGroup` draws it back through the projection.
+        case projection(parent: CGContext, projection: DisplayProjection, device: CGRect)
     }
 
     public func paint(_ list: DisplayList, into root: CGContext) {
@@ -129,6 +173,27 @@ public final class CoreGraphicsPainter {
                     ctx.clip(to: .null)
                 }
                 groups.append(.masked)
+            case .beginProjection(let projection, let bounds):
+                // The group paints into a bitmap covering its device-space box, as it would
+                // without the projection; `endGroup` draws the bitmap back in strips.
+                let ctm = ctx.ctm
+                let device = bounds.applying(ctm).integral
+                guard device.width >= 1, device.height >= 1, device.width * device.height <= 64_000_000,
+                      let bitmap = CGContext(data: nil, width: Int(device.width), height: Int(device.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: Self.colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else {
+                    // Nothing can show: clip everything away until the group ends.
+                    ctx.saveGState()
+                    ctx.clip(to: .null)
+                    groups.append(.masked)
+                    continue
+                }
+                bitmap.setAllowsAntialiasing(true)
+                bitmap.setShouldAntialias(true)
+                bitmap.translateBy(x: -device.minX, y: -device.minY)
+                bitmap.concatenate(ctm)
+                groups.append(.projection(parent: ctx, projection: projection.conjugated(by: ctm), device: device))
+                ctx = bitmap
             case .beginBlend(let mode, _):
                 ctx.saveGState()
                 ctx.setBlendMode(Self.cgBlendMode(mode))
@@ -146,6 +211,10 @@ public final class CoreGraphicsPainter {
                         parent.restoreGState()
                     }
                     ctx = parent
+                case .projection(let parent, let projection, let device):
+                    let image = ctx.makeImage()
+                    ctx = parent
+                    if let image { Self.draw(image, at: device, through: projection, into: parent) }
                 case .masked:
                     ctx.restoreGState()
                 case .mask(let parent, let device):

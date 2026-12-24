@@ -173,7 +173,7 @@
         {
           "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",
           "status": "partial",
-          "notes": "All lineLimit overloads (lower bounds reserve lines); truncation at character granularity with spaces dropped next to the ellipsis; alignment shifts lines by drawn width; a text under height pressure keeps floor(height / pitch) lines and truncates the last; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Right-to-left (2026-10-09): leading and trailing alignment follow the layout direction (layout/rtl-text; the ellipsis of a truncated right-aligned line sits as in a left-to-right one, approximate). EnvironmentValues._lineHeightMultiple is stored, not applied (2026-11-25, Mlem). Text.AlignmentStrategy and Text.WritingDirectionStrategy (2026-12-15): with writingDirectionBased alignment and contentBased writing direction, a paragraph whose first strong letter is Hebrew or Arabic aligns from the right and one with no strong letter keeps the layout side; the strong letter comes from Unicode blocks, not full bidi classes, and lines are not reordered (RTLTests)",
+          "notes": "All lineLimit overloads (lower bounds reserve lines); truncation at character granularity with spaces dropped next to the ellipsis; alignment shifts lines by drawn width; a text under height pressure keeps floor(height / pitch) lines and truncates the last; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Right-to-left (2026-10-09): leading and trailing alignment follow the layout direction (layout/rtl-text; the ellipsis of a truncated right-aligned line sits as in a left-to-right one, approximate). EnvironmentValues._lineHeightMultiple (Mlem) makes each line that multiple of its natural height, the difference off its top so the baseline moves with it, as Core Text's paragraph style does (2026-12-23, unmeasured; TextLayoutTests). Text.AlignmentStrategy and Text.WritingDirectionStrategy (2026-12-15): with writingDirectionBased alignment and contentBased writing direction, a paragraph whose first strong letter is Hebrew or Arabic aligns from the right and one with no strong letter keeps the layout side; the strong letter comes from Unicode blocks, not full bidi classes, and lines are not reordered (RTLTests)",
           "fixtures": [
             "text/line-limit",
             "text/truncation",
@@ -326,7 +326,7 @@
         {
           "api": "Stepper (value/step/bounds, closure and format forms, onEditingChanged)",
           "status": "partial",
-          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; no keyboard control; the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18)",
+          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; the host's increment and decrement (assistive technology, or the arrow keys on the focused stepper) step it (ControlTests); the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18)",
           "fixtures": [
             "stepper/basic",
             "stepper/steps"
@@ -426,7 +426,7 @@
         {
           "api": "ProgressView (value/total, labels, currentValueLabel) / ProgressViewStyle (automatic, linear, circular) / ControlSize / controlSize(_:) / tint(_:) (a colour or any shape style)",
           "status": "partial",
-          "notes": "Determinate bars and rings measured exactly (inactive-window greys); the indeterminate spinner and bar are the animation's first frame; tint accepted without effect; no Progress objects or timer intervals; iOS profile: a 4 pt accent bar, the circular style always the 20 pt spinner (ios/progress/basic); the spinner's rotation and the indeterminate bar's motion (approximate), animated values under withAnimation, ProgressView(timerInterval:) through the animation timeline, ProgressView(_ progress:) (wasm's Progress is observable, Foundation's polled), tint on iOS and in an active macOS window (2026-10-04) Right-to-left (2026-10-09): the bar fills from the trailing end (RTLTests). tint(_:) with a shape style (2026-11-14): a colour as it is, any other style as the colour it resolves to in each appearance.",
+          "notes": "Determinate bars and rings measured exactly (inactive-window greys); the indeterminate spinner and bar are the animation's first frame; no Progress objects or timer intervals; iOS profile: a 4 pt accent bar, the circular style always the 20 pt spinner (ios/progress/basic); the spinner's rotation and the indeterminate bar's motion (approximate), animated values under withAnimation, ProgressView(timerInterval:) through the animation timeline, ProgressView(_ progress:) (wasm's Progress is observable, Foundation's polled), tint on iOS and in an active macOS window (2026-10-04) Right-to-left (2026-10-09): the bar fills from the trailing end (RTLTests). tint(_:) with a shape style (2026-11-14): a colour as it is, any other style as the colour it resolves to in each appearance.",
           "fixtures": [
             "progress/basic",
             "progress/indeterminate",
@@ -445,7 +445,7 @@
         {
           "api": "DatePicker (selection, displayedComponents, in: ranges, title/label forms) / DatePickerComponents / DatePickerStyle (automatic, compact, field, stepperField, graphical; app styles through makeBody) / DatePickerStyleConfiguration / datePickerStyle / EnvironmentValues.timeZone, calendar",
           "status": "partial",
-          "notes": "The macOS textual field: tabular two-digit slots in a text-field bezel with a 12.5 × 20 mini stepper (the field style without it, 21 tall); component selection by press, stepping by the stepper and arrow keys, ranges clamp; the graphical calendar (13 pt bold header, 10 pt bold weekdays, 11 pt days in 18.5 × 18 cells, paging and day selection) and the display-only clock; en_US Gregorian in the environment's time zone; no typing, popover or hand dragging; typing into the field's components, the compact style's popover calendar on macOS, days outside the range dimmed and inert, dragging the clock's hands, the iOS wheel style (ios/datepicker/wheel, approximate), locale-driven field formats (en_GB, de_DE, fr_FR, ja_JP, nl; measured on macOS 26.6), both graphical components on one row 18 apart (2026-10-04); an app style's makeBody draws from the configuration (label, selection binding, bounds, components), and a picker inside it draws with the system style (2026-12-13) The system date picker styles' makeBody draws the standard picker in that style, so an app's style can wrap one (2026-12-20).",
+          "notes": "The macOS textual field: tabular two-digit slots in a text-field bezel with a 12.5 × 20 mini stepper (the field style without it, 21 tall); component selection by press, stepping by the stepper and arrow keys, ranges clamp; the graphical calendar (13 pt bold header, 10 pt bold weekdays, 11 pt days in 18.5 × 18 cells, paging and day selection) and the display-only clock; en_US Gregorian in the environment's time zone; no typing, popover or hand dragging; typing into the field's components, the compact style's popover calendar on macOS, days outside the range dimmed and inert, dragging the clock's hands, the iOS wheel style (ios/datepicker/wheel, approximate), locale-driven field formats (en_GB, de_DE, fr_FR, ja_JP, nl; measured on macOS 26.6), both graphical components on one row 18 apart (2026-10-04); an app style's makeBody draws from the configuration (label, selection binding, bounds, components), and a picker inside it draws with the system style (2026-12-13) The system date picker styles' makeBody draws the standard picker in that style, so an app's style can wrap one (2026-12-20). iOS small looks re-measured against the iOS 26.0 goldens (2026-12-23): the compact date pill 11.75 either side of its text (123 wide in ios/datepicker/compact), no shadow under the switch's knob and its capsule 68 wide on the 66 pt frame (ios/controls/settings), a link row's chevron in the tertiary label colour (197, 197, 199), the bordered button's fill (118, 118, 124) at 41/255 (IOSSmallLooksTests; Docs/elements/iOS.md).",
           "fixtures": [
             "datepicker/basic",
             "datepicker/styles",
@@ -596,10 +596,11 @@
         {
           "api": "ContentUnavailableView (label/description/actions, title+image, .search) / SearchUnavailableContent",
           "status": "full",
-          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. Open: macOS 27 list insets and buttons. ContentUnavailableView.search is built from SearchUnavailableContent's Label, Description and Actions, as Apple's is (2026-12-15)",
+          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. iOS 27 measured on its own (2026-12-23, ios/unavailable/sizes): a primary title, a secondary 40.5 pt symbol 16 from the top and 20 above the title, the description 3 below, small actions 30 below it, 19 beneath (16 with actions): 123.5, 181.5 and 202.5 tall. Open: macOS 27 list insets and buttons. ContentUnavailableView.search is built from SearchUnavailableContent's Label, Description and Actions, as Apple's is (2026-12-15)",
           "fixtures": [
             "unavailable/corners",
             "ios/unavailable/basic",
+            "ios/unavailable/sizes",
             "unavailable/basic"
           ]
         },
@@ -685,7 +686,7 @@
         {
           "api": "Rectangle / RoundedRectangle (circular, continuous) / UnevenRoundedRectangle / Circle / Ellipse / Capsule",
           "status": "full",
-          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes).",
+          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes). Rectangle, RoundedRectangle, Circle, Ellipse and Capsule are .fixed as SwiftUI's are, and so is a trim, offset, rotation, scale, inset, size or stroke of one (2026-12-23, layout/rtl-effects).",
           "fixtures": [
             "shape/builtin",
             "shape/layout",
@@ -800,7 +801,7 @@
         {
           "api": "visualEffect / scrollTransition / VisualEffect / ScrollTransitionPhase / ScrollTransitionConfiguration / CoordinateSpace.scrollView",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. The shader effects (colorEffect, distortionEffect, layerEffect) add nothing, as Metal shaders can't run in a browser (see the Shader row). Not done: the 3D rotation's perspective",
+          "notes": "pf-everyday-apis (2026-11-13): visualEffect hands its closure the view's geometry proxy and scrollTransition the view's phase in the nearest scroll view (topLeading, identity, bottomTrailing); the effects they return (opacity, scale, offset, rotation, the 3D rotation's flat projection, transforms, blur, brightness, contrast, saturation, grayscale, hue rotation, colour multiply and blend modes) apply while the view paints, never to its layout, so a scroll moves them frame by frame without a new layout. An interactive transition follows the view across the threshold along its timing curve, interpolating the identity phase's effects towards the edge's; an animated one switches phase after a layout pass and animates the change; identity never transitions. Thresholds: visible (the default), hidden, centered, visible(amount), inset(by:) and interpolated(towards:amount:), with separate configurations for the two edges. proxy.frame(in: .scrollView) measures from the nearest scroll view's visible area. The shader effects (colorEffect, distortionEffect, layerEffect) add nothing, as Metal shaders can't run in a browser (see the Shader row). The 3D rotation is drawn in perspective (2026-12-23, see the transform row)",
           "noFixture": "Nothing measured yet: CoreRuntimeTests check the painted effects, the phases and the scroll fast path"
         },
         {
@@ -918,8 +919,10 @@
         {
           "api": "Shape shortcuts: .rect, .rect(cornerRadius:style:), .rect(cornerSize:), .rect(cornerRadii:), .rect(topLeadingRadius:…), .circle, .ellipse, .capsule, .capsule(style:), .containerRelative, .buttonBorder; ButtonBorderShape; buttonBorderShape(_:)",
           "status": "partial",
-          "notes": "The iOS 17 static shortcuts on Shape, so `.background(.red, in: .rect(cornerRadius: 8))`, `.clipShape(.circle)` and `.contentShape(.rect)` read as written; `ButtonBorderShape` (automatic, capsule, roundedRectangle, roundedRectangle(radius:), circle) as an InsettableShape, the automatic one a radius-8 rounded rectangle (unmeasured); `buttonBorderShape(_:)` stores the shape in the environment, the button styles keep their measured looks (decision 0021, 2026-10-12)",
-          "noFixture": "ContentShapeTests.shortcutsAreTheShapes: each shortcut’s path is the shape’s."
+          "notes": "The iOS 17 static shortcuts on Shape, so `.background(.red, in: .rect(cornerRadius: 8))`, `.clipShape(.circle)` and `.contentShape(.rect)` read as written; `ButtonBorderShape` (automatic, capsule, roundedRectangle, roundedRectangle(radius:), circle) as an InsettableShape, drawn as measured on macOS 27 (shape/button-border, 2026-12-23): automatic is the environment's `buttonBorderShape`, a capsule by default; roundedRectangle rounds by ceil(0.175 × height); circle is the centred circle of the shorter side; outside a view every spelling's path is the rectangle, as SwiftUI's is. `buttonBorderShape(_:)` stores the shape in the environment; the button styles keep their measured looks and do not take it (decision 0021, 2026-10-12)",
+          "fixtures": [
+            "shape/button-border"
+          ]
         },
         {
           "api": "Button(_:systemImage:action:) / (_:systemImage:role:action:) / (_:image:action:) / (_:image:role:action:) / (role:action:)",
@@ -1084,7 +1087,7 @@
         {
           "api": "onTapGesture",
           "status": "partial",
-          "notes": "Single tap via the pointer arena; count ignored; Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
+          "notes": "Single tap via the pointer arena; count: taps within 0.35 s and 10 pt of the first count toward it (double tap, GestureTests); Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
           "fixtures": [
             "gesture/basic"
           ]
@@ -1148,7 +1151,7 @@
         {
           "api": "onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)",
           "status": "partial",
-          "notes": "Return in a text field runs the action; triggers ignored; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18)",
+          "notes": "Return in a text field runs the action; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18). Every onSubmit up the hierarchy runs, innermost first, for its triggers: .text from text fields, .search from a searchable's field, whose Return runs the onSubmit(of: .search) around the searchable (2026-12-23, Mlem)",
           "fixtures": [
             "textfield/steps"
           ]
@@ -1164,7 +1167,7 @@
         {
           "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, bottom separator visibility and tint (top edge ignored); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
+          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and the bottom edge's tint (a tint on the top edge alone is not drawn); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
           "fixtures": [
             "list/modifiers"
           ]
@@ -1172,7 +1175,7 @@
         {
           "api": "listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility",
           "status": "stub",
-          "notes": "Stored only; sectionIndexLabel and listSectionIndexVisibility (iOS 26) are accepted; no list draws a section index here (2026-11-25, Mlem)",
+          "notes": "listSectionSeparator, listSectionSeparatorTint and listItemTint are stored only. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry (11 pt semibold labels, a 15 pt column, 14 pt apart) follows UITableView's index, unmeasured; a drag along the index scrolls to the section under the finger as it moves (2026-12-23, ListSectionIndexTests)",
           "fixtures": [
             "list/modifiers"
           ]
@@ -1232,7 +1235,7 @@
         {
           "api": "sheet / fullScreenCover / popover (isPresented and item forms) / alert / confirmationDialog / dismiss environment action",
           "status": "approximate",
-          "notes": "Presented over the window by the runtime's presentation layer (modal sheets and alerts, popovers and menus dismissed outside; interactiveDismissDisabled keeps them; popovers attach to the bounds, a rect or a point; a sheet is limited to the window so a ScrollView inside scrolls; several presentations from one view). The macOS window geometry is measured (2026-10-12, sw-mac-presentation-looks: the harness records the presented windows' frames as window.* probes — sheets and alerts centred at their content's size, undimmed; popovers above their anchor for the default arrow edge with a 13 pt window margin; the alert's 13 pt message and 28 pt capsule buttons); the panels' chrome stays by eye; no Menu, contextMenu. iOS (2026-09-18, window-captured goldens): the sheet and its medium detent (presentationDetents, presentationDragIndicator; PresentationDetent is a struct as in SwiftUI, with fraction, height and custom detents from CustomPresentationDetent and its context; a sheet that offers no large detent rests at the smallest of its detents' heights, a custom detent's height(in:) getting the large detent's height as maxDetentValue and one that returns nil left out); the materials' blur is approximated by their colour. iOS 27 (2026-10-11): the alert redesigned (a 320 pt glass card, leading title and secondary message, 48 pt capsule buttons in a row of two or stacked for one or three and more, the cancel button last), the confirmation dialog a 241 pt white panel centred on its source without an arrow, fullScreenCover filling the window (ios/alert/basic, ios/alert/stacked, ios/dialog/basic, ios/sheet/fullscreen; Docs/elements/iOS.md). The sheet family regenerated on iOS 27 (2026-10-12: the card starts at 21, content clipped to it) and a NavigationStack in a sheet gets a bar of its own with the stack's toolbar items (ios/sheet/nav, ios/sheet/nav-titled; sw-ios-sheet-nav).",
+          "notes": "Presented over the window by the runtime's presentation layer (modal sheets and alerts, popovers and menus dismissed outside; interactiveDismissDisabled keeps them; popovers attach to the bounds, a rect or a point; a sheet is limited to the window so a ScrollView inside scrolls; several presentations from one view). The macOS window geometry is measured (2026-10-12, sw-mac-presentation-looks: the harness records the presented windows' frames as window.* probes — sheets and alerts centred at their content's size, undimmed; popovers above their anchor for the default arrow edge with a 13 pt window margin; the alert's 13 pt message and 28 pt capsule buttons); the panels' chrome stays by eye; no Menu, contextMenu. iOS (2026-09-18, window-captured goldens): the sheet and its medium detent (presentationDetents, presentationDragIndicator; PresentationDetent is a struct as in SwiftUI, with fraction, height and custom detents from CustomPresentationDetent and its context; a sheet that offers no large detent rests at the smallest of its detents' heights, a custom detent's height(in:) getting the large detent's height as maxDetentValue and one that returns nil left out); the materials' blur is approximated by their colour. iOS 27 (2026-10-11): the alert redesigned (a 320 pt glass card, leading title and secondary message, 48 pt capsule buttons in a row of two or stacked for one or three and more, the cancel button last), the confirmation dialog a 241 pt white panel centred on its source without an arrow, fullScreenCover filling the window (ios/alert/basic, ios/alert/stacked, ios/dialog/basic, ios/sheet/fullscreen; Docs/elements/iOS.md). The sheet family regenerated on iOS 27 (2026-10-12: the card starts at 21, content clipped to it) and a NavigationStack in a sheet gets a bar of its own with the stack's toolbar items (ios/sheet/nav, ios/sheet/nav-titled; sw-ios-sheet-nav). The medium detent's floating card re-measured on iOS 27.0 (2026-12-23, ios/sheet/medium): 8 in from the sides, 312.5 to 659.5 of 667, its content laid out window-wide and drawn at 359/375 about the card's centre (presses go back through the scale), 37.3 pt top and 21 pt bottom corners, a 57 x 4 grabber, glass as a backdrop blur under white 0.5 with the edge hairline and highlights; the glass's vibrancy and the shadow around the card are not modelled, dark is unmeasured (IOSMediumSheetTests).",
           "fixtures": [
             "presentation/basic",
             "presentation/mac-sheet",
@@ -1264,12 +1267,15 @@
         {
           "api": "offset / rotationEffect / scaleEffect / transformEffect / AnyTransition.scale",
           "status": "partial",
-          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect (the affine part; perspective not drawn), GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04) Right-to-left (2026-10-09): offset(x:) and position(x:) mirror with the layout (layout/rtl-shapes); UnitPoints and gradients do not.",
+          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
           "fixtures": [
             "transform/basic",
             "transform/steps",
             "transform/3d",
-            "layout/rtl-shapes"
+            "transform/perspective",
+            "layout/rtl-shapes",
+            "layout/rtl-effects",
+            "layout/rtl-perspective"
           ]
         },
         {
@@ -1490,9 +1496,10 @@
         {
           "api": "symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode / symbolColorRenderingMode / SymbolColorRenderingMode / symbolVariableValueMode / SymbolVariableValueMode / materialActiveAppearance / MaterialActiveAppearance / allowsWindowActivationEvents / assistiveAccessNavigationIcon",
           "status": "partial",
-          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes and multi-style foregrounds are accepted, the single-layer stand-ins keep the first colour (Docs/elements/Image.md). Symbol colour rendering and variable value modes, material active appearance and window activation events are stored in the environment (the outermost window activation value wins) and change nothing drawn; Image's own mode modifiers and variable-value label and decorative inits compile and ignore the value; Assistive Access navigation icons are unused, as outside such a scene on iOS (2026-12-15, SymbolModesTests)",
+          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes colour a stand-in's two parts as SwiftUI colours those layers, measured on macOS 27 for every stand-in name (symbol/rendering-modes, Fixtures/Goldens/symbol/layers.txt, 2026-12-23): hierarchical fades a filled container to 25 % and an outlined one to 50 %, palette gives the layers the first, second and third foreground style (two styles without a mode are the palette mode), multicolor gives 164 symbols their own system colour and filled containers a white glyph; Image.symbolRenderingMode wins over the environment's. Symbols with other layers (badges, slashes, several colours) draw whole in the first colour, a cut-out glyph is drawn white rather than left transparent, and non-colour styles leave the palette empty (Docs/elements/Image.md). Symbol colour rendering and variable value modes, material active appearance and window activation events are stored in the environment (the outermost window activation value wins) and change nothing drawn; Image's own mode modifiers and variable-value label and decorative inits compile and ignore the value; Assistive Access navigation icons are unused, as outside such a scene on iOS (2026-12-15, SymbolModesTests)",
           "fixtures": [
-            "symbol/variants"
+            "symbol/variants",
+            "symbol/rendering-modes"
           ]
         },
         {

@@ -291,12 +291,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sheetsFillWindow = false                          // iOS: the sheet is the window's width, its content centred
     package var sheetTopInset: CGFloat = 0                        // iOS 27 21 (iOS 26: 31): where the large detent's card starts
     package var sheetCornerRadius: CGFloat = 10                   // iOS 39
-    package var sheetMediumHeightFraction: CGFloat = 0.5          // iOS 351/667: the medium detent's height over the window's
-    package var sheetMediumSideInset: CGFloat = 0                 // iOS 6: the medium card floats in from the sides
-    package var sheetMediumBottomInset: CGFloat = 0               // iOS 6: and from the bottom
-    package var sheetGrabberSize: CGSize = CGSize(width: 36, height: 5)
-    package var sheetGrabberTop: CGFloat = 5
-    package var sheetGrabberAlpha = 0.25                          // iOS: (180) over the card's 239
+    package var sheetMediumHeightFraction: CGFloat = 0.5          // iOS 354.5/667: the medium detent's height over the window's (the card and the gap under it)
+    package var sheetMediumSideInset: CGFloat = 0                 // iOS 8: the medium card floats in from the sides
+    package var sheetMediumBottomInset: CGFloat = 0               // iOS 7.5: and from the bottom
+    package var sheetMediumScalesContent = false                  // iOS: the card is the window-wide sheet drawn smaller (content scaled by card width / window width, 359/375)
+    package var sheetMediumBottomCornerRadius: CGFloat? = nil     // iOS 21: the floating card's bottom corners (the top ones are sheetCornerRadius scaled)
+    package var sheetMediumGlassFill: RGBA? = nil                 // iOS: white at 0.5 over the blurred, dimmed window (204 -> 229.5; measured 226...232)
+    package var sheetMediumGlassBlur: CGFloat = 0                 // iOS 1.5: what is behind the card shows through, softened
+    package var sheetMediumHairlineStops: [(Double, Double)] = [] // iOS: the ink hairline outside the card, alpha by height (top 191 over 198, sides 125 over 193, bottom 172 over 188)
+    package var sheetMediumHighlightStops: [(Double, Double)] = []// iOS: the white line inside the top (252) and bottom (246) edges
+    package var sheetGrabberSize: CGSize = CGSize(width: 36, height: 5)   // iOS 57 x 4
+    package var sheetGrabberTop: CGFloat = 5                      // iOS 5.5
+    package var sheetGrabberAlpha = 0.25                          // iOS 0.26: (170) over the card's 229
     package var presentationGlassFill: RGBA = RGBA(r: 239, g: 239, b: 239)   // iOS: the regular material over the dimmed white
     package var alertCornerRadius: CGFloat = 10                   // iOS 34
     package var alertInsets: EdgeInsets = EdgeInsets(top: 21.5, leading: 13.5, bottom: 13, trailing: 13.5)   // iOS: the buttons' insets
@@ -352,6 +358,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
     package var datePillPadding: CGFloat = 13.5                   // each side of the text
+    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text (the time's pill keeps datePillPadding)
     package var datePillCornerRadius: CGFloat = 8
     package var datePillAlpha = 16.0 / 255                        // (239) over white
     package var datePillGap: CGFloat = 5
@@ -684,6 +691,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var unavailableActionsGap: CGFloat = 6
     package var unavailableBottomPadding: CGFloat = 26
     package var unavailableActionsBottomPadding: CGFloat = 20
+    /// iOS 27 (ios/unavailable/sizes, probed 2026-12-23): the title in the primary colour and the
+    /// symbol in the secondary one (macOS: secondary and tertiary), the actions at the small
+    /// control size (a plain button's title in the subheadline style, 36.5 × 21 for "Retry").
+    package var unavailableTitleIsPrimary = false
+    package var unavailableIconIsSecondary = false
+    package var unavailableActionsAreSmall = false
 
     // Lazy grids (macOS 26.2: fixture lazy/grids, Docs/elements/Lazy.md)
     package var gridItemSpacing: CGFloat = 8
@@ -785,7 +798,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
     package var switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)        // ios/toggle/basic
     package var switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)    // ios/dark/controls: (38, 38, 41) on black
-    package var switchKnobShadowAlpha = 0.15
+    package var switchKnobShadowAlpha = 0.0                          // iOS 26: none (ios/toggle/basic, ios/dark/controls); was 0.15, a dark line under the knob
     package var sliderFillsWithAccent = false
     package var sliderDisabledAccentAlpha = 0.5
     package var stepperPillInset = CGSize(width: 0, height: 0)
@@ -841,6 +854,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronSize = CGSize(width: 7, height: 12)
     package var listLinkChevronTrailing: CGFloat = 2
     package var listLinkChevronAlpha = 0.3
+    package var listLinkChevronColor = RGBA(r: 60, g: 60, b: 67)       // tertiaryLabel: (197, 197, 199) over white at 0.3 (ios/nav/basic, ios/controls/settings)
+    package var listLinkChevronColorDark = RGBA(r: 235, g: 235, b: 245) // the dark tertiaryLabel (UIKit's documented value; no dark golden shows a chevron)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
