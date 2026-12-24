@@ -47,15 +47,20 @@ extension PlatformMetricsTable {
         t.sliderTrackAlpha = 26.0 / 255
         t.sliderFillsWithAccent = true
         t.sliderKnobShadowAlpha = 0.15
-        // Stepper (ios/stepper/basic): a 94 × 32 frame holding a 93 × 28 pill, − | + glyphs.
+        // Stepper (ios/stepper/basic on the iPhone SE simulator, re-measured 2026-12-23): a 94 × 32
+        // frame holding a 93 × 32 capsule filled (238), black − | + glyphs, a divider (185) 4 in
+        // from its top and bottom; the disabled one is drawn the same.
         t.stepperSize = CGSize(width: 94, height: 32)
-        t.stepperPillInset = CGSize(width: 0.5, height: 2)
-        t.stepperCornerRadius = 14
-        t.stepperFill = 11.0 / 255
+        t.stepperPillInset = CGSize(width: 0.5, height: 0)
+        t.stepperCornerRadius = 16
+        t.stepperFill = 17.0 / 255
+        t.stepperGlyphAlpha = 1
+        t.stepperDividerVerticalInset = 4
+        t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
-        t.stepperDisabledFill = 12.0 / 255
-        t.stepperDividerAlpha = 75.0 / 255
+        t.stepperDisabledFill = 17.0 / 255
+        t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.
         t.textFieldHeight = 34
         t.textFieldMultilinePadding = 8

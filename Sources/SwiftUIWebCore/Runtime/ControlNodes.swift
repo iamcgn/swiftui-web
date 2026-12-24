@@ -806,13 +806,18 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         let enabled = environment.isEnabled
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         if environment.platformProfile.isIOS {
-            // iOS (ios/stepper/basic): a capsule with a vertical divider, a − and a + of 2 pt strokes.
-            let pill = bounds.insetBy(dx: PlatformMetrics.stepperPillInset.width, dy: PlatformMetrics.stepperPillInset.height)
+            // iOS (ios/stepper/basic): a capsule the control's full height with a vertical divider, a −
+            // and a + of 2 pt strokes. In a list row the node is its label's line and the capsule
+            // keeps its height around it (ios/form/basic). Disabled, it is drawn the same.
+            let height = PlatformMetrics.stepperSize.height
+            let full = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
+            let pill = full.insetBy(dx: PlatformMetrics.stepperPillInset.width, dy: PlatformMetrics.stepperPillInset.height)
+            let dims = !enabled && PlatformMetrics.stepperDisabledDims
             let darkFill = environment._isDark ? PlatformMetrics.stepperFillDark : nil
             list.append(.fillRRect(pill, cornerRadius: PlatformMetrics.stepperCornerRadius,
-                                   darkFill.map { $0.multiplyingAlpha(by: enabled ? 1 : 0.5) } ?? black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
-            let divider = CGRect(x: context.round(bounds.midX) - 0.5, y: bounds.minY + PlatformMetrics.stepperDividerVerticalInset, width: 1,
-                                 height: bounds.height - 2 * PlatformMetrics.stepperDividerVerticalInset)
+                                   darkFill.map { $0.multiplyingAlpha(by: dims ? 0.5 : 1) } ?? black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
+            let divider = CGRect(x: context.round(bounds.midX) - 0.5, y: full.minY + PlatformMetrics.stepperDividerVerticalInset, width: 1,
+                                 height: full.height - 2 * PlatformMetrics.stepperDividerVerticalInset)
             list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
             let half = PlatformMetrics.stepperGlyphSize / 2, midY = bounds.midY
             var glyphs = Path()
@@ -821,7 +826,7 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))
             list.append(.strokePath(glyphs, style: StrokeStyle(lineWidth: PlatformMetrics.stepperGlyphStroke, lineCap: .butt),
-                                    black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (enabled ? 1 : 0.35))))
+                                    black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (dims ? 0.35 : 1))))
             return
         }
         list.append(.fillRRect(bounds, cornerRadius: PlatformMetrics.stepperCornerRadius,

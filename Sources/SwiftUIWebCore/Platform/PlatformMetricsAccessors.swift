@@ -630,6 +630,7 @@ extension PlatformMetrics {
     package static var stepperGlyphSize: CGFloat { current.stepperGlyphSize }
     package static var stepperGlyphStroke: CGFloat { current.stepperGlyphStroke }
     package static var stepperGlyphAlpha: Double { current.stepperGlyphAlpha }
+    package static var stepperDisabledDims: Bool { current.stepperDisabledDims }
     package static var stepperMinusCenterX: CGFloat { current.stepperMinusCenterX }
     package static var stepperPlusCenterX: CGFloat { current.stepperPlusCenterX }
     package static var textFieldTextOffset: CGFloat { current.textFieldTextOffset }
