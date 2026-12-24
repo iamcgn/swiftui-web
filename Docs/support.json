@@ -220,10 +220,11 @@
         {
           "api": "Button",
           "status": "partial",
-          "notes": "bordered (default), borderedProminent, plain exact in layout; borderless approximate (grey label in a window); custom ButtonStyle; press state; no roles/disabled; Tier B (Chromium) within tolerance; PrimitiveButtonStyle (the style owns the interaction; the standard styles are primitive styles, as SwiftUI's are, so BorderedButtonStyle() satisfies some PrimitiveButtonStyle (2026-11-23); Button(configuration) inside one), controlSize bezels (iOS measured: 31 / 38.5 / 54.5 pt capsules; macOS approximate), the destructive role's red label or capsule, the disabled looks (iOS measured; macOS 26.6's 30 % label), the pressed look unverified (2026-10-04)",
+          "notes": "bordered (default), borderedProminent, plain exact in layout; borderless measured (the label black at 128/255); custom ButtonStyle; press state; no roles/disabled; Tier B (Chromium) within tolerance; PrimitiveButtonStyle (the style owns the interaction; the standard styles are primitive styles, as SwiftUI's are, so BorderedButtonStyle() satisfies some PrimitiveButtonStyle (2026-11-23); Button(configuration) inside one), controlSize bezels (iOS measured: 31 / 38.5 / 54.5 pt capsules; macOS measured on 27.0.1, button/looks, 2026-12-23: 13 / 20 / 24 / 28 / 36 pt bezels with 9 / 11 / 13 pt labels, the large and extra large ones capsules), the destructive role (iOS: a red label or capsule; macOS: no change in the harness's window, measured), the disabled looks (both measured), the pressed look unverified (2026-10-04)",
           "fixtures": [
             "button/basic",
-            "button/styles"
+            "button/styles",
+            "button/looks"
           ]
         },
         {
@@ -375,11 +376,12 @@
         {
           "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / GraphicsContext.ResolvedText / Canvas properties (renderer, isOpaque, colorMode, rendersAsynchronously, symbols)",
           "status": "partial",
-          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown. A canvas's renderer, isOpaque, colorMode, rendersAsynchronously and symbols read and write as properties, and a renderer set through the property is the one that draws (2026-12-17).",
+          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown. A canvas's renderer, isOpaque, colorMode, rendersAsynchronously and symbols read and write as properties, and a renderer set through the property is the one that draws (2026-12-17). A tiled image shading's sourceRect repeats that part of the image, the tiles starting at its offset from the origin and a rectangle past the image stretching what is inside it, as measured on macOS 27 (canvas/tiled-source, 2026-12-23).",
           "fixtures": [
             "canvas/basic",
             "canvas/sizing",
-            "canvas/images"
+            "canvas/images",
+            "canvas/tiled-source"
           ]
         },
         {
@@ -822,11 +824,12 @@
         {
           "api": "Image.resizable(capInsets:resizingMode:) / renderingMode / interpolation / antialiased",
           "status": "partial",
-          "notes": "Stretch, nine-part stretch, tile and nine-part tile; template tint from the foreground style; interpolation(.none) is nearest neighbour, other levels smooth; antialiased stored only. Cap insets with .tile draw all nine parts where AppKit drops the bottom row (1.6 % pixels in image/tiling)",
+          "notes": "Stretch, nine-part stretch, tile and nine-part tile; template tint from the foreground style; interpolation(.none) is nearest neighbour, other levels smooth; antialiased changes no pixel, as measured on macOS 27 (rotated, resized, fractional and scaled images render the same with and without it; image/cap-tiles, 2026-12-23). Cap insets with .tile on macOS draw the middle rows as whole tiles, one more than fit, over the bottom row, as AppKit does (image/tiling and image/cap-tiles equal Apple's pixels in the CoreGraphics painter); a catalog's own tiled slicing and the iOS profile are not measured and draw all nine parts",
           "fixtures": [
             "image/resizable",
             "image/template",
-            "image/tiling"
+            "image/tiling",
+            "image/cap-tiles"
           ]
         },
         {
@@ -1186,9 +1189,12 @@
         {
           "api": "navigationSubtitle / navigationBarBackButtonHidden",
           "status": "partial",
-          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle shows under the title in the iOS inline bar (footnote, secondary, the two centred as one block; unmeasured); a large-title bar and macOS do not show it yet (2026-12-23, IOSNavigationTests)",
+          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle is drawn in the iOS bar as measured on the iOS 27 simulator: under a large title the bar is 22.5 taller (139), the title 4.5 lower and the subtitle an 11 pt medium secondary line 18 below its baseline, both scrolling away before the bar collapses (75 pt); in the inline bar the title drops to 15 pt semibold over a 12 pt subtitle (2026-12-23, ios/nav/subtitle*). Open: macOS does not show it, and the scrolled bar keeps iOS 26's glass where iOS 27 draws a plain bar",
           "fixtures": [
-            "ios/nav/push-noback"
+            "ios/nav/push-noback",
+            "ios/nav/subtitle",
+            "ios/nav/subtitle-inline",
+            "ios/nav/subtitle-scroll"
           ]
         },
         {
@@ -1500,7 +1506,7 @@
         {
           "api": "environment(\\.platformProfile, .iOS) / PlatformProfile / Runtime.hostPlatformProfile / navigationBarTitleDisplayMode",
           "status": "partial",
-          "notes": "The iOS look per subtree (Docs/elements/iOS.md): text styles, controls, inset grouped lists and forms, navigation bars, back button and slide, both appearances (macOS 26's palette, iOS's black dark backgrounds), measured on Mac Catalyst goldens; the canvas host starts touch devices in it (`?platform=` forces either). Progress views, the bold trait per style, control spacing and list footers too. The large title collapses on scroll; menu buttons are plain accent labels; symbols and labels, list rows taking the large icon scale. Open: sheets, date pickers and tab bars (Catalyst's iPad idiom draws them differently from iPhone)",
+          "notes": "The iOS look per subtree (Docs/elements/iOS.md): text styles, controls, inset grouped lists and forms, navigation bars, back button and slide, both appearances (macOS 26's palette, iOS's black dark backgrounds), measured on Mac Catalyst goldens; the canvas host starts touch devices in it (`?platform=` forces either). Progress views, the bold trait per style, control spacing and list footers too. The large title collapses on scroll; menu buttons are plain accent labels; symbols and labels, list rows taking the large icon scale. Open: sheets, date pickers and tab bars (Catalyst's iPad idiom draws them differently from iPhone); the iOS dark switch (off track (118, 118, 128) at 82/255, on (48, 209, 88)), the dark stepper pill and glyphs, and a disabled field's undimmed text re-measured from ios/dark/controls (2026-12-23)",
           "fixtures": [
             "ios/text/styles",
             "ios/layout/basics",
@@ -1709,7 +1715,7 @@
         {
           "api": "CALayer (cornerRadius / cornerCurve / maskedCorners / border / shadow / opacity / mask / backgroundColor / sublayers / zPosition)",
           "status": "partial",
-          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; open: layer transforms beyond translation, CAShapeLayer paths beyond fills and strokes",
+          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; open: layer transforms beyond translation, CAShapeLayer paths beyond fills and strokes isOpaque is kept as a drawing hint (#997).",
           "fixtures": [
             "uikit/view/layers"
           ]
@@ -2286,9 +2292,9 @@
       "framework": "UIKit",
       "entries": [
         {
-          "api": "UIView.animate (durations, delays, curves, springs, options, transition(with:), performWithoutAnimation)",
+          "api": "UIView.animate (durations, delays, curves, springs, options, transition(with:), transition(from:to:), performWithoutAnimation)",
           "status": "partial",
-          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); open: the transition options' flips and cross-dissolves; every AnimationOptions value UIKit names, the flips and curls among them, which transition(with:) applies at once as it does the cross dissolve (2026-11-24)",
+          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); transition(with:) and transition(from:to:) cross-dissolve, fading a picture of the old look over the new (2026-12-23); every AnimationOptions value UIKit names; open: the flips and curls, which apply their changes at once",
           "noFixture": "Motion is not a still: AnimationTests and RepresentableTests hold the curves on the headless clock; the table batch-update goldens hold the end states."
         },
         {
@@ -2308,7 +2314,7 @@
         {
           "api": "CAEmitterLayer / CAEmitterCell",
           "status": "partial",
-          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); open: a particle's own emitterCells, the colour tint of the contents, emissionLatitude and the third dimension, cell timing (beginTime, duration)",
+          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); the contents tinted by the particle's colour, multiplied through the image's alpha (2026-12-23); open: a particle's own emitterCells, emissionLatitude and the third dimension, cell timing (beginTime, duration)",
           "noFixture": "Motion is not a still: ScrollGuidesEmitterTests holds the particles' births, paths and retirement on the headless clock."
         },
         {
@@ -2332,7 +2338,7 @@
         {
           "api": "UIApplication / UIApplicationDelegate / UIWindow / UIScreen / UIKitScene (the host seam) / UIWindowScene / UISceneDelegate / UIWindowSceneDelegate / UISceneSession / app and scene notifications / UIFeedbackGenerator / UIAppearance",
           "status": "partial",
-          "notes": "Scene activation requests (2026-12-22): UISceneSessionActivationRequest (role or session, user activity, options) and UIApplication.activateSceneSession(for:errorHandler:): the open session is already active, and a request for a new UIKit scene fails with multipleScenesNotSupported, as on an iPhone; SwiftUI's UIHostingSceneDelegate and the request's hostingDelegateClass initializers pick a rootScene scene by id and presented value (nil when none matches) and open it as a window of the app's SwiftUI host. Data protection (2026-12-01, OscarWeather): isProtectedDataAvailable is always true, as a page has no device lock, and protectedDataDidBecomeAvailableNotification / protectedDataWillBecomeUnavailableNotification are named but never posted. Scene delegates (2026-11-21): with the Objective-C runtime the launch instantiates the scene delegate class through NSObject's initializer, as UIKit does, so a non-final NSObject subclass connects (IceCubes' SceneDelegate). Home screen quick actions (2026-11-01): UIApplicationShortcutItem, its mutable form and icons, kept on UIApplication.shortcutItems; no scene connects for one (ConnectionOptions.shortcutItem is nil). An app delegate's window made key and visible on a screen the host sizes, the scene laid out and painted per frame, wheel and pointer input, the semantics tree. Scenes (2026-10-12): one UIWindowScene for the host, a scene delegate class registered on UIApplication.sceneDelegateType connected at launch with its window, the host's visibility and focus driving applicationState/activationState, the delegates' callbacks and the UIScene/UIApplication notifications; feedback generators as no-ops. UIAppearance proxies (2026-10-12): key-path recording applied on entering a window, contained proxies along the responder chain. Open: state restoration, several scenes A window scene's requestGeometryUpdate(_:errorHandler:) with GeometryPreferences.iOS(interfaceOrientations:) is declined, the handler hearing UISceneError.geometryRequestUnsupported, as a page cannot turn its own window (2026-12-04, EhPanda's reader).",
+          "notes": "Scene activation requests (2026-12-22): UISceneSessionActivationRequest (role or session, user activity, options) and UIApplication.activateSceneSession(for:errorHandler:): the open session is already active, and a request for a new UIKit scene fails with multipleScenesNotSupported, as on an iPhone; SwiftUI's UIHostingSceneDelegate and the request's hostingDelegateClass initializers pick a rootScene scene by id and presented value (nil when none matches) and open it as a window of the app's SwiftUI host. Data protection (2026-12-01, OscarWeather): isProtectedDataAvailable is always true, as a page has no device lock, and protectedDataDidBecomeAvailableNotification / protectedDataWillBecomeUnavailableNotification are named but never posted. Scene delegates (2026-11-21): with the Objective-C runtime the launch instantiates the scene delegate class through NSObject's initializer, as UIKit does, so a non-final NSObject subclass connects (IceCubes' SceneDelegate). Home screen quick actions (2026-11-01): UIApplicationShortcutItem, its mutable form and icons, kept on UIApplication.shortcutItems; no scene connects for one (ConnectionOptions.shortcutItem is nil). An app delegate's window made key and visible on a screen the host sizes, the scene laid out and painted per frame, wheel and pointer input, the semantics tree. Scenes (2026-10-12): one UIWindowScene for the host, a scene delegate class registered on UIApplication.sceneDelegateType connected at launch with its window, the host's visibility and focus driving applicationState/activationState, the delegates' callbacks and the UIScene/UIApplication notifications; feedback generators as no-ops. UIAppearance proxies (2026-10-12): key-path recording applied on entering a window, contained proxies along the responder chain. Open: state restoration, several scenes A window scene's requestGeometryUpdate(_:errorHandler:) with GeometryPreferences.iOS(interfaceOrientations:) is declined, the handler hearing UISceneError.geometryRequestUnsupported, as a page cannot turn its own window (2026-12-04, EhPanda's reader). Hosting scene delegates (2026-12-22): activating one of their scenes makes an instance of the delegate class whose window scene connects, enters the foreground and becomes active with the host, is among connectedScenes and openSessions, and disconnects when its window closes (#964); an unnamed value group's window for the same value comes forward instead of a second one (#999).",
           "fixtures": [
             "uikit/view/autoresizing",
             "uikit/nav/basic"

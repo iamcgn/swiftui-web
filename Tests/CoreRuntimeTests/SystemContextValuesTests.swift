@@ -158,8 +158,9 @@ import SwiftUIWebHeadless
 #endif
 
 #if os(Linux)
-/// fileDialogURLEnabled(_:) is accepted (a browser's file picker takes no test over each file);
-/// on Linux and wasm it takes WebFoundation's Predicate.
+/// fileDialogURLEnabled(_:) is accepted, and its test reaches the host's open request (a browser's
+/// file picker takes no test over each file; a macOS host's panel does); on Linux and wasm it
+/// takes WebFoundation's Predicate.
 @Suite @MainActor struct FileDialogURLEnabledTests {
     @Test func predicateIsAccepted() {
         let runtime = Runtime()
@@ -168,6 +169,36 @@ import SwiftUIWebHeadless
             ._probe("dialog"))
         runtime.layout(in: CGSize(width: 50, height: 50))
         #expect(runtime.probeFrames["dialog"] != nil)
+    }
+
+    /// The test reaches the host's open request, so a macOS host's panel can grey out the files it
+    /// rejects (#905); with no modifier the request carries none.
+    @Test func theImportersRequestCarriesTheTest() {
+        for filtered in [true, false] {
+            let runtime = Runtime()
+            var requests: [HostFileOpenRequest] = []
+            runtime.fileOpenHandler = { request, completion in
+                requests.append(request)
+                completion([])
+            }
+            let importer = Color.clear.frame(width: 10, height: 10)
+                .fileImporter(isPresented: .constant(true), allowedContentTypes: [.plainText]) { _ in }
+            if filtered {
+                runtime.mount(importer.fileDialogURLEnabled(WebFoundation.Predicate { (url: URL) in url.lastPathComponent == "allowed.txt" }))
+            } else {
+                runtime.mount(importer)
+            }
+            for _ in 0..<3 { runtime.layout(in: CGSize(width: 50, height: 50)) }
+            #expect(requests.count == 1)
+            let request = requests.first
+            if filtered {
+                let test = request?.isURLEnabled
+                #expect(test?(URL(fileURLWithPath: "/notes/allowed.txt")) == true)
+                #expect(test?(URL(fileURLWithPath: "/notes/other.txt")) == false)
+            } else {
+                #expect(request != nil && request?.isURLEnabled == nil)
+            }
+        }
     }
 }
 #endif
