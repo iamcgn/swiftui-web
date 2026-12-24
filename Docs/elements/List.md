@@ -133,7 +133,10 @@ circular spinner until the action returns. The spinner's growth is not measured.
 Every row is laid out (no laziness: `pf-perf`). `listRowHoverEffect` and
 `listRowHoverEffectDisabled` are accepted without effect (an iPadOS pointer look).
 
-## Section index (iPhone SE simulator, iOS 27.0, `ios/list/section-index*`, 2026-12-23)
+## Section index (iPhone SE simulator, `ios/list/section-index*`)
+
+Measured on iOS 27.0 (2026-12-23); the goldens recaptured on iOS 27.2 (2026-12-24, decision 0028), where
+only the grouped rows' content inset moved (20 for 16) and the index did not.
 
 `sectionIndexLabel(_:)` on two or more sections puts their labels down the list's trailing edge;
 `listSectionIndexVisibility(.hidden)` removes them, and one labelled section alone shows no index
