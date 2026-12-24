@@ -45,6 +45,7 @@ enum NativeGoldens {
         "ios/unavailable/sizes": ["labelIcon", "describedIcon", "actionsIcon"],   // the tray's frame is 56 wide here, 56.5 on iOS
         "unavailable/corners": ["inList", "inNav", "listDescription", "listIcon", "listLabel", "listTitle", "navIcon", "navLabel", "navTitle", "plainDescription", "plainIcon", "plainLabel", "plainTitle"],   // the 36 pt tray scales to 37.5 tall (Apple 36.5)
         "unavailable/basic": ["titled", "search", "stack"],   // the same stand-in symbols a point taller
+        "button/looks": ["mini"],   // CoreText lays the 9 pt label's line 12 tall (the recorded AppKit label: 11), so the 13 pt bezel is 14
     ]
     static let pixelTolerance = 0.03
     /// Probes Apple reports but nothing reproduces (a hidden tab's stale frame), as in Tier A.
