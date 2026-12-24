@@ -26,7 +26,19 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
     package private(set) var entries: [Entry] = []
 
     package var _onDelete: ((IndexSet) -> Void)? { view._onDelete }
-    package var _onMove: ((IndexSet, Int) -> Void)? { view._onMove }
+    /// The rows' move: `onMove`'s, else, for rows made `reorderable()` inside an enabled
+    /// `reorderContainer`, the container's, told the moved rows' identifiers and the row they go
+    /// before (or the end) as a `ReorderDifference`.
+    package var _onMove: ((IndexSet, Int) -> Void)? { view._onMove ?? reorderMove }
+
+    private var reorderMove: ((IndexSet, Int) -> Void)? {
+        guard let collection = view._reorderCollection, let container = environment._reorderContainer, container.isEnabled else { return nil }
+        let ids = entries.map { AnyHashable($0.id) }
+        return { offsets, destination in
+            let sources = offsets.filter { ids.indices.contains($0) }.map { ids[$0] }
+            container.move(sources, destination < ids.count ? ids[destination] : nil, collection)
+        }
+    }
     package var _dropInsert: _ForEachDrop? { view._dropInsert }
 
     /// Number of subtrees created over the node's life, for tests.
