@@ -273,7 +273,7 @@ private struct _DragConfigurationKey: EnvironmentKey {
 }
 
 private struct _DragSessionUpdatedKey: EnvironmentKey {
-    static let defaultValue: ((DragSession) -> Void)? = nil
+    nonisolated(unsafe) static let defaultValue: ((DragSession) -> Void)? = nil
 }
 
 extension EnvironmentValues {
