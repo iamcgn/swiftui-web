@@ -261,10 +261,15 @@ extension PlatformMetrics {
     package static var tabBarGlassSigma: CGFloat { current.tabBarGlassSigma }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
+    package static var tabPillEdge: CGFloat { current.tabPillEdge }
+    package static var tabPillOverlap: CGFloat { current.tabPillOverlap }
+    package static var tabPillMaximumOverlap: CGFloat { current.tabPillMaximumOverlap }
+    package static var tabPillLabelPadding: CGFloat { current.tabPillLabelPadding }
+    package static var tabBarCapsuleMinimumSideInset: CGFloat { current.tabBarCapsuleMinimumSideInset }
     package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }
-    package static var tabIconTop: CGFloat { current.tabIconTop }
+    package static var tabIconCentre: CGFloat { current.tabIconCentre }
     package static var tabLabelSize: CGFloat { current.tabLabelSize }
     package static var tabLabelBaseline: CGFloat { current.tabLabelBaseline }
     package static var datePills: Bool { current.datePills }
