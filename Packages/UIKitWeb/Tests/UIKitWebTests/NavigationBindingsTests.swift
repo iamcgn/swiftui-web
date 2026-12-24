@@ -199,9 +199,11 @@ extension UIMutableTraits {
         // it, and between characters at whichever edge is closer, whatever the point's y.
         #expect(field.closestPosition(to: CGPoint(x: start.minX - 40, y: -100))?.offset == 0)
         #expect(field.closestPosition(to: CGPoint(x: end.minX + 40, y: 500))?.offset == field.endOfDocument.offset)
-        let third = field.caretRect(for: UITextPosition(offset: 3)).minX, fourth = field.caretRect(for: UITextPosition(offset: 4)).minX
-        #expect(field.closestPosition(to: CGPoint(x: third + (fourth - third) * 0.3, y: 10))?.offset == 3)
-        #expect(field.closestPosition(to: CGPoint(x: third + (fourth - third) * 0.7, y: 10))?.offset == 4)
+        // (Between two letters: a measured prefix ending in a space can come out no wider.)
+        let first = field.caretRect(for: UITextPosition(offset: 1)).minX, second = field.caretRect(for: UITextPosition(offset: 2)).minX
+        #expect(second > first)
+        #expect(field.closestPosition(to: CGPoint(x: first + (second - first) * 0.3, y: 10))?.offset == 1)
+        #expect(field.closestPosition(to: CGPoint(x: first + (second - first) * 0.7, y: 10))?.offset == 2)
         // A composed emoji is one character: no position falls inside it.
         field.text = "a👍🏽b"
         let afterA = field.caretRect(for: UITextPosition(offset: 1)).minX, afterEmoji = field.caretRect(for: UITextPosition(offset: 5)).minX
