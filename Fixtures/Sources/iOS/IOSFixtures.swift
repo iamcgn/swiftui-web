@@ -69,6 +69,33 @@ public enum IOSFixtures {
         }
     }.platform(.iOS)
 
+    /// ContentUnavailableView's own sizes on an iPhone (2026-12-23): each column at its ideal
+    /// height, with the icon, title, description and action probed.
+    public static let unavailableSizes = Fixture("ios/unavailable/sizes", size: CGSize(width: 320, height: 640)) {
+        VStack(spacing: 0) {
+            ContentUnavailableView {
+                Label { Text("No Items").probe("labelTitle") } icon: { Image(systemName: "tray").probe("labelIcon") }
+            }
+            .fixedSize(horizontal: false, vertical: true).probe("label")
+            ContentUnavailableView {
+                Label { Text("No Mail").probe("describedTitle") } icon: { Image(systemName: "tray").probe("describedIcon") }
+            } description: {
+                Text("Try again later.").probe("describedDescription")
+            }
+            .fixedSize(horizontal: false, vertical: true).probe("described")
+            ContentUnavailableView {
+                Label { Text("Nothing Here").probe("actionsTitle") } icon: { Image(systemName: "tray").probe("actionsIcon") }
+            } description: {
+                Text("Add one.").probe("actionsDescription")
+            } actions: {
+                Button("Retry") {}.probe("actionsButton")
+            }
+            .fixedSize(horizontal: false, vertical: true).probe("actions")
+            Spacer(minLength: 0)
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     public static let button = Fixture("ios/button/basic", size: CGSize(width: 320, height: 320)) {
         VStack(alignment: .leading, spacing: 12) {
             Button("OK") {}.probe("plain")
@@ -468,7 +495,7 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [unavailable, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

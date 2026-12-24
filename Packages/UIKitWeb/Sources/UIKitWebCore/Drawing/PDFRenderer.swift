@@ -244,7 +244,7 @@ struct PDFWriter {
         for command in page.commands {
             switch command {
             case .beginGroup(let value): groups.append(.opacity(value)); continue
-            case .beginShadow, .beginFilter, .beginBlend: groups.append(.opacity(1)); continue
+            case .beginShadow, .beginFilter, .beginBlend, .beginProjection: groups.append(.opacity(1)); continue
             case .beginMask: groups.append(.maskDrawing); continue
             case .beginMasked:
                 if let index = groups.lastIndex(where: { if case .maskDrawing = $0 { return true }; return false }) { groups[index] = .maskContent }

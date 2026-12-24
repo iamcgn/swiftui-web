@@ -34,6 +34,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\._underNavigationBar) private var underNavigationBar
     @Environment(\._scrollContentBackground) private var contentBackground
     @Environment(\._alternatingRowBackgrounds) private var alternatingRows
+    @Environment(\._listSectionIndexVisibility) private var sectionIndexVisibility
+    /// The link the section index scrolls the rows through.
+    @State private var sectionIndex = _SectionIndexLink()
 
     /// In a split view's sidebar column the automatic style is the sidebar style, and a sidebar
     /// list is transparent over the panel. On iOS every style but plain is inset grouped.
@@ -61,12 +64,19 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         // An iPhone's plain list paints its rows opaque and nothing below them (ios/dark/list-plain:
         // black behind the rows, the window below); a grouped list and macOS fill the whole frame.
         let rowsOnly = platform.isIOS && !profile.cards
+        // iOS 26: sections with a `sectionIndexLabel` list their labels down the trailing edge.
+        // The labels come from the content's views, so sections a lazy list hasn't made yet count.
+        let indexEntries = platform.isIOS && sectionIndexVisibility != .hidden ? _sectionIndexEntriesOf(content, id: nil) : []
         ScrollView(.vertical) {
-            _ListContent(content: content, selection: selection, profile: profile, pinsFirstHeader: pinnedHeader != nil)
+            _ListContent(content: content, selection: selection, profile: profile, pinsFirstHeader: pinnedHeader != nil,
+                         sectionIndex: indexEntries.isEmpty ? nil : sectionIndex)
                 .background(rowsOnly ? profile.background : Color.clear)
         }
         .background(rowsOnly ? Color.clear : profile.background)
         .overlay(alignment: .top) { _ListPinnedHeader(header: pinnedHeader, profile: profile) }
+        .overlay(alignment: .trailing) {
+            if !indexEntries.isEmpty { _ListSectionIndex(entries: indexEntries, link: sectionIndex) }
+        }
         .border(profile.borderColor ?? Color.clear, width: profile.borderColor == nil ? 0 : PlatformMetrics.listBorderWidth)
     }
 }
@@ -413,6 +423,28 @@ package struct ListRowBackgroundKey: LayoutValueKey {
     package nonisolated(unsafe) static let defaultValue: _ListRowBackground? = nil
 }
 
+/// A section's `sectionIndexLabel`, boxed so the layout value stays reflection-friendly.
+package final class _SectionIndexLabel {
+    package let text: Text
+    package init(_ text: Text) { self.text = text }
+}
+
+package struct SectionIndexLabelKey: LayoutValueKey {
+    package nonisolated(unsafe) static let defaultValue: _SectionIndexLabel? = nil
+}
+
+package struct ListSectionIndexVisibilityKey: EnvironmentKey {
+    package static let defaultValue: Visibility = .automatic
+}
+
+extension EnvironmentValues {
+    /// `listSectionIndexVisibility(_:)`.
+    package var _listSectionIndexVisibility: Visibility {
+        get { self[ListSectionIndexVisibilityKey.self] }
+        set { self[ListSectionIndexVisibilityKey.self] = newValue }
+    }
+}
+
 package struct ListRowSeparatorKey: LayoutValueKey {
     package static let defaultValue: (visibility: Visibility, edges: VerticalEdge.Set) = (.automatic, .all)
 }
@@ -460,15 +492,23 @@ extension View {
     }
 
     /// iOS 26: the label a section shows in the list's section index (the letters down the
-    /// trailing edge); nil leaves the section out of it. The list here draws no index, so the
-    /// label is accepted and the section shows as before.
-    nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
-    nonisolated public func sectionIndexLabel(_ label: LocalizedStringKey?) -> some View { self }
+    /// trailing edge); nil leaves the section out of it.
+    nonisolated public func sectionIndexLabel(_ label: Text?) -> some View {
+        layoutValue(key: SectionIndexLabelKey.self, value: label.map(_SectionIndexLabel.init))
+    }
+    nonisolated public func sectionIndexLabel(_ label: LocalizedStringKey?) -> some View {
+        sectionIndexLabel(label.map { Text($0) })
+    }
     @_disfavoredOverload
-    nonisolated public func sectionIndexLabel<S: StringProtocol>(_ label: S?) -> some View { self }
+    nonisolated public func sectionIndexLabel<S: StringProtocol>(_ label: S?) -> some View {
+        sectionIndexLabel(label.map { Text(verbatim: String($0)) })
+    }
 
-    /// iOS 26: whether the list shows its section index. Accepted; the list draws no index here.
-    nonisolated public func listSectionIndexVisibility(_ visibility: Visibility) -> some View { self }
+    /// iOS 26: whether the list shows its section index (hidden: none; otherwise one when a
+    /// section has a label).
+    nonisolated public func listSectionIndexVisibility(_ visibility: Visibility) -> some View {
+        environment(\._listSectionIndexVisibility, visibility)
+    }
 
     /// Sets the tint color associated with a section. Stored only.
     nonisolated public func listSectionSeparatorTint(_ color: Color?, edges: VerticalEdge.Set = .all) -> some View {
@@ -491,18 +531,107 @@ public struct _ListContent<Content: View>: View {
     package let profile: _ListProfile
     /// The first section's header is shown pinned at the top of the list instead of in its slot.
     package let pinsFirstHeader: Bool
+    /// iOS: where the section index's presses reach the rows (nil: no index).
+    package let sectionIndex: _SectionIndexLink?
 
-    package init(content: Content, selection: _ListSelection?, profile: _ListProfile, pinsFirstHeader: Bool) {
+    package init(content: Content, selection: _ListSelection?, profile: _ListProfile, pinsFirstHeader: Bool,
+                 sectionIndex: _SectionIndexLink? = nil) {
         self.content = content
         self.selection = selection
         self.profile = profile
         self.pinsFirstHeader = pinsFirstHeader
+        self.sectionIndex = sectionIndex
     }
 
     public typealias Body = Never
 
     public static func _makeNode(_ context: _NodeContext<_ListContent<Content>>) -> TypedNode<_ListContent<Content>> {
         ListContentNode(context)
+    }
+}
+
+/// The link between a list's section index and its rows: the rows' node registers itself, and a
+/// press on a label scrolls it to that section.
+package final class _SectionIndexLink {
+    package weak var rows: (any _SectionIndexScrolling)?
+    package init() {}
+}
+
+/// The rows of a list with a section index (ListContentNode).
+@MainActor
+package protocol _SectionIndexScrolling: AnyObject {
+    /// Scrolls the list so the entry's section starts at the top of its viewport.
+    func scrollToIndexedSection(_ entry: _SectionIndexEntry)
+}
+
+/// One label of a section index and the `ForEach` identity of its section, when it has one
+/// (a lazy list scrolls to a section it hasn't made yet by that identity).
+package struct _SectionIndexEntry {
+    package let label: String
+    package let id: AnyHashable?
+}
+
+/// The `sectionIndexLabel`s in a list's content, in order, read from the views themselves:
+/// a labelled section, the sections a `ForEach` makes (each with its element's identity), and
+/// the parts of a builder's tuple.
+package func _sectionIndexEntriesOf(_ content: Any, id: AnyHashable?) -> [_SectionIndexEntry] {
+    (content as? any _SectionIndexEntriesProviding)?._sectionIndexEntries(id: id) ?? []
+}
+
+package protocol _SectionIndexEntriesProviding {
+    func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry]
+}
+
+extension ModifiedContent: _SectionIndexEntriesProviding {
+    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] {
+        if let label = modifier as? _LayoutValueModifier<SectionIndexLabelKey> {
+            return label.value.map { [_SectionIndexEntry(label: $0.text.resolvedString, id: id)] } ?? []
+        }
+        return _sectionIndexEntriesOf(content, id: id)
+    }
+}
+
+extension ForEach: _SectionIndexEntriesProviding {
+    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] {
+        data.flatMap { element in _sectionIndexEntriesOf(content(element), id: AnyHashable(element[keyPath: idPath])) }
+    }
+}
+
+extension TupleView: _SectionIndexEntriesProviding {
+    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] {
+        Mirror(reflecting: value).children.flatMap { _sectionIndexEntriesOf($0.value, id: id) }
+    }
+}
+
+extension Group: _SectionIndexEntriesProviding {
+    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] { _sectionIndexEntriesOf(content, id: id) }
+}
+
+/// iOS 26's section index: the sections' labels down the list's trailing edge in the tint, each
+/// a target that scrolls the list to its section, and a drag along the column scrolls to the
+/// section under the finger as it moves. The geometry (11 pt semibold labels in a 15 pt column,
+/// 14 pt apart, centred down the list) follows UITableView's index, unmeasured.
+struct _ListSectionIndex: View {
+    let entries: [_SectionIndexEntry]
+    let link: _SectionIndexLink
+    private static let entryHeight: CGFloat = 14
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(entries.enumerated()), id: \.offset) { entry in
+                Text(verbatim: entry.element.label)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .frame(width: 15, height: Self.entryHeight)
+                    .contentShape(Rectangle())
+                    .onTapGesture { link.rows?.scrollToIndexedSection(entry.element) }
+            }
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { drag in
+            let index = Int((drag.location.y / Self.entryHeight).rounded(.down))
+            link.rows?.scrollToIndexedSection(entries[min(max(0, index), entries.count - 1)])
+        })
     }
 }
 

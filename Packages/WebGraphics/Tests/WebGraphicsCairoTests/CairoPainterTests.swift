@@ -39,6 +39,53 @@ import WebGraphicsCairo
         #expect(CairoPainter.writePNG(surface, to: NSTemporaryDirectory() + "cairo-fills.png"))
     }
 
+    /// A projection group: a 100 × 100 square at (50, 50) seen as SwiftUI shows it turned 45°
+    /// about its vertical middle (the left edge nearer: 154.5 tall at x = 45.25; the right
+    /// further: 74.5 tall at x = 126). Strips add up with no seam, also at half opacity.
+    @Test func projectionGroups() {
+        // About the square's centre (100, 100): x' = 0.7071·u / w, y' = v / w, w = 1 + 0.007071·u.
+        let k: CGFloat = 0.5.squareRoot()
+        let turn = DisplayProjection(m11: k, m12: 0, m13: k / 100, m21: 0, m22: 1, m23: 0, m31: 0, m32: 0, m33: 1)
+        let centre = CGAffineTransform(translationX: 100, y: 100)
+        let projection = DisplayProjection(centre.inverted()).concatenating(turn).concatenating(DisplayProjection(centre))
+        let corner = projection.apply(CGPoint(x: 50, y: 50))
+        #expect(abs(corner.x - 45.3) < 0.1 && abs(corner.y - 22.7) < 0.1)
+        for (alpha, scale) in [(1.0, CGFloat(1)), (0.5, 1), (1.0, 2)] {
+            var list = DisplayList()
+            list.append(.beginProjection(projection, bounds: CGRect(x: 50, y: 50, width: 100, height: 100)))
+            list.append(.fillRect(CGRect(x: 50, y: 50, width: 100, height: 100), RGBA(r: 255, g: 0, b: 0, a: alpha)))
+            list.append(.fillRect(CGRect(x: 50, y: 50, width: 20, height: 20), RGBA(r: 0, g: 0, b: 255, a: alpha)))
+            list.append(.endGroup)
+            let painter = CairoPainter()
+            let (surface, _, _) = painter.image(of: list, size: CGSize(width: 200, height: 200), scale: scale)
+            func at(_ x: CGFloat, _ y: CGFloat) -> (Int, Int, Int, Double) { pixel(surface, Int(x * scale), Int(y * scale)) }
+            // Inside near the tall left edge and the short right edge; outside past each.
+            #expect(at(48, 30).3 > alpha - 0.02 && at(48, 170).0 >= 250, "\(at(48, 30)) \(at(48, 170))")
+            #expect(at(123, 66).0 >= 250 && at(123, 134).0 >= 250 && at(123, 58).3 == 0 && at(123, 142).3 == 0)
+            #expect(at(42, 100).3 == 0 && at(129, 100).3 == 0 && at(60, 20).3 == 0)
+            // The blue corner follows: it is at the top left, larger than it was.
+            if alpha == 1 { #expect(at(50, 32).2 >= 250 && at(50, 32).0 <= 5 && at(70, 70).0 >= 250 && at(70, 70).2 <= 5) }
+            // No seam: along the middle row and a diagonal every pixel has the fill's alpha.
+            var worst = 0.0
+            for x in stride(from: CGFloat(48), through: 124, by: 0.5) {
+                worst = max(worst, abs(at(x, 100).3 - alpha), abs(at(x, 70 + (x - 48) / 4).3 - alpha))
+            }
+            #expect(worst < 0.02, "alpha \(alpha) at scale \(scale): off by \(worst)")
+            if alpha == 1, scale == 1 { #expect(CairoPainter.writePNG(surface, to: NSTemporaryDirectory() + "cairo-projection.png")) }
+        }
+        // Clips and transforms around the group still apply: the group under a translation, clipped.
+        var list = DisplayList()
+        list.append(.save)
+        list.append(.clipRect(CGRect(x: 0, y: 0, width: 100, height: 200)))
+        list.append(.concat(CGAffineTransform(translationX: 10, y: 0)))
+        list.append(.beginProjection(projection, bounds: CGRect(x: 50, y: 50, width: 100, height: 100)))
+        list.append(.fillRect(CGRect(x: 50, y: 50, width: 100, height: 100), RGBA(r: 255, g: 0, b: 0)))
+        list.append(.endGroup)
+        list.append(.restore)
+        let (surface, _, _) = CairoPainter().image(of: list, size: CGSize(width: 200, height: 200), scale: 1)
+        #expect(pixel(surface, 58, 100).3 == 1 && pixel(surface, 52, 100).3 == 0 && pixel(surface, 98, 100).3 == 1 && pixel(surface, 102, 100).3 == 0)
+    }
+
     @Test func pathsStrokesGradientsAndText() {
         var list = DisplayList()
         list.append(.fillRect(CGRect(x: 0, y: 0, width: 120, height: 80), RGBA(r: 255, g: 255, b: 255)))

@@ -235,6 +235,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderKnobShadowOffset: CGFloat = 1
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
+    package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
+    package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
     package var sliderIdealWidth: CGFloat = 100                          // unverified
 
     // Stepper (fixtures stepper/*)
@@ -291,12 +293,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sheetsFillWindow = false                          // iOS: the sheet is the window's width, its content centred
     package var sheetTopInset: CGFloat = 0                        // iOS 27 21 (iOS 26: 31): where the large detent's card starts
     package var sheetCornerRadius: CGFloat = 10                   // iOS 39
-    package var sheetMediumHeightFraction: CGFloat = 0.5          // iOS 351/667: the medium detent's height over the window's
-    package var sheetMediumSideInset: CGFloat = 0                 // iOS 6: the medium card floats in from the sides
-    package var sheetMediumBottomInset: CGFloat = 0               // iOS 6: and from the bottom
-    package var sheetGrabberSize: CGSize = CGSize(width: 36, height: 5)
-    package var sheetGrabberTop: CGFloat = 5
-    package var sheetGrabberAlpha = 0.25                          // iOS: (180) over the card's 239
+    package var sheetMediumHeightFraction: CGFloat = 0.5          // iOS 354.5/667: the medium detent's height over the window's (the card and the gap under it)
+    package var sheetMediumSideInset: CGFloat = 0                 // iOS 8: the medium card floats in from the sides
+    package var sheetMediumBottomInset: CGFloat = 0               // iOS 7.5: and from the bottom
+    package var sheetMediumScalesContent = false                  // iOS: the card is the window-wide sheet drawn smaller (content scaled by card width / window width, 359/375)
+    package var sheetMediumBottomCornerRadius: CGFloat? = nil     // iOS 21: the floating card's bottom corners (the top ones are sheetCornerRadius scaled)
+    package var sheetMediumGlassFill: RGBA? = nil                 // iOS: white at 0.5 over the blurred, dimmed window (204 -> 229.5; measured 226...232)
+    package var sheetMediumGlassBlur: CGFloat = 0                 // iOS 1.5: what is behind the card shows through, softened
+    package var sheetMediumHairlineStops: [(Double, Double)] = [] // iOS: the ink hairline outside the card, alpha by height (top 191 over 198, sides 125 over 193, bottom 172 over 188)
+    package var sheetMediumHighlightStops: [(Double, Double)] = []// iOS: the white line inside the top (252) and bottom (246) edges
+    package var sheetGrabberSize: CGSize = CGSize(width: 36, height: 5)   // iOS 57 x 4
+    package var sheetGrabberTop: CGFloat = 5                      // iOS 5.5
+    package var sheetGrabberAlpha = 0.25                          // iOS 0.26: (170) over the card's 229
     package var presentationGlassFill: RGBA = RGBA(r: 239, g: 239, b: 239)   // iOS: the regular material over the dimmed white
     package var alertCornerRadius: CGFloat = 10                   // iOS 34
     package var alertInsets: EdgeInsets = EdgeInsets(top: 21.5, leading: 13.5, bottom: 13, trailing: 13.5)   // iOS: the buttons' insets
@@ -312,6 +320,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var alertStackedButtonGap: CGFloat = 8                // iOS 27: one or three or more buttons stack 8 apart; two share a row
     package var alertRowButtonInset: CGFloat = 0                  // iOS 27: the two-button row sits 4 further in than the stack
     package var alertTitleLineSpacing: CGFloat = 0                // iOS 27: a wrapped title's lines 5 further apart (one sample)
+    package var alertMessageLineSpacing: CGFloat = 0              // iOS 27: a wrapped message's lines 5 further apart (ios/dialog/basic)
+    package var alertTitleFontWeight = 700                        // iOS 27: semibold (600)
+    package var alertButtonFontWeight = 400                       // iOS 27: medium (500), the cancel button too
+    package var alertCancelFontWeight = 600
+    package var alertButtonTextDrop: CGFloat = 0                  // iOS 27: a button's title sits 1 below the capsule's centre
     package var alertCancelFilled = true                          // iOS 26: the cancel button filled with the accent under white; 27: grey like the rest, bold
     package var alertPlainButtonColorIsAccent = true              // iOS 26: plain buttons in the accent; 27: primary
     package var alertDestructiveColor: RGBA = RGBA(r: 255, g: 56, b: 60)
@@ -329,6 +342,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dialogArrowHeight: CGFloat = 13
     package var dialogArrowWidth: CGFloat = 24                    // approximate: the base of the arrow at the panel's edge
     package var dialogSourceGap: CGFloat = 1.25                   // from the arrow's tip to the source's edge
+    package var dialogEdgeMargin: CGFloat = 0                     // iOS 27: the panel's distance from the window's sides (ios/dialog/top-trailing)
     package var dialogCentredOnSource = false                     // iOS 27: the panel is centred on its source (no arrow), clamped to the window
     package var dialogGlassFill: RGBA = RGBA(r: 245, g: 246, b: 246)    // iOS: the material over white, no dim
     package var dialogButtonFillAlpha = 16.0 / 255                // (230) over the panel's 245
@@ -345,13 +359,24 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
+    /// The bottom bar's width (ios/tabs/basic, ios/tabs/badges; the rule measured with one to
+    /// five tabs on iOS 27.0): the first pill starts `tabPillEdge` inside the capsule, pills are
+    /// `tabPillOverlap` closer than their width, a pill holds the longest label with
+    /// `tabPillLabelPadding` at each side, the capsule stays `tabBarCapsuleMinimumSideInset`
+    /// off the window's edges by overlapping the pills up to `tabPillMaximumOverlap`.
+    package var tabPillEdge: CGFloat = 2
+    package var tabPillOverlap: CGFloat = 7.25
+    package var tabPillMaximumOverlap: CGFloat = 10.25
+    package var tabPillLabelPadding: CGFloat = 19
+    package var tabBarCapsuleMinimumSideInset: CGFloat = 23
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
-    package var tabIconTop: CGFloat = 7.5                         // from the pill's top
+    package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
     package var datePillPadding: CGFloat = 13.5                   // each side of the text
+    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text (the time's pill keeps datePillPadding)
     package var datePillCornerRadius: CGFloat = 8
     package var datePillAlpha = 16.0 / 255                        // (239) over white
     package var datePillGap: CGFloat = 5
@@ -684,6 +709,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var unavailableActionsGap: CGFloat = 6
     package var unavailableBottomPadding: CGFloat = 26
     package var unavailableActionsBottomPadding: CGFloat = 20
+    /// iOS 27 (ios/unavailable/sizes, probed 2026-12-23): the title in the primary colour and the
+    /// symbol in the secondary one (macOS: secondary and tertiary), the actions at the small
+    /// control size (a plain button's title in the subheadline style, 36.5 × 21 for "Retry").
+    package var unavailableTitleIsPrimary = false
+    package var unavailableIconIsSecondary = false
+    package var unavailableActionsAreSmall = false
 
     // Lazy grids (macOS 26.2: fixture lazy/grids, Docs/elements/Lazy.md)
     package var gridItemSpacing: CGFloat = 8
@@ -785,7 +816,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
     package var switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)        // ios/toggle/basic
     package var switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)    // ios/dark/controls: (38, 38, 41) on black
-    package var switchKnobShadowAlpha = 0.15
+    package var switchKnobShadowAlpha = 0.0                          // iOS 26: none (ios/toggle/basic, ios/dark/controls); was 0.15, a dark line under the knob
     package var sliderFillsWithAccent = false
     package var sliderDisabledAccentAlpha = 0.5
     package var stepperPillInset = CGSize(width: 0, height: 0)
@@ -793,6 +824,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
     package var stepperGlyphAlpha = 218.0 / 255
+    package var stepperDisabledDims = true                         // iOS: false, the simulator draws a disabled stepper like an enabled one
     package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white
     package var textFieldDisabledDimsText = true                     // iOS: a disabled field keeps its text's colour (ios/dark/controls)
     package var stepperMinusCenterX: CGFloat = 23.5
@@ -804,15 +836,29 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// distances win (ios/layout/controls: 14.54 under a body text, 8.04 above one).
     package var controlsUsePlainSpacing = false
     package var textFieldPlainTextOffset: CGFloat = 0
+    /// A bordered vertical (`axis: .vertical`) field's text: its offset from the centred position
+    /// when it differs from a one-line field's, and how far sideways it is drawn from where it
+    /// wraps (iOS 26, `ios/textfield/vertical`: 1 up, 1.5 out).
+    package var textFieldVerticalTextOffset: CGFloat? = nil
+    package var textFieldVerticalTextShift: CGFloat = 0
+    /// iOS: a bordered vertical field's border, a point wide across the frame's edge at this alpha.
+    package var textFieldVerticalBorderAlpha: Double? = nil
+    /// iOS: a vertical field's placeholder in the light appearance, placeholderText over white (197, 197, 199).
+    package var textFieldVerticalPlaceholder: RGBA? = nil
     package var textFieldBorderInside = false
     package var textFieldPlaceholder: RGBA? = nil
     package var textFieldPlaceholderDark: RGBA? = nil
     package var segmentedSelectedInset = CGSize(width: 0, height: 0)
     package var segmentedSelectedIsWhite = false
+    package var segmentedTint: RGBA?                                 // iOS: the capsule's colour, at `segmentedFill` (dark: `segmentedTintAlphaDark`)
+    package var segmentedTintAlphaDark = 0.0
+    package var segmentedBottomOverflow: CGFloat = 0                 // iOS: the capsule is drawn this far past its frame's bottom
     package var segmentedFontSize: CGFloat = 13
     package var segmentedFontWeight = 400
     package var segmentedSelectedFontWeight = 400
     package var segmentedTextTop: CGFloat = 0                        // 0: centred in the segment
+    package var popUpRowChevronRoom: CGFloat = 13                    // iOS: what a list row's menu value adds for its chevrons (ios/form/basic)
+    package var popUpTextDrop: CGFloat = 0                           // iOS: the menu button's value under its centred position
     package var popUpChevronRise: CGFloat = 0                        // 0: the macOS chevron pair
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
@@ -841,11 +887,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLinkChevronSize = CGSize(width: 7, height: 12)
     package var listLinkChevronTrailing: CGFloat = 2
     package var listLinkChevronAlpha = 0.3
+    package var listLinkChevronColor = RGBA(r: 60, g: 60, b: 67)       // tertiaryLabel: (197, 197, 199) over white at 0.3 (ios/nav/basic, ios/controls/settings)
+    package var listLinkChevronColorDark = RGBA(r: 235, g: 235, b: 245) // the dark tertiaryLabel (UIKit's documented value; no dark golden shows a chevron)
+    package var disabledLinkRowOpacity = 0.5                       // a link row with no stack above it: label and chevron (iOS 26/27, macOS 27)
     package var navigationBarLargeHeight: CGFloat = 117
     package var navigationBarInlineHeight: CGFloat = 64
     package var navigationLargeTitleTop: CGFloat = 65.5
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
+    package var navigationLargeTitleGlassBlur: CGFloat = 0             // iOS: the sigma the bar's glass blurs the scrolling large title with
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
     // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
     package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance

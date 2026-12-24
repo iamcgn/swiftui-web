@@ -320,10 +320,37 @@ import SwiftUIWebHeadless
         #expect(path(.capsule) == Capsule().path(in: rect) && path(.circle) == Circle().path(in: rect))
         #expect(path(.ellipse) == Ellipse().path(in: rect))
         #expect(path(.rect(topLeadingRadius: 4)) == UnevenRoundedRectangle(topLeadingRadius: 4).path(in: rect))
-        #expect(path(.buttonBorder) == RoundedRectangle(cornerRadius: 8).path(in: rect))
         #expect(path(.containerRelative) == ContainerRelativeShape().path(in: rect))
-        #expect(ButtonBorderShape.capsule.path(in: rect) == Capsule().path(in: rect))
-        #expect(ButtonBorderShape.capsule.inset(by: 2).path(in: rect) == Capsule().path(in: rect.insetBy(dx: 2, dy: 2)))
+        // Outside a view every border shape answers the rectangle itself, as SwiftUI's does
+        // (shape/paths.json border-*).
+        #expect(path(.buttonBorder) == Path(rect))
+        #expect(ButtonBorderShape.capsule.path(in: rect) == Path(rect) && ButtonBorderShape.circle.path(in: rect) == Path(rect))
+        #expect(ButtonBorderShape.capsule.inset(by: 2).path(in: rect) == Path(rect.insetBy(dx: 2, dy: 2)))
+    }
+
+    @Test func aBorderShapeResolvesInItsViewsEnvironment() {
+        // Measured on shape/button-border: automatic is the environment's border shape, a capsule
+        // by default; roundedRectangle rounds by ceil(0.175 × height); circle is centred.
+        func fill<V: View>(_ view: V, _ size: CGSize = CGSize(width: 90, height: 40)) -> String? {
+            let runtime = Runtime()
+            runtime.mount(view.frame(width: size.width, height: size.height))
+            runtime.layout(in: size)
+            return runtime.render(scale: 1).commands.map(\.description).first { $0.hasPrefix("fill") }
+        }
+        func reference<S: Shape>(_ shape: S, _ size: CGSize = CGSize(width: 90, height: 40)) -> String? { fill(shape.fill(Color.blue), size) }
+        #expect(fill(ButtonBorderShape.automatic.fill(Color.blue)) == reference(Capsule()))
+        #expect(fill(ButtonBorderShape.capsule.fill(Color.blue)) == reference(Capsule()))
+        #expect(fill(ButtonBorderShape.roundedRectangle.fill(Color.blue)) == reference(RoundedRectangle(cornerRadius: 7)))
+        let small = CGSize(width: 60, height: 22)
+        #expect(fill(ButtonBorderShape.roundedRectangle.fill(Color.blue), small) == reference(RoundedRectangle(cornerRadius: 4), small))
+        #expect(fill(ButtonBorderShape.roundedRectangle(radius: 12).fill(Color.blue)) == reference(RoundedRectangle(cornerRadius: 12)))
+        #expect(fill(ButtonBorderShape.circle.fill(Color.blue)) == reference(Circle()))
+        // The environment's shape is what automatic draws; a spelled shape ignores it.
+        #expect(fill(ButtonBorderShape.automatic.fill(Color.blue).buttonBorderShape(.roundedRectangle)) == reference(RoundedRectangle(cornerRadius: 7)))
+        #expect(fill(ButtonBorderShape.automatic.fill(Color.blue).buttonBorderShape(.roundedRectangle(radius: 2))) == reference(RoundedRectangle(cornerRadius: 2)))
+        #expect(fill(ButtonBorderShape.circle.fill(Color.blue).buttonBorderShape(.capsule)) == reference(Circle()))
+        // Nothing is left behind for a path asked for afterwards.
+        #expect(ButtonBorderShape.automatic.path(in: CGRect(x: 0, y: 0, width: 10, height: 10)) == Path(CGRect(x: 0, y: 0, width: 10, height: 10)))
     }
 }
 #endif

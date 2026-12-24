@@ -252,14 +252,16 @@ import SwiftUIWebHeadless
         }, size: CGSize(width: 320, height: 400))
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
         let titleY = commandY(commands(r), font: "system 34 w700")!
-        // 40 pt: the bar stays large; the title slides up, fading, under the bar's glass (a
-        // gradient over the inline zone), and the content shows through it.
+        #expect(!commands(r).contains { $0.hasPrefix("beginFilter(blur") })
+        // 40 pt: the bar stays large; the title slides up in its own colour, blurred, under the
+        // bar's glass (a gradient over the inline zone), and the content shows through it.
         r.scrollWheel(by: CGSize(width: 0, height: 40), at: CGPoint(x: 160, y: 200))
         r.layout(in: CGSize(width: 320, height: 400))
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
         let sliding = commands(r)
         #expect(sliding.contains { $0.hasPrefix("fillGradient") })
-        #expect(sliding.contains { $0.hasPrefix("drawText(\"Settings\" system 34 w700") && $0.contains("@0.2") })
+        #expect(sliding.contains { $0.hasPrefix("drawText(\"Settings\" system 34 w700") && !$0.contains("@") })
+        #expect(sliding.contains { $0.hasPrefix("beginFilter(blur(1.5)") })
         #expect(commandY(sliding, font: "system 34 w700") == titleY - 40)
         // Past the title: the inline bar, the content frame grows and its offset is reduced by
         // the difference, so the rows on screen stay where they were.

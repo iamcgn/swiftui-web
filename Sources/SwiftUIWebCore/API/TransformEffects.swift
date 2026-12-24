@@ -110,7 +110,9 @@ struct _FlipsForRightToLeft<Content: View>: View {
 
 // MARK: - 3D rotation, projection, GeometryEffect
 
-/// A 3D transformation matrix (row-major, as Apple's), applied to views through its affine part.
+/// A 3D transformation matrix (row-major, as Apple's): a point `(x, y, 1)` times the matrix,
+/// divided through by the third component. Views are drawn through the whole of it
+/// (Docs/elements/Transform.md, "Perspective").
 public struct ProjectionTransform: Equatable, Sendable {
     public var m11: CGFloat = 1, m12: CGFloat = 0, m13: CGFloat = 0
     public var m21: CGFloat = 0, m22: CGFloat = 1, m23: CGFloat = 0
@@ -147,8 +149,26 @@ public struct ProjectionTransform: Equatable, Sendable {
     }
 
     public func inverted() -> ProjectionTransform {
-        guard isAffine else { return self }
-        return ProjectionTransform(affine.inverted())
+        var copy = self
+        return copy.invert() ? copy : self
+    }
+
+    /// The transform applied about `point`: `point` moves to the origin, the transform applies,
+    /// and the origin moves back.
+    package func about(_ point: CGPoint) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: -point.x, y: -point.y)).concatenating(self)
+            .concatenating(ProjectionTransform(CGAffineTransform(translationX: point.x, y: point.y)))
+    }
+
+    /// The third component a point gets: what its mapped coordinates are divided by. A point
+    /// where it is zero or less is behind the eye.
+    package func w(at point: CGPoint) -> CGFloat { point.x * m13 + point.y * m23 + m33 }
+
+    package var values: [Double] { [m11, m12, m13, m21, m22, m23, m31, m32, m33].map { Double($0) } }
+    package init(values v: [Double]) {
+        m11 = CGFloat(v[0]); m12 = CGFloat(v[1]); m13 = CGFloat(v[2])
+        m21 = CGFloat(v[3]); m22 = CGFloat(v[4]); m23 = CGFloat(v[5])
+        m31 = CGFloat(v[6]); m32 = CGFloat(v[7]); m33 = CGFloat(v[8])
     }
 
     /// Inverts the transform in place; returns false, leaving it unchanged, when it can't be
@@ -180,10 +200,9 @@ extension CGPoint {
     }
 }
 
-/// `rotation3DEffect`: a rotation about an axis through the anchor. The painters apply the
-/// affine part of the projection: a turn about the vertical axis narrows the view, about the
-/// horizontal axis flattens it, about the depth axis rotates it (`perspective` and `anchorZ`
-/// are accepted; the trapezoid of a perspective projection is not drawn).
+/// `rotation3DEffect`: a rotation about an axis through the anchor, seen in perspective
+/// (measured, Docs/elements/Transform.md "Perspective"): the far side of a turned view is
+/// smaller, the near side larger.
 public struct _Rotation3DEffect: Equatable {
     public var angle: Angle
     public var axis: (x: CGFloat, y: CGFloat, z: CGFloat)
@@ -215,6 +234,33 @@ public struct _Rotation3DEffect: Equatable {
     }
 }
 
+extension _Rotation3DEffect {
+    /// The projection of a view of `size` turned by `radians`, in the view's own coordinates
+    /// (measured on macOS 27): the view's points, `anchorZ` behind the anchor, turn about the
+    /// axis through the anchor; a point that comes `z` towards the viewer is then divided by
+    /// `1 − z × perspective / max(width, height)` about the anchor.
+    package static func projection(radians: Double, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint, anchorZ: CGFloat,
+                                   perspective: CGFloat, size: CGSize) -> ProjectionTransform {
+        let length = (axis.x * axis.x + axis.y * axis.y + axis.z * axis.z).squareRoot()
+        // No turn is no effect, whatever `anchorZ` is (measured).
+        guard length > 0, radians != 0 else { return ProjectionTransform() }
+        let (x, y, z) = (Double(axis.x / length), Double(axis.y / length), Double(axis.z / length))
+        let c = _cos(radians), s = _sin(radians), t = 1 - c
+        // Rodrigues' rotation, y down and z towards the viewer.
+        let r00 = t * x * x + c, r01 = t * x * y - s * z, r02 = t * x * z + s * y
+        let r10 = t * x * y + s * z, r11 = t * y * y + c, r12 = t * y * z - s * x
+        let r20 = t * x * z - s * y, r21 = t * y * z + s * x, r22 = t * z * z + c
+        let depth = Double(anchorZ)
+        let longest = Double(max(size.width, size.height))
+        let k = longest > 0 ? Double(perspective) / longest : 0
+        var m = ProjectionTransform()
+        m.m11 = CGFloat(r00); m.m21 = CGFloat(r01); m.m31 = CGFloat(-r02 * depth)
+        m.m12 = CGFloat(r10); m.m22 = CGFloat(r11); m.m32 = CGFloat(-r12 * depth)
+        m.m13 = CGFloat(-k * r20); m.m23 = CGFloat(-k * r21); m.m33 = CGFloat(1 + k * r22 * depth)
+        return m.about(CGPoint(x: size.width * anchor.x, y: size.height * anchor.y))
+    }
+}
+
 extension _Rotation3DEffect: ViewModifier {
     public typealias Body = Never
     public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
@@ -222,7 +268,7 @@ extension _Rotation3DEffect: ViewModifier {
     }
 }
 
-/// `projectionEffect`: a projection transform's affine part about the view's origin.
+/// `projectionEffect`: a projection transform about the view's origin.
 public struct _ProjectionEffect: Equatable {
     public var transform: ProjectionTransform
     public init(transform: ProjectionTransform) { self.transform = transform }
@@ -237,7 +283,7 @@ extension _ProjectionEffect: ViewModifier {
 
 /// An effect that changes the visual appearance of a view, largely without changing its
 /// ancestors or descendants: its `effectValue(size:)` projection is applied about the view's
-/// origin (the affine part), and its `animatableData` tweens under an animation.
+/// origin, and its `animatableData` tweens under an animation.
 public protocol GeometryEffect: Animatable {
     func effectValue(size: CGSize) -> ProjectionTransform
 }

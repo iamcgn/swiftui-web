@@ -215,6 +215,12 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     private var pillFont: ResolvedFont { _fontFor(size: PlatformMetrics.dateTextSize) }
     private var pillHeight: CGFloat { view.components.contains(.hourAndMinute) ? PlatformMetrics.dateTimePillHeight : PlatformMetrics.datePillHeight }
 
+    /// The padding each side of a pill's text: the date's pill is tighter than the time's
+    /// (ios/datepicker/compact: the date pill 123 wide where 13.5 a side would give 127).
+    private func pillPadding(_ text: String) -> CGFloat {
+        view.components.contains(.date) && text == pillTexts.first ? PlatformMetrics.datePillDatePadding : PlatformMetrics.datePillPadding
+    }
+
     package var pillTexts: [String] {
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
         var result: [String] = []
@@ -237,7 +243,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         var x = frame.width
         var result: [(String, CGRect)] = []
         for text in pillTexts.reversed() {
-            let width = _textWidth(text, font: pillFont) + 2 * PlatformMetrics.datePillPadding
+            let width = _textWidth(text, font: pillFont) + 2 * pillPadding(text)
             x -= width
             result.insert((text, CGRect(x: x, y: 0, width: width, height: pillHeight)), at: 0)
             x -= PlatformMetrics.datePillGap
@@ -247,7 +253,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     private var pillsWidth: CGFloat {
         let texts = pillTexts
-        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * PlatformMetrics.datePillPadding } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
+        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * pillPadding($1) } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -302,7 +308,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             for (text, rect) in pillRects {
                 let pill = context.absoluteRect(rect)
                 if enabled { list.append(.fillRRect(pill, cornerRadius: PlatformMetrics.datePillCornerRadius, black(PlatformMetrics.datePillAlpha))) }
-                let origin = CGPoint(x: pill.minX + PlatformMetrics.datePillPadding, y: pill.minY + (pill.height - lineHeight) / 2)
+                let origin = CGPoint(x: pill.minX + pillPadding(text), y: pill.minY + (pill.height - lineHeight) / 2)
                 _drawText(text, font: font, lineTop: origin, color: color, into: &list)
             }
             return

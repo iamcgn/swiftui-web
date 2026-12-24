@@ -233,6 +233,14 @@ package final class IgnoresSafeAreaNode<Content: View>: UnaryLayoutModifierNode<
     override package func size(forChild childSize: CGSize, proposal: ProposedViewSize) -> CGSize {
         let insets = ignored
         var size = childSize
+        // With an alignment (iOS 27) the resulting frame is the expanded bounds: the modifier
+        // takes the safe size it was offered and a fixed-size child sits in the grown frame by
+        // the alignment ("the alignment of this view inside the resulting frame").
+        if modifier.alignment != nil {
+            if let width = proposal.width { size.width = width }
+            if let height = proposal.height { size.height = height }
+            return size
+        }
         if let width = proposal.width { size.width -= min(insets.leading + insets.trailing, max(0, childSize.width - width)) }
         if let height = proposal.height { size.height -= min(insets.top + insets.bottom, max(0, childSize.height - height)) }
         return size
@@ -243,13 +251,21 @@ package final class IgnoresSafeAreaNode<Content: View>: UnaryLayoutModifierNode<
     /// Measured 2026-10-11: a 50 pt stack under a bottom inset sits at the safe frame's top.
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         let insets = ignored
-        func offset(_ childLength: CGFloat, _ length: CGFloat, _ before: CGFloat, _ after: CGFloat) -> CGFloat {
+        let alignment = modifier.alignment
+        let fractionX: CGFloat? = alignment.map { $0.horizontal == .leading ? 0 : $0.horizontal == .trailing ? 1 : 0.5 }
+        let fractionY: CGFloat? = alignment.map { $0.vertical == .top ? 0 : $0.vertical == .bottom ? 1 : 0.5 }
+        func offset(_ childLength: CGFloat, _ length: CGFloat, _ before: CGFloat, _ after: CGFloat, _ fraction: CGFloat?) -> CGFloat {
+            // An alignment places a fitting child in the grown frame (the safe frame plus the
+            // ignored depth on each side).
+            if let fraction, childLength <= length + before + after + 1e-9 {
+                return -before + (length + before + after - childLength) * fraction
+            }
             if childLength <= length + 1e-9 { return (length - childLength) / 2 }
             let total = before + after
             return total > 0 ? -before * min(1, (childLength - length) / total) : (length - childLength) / 2
         }
-        return CGPoint(x: offset(child.width, size.width, insets.leading, insets.trailing),
-                       y: offset(child.height, size.height, insets.top, insets.bottom))
+        return CGPoint(x: offset(child.width, size.width, insets.leading, insets.trailing, fractionX),
+                       y: offset(child.height, size.height, insets.top, insets.bottom, fractionY))
     }
 
     override package func assignSafeArea(to child: ViewNode) {

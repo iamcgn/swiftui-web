@@ -58,11 +58,14 @@ composing the mirrors down the tree gives the measured result. The root and the 
 | `Image(systemName:)` | Not mirrored; `flipsForRightToLeftLayoutDirection(true)` mirrors it | `layout/rtl-shapes` |
 | `LinearGradient(startPoint: .leading, …)` and the other gradients' `UnitPoint`s | Mirrored: `.leading` is the right edge, x becomes 1 − x (macOS 27, 2026-10-11; the 2026-10-09 golden came from a harness macOS drew with its pre-26 behaviour, decision 0019) | `layout/rtl-shapes` |
 | `.offset(x: 40)`, `.position(x: 30, …)` | Mirrored (the offset moves left, the position counts from the right) | `layout/rtl-shapes` |
+| `rotationEffect`, `scaleEffect`, `transformEffect`, `rotation3DEffect`, `projectionEffect`, a custom `GeometryEffect`, `visualEffect` | Mirrored: each applies in mirrored coordinates (Docs/elements/Transform.md, "Right to left") | `layout/rtl-effects`, `layout/rtl-perspective` |
+| `Rectangle`, `RoundedRectangle`, `Circle`, `Ellipse`, `Capsule` and a trim, offset, rotation, scale, inset, size or stroke of one | `.fixed`: `Circle().trim(from: 0, to: 0.25)` is the same quarter in both directions, `Rectangle().offset(x: 10)` moves right | `layout/rtl-effects` |
+| `shadow(x: 8)`, a `Canvas`'s drawing | Not mirrored | `layout/rtl-effects` |
 | Horizontal `ScrollView` | Starts at its trailing end (content x = viewport − content); a leftward swipe lowers the offset | `layout/rtl-scroll`, `RTLTests` |
 | `ProgressView`, `Slider`, `Toggle` | The bar fills from the right, the slider's value grows leftward, the switch sits left of its label with the on knob at the left (measured on a 26.6 golden whose control sizes differ from the modelled 26.2 ones; held by `RTLTests`) | — |
 
-Not mirrored, as SwiftUI does not: `UnitPoint` anchors (unverified), `GeometryReader`
-coordinates. Open: the ellipsis of a truncated right-aligned line (placed as in left-to-right,
+Not mirrored, as SwiftUI does not: `GeometryReader` coordinates. A `UnitPoint` anchor of a
+geometry effect counts from the right edge (measured 2026-12-23, `layout/rtl-effects`). Open: the ellipsis of a truncated right-aligned line (placed as in left-to-right,
 within 2 pt), bidirectional text (the layouter has no bidi; Arabic and Hebrew strings lay out
 as given), the iOS navigation chrome in a right-to-left locale.
 

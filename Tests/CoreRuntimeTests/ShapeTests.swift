@@ -63,9 +63,10 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
                    "100 30 m 100 48 l 100 54.6274 94.6274 60 88 60 c 12 60 l 5.37258 60 4.05812e-16 54.6274 0 48 c 2.66454e-15 12 l 3.47616e-15 5.37258 5.37258 -8.11625e-16 12 0 c 88 0 l 94.6274 4.05812e-16 100 5.37258 100 12 c h")
         pathsMatch(RoundedRectangle(cornerSize: CGSize(width: 20, height: 8), style: .circular).path(in: rect).description,
                    "100 30 m 100 52 l 100 56.4183 91.0457 60 80 60 c 20 60 l 8.95431 60 6.76354e-16 56.4183 0 52 c 8.88178e-15 8 l 1.02345e-14 3.58172 8.95431 -5.41083e-16 20 0 c 80 0 l 91.0457 2.70542e-16 100 3.58172 100 8 c h")
-        // Both radii are limited to half the smaller side.
+        // A corner too large for the rectangle shrinks as a whole until it fits half of each
+        // side (macOS 27: 60 × 8 becomes 50 × 6.667; macOS 26 made it 30 × 8).
         pathsMatch(RoundedRectangle(cornerSize: CGSize(width: 60, height: 8), style: .circular).path(in: rect).description,
-                   "100 30 m 100 52 l 100 56.4183 86.5685 60 70 60 c 30 60 l 13.4315 60 1.01453e-15 56.4183 0 52 c 1.33227e-14 8 l 1.53517e-14 3.58172 13.4315 -5.41083e-16 30 0 c 70 0 l 86.5685 2.70542e-16 100 3.58172 100 8 c h")
+                   "100 30 m 100 53.3333 l 100 57.0152 77.6142 60 50 60 c 50 60 l 22.3858 60 5.07436e-14 57.0152 0 53.3333 c 2.22045e-14 6.66667 l 2.55862e-14 2.98477 22.3858 -4.50903e-16 50 0 c 50 0 l 77.6142 2.25451e-16 100 2.98477 100 6.66667 c h")
         pathsMatch(Capsule(style: .circular).path(in: rect).description,
                    "100 30 m 100 30 l 100 46.5685 86.5685 60 70 60 c 30 60 l 13.4315 60 1.01453e-15 46.5685 0 30 c 0 30 l 2.02906e-15 13.4315 13.4315 4.63228e-15 30 6.66134e-15 c 70 0 l 86.5685 1.01453e-15 100 13.4315 100 30 c h")
         #expect(RoundedRectangle(cornerRadius: 0).path(in: rect).description == "0 0 m 100 0 l 100 60 l 0 60 l h")

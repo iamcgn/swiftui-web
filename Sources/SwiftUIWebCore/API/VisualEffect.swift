@@ -17,7 +17,7 @@ public enum _VisualEffectStep: Sendable {
     case scale(CGSize, anchor: UnitPoint)
     case offset(CGSize)
     case rotation(Angle, anchor: UnitPoint)
-    case rotation3D(Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint)
+    case rotation3D(Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint, anchorZ: CGFloat = 0, perspective: CGFloat = 1)
     case transform(CGAffineTransform)
     case blur(CGFloat, opaque: Bool)
     case color(_ColorMatrixEffect.Kind)
@@ -56,10 +56,10 @@ extension VisualEffect {
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { adding(.offset(CGSize(width: x, height: y))) }
     /// Rotates the view about `anchor`.
     public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some VisualEffect { adding(.rotation(angle, anchor: anchor)) }
-    /// Rotates the view in three dimensions about `axis` (its flat projection).
+    /// Rotates the view in three dimensions about `axis`, seen in perspective.
     public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center,
                                  anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some VisualEffect {
-        adding(.rotation3D(angle, axis: axis, anchor: anchor))
+        adding(.rotation3D(angle, axis: axis, anchor: anchor, anchorZ: anchorZ, perspective: perspective))
     }
     /// Applies an affine transform about the view's origin.
     public func transformEffect(_ transform: CGAffineTransform) -> some VisualEffect { adding(.transform(transform)) }
