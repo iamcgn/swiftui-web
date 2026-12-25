@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/sector-corners",
+  "frames" : {
+    "bigDonut" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 170
+    },
+    "bigInset" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 170
+    },
+    "bigPie" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 22
+    },
+    "circular" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 318
+    },
+    "continuous" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 318
+    },
+    "thinRing" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 22
+    }
+  },
+  "size" : {
+    "height" : 476,
+    "width" : 320
+  }
+}

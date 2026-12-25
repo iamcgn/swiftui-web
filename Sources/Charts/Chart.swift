@@ -1017,7 +1017,7 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
         if inner > 0 { path.addEllipse(in: CGRect(x: center.x - inner, y: center.y - inner, width: 2 * inner, height: 2 * inner)) }
         return path
     }
-    let edge = Double(max(inset, 0))
+    let edge = _sectorInset(inset, outer: outer)
     let outerTrim = edge / Double(outer)
     guard sweep > 2 * outerTrim else { return path }
     path.addRelativeArc(center: center, radius: outer, startAngle: .radians(start + outerTrim), delta: .radians(sweep - 2 * outerTrim))
@@ -1034,14 +1034,22 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
     return path
 }
 
+/// The inset of a sector's edges: what was asked, up to a twentieth of the outer radius, so
+/// the gap between two neighbours is never wider than a tenth of it (measured: an inset of 3,
+/// 6 or 8 on a 48 pt pie all leave 4.8 pt, `charts/sector-corners`).
+package func _sectorInset(_ inset: CGFloat, outer: CGFloat) -> Double {
+    Double(min(max(inset, 0), outer / 20))
+}
+
 /// A sector with `cornerRadius(_:)`: each corner between an edge and an arc is a circle of
 /// that radius touching both (measured, `charts/sectors`): the two outer corners, and the two
-/// inner ones of a donut. A pie's tip at the centre stays a point. The radius gives way where
-/// the ring is thinner than two of it or the sector too narrow for two corners. Nil when the
+/// inner ones of a donut. A pie's tip at the centre stays a point. The radius is capped as
+/// Swift Charts caps it, and gives way where the ring is thinner than two of it or the sector
+/// too narrow for two corners. Nil when the
 /// sector is a whole turn or has no room, which the plain path draws.
 package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat) -> Path? {
     let sweep = end - start
-    let edge = Double(max(inset, 0))
+    let edge = _sectorInset(inset, outer: outer)
     guard sweep < 2 * .pi - 1e-9 || edge > 0, sweep > 0, outer > 0 else { return nil }
     let ring = Double(outer - inner)
     /// How far round from an edge a corner's centre sits, for a centre `distance` from the
@@ -1051,7 +1059,11 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
         let sine = (edge + radius) / distance
         return _atan2(sine, (1 - sine * sine).squareRoot())
     }
-    var outerCorner = min(Double(cornerRadius), ring / 2)
+    // Swift Charts caps the radius at a tenth of the outer radius (measured on pies of 30 to
+    // 68 pt, `charts/sector-corners`).
+    let limit = min(Double(cornerRadius), Double(outer) / 10)
+    guard limit > 0.01 else { return nil }
+    var outerCorner = min(limit, ring / 2)
     var outerTurn = turn(outerCorner, at: Double(outer) - outerCorner)
     var tries = 0
     while tries < 40, outerCorner > 0.01, (outerTurn.map { 2 * $0 > sweep } ?? true) {
@@ -1071,7 +1083,7 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
     path.addRelativeArc(center: center, radius: outer, startAngle: .radians(outerStart), delta: .radians(outerEnd - outerStart))
     path.addRelativeArc(center: point(outerCentre, outerEnd), radius: CGFloat(outerCorner), startAngle: .radians(outerEnd), delta: .radians(.pi / 2 + outerTurn))
     if inner > 0 {
-        var innerCorner = min(Double(cornerRadius), ring / 2)
+        var innerCorner = min(limit, ring / 2)
         var innerTurn = turn(innerCorner, at: Double(inner) + innerCorner)
         tries = 0
         while tries < 40, innerCorner > 0.01, (innerTurn.map { 2 * $0 > sweep } ?? true) {

@@ -139,9 +139,28 @@ pixels: a pie, a pie with `angularInset: 3`, a donut (`innerRadius: .ratio(0.6)`
 | `cornerRadius(8)` on a pie | the two outer corners are rounded; the tip at the centre stays a point, and neighbours still meet along their edges |
 
 Ours against the picture: 1.18 % of pixels (1.32 % with square corners), the rest being the
-antialiased seams between colours. Not measured: how the radius gives way on a sector too
-narrow or a ring too thin for it (ours shrinks it to fit), and `cornerRadius` with a
-`RoundedCornerStyle`.
+antialiased seams between colours. `cornerRadius` with the circular style draws the same pixels as the default continuous one
+(`charts/sector-corners`, below).
+
+## Sector corners and insets with no room (macOS 27.0.1, `charts/sector-corners`, 2026-12-25)
+
+Six 136 pt charts asking for more than fits, captured twice with identical frames and pixels,
+and two scratch captures of 60 to 128 pt two-sector pies read for the rule (not kept as goldens):
+
+| What | Swift Charts |
+|---|---|
+| a corner radius larger than a tenth of the outer radius | drawn at a tenth of it: 8 pt and 40 pt on a 68 pt pie are the same pixels (6.8 pt), 40 pt is 4.8 on a 48 pt pie and 3 on a 30 pt one, whatever the number or width of the sectors |
+| an angular inset larger than a twentieth of the outer radius | drawn at a twentieth: the gap between two sectors is never wider than a tenth of the radius (insets of 3, 6 and 8 on a 48 pt pie all leave 4.8 pt; 4 leaves 3.0 on a 30 pt pie and 6.4 on a 64 pt one) |
+| a ring thinner than twice the radius | the corners are half the ring's thickness, so its ends are round |
+| `cornerRadius(12, style: .circular)` against `.continuous` | the same pixels |
+
+Before, ours drew the radius asked for wherever it fitted the sector (petals for a 40 pt radius)
+and any inset in full: 5.27 % of the picture off, now 1.32 %, the rest being the seams between
+colours as in `charts/sectors` (1.16 %).
+
+Not measured: whether the two caps follow the sector's own outer radius or the plot's when
+`outerRadius` is set (ours uses the sector's), and the cap on a donut's inner corners on its
+own (ours gives them the outer corners' cap).
 
 
 ## Axis titles (macOS 27.0.1, Swift Charts, `charts/titles`, 2026-12-25)

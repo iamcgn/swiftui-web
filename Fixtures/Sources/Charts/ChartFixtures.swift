@@ -214,12 +214,13 @@ public enum ChartFixtures {
         var outer: MarkDimension = .automatic
         var inset: CGFloat?
         var radius: CGFloat?
+        var style: RoundedCornerStyle = .continuous
 
         var body: some View {
             Chart(ChartFixtures.shares) { share in
                 if let radius {
                     SectorMark(angle: .value("Amount", share.amount), innerRadius: inner, outerRadius: outer, angularInset: inset)
-                        .cornerRadius(radius)
+                        .cornerRadius(radius, style: style)
                         .foregroundStyle(by: .value("Name", share.name))
                 } else {
                     SectorMark(angle: .value("Amount", share.amount), innerRadius: inner, outerRadius: outer, angularInset: inset)
@@ -247,6 +248,27 @@ public enum ChartFixtures {
             HStack(spacing: 16) {
                 SectorChart(name: "rounded", inner: .ratio(0.5), inset: 2, radius: 6)
                 SectorChart(name: "roundedPie", radius: 8)
+            }
+        }
+        .padding(16)
+    }
+
+    /// Sector corners with no room for their radius (`charts/sector-corners`): a ring thinner
+    /// than twice the radius, a pie and a donut whose narrow sectors are shorter than it, and
+    /// the circular corner style beside the default continuous one.
+    public static let sectorCorners = Fixture("charts/sector-corners", size: CGSize(width: 320, height: 476)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                SectorChart(name: "thinRing", inner: .ratio(0.85), inset: 1, radius: 20)
+                SectorChart(name: "bigPie", radius: 40)
+            }
+            HStack(spacing: 16) {
+                SectorChart(name: "bigDonut", inner: .ratio(0.5), inset: 2, radius: 30)
+                SectorChart(name: "bigInset", inset: 6, radius: 16)
+            }
+            HStack(spacing: 16) {
+                SectorChart(name: "circular", inner: .ratio(0.5), inset: 2, radius: 12, style: .circular)
+                SectorChart(name: "continuous", inner: .ratio(0.5), inset: 2, radius: 12)
             }
         }
         .padding(16)
@@ -515,7 +537,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners]
 }
 #else
 public enum ChartFixtures {
