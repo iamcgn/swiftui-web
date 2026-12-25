@@ -403,16 +403,9 @@ extension View {
     @MainActor @preconcurrency public func chart3DPose(_ pose: Chart3DPose) -> some View {
         environment(\._chart3DPose, .constant(pose))
     }
-    nonisolated public func chart3DCameraProjection(_ projection: Chart3DCameraProjection = .automatic) -> some View {
+    public func chart3DCameraProjection(_ projection: Chart3DCameraProjection = .automatic) -> some View {
         environment(\._chart3DCameraProjection, projection)
     }
-    /// Accepted: a 3D chart draws no axes.
-    nonisolated public func chartZAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View { self }
-    /// Accepted: a 3D chart takes its z range from its marks.
-    nonisolated public func chartZScale<Domain: ScaleDomain, Range: PositionScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View { self }
-    /// Accepted: a 3D chart draws no axis labels.
-    nonisolated public func chartZAxisLabel(_ label: some StringProtocol, position: AnnotationPosition = .automatic, alignment: Alignment? = nil,
-                                            spacing: CGFloat? = nil) -> some View { self }
 }
 
 /// A view that displays a 3D chart.
