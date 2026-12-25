@@ -244,8 +244,71 @@ Two identical captures each.
   drawn over the ground where the corners curve away (220 there, 232 over the card). We drew
   neither. Now both are at Apple's place: the top line within 4 levels everywhere, the bottom
   one equal except over the last pixel rows of the card's corners, whose curve differs slightly
-  from Apple's as before. Not measured: `listSectionSeparator(.visible)` alone on a card (the
-  fixture's third card has both), and tints on these lines.
+  from Apple's as before. `listSectionSeparator(.visible)` alone on a card and the tints on
+  these lines are measured in the next section.
+
+### One colour for a section's two lines (`ios/list/section-separator-top-tint`, `ios/list/section-separator-tint-edges`, `ios/list/section-visible-grouped`, `ios/list/section-tint-edges-grouped`, `ios/list/separator-visible-plain`, iOS 27.2, 2026-12-25)
+
+Two identical captures each. The lines were read from the goldens row by row (position, extent
+and colour); the pixel tier cannot see a half-point line.
+
+| Section (plain style, one row) | Apple's top line | Apple's bottom line | Ours before |
+|---|---|---|---|
+| section `.visible`, section tint red on `.top` | grey | grey | red top |
+| section `.visible`, section tint red on `.bottom` | red | red | grey top |
+| section `.visible`, section tint green | green | green | the same |
+| row `.visible`, row tint blue on `.top` | grey | grey | blue top |
+| row `.visible`, row tint blue on `.bottom` | blue | blue | grey top |
+| row `.visible`, section tint green on `.bottom` | green | green | grey top |
+| row `.visible`, section tint green on `.top` | none | grey | green top |
+| row `.visible` with a blue tint, section tint green | none | green | green top |
+
+So the two lines of a section have one colour, the bottom edge's tint (a UIKit cell has one
+separator colour): a tint on the top edge alone colours neither line, and one on the bottom
+edge alone colours both. And a section that says anything about its top edge owns that line:
+a section tint there, without `.visible`, takes away the top line a row asked for. The rule is
+now: the top line is drawn when the section says `.visible` for the top edge, or when the
+first row does and the section has neither a visibility nor a tint for that edge; its colour
+is the bottom line's (the section's bottom tint, else the row's bottom tint, else grey; a
+section visibility for the bottom edge drops the row's tint, as measured before).
+
+In a plain list without sections, `.visible` on the first and last rows changes nothing: no
+line above the first row, the usual one under the last (`ios/list/separator-visible-plain`;
+we drew that already).
+
+Inset grouped cards:
+
+| Card | Apple | Ours before |
+|---|---|---|
+| section `.visible` | a line across the card's top (16 to 304 of 320) and the row line under the last row (36 to 304) | neither |
+| section `.visible`, tint red | both red | neither |
+| section `.visible`, tint red on `.top` | both grey | neither |
+| section `.visible`, tint red on `.bottom` | both red | neither |
+| row `.visible`, row tint blue on `.top` | both grey | blue top |
+| section tint green alone, two rows | no section line; the line between the rows stays grey | the same |
+
+So a card follows the same rule, except that it has no line at its top or bottom until the
+section or a row says `.visible`. All eighteen iOS list fixtures with separators now have every
+line at Apple's place and in Apple's colour; where a card's line crosses its rounded corner it
+clears the curve about 5 pt later than Apple's at the top and half a point earlier at the
+bottom, the corner's shape as before. Not measured: a section `.hidden` for the top edge over a
+row that asks for it, and these lines in dark.
+
+## `scrollTo` on a row (`list/scroll-to`, macOS 27.0.1, 2026-12-25)
+
+Two identical captures. A 300 × 200 list of thirty rows (24 pt cells, the text 16 tall and 4
+down in its cell, the first cell 10 below the list's top) under a `ScrollViewReader`:
+
+| Step | Apple | Ours before |
+|---|---|---|
+| `scrollTo(20)` (below the fold) | row 20's text at y 180: its cell's bottom on the list's bottom | 184: the text's bottom on the list's bottom |
+| `scrollTo(5, anchor: .top)` | text at y 4: the cell's top on the list's top | 0 |
+| `scrollTo(12, anchor: .center)` | text at y 92 | the same (the text is centred in its cell) |
+| `scrollTo(0)` | text at y 4: the cell at the top, the 10 pt inset above it scrolled away | 0 |
+
+So the target is the row's cell, as on iOS (`ios/nav/list-scroll`); the list now gives its
+cell to the scroll view on macOS too. All frames exact, each step's pixels 0.00 % off. AppKit's
+list reports only the rows in view, so the frame test compares those.
 
 ## Not yet covered
 

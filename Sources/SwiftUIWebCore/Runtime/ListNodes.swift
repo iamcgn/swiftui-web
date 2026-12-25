@@ -282,42 +282,48 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 // has a tint; a section tint on the bottom edge draws it in that tint, also over
                 // a row that hides its own; otherwise it follows the row (hidden with the row's
                 // bottom edge, in the row's tint).
-                if iOSLayout, !profile.cards, profile.showsSeparators, environment._listRowSpacing == nil {
+                //
+                // The section's top separator, at the top of its first row's cell, is drawn only
+                // when asked for: `.visible` with the top edge on the section (also over a row
+                // hiding its top edge) or on the row itself, unless the section says something
+                // about its top edge (a tint there, without `.visible`, takes the row's line
+                // away; ios/list/section-separator-top-tint, -tint-edges).
+                //
+                // Both lines have one colour, the bottom edge's tint, as a UIKit cell has one
+                // separator colour: a tint on the top edge alone colours neither, and one on the
+                // bottom edge alone colours both.
+                //
+                // An inset grouped card has neither line unless the section or a row asks for it
+                // with `.visible`: its last row then gets the usual line, its first row one
+                // across the card's whole width at its top (ios/list/separator-visible-grouped,
+                // section-visible-grouped, section-tint-edges-grouped).
+                if iOSLayout, profile.showsSeparators, environment._listRowSpacing == nil {
                     let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
                     let (sectionTint, sectionTintEdges) = element.node.layoutValue(for: ListSectionSeparatorTintKey.self)
+                    let sectionSetsBottom = sectionVisibility != .automatic && sectionEdges.contains(.bottom)
+                    let sectionSetsTop = sectionVisibility != .automatic && sectionEdges.contains(.top)
+                    let sectionBottomTint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
+                    let sectionTopTint = sectionTintEdges.contains(.top) ? sectionTint : nil
+                    let rowBottomTint = tintEdges.contains(.bottom) ? tint : nil
+                    let rowAsksBottom = visibility == .visible && edges.contains(.bottom)
+                    let rowAsksTop = visibility == .visible && edges.contains(.top)
                     if !followedByRow {
-                        let tint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
-                        if sectionEdges.contains(.bottom), sectionVisibility != .automatic {
+                        if sectionSetsBottom {
                             element.separator = sectionVisibility == .visible
-                            element.separatorTint = tint
-                        } else if let tint {
+                            element.separatorTint = sectionBottomTint
+                        } else if profile.cards {
+                            element.separator = rowAsksBottom
+                        } else if let sectionBottomTint {
                             element.separator = true
-                            element.separatorTint = tint
+                            element.separatorTint = sectionBottomTint
                         } else {
                             element.separator = !(visibility == .hidden && edges.contains(.bottom))
                         }
                     }
-                    // The section's top separator, at the top of its first row's cell, is drawn
-                    // only when asked for: `.visible` with the top edge on the section (also
-                    // over a row hiding its top edge) or on the row itself.
                     let startsSection = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
                     if startsSection {
-                        let sectionAsks = sectionVisibility == .visible && sectionEdges.contains(.top)
-                        let rowAsks = visibility == .visible && edges.contains(.top)
-                        element.topSeparator = sectionAsks || rowAsks
-                        if sectionTintEdges.contains(.top), let sectionTint { element.topSeparatorTint = sectionTint }
-                        else if !sectionAsks, tintEdges.contains(.top) { element.topSeparatorTint = tint }
-                    }
-                }
-                // An inset grouped card has no line at its top or bottom unless a row asks for
-                // one with `.visible`: its last row then gets the usual line, its first row one
-                // across the card's whole width at its top (ios/list/separator-visible-grouped).
-                if iOSLayout, profile.cards, profile.showsSeparators, environment._listRowSpacing == nil, visibility == .visible {
-                    if !followedByRow, edges.contains(.bottom) { element.separator = true }
-                    let startsCard = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
-                    if startsCard, edges.contains(.top) {
-                        element.topSeparator = true
-                        if tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                        element.topSeparator = sectionSetsTop ? sectionVisibility == .visible : (rowAsksTop && sectionTopTint == nil)
+                        element.topSeparatorTint = sectionSetsBottom ? sectionBottomTint : (sectionBottomTint ?? rowBottomTint)
                     }
                 }
             }
@@ -373,9 +379,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     /// Scrolls the entry's section to the top of the viewport: by its place when it has been
     /// made, else by its `ForEach` identity, which a lazy list makes it from.
-    /// `_ScrollTargetCellProviding`: the row cell holding `node`, on iOS (UIKit's cells).
+    /// `_ScrollTargetCellProviding`: the row cell holding `node` (UIKit's cells on iOS; AppKit's
+    /// 24 pt rows on macOS, where `scrollTo` lands the row and not its text: list/scroll-to).
     package func cellFrameInRoot(containing node: ViewNode) -> CGRect? {
-        guard iOSLayout else { return nil }
         // The identifier sits around the row (id(_:) on a row is looked through to its content)
         // or somewhere inside it.
         let inside = Set(node.descendants(where: { _ in true }).map { ObjectIdentifier($0) })

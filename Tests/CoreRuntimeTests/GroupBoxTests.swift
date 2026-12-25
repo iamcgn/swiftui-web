@@ -61,5 +61,45 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["box"]?.height == 16)
         #expect(r.render(scale: 2).commands.map(\.description).allSatisfy { !$0.hasPrefix("fillRRect") })
     }
+    private func iOSRuntime<V: View>(_ view: V, dark: Bool = false) -> Runtime {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        if dark { environment.colorScheme = .dark }
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MonospaceTextEngine()
+        runtime.mount(view)
+        runtime.layout(in: CGSize(width: 320, height: 600))
+        return runtime
+    }
+
+    /// iOS (ios/groupbox/stack, ios/dark/groupbox): one card around the label and the content,
+    /// padded 16; a labelled box fills the width, an unlabelled one hugs; boxes sit 8 apart.
+    @Test func onIOSTheCardHoldsTheLabelToo() throws {
+        let r = iOSRuntime(VStack {
+            GroupBox { Text("Inside")._probe("inside") } label: { Text("Settings")._probe("label") }._probe("titled")
+            GroupBox { Text("Plain")._probe("plainContent") }._probe("plain")
+        }.padding())
+        let titled = try #require(r.probeFrames["titled"]), label = try #require(r.probeFrames["label"])
+        let inside = try #require(r.probeFrames["inside"]), plain = try #require(r.probeFrames["plain"])
+        let plainContent = try #require(r.probeFrames["plainContent"])
+        #expect(titled.minX == 16 && titled.width == 288)
+        #expect(label.minX == titled.minX + 16 && label.minY == titled.minY + 16)
+        #expect(inside.maxY == titled.maxY - 16 && inside.midX == titled.midX)
+        #expect(inside.minY > label.maxY)
+        #expect(plain.width == plainContent.width + 32 && plain.height == plainContent.height + 32 && plain.midX == 160)
+        #expect(plain.minY == titled.maxY + 8)
+    }
+
+    /// The cards' fills by depth: (242, 242, 247), white, (242, 242, 247) in the light
+    /// appearance; (28, 28, 30), (44, 44, 46), (58, 58, 60) in the dark one.
+    @Test func onIOSNestedCardsAlternateTheirFills() {
+        let nest = GroupBox { GroupBox { GroupBox { Text("Deep") } } }
+        func fills(_ r: Runtime) -> [String] {
+            r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("fillPath(") }.compactMap { $0.split(separator: "#").last.map { String($0.prefix(6)) } }
+        }
+        #expect(fills(iOSRuntime(nest)) == ["F2F2F7", "FFFFFF", "F2F2F7"])
+        #expect(fills(iOSRuntime(nest, dark: true)) == ["1C1C1E", "2C2C2E", "3A3A3C"])
+    }
+
 }
 #endif

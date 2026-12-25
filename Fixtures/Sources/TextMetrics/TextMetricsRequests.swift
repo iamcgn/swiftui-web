@@ -997,6 +997,11 @@ extension TextMetricsRequests {
                 requests.append(TextMetricRequest(string, .system(size: size, weight: "medium", design: "default")))
             }
         }
+        // ios/groupbox/stack, ios/dark/groupbox: the headline labels and the content in the
+        // widths the cards offer it.
+        for string in ["Rows", "Outer", "Inner"] { requests.append(TextMetricRequest(string, .style("headline"))) }
+        for string in ["Inside", "Plain content"] { requests.append(TextMetricRequest(string, .style("body"), width: 256)) }
+        requests.append(TextMetricRequest("Deep", .style("body"), width: 192))
         return requests
     }()
 }

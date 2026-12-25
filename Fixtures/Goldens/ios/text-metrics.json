@@ -2550,6 +2550,12 @@
       "lastBaseline" : 18.5,
       "width" : 38.5
     },
+    "style:body||Inside" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 45.5
+    },
     "style:body||Kind" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -3594,6 +3600,12 @@
       "lastBaseline" : 121,
       "width" : 0
     },
+    "style:body|0.0|Inside" : {
+      "firstBaseline" : 18.5,
+      "height" : 154.5,
+      "lastBaseline" : 148.5,
+      "width" : 0
+    },
     "style:body|0.0|Kind" : {
       "firstBaseline" : 18.5,
       "height" : 102.5,
@@ -4158,6 +4170,12 @@
       "lastBaseline" : 18.5,
       "width" : 68.5
     },
+    "style:body|192.0|Deep" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 40.5
+    },
     "style:body|248.0|Apple" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -4205,6 +4223,18 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 52
+    },
+    "style:body|256.0|Inside" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 45.5
+    },
+    "style:body|256.0|Plain content" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 99.5
     },
     "style:body|260.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 18.5,
@@ -9006,6 +9036,12 @@
       "lastBaseline" : 18.5,
       "width" : 41
     },
+    "style:headline||Inner" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 41
+    },
     "style:headline||Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -9030,6 +9066,12 @@
       "lastBaseline" : 18.5,
       "width" : 62.5
     },
+    "style:headline||Outer" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 45.5
+    },
     "style:headline||Plain" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -9041,6 +9083,12 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 100.5
+    },
+    "style:headline||Rows" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 43
     },
     "style:headline||Save" : {
       "firstBaseline" : 18.5,
@@ -9150,6 +9198,12 @@
       "lastBaseline" : 121,
       "width" : 0
     },
+    "style:headline|0.0|Inner" : {
+      "firstBaseline" : 18.5,
+      "height" : 128.5,
+      "lastBaseline" : 122.5,
+      "width" : 0
+    },
     "style:headline|0.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 18.5,
       "height" : 986.5,
@@ -9174,6 +9228,12 @@
       "lastBaseline" : 173,
       "width" : 0
     },
+    "style:headline|0.0|Outer" : {
+      "firstBaseline" : 18.5,
+      "height" : 128.5,
+      "lastBaseline" : 122.5,
+      "width" : 0
+    },
     "style:headline|0.0|Plain" : {
       "firstBaseline" : 18.5,
       "height" : 127,
@@ -9184,6 +9244,12 @@
       "firstBaseline" : 18.5,
       "height" : 310.5,
       "lastBaseline" : 304.5,
+      "width" : 0
+    },
+    "style:headline|0.0|Rows" : {
+      "firstBaseline" : 18.5,
+      "height" : 102.5,
+      "lastBaseline" : 96.5,
       "width" : 0
     },
     "style:headline|0.0|Save" : {
@@ -10740,6 +10806,12 @@
       "lastBaseline" : 16,
       "width" : 36.5
     },
+    "style:subheadline||Rows" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 36.5
+    },
     "style:subheadline||Save" : {
       "firstBaseline" : 16,
       "height" : 21,
@@ -10950,6 +11022,12 @@
       "lastBaseline" : 108,
       "width" : 0
     },
+    "style:subheadline|0.0|Rows" : {
+      "firstBaseline" : 16,
+      "height" : 90,
+      "lastBaseline" : 85,
+      "width" : 0
+    },
     "style:subheadline|0.0|Save" : {
       "firstBaseline" : 16,
       "height" : 88,
@@ -10997,6 +11075,12 @@
       "height" : 274,
       "lastBaseline" : 269,
       "width" : 0
+    },
+    "style:subheadline|264.5|Rows" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 36.5
     },
     "style:subheadline|290.0|Box" : {
       "firstBaseline" : 16,

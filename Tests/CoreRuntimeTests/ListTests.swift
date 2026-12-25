@@ -138,6 +138,33 @@ import SwiftUIWebHeadless
         #expect(set.value == [1, 2, 3])
         multi.pointerModifiersChanged([])
     }
+
+    /// list/scroll-to: `scrollTo` on a row lands its 24 pt cell, not its text: the cell's top at
+    /// the list's top with the `.top` anchor (the text 4 lower), its bottom at the list's bottom
+    /// for a row below the fold, and row 0 back with its cell at the top (the 10 pt inset above
+    /// the first row is scrolled away).
+    @Test func scrollToLandsTheRowsCell() throws {
+        final class Box { var proxy: ScrollViewProxy? }
+        let box = Box()
+        let size = CGSize(width: 300, height: 200)
+        let r = runtime(ScrollViewReader { proxy in
+            let _ = (box.proxy = proxy)
+            List { ForEach(0..<30, id: \.self) { index in Text("Apple")._probe("row\(index)").id(index) } }
+        }, size: size)
+        #expect(r.probeFrames["row0"]?.minY == 14 && r.probeFrames["row1"]?.minY == 38)
+        box.proxy?.scrollTo(20)
+        r.layout(in: size)
+        #expect(r.probeFrames["row20"]?.maxY == 196)
+        box.proxy?.scrollTo(5, anchor: .top)
+        r.layout(in: size)
+        #expect(r.probeFrames["row5"]?.minY == 4)
+        box.proxy?.scrollTo(12, anchor: .center)
+        r.layout(in: size)
+        #expect(r.probeFrames["row12"]?.midY == 100)
+        box.proxy?.scrollTo(0)
+        r.layout(in: size)
+        #expect(r.probeFrames["row0"]?.minY == 4)
+    }
 }
 
 private final class _SelectionBox: @unchecked Sendable { var value: Int? = nil }

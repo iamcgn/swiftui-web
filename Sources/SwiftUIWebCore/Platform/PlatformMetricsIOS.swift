@@ -174,6 +174,9 @@ extension PlatformMetricsTable {
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over
         // black and 56, 56, 59 over a (28, 28, 30) card (ios/dark/list-plain, ios/dark/list).
         t.listSeparatorAlpha = 23.0 / 255
+        // GroupBox (ios/groupbox/stack, iOS 27.2): the card pads 16 and rounds 8.
+        t.groupBoxPadding = 16
+        t.groupBoxCornerRadius = 8
         t.listSeparatorDark = RGBA(r: 84, g: 84, b: 88, a: 0.5)
         // Navigation bars (ios/nav/basic, ios/nav/inline): 116.5 with the large title, 64 inline.
         t.navigationBarLargeHeight = 116.5

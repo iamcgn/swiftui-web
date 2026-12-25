@@ -594,6 +594,127 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
+    /// `.visible` on the first and last rows of a plain list without sections.
+    public static let listSeparatorVisiblePlain = Fixture("ios/list/separator-visible-plain", size: CGSize(width: 320, height: 300)) {
+        List {
+            Text("Apple").probe("r0").listRowSeparator(.visible)
+            Text("Apple").probe("r1")
+            Text("Apple").probe("r2").listRowSeparator(.visible)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The tint of a section's top line: from the section, from the row, and both.
+    public static let listSectionSeparatorTopTint = Fixture("ios/list/section-separator-top-tint", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .top)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .top) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue) }
+                .listSectionSeparatorTint(Color.green)
+            Section("Fruit") { Text("Apple").probe("d1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.green)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Which edge's tint colours which line: a tint on one edge only, from the section and
+    /// from the row.
+    public static let listSectionSeparatorTintEdges = Fixture("ios/list/section-separator-tint-edges", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.visible) }
+                .listSectionSeparatorTint(Color.green, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("f1").listRowSeparator(.visible) }
+                .listSectionSeparatorTint(Color.green, edges: .top)
+            Section("Fruit") { Text("Apple").probe("g1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("h1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .bottom) }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same questions on inset grouped cards, and a section tint without `.visible`.
+    public static let listSectionTintEdgesGrouped = Fixture("ios/list/section-tint-edges-grouped", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("i1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .top)
+            Section("Fruit") { Text("Apple").probe("j1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("k1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .top) }
+            Section("Fruit") { Text("Apple").probe("l1"); Text("Apple").probe("l2") }
+                .listSectionSeparatorTint(Color.green)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// `listSectionSeparator(.visible)` and tints on inset grouped cards.
+    public static let listSectionVisibleGrouped = Fixture("ios/list/section-visible-grouped", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("b1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue) }
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Group boxes in a stack on iOS: the card around the label and the content, the label's
+    /// font, the content's column, a box in a box, and the distances to their neighbours.
+    public static let groupBoxStack = Fixture("ios/groupbox/stack", size: CGSize(width: 320, height: 720)) {
+        VStack {
+            Text("Above").probe("above")
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            GroupBox {
+                Text("Plain content").probe("plainContent")
+                Text("Two").probe("two")
+            }
+            .probe("plain")
+            GroupBox {
+                Toggle("Enabled", isOn: .constant(true)).probe("toggle")
+                Text("Second").probe("second")
+            } label: { Text("Rows").probe("rowsLabel") }
+            .probe("rows")
+            GroupBox {
+                GroupBox {
+                    Text("Nested").probe("nested")
+                    GroupBox { Text("Deep").probe("deep") }.probe("third")
+                } label: { Text("Inner").probe("innerLabel") }
+                .probe("inner")
+            } label: { Text("Outer").probe("outerLabel") }
+            .probe("outer")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The same cards in the dark style.
+    public static let groupBoxDark = Fixture("ios/dark/groupbox", size: CGSize(width: 320, height: 400)) {
+        VStack {
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            GroupBox {
+                GroupBox {
+                    Text("Nested").probe("nested")
+                    GroupBox { Text("Deep").probe("deep") }.probe("third")
+                } label: { Text("Inner").probe("innerLabel") }
+                .probe("inner")
+            } label: { Text("Outer").probe("outerLabel") }
+            .probe("outer")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
     /// The same modifiers in the inset grouped style, whose cards have no section separators.
     public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
         List {
@@ -643,7 +764,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
