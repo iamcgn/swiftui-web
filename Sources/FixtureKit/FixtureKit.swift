@@ -165,6 +165,16 @@ private final class FrameCollector {
     var frames: [String: CGRect] = [:]
 }
 
+extension Fixture {
+    /// The profile a fixture is compared under: its platform's, or that platform's previous
+    /// baseline while its golden is still from it (decision 0028). Every host that renders a
+    /// fixture against its golden uses this: FixtureRunner natively, the Gallery in the browser.
+    public var baselineProfile: PlatformProfile {
+        let previous = GoldenBaselines.previous.contains(name)
+        return platform == .iOS ? (previous ? .iOS26 : .iOS) : (previous ? .macOS26 : .macOS)
+    }
+}
+
 /// A fixture mounted in its own runtime. Lays out on demand and applies behaviour steps.
 @MainActor
 public final class FixtureRunner {
@@ -181,8 +191,7 @@ public final class FixtureRunner {
         environment.colorScheme = fixture.colorScheme
         // A fixture whose golden is still from the previous baseline runs against that baseline's
         // metrics (decision 0028; GoldenBaselines.swift is generated from the goldens' meta.json).
-        let previous = GoldenBaselines.previous.contains(fixture.name)
-        environment.platformProfile = fixture.platform == .iOS ? (previous ? .iOS26 : .iOS) : (previous ? .macOS26 : .macOS)
+        environment.platformProfile = fixture.baselineProfile
         runtime = Runtime(environment: environment)
         if let textEngine { runtime.textEngine = textEngine }
         runtime.assetCatalog = assets
