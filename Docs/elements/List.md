@@ -193,9 +193,43 @@ every section, and under the last row of the list (`ios/list/plain` shows the sa
 The lines between a section's rows stay grey in every case. The headers are transparent in the
 capture, so a line above the first row, inside the header, could not be read. The inset grouped
 style draws no section line and the modifiers change nothing there. Every line of ours is now at
-Apple's place in the five fixtures (the grey is 230 where Apple's reads 232, as before). Not
-measured: a row's own bottom tint against its section's on the last row (the section's wins
-here).
+Apple's place in the five fixtures.
+
+### Rows against their section, and `.visible` (`ios/list/section-separator-rows`, `ios/list/section-separator-visible`, iOS 27.2, 2026-12-25)
+
+Two captures each, identical, and two throwaway ones for the cases in between. Every section has
+one row unless noted; "top" is a line at the top of the first row's cell, which no section has by
+default.
+
+| Last (or first) row | Section | Bottom line | Top line |
+|---|---|---|---|
+| `listRowSeparatorTint(.red)` | `listSectionSeparatorTint(.blue)` | blue | none |
+| `listRowSeparatorTint(.red)` | nothing | red | none |
+| `listRowSeparator(.hidden)` | nothing | none | none |
+| `listRowSeparator(.hidden)` | `listSectionSeparatorTint(.green)` | green | none |
+| `listRowSeparatorTint(.red)` | `listSectionSeparator(.hidden)` | none | none |
+| `listRowSeparator(.hidden, edges: .top)` | `listSectionSeparator(.visible)` | (off screen) | grey |
+| two plain rows | `listSectionSeparator(.visible)` | grey | grey |
+| `listRowSeparatorTint(.red)` | `listSectionSeparator(.visible)` | grey | grey |
+| plain | `listSectionSeparator(.visible, edges: .bottom)` | grey | none |
+| `listRowSeparator(.hidden)` | `listSectionSeparator(.visible)` | grey | grey |
+| `listRowSeparator(.visible)` | nothing | grey | grey |
+
+So the section's bottom line is hidden by the section's `.hidden`; drawn by its `.visible`
+whatever the row says, in the section's tint or grey (the row's tint is dropped); drawn in the
+section's tint when it has one, also over a row that hides its own; and otherwise follows the
+row. The top line is drawn only when `.visible` asks for it, on the section or on the first row.
+We drew no top line, hid the green one and drew the row's red under a `.visible` section. All
+line positions and colours now match in both fixtures (read from the renders; Tier C cannot see
+1 pt lines) and `sectionLinesAgainstTheirRows` holds the rules. Not measured: the top line's
+tint (assumed: the section's top tint, else the row's when the row asked), lists without
+sections, and macOS.
+
+The separator grey itself was 230 where Apple's reads 232 (black at 23/255 over a white row),
+and in dark 25 where Apple's is (42, 42, 44) over black and (56, 56, 59) over a (28, 28, 30)
+card, which is (84, 84, 88) at a half (`listSeparatorDark`; `ios/dark/list-plain`,
+`ios/dark/list`, `ios/list/plain`, `ios/list/basic`): both set, and the lines of those four
+goldens now read exactly as Apple's.
 
 ## Not yet covered
 

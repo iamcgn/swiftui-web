@@ -119,6 +119,7 @@ extension PlatformMetrics {
     package static var listSectionSpacing: CGFloat { current.listSectionSpacing }
     package static var listSeparatorThickness: CGFloat { current.listSeparatorThickness }
     package static var listSeparatorAlpha: Double { current.listSeparatorAlpha }
+    package static var listSeparatorDark: RGBA? { current.listSeparatorDark }
     package static var listSelectionInset: CGFloat { current.listSelectionInset }
     package static var listSelectionCornerRadius: CGFloat { current.listSelectionCornerRadius }
     package static var listSelectionAlpha: Double { current.listSelectionAlpha }

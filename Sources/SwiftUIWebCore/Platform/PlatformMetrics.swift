@@ -177,6 +177,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listSectionSpacing: CGFloat = 20
     package var listSeparatorThickness: CGFloat = 1
     package var listSeparatorAlpha = 25.0 / 255
+    /// The separator in dark where it is not the ink at `listSeparatorAlpha` (iOS).
+    package var listSeparatorDark: RGBA?
     package var listSelectionInset: CGFloat = 10
     package var listSelectionCornerRadius: CGFloat = 7                 // approximate
     package var listSelectionAlpha = 35.0 / 255

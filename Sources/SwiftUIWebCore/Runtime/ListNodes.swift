@@ -32,6 +32,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         package var contentFrame: CGRect = .zero   // where the node is placed
         package var separator: Bool = true          // a separator below the cell
         package var separatorTint: Color?
+        /// A line at the cell's top: the section's top separator, drawn only when asked for.
+        package var topSeparator: Bool = false
+        package var topSeparatorTint: Color?
         package var isSectionStart = false
         /// The slot of a header shown pinned at the top instead: laid out, not painted.
         package var isHidden = false
@@ -273,16 +276,38 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 }
                 // An iOS plain list draws a line under the last row of a section and of the list
                 // too (ios/list/plain: under the row before a header, and under the last row).
-                // That one is the section's bottom separator: `listSectionSeparator(.hidden)`
-                // with the bottom edge hides it and `listSectionSeparatorTint` with the bottom
-                // edge colours it; the top edge changes nothing (ios/list/section-separators,
-                // ios/list/section-separator-edges).
-                if iOSLayout, !profile.cards, profile.showsSeparators, !followedByRow, environment._listRowSpacing == nil {
+                // That one is the section's bottom separator (ios/list/section-separators,
+                // -edges, -rows, -visible): `listSectionSeparator(.hidden)` with the bottom edge
+                // hides it; `.visible` draws it whatever the row says, grey unless the section
+                // has a tint; a section tint on the bottom edge draws it in that tint, also over
+                // a row that hides its own; otherwise it follows the row (hidden with the row's
+                // bottom edge, in the row's tint).
+                if iOSLayout, !profile.cards, profile.showsSeparators, environment._listRowSpacing == nil {
                     let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
-                    element.separator = !(visibility == .hidden && edges.contains(.bottom))
-                        && !(sectionVisibility == .hidden && sectionEdges.contains(.bottom))
                     let (sectionTint, sectionTintEdges) = element.node.layoutValue(for: ListSectionSeparatorTintKey.self)
-                    if let sectionTint, sectionTintEdges.contains(.bottom) { element.separatorTint = sectionTint }
+                    if !followedByRow {
+                        let tint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
+                        if sectionEdges.contains(.bottom), sectionVisibility != .automatic {
+                            element.separator = sectionVisibility == .visible
+                            element.separatorTint = tint
+                        } else if let tint {
+                            element.separator = true
+                            element.separatorTint = tint
+                        } else {
+                            element.separator = !(visibility == .hidden && edges.contains(.bottom))
+                        }
+                    }
+                    // The section's top separator, at the top of its first row's cell, is drawn
+                    // only when asked for: `.visible` with the top edge on the section (also
+                    // over a row hiding its top edge) or on the row itself.
+                    let startsSection = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
+                    if startsSection {
+                        let sectionAsks = sectionVisibility == .visible && sectionEdges.contains(.top)
+                        let rowAsks = visibility == .visible && edges.contains(.top)
+                        element.topSeparator = sectionAsks || rowAsks
+                        if sectionTintEdges.contains(.top), let sectionTint { element.topSeparatorTint = sectionTint }
+                        else if !sectionAsks, tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                    }
                 }
             }
             y = element.frame.maxY
@@ -438,11 +463,16 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         // its own (list/modifiers).
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
-            let color = element.separatorTint?.resolve(in: environment)
-                ?? environment._ink(PlatformMetrics.listSeparatorAlpha)
+            let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
             let x = element.contentFrame.minX
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+            list.append(.fillRect(context.absoluteRect(line), color))
+        }
+        for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
+            let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
+            let x = element.contentFrame.minX
+            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
@@ -1251,5 +1281,12 @@ extension ListContentNode: _ListRowIdentifying {
         })
         guard let hit = elements.first(where: { $0.kind == .row && $0.frame.contains(point) }), let id = hit.id else { return [] }
         return selected.contains(id) ? selected : [id]
+    }
+}
+
+extension EnvironmentValues {
+    /// The colour of a list's separators: the ink at the platform's alpha, or iOS's own in dark.
+    package var _listSeparator: RGBA {
+        (_isDark ? PlatformMetrics.listSeparatorDark : nil) ?? _ink(PlatformMetrics.listSeparatorAlpha)
     }
 }

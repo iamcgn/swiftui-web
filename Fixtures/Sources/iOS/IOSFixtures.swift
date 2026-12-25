@@ -548,6 +548,41 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
+    /// A section's last row with its own separator settings against the section's (plain style).
+    public static let listSectionSeparatorRows = Fixture("ios/list/section-separator-rows", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparatorTint(Color.blue)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparatorTint(Color.red) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.hidden) }
+                .listSectionSeparatorTint(Color.green)
+            Section("Fruit") { Text("Apple").probe("d1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.hidden, edges: .top) }
+                .listSectionSeparator(.visible)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Separators asked for outright: `.visible` on a section or on its first row draws the line
+    /// above the first row too, and a section's `.visible` overrides its rows' settings.
+    public static let listSectionSeparatorVisible = Fixture("ios/list/section-separator-visible", size: CGSize(width: 320, height: 680)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("c1") }
+                .listSectionSeparator(.visible, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("d1").listRowSeparator(.hidden) }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.visible) }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
     /// The same modifiers in the inset grouped style, whose cards have no section separators.
     public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
         List {
@@ -597,7 +632,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
