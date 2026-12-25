@@ -509,6 +509,24 @@ import Charts
         #expect(month == "Jan")
     }
 
+    @Test func positionScalesOverARangeOfPointsAndTheFiveLineStyles() {
+        // Measured on Swift Charts (charts/scale-ranges): x runs from the plot's leading edge,
+        // y from its top with the domain's lower end at the range's lower bound.
+        var x = _Scale(); x.length = 240; x.points = 40...200
+        #expect(abs(x.placed(0) * 240 - 40) < 0.001)
+        #expect(abs(x.placed(1) * 240 - 200) < 0.001)
+        #expect(abs(x.unplaced(x.placed(0.25)) - 0.25) < 0.001)
+        var y = _Scale(); y.length = 100; y.points = 10...50; y.pointsFromEnd = true
+        #expect(abs((1 - y.placed(0)) * 100 - 10) < 0.001)
+        #expect(abs((1 - y.placed(1)) * 100 - 50) < 0.001)
+        #expect(abs(y.unplaced(y.placed(0.6)) - 0.6) < 0.001)
+        // Five styles, then the first again.
+        let dashes = (0..<6).map { _ChartModel.lineStyle(at: $0).dash }
+        #expect(dashes[0].isEmpty && dashes[5].isEmpty)
+        #expect(dashes[1] == [4, 4] && dashes[2] == [8, 4] && dashes[3] == [8, 4, 2, 4])
+        #expect(dashes[4].count == 2 && abs(dashes[4][0] + dashes[4][1] - 3) < 0.001)
+    }
+
     @Test func automaticValuesKeepAMinimumStride() {
         // FoodTruck's temperature axis: six marks wanted, no closer than 5 apart, the scale fitted
         // to the data (51 to 62), and the lower bound left where the data starts.

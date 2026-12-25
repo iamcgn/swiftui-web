@@ -130,11 +130,12 @@ extension _ScaleDomain {
 
 extension _ChartConfiguration {
     /// Applies a position scale's type and range to the x or the y scale: a type given as nil
-    /// leaves the scale's own, and only a plot dimension's padding is a range the chart applies
-    /// (a range in points is accepted).
+    /// leaves the scale's own; a plot dimension's padding and a range of points are the ranges
+    /// the chart applies.
     package mutating func _setScale(type: ScaleType?, range: (any PositionScaleRange)? = nil, horizontal: Bool) {
         if let type { if horizontal { xScaleType = type } else { yScaleType = type } }
         if let range = range as? PlotDimensionScaleRange { if horizontal { xRange = range } else { yRange = range } }
+        if let range = range as? ClosedRange<CGFloat> { if horizontal { xPoints = range } else { yPoints = range } }
     }
 
     /// A symbol size scale's domain: numbers from the least to the greatest.

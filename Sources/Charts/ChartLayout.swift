@@ -83,15 +83,34 @@ package struct _Scale {
     package var endPadding: CGFloat = 0
     package var length: CGFloat = 0
 
-    /// A fraction of the scale's range as a fraction of the axis: inside the range's padding.
+    /// A range of points the scale maps onto, from the plot's leading edge for x and from its
+    /// top for y, the domain's lower end at the range's (`chartXScale(range: 40...200)`;
+    /// measured, `charts/scale-ranges`). `pointsFromEnd` is set for the y scale, whose
+    /// fractions run up from the plot's bottom.
+    package var points: ClosedRange<CGFloat>?
+    package var pointsFromEnd = false
+
+    /// A fraction of the scale's range as a fraction of the axis: inside the range's padding,
+    /// or along its range of points.
     package func placed(_ f: CGFloat) -> CGFloat {
-        guard length > 0, startPadding != 0 || endPadding != 0 else { return f }
+        guard length > 0 else { return f }
+        if let points {
+            let at = points.lowerBound + f * (points.upperBound - points.lowerBound)
+            return (pointsFromEnd ? length - at : at) / length
+        }
+        guard startPadding != 0 || endPadding != 0 else { return f }
         return (startPadding + f * (length - startPadding - endPadding)) / length
     }
 
     /// The fraction of the scale's range at a fraction of the axis.
     package func unplaced(_ f: CGFloat) -> CGFloat {
-        guard length > 0, startPadding != 0 || endPadding != 0, length - startPadding - endPadding > 0 else { return f }
+        guard length > 0 else { return f }
+        if let points {
+            guard points.upperBound > points.lowerBound else { return f }
+            let at = pointsFromEnd ? length - f * length : f * length
+            return (at - points.lowerBound) / (points.upperBound - points.lowerBound)
+        }
+        guard startPadding != 0 || endPadding != 0, length - startPadding - endPadding > 0 else { return f }
         return (f * length - startPadding) / (length - startPadding - endPadding)
     }
 
@@ -186,6 +205,8 @@ package struct _ChartModel {
         x.flipped = configuration.xReversed ?? false; y.flipped = configuration.yReversed ?? false
         if let range = configuration.xRange { x.startPadding = range.startPadding; x.endPadding = range.endPadding }
         if let range = configuration.yRange { y.startPadding = range.startPadding; y.endPadding = range.endPadding }
+        x.points = configuration.xPoints
+        y.points = configuration.yPoints; y.pointsFromEnd = true
     }
 
     /// Replaces each function plot's record with its samples: over the plot's own domain, else
@@ -310,11 +331,12 @@ package struct _ChartModel {
         }
     }
 
-    /// The line style scale's own styles in order (measured, `charts/symbol-scales`): solid,
-    /// then dashes of 4 with gaps of 4, then 8 with gaps of 4, all 2 pt with round caps; past
-    /// the third they repeat (not measured).
+    /// The line style scale's own styles in order (measured, `charts/symbol-scales` and
+    /// `charts/scale-ranges`): solid, dashes of 4 with gaps of 4, dashes of 8 with gaps of 4,
+    /// a dash of 8 and a dash of 2 with gaps of 4, and dots 3 apart, all 2 pt with round caps;
+    /// the sixth value is solid again.
     package static func lineStyle(at index: Int) -> StrokeStyle {
-        let dashes: [[CGFloat]] = [[], [4, 4], [8, 4]]
+        let dashes: [[CGFloat]] = [[], [4, 4], [8, 4], [8, 4, 2, 4], [0.01, 2.99]]
         return StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: dashes[index % dashes.count])
     }
 

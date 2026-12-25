@@ -401,6 +401,9 @@ package struct _ChartConfiguration {
     package var xScaleType: ScaleType?
     package var yScaleType: ScaleType?
     package var xRange: PlotDimensionScaleRange?
+    /// A range of points for the x or y scale (`chartXScale(range: 40...200)`).
+    package var xPoints: ClosedRange<CGFloat>?
+    package var yPoints: ClosedRange<CGFloat>?
     package var yRange: PlotDimensionScaleRange?
     package var xReversed: Bool?
     package var yReversed: Bool?

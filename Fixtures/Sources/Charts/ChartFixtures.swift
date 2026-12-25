@@ -338,6 +338,37 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Line styles past the third and position scales over a range of points
+    /// (`charts/scale-ranges`): six lines told apart by their style, then points with the x
+    /// scale, the y scale and both mapped onto part of the plot.
+    public static let scaleRanges = Fixture("charts/scale-ranges", size: CGSize(width: 320, height: 500)) {
+        VStack(spacing: 12) {
+            Chart(0..<12, id: \.self) { index in
+                LineMark(x: .value("X", index % 2 == 0 ? "From" : "To"), y: .value("Y", Double(index / 2) * 20))
+                    .lineStyle(by: .value("Kind", "K\(index / 2)"))
+            }
+            .frame(height: 140)
+            .probe("styles")
+            Chart(readings) { reading in
+                PointMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+            }
+            .chartXScale(range: 40...200)
+            .probe("xRange")
+            Chart(readings) { reading in
+                PointMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+            }
+            .chartYScale(range: 10...50)
+            .probe("yRange")
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartXScale(range: 40...200)
+            .chartYScale(range: 10...50)
+            .probe("bars")
+        }
+        .padding(16)
+    }
+
     /// One bar chart of the six months, for the axis title fixture.
     struct TitleChart: View {
         var body: some View {
@@ -601,7 +632,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges]
 }
 #else
 public enum ChartFixtures {

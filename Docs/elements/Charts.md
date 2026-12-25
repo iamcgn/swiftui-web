@@ -279,3 +279,21 @@ Not measured: an overlay legend's default alignment (ours centres it), the corne
 (ours puts the row above or below at that end), a spacing given for a side legend, and a side
 legend with an alignment. The overlay legend is placed from estimated label widths and sits
 1 pt from Swift Charts' here.
+
+## Position scales over points and the line styles past the third (macOS 27.0.1, `charts/scale-ranges`, 2026-12-25)
+
+Four charts in 320 × 500, captured twice with identical frames and pixels.
+
+| What | Swift Charts |
+|---|---|
+| `lineStyle(by:)`, six values | solid, dashes 4 on 4 off, 8 on 4 off, 8-4-2-4, dots 3 pt apart, then solid again: five styles in a cycle, 2 pt wide with round ends |
+| `chartXScale(range: 40...200)` | the domain over those points from the plot's leading edge; the plot keeps its width and the axis marks move with the scale |
+| `chartYScale(range: 10...50)` | the domain over those points from the plot's top, its lower end at 10 pt, so values grow downward |
+| both on bars | bars between the two ranges, hanging from the 10 pt line |
+
+Before, a range of points was accepted without effect and the fourth and later styles repeated
+the first three (13.12 % of the picture off; 0.52 % now).
+
+Not measured: a range of points on a band (category) scale beyond the bars here, a range
+running past the plot, and a reversed range (`200...40` cannot be written as a closed range).
+
