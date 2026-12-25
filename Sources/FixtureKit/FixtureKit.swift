@@ -215,6 +215,14 @@ public final class FixtureRunner {
             frames += 1
             runtime.layout(in: fixture.size)
         }
+        // A scroll gliding to a target under withAnimation moves frames: compare where it comes
+        // to rest, as the harness records Apple's frames once the step has settled.
+        var glides = 0
+        while glides < 60, runtime.isGlidingToScrollTarget {
+            _ = runtime.advanceScrollAnimations(elapsed: 0.5)
+            glides += 1
+            runtime.layout(in: fixture.size)
+        }
         // The presented panels' frames (`window.<kind>`) join the probes when the fixture
         // captures its windows (the macOS harness records the presented windows the same way).
         var result = collector.frames

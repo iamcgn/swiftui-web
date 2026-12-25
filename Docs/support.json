@@ -99,7 +99,7 @@
         {
           "api": "ForEach (Identifiable, id:, Range<Int>, Binding collections) / DynamicViewContent / IndexedIdentifierCollection / EditableCollectionContent",
           "status": "partial",
-          "notes": "Keyed reconciliation: state follows ids across insert/mutate/reorder/remove (foreach/identity, 4 steps); modifiers distribute per element; no editActions, onDelete/onMove, or Subviews-based forms; Tier B (Chromium) exact frames, ≤ 0.3 % pixels incl. every identity step. onDelete, onMove and the editActions binding form (2026-09-18, Docs/elements/List.md); onInsert accepted without effect. The editActions forms take any mutable collection with Apple's types, IndexedIdentifierCollection data and EditableCollectionContent rows; moves edit in place, deletes need a range-replaceable collection (2026-12-12). onDelete, onMove and onInsert(of:perform:) also work on any DynamicViewContent (a generic helper over `some DynamicViewContent` reaches the ForEach underneath) (2026-12-18).",
+          "notes": "Keyed reconciliation: state follows ids across insert/mutate/reorder/remove (foreach/identity, 4 steps); modifiers distribute per element; editActions, onDelete/onMove and the Subviews-based forms are in (EditableCollections.swift, Group(subviews:)); Tier B (Chromium) exact frames, ≤ 0.3 % pixels incl. every identity step. onDelete, onMove and the editActions binding form (2026-09-18, Docs/elements/List.md); onInsert accepted without effect. The editActions forms take any mutable collection with Apple's types, IndexedIdentifierCollection data and EditableCollectionContent rows; moves edit in place, deletes need a range-replaceable collection (2026-12-12). onDelete, onMove and onInsert(of:perform:) also work on any DynamicViewContent (a generic helper over `some DynamicViewContent` reaches the ForEach underneath) (2026-12-18).",
           "fixtures": [
             "foreach/*"
           ]
@@ -351,7 +351,7 @@
         {
           "api": "Layout protocol (custom layouts, caches, LayoutSubviews/LayoutSubview, LayoutValueKey) / AnyLayout / HStackLayout / VStackLayout / ZStackLayout",
           "status": "partial",
-          "notes": "Custom layouts written on the public API match Apple's frames exactly; AnyLayout switches layouts keeping subview state; no Animatable layout parameters or right-to-left direction Right-to-left (2026-10-09): a custom layout's placements are mirrored by the system, as SwiftUI mirrors them (layout/rtl-custom). Corners (2026-10-11): a layout's animatable parameters tween under withAnimation with a layout pass every frame, caches are made once and updated on changes (remade for a new AnyLayout type), GridLayout as a Layout value lays out as Grid does (customlayout/grid-layout), rows growing past the widest earlier row with spans (grid/growing-spans).",
+          "notes": "Custom layouts written on the public API match Apple's frames exactly; AnyLayout switches layouts keeping subview state; Right-to-left (2026-10-09): a custom layout's placements are mirrored by the system, as SwiftUI mirrors them (layout/rtl-custom). Corners (2026-10-11): a layout's animatable parameters tween under withAnimation with a layout pass every frame, caches are made once and updated on changes (remade for a new AnyLayout type), GridLayout as a Layout value lays out as Grid does (customlayout/grid-layout), rows growing past the widest earlier row with spans (grid/growing-spans).",
           "fixtures": [
             "customlayout/flow",
             "customlayout/radial",
@@ -365,7 +365,7 @@
         {
           "api": "Grid / GridRow / gridCellColumns / gridColumnAlignment / gridCellAnchor / gridCellUnsizedAxes",
           "status": "partial",
-          "notes": "Column sizing, spans, flexible sharing, spacing from cell preferences, alignment and anchors match Apple's frames exactly; no GridLayout value or lazy grids Right-to-left (2026-10-09): columns run from the right, spans with them (layout/rtl-grid). GridLayout as a Layout value and rows with more cells than the widest earlier row combined with spans measured (2026-10-11, grid/growing-spans, customlayout/grid-layout).",
+          "notes": "Column sizing, spans, flexible sharing, spacing from cell preferences, alignment and anchors match Apple's frames exactly; Right-to-left (2026-10-09): columns run from the right, spans with them (layout/rtl-grid). GridLayout as a Layout value and rows with more cells than the widest earlier row combined with spans measured (2026-10-11, grid/growing-spans, customlayout/grid-layout).",
           "fixtures": [
             "grid/basic",
             "grid/spacing",
@@ -790,7 +790,7 @@
         {
           "api": "GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), safeAreaInsets, reservedRegions(kind:)) / ReservedRegion",
           "status": "partial",
-          "notes": "The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); no anchors; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17); reservedRegions(kind:options:layoutDirectionBehavior:) with ReservedRegion, its Kind (occlusion, division) and QueryOptions returns no regions, since a page has no camera, controls or fold over it (Dime's side insets, iOS 27.1, 2026-12-01)",
+          "notes": "The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); anchors resolve through the proxy's subscript; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17); reservedRegions(kind:options:layoutDirectionBehavior:) with ReservedRegion, its Kind (occlusion, division) and QueryOptions returns no regions, since a page has no camera, controls or fold over it (Dime's side insets, iOS 27.1, 2026-12-01)",
           "fixtures": [
             "position/basic",
             "position/safe-area-geometry",
@@ -807,7 +807,7 @@
         {
           "api": "ScrollView (axes, showsIndicators) / ScrollViewReader / ScrollViewProxy.scrollTo / onScrollTargetVisibilityChange(idType:threshold:_:)",
           "status": "partial",
-          "notes": "Fills the proposal along its axes and is exactly content-sized across them, implicit VStack content, clipping, defaultScrollAnchor and its sizeChanges/alignment roles, scrollTo with/without anchor resolved at layout; wheel scrolling with chaining, touch pan + momentum (0.998/ms), overlay indicators while scrolling (the knob measured from NSScroller.drawKnob 2026-09-19; hold and fade approximate), scrollIndicatorsFlash; scrollPosition (id and ScrollPosition bindings: writes scroll, the positioned identity is written back as the user scrolls, the initial value does not scroll), scrollTargetLayout, scrollTargetBehavior (paging, viewAligned with limits, custom behaviours; the content eases to the target when a pan ends or a wheel goes quiet), contentMargins (content and indicator placements), onScrollGeometryChange, onScrollPhaseChange, scrollDismissesKeyboard on iOS (2026-09-19, six macOS goldens and two simulator twins); no bounce or keyboard scrolling, no animated scrollTo Right-to-left (2026-10-09): a horizontal scroll view starts at its trailing end, a leftward swipe lowers the offset, scrollTo measures from the trailing end (layout/rtl-scroll, RTLTests). onScrollTargetVisibilityChange (2026-12-17) reports the identities of the scrollTargetLayout targets showing at least the threshold share of their area, in layout order, at first layout and whenever that list changes (ScrollAPITests).",
+          "notes": "Fills the proposal along its axes and is exactly content-sized across them, implicit VStack content, clipping, defaultScrollAnchor and its sizeChanges/alignment roles, scrollTo with/without anchor resolved at layout; wheel scrolling with chaining, touch pan + momentum (0.998/ms), overlay indicators while scrolling (the knob measured from NSScroller.drawKnob 2026-09-19; hold and fade approximate), scrollIndicatorsFlash; scrollPosition (id and ScrollPosition bindings: writes scroll, the positioned identity is written back as the user scrolls, the initial value does not scroll), scrollTargetLayout, scrollTargetBehavior (paging, viewAligned with limits, custom behaviours; the content eases to the target when a pan ends or a wheel goes quiet), contentMargins (content and indicator placements), onScrollGeometryChange, onScrollPhaseChange, scrollDismissesKeyboard on iOS (2026-09-19, six macOS goldens and two simulator twins); no bounce or keyboard scrolling; withAnimation around scrollTo or a scroll position change glides the content to the target under the transaction's animation (phase animating; scrolling by hand stops it; AnimatedScrollToTests, 2026-12-24) Right-to-left (2026-10-09): a horizontal scroll view starts at its trailing end, a leftward swipe lowers the offset, scrollTo measures from the trailing end (layout/rtl-scroll, RTLTests). onScrollTargetVisibilityChange (2026-12-17) reports the identities of the scrollTargetLayout targets showing at least the threshold share of their area, in layout order, at first layout and whenever that list changes (ScrollAPITests).",
           "fixtures": [
             "scroll/*",
             "layout/rtl-scroll"
@@ -960,7 +960,7 @@
         {
           "api": "@State",
           "status": "partial",
-          "notes": "Box per node; writes coalesce; no animation transactions yet; Tier B (Chromium) within tolerance",
+          "notes": "Box per node; writes coalesce; writes under withAnimation or a Binding.animation carry the transaction's animation; Tier B (Chromium) within tolerance",
           "fixtures": [
             "button/basic",
             "toggle/steps",
@@ -1000,7 +1000,7 @@
         {
           "api": "ObservableObject / @Published / @StateObject / @ObservedObject / @EnvironmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; no onReceive or Combine operators (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
+          "notes": "Combine-free implementation (ObservableObjectPublisher, AnyCancellable, @Published through the enclosing-instance subscript); typealiases in the SwiftUI shim shadow Foundation's Combine re-export on macOS; onReceive and the Combine operators come from WebCombine (Docs/elements/ObservableObject.md); the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
           "fixtures": [
             "observable/object"
           ]
@@ -1008,7 +1008,7 @@
         {
           "api": "ObservableObject / ObservableObjectPublisher / AnyCancellable / @Published / @StateObject / @ObservedObject / @EnvironmentObject / environmentObject",
           "status": "partial",
-          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; no Combine operators or onReceive; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
+          "notes": "Combine-free implementation: closure subscribers, enclosing-instance @Published, per-identity state objects, re-subscription on replacement; onReceive and the Combine operators are in; the family lives in WebCombine (Packages/WebGraphics) and `import Combine` names it on wasm, with completion, failure and the operators (decision 0021, 2026-10-12)",
           "fixtures": [
             "observable/object"
           ]
@@ -1092,7 +1092,7 @@
         {
           "api": "preference / transformPreference / onPreferenceChange / coordinateSpace",
           "status": "partial",
-          "notes": "Bottom-up reduction after layout; no anchorPreference or overlayPreferenceValue yet; Tier B (Chromium) within tolerance",
+          "notes": "Bottom-up reduction after layout; anchorPreference, transformAnchorPreference and overlay/backgroundPreferenceValue are in; Tier B (Chromium) within tolerance",
           "fixtures": [
             "position/basic",
             "scroll/scroll-to",
@@ -1218,7 +1218,7 @@
         {
           "api": "onAppear / onDisappear / task(priority:) / task(id:priority:)",
           "status": "partial",
-          "notes": "Actions run through the scheduler after the update that inserts or removes the view; tasks start on appear, cancel on disappear and restart on an id change; no onReceive or scene-phase actions; onReceive over Combine-free publishers (Just, subjects, objectWillChange, $published, Timer.publish, NotificationCenter.publisher), scenePhase from the page's visibility and focus, onOpenURL from the host's URL changes, onContinueUserActivity, userActivity(_:isActive:_:) and userActivity(_:element:_:) keeping a current activity the view fills in while active (Runtime.currentUserActivity(ofType:); NSUserActivity keeps its search, Handoff and prediction flags, keywords, persistent and target content identifiers and a typed payload in its user info, 2026-11-18, Harbour), children appearing before parents (2026-10-04) task(id:name:executorPreference:priority:file:line:_:) runs as task(id:priority:) does: the page has one thread, so the name and executor go unused (2026-12-18).",
+          "notes": "Actions run through the scheduler after the update that inserts or removes the view; tasks start on appear, cancel on disappear and restart on an id change; onReceive over Combine-free publishers (Just, subjects, objectWillChange, $published, Timer.publish, NotificationCenter.publisher), scenePhase from the page's visibility and focus, onOpenURL from the host's URL changes, onContinueUserActivity, userActivity(_:isActive:_:) and userActivity(_:element:_:) keeping a current activity the view fills in while active (Runtime.currentUserActivity(ofType:); NSUserActivity keeps its search, Handoff and prediction flags, keywords, persistent and target content identifiers and a typed payload in its user info, 2026-11-18, Harbour), children appearing before parents (2026-10-04) task(id:name:executorPreference:priority:file:line:_:) runs as task(id:priority:) does: the page has one thread, so the name and executor go unused (2026-12-18).",
           "fixtures": [
             "lifecycle/appear"
           ]
@@ -1285,7 +1285,7 @@
         {
           "api": "offset / rotationEffect / scaleEffect / transformEffect / AnyTransition.scale",
           "status": "partial",
-          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; no hit testing through rotation/scale, no GeometryEffect or 3D; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
+          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
           "fixtures": [
             "transform/basic",
             "transform/steps",
