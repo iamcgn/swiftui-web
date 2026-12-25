@@ -343,6 +343,12 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
         }
+        // toggle/spacing: the labels the other fixtures do not have.
+        for word in ["Above", "Between", "Below", "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Switch", "Field", "Button"] {
+            requests.append(TextMetricRequest(word, defaultFont))
+            requests.append(TextMetricRequest(word, .style("body")))
+            requests.append(TextMetricRequest(word, defaultFont, width: 320))
+        }
         // Sidebar list rows use the body font.
         for word in ["Apple", "Banana", "Cherry"] { requests.append(TextMetricRequest(word, .style("body"))) }
         // List section headers and footers: candidate styles and weights.

@@ -69,6 +69,19 @@ join the golden set; its slider and button rows carry 26.6's 20 pt controls and 
 | Card look (26.6) | fill black 4/255 over the (246) window with a 0.5 pt hairline of black 18/255 and 10 pt corners; separators 24.5…335 (the 26.2 goldens keep 8/255, no border, 30…330) | pixels |
 | Hidden scroll background | the yellow behind the form shows everywhere outside the cards | `form/grouped-background` |
 
+## macOS 27.0.1 (`form/basic`, `form/sections`, `form/steps`, 2026-12-24)
+
+Two identical captures each. The columns are the 26.2 ones; the rows moved:
+
+- Row spacing: toggle → pop-up row 4.74 and toggle → section header 4.74 (6 on 26.2): next to a
+  text, and a labelled row starts with one, a checkbox leaves the text's distance
+  (Docs/elements/Toggle.md).
+- Slider row: 17 tall (23), the track at the row's top and the label about 1.5 down.
+- A segmented picker is 3 wider per segment (`form/sections` `segmented`: 174 for two).
+- `form/basic` is 184.03 tall (193.29), `form/sections` 162.29 (163.54).
+
+Tier A exact; Tier C `form/basic` 1.33 %, `form/sections` 0.04 %, `form/steps` 0.21 %.
+
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 
 Tier A: 4 fixtures exact (`form/steps` steps included). Tier B, frames exact: Chromium ≤ 0.66 %

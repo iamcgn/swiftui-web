@@ -540,7 +540,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             if !enabled { fill /= 2 }
             var path = Path()
             path.addEllipse(in: circle)
-            list.append(.fillPath(path, black(fill)))
+            // macOS 27's selected radio button: the accent with a white dot (picker/basic).
+            let accent = selected && enabled && runtime.controlsShowAccent
+            list.append(.fillPath(path, accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(fill)))
             // Keyboard focus: the accent ring around the selected circle (approximate, as for
             // the segmented control).
             if selected, runtime.focusedIdentifier == identifier, runtime.focusVisible {
@@ -554,7 +556,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                                          dy: (PlatformMetrics.radioSize - PlatformMetrics.radioDotSize) / 2)
                 var dotPath = Path()
                 dotPath.addEllipse(in: dot)
-                list.append(.fillPath(dotPath, black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.radioDotAlpha / 2)))
+                list.append(.fillPath(dotPath, accent ? RGBA(r: 255, g: 255, b: 255) : black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.radioDotAlpha / 2)))
             }
             if let shown = option.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
         }
@@ -726,7 +728,13 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             if !enabled { list.append(.endGroup) }
             return
         }
-        list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+        // macOS 27's slider fills with the accent (slider/basic); a disabled one, and 26.2's in an
+        // inactive window, is grey.
+        if enabled, runtime.controlsShowAccent {
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, (environment._tint ?? Color.accentColor).resolve(in: environment)))
+        } else {
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+        }
         if let ticks = view.ticks {
             appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
         } else if let step = view.step, step > 0 {

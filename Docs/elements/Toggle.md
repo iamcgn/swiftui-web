@@ -20,7 +20,7 @@ Apple docs: [Toggle](https://developer.apple.com/documentation/swiftui/toggle),
 | Focus ring | implemented, approximate: the accent ring around the checkbox or switch, not the label (`_FocusRingProviding`) |
 | Hover | no change, as on macOS |
 | `controlSize` | implemented, measured (`toggle/sizes`, "Control sizes" below): 12 / 14 / 16 / 18 / 18 pt checkboxes for mini to extra large with 9 / 11 / 13 / 13 / 13 pt labels; 36 × 16, 44 × 20, 54 × 24, 64 × 28 and 80 × 36 switches whose label stays the body font; iOS keeps its one switch |
-| `tint` | implemented: the iOS switch's on track; on macOS the checkbox and switch of an active window (`Runtime.windowIsActive`, off by default as the goldens are inactive windows: the accent fill with a white mark, approximate) |
+| `tint` | implemented: the iOS switch's on track; on macOS the checked box (macOS 27 keeps the accent in the harness window; 26.2 drew it grey) and the switch of a window the host calls active (`Runtime.windowIsActive`, unset by default so the baseline decides) |
 | Switch knob shadow | implemented: two 1 pt rings of black at 4.5 % around the knob (toggle/styles pixels: the track reads 51/255 next to the knob, 44 two points away, over its 36) |
 
 ## Behaviour
@@ -84,10 +84,31 @@ tall: the 11 pt label's cap-height centre sits on the box's centre and its 14 pt
 eighth of a point above the box. Tier A exact; Tier C 0.86 % (the native text engine lays the
 9 pt line 12 tall, so `miniCheckbox` is allowed there).
 
-Open: on macOS 27 the checked box keeps the accent fill in the harness's inactive window (the
-macOS 26.2 goldens, `toggle/basic` among them, draw it grey; regenerated here their frames are
-the same and only the checked boxes differ). The runtime still draws the 26.2 grey there, which
-is the 0.86 %.
+## macOS 27.0.1 (`toggle/basic`, `toggle/styles`, `toggle/steps`, `toggle/spacing`, 2026-12-24)
+
+The goldens moved to macOS 27.0.1 (decision 0028; two identical captures each). Frames are the
+26.2 ones. What changed:
+
+| What | macOS 27.0.1 | macOS 26.2 |
+|---|---|---|
+| Checked box in the harness window | the accent, (0, 120, 249), with a white mark | grey |
+| On switch in the same window | grey | grey |
+| Checkbox to a text above it | the text's 8.15 | 6 |
+| Checkbox to a text below it | the text's 4.74 | 6 |
+| Checkbox to another control (checkbox, switch, text field, pop-up button, slider, button) | 6 on either side, also where the other control declares more (a button's 8, a pop-up button's 8.15) | 6, or the other control's larger distance |
+| Checkbox under a colour well (`colorpicker/form`) | the well's 8.15 | 8.15 |
+| Text field to a text below it (`toggle/spacing` `lastField`) | the text's 4.74 | 6 |
+
+`inactiveControlsKeepAccent` and `controlsKeepSixFromText` carry the two baselines
+(`PlatformMetricsPrevious.swift` keeps 26.2's). `Runtime.windowIsActive`, when a host sets it,
+overrides the first; a switch and a progress bar take the tint only when it is true. The
+checkbox's 6 is a `fixed` spacing category: it replaces the other categories next to anything
+that is not a text. Tier A exact; Tier C `toggle/basic` 0.12 % (0.86 % with the grey box),
+`toggle/sizes` 0.12 %, `toggle/styles` 0.21 %, `toggle/spacing` 0.17 %.
+
+Open: our accent is (0, 136, 255) where the capture's is (0, 120, 249), on the checkbox as on
+the prominent button (within the pixel threshold; not changed here). An inactive window's look
+on macOS 27 other than the harness's is not measured.
 
 ## Not yet covered
 
