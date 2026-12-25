@@ -242,15 +242,15 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8773}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node scrumdinger-probe.mjs "http://127.0.0.1:${PORT_8773}/index.html?platform=ios" --out ../.build/apps/scrumdinger)
       # SwiftUI-2048 needs `@objc`/`#selector`, which the stock wasm SDK cannot compile: it is
-      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.10
+      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.11
       # release, pinned by URL and checksum; its own patched compilers over the same swiftly
       # 6.4.4 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
       # the other apps keep building with the stock SDK.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.10, decision 0023)
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.11, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
@@ -527,6 +527,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.part == 'apps'
         with: { name: apps-evidence-linux, path: .build/apps, if-no-files-found: error, include-hidden-files: true }
+      # The examples part's probes (Counter's and SceneDemo's WebGL painters) write their reports
+      # and screenshots here too, on their own runner (#1158).
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'examples'
+        with: { name: apps-evidence-linux-examples, path: .build/apps, if-no-files-found: warn, include-hidden-files: true }
   browser:
     # The required check: both halves passed. A failed, skipped or cancelled part fails it.
     needs: [browser-mac, browser-linux]

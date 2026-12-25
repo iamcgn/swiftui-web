@@ -261,14 +261,16 @@ extension _ModelStore {
     }
 
     /// A save closes the changes since the last one into a transaction.
-    func commitHistory(author: String?) {
-        guard !historyState.pending.isEmpty else { return }
+    @discardableResult
+    func commitHistory(author: String?) -> DefaultHistoryTransaction? {
+        guard !historyState.pending.isEmpty else { return nil }
         let number = historyState.nextTransaction
         historyState.transactions.append(DefaultHistoryTransaction(
             transactionIdentifier: number, token: DefaultHistoryToken(storeIdentifier: name, transaction: number), author: author,
             changes: historyState.pending, storeIdentifier: name, timestamp: Date(), bundleIdentifier: "", processIdentifier: ""))
         historyState.pending = []
         historyState.nextTransaction += 1
+        return historyState.transactions.last
     }
 
     var history: [DefaultHistoryTransaction] { historyState.transactions }

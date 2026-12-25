@@ -132,6 +132,7 @@ extension Runtime {
         // A touch that stopped a decelerating scroll view belongs to it, not to a control.
         if pan?.active == true { return }
         pendingDrag = dragSource(at: point).map { ($0, point) }
+        reorderDrag = pendingDrag == nil ? reorderSource(at: point).map { _ReorderDrag(source: $0.source, from: $0.index, start: point, startTime: time, touch: type == .touch) } : nil
         // The secondary window a press lands in takes the keyboard (Tab cycles its controls);
         // a press beside every window gives it back to the main one (sw-windows).
         if hasPresentations { keyWindow = presentations.last { $0.kind.isWindow && $0.panel.contains(point) } }
@@ -200,6 +201,7 @@ extension Runtime {
             updateDrag(to: point)
             return
         }
+        if continueReorder(to: point, time: time) { return }
         // A press on a drag source that travels 4 pt lifts the payload.
         if let pending = pendingDrag, abs(point.x - pending.start.x) + abs(point.y - pending.start.y) >= 4 {
             pendingDrag = nil
@@ -231,6 +233,7 @@ extension Runtime {
             endDrag(at: point)
             return
         }
+        if endReorder(at: point) { return }
         let panned = endPan(time: time)
         let simultaneous = simultaneousPressNodes
         simultaneousPressNodes = []

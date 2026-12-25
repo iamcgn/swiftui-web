@@ -554,11 +554,25 @@ public final class ModelContainer: @unchecked Sendable {
     /// The store: rows by identifier, with their values, per entity.
     let store: _ModelStore
 
-    public init(for schema: Schema, configurations: [ModelConfiguration]) throws {
+    public convenience init(for schema: Schema, configurations: [ModelConfiguration]) throws {
+        try self.init(for: schema, migrationPlan: nil, configurations: configurations)
+    }
+
+    /// A container whose store, written by an earlier version of the schema, is brought up to
+    /// this one by the plan's stages.
+    public init(for schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)?, configurations: [ModelConfiguration]) throws {
         self.schema = schema
         self.configurations = configurations.isEmpty ? [ModelConfiguration(schema: schema)] : configurations
         let first = self.configurations[0]
-        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly)
+        store = try _ModelStore(name: first._storePath ?? first.name, schema: schema, inMemory: first.isStoredInMemoryOnly, migrationPlan: migrationPlan)
+        try runDidMigrate()
+    }
+
+    /// A container over a store already open (a migration stage's context on an earlier schema).
+    init(schema: Schema, store: _ModelStore) {
+        self.schema = schema
+        configurations = [ModelConfiguration(schema: schema)]
+        self.store = store
     }
     public convenience init(for schema: Schema, configurations: ModelConfiguration...) throws { try self.init(for: schema, configurations: configurations) }
     public convenience init(for types: any PersistentModel.Type..., configurations: ModelConfiguration...) throws {
@@ -704,6 +718,8 @@ public final class ModelContext: @unchecked Sendable {
     private var order: [PersistentIdentifier] = []
     private var pending = false
     private var inTransaction = 0
+    /// Models deleted since the last save: the store keeps their rows until then.
+    private var pendingDeletes: [any PersistentModel] = []
     private(set) var changeCount = 0
     /// The store generation this context last synced to (`_ModelStore.sync`).
     var syncedGeneration = 0
@@ -725,9 +741,12 @@ public final class ModelContext: @unchecked Sendable {
     func storeDidSave(by saver: ModelContext) { for observer in observers { observer.run(saver.isMainActorContext) } }
 
     public var hasChanges: Bool { pending }
-    public var insertedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { $0._storage.identifier.isTemporary } }
+    /// Models inserted since the last save: the store has no row for them yet.
+    public var insertedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { !container.store.hasRow($0._storage.identifier) } }
     public var changedModelsArray: [any PersistentModel] { order.compactMap { models[$0] }.filter { $0.hasChanges } }
-    public var deletedModelsArray: [any PersistentModel] { [] }
+    public var deletedModelsArray: [any PersistentModel] { pendingDeletes }
+    /// Deleted in this context and not saved yet (a sync must not bring the row back).
+    func isPendingDelete(_ identifier: PersistentIdentifier) -> Bool { pendingDeletes.contains { $0._storage.identifier == identifier } }
 
     func noteChange() {
         pending = true
@@ -802,6 +821,7 @@ public final class ModelContext: @unchecked Sendable {
         }
         model._storage.context = self
         model._storage.isDeleted = false
+        pendingDeletes.removeAll { $0 === model }
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
         models[model._storage.identifier] = model
         // Related models not yet in the context come along (SwiftData inserts a graph); one that
@@ -855,11 +875,15 @@ public final class ModelContext: @unchecked Sendable {
         order.removeAll { $0 == model._storage.identifier }
         model._storage.isDeleted = true
         model._storage.context = nil
-        container.store.remove(model._storage.identifier)
+        // The row goes at the next save (until then other contexts still see it, and rollback
+        // brings the model back).
+        if container.store.hasRow(model._storage.identifier) { pendingDeletes.append(model) }
         noteChange()
     }
 
-    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil) throws {
+    /// Deletes every model of `T` the predicate accepts. Models have no subclasses here, so
+    /// `includeSubclasses` changes nothing.
+    public func delete<T: PersistentModel>(model: T.Type, where predicate: WebFoundation.Predicate<T>? = nil, includeSubclasses: Bool = true) throws {
         for model in try fetch(FetchDescriptor<T>(predicate: predicate)) { delete(model) }
     }
 
@@ -915,18 +939,58 @@ public final class ModelContext: @unchecked Sendable {
 
     /// Writes every model's values to the store (the host keeps them for the next open).
     public func save() throws {
-        for identifier in order {
-            guard let model = models[identifier] else { continue }
-            container.store.put(model)
+        NotificationCenter.default.post(name: ModelContext.willSave, object: self)
+        // A refused write leaves the store as it was and the changes pending, so rollback can
+        // still restore the last saved values.
+        let snapshot = container.store.snapshot()
+        let deletes = pendingDeletes
+        do {
+            for model in pendingDeletes { container.store.remove(model._storage.identifier) }
+            pendingDeletes = []
+            for identifier in order {
+                guard let model = models[identifier] else { continue }
+                container.store.put(model)
+            }
+            try container.store.flush()
+        } catch {
+            container.store.restore(snapshot)
+            pendingDeletes = deletes
+            throw error
         }
-        try container.store.flush()   // a refused write leaves the changes pending
-        container.store.commitHistory(author: author)
+        let transaction = container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
         container.store.didSave(by: self)
+        NotificationCenter.default.post(name: ModelContext.didSave, object: self, userInfo: Self.saveUserInfo(transaction))
     }
 
-    public func rollback() { pending = false }
+    /// Discards pending inserts and deletes and restores changed models to their saved values.
+    public func rollback() {
+        let store = container.store
+        inTransaction += 1   // the writes below restore; they are not changes to autosave
+        for model in pendingDeletes {
+            model._storage.isDeleted = false
+            _adopt(model)
+        }
+        pendingDeletes = []
+        for model in _allModels where !store.hasRow(model._storage.identifier) { _forget(model) }
+        let kept = _allModels
+        for model in kept {
+            guard let values = store.row(model._storage.identifier) else { continue }
+            for property in type(of: model)._persistedProperties where property.kind == .attribute {
+                if let value = values[property.name], property.read(model) != value { property.write(model, value, self) }
+            }
+        }
+        for model in kept {
+            guard let values = store.row(model._storage.identifier) else { continue }
+            for property in type(of: model)._persistedProperties where property.kind != .attribute {
+                if let value = values[property.name], property.read(model) != value { property.write(model, value, self) }
+            }
+        }
+        for model in kept { model._storage.hasChanges = false }
+        inTransaction -= 1
+        pending = false
+    }
     public func processPendingChanges() {}
 
     /// Tells `run` after every save (for `@Query`); the returned closure stops it.
@@ -984,7 +1048,20 @@ public final class _ModelStore: @unchecked Sendable {
     private var contexts: [_WeakContext] = []
     final class _WeakContext { weak var context: ModelContext?; init(_ context: ModelContext) { self.context = context } }
     func attach(_ context: ModelContext) { contexts.append(_WeakContext(context)); contexts.removeAll { $0.context == nil } }
-    func didSave(by saver: ModelContext) { for entry in contexts { entry.context?.storeDidSave(by: saver) } }
+    func didSave(by saver: ModelContext) {
+        for entry in contexts { entry.context?.storeDidSave(by: saver) }
+        for watcher in saveWatchers { watcher.run() }
+    }
+    /// Told after every save in any context of the store (`HistoryObserver`).
+    private var saveWatchers: [(id: Int, run: @Sendable () -> Void)] = []
+    private var nextSaveWatcher = 1
+    /// Tells `run` after every save in the store; the returned closure stops it.
+    func watchSaves(_ run: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        let id = nextSaveWatcher
+        nextSaveWatcher += 1
+        saveWatchers.append((id, run))
+        return { [weak self] in self?.saveWatchers.removeAll { $0.id == id } }
+    }
 
     /// Rows another context saved that `context` does not hold yet: made and adopted, their
     /// relationships resolved (what one context's `@Query` sees after a model actor's save).
@@ -997,7 +1074,7 @@ public final class _ModelStore: @unchecked Sendable {
         for model in context._allModels where rows[model._storage.identifier] == nil && !model._storage.hasChanges {
             context._forget(model)
         }
-        for identifier in ordered {
+        for identifier in ordered where !context.isPendingDelete(identifier) {
             guard let type = schema.entity(named: identifier.entityName), let values = rows[identifier] else { continue }
             if let registered = context.registeredModelAny(for: identifier) {
                 // Registered already: its attributes follow the row unless this context has
@@ -1027,7 +1104,7 @@ public final class _ModelStore: @unchecked Sendable {
     private var counters: [String: Int] = [:]
     /// What the saves changed (`HistoryTransaction`), kept while the container is open.
     let historyState = _HistoryState()
-    init(name: String, schema: Schema, inMemory: Bool) throws {
+    init(name: String, schema: Schema, inMemory: Bool, migrationPlan: (any SchemaMigrationPlan.Type)? = nil) throws {
         self.name = name
         self.schema = schema
         self.inMemory = inMemory
@@ -1040,14 +1117,38 @@ public final class _ModelStore: @unchecked Sendable {
         do { json = try host.load(name) } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
         guard let json else { return }   // the first open: empty
         guard let stored = _StoreCodec.decode(json, store: name) else { throw SwiftDataError.corruptStore(name) }
-        // Another schema version wrote the store: no migration here, and its bytes stay as they
-        // are — the container fails to open rather than saving over them.
-        guard stored.version == schema.version.description else {
-            throw SwiftDataError.incompatibleSchema(name, stored: stored.version, expected: schema.version.description)
-        }
         rows = stored.rows
         counters = stored.counters
+        // Another schema version wrote the store: the migration plan's stages bring it up to this
+        // one, or the container fails to open and the bytes stay as they are.
+        guard stored.version == schema.version.description else {
+            guard let migrationPlan else {
+                throw SwiftDataError.incompatibleSchema(name, stored: stored.version, expected: schema.version.description)
+            }
+            try migrate(from: stored.version, plan: migrationPlan)
+            try flush()
+            return
+        }
     }
+    /// A migration's didMigrate closures, run once the container is open on the new schema.
+    var pendingDidMigrate: [(ModelContext) throws -> Void] = []
+    /// Replaces the rows and counters (a migration stage's result).
+    func adopt(rows: [PersistentIdentifier: [String: _StoredValue]], counters: [String: Int]) {
+        self.rows = rows
+        self.counters = counters
+        generation += 1
+    }
+    var allRows: [PersistentIdentifier: [String: _StoredValue]] { rows }
+    /// The rows, counters and history changes of the save in progress, to put back if it fails.
+    struct _Snapshot { let rows: [PersistentIdentifier: [String: _StoredValue]]; let counters: [String: Int]; let pendingHistory: Int }
+    func snapshot() -> _Snapshot { _Snapshot(rows: rows, counters: counters, pendingHistory: historyState.pending.count) }
+    func restore(_ snapshot: _Snapshot) {
+        rows = snapshot.rows
+        counters = snapshot.counters
+        historyState.pending = Array(historyState.pending.prefix(snapshot.pendingHistory))
+        generation += 1
+    }
+    var allCounters: [String: Int] { counters }
 
     func nextIdentifier(for entity: String) -> PersistentIdentifier {
         let number = (counters[entity] ?? 0) + 1
@@ -1065,6 +1166,9 @@ public final class _ModelStore: @unchecked Sendable {
             type(of: model)._recordChange(in: self, model._storage.identifier, from: previous, to: values)
         }
     }
+
+    func hasRow(_ identifier: PersistentIdentifier) -> Bool { rows[identifier] != nil }
+    func row(_ identifier: PersistentIdentifier) -> [String: _StoredValue]? { rows[identifier] }
 
     func remove(_ identifier: PersistentIdentifier) {
         if let previous = rows.removeValue(forKey: identifier) {
@@ -1237,6 +1341,8 @@ public enum SwiftDataError: Error, CustomStringConvertible {
     case incompatibleSchema(String, stored: String, expected: String)
     /// The host refused the write; the context's changes are still pending.
     case saveFailed(String, reason: String)
+    /// `enumerate` left the context with unsaved changes while `allowEscapingMutations` was false.
+    case escapingMutations
     public var description: String {
         switch self {
         case .loadIssueModelContainer: return "SwiftData: the model container could not be loaded"
@@ -1246,6 +1352,7 @@ public enum SwiftDataError: Error, CustomStringConvertible {
         case .corruptStore(let name): return "SwiftData: the stored bytes of '\(name)' are not a store"
         case .incompatibleSchema(let name, let stored, let expected): return "SwiftData: the store '\(name)' was written by schema \(stored), this app expects \(expected)"
         case .saveFailed(let name, let reason): return "SwiftData: the store '\(name)' could not be written: \(reason)"
+        case .escapingMutations: return "SwiftData: enumerate's block left unsaved changes (pass allowEscapingMutations: true to allow them)"
         }
     }
 }

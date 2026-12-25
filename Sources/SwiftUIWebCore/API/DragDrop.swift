@@ -65,6 +65,12 @@ public struct _TransferItem {
         self.exporters = exporters
     }
 
+    /// The drag's other items, after this one (a drag container's multi-item drag).
+    package var additional: [_TransferItem] = []
+
+    /// This item followed by the drag's other items.
+    package var allItems: [_TransferItem] { [self] + additional }
+
     package var isExternal: Bool { !external.isEmpty }
     /// An outside drag that was only announced: its types are known, its data comes with the drop.
     package var isAnnouncement: Bool { isExternal && external.allSatisfy { ($0.data?.isEmpty ?? true) && ($0.text?.isEmpty ?? true) } }
@@ -391,7 +397,7 @@ public struct _DropDestinationModifier<T: Transferable> {
     /// The iOS 26 form's action, which also gets the destination's size.
     /// The session form's action: the values, the point and size, the drop's id and, for a
     /// drag that started in this app, its local session.
-    package var sessionAction: (([T], CGPoint, CGSize, DropSession.ID, DropSession.LocalSession?) -> Void)?
+    package var sessionAction: (([T], CGPoint, CGSize, DropSession.ID, DropSession.LocalSession?, DropOperation) -> Void)?
 }
 
 extension _DropDestinationModifier: ViewModifier {
@@ -434,8 +440,8 @@ extension View {
                                                              action: @escaping ([T], DropSession) -> Void) -> some View {
         var destination = _DropDestinationModifier<T>(action: { _, _ in false }, isTargeted: { _ in })
         destination.isEnabled = isEnabled
-        destination.sessionAction = { values, point, size, id, localSession in
-            action(values, DropSession(id: id, location: point, size: size, itemsCount: values.count, phase: .ended(.copy),
+        destination.sessionAction = { values, point, size, id, localSession, operation in
+            action(values, DropSession(id: id, location: point, size: size, itemsCount: values.count, phase: .ended(operation),
                                        localSession: localSession))
         }
         return modifier(destination)
