@@ -770,6 +770,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         }
     }
 
+    /// Which band a line is drawn in: its index, except around exclusion paths, where a blank
+    /// line takes a band of its own (the line's baseline says which).
+    private func band(_ index: Int, in layout: TextLayout) -> CGFloat {
+        guard !textContainer.exclusionPaths.isEmpty, layout.lines.indices.contains(index) else { return CGFloat(index) }
+        return ((layout.lines[index].baseline - layout.firstBaseline) / linePitch).rounded()
+    }
+
     /// The lines drawn: a non-scrolling view shows only those its container holds.
     private func visibleLines(_ layout: TextLayout) -> [TextLayout.Line] {
         visibleLineLimit.map { Array(layout.lines.prefix($0)) } ?? layout.lines
@@ -799,7 +806,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         let selectionEnd = String(decoding: utf16.prefix(selectedRange.location + selectedRange.length), as: UTF16.self).count
         // The highlight starts a point above the line's band (347 for the band at 348).
         return spans(from: selectionStart, to: selectionEnd, in: layout, runs: runs).map { span in
-            CGRect(x: span.minX, y: textContainerInset.top + linePitch * CGFloat(span.line) - 1, width: span.maxX - span.minX, height: linePitch + 1)
+            CGRect(x: span.minX, y: textContainerInset.top + linePitch * band(span.line, in: layout) - 1, width: span.maxX - span.minX, height: linePitch + 1)
         }
     }
 
@@ -838,7 +845,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         var runStarts: [Int] = []
         for run in runs { runStarts.append(offset); offset += run.text.utf16.count }
         for (index, line) in visibleLines(layout).enumerated() {
-            let top = textContainerInset.top + pitch * CGFloat(index)
+            let top = textContainerInset.top + pitch * band(index, in: layout)
             guard point.y >= top, point.y < top + pitch else { continue }
             let inset = alignmentInset(line, in: rect.width)
             for fragment in line.fragments where runs.indices.contains(fragment.run) {
@@ -865,7 +872,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
             list.append(.fillRect(context.absoluteRect(highlight), Self.selectionColor))
         }
         for (index, line) in visibleLines(layout).enumerated() {
-            let baseline = context.origin.y + firstBaseline + pitch * CGFloat(index)
+            let baseline = context.origin.y + firstBaseline + pitch * band(index, in: layout)
             let inset = alignmentInset(line, in: rect.width)
             for fragment in line.fragments where !fragment.text.isEmpty {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: layoutFont, color: nil)
@@ -882,7 +889,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
             guard run.underlined, count > 0 else { continue }
             let runColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
             for span in spans(from: runStart, to: runStart + count, in: layout, runs: runs) {
-                let baseline = context.origin.y + firstBaseline + pitch * CGFloat(span.line)
+                let baseline = context.origin.y + firstBaseline + pitch * band(span.line, in: layout)
                 list.append(.fillRect(CGRect(x: context.origin.x + span.minX, y: baseline + (run.font.pointSize / 10).rounded(),
                                              width: span.maxX - span.minX, height: max(1, run.font.pointSize / 17)), runColor))
             }

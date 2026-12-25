@@ -151,11 +151,11 @@ import WebGraphics
         view.isEditable = false
         view.font = .systemFont(ofSize: 17)
         view.textContainer.exclusionPaths = [UIBezierPath(rect: CGRect(x: 0, y: 0, width: 80, height: 50))]
-        view.text = "Wraps around\n\nthe box"
+        view.text = "Wraps around\n\nthe left side"
         root.view.addSubview(view)
         let drawn = texts(scene.render(scale: 2))
-        #expect(drawn.map(\.0) == ["Wraps around", "the box"])
-        // The blank line takes the second band, so "the box" is in the third, still beside the box.
+        #expect(drawn.map(\.0) == ["Wraps around", "the left side"])
+        // The blank line takes the second band, so the next line is in the third, still beside the box.
         #expect(drawn.map { $0.1.x } == [101, 101])
         #expect(drawn.map { $0.1.y } == [192.5, 233.5])
     }
