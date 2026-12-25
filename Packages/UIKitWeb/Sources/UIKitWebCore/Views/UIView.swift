@@ -48,8 +48,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     open var frame: CGRect {
         get { layer.frame }
         set {
+            let oldFrame = layer.frame
             let oldBounds = bounds
             layer.frame = newValue
+            if oldFrame != layer.frame { setNeedsSafeAreaCheck() }
             if oldBounds.size != newValue.size { sizeDidChange(from: oldBounds.size) }
         }
     }
@@ -65,7 +67,11 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     open var center: CGPoint {
         get { layer.position }
-        set { layer.position = newValue }
+        set {
+            let old = layer.position
+            layer.position = newValue
+            if old != newValue { setNeedsSafeAreaCheck() }
+        }
     }
 
     open var transform: CGAffineTransform {
@@ -81,6 +87,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// Autoresizing to the subviews, then a layout pass.
     private func sizeDidChange(from old: CGSize) {
         drawingCache = nil
+        setNeedsSafeAreaCheck()
         if storedCornerConfiguration != nil { applyCornerConfiguration() }
         if autoresizesSubviews {
             for subview in subviews where !subview.autoresizingMask.isEmpty && subview.translatesAutoresizingMaskIntoConstraints {
@@ -181,19 +188,58 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         set { layoutMargins = UIEdgeInsets(top: newValue.top, left: newValue.leading, bottom: newValue.bottom, right: newValue.trailing) }
     }
     /// The safe area: the window's insets shrink through the tree (a browser page has none),
-    /// plus what a container controller's bars cover of this view (`containerSafeAreaInsets`).
+    /// plus what a container controller's bars cover of this view (`containerSafeAreaInsets`),
+    /// plus the owning controller's `additionalSafeAreaInsets` on top, as UIKit adds them.
     open var safeAreaInsets: UIEdgeInsets {
-        guard let superview else { return containerSafeAreaInsets }
-        let outer = superview.safeAreaInsets
-        let f = frame
-        let s = superview.bounds
-        let own = containerSafeAreaInsets
-        return UIEdgeInsets(top: max(own.top, outer.top - f.minY), left: max(own.left, outer.left - f.minX),
-                            bottom: max(own.bottom, outer.bottom - (s.maxY - f.maxY)), right: max(own.right, outer.right - (s.maxX - f.maxX)))
+        var insets = containerSafeAreaInsets
+        if let superview {
+            let outer = superview.safeAreaInsets
+            let f = frame
+            let s = superview.bounds
+            insets = UIEdgeInsets(top: max(insets.top, outer.top - f.minY), left: max(insets.left, outer.left - f.minX),
+                                  bottom: max(insets.bottom, outer.bottom - (s.maxY - f.maxY)), right: max(insets.right, outer.right - (s.maxX - f.maxX)))
+        }
+        if let extra = owningViewController?.additionalSafeAreaInsets, extra != .zero {
+            insets = UIEdgeInsets(top: insets.top + extra.top, left: insets.left + extra.left,
+                                  bottom: insets.bottom + extra.bottom, right: insets.right + extra.right)
+        }
+        return insets
     }
     /// The insets a navigation or tab bar controller's bars cover of this (a child's) view.
-    var containerSafeAreaInsets = UIEdgeInsets.zero { didSet { if containerSafeAreaInsets != oldValue { setNeedsLayout() } } }
+    var containerSafeAreaInsets = UIEdgeInsets.zero {
+        didSet { if containerSafeAreaInsets != oldValue { setNeedsSafeAreaCheck(); setNeedsLayout() } }
+    }
+    /// Called when the view's safe area changes, during the layout pass that sees the change
+    /// (the view moved, its superview's safe area or size changed, a bar or the controller's
+    /// `additionalSafeAreaInsets` changed). The view lays out again after it.
     open func safeAreaInsetsDidChange() {}
+
+    /// The safe area the view last reported through `safeAreaInsetsDidChange()`.
+    private var reportedSafeAreaInsets = UIEdgeInsets.zero
+    /// Whether something the safe area depends on changed since the last layout pass.
+    private var safeAreaNeedsCheck = false
+
+    /// Something this view's safe area depends on changed: the next layout pass compares it.
+    func setNeedsSafeAreaCheck() {
+        guard !safeAreaNeedsCheck else { return }
+        safeAreaNeedsCheck = true
+        UIKitScene.shared.setNeedsFrame()
+    }
+
+    /// Compares the safe area with the one last reported, and reports a change to the view and
+    /// its controller. The subviews are checked too whenever this view has a safe area (theirs
+    /// derive from it and from where they sit); with none here, theirs cannot have moved.
+    private func checkSafeArea() {
+        safeAreaNeedsCheck = false
+        let insets = safeAreaInsets
+        let changed = insets != reportedSafeAreaInsets
+        if changed || insets != .zero { for subview in subviews { subview.setNeedsSafeAreaCheck() } }
+        guard changed else { return }
+        reportedSafeAreaInsets = insets
+        needsLayout = true
+        safeAreaInsetsDidChange()
+        owningViewController?.viewSafeAreaInsetsDidChange()
+    }
 
     // MARK: Tree
 
@@ -245,6 +291,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
             layer.insertSublayer(view.layer, at: UInt32(position))
         }
         didAddSubview(view)
+        view.setNeedsSafeAreaCheck()
         view.didMoveToSuperview()
         if oldWindow !== newWindow { view.didMoveTree(toWindow: newWindow) }
         view.setNeedsLayout()
@@ -490,6 +537,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     private var subtreeNeedsLayout: Bool { needsLayout || subviews.contains { $0.subtreeNeedsLayout } }
 
     private func layoutSubtreeIfNeeded() {
+        if safeAreaNeedsCheck { checkSafeArea() }
         if needsLayout {
             needsLayout = false
             owningViewController?.viewWillLayoutSubviews()
