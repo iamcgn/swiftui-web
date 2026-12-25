@@ -686,6 +686,10 @@ extension PlatformMetrics {
     package static var popUpChevronRise: CGFloat { current.popUpChevronRise }
     package static var destructiveColor: RGBA { current.destructiveColor }
     package static var segmentedSelectedDark: RGBA { current.segmentedSelectedDark }
+    package static var navigationLayersCentreInFrame: Bool { current.navigationLayersCentreInFrame }
+    package static var navigationBarMaterialAlpha: Double { current.navigationBarMaterialAlpha }
+    package static var navigationBarMaterialBlur: CGFloat { current.navigationBarMaterialBlur }
+    package static var navigationBarHairline: RGBA? { current.navigationBarHairline }
     package static var listGroupedMargin: CGFloat { current.listGroupedMargin }
     package static var listGroupedContentInset: CGFloat { current.listGroupedContentInset }
     package static var listGroupedCornerRadius: CGFloat { current.listGroupedCornerRadius }
@@ -743,6 +747,14 @@ extension PlatformMetrics {
     package static var navigationPushParallax: CGFloat { current.navigationPushParallax }
     package static var navigationPushDim: Double { current.navigationPushDim }
     package static var searchBandHeight: CGFloat { current.searchBandHeight }
+    package static var searchCancelTop: CGFloat { current.searchCancelTop }
+    package static var searchTokenLeading: CGFloat { current.searchTokenLeading }
+    package static var searchFieldEdgeAlpha: Double { current.searchFieldEdgeAlpha }
+    package static var searchFieldEdgeEndAlpha: Double { current.searchFieldEdgeEndAlpha }
+    package static var searchFieldRimAlpha: Double { current.searchFieldRimAlpha }
+    package static var searchMagnifierWeight: Font.Weight { current.searchMagnifierWeight }
+    package static var searchGlyphsArePrimary: Bool { current.searchGlyphsArePrimary }
+    package static var searchPlaceholder: RGBA? { current.searchPlaceholder }
     package static var searchPresentedBandHeight: CGFloat { current.searchPresentedBandHeight }
     package static var searchPresentedTopInset: CGFloat { current.searchPresentedTopInset }
     package static var searchFieldHeight: CGFloat { current.searchFieldHeight }

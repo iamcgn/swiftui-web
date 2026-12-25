@@ -899,6 +899,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
     package var segmentedSelectedDark = RGBA(r: 191, g: 191, b: 204, a: 120.0 / 255)   // ios/dark/controls: the selected segment over the fill
+    /// macOS 27 centres every layer of a navigation stack in the stack's frame (the top screen's
+    /// size); 26.6 centred them in a box as large as the largest layer, anchored at the frame's
+    /// top-left (nav/path-change).
+    package var navigationLayersCentreInFrame = true
     package var listGroupedMargin: CGFloat = 16                        // the card's inset from the list's edges
     package var listGroupedContentInset: CGFloat = 20                  // a row's content inside the card (iOS 27.2; 16 through 27.0)
     package var listGroupedCornerRadius: CGFloat = 26
@@ -932,6 +936,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
     package var navigationLargeTitleGlassBlur: CGFloat = 0             // iOS: the sigma the bar's glass blurs the scrolling large title with
+    // iOS 27.2 (ios/nav/scroll, ios/nav/ignores `row8`): the collapsed bar is a material over the
+    // content, not 26's tint: what is behind it blurred under the window colour at this alpha
+    // (black text reads 229 to 243 through it, a (242, 242, 247) ground 251), with a hairline
+    // along its bottom edge. 0 keeps iOS 26's tint.
+    package var navigationBarMaterialAlpha: Double = 0
+    package var navigationBarMaterialBlur: CGFloat = 3
+    package var navigationBarHairline: RGBA? = nil
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
     // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
     package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
@@ -969,35 +980,43 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // down next to a 48 pt cancel circle, the bar hides and the content starts 10 down (54 with
     // the scope bar's band); suggestions replace the content as a plain list in the accent
     // colour. macOS keeps the field in the window toolbar (these metrics are iOS's).
-    package var searchBandHeight: CGFloat = 76                                // the band the field takes at rest
-    package var searchPresentedBandHeight: CGFloat = 60                       // while presented (the capture has no keyboard)
+    package var searchBandHeight: CGFloat = 86                                // the band the field takes at rest (iOS 27.2; 76 before)
+    package var searchPresentedBandHeight: CGFloat = 86                       // while presented (the capture has no keyboard)
     package var searchPresentedTopInset: CGFloat = 10                         // the content's top while the bar hides
-    package var searchFieldHeight: CGFloat = 46
+    package var searchFieldHeight: CGFloat = 48                                // iOS 27.2; 46 before, about the same centre
     package var searchFieldInset: CGFloat = 28                                // from the window's sides at rest
-    package var searchPresentedFieldInset: CGFloat = 12
-    package var searchFieldTop: CGFloat = 1                                   // below the band's top at rest
-    package var searchPresentedFieldTop: CGFloat = 0.5
-    package var searchFieldFill = RGBA(r: 252, g: 253, b: 255, a: 0.8)        // (250, 251, 254) over the grey ground, 252 over white
-    package var searchFieldShadowAlpha = 0.08
-    package var searchFieldShadowRadius: CGFloat = 8
+    package var searchPresentedFieldInset: CGFloat = 28                        // iOS 27.2 keeps the resting inset; 12 before
+    package var searchFieldTop: CGFloat = 10                                  // below the band's top at rest
+    package var searchPresentedFieldTop: CGFloat = 10
+    package var searchFieldFill = RGBA(r: 253, g: 253, b: 254, a: 0.5)        // iOS 27.2: (247, 247, 252) over the grey ground, 253 over white
+    package var searchFieldEdgeAlpha = 0.0                                    // a 0.5 pt dark edge: its ink at the capsule's ends…
+    package var searchFieldEdgeEndAlpha = 0.0                                 // …and at its top and bottom (iOS 27.2's glass)
+    package var searchFieldRimAlpha = 0.0                                     // a 1 pt white rim inside the top and bottom edges
+    package var searchMagnifierWeight: Font.Weight = .regular
+    package var searchGlyphsArePrimary = false                                // the magnifier in the label colour, the clear button black
+    package var searchPlaceholder: RGBA? = nil                                // nil: a text field's placeholder colour
+    package var searchFieldShadowAlpha = 0.02
+    package var searchFieldShadowRadius: CGFloat = 4
     package var searchFieldShadowOffset: CGFloat = 4
-    package var searchMagnifierInset: CGFloat = 20                            // the magnifier's left edge from the capsule's
-    package var searchMagnifierSize: CGFloat = 17                             // its symbol's point size (a 16 × 16.5 glyph)
-    package var searchTextInset: CGFloat = 48                                 // the text's left edge from the capsule's
+    package var searchMagnifierInset: CGFloat = 13                            // the magnifier's left edge from the capsule's
+    package var searchMagnifierSize: CGFloat = 15.5                           // its symbol's point size (a 16 × 16.5 glyph)
+    package var searchTextInset: CGFloat = 40.5                               // the text's left edge from the capsule's
     package var searchTextLineHeight: CGFloat = 24.5                          // the body line, centred in the capsule
     package var searchCancelDiameter: CGFloat = 48
+    package var searchCancelTop: CGFloat = 10                                 // below the band's top (iOS 27.2: level with the field; 0 before)
     package var searchCancelGap: CGFloat = 12                                 // between the capsule and the cancel circle
     package var searchCancelGlyphSize: CGFloat = 17
     package var searchClearDiameter: CGFloat = 17
-    package var searchClearTrailing: CGFloat = 21                             // the clear circle's right edge from the capsule's
+    package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
     package var searchTokenHeight: CGFloat = 28.5
     package var searchTokenPadding: CGFloat = 4.5
     package var searchTokenGap: CGFloat = 3
+    package var searchTokenLeading: CGFloat = 1.5                             // the first token after the text's start (iOS 27.2; 0 before)
     package var searchTokenTextGap: CGFloat = 4                               // from the last token to the text
     package var searchTokenCornerRadius: CGFloat = 6
     package var searchTokenFill = RGBA(r: 142, g: 142, b: 147)
-    package var searchScopeBandHeight: CGFloat = 44
+    package var searchScopeBandHeight: CGFloat = 36                            // iOS 27.2 (the list starts 36 lower with scopes); 44 before
     package var searchScopeBandInk = 7.0 / 255                                // (248) over white
     package var searchScopeBarTop: CGFloat = 2
     package var searchScopeBarHeight: CGFloat = 32

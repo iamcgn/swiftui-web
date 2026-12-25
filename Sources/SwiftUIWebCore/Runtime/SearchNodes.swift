@@ -40,6 +40,8 @@ package protocol _SearchProviding: AnyObject {
     func setPresented(_ presented: Bool)
     /// A `searchSuggestions` above or below registered: the shown suggestions follow.
     func suggestionsDidChange()
+    /// iOS: the suggestions list covers the content.
+    var showsSuggestions: Bool { get }
 }
 
 /// `searchable`: transparent to layout; registers the field, and gives its content `isSearching`
@@ -105,6 +107,8 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
             runtime.requestFullLayout()
         }
     }
+
+    package var showsSuggestions: Bool { suggestions != nil }
 
     package func suggestionsDidChange() {
         refreshSuggestions(force: false)
@@ -408,9 +412,11 @@ struct _IOSSearchBarView: View {
                             .background(Circle().fill(Color(PlatformMetrics.searchFieldFill))
                                 .shadow(color: Color.black.opacity(PlatformMetrics.searchFieldShadowAlpha),
                                         radius: PlatformMetrics.searchFieldShadowRadius, y: PlatformMetrics.searchFieldShadowOffset))
+                            .overlay(_SearchGlassEdge(shape: Circle()))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Cancel")
+                    .padding(.top, PlatformMetrics.searchCancelTop)
                 }
             }
             .padding(.horizontal, presented ? PlatformMetrics.searchPresentedFieldInset : PlatformMetrics.searchFieldInset)
@@ -427,8 +433,8 @@ struct _IOSSearchBarView: View {
     private var field: some View {
         HStack(spacing: 0) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: PlatformMetrics.searchMagnifierSize))
-                .foregroundStyle(.secondary)
+                .font(.system(size: PlatformMetrics.searchMagnifierSize, weight: PlatformMetrics.searchMagnifierWeight))
+                .foregroundStyle(PlatformMetrics.searchGlyphsArePrimary ? HierarchicalShapeStyle.primary : .secondary)
                 .frame(width: PlatformMetrics.searchTextInset - PlatformMetrics.searchMagnifierInset, alignment: .leading)
             if let tokens = source.tokens, tokens.count() > 0 {
                 HStack(spacing: PlatformMetrics.searchTokenGap) {
@@ -436,6 +442,7 @@ struct _IOSSearchBarView: View {
                         _SearchTokenTag(content: entry.element)
                     }
                 }
+                .padding(.leading, PlatformMetrics.searchTokenLeading)
                 .padding(.trailing, PlatformMetrics.searchTokenTextGap)
             }
             source.textField(source.prompt ?? "Search")
@@ -449,7 +456,7 @@ struct _IOSSearchBarView: View {
                         .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: PlatformMetrics.searchClearDiameter, height: PlatformMetrics.searchClearDiameter)
-                        .background(Circle().fill(Color(PlatformMetrics.searchTokenFill)))
+                        .background(Circle().fill(PlatformMetrics.searchGlyphsArePrimary ? Color.black : Color(PlatformMetrics.searchTokenFill)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear text")
@@ -457,16 +464,37 @@ struct _IOSSearchBarView: View {
         }
         .padding(.leading, PlatformMetrics.searchMagnifierInset)
         .padding(.trailing, presented ? PlatformMetrics.searchClearTrailing : PlatformMetrics.searchMagnifierInset)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: PlatformMetrics.searchFieldHeight)
         .background(Capsule().fill(Color(PlatformMetrics.searchFieldFill))
             .shadow(color: Color.black.opacity(PlatformMetrics.searchFieldShadowAlpha),
                     radius: PlatformMetrics.searchFieldShadowRadius, y: PlatformMetrics.searchFieldShadowOffset))
+        .overlay(_SearchGlassEdge(shape: Capsule()))
     }
 
     private func cancel() {
         source.text.wrappedValue = ""
         source.setPresented(false)
+    }
+}
+
+/// The edge of iOS 27.2's search glass (ios/search/basic): a 0.5 pt dark line just outside the
+/// shape, strongest at its sides, and a 1 pt white rim inside its top and bottom.
+struct _SearchGlassEdge<S: InsettableShape>: View {
+    let shape: S
+    var body: some View {
+        if PlatformMetrics.searchFieldEdgeAlpha > 0 {
+            let end = Color.black.opacity(PlatformMetrics.searchFieldEdgeEndAlpha)
+            let rim = Color.white.opacity(PlatformMetrics.searchFieldRimAlpha)
+            ZStack {
+                shape.inset(by: 0.5)
+                    .stroke(LinearGradient(colors: [rim, rim.opacity(0), rim.opacity(0), rim], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                shape.inset(by: -0.25)
+                    .stroke(LinearGradient(colors: [end, Color.black.opacity(PlatformMetrics.searchFieldEdgeAlpha), end],
+                                           startPoint: .top, endPoint: .bottom), lineWidth: 0.5)
+            }
+            .allowsHitTesting(false)
+        }
     }
 }
 
