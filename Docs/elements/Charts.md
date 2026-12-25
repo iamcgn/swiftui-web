@@ -106,3 +106,21 @@ Not measured: stacks mixing positive and negative values under `normalized` and 
 takes shares of the sum of magnitudes, and centres one stack), horizontal stacks (the same code
 along x), and which ends a stacked bar rounds when `cornerRadius` is set (ours rounds each
 bar's value end, as before).
+
+## Sectors (macOS 27.0.1, Swift Charts, `charts/sectors`, 2026-12-25)
+
+Six 136 pt charts of five shares (40, 25, 15, 12, 8), captured twice with identical frames and
+pixels: a pie, a pie with `angularInset: 3`, a donut (`innerRadius: .ratio(0.6)`, inset 1.5),
+`innerRadius: .fixed(30)` with `outerRadius: .inset(12)`, and two with `cornerRadius`.
+
+| Case | Measured |
+|---|---|
+| Angles, radii, insets | as drawn before: ours matched Apple's outlines in the first four charts without a change |
+| `cornerRadius(6)` on a donut with an inset | all four corners of each sector are rounded: a circle of that radius touching the edge and the arc, outside and inside |
+| `cornerRadius(8)` on a pie | the two outer corners are rounded; the tip at the centre stays a point, and neighbours still meet along their edges |
+
+Ours against the picture: 1.18 % of pixels (1.32 % with square corners), the rest being the
+antialiased seams between colours. Not measured: how the radius gives way on a sector too
+narrow or a ring too thin for it (ours shrinks it to fit), and `cornerRadius` with a
+`RoundedCornerStyle`.
+

@@ -198,7 +198,61 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking]
+    /// The shares the sector charts draw: five slices of 40, 25, 15, 12 and 8.
+    struct Share: Identifiable {
+        let name: String
+        let amount: Double
+        var id: String { name }
+    }
+
+    static let shares = [Share(name: "A", amount: 40), Share(name: "B", amount: 25), Share(name: "C", amount: 15), Share(name: "D", amount: 12), Share(name: "E", amount: 8)]
+
+    /// One 136 pt sector chart without its legend (`charts/sectors`).
+    struct SectorChart: View {
+        let name: String
+        var inner: MarkDimension = .automatic
+        var outer: MarkDimension = .automatic
+        var inset: CGFloat?
+        var radius: CGFloat?
+
+        var body: some View {
+            Chart(ChartFixtures.shares) { share in
+                if let radius {
+                    SectorMark(angle: .value("Amount", share.amount), innerRadius: inner, outerRadius: outer, angularInset: inset)
+                        .cornerRadius(radius)
+                        .foregroundStyle(by: .value("Name", share.name))
+                } else {
+                    SectorMark(angle: .value("Amount", share.amount), innerRadius: inner, outerRadius: outer, angularInset: inset)
+                        .foregroundStyle(by: .value("Name", share.name))
+                }
+            }
+            .chartLegend(.hidden)
+            .frame(width: 136, height: 136)
+            .probe(name)
+        }
+    }
+
+    /// Pies and donuts: plain, with an angular inset, with inner radii by ratio, points and
+    /// inset, a smaller outer radius, and rounded corners with and without an inset.
+    public static let sectors = Fixture("charts/sectors", size: CGSize(width: 320, height: 476)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                SectorChart(name: "pie")
+                SectorChart(name: "inset", inset: 3)
+            }
+            HStack(spacing: 16) {
+                SectorChart(name: "donut", inner: .ratio(0.6), inset: 1.5)
+                SectorChart(name: "fixed", inner: .fixed(30), outer: .inset(12))
+            }
+            HStack(spacing: 16) {
+                SectorChart(name: "rounded", inner: .ratio(0.5), inset: 2, radius: 6)
+                SectorChart(name: "roundedPie", radius: 8)
+            }
+        }
+        .padding(16)
+    }
+
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors]
 }
 #else
 public enum ChartFixtures {

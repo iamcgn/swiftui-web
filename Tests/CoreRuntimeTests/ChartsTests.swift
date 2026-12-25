@@ -234,6 +234,20 @@ import Charts
         let upper = _sectorPath(center: CGPoint(x: 100, y: 100), inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 1.5).boundingRect
         let lower = _sectorPath(center: CGPoint(x: 100, y: 100), inner: 50, outer: 100, start: 0, end: .pi / 2, inset: 1.5).boundingRect
         #expect(abs(lower.minY - upper.maxY - 3) < 0.01)
+        // cornerRadius rounds the corners between the edges and the arcs (charts/sectors): the
+        // plain ring's corner points fall outside, its middle stays, and a pie keeps its tip.
+        let c = CGPoint(x: 100, y: 100)
+        let plain = _sectorPath(center: c, inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 0)
+        let rounded = _sectorPath(center: c, inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 10)
+        for corner in [CGPoint(x: 101, y: 1), CGPoint(x: 199, y: 99), CGPoint(x: 101, y: 49), CGPoint(x: 151, y: 99)] {
+            #expect(plain.contains(corner) && !rounded.contains(corner))
+        }
+        #expect(rounded.contains(CGPoint(x: 153, y: 47)) && rounded.contains(CGPoint(x: 103, y: 25)) && rounded.contains(CGPoint(x: 175, y: 97)))
+        let roundedPie = _sectorPath(center: c, inner: 0, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 10)
+        #expect(roundedPie.contains(CGPoint(x: 101, y: 99)) && !roundedPie.contains(CGPoint(x: 101, y: 1)))
+        // A ring thinner than two radii rounds by half its width.
+        let thin = _sectorPath(center: c, inner: 90, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 20).boundingRect
+        #expect(thin.maxX <= 200.01 && thin.minY >= -0.01 && thin.width > 80)
         #expect(_sectorRadius(.inset(10), full: 100, automatic: 0) == 90 && _sectorRadius(.fixed(30), full: 100, automatic: 0) == 30 && _sectorRadius(.automatic, full: 100, automatic: 0) == 0)
         // The inner radius is resolved against the outer one, not the plot (#365).
         #expect(_sectorRadii(inner: .ratio(0.5), outer: .fixed(40), full: 100).inner == 20 && _sectorRadii(inner: .ratio(0.5), outer: .fixed(40), full: 100).outer == 40)

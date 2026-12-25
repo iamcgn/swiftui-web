@@ -597,7 +597,7 @@ struct _ChartPainter {
         let full = min(plot.width, plot.height) / 2
         let (inner, outer) = _sectorRadii(inner: r.innerRadius, outer: r.outerRadius, full: full)
         guard outer > 0, span.upperBound > span.lowerBound else { return nil }
-        let path = _sectorPath(center: center, inner: inner, outer: outer, start: span.lowerBound, end: span.upperBound, inset: r.angularInset ?? 0)
+        let path = _sectorPath(center: center, inner: inner, outer: outer, start: span.lowerBound, end: span.upperBound, inset: r.angularInset ?? 0, cornerRadius: r.cornerRadius)
         withOpacity(r) { ctx in ctx.fill(path, with: shading(r), style: FillStyle(eoFill: true)) }
         return path.boundingRect.offsetBy(dx: r.offset.width, dy: r.offset.height)
     }
@@ -983,7 +983,10 @@ package func _sectorRadius(_ dimension: MarkDimension, full: CGFloat, automatic:
 /// moved in by `inset` points, so two neighbours with the same inset sit twice it apart (as in
 /// Apple's charts, where an inset of 1.5 leaves a 3-point gap); a whole turn without an inset
 /// is the ring itself.
-package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat) -> Path {
+package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat = 0) -> Path {
+    if cornerRadius > 0, let rounded = _roundedSectorPath(center: center, inner: inner, outer: outer, start: start, end: end, inset: inset, cornerRadius: cornerRadius) {
+        return rounded
+    }
     var path = Path()
     let sweep = end - start
     if inset <= 0, sweep >= 2 * .pi - 1e-9 {
@@ -1007,3 +1010,71 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
     path.closeSubpath()
     return path
 }
+
+/// A sector with `cornerRadius(_:)`: each corner between an edge and an arc is a circle of
+/// that radius touching both (measured, `charts/sectors`): the two outer corners, and the two
+/// inner ones of a donut. A pie's tip at the centre stays a point. The radius gives way where
+/// the ring is thinner than two of it or the sector too narrow for two corners. Nil when the
+/// sector is a whole turn or has no room, which the plain path draws.
+package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat) -> Path? {
+    let sweep = end - start
+    let edge = Double(max(inset, 0))
+    guard sweep < 2 * .pi - 1e-9 || edge > 0, sweep > 0, outer > 0 else { return nil }
+    let ring = Double(outer - inner)
+    /// How far round from an edge a corner's centre sits, for a centre `distance` from the
+    /// chart's: the angle at which it is the radius (and the inset) away from the edge.
+    func turn(_ radius: Double, at distance: Double) -> Double? {
+        guard distance > 0, edge + radius < distance else { return nil }
+        let sine = (edge + radius) / distance
+        return _atan2(sine, (1 - sine * sine).squareRoot())
+    }
+    var outerCorner = min(Double(cornerRadius), ring / 2)
+    var outerTurn = turn(outerCorner, at: Double(outer) - outerCorner)
+    var tries = 0
+    while tries < 40, outerCorner > 0.01, (outerTurn.map { 2 * $0 > sweep } ?? true) {
+        outerCorner *= 0.85
+        outerTurn = turn(outerCorner, at: Double(outer) - outerCorner)
+        tries += 1
+    }
+    guard let outerTurn, 2 * outerTurn <= sweep else { return nil }
+    func point(_ distance: Double, _ angle: Double) -> CGPoint {
+        CGPoint(x: center.x + CGFloat(distance * _cos(angle)), y: center.y + CGFloat(distance * _sin(angle)))
+    }
+    var path = Path()
+    // Round the outer edge: the start corner, the arc, the end corner.
+    let outerCentre = Double(outer) - outerCorner
+    let outerStart = start + outerTurn, outerEnd = end - outerTurn
+    path.addRelativeArc(center: point(outerCentre, outerStart), radius: CGFloat(outerCorner), startAngle: .radians(start - .pi / 2), delta: .radians(.pi / 2 + outerTurn))
+    path.addRelativeArc(center: center, radius: outer, startAngle: .radians(outerStart), delta: .radians(outerEnd - outerStart))
+    path.addRelativeArc(center: point(outerCentre, outerEnd), radius: CGFloat(outerCorner), startAngle: .radians(outerEnd), delta: .radians(.pi / 2 + outerTurn))
+    if inner > 0 {
+        var innerCorner = min(Double(cornerRadius), ring / 2)
+        var innerTurn = turn(innerCorner, at: Double(inner) + innerCorner)
+        tries = 0
+        while tries < 40, innerCorner > 0.01, (innerTurn.map { 2 * $0 > sweep } ?? true) {
+            innerCorner *= 0.85
+            innerTurn = turn(innerCorner, at: Double(inner) + innerCorner)
+            tries += 1
+        }
+        if let innerTurn, 2 * innerTurn <= sweep {
+            let innerCentre = Double(inner) + innerCorner
+            let innerStart = start + innerTurn, innerEnd = end - innerTurn
+            path.addRelativeArc(center: point(innerCentre, innerEnd), radius: CGFloat(innerCorner), startAngle: .radians(end + .pi / 2), delta: .radians(.pi / 2 - innerTurn))
+            path.addRelativeArc(center: center, radius: inner, startAngle: .radians(innerEnd), delta: .radians(innerStart - innerEnd))
+            path.addRelativeArc(center: point(innerCentre, innerStart), radius: CGFloat(innerCorner), startAngle: .radians(innerStart + .pi), delta: .radians(.pi / 2 - innerTurn))
+        } else {
+            // No room for inner corners: the edges meet as the plain sector's do.
+            let innerTrim = edge / Double(inner)
+            if sweep > 2 * innerTrim {
+                path.addRelativeArc(center: center, radius: inner, startAngle: .radians(end - innerTrim), delta: .radians(-(sweep - 2 * innerTrim)))
+            }
+        }
+    } else {
+        let mid = (start + end) / 2
+        let distance = sweep < .pi && edge > 0 ? edge / Swift.max(_sin(sweep / 2), 1e-9) : 0
+        path.addLine(to: point(distance, mid))
+    }
+    path.closeSubpath()
+    return path
+}
+
