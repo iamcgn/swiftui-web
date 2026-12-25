@@ -42,7 +42,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     /// list is transparent over the panel. On iOS every style but plain is inset grouped.
     private var profile: _ListProfile {
         if platform.isIOS {
-            var profile = _ListProfile.iOS(style._profile.name)
+            var profile = _ListProfile.iOS(style._profile.name, metrics: platform.metrics)
             if underNavigationBar { profile.topInset = 0 }   // the bar's large title carries the gap (ios/nav/basic)
             return profile
         }
@@ -229,8 +229,9 @@ public struct _ListProfile: Equatable, Sendable {
     package var linkChevron = false
 
     /// The iOS look of a style: inset grouped cards for every style but plain.
-    @MainActor package static func iOS(_ name: String) -> _ListProfile {
-        let m = PlatformMetricsTable.iOS
+    /// `metrics` is the table of the profile in force, so a fixture on the previous golden baseline
+    /// keeps that baseline's insets (decision 0028).
+    @MainActor package static func iOS(_ name: String, metrics m: PlatformMetricsTable = .iOS) -> _ListProfile {
         if name == "plain" {
             return _ListProfile(name: "plain", margin: 0, topInset: 0, minimumRowHeight: m.listGroupedRowHeight, rowFont: nil, rowForeground: nil,
                                 background: Color(storage: .system(.controlBackground)), borderColor: nil, showsSeparators: true,
@@ -728,6 +729,9 @@ public struct _SwipeActionSet {
     package let edge: HorizontalEdge
     package let allowsFullSwipe: Bool
     package let content: AnyView
+    /// Told true when the set's actions come into view and false when they go
+    /// (`swipeActions(...onPresentationChanged:)`).
+    package var onPresentationChanged: ((Bool) -> Void)? = nil
 }
 
 package struct SwipeActionsKey: LayoutValueKey {
@@ -753,6 +757,19 @@ extension View {
     nonisolated public func swipeActions<T: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> T) -> some View {
         modifier(_SwipeActionsModifier(set: _SwipeActionSet(edge: edge, allowsFullSwipe: allowsFullSwipe, content: AnyView(content()))))
     }
+
+    /// Swipe actions that report when they come into view (`true`) and go (`false`), as a swipe
+    /// opens and shuts the row (iOS 27).
+    nonisolated public func swipeActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> some View,
+                                         onPresentationChanged: @escaping (Bool) -> Void) -> some View {
+        modifier(_SwipeActionsModifier(set: _SwipeActionSet(edge: edge, allowsFullSwipe: allowsFullSwipe, content: AnyView(content()),
+                                                            onPresentationChanged: onPresentationChanged)))
+    }
+
+    /// Makes a scroll view or custom container keep one row's swipe actions open at a time (iOS
+    /// 27). Only a `List` swipes rows here, and a list already does that, as on iOS, where this
+    /// is a no-op on a list.
+    nonisolated public func swipeActionsContainer() -> some View { self }
 }
 
 /// A swipe action's cell: a full-height fill (red for the destructive role, else the tint or

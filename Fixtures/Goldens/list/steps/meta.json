@@ -1,7 +1,10 @@
 {
-  "generated" : "2026-09-03T00:34:13Z",
-  "macOS" : "26.2.0",
+  "generated" : "2026-12-24T16:15:50Z",
+  "host" : "AppKit",
+  "macOS" : "27.0.1",
+  "os" : "macOS 27.0.1",
+  "osBuild" : "26A434",
   "platformProfile" : "macOS",
   "scale" : 2,
-  "swiftUI" : "7.2.5.1.401"
+  "swiftUI" : "8.0.84.1.406"
 }
