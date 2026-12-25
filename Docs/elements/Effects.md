@@ -192,12 +192,57 @@ layouts use for animatable data): `ColorMatrixNode` tweens `_ColorMatrixEffect.v
 kind stays the same, `BlurNode` the radius, `ShadowNode` the colour, radius and offset;
 `OpacityNode` had its own.
 
-Tier A exact, Tier C 0.00 % (step 1.56 %), Tier B Chromium 0.02 % (step 1.88 %).
+Tier A exact, Tier C 0.00 % (step 1.56 %; 0.35 % since 2026-12-23, when the shadow inside the
+fixture's drawing group got the renderer's width), Tier B Chromium 0.02 % (step 1.88 % before).
+
+## Shadows drawn by SwiftUI's renderer (macOS 27.0.1, `canvas/shadow`, `effects/shadow-group`, 2026-12-23)
+
+A window's layers draw a view's shadow as a Gaussian whose sigma is the radius (above). SwiftUI's
+own renderer, which draws a `Canvas` and everything inside a `drawingGroup`, does not always:
+for some shapes it takes a faster way that blurs half as wide. Sigmas fitted to the shadow's
+profile across an edge, radius 6 unless said:
+
+| Drawn under a shadow | Sigma |
+|---|---|
+| Canvas: a filled rectangle, at radius 2, 3, 4, 6, 10 | 1.04, 1.49, 2.02, 2.99, 5.03: half the radius |
+| Canvas: a filled rounded rectangle (circular or continuous), a circle, a path built with `addRect`, `addEllipse` or `addRoundedRect`, a path moved with `applying` or `offsetBy` | 2.9 to 3.0 |
+| Canvas: the same rectangle with a gradient, at half opacity, in a turned and scaled context, with an even-odd unantialiased fill, under a clip | 2.9 to 3.0 |
+| Canvas: a circle's solid stroke | narrow (the profile of sigma 3) |
+| Canvas: an outline with one slanted side, at radius 2, 3, 4 | 1.99, 3.0, 4.0: the radius |
+| Canvas: a rectangle's or a rounded rectangle's stroke, a dashed circle, two rectangles in one path, an image, text, a `drawLayer` holding a rectangle | 5.5 to 6 (the radius; a thin shape reads a little under) |
+| In a `drawingGroup`: `Color`, `Rectangle`, `RoundedRectangle`, `UnevenRoundedRectangle`, `Circle`, `Capsule` (as a circle) fills, a `LinearGradient`, a half-opaque `Color`, under `rotationEffect`, `clipShape` or `cornerRadius`, a `Rectangle` filled with a `.drop` shadow style | 2.9 to 3.0 |
+| In a `drawingGroup`: `Circle().strokeBorder` | narrow |
+| In a `drawingGroup`: an `Ellipse` that is not a circle, a trimmed circle, a `Path` with a slanted side, `strokeBorder` of a rectangle, rounded rectangle or capsule, a dashed circle, an image, a `compositingGroup` of a `Color` | 5.5 to 7.7 (the radius) |
+| The same shadows outside a drawing group, on the group itself, or in a `compositingGroup` | the radius, as the layers draw them |
+
+So: the shadow of one filled rectangle, rounded rectangle or circle, and of a circle's solid
+stroke, has sigma `radius / 2` when SwiftUI's renderer draws it; every other shadow has sigma
+`radius`. `PaintContext.rasterized` marks drawing the renderer does (`Canvas`'s operations,
+the subtree of a `drawingGroup`), and `PaintContext.withEffects` halves a shadow group's radius
+when what it wraps is one such shape (`Path.isRoundedRectangle`, `Path.isCircle`), under any
+transform or clip. A vertical offset moves these shadows down (the harness's layer capture
+draws a layer shadow's `y` upwards, see above; the renderer does not).
+
+A `drawingGroup` is an image of the view's bounds: what its content draws outside them is cut
+off. `Color.black.frame(width: 60, height: 60).shadow(radius: 10).drawingGroup()` shows no
+shadow at all; with padding inside the group it shows. The node clips its content to its frame.
+A rasterised fixture (`Fixture.rasterized`) is mounted in a drawing group here too, as the
+harness mounts it.
+
+Not reproduced: the renderer's fast shadows are not exactly Gaussian. Their corners are
+rounder (10 pt radius: 4 % of the colour at the corner point against a Gaussian's 23 %) and a
+6 pt ring's shadow is fainter (25 % at the ring's edge against 45 %). Not measured: a capsule
+longer than it is tall, a rectangle in a context turned by an angle that is not a quarter
+turn (drawn here with the whole radius, since its sides are slanted in the display list), and
+text or symbols inside a drawing group.
+
+Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
+`effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
 
 ## Not yet covered
 
 `position` (Docs/elements/Position.md), a Canvas context's `blendMode`, text ink in the filter box
-(text is boxed by its frame), `drawingGroup`'s rasterisation semantics (text stays vector,
-platform views stay), masks of content inside a transformed ancestor, and shadows of views
+(text is boxed by its frame), the rest of `drawingGroup`'s rasterisation semantics (text stays
+vector, platform views stay; its bounds clip and its shadows are covered above), masks of content inside a transformed ancestor, and shadows of views
 inside a transformed or clipped ancestor (the group is composited in the ancestor's space, as
 Apple does; the clip then also clips the shadow).
