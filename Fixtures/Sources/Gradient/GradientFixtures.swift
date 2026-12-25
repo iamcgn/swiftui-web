@@ -78,5 +78,36 @@ public enum GradientFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, text, corners]
+    /// Five rectangles filled with the hierarchical levels, primary to quinary.
+    struct Levels: View {
+        var body: some View {
+            HStack(spacing: 8) {
+                Rectangle().fill(.primary).frame(width: 40, height: 20)
+                Rectangle().fill(.secondary).frame(width: 40, height: 20)
+                Rectangle().fill(.tertiary).frame(width: 40, height: 20)
+                Rectangle().fill(.quaternary).frame(width: 40, height: 20)
+                Rectangle().fill(.quinary).frame(width: 40, height: 20)
+            }
+        }
+    }
+
+    /// The hierarchical levels over an inherited foreground style (`gradient/hierarchy`): under
+    /// red, under blue, under no style, and the levels of a colour itself (`Color.red.secondary`).
+    public static let hierarchy = Fixture("gradient/hierarchy", size: CGSize(width: 264, height: 128)) {
+        VStack(spacing: 8) {
+            Levels().foregroundStyle(.red).probe("red")
+            Levels().foregroundStyle(.blue).probe("blue")
+            Levels().probe("plain")
+            HStack(spacing: 8) {
+                Rectangle().fill(Color.red).frame(width: 40, height: 20)
+                Rectangle().fill(Color.red.secondary).frame(width: 40, height: 20)
+                Rectangle().fill(Color.red.tertiary).frame(width: 40, height: 20)
+                Rectangle().fill(Color.red.quaternary).frame(width: 40, height: 20)
+                Rectangle().fill(Color.red.quinary).frame(width: 40, height: 20)
+            }
+            .probe("ofColor")
+        }
+    }
+
+    public static let all: [Fixture] = [basic, text, corners, hierarchy]
 }

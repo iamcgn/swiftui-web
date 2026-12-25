@@ -76,6 +76,12 @@ import SwiftUIWebHeadless
         #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.primary)).first?.hasSuffix("#FF383C)") == true)
         #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.secondary)).first?.hasSuffix("#FF383C@0.5)") == true)
         #expect(render(Text("Sky").foregroundStyle(.secondary)).first?.hasSuffix("@0.5)") == true)
+        // The levels of an inherited colour, and the label colours with none (`gradient/hierarchy`).
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.tertiary)).first?.hasSuffix("#FF383C@0.25)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.quaternary)).first?.hasSuffix("#FF383C@0.18)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.quinary)).first?.hasSuffix("#FF383C@0.18)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.tertiary)).first?.hasSuffix("@0.26)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.quaternary)).first?.hasSuffix("@0.1)") == true)
         // Canvas shadings: linear, radial and conic gradients follow the transform, a gradient
         // style resolves against the path's bounds, and colours still fill flat.
         let canvas = render(Canvas { context, _ in

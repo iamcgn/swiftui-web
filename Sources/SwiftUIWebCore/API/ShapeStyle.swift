@@ -71,7 +71,12 @@ public struct HierarchicalShapeStyle: ShapeStyle, Hashable, Sendable {
     public static let quaternary = HierarchicalShapeStyle(level: 3)
     public static let quinary = HierarchicalShapeStyle(level: 4)
 
-    package var opacity: Double { [1, 0.5, 0.35, 0.25, 0.18][min(level, 4)] }
+    /// What a level leaves of an inherited colour (measured on macOS 27.0.1,
+    /// `gradient/hierarchy`: red and blue at 128, 64, 46 and 46 of 255), as of a gradient.
+    package var opacity: Double { [1, 0.5, 0.25, 0.18, 0.18][min(level, 4)] }
+    /// The label colours' alphas on macOS with no colour inherited (`gradient/hierarchy`:
+    /// black at 216, 127, 66, 25 and 12 of 255).
+    package var labelAlpha: Double { [0.85, 0.5, 0.26, 0.1, 0.05][min(level, 4)] }
 
     /// The colour a level below the first resolves to when no foreground colour is set: the
     /// secondary label, then on macOS the primary faded by the level; on an iPhone the tertiary
@@ -81,7 +86,7 @@ public struct HierarchicalShapeStyle: ShapeStyle, Hashable, Sendable {
         if let foreground { return foreground.opacity(opacity) }
         if level == 1 { return Color.secondary }
         if isIOS { return Color.secondary.opacity(level == 2 ? 0.5 : 0.3) }
-        return Color.primary.opacity(opacity)
+        return Color.primary.opacity(labelAlpha / 0.85)
     }
 }
 
