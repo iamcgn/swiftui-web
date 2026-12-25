@@ -11,8 +11,9 @@
 // last line. A line fragment owns the characters up to the next
 // line's first, its trailing spaces and newline included. A glyph sits after the width of the
 // line's text before it. A text view's layout manager answers for the text as the view draws
-// it (its insets, alignment and fonts); exclusion paths do not reach the layout manager's
-// answers, and there is no extra line fragment after a final newline.
+// it (its insets, alignment and fonts). With exclusion paths each line takes the free part of
+// its band (exclusionFreeSpan: the same span the text view draws in), its line fragment that
+// span, and a blank line still takes a band.
 #if os(WASI)
 import WebFoundation
 #else
@@ -535,7 +536,7 @@ open class NSLayoutManager {
     open func location(forGlyphAt glyphIndex: Int) -> CGPoint {
         let layout = laidOut()
         guard let index = layout.lineIndex(forGlyph: glyphIndex) else { return .zero }
-        return CGPoint(x: layout.x(of: glyphIndex, inLine: index), y: layout.baselineOffset)
+        return CGPoint(x: layout.x(of: glyphIndex, inLine: index) - layout.lines[index].fragmentRect.minX, y: layout.baselineOffset)
     }
 
     /// The rectangle the glyphs take in the container: across each line they are on, the lines' height.
@@ -734,8 +735,23 @@ open class NSLayoutManager {
         let limit = (container?.maximumNumberOfLines ?? 0) > 0 ? container?.maximumNumberOfLines : nil
         return LaidOutText.Source(runs: runs, wrapWidth: wrapWidth, containerWidth: wrapWidth.map { $0 + 2 * padding },
                                   lineLimit: limit, padding: padding, pitch: (tallest.lineHeight + tallest.leading).roundedUp(to: scale),
-                                  baselineOffset: tallest.ascender.roundedUp(to: scale), alignment: alignment, paragraphs: paragraphs)
+                                  baselineOffset: tallest.ascender.roundedUp(to: scale), alignment: alignment, paragraphs: paragraphs,
+                                  exclusions: container?.exclusionPaths.map(\.bounds) ?? [])
     }
+}
+
+/// The free part of one line's band across a container with exclusion paths (their bounds, in
+/// the container): a path crossing the band from the left half pushes the line start after it,
+/// one in the right half ends the line before it, and when less than a quarter of the width is
+/// left the paths are ignored for that band.
+func exclusionFreeSpan(band: CGRect, containerWidth: CGFloat, exclusions: [CGRect]) -> (left: CGFloat, right: CGFloat) {
+    var left: CGFloat = 0
+    var right = containerWidth
+    for rect in exclusions where rect.intersects(band) {
+        if rect.midX < containerWidth / 2 { left = max(left, rect.maxX) } else { right = min(right, rect.minX) }
+    }
+    if right - left < containerWidth / 4 { return (0, containerWidth) }
+    return (left, right)
 }
 
 /// A layout manager's lines: each one's characters (UTF-16 offsets), its line fragment and used
@@ -756,10 +772,13 @@ final class LaidOutText {
         var alignment: NSTextAlignment
         /// The paragraphs' spacing, where any paragraph style asks for some (else empty).
         var paragraphs: [ParagraphSpacing] = []
+        /// The exclusion paths' bounds in the container (used only with a container width).
+        var exclusions: [CGRect] = []
 
         /// What decides the lines (the fonts as the runs carry them).
         var key: Key { Key(runs: runs, wrapWidth: wrapWidth, containerWidth: containerWidth, lineLimit: lineLimit, padding: padding,
-                           pitch: pitch, baselineOffset: baselineOffset, alignment: alignment.rawValue, paragraphs: paragraphs) }
+                           pitch: pitch, baselineOffset: baselineOffset, alignment: alignment.rawValue, paragraphs: paragraphs,
+                           exclusions: exclusions) }
         struct Key: Equatable {
             var runs: [StyledRun]
             var wrapWidth: CGFloat?
@@ -770,6 +789,7 @@ final class LaidOutText {
             var baselineOffset: CGFloat
             var alignment: Int
             var paragraphs: [ParagraphSpacing]
+            var exclusions: [CGRect]
         }
     }
 
@@ -853,6 +873,10 @@ final class LaidOutText {
         let text = runs.map(\.string).joined()
         defer { extraFragment = Self.extraFragment(after: lines, text: text, source: source) }
         guard runs.contains(where: { !$0.string.isEmpty }) else { return }
+        if let width = source.containerWidth, !source.exclusions.isEmpty {
+            layOutAroundExclusions(source, text: text, containerWidth: width)
+            return
+        }
         let layout = UIKitScene.shared.textEngine.layout(runs, options: UITextView.layoutOptions(lineLimit: source.lineLimit), width: source.wrapWidth)
         let utf16 = Array(text.utf16)
         let starts16 = layout.lines.map { min(length, max(0, $0.range.lowerBound.utf16Offset(in: text))) }
@@ -886,6 +910,85 @@ final class LaidOutText {
         }
     }
 
+    /// Lines band by band around the exclusion paths: each paragraph's next line laid out in the
+    /// band's free span, owning its trailing spaces (and the newline after a paragraph's last
+    /// line); a blank line owns its newline. The line fragment is the free span.
+    private func layOutAroundExclusions(_ source: Source, text: String, containerWidth: CGFloat) {
+        let utf16 = Array(text.utf16)
+        let engine = UIKitScene.shared.textEngine
+        let options = UITextView.layoutOptions(lineLimit: nil)
+        let limit = source.lineLimit ?? Int.max
+        var y: CGFloat = 0
+        var position = 0
+        var paragraphEnd = 0
+        while position < length, lines.count < limit {
+            if position >= paragraphEnd {
+                paragraphEnd = position
+                while paragraphEnd < length, utf16[paragraphEnd] != 10, utf16[paragraphEnd] != 0x2029 { paragraphEnd += 1 }
+            }
+            let band = CGRect(x: 0, y: y, width: containerWidth, height: source.pitch)
+            let span = exclusionFreeSpan(band: band, containerWidth: containerWidth, exclusions: source.exclusions)
+            let available = max(1, span.right - span.left - 2 * source.padding)
+            let start = position
+            var end: Int
+            var width: CGFloat = 0
+            var ink: CGFloat = 0
+            var firstX: CGFloat = 0
+            if start < paragraphEnd {
+                let piece = runSlice(from: start, to: paragraphEnd)
+                let pieceText = piece.map(\.string).joined()
+                let layout = engine.layout(piece, options: options, width: available)
+                var consumed = paragraphEnd - start
+                if layout.lines.count > 1 {
+                    consumed = min(consumed, max(0, layout.lines[1].range.lowerBound.utf16Offset(in: pieceText)))
+                }
+                if consumed <= 0 { consumed = paragraphEnd - start }
+                end = start + consumed
+                if let line = layout.lines.first { width = line.width; ink = line.inkWidth; firstX = line.fragments.first?.x ?? 0 }
+            } else {
+                end = start
+            }
+            if end >= paragraphEnd, paragraphEnd < length { end = paragraphEnd + 1 }
+            let under = Self.spacing(under: lines.count, of: end >= length ? lines.count + 1 : lines.count + 2,
+                                     start: start, end: end, utf16: utf16, paragraphs: source.paragraphs)
+            let inset: CGFloat
+            switch source.alignment {
+            case .center: inset = (available - ink) / 2
+            case .right: inset = available - ink
+            default: inset = 0
+            }
+            let textX = span.left + source.padding + inset + firstX
+            var last = end
+            if last > start, utf16[last - 1] == 10 || utf16[last - 1] == 0x2029 { last -= 1 }
+            var boundaries: [Int] = []
+            var offset = start
+            for character in String(decoding: utf16[start..<last], as: UTF16.self) { boundaries.append(offset); offset += character.utf16.count }
+            boundaries.append(last)
+            lines.append(Line(characters: NSRange(location: start, length: end - start),
+                              fragmentRect: CGRect(x: span.left, y: y, width: span.right - span.left, height: source.pitch + under),
+                              usedRect: CGRect(x: textX - source.padding, y: y, width: width + 2 * source.padding, height: source.pitch),
+                              textX: textX, boundaries: boundaries, advances: nil))
+            y += source.pitch + under
+            position = end
+        }
+    }
+
+    /// The runs' text between two UTF-16 offsets, each piece keeping its run's font.
+    private func runSlice(from start: Int, to end: Int) -> [StyledRun] {
+        var result: [StyledRun] = []
+        for (index, run) in runs.enumerated() {
+            let runStart = runStarts[index]
+            let units = Array(run.string.utf16)
+            let lower = max(start, runStart) - runStart
+            let upper = min(end, runStart + units.count) - runStart
+            guard lower < upper else { continue }
+            var piece = run
+            piece.string = String(decoding: units[lower..<upper], as: UTF16.self)
+            result.append(piece)
+        }
+        return result
+    }
+
     /// The extra line fragment: under the last line when the text ends in a newline or a
     /// paragraph separator, at the top when there is no text, else none.
     private static func extraFragment(after lines: [Line], text: String, source: Source) -> (fragment: CGRect, used: CGRect)? {
@@ -897,14 +1000,20 @@ final class LaidOutText {
             y = 0
         }
         let width = source.containerWidth ?? ((lines.map { $0.usedRect.width }.max() ?? 2 * source.padding))
+        var span = (left: CGFloat(0), right: width)
+        if source.containerWidth != nil, !source.exclusions.isEmpty {
+            span = exclusionFreeSpan(band: CGRect(x: 0, y: y, width: width, height: source.pitch), containerWidth: width,
+                                     exclusions: source.exclusions)
+        }
         let used = 2 * source.padding
         let x: CGFloat
         switch source.alignment {
-        case .center: x = (width - used) / 2
-        case .right: x = width - used
-        default: x = 0
+        case .center: x = span.left + (span.right - span.left - used) / 2
+        case .right: x = span.right - used
+        default: x = span.left
         }
-        return (CGRect(x: 0, y: y, width: width, height: source.pitch), CGRect(x: x, y: y, width: used, height: source.pitch))
+        return (CGRect(x: span.left, y: y, width: span.right - span.left, height: source.pitch),
+                CGRect(x: x, y: y, width: used, height: source.pitch))
     }
 
     /// The line holding a glyph: the last line starting at or before it.

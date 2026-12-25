@@ -101,7 +101,15 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
 
     open var title: String?
     open var preferredContentSize = CGSize.zero
-    open var additionalSafeAreaInsets = UIEdgeInsets.zero
+    /// Insets added to the safe area of the controller's view (and so of its subviews): the
+    /// view lays out again and `viewSafeAreaInsetsDidChange()` follows in the layout pass.
+    open var additionalSafeAreaInsets = UIEdgeInsets.zero {
+        didSet {
+            guard additionalSafeAreaInsets != oldValue, let view = viewIfLoaded else { return }
+            view.setNeedsSafeAreaCheck()
+            view.setNeedsLayout()
+        }
+    }
     /// The minimum margins of the root view (16 sideways on an iPhone, the safe area vertically)
     /// that its `layoutMarginsGuide` respects unless `viewRespectsSystemMinimumLayoutMargins` is off.
     open var systemMinimumLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)

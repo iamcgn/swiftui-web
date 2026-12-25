@@ -1,0 +1,69 @@
+{
+  "fixture" : "effects\/shadow-group",
+  "frames" : {
+    "blur4" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 150,
+      "y" : 105
+    },
+    "blur10" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 30,
+      "y" : 105
+    },
+    "blur16" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 390,
+      "y" : 105
+    },
+    "compositing" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 270,
+      "y" : 255
+    },
+    "group" : {
+      "height" : 140,
+      "width" : 500,
+      "x" : -10,
+      "y" : 65
+    },
+    "inside" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 150,
+      "y" : 255
+    },
+    "offset" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 270,
+      "y" : 105
+    },
+    "outside" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 30,
+      "y" : 255
+    },
+    "plain" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 390,
+      "y" : 255
+    },
+    "row" : {
+      "height" : 60,
+      "width" : 420,
+      "x" : 30,
+      "y" : 255
+    }
+  },
+  "size" : {
+    "height" : 380,
+    "width" : 480
+  }
+}

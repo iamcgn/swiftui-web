@@ -232,6 +232,39 @@ import WebGraphics
         #expect(manager.extraLineFragmentUsedRect == CGRect(x: 95, y: 0, width: 10, height: 20.5))
     }
 
+    /// Exclusion paths reach the layout manager's answers: a line crossing a path takes the free
+    /// part of its band as its line fragment, a blank line keeps a band, and the extra line
+    /// fragment takes its band's free part too.
+    @Test func exclusionPathsShapeTheLineFragments() {
+        let view = textView("aaaa bbbb cccc\n\ndd", width: 200)
+        let manager = view.layoutManager
+        let container = view.textContainer
+        container.exclusionPaths = [UIBezierPath(rect: CGRect(x: 0, y: 0, width: 100, height: 30))]
+        #expect(!container.isSimpleRectangularTextContainer)
+        var fragments: [NSRange] = []
+        var rects: [CGRect] = []
+        manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: 18)) { rect, _, _, range, _ in
+            fragments.append(range)
+            rects.append(rect)
+        }
+        // The box crosses the first two bands: 90 points inside the padding there, so "cccc" wraps.
+        #expect(fragments == [NSRange(location: 0, length: 10), NSRange(location: 10, length: 5),
+                              NSRange(location: 15, length: 1), NSRange(location: 16, length: 2)])
+        #expect(rects == [CGRect(x: 100, y: 0, width: 100, height: 20.5), CGRect(x: 100, y: 20.5, width: 100, height: 20.5),
+                          CGRect(x: 0, y: 41, width: 200, height: 20.5), CGRect(x: 0, y: 61.5, width: 200, height: 20.5)])
+        var lineRange = NSRange(location: 0, length: 0)
+        #expect(manager.lineFragmentUsedRect(forGlyphAt: 12, effectiveRange: &lineRange).minX == 100)
+        #expect(lineRange == NSRange(location: 10, length: 5))
+        #expect(manager.characterIndex(for: CGPoint(x: 101, y: 30), in: container, fractionOfDistanceBetweenInsertionPoints: nil) == 10)
+        // Across from the line fragment's left edge: the padding and "cc".
+        #expect(manager.location(forGlyphAt: 12).x == 22)
+
+        // A final newline's extra line fragment, in the box's band, starts after the box.
+        view.text = "aaaa\n"
+        #expect(manager.extraLineFragmentRect == CGRect(x: 100, y: 20.5, width: 100, height: 20.5))
+        #expect(manager.extraLineFragmentUsedRect == CGRect(x: 100, y: 20.5, width: 10, height: 20.5))
+    }
+
     /// A stand-alone storage's paragraph style spaces its lines (GistHub's Markdown, through
     /// StyledTextKit, sets `lineSpacing = 2` and `paragraphSpacing = 12`): line spacing under
     /// each line, paragraph spacing (and the next paragraph's spacing before) under a

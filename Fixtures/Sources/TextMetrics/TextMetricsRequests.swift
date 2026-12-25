@@ -932,12 +932,18 @@ extension TextMetricsRequests {
         }
         requests.append(TextMetricRequest("C", .style("body"), width: 11.5))
         requests.append(TextMetricRequest("Long cell", .style("body"), width: 169.75))
+        // ios/list/section-index*: the index's labels, 11 pt semibold.
+        for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+            requests.append(TextMetricRequest(String(letter), .system(size: 11, weight: "semibold", design: "default")))
+        }
         // ios/list/editing: the section headers (body medium on iOS) and the rows.
         for string in ["Editable", "Deletable", "Fixed"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         for string in ["Date", "Detail"] { requests.append(TextMetricRequest(string, .style("body"))) }
         // ios/list/spacing: the section headers and the rows at their width.
         for string in ["First", "Second"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         for string in ["Apple", "Banana", "Cherry", "Carrot"] { requests.append(TextMetricRequest(string, .style("body"), width: 256)) }
+        // The same rows on iOS 27.2, whose content starts 20 inside the card (248 wide).
+        for string in ["Apple", "Banana", "Cherry", "Carrot"] { requests.append(TextMetricRequest(string, .style("body"), width: 248)) }
         // ios/datepicker/wheel: the 23 pt rows (the month names, days, years, minutes, periods).
         let wheelStrings = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "AM", "PM"]
             + (1...31).map { "\($0)" } + (2020...2030).map { "\($0)" } + (0...59).map { $0 < 10 ? "0\($0)" : "\($0)" }

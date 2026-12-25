@@ -106,10 +106,11 @@ its `alignmentRectInsets` and its layout priorities (`ios/representable/label`, 
 
 Controls (`ios/representable/controls`, `uikit/controls/intrinsic`):
 
-- `UISwitch` on iOS 26 is 68 × 30 (`sizeToFit` and `intrinsicContentSize` alike) with
+- `UISwitch` on iOS 27.2 is 63 × 28 (`sizeToFit` and `intrinsicContentSize` alike) with
   `alignmentRectInsets` of 2 on the right, and hugs on both axes: SwiftUI lays it out as
-  66 × 30 (in a 200 × 60 container and under `fixedSize()`) and sets the view's frame 68 wide
-  from the same origin; the capsule fills the 68 × 30 frame with a 38 × 25 knob 2.5 in.
+  61 × 28 (in a 200 × 60 container and under `fixedSize()`) and sets the view's frame 63 wide
+  from the same origin; the capsule fills the 63 × 28 frame with a 37 × 24 knob 2 in. (iOS 26:
+  68 × 30, laid out as 66 × 30, a 38 × 25 knob 2.5 in; fixtures still on that baseline keep it.)
 - `UITextField` (rounded rect, "Field"): intrinsic width text + 28, height 34, hugging 250 on
   both axes: it fills a 200 × 60 container. A system `UIButton` ("Tap") is 30 × 30 and fills
   too (hugging 250); under `fixedSize()` it is 30 × 30.

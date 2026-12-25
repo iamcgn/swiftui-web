@@ -90,25 +90,25 @@
           "height" : 16,
           "width" : 25.5,
           "x" : 147.25,
-          "y" : 120
+          "y" : 106
         },
         "presented" : {
           "height" : 16,
           "width" : 62,
           "x" : 129,
-          "y" : 106
+          "y" : 92
         },
         "root" : {
           "height" : 16,
           "width" : 28.5,
           "x" : 145.75,
-          "y" : 92
+          "y" : 78
         },
         "stack" : {
           "height" : 44,
           "width" : 28.5,
           "x" : 145.75,
-          "y" : 92
+          "y" : 78
         }
       },
       "name" : "present"
@@ -125,25 +125,25 @@
           "height" : 16,
           "width" : 25.5,
           "x" : 147.25,
-          "y" : 120
+          "y" : 106
         },
         "presented" : {
           "height" : 16,
           "width" : 62,
           "x" : 129,
-          "y" : 106
+          "y" : 92
         },
         "root" : {
           "height" : 16,
           "width" : 28.5,
           "x" : 145.75,
-          "y" : 92
+          "y" : 78
         },
         "stack" : {
           "height" : 44,
           "width" : 28.5,
           "x" : 145.75,
-          "y" : 92
+          "y" : 78
         }
       },
       "name" : "clearPath"

@@ -165,6 +165,16 @@ private final class FrameCollector {
     var frames: [String: CGRect] = [:]
 }
 
+extension Fixture {
+    /// The profile a fixture is compared under: its platform's, or that platform's previous
+    /// baseline while its golden is still from it (decision 0028). Every host that renders a
+    /// fixture against its golden uses this: FixtureRunner natively, the Gallery in the browser.
+    public var baselineProfile: PlatformProfile {
+        let previous = GoldenBaselines.previous.contains(name)
+        return platform == .iOS ? (previous ? .iOS26 : .iOS) : (previous ? .macOS26 : .macOS)
+    }
+}
+
 /// A fixture mounted in its own runtime. Lays out on demand and applies behaviour steps.
 @MainActor
 public final class FixtureRunner {
@@ -181,8 +191,7 @@ public final class FixtureRunner {
         environment.colorScheme = fixture.colorScheme
         // A fixture whose golden is still from the previous baseline runs against that baseline's
         // metrics (decision 0028; GoldenBaselines.swift is generated from the goldens' meta.json).
-        let previous = GoldenBaselines.previous.contains(fixture.name)
-        environment.platformProfile = fixture.platform == .iOS ? (previous ? .iOS26 : .iOS) : (previous ? .macOS26 : .macOS)
+        environment.platformProfile = fixture.baselineProfile
         runtime = Runtime(environment: environment)
         if let textEngine { runtime.textEngine = textEngine }
         runtime.assetCatalog = assets
@@ -191,6 +200,7 @@ public final class FixtureRunner {
         runtime.mount(
             instance.view
                 .frame(width: fixture.size.width, height: fixture.size.height)
+                .fixtureRasterized(fixture.rasterized)
                 .coordinateSpace(name: fixtureRootSpace)
                 .onPreferenceChange(ProbeKey.self) { collector.frames = $0 })
     }
@@ -203,6 +213,14 @@ public final class FixtureRunner {
         var frames = 0
         while runtime.scheduler.hasPendingWork, frames < 8 {
             frames += 1
+            runtime.layout(in: fixture.size)
+        }
+        // A scroll gliding to a target under withAnimation moves frames: compare where it comes
+        // to rest, as the harness records Apple's frames once the step has settled.
+        var glides = 0
+        while glides < 60, runtime.isGlidingToScrollTarget {
+            _ = runtime.advanceScrollAnimations(elapsed: 0.5)
+            glides += 1
             runtime.layout(in: fixture.size)
         }
         // The presented panels' frames (`window.<kind>`) join the probes when the fixture
@@ -295,5 +313,13 @@ extension View {
     /// `fullScreenCover` (the twin of the harness's helper).
     public func fixtureFullScreenCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         fullScreenCover(isPresented: isPresented, content: content)
+    }
+}
+
+extension View {
+    /// Draws a rasterised fixture (`Fixture.rasterized`) through a `drawingGroup`, as the
+    /// harness does: applied to the fixture's view at the fixture's size.
+    @ViewBuilder public func fixtureRasterized(_ rasterizes: Bool) -> some View {
+        if rasterizes { drawingGroup() } else { self }
     }
 }

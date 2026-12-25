@@ -3,20 +3,20 @@
   "frames" : {
     "date" : {
       "height" : 38.5,
-      "width" : 311,
-      "x" : 32,
+      "width" : 303,
+      "x" : 36,
       "y" : 50
     },
     "dateTime" : {
       "height" : 40,
-      "width" : 311,
-      "x" : 32,
+      "width" : 303,
+      "x" : 36,
       "y" : 118.5
     },
     "disabled" : {
       "height" : 38.5,
-      "width" : 311,
-      "x" : 32,
+      "width" : 303,
+      "x" : 36,
       "y" : 258.5
     },
     "form" : {
@@ -27,8 +27,8 @@
     },
     "time" : {
       "height" : 40,
-      "width" : 311,
-      "x" : 32,
+      "width" : 303,
+      "x" : 36,
       "y" : 188.5
     }
   },

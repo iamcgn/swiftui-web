@@ -100,6 +100,14 @@ extension PlatformMetricsTable {
         t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
         t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
         t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
+        // iOS 27.2's search field (ios/search/basic): a glass capsule with a dark edge and a white
+        // rim, a black semibold magnifier and a placeholder at (146, 145, 150) over the field.
+        t.searchFieldEdgeAlpha = 0.25
+        t.searchFieldEdgeEndAlpha = 0.08
+        t.searchFieldRimAlpha = 1
+        t.searchMagnifierWeight = .semibold
+        t.searchGlyphsArePrimary = true
+        t.searchPlaceholder = RGBA(r: 60, g: 60, b: 67, a: 0.54)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
         t.secureBulletDiameter = 7
         t.secureBulletPitch = 10.5
@@ -161,7 +169,12 @@ extension PlatformMetricsTable {
         t.navigationBarLargeHeight = 116.5
         t.navigationBarInlineHeight = 64
         t.navigationLargeTitleCollapse = 52.5                           // ios/nav/scroll: the bars' difference
-        t.navigationLargeTitleGlassBlur = 1.5                           // ios/nav/scroll row1: the title's edges under the glass
+        // iOS 27.2 (ios/nav/scroll): a large title scrolling up stays sharp with nothing over it,
+        // and the collapsed bar is a near-opaque material with a hairline under it.
+        t.navigationLargeTitleGlassBlur = 0
+        t.navigationBarMaterialAlpha = 0.69
+        t.navigationBarMaterialBlur = 3
+        t.navigationBarHairline = RGBA(r: 230, g: 230, b: 230)
         t.navigationTitleInset = 16                                     // the large title starts 16 in (ios/nav/basic pixels)
         t.navigationLargeTitleTop = 64                                  // its line starts 64 down: the S of Settings ends at 101 (ios/nav/basic pixels)
         t.sheetNavigationBarTopInset = 5.5                              // ios/sheet/nav (iOS 27)
