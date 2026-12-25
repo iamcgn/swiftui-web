@@ -13,7 +13,7 @@ import Foundation
 /// are ordered like the data. Duplicate ids get independent nodes, as SwiftUI does (it warns).
 @MainActor
 package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: View>:
-    TypedNode<ForEach<Data, ID, Content>>, _ForEachNodeProviding, _LazyMaterializing, _LazyEstimating
+    TypedNode<ForEach<Data, ID, Content>>, _ForEachNodeProviding, _LazyMaterializing, _LazyEstimating, _ReorderSource
 {
     package struct Entry {
         package let id: ID
@@ -30,6 +30,33 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
     /// `reorderContainer`, the container's, told the moved rows' identifiers and the row they go
     /// before (or the end) as a `ReorderDifference`.
     package var _onMove: ((IndexSet, Int) -> Void)? { view._onMove ?? reorderMove }
+
+    // MARK: Reordering outside a List (Runtime/ReorderNodes.swift)
+
+    package func reorderIndex(of node: ViewNode) -> Int? {
+        guard view._onMove == nil, reorderMove != nil else { return nil }
+        // A List moves its rows itself.
+        var ancestor = parent
+        while let current = ancestor {
+            if current is _SectionIndexScrolling { return nil }
+            ancestor = current.parent
+        }
+        return entries.firstIndex { $0.view === node }
+    }
+
+    package func reorderDestination(at point: CGPoint) -> Int {
+        let horizontal = stackOrientation == .horizontal
+        for (index, entry) in entries.enumerated() {
+            let frame = entry.view.frameInRoot
+            if horizontal ? point.x < frame.midX : point.y < frame.midY { return index }
+        }
+        return entries.count
+    }
+
+    package func performReorder(from: Int, to destination: Int) {
+        guard destination != from, destination != from + 1 else { return }
+        reorderMove?(IndexSet(integer: from), destination)
+    }
 
     private var reorderMove: ((IndexSet, Int) -> Void)? {
         guard let collection = view._reorderCollection, let container = environment._reorderContainer, container.isEnabled else { return nil }
