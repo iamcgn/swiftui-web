@@ -217,8 +217,15 @@ extension View {
 
     /// Associates an anchor to control which part of the scroll view's content should be
     /// rendered by default.
+    ///
+    /// Without a role the anchor is the initial offset's and also stands for the other roles
+    /// where they have none of their own: short content is aligned by it and content sitting
+    /// at it stays there as it grows (measured, `scroll/anchor-plain`).
     nonisolated public func defaultScrollAnchor(_ anchor: UnitPoint?) -> some View {
-        environment(\.defaultScrollAnchor, anchor)
+        transformEnvironment(\.self) { environment in
+            environment.defaultScrollAnchor = anchor
+            environment._defaultScrollAnchorPlain = anchor
+        }
     }
 }
 

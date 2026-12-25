@@ -1138,10 +1138,11 @@
         {
           "api": "scrollIndicators / scrollDisabled / scrollBounceBehavior / scrollClipDisabled / defaultScrollAnchor",
           "status": "partial",
-          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor sets the initial offset only",
+          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor without a role sets the initial offset and stands for the alignment and size-change roles where they have no anchor of their own, as measured on macOS 27 (scroll/anchor-plain, 2026-12-25)",
           "fixtures": [
             "scroll/modifiers",
-            "scroll/anchor-bottom"
+            "scroll/anchor-bottom",
+            "scroll/anchor-plain"
           ]
         },
         {

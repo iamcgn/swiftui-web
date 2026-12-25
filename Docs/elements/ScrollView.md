@@ -182,3 +182,23 @@ fixtures.
 - Which scroll view a nested `scrollTo` should pick (structural order today, outermost first).
 - Lazy stacks; an offset-only repaint path, damage rects and content layer caching once a
   measurement shows the full layout pass per scrolled frame is the bottleneck.
+
+## The anchor without a role (macOS 27.0.1, `scroll/anchor-plain`, 2026-12-25)
+
+Five scroll views with `defaultScrollAnchor(_:)` alone, captured twice with identical frames
+and pixels, before and after five rows are added:
+
+| What | SwiftUI |
+|---|---|
+| `.bottom`, three 20 pt rows in a 200 pt view | the rows sit at the bottom (the first at 140) |
+| `.center`, the same | centred (the first at 70) |
+| `.bottom`, 20 rows growing to 25 | starts at the end and stays at the end as the rows arrive |
+| `.top` for `.alignment` under a plain `.bottom` | the rows sit at the top: a role's own anchor wins |
+| `.trailing` on a sideways scroll view, 40 pt of content in 100 | the content sits at the trailing end |
+
+So the anchor without a role is the initial offset's and stands for the alignment and
+size-change roles too. Before, ours used it for the initial offset only. Every frame and
+pixel now matches (0.00 %).
+
+Not measured: a plain anchor placed inside a role's (ours lets the role win either way), and
+a role given `nil` over a plain anchor.
