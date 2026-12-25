@@ -117,17 +117,44 @@ import FoundationNetworking
         }
     }
 
+    /// Waits for `condition`, up to 30 s (a loaded CI runner gets to the tasks late), and
+    /// returns as soon as it holds.
     private func settle(until condition: @escaping @MainActor () -> Bool) async {
-        for _ in 0..<400 {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(30))
+        while clock.now < deadline {
             if condition() { return }
+            await Task.yield()
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
+    }
+
+    nonisolated private static func onMainThread() -> Bool { Thread.isMainThread }
+
+    struct NamedThreads: View {
+        let model: Model
+        var body: some View {
+            VStack {
+                Text("a").task(name: "load") { model.log.append(ItemPresentationAndTaskFormsTests.onMainThread() ? "main" : "off main") }
+                Text("b").task(id: model.id, name: "reload") { model.log.append(ItemPresentationAndTaskFormsTests.onMainThread() ? "main" : "off main") }
+            }
+        }
+    }
+
+    /// The named forms take their closure with `@_inheritActorContext`, as Apple's do: written
+    /// in a view's body, it runs on the main actor. Without it the two closures ran off it at
+    /// once and one append to the model could be lost (the flake this test file had).
+    @Test func namedTasksRunOnTheBodysActor() async {
+        let model = Model()
+        _ = runtime(NamedThreads(model: model))
+        await settle(until: { model.log.count >= 2 })
+        #expect(model.log == ["main", "main"])
     }
 
     @Test func namedTasksRunAndRestartLikeTheUnnamedOnes() async {
         let model = Model()
         let r = runtime(Named(model: model))
-        await settle(until: { model.log.count >= 2 })
+        await settle(until: { Set(model.log).isSuperset(of: ["named", "id 0"]) })
         #expect(Set(model.log) == ["named", "id 0"])
         model.id = 1
         r.layout(in: size)
