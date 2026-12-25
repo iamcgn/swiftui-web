@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/ticks",
+  "frames" : {
+    "automatic" : {
+      "height" : 100,
+      "width" : 288,
+      "x" : 16,
+      "y" : 240
+    },
+    "automaticLabels" : {
+      "height" : 100,
+      "width" : 288,
+      "x" : 16,
+      "y" : 352
+    },
+    "fixed" : {
+      "height" : 100,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "label" : {
+      "height" : 100,
+      "width" : 288,
+      "x" : 16,
+      "y" : 128
+    }
+  },
+  "size" : {
+    "height" : 468,
+    "width" : 320
+  }
+}

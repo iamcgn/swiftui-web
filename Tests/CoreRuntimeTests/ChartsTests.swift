@@ -116,6 +116,37 @@ import Charts
         #expect(x.fraction(of: .date(jan)) == 0 && x.fraction(of: .date(apr)) == 1)
     }
 
+    /// `MarkStackingMethod` as Swift Charts applies it (measured, `charts/stacking`): shares out
+    /// of 100, a stack centred on zero, and marks left at zero; a stack's outer ends are the
+    /// ones its bars round.
+    @Test func stackingMethods() {
+        func model(_ stacking: MarkStackingMethod) -> _ChartModel {
+            _ChartModel(records: records {
+                ForEach(Self.sales + Self.stores) { sale in
+                    BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount), stacking: stacking)
+                        .foregroundStyle(by: .value("Kind", sale.kind))
+                }
+            }, configuration: _ChartConfiguration())
+        }
+        // Jan: 42 online, then 30 in store.
+        let normalized = model(.normalized)
+        #expect(normalized.records[0].yStart == .number(0))
+        #expect(abs((normalized.records[0].yEnd?.number ?? 0) - 42.0 / 72 * 100) < 1e-9)
+        // Every stack ends at exactly 100, so the domain stops there.
+        #expect(normalized.records[3].yEnd == .number(100) && normalized.records[4].yEnd == .number(100) && normalized.records[5].yEnd == .number(100))
+        #expect(normalized.y.domain.upperBound == 100)
+        let centred = model(.center)
+        #expect(centred.records[0].yStart == .number(-36) && centred.records[0].yEnd == .number(6))
+        #expect(centred.records[3].yStart == .number(6) && centred.records[3].yEnd == .number(36))
+        #expect(centred.records[0].roundsStart && !centred.records[0].roundsEnd)
+        #expect(!centred.records[3].roundsStart && centred.records[3].roundsEnd)
+        let unstacked = model(.unstacked)
+        #expect(unstacked.records[3].yStart == nil && unstacked.records[3].roundsEnd && unstacked.records[0].roundsEnd)
+        #expect(unstacked.y.domain.upperBound == 90)
+        let standard = model(.standard)
+        #expect(!standard.records[0].roundsEnd && standard.records[3].roundsEnd && !standard.records[3].roundsStart)
+    }
+
     @Test func stackingAndDodging() {
         let stacked = _ChartModel(records: records {
             ForEach(Self.sales + Self.stores) { sale in
@@ -203,6 +234,20 @@ import Charts
         let upper = _sectorPath(center: CGPoint(x: 100, y: 100), inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 1.5).boundingRect
         let lower = _sectorPath(center: CGPoint(x: 100, y: 100), inner: 50, outer: 100, start: 0, end: .pi / 2, inset: 1.5).boundingRect
         #expect(abs(lower.minY - upper.maxY - 3) < 0.01)
+        // cornerRadius rounds the corners between the edges and the arcs (charts/sectors): the
+        // plain ring's corner points fall outside, its middle stays, and a pie keeps its tip.
+        let c = CGPoint(x: 100, y: 100)
+        let plain = _sectorPath(center: c, inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 0)
+        let rounded = _sectorPath(center: c, inner: 50, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 10)
+        for corner in [CGPoint(x: 101, y: 1), CGPoint(x: 199, y: 99), CGPoint(x: 101, y: 49), CGPoint(x: 151, y: 99)] {
+            #expect(plain.contains(corner) && !rounded.contains(corner))
+        }
+        #expect(rounded.contains(CGPoint(x: 153, y: 47)) && rounded.contains(CGPoint(x: 103, y: 25)) && rounded.contains(CGPoint(x: 175, y: 97)))
+        let roundedPie = _sectorPath(center: c, inner: 0, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 10)
+        #expect(roundedPie.contains(CGPoint(x: 101, y: 99)) && !roundedPie.contains(CGPoint(x: 101, y: 1)))
+        // A ring thinner than two radii rounds by half its width.
+        let thin = _sectorPath(center: c, inner: 90, outer: 100, start: -.pi / 2, end: 0, inset: 0, cornerRadius: 20).boundingRect
+        #expect(thin.maxX <= 200.01 && thin.minY >= -0.01 && thin.width > 80)
         #expect(_sectorRadius(.inset(10), full: 100, automatic: 0) == 90 && _sectorRadius(.fixed(30), full: 100, automatic: 0) == 30 && _sectorRadius(.automatic, full: 100, automatic: 0) == 0)
         // The inner radius is resolved against the outer one, not the plot (#365).
         #expect(_sectorRadii(inner: .ratio(0.5), outer: .fixed(40), full: 100).inner == 20 && _sectorRadii(inner: .ratio(0.5), outer: .fixed(40), full: 100).outer == 40)
