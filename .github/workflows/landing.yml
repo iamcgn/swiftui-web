@@ -78,8 +78,8 @@ jobs:
           . ~/.swiftly/env.sh
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-${SWIFT_VERSION}-release/wasm-sdk/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-${SWIFT_VERSION}-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-${SWIFT_VERSION}-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
           scripts/objc-sdk/add-api-notes.sh
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
