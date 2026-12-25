@@ -133,8 +133,9 @@ Tier B in Chromium: `row1` 0.83 %, `row8` 0.62 %.
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
 sits at the top, and the collapsed bar is the plain ground over a 0.5 pt hairline (230) at 64.
-The frames are the same on both. The runtime still paints iOS 26's glass, so the scrolled steps of
-`ios/nav/subtitle-scroll` are compared by frames only; the iOS 27 look is open.
+The frames are the same on both. The runtime paints iOS 27.2's bar since 2026-12-24 (above), and
+since 2026-12-25 the scrolled steps of `ios/nav/subtitle-scroll` are compared by pixels too:
+Tier C `row1` 0.78 %, `row2` 0.65 %, `row8` 0.63 %.
 
 The large title's line starts 64 down (`ios/nav/basic` pixels: the S of "Settings" spans 76 to
 101; it was drawn 1.5 lower until 2026-12-23).

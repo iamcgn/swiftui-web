@@ -209,11 +209,9 @@ struct Bitmap {
         }
     }
 
-    /// Steps whose pixels are skipped (their frames are compared). ios/nav/subtitle-scroll comes
-    /// from iOS 27, whose bar over scrolled content is plain (the large title keeps its ink, the
-    /// collapsed bar is the ground over a hairline); the runtime paints iOS 26's glass and fading
-    /// title (ios/nav/scroll, Docs/elements/iOS.md).
-    static let stepFramesOnly: Set<String> = ["ios/nav/subtitle-scroll/row1", "ios/nav/subtitle-scroll/row2", "ios/nav/subtitle-scroll/row8"]
+    /// Steps whose pixels are skipped (their frames are compared). None now: ios/nav/subtitle-scroll
+    /// was here until the runtime drew iOS 27.2's bar over scrolled content (Docs/elements/iOS.md).
+    static let stepFramesOnly: Set<String> = []
 
     /// Tier A's rule: list-backed iOS fixtures (UIKit cells) and iOS symbols within 3 pt.
     static let approximatePrefixes = ["ios/list/", "ios/form/", "ios/nav/", "ios/dark/list", "ios/dark/form", "ios/dark/nav", "ios/symbol/", "ios/label/"]
