@@ -89,7 +89,7 @@ open class CAAnimation {
         let entries = self.entries(for: layer, window: 0...1)
         guard !entries.isEmpty else { return nil }
         let rate = speed > 0 ? Double(speed) : 1
-        let begin = beginTime > 0 ? beginTime - CACurrentMediaTime() : 0
+        let begin = beginTime > 0 ? beginTime - layerMediaTime() : 0
         let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
         if begin < 0 { group.start(after: -begin) }

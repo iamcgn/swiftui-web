@@ -1,5 +1,5 @@
 // When a Core Animation shows and how long it stays (Layers/CAAnimation.swift): a beginTime in
-// the layer's time (CACurrentMediaTime()'s) delays the start or, passed, starts part way; the
+// the layer's time (CACurrentMediaTime()'s, `layerMediaTime()` here) delays the start or, passed, starts part way; the
 // model shows during the delay unless the fill mode is backwards or both; speed scales the
 // clock; and an animation not removed on completion stays listed, showing its final value
 // only when it fills forwards, with its delegate told once.
@@ -39,7 +39,7 @@ import UIKit
     @Test func aLaterBeginTimeShowsTheModelUntilItStarts() {
         let (scene, layer) = setUp()
         let later = slide()
-        later.beginTime = CACurrentMediaTime() + 0.5
+        later.beginTime = layerMediaTime() + 0.5
         layer.add(later, forKey: "later")
         _ = scene.advanceFrame(elapsed: 0.25)
         #expect(x(layer) == 20, "\(x(layer))")   // the model: the delay hasn't run out
@@ -52,7 +52,7 @@ import UIKit
         for mode in [CAMediaTimingFillMode.backwards, .both] {
             layer.removeAllAnimations()
             let later = slide()
-            later.beginTime = CACurrentMediaTime() + 0.5
+            later.beginTime = layerMediaTime() + 0.5
             later.fillMode = mode
             layer.add(later, forKey: "later")
             _ = scene.advanceFrame(elapsed: 0.25)
@@ -61,11 +61,11 @@ import UIKit
     }
 
     @Test func aPassedBeginTimeStartsPartWay() {
-        let before = CACurrentMediaTime()
+        let before = layerMediaTime()
         let (_, layer) = setUp()
         // Half the time since `before` has gone by in an animation twice that long, as an app
         // staggering animations by subtracting from the current time has it.
-        let now = CACurrentMediaTime()
+        let now = layerMediaTime()
         let gone = min(0.5, (now - before) / 2)
         #expect(gone > 0)
         let started = slide(duration: 2 * gone)
