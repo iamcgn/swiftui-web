@@ -76,12 +76,18 @@ open class CAAnimation {
 
     public init() {}
 
-    /// The group that plays this animation on `layer` (nil when nothing animates).
+    /// The group that plays this animation on `layer` (nil when nothing animates). A beginTime
+    /// is in the layer's time, CACurrentMediaTime()'s: one ahead delays the start, one passed
+    /// starts part way through, and 0 starts now. A speed above 0 plays it that many times as
+    /// fast.
     func makeGroup(for layer: CALayer) -> UIViewAnimationGroup? {
         let entries = self.entries(for: layer, window: 0...1)
         guard !entries.isEmpty else { return nil }
-        let group = UIViewAnimationGroup(duration: duration, delay: max(0, beginTime), curve: curve)
+        let rate = speed > 0 ? Double(speed) : 1
+        let begin = beginTime > 0 ? beginTime - CACurrentMediaTime() : 0
+        let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
+        if begin < 0 { group.start(after: -begin) }
         for entry in entries { group.add(entry) }
         return group
     }
@@ -97,6 +103,7 @@ open class CAAnimation {
         if repeatDuration > 0, duration > 0 { group.repeatCount = repeatDuration / duration }
         group.autoreverses = autoreverses
         group.retainsFinalValue = !isRemovedOnCompletion && (fillMode == .forwards || fillMode == .both)
+        group.fillsBackwards = fillMode == .backwards || fillMode == .both
     }
 }
 
@@ -550,7 +557,9 @@ extension CALayer {
         anim.delegate?.animationDidStart(anim)
         group.completion = { [weak self, weak anim, weak group] finished in
             guard let anim else { return }
-            if let self, let group, self.explicitAnimations[name]?.group === group, !group.retainsFinalValue { self.explicitAnimations.removeValue(forKey: name) }
+            // Removed on completion unless told not to: then it stays listed (its key, its
+            // animation), showing its final value only when it fills forwards.
+            if let self, let group, self.explicitAnimations[name]?.group === group, anim.isRemovedOnCompletion { self.explicitAnimations.removeValue(forKey: name) }
             anim.delegate?.animationDidStop(anim, finished: finished)
         }
         UIKitScene.shared.add(group)
@@ -561,7 +570,8 @@ extension CALayer {
         entry.group.removeFromLayers()
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
-        entry.animation.delegate?.animationDidStop(entry.animation, finished: false)
+        // One that already finished told its delegate then.
+        if !entry.group.isFinished { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
         setNeedsDisplay()
     }
 

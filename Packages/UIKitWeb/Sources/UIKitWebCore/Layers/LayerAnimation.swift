@@ -156,6 +156,9 @@ final class UIViewAnimationGroup {
     /// A Core Animation that keeps its final value (`fillMode` forwards without removal):
     /// finished, it stays on its layers at progress 1 until removed.
     var retainsFinalValue = false
+    /// Whether the start values show while the delay runs (a block animation's, and a Core
+    /// Animation's with `fillMode` backwards or both); otherwise the model shows until it starts.
+    var fillsBackwards = true
     /// A property animator's group runs backwards after `isReversed` (the entries swap ends).
     private(set) var isReversed = false
     struct Entry {
@@ -239,6 +242,11 @@ final class UIViewAnimationGroup {
         entry.layer?.animatingGroups.append(self)
     }
 
+    /// Starts the clock part way through the run (a Core Animation whose beginTime has passed).
+    func start(after offset: Double) {
+        elapsed = max(0, offset)
+    }
+
     /// Moves the clock; returns whether the group still runs. A finished group leaves its
     /// layers unless it retains its final value (`removeFromLayers` takes it off then).
     func advance(by seconds: Double) -> Bool {
@@ -306,6 +314,7 @@ final class UIViewAnimationGroup {
     /// layer's own value, which an additive entry adds to).
     func presented(_ layer: CALayer, _ property: AnimatableProperty, model: AnimatableValue? = nil) -> AnimatableValue? {
         guard let entry = entries.first(where: { $0.layer === layer && $0.property == property }) else { return nil }
+        if !fillsBackwards, elapsed < delay { return nil }
         // The entry's own window of the cycle, eased by its curve (or the group's).
         let cycle = cycleFraction
         let local = entry.end > entry.start ? min(1, max(0, (cycle - entry.start) / (entry.end - entry.start))) : 1
