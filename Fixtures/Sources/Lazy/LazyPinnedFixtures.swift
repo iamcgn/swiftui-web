@@ -211,5 +211,54 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks]
+    /// One line of probed cells in a lazy horizontal grid of a given height (`lazy/hgrid-tracks`).
+    struct RowTrackGrid: View {
+        let name: String
+        let height: CGFloat
+        let rows: [GridItem]
+        let cells: Int
+
+        init(_ name: String, height: CGFloat = 120, _ rows: [GridItem], cells: Int? = nil) {
+            self.name = name
+            self.height = height
+            self.rows = rows
+            self.cells = cells ?? rows.count
+        }
+
+        var body: some View {
+            LazyHGrid(rows: rows, spacing: 4) {
+                ForEach(0..<cells, id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: 10).probe("\(name)\(index)")
+                }
+            }
+            .frame(height: height)
+            .probe(name)
+        }
+    }
+
+    /// How a lazy horizontal grid shares its height among its row tracks, and how wide it is:
+    /// flexible rows with a maximum or a minimum, minimums that do not fit, adaptive rows with
+    /// a maximum, beside a flexible row and after a fixed one, and a second column of cells.
+    public static let hgridTracks = Fixture("lazy/hgrid-tracks", size: CGSize(width: 320, height: 260)) {
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                RowTrackGrid("cappedFirst", [GridItem(.flexible(maximum: 30)), GridItem(.flexible()), GridItem(.fixed(20))])
+                RowTrackGrid("cappedLast", [GridItem(.flexible()), GridItem(.flexible(maximum: 20))])
+                RowTrackGrid("cascade", [GridItem(.flexible(maximum: 20)), GridItem(.flexible(maximum: 30)), GridItem(.flexible())])
+                RowTrackGrid("minFirst", height: 80, [GridItem(.flexible(minimum: 60)), GridItem(.flexible())])
+                RowTrackGrid("minBoth", height: 80, [GridItem(.flexible(minimum: 50)), GridItem(.flexible(minimum: 50)), GridItem(.flexible())])
+                RowTrackGrid("thirds", height: 100, [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())])
+            }
+            HStack(alignment: .top, spacing: 8) {
+                RowTrackGrid("adaptiveMax", [GridItem(.adaptive(minimum: 20, maximum: 25))], cells: 7)
+                RowTrackGrid("adaptiveMixed", [GridItem(.adaptive(minimum: 20)), GridItem(.flexible())], cells: 6)
+                RowTrackGrid("adaptiveFixed", [GridItem(.fixed(40)), GridItem(.adaptive(minimum: 20, maximum: 24), spacing: 2)], cells: 6)
+                RowTrackGrid("aligned", [GridItem(.fixed(30), alignment: .top), GridItem(.flexible(maximum: 40), alignment: .bottom), GridItem(.flexible())], cells: 5)
+                RowTrackGrid("wrapped", [GridItem(.flexible()), GridItem(.flexible())], cells: 5)
+            }
+        }
+        .padding(8)
+    }
+
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks, hgridTracks]
 }

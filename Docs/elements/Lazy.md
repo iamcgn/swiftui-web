@@ -147,3 +147,22 @@ under a pinned header reaches the rows it covers; `ForEach` elements with severa
 children estimate as their sum; grids inside `ScrollView` with unbounded proposals (flexible
 tracks fall back to their minimum); duplicate ids across sections (Apple drops the cells, ours
 shows them).
+
+## Measured (macOS 27.0.1, `lazy/hgrid-tracks`, 2026-12-25)
+
+Eleven `LazyHGrid`s of 10 pt wide cells, 120, 100 or 80 pt high, captured twice with identical
+frames and pixels. The rows resolve down the height as a `LazyVGrid`'s columns do across the
+width, and ours matched every frame without a change:
+
+| Case | Measured |
+|---|---|
+| `flexible(maximum: 30)`, `flexible()`, `fixed(20)` in 120 | 30, 54, 20: each row offered what is left over the rows still to come |
+| `flexible()`, `flexible(maximum: 20)` in 120 | 56 and 20: the tracks are 84 with their spacing and sit centred in the height (from y 18) |
+| `flexible(minimum: 50)` twice and `flexible()` in 80 | 50, 50, 10: 126 with spacing, centred over the height (from y -23) |
+| `adaptive(minimum: 20, maximum: 25)` in 120 | four rows of 24 |
+| `adaptive(minimum: 20)` beside `flexible()` | two rows of 24 and one of 56 |
+| `fixed(40)`, then `adaptive(minimum: 20, maximum: 24)` with spacing 2 | 40, then three rows of 22.67 |
+| Width | the columns of cells with the grid's spacing: 10, 24 or 38 for one, two or three columns |
+
+Cells fill their row's height whatever the item's alignment, as the cells here have no height
+of their own. Not measured: cells smaller than their row under an item alignment.
