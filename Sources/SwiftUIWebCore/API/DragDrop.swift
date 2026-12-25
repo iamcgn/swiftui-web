@@ -70,6 +70,11 @@ public struct _TransferItem {
 
     /// This item followed by the drag's other items.
     package var allItems: [_TransferItem] { [self] + additional }
+    /// The operations the drag's source allows within the app (`dragConfiguration`); copy for
+    /// a drag from outside.
+    package var suggestedOperations: DropOperation.Set { configuredOperations ?? .copy }
+    /// The operations a source's `dragConfiguration` allows within the app, if it set one.
+    package var configuredOperations: DropOperation.Set?
 
     package var isExternal: Bool { !external.isEmpty }
     /// An outside drag that was only announced: its types are known, its data comes with the drop.
