@@ -116,6 +116,37 @@ import Charts
         #expect(x.fraction(of: .date(jan)) == 0 && x.fraction(of: .date(apr)) == 1)
     }
 
+    /// `MarkStackingMethod` as Swift Charts applies it (measured, `charts/stacking`): shares out
+    /// of 100, a stack centred on zero, and marks left at zero; a stack's outer ends are the
+    /// ones its bars round.
+    @Test func stackingMethods() {
+        func model(_ stacking: MarkStackingMethod) -> _ChartModel {
+            _ChartModel(records: records {
+                ForEach(Self.sales + Self.stores) { sale in
+                    BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount), stacking: stacking)
+                        .foregroundStyle(by: .value("Kind", sale.kind))
+                }
+            }, configuration: _ChartConfiguration())
+        }
+        // Jan: 42 online, then 30 in store.
+        let normalized = model(.normalized)
+        #expect(normalized.records[0].yStart == .number(0))
+        #expect(abs((normalized.records[0].yEnd?.number ?? 0) - 42.0 / 72 * 100) < 1e-9)
+        // Every stack ends at exactly 100, so the domain stops there.
+        #expect(normalized.records[3].yEnd == .number(100) && normalized.records[4].yEnd == .number(100) && normalized.records[5].yEnd == .number(100))
+        #expect(normalized.y.domain.upperBound == 100)
+        let centred = model(.center)
+        #expect(centred.records[0].yStart == .number(-36) && centred.records[0].yEnd == .number(6))
+        #expect(centred.records[3].yStart == .number(6) && centred.records[3].yEnd == .number(36))
+        #expect(centred.records[0].roundsStart && !centred.records[0].roundsEnd)
+        #expect(!centred.records[3].roundsStart && centred.records[3].roundsEnd)
+        let unstacked = model(.unstacked)
+        #expect(unstacked.records[3].yStart == nil && unstacked.records[3].roundsEnd && unstacked.records[0].roundsEnd)
+        #expect(unstacked.y.domain.upperBound == 90)
+        let standard = model(.standard)
+        #expect(!standard.records[0].roundsEnd && standard.records[3].roundsEnd && !standard.records[3].roundsStart)
+    }
+
     @Test func stackingAndDodging() {
         let stacked = _ChartModel(records: records {
             ForEach(Self.sales + Self.stores) { sale in

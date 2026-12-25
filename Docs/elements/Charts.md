@@ -16,7 +16,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `PlottableValue.value(_:_:)`, `Plottable` (numbers, strings, dates, raw-representable enums), `.value(_:_:unit:)` for dates | implemented |
 | `foregroundStyle(by:)` with the palette and a legend, `foregroundStyle(_:)` (colours, gradients through the canvas), `opacity`, `cornerRadius`, `lineStyle`, `interpolationMethod` (linear, steps, Catmull-Rom; monotone and cardinal as Catmull-Rom), `symbol`, `symbolSize`, `position(by:)` (dodged bars), `offset`, `zIndex` | implemented |
 | `annotation(position:alignment:spacing:content:)` | implemented: the view is a canvas symbol placed against the mark's frame (overflow resolution accepted) |
-| Stacking: bars and areas sharing a position stack by their series (positives up, negatives down) | implemented |
+| Stacking: bars and areas sharing a position stack by their series (positives up, negatives down), by `MarkStackingMethod` (`standard`, `normalized`, `center`, `unstacked`) | implemented as measured (`charts/stacking`, below) |
 | `chartXAxis` / `chartYAxis` (`.hidden`, `AxisMarks` with `values:` automatic, `.stride(by:)`, explicit values, calendar strides; `AxisGridLine`, `AxisTick`, `AxisValueLabel` plain, fixed text, `format:`, custom content; `AxisMarks(format:values:)`; `position: .leading`; marks per value) | implemented (ticks are not drawn: Swift Charts' default ticks are invisible on macOS; custom tick strokes are ignored) |
 | `chartXScale` / `chartYScale(domain:)` (numbers, dates, categories), `chartForegroundStyleScale` (mapping, range, domain + range), `chartSymbolScale` | implemented |
 | `chartLegend(.hidden)`, `chartLegend(position:)` (bottom, top, leading, trailing) | implemented |
@@ -30,7 +30,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | Temporal axes: the domain is the data's extent; ticks at years, months, days or hours by the span, labelled "2026", "Jan", "12", "3 PM" | implemented (approximate: Swift Charts' label formats vary with the span) |
 | `chartScrollableAxes`, `chartXSelection`, `chartGesture`, `chartXVisibleDomain`, the accessibility modifiers, `clipShape`, `shadow`, `blur` on marks | accepted, no effect |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
-| `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default marks draw no ticks, as Swift Charts' do not |
+| `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default x marks run their dashed line on through the labels' block, the default y marks draw no tick (`charts/bar`, `charts/stacking`) |
 | `MapKit`-style `chartPlotStyle` gestures, log scales, `MarkStackingMethod` other than standard, label collision handling beyond dropping the one past the plot's end | missing |
 
 ## The measurements (macOS 27, `charts/*` goldens)
@@ -73,7 +73,7 @@ four).
 
 | Case | Measured |
 |---|---|
-| Default marks (`charts/bar`) | no tick is drawn |
+| Default marks (`charts/bar`, `charts/stacking`) | x axis: each vertical grid line runs on below the plot through the labels' block (20 pt), in the same dashes without a break; y axis: nothing past the plot |
 | Where a tick is | a line from the plot's edge outwards, centred on the value's position; on a nominal axis one at every band edge (seven for six bands), with `centered: true` and `centered: false` alike |
 | `AxisTick(length: 8)` with labels, x axis | 8 pt below the plot; the room under the plot grows from 20 to 28, and the labels stay 8 pt below the plot |
 | `AxisTick(length: 6)` with labels, x axis | 6 pt; the room is 26 |
@@ -87,3 +87,22 @@ Not measured: a tick's default colour and line width (ours uses the grid line's 
 `.label` and `.longestLabel` on the x axis (ours runs through the labels' block), the
 `extendPastBy:` forms (ours adds the length, and that much room on the y axis), and a
 fixed-length x tick without labels (ours takes its length as room).
+
+## Stacking methods and bar ends (macOS 27.0.1, Swift Charts, `charts/stacking`, 2026-12-25)
+
+Six 288 × 96 charts of two series over six months (bars by each method, areas normalized and
+centred), read from the picture; captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| `.standard` | each value starts where the one before it ended; the y domain covers the sums (0 to 150 for sums up to 135) |
+| `.normalized` | each value is its share of the position's total out of 100: every stack ends at 100, and the axis reads 0, 25, 50, 75, 100 |
+| `.center` | the stack starts half its total below zero, so it is centred on zero; the axis reads −100 to 100 for totals up to 135 |
+| `.unstacked` | every mark starts at zero and later marks paint over earlier ones; the y domain covers the largest value, not the sums |
+| Areas | the same per x: normalized bands fill the plot to 100, centred bands straddle zero |
+| A bar's ends without `cornerRadius` | the outer ends of a stack are rounded by 2 pt: the value end of a bar on its own (and of every unstacked bar), the last bar's end in a stack, and the first bar's start too in a centred stack; bars inside a stack meet square. With this `charts/bar` matches to 0.00 % |
+
+Not measured: stacks mixing positive and negative values under `normalized` and `center` (ours
+takes shares of the sum of magnitudes, and centres one stack), horizontal stacks (the same code
+along x), and which ends a stacked bar rounds when `cornerRadius` is set (ours rounds each
+bar's value end, as before).

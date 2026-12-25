@@ -410,11 +410,14 @@ struct _ChartPainter {
             } else {
                 positions = model.x.ticks.enumerated().map { ($0.element.fraction * plot.width + plot.minX, gridPart(xParts(for: $0.element, index: $0.offset, count: model.x.ticks.count))) }
             }
+            // The default marks' line runs on below the plot through the labels' block, in the
+            // same dashes (measured, `charts/bar` and `charts/stacking`).
+            let below = configuration.xAxis.marks == nil && geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
             for (x, part) in positions {
                 guard let part else { continue }
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.minY))
-                line.addLine(to: CGPoint(x: x, y: plot.maxY))
+                line.addLine(to: CGPoint(x: x, y: plot.maxY + below))
                 context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: true, custom: part.stroke ?? configuration.xAxis.marks?.first?.stroke))
             }
         }
@@ -436,7 +439,7 @@ struct _ChartPainter {
         }
     }
 
-    /// The ticks an axis's marks ask for (`AxisTick`; the default marks draw none), measured on
+    /// The ticks an axis's marks ask for (`AxisTick`; the default marks' line below the plot is the grid line's, in `paintGrid`), measured on
     /// macOS 27 in `charts/ticks`: a line from the plot's edge outwards, centred on the value's
     /// position, or on each band edge of a nominal axis whether or not the tick is `centered`.
     /// A fixed length is that long. An automatic x tick is 4 pt, or runs through the labels'
@@ -652,7 +655,7 @@ struct _ChartPainter {
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(barPath(rect, radius: r.cornerRadius, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
+            withOpacity(r) { ctx in ctx.fill(barPath(rect, for: r, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
         } else if let yv = yValue {
             guard let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical).map({ ($0.0, $0.1) }) else { return nil }
             var xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX
@@ -671,7 +674,7 @@ struct _ChartPainter {
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(barPath(rect, radius: r.cornerRadius, towards: xEnd >= xStart ? .trailing : .leading), with: shading(r)) }
+            withOpacity(r) { ctx in ctx.fill(barPath(rect, for: r, towards: xEnd >= xStart ? .trailing : .leading), with: shading(r)) }
         } else {
             return nil
         }
@@ -688,6 +691,32 @@ struct _ChartPainter {
 
     /// Bars round the corners at their value end only (measured: a 4 pt radius leaves the
     /// baseline end square).
+    /// Swift Charts' own rounding of a bar's outer ends (measured on macOS 27, `charts/stacking`).
+    static let barCornerRadius: CGFloat = 2
+
+    /// A bar's outline. With `cornerRadius(_:)` its value end is rounded by that radius; without,
+    /// the ends that are its stack's outer ends are rounded by 2 pt: the value end of a bar on
+    /// its own or the last of a stack, and both ends of a centred stack (measured,
+    /// `charts/stacking`: bars inside a stack meet square).
+    private func barPath(_ rect: CGRect, for record: _MarkRecord, towards edge: Edge) -> Path {
+        if record.hasCornerRadius { return barPath(rect, radius: record.cornerRadius, towards: edge) }
+        switch (record.roundsStart, record.roundsEnd) {
+        case (false, false): return Path(rect)
+        case (true, true):
+            let r = min(Self.barCornerRadius, rect.width / 2, rect.height / 2)
+            return Path(roundedRect: rect, cornerRadius: r, style: .circular)
+        case (false, true): return barPath(rect, radius: Self.barCornerRadius, towards: edge)
+        case (true, false):
+            let opposite: Edge = switch edge {
+            case .top: .bottom
+            case .bottom: .top
+            case .leading: .trailing
+            case .trailing: .leading
+            }
+            return barPath(rect, radius: Self.barCornerRadius, towards: opposite)
+        }
+    }
+
     private func barPath(_ rect: CGRect, radius: CGFloat, towards edge: Edge) -> Path {
         guard radius > 0 else { return Path(rect) }
         let r = min(radius, rect.width / 2, rect.height / 2)

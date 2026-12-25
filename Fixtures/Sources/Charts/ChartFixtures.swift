@@ -154,7 +154,51 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks]
+    /// Two series of bars at each month under one stacking method (`charts/stacking`).
+    struct StackedBars: View {
+        let name: String
+        let stacking: MarkStackingMethod
+
+        var body: some View {
+            Chart(ChartFixtures.sales + ChartFixtures.stores) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount), stacking: stacking)
+                    .foregroundStyle(by: .value("Kind", sale.kind))
+            }
+            .chartLegend(.hidden)
+            .probe(name)
+        }
+    }
+
+    /// Two area series under one stacking method (`charts/stacking`).
+    struct StackedAreas: View {
+        let name: String
+        let stacking: MarkStackingMethod
+
+        var body: some View {
+            Chart(ChartFixtures.sales + ChartFixtures.stores) { sale in
+                AreaMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount), stacking: stacking)
+                    .foregroundStyle(by: .value("Kind", sale.kind))
+            }
+            .chartLegend(.hidden)
+            .probe(name)
+        }
+    }
+
+    /// The four stacking methods on bars, and the two that move an area's baseline: standard
+    /// sums, normalized shares of each total, centred stacks and unstacked marks from zero.
+    public static let stacking = Fixture("charts/stacking", size: CGSize(width: 320, height: 668)) {
+        VStack(spacing: 12) {
+            StackedBars(name: "standard", stacking: .standard)
+            StackedBars(name: "normalized", stacking: .normalized)
+            StackedBars(name: "center", stacking: .center)
+            StackedBars(name: "unstacked", stacking: .unstacked)
+            StackedAreas(name: "areaNormalized", stacking: .normalized)
+            StackedAreas(name: "areaCenter", stacking: .center)
+        }
+        .padding(16)
+    }
+
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking]
 }
 #else
 public enum ChartFixtures {
