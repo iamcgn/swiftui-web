@@ -381,6 +381,51 @@ import Charts
         #expect(centred.center(plot: CGRect(x: 36, y: 0, width: 228, height: 76), chart: chart) == CGPoint(x: 150, y: 112))
     }
 
+    /// Two titles on one edge share a strip, and a y title above or below lies along the
+    /// chart's width at its axis's side (measured, `charts/title-pairs`).
+    @Test func twoAxisTitlesOnOneEdgeShareAStrip() {
+        let chart = CGRect(x: 0, y: 0, width: 288, height: 120)
+        let title = CGSize(width: 28, height: 14)
+        func slot(_ axis: Axis, _ position: AnnotationPosition, alignment: Alignment? = nil, sharing: _AxisTitleSlot? = nil, in rect: inout CGRect) -> _AxisTitleSlot {
+            var configuration = _AxisConfiguration()
+            configuration.labelPosition = position
+            configuration.labelAlignment = alignment
+            return _AxisTitleSlot(axis: axis, configuration: configuration, size: title, yAxisLeading: false, sharing: sharing, taking: &rect)
+        }
+        let plot = CGRect(x: 0, y: 24, width: 264, height: 72)
+        // Both above: one row, the x title leading on the plot, the y title at the chart's end.
+        var rect = chart
+        var x = slot(.horizontal, .top, in: &rect)
+        var y = slot(.vertical, .automatic, sharing: x, in: &rect)
+        #expect(rect == CGRect(x: 0, y: 24, width: 288, height: 96))
+        #expect(x.center(plot: plot, chart: chart) == CGPoint(x: 14, y: 8))
+        #expect(y.center(plot: plot, chart: chart) == CGPoint(x: 274, y: 8))
+        // Both below: the y title without an alignment is still at the chart's trailing edge.
+        rect = chart
+        x = slot(.horizontal, .automatic, in: &rect)
+        y = slot(.vertical, .bottom, sharing: x, in: &rect)
+        #expect(rect == CGRect(x: 0, y: 0, width: 288, height: 96))
+        #expect(x.center(plot: plot, chart: chart) == CGPoint(x: 14, y: 112))
+        #expect(y.center(plot: plot, chart: chart) == CGPoint(x: 274, y: 112))
+        // Both at the leading side: one column, the two over each other.
+        rect = chart
+        x = slot(.horizontal, .leading, in: &rect)
+        y = slot(.vertical, .leading, sharing: x, in: &rect)
+        #expect(rect == CGRect(x: 24, y: 0, width: 264, height: 120))
+        #expect(x.center(plot: plot, chart: chart) == y.center(plot: plot, chart: chart))
+        // Trailing alignments above: the x title ends at the plot's edge, the y title at the chart's.
+        rect = chart
+        x = slot(.horizontal, .top, alignment: .trailing, in: &rect)
+        y = slot(.vertical, .top, alignment: .trailing, sharing: x, in: &rect)
+        #expect(x.center(plot: plot, chart: chart) == CGPoint(x: 250, y: 8))
+        #expect(y.center(plot: plot, chart: chart) == CGPoint(x: 274, y: 8))
+        // Titles on different edges keep a strip each.
+        rect = chart
+        x = slot(.horizontal, .automatic, in: &rect)
+        y = slot(.vertical, .automatic, sharing: x, in: &rect)
+        #expect(rect == CGRect(x: 0, y: 24, width: 288, height: 72))
+    }
+
     @Test func barChartGeometryMatchesTheMeasurements() {
         // charts/bar: 288 × 208 inside 16 pt padding; the y column takes 24 (a 20 pt "100" + 4),
         // the x labels 20 below; bars 70 % of a 44 pt band from a 188 pt plot.

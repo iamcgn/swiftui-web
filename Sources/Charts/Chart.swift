@@ -425,7 +425,7 @@ struct _ChartPainter {
             titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
         }
         if configuration.yAxisLabel != nil {
-            titles.append(_AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
+            titles.append(_AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, sharing: titles.first, taking: &plot))
         }
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)

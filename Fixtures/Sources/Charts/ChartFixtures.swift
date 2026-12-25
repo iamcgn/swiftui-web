@@ -687,7 +687,31 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners]
+    /// Two axis titles on one edge of the chart (`charts/title-pairs`): both above, both below,
+    /// both at the leading side, and both above at the trailing end.
+    public static let titlePairs = Fixture("charts/title-pairs", size: CGSize(width: 320, height: 548)) {
+        VStack(spacing: 12) {
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel("Sales")
+                .probe("bothTop")
+            TitleChart()
+                .chartXAxisLabel("Month")
+                .chartYAxisLabel(position: .bottom) { Text("Sales").foregroundStyle(.red) }
+                .probe("bothBottom")
+            TitleChart()
+                .chartXAxisLabel(position: .leading) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel(position: .leading) { Text("Sales").foregroundStyle(.blue) }
+                .probe("bothLeading")
+            TitleChart()
+                .chartXAxisLabel(position: .top, alignment: .trailing) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel(position: .top, alignment: .trailing) { Text("Sales").foregroundStyle(.blue) }
+                .probe("bothTopTrailing")
+        }
+        .padding(16)
+    }
+
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs]
 }
 #else
 public enum ChartFixtures {

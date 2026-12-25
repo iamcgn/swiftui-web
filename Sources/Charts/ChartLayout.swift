@@ -845,7 +845,10 @@ package struct _AxisTitleSlot {
 
     package var isColumn: Bool { edge == .leading || edge == .trailing }
 
-    package init(axis: Axis, configuration: _AxisConfiguration, size: CGSize, yAxisLeading: Bool, taking rect: inout CGRect) {
+    /// `sharing`: the title placed before this one. Two titles on one edge of the chart lie in
+    /// one strip (`charts/title-pairs`: an x and a y title both above share the row, and two
+    /// at the leading side are drawn over each other), so the second takes no room of its own.
+    package init(axis: Axis, configuration: _AxisConfiguration, size: CGSize, yAxisLeading: Bool, sharing earlier: _AxisTitleSlot? = nil, taking rect: inout CGRect) {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
@@ -856,8 +859,10 @@ package struct _AxisTitleSlot {
             edge = axis == .horizontal ? .bottom : .top
             alignment = axis == .horizontal ? .leading : (yAxisLeading ? .leading : .trailing)
             alongChart = axis == .vertical
-        case .top: edge = .top; alignment = .leading
-        case .bottom: edge = .bottom; alignment = .leading
+        // A y title above or below lies along the chart's width at the axis's side, as the
+        // automatic one does (`charts/title-pairs` `bothBottom`, `bothTopTrailing`).
+        case .top: edge = .top; alignment = axis == .horizontal || yAxisLeading ? .leading : .trailing; alongChart = axis == .vertical
+        case .bottom: edge = .bottom; alignment = axis == .horizontal || yAxisLeading ? .leading : .trailing; alongChart = axis == .vertical
         case .leading: edge = .leading; alignment = .center
         case .trailing: edge = .trailing; alignment = .center
         case .topLeading: edge = .top; alignment = .leading; corner = .leading
@@ -868,6 +873,10 @@ package struct _AxisTitleSlot {
         }
         if corner == nil, let own = configuration.labelAlignment { alignment = own }
         strip = rect
+        if let earlier, earlier.edge == edge, edge != .overlay, corner == nil {
+            strip = earlier.strip
+            return
+        }
         switch edge {
         case .top:
             strip.size.height = thickness

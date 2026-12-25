@@ -180,8 +180,23 @@ Four 288 × 120 bar charts, captured twice with identical frames and pixels.
 Ours was 18.60 % of pixels off (body-size primary text, never turned, always top-trailing and
 bottom-centre) and is 0.21 %; every title's ink box is within half a point of Apple's. Not
 measured: `.overlay`, the other three corners (mirrored from `.topLeading`), a y title without a
-position beside a leading y axis (ours puts it at the chart's leading edge), two titles on one
-edge, and titles on a pie.
+position beside a leading y axis (ours puts it at the chart's leading edge), and titles on a pie.
+
+### Two titles on one edge (`charts/title-pairs`, 2026-12-25)
+
+Four 288 × 120 bar charts, captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| x title `.top`, y title with no position | one 16 pt row above the plot: the x title leading on the plot, the y title trailing at the chart's edge |
+| x title with no position, y title `.bottom` | one row below the x labels: the x title leading on the plot, the y title trailing at the chart's edge. A y title above or below lies along the chart's width at its axis's side, as the automatic one does |
+| both `.leading` | one 16 pt column: both turned and centred on the plot's height, drawn over each other |
+| both `.top`, `alignment: .trailing` | one row: the x title ends at the plot's trailing edge, the y title at the chart's, so they run into each other |
+
+Ours gave each title a strip of its own, and put a y title above or below at the plot's leading
+edge: 13.46 % of pixels off, now 0.10 %. Not measured: two titles of different heights or
+spacings on one edge (ours uses the first title's strip), and a pair at the trailing side or in
+a corner.
 
 ## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
 
