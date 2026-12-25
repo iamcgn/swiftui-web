@@ -51,6 +51,17 @@ extension PlatformMetricsTable {
         t.searchScopeBandHeight = 44
         t.searchCancelTop = 0
         t.searchTokenLeading = 0
+        // iOS 26.0's switch (and 27.0's): a 66 × 30 frame (ios/representable/controls).
+        t.switchFrameSize = CGSize(width: 66, height: 30)
+        t.switchSize = CGSize(width: 68, height: 30)
+        t.switchKnobSize = CGSize(width: 38, height: 25)
+        t.switchKnobInset = 2.5
+        t.switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)
+        t.switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)
+        // iOS 26.0: an empty plain field is 26 pt like one with text, and a borderless button
+        // keeps the plain 8 below it (ios/representable/controls).
+        t.textFieldPlainEmptyExtraHeight = 1.5
+        t.buttonLabelSpacesBelow = false
     }
 
     package static let macOS26: PlatformMetricsTable = {

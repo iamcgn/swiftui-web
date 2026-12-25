@@ -43,13 +43,18 @@ extension PlatformMetricsTable {
         t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
-        // Toggle (ios/toggle/basic, ios/controls/settings): iOS 26's switch has a 66 × 30 frame at
-        // the row's trailing edge and a 68 × 30 capsule from the frame's leading edge (2 past its
-        // trailing one), a 38 × 25 white pill knob 2.5 in from either end, green (52, 199, 89) when on.
-        t.switchFrameSize = CGSize(width: 66, height: 30)
-        t.switchSize = CGSize(width: 68, height: 30)
-        t.switchKnobSize = CGSize(width: 38, height: 25)
-        t.switchKnobInset = 2.5
+        // Toggle (ios/toggle/basic, ios/controls/settings): iOS 27.2's switch has a 61 × 28 frame
+        // at the row's trailing edge and a 63 × 27 capsule from the frame's leading edge (2 past
+        // its trailing one), a 37 × 24 white pill knob 2 in from either end, green (52, 199, 89)
+        // when on. iOS 26.0 and 27.0: a 66 × 30 frame, a 68 × 30 capsule, a 38 × 25 knob 2.5 in.
+        t.switchFrameSize = CGSize(width: 61, height: 28)
+        t.switchSize = CGSize(width: 63, height: 27)
+        t.switchKnobSize = CGSize(width: 37, height: 24)
+        t.switchKnobInset = 2
+        // The off track is the tertiary label colour on 27.2: (60, 60, 67) at 76/255, and
+        // (235, 235, 245) at 76/255 in the dark appearance (ios/toggle/basic, ios/dark/controls).
+        t.switchOffColor = RGBA(r: 60, g: 60, b: 67, a: 76.0 / 255)
+        t.switchOffColorDark = RGBA(r: 235, g: 235, b: 245, a: 76.0 / 255)
         t.switchLabelSpacing = 8
         // Slider (ios/slider/basic, iOS 26): 31 pt rows, a 6 pt track with the accent fill, a
         // 38 × 25 capsule thumb (its shadow 13/255 above, 18/255 below, fading over some 12 pt),
@@ -93,7 +98,8 @@ extension PlatformMetricsTable {
         t.textCaretUsesAccent = true
         t.textSelectionColor = RGBA(r: 0, g: 122, b: 255, a: 0.2)       // unverified: the tint at 20 %
         t.textFieldPlainExtraHeight = 1.5
-        t.textFieldPlainEmptyExtraHeight = 1.5                          // ios/dark/controls `emptyField`: 26 with only the placeholder, like with text
+        t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
+        t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
         t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
         t.textFieldVerticalTextShift = -1.5

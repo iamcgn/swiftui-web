@@ -643,6 +643,7 @@ extension PlatformMetrics {
     package static var panRestInterval: Double { current.panRestInterval }
     package static var touchHoldInterval: Double { current.touchHoldInterval }
     package static var switchFrameSize: CGSize { current.switchFrameSize }
+    package static var buttonLabelSpacesBelow: Bool { current.buttonLabelSpacesBelow }
     package static var switchOnColor: RGBA { current.switchOnColor }
     package static var switchOnColorDark: RGBA { current.switchOnColorDark }
     package static var switchOffColor: RGBA { current.switchOffColor }
