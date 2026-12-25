@@ -290,7 +290,9 @@ final class Gallery {
                 // An iPhone draws a black window behind a dark fixture; the page stays light.
                 .background(fixture.platform == .iOS && fixture.colorScheme == .dark ? Color.black : Color.clear)
                 .environment(\.colorScheme, fixture.colorScheme)
-                .environment(\.platformProfile, fixture.platform == .iOS ? .iOS : .macOS)
+                // The previous baseline's profile while the fixture's golden is still from it
+                // (decision 0028), as FixtureRunner does natively.
+                .environment(\.platformProfile, fixture.baselineProfile)
                 .coordinateSpace(name: fixtureRootSpace)
                 .onPreferenceChange(ProbeKey.self) { [weak self] frames in
                     // Same probe path as the Apple harness; published for Playwright/tier-b.mjs.
