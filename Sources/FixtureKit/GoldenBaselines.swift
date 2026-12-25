@@ -56,8 +56,6 @@ public enum GoldenBaselines {
         "image/swap",
         "image/template",
         "image/tiling",
-        "ios/representable/form",
-        "ios/representable/list",
         "layout/alignment-guide",
         "layout/divider",
         "layout/fixed-size",
