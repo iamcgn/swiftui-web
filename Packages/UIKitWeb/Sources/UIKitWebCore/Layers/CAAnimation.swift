@@ -232,8 +232,13 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     open var path: Path?
     open var calculationMode: CAAnimationCalculationMode = .linear
     open var rotationMode: CAAnimationRotationMode?
-    /// Stored; each span uses the animation's own curve.
+    /// Each span's timing function, from one keyframe to the next (ignored when paced, as in
+    /// Core Animation); the animation's own timingFunction maps the whole track's time.
     open var timingFunctions: [CAMediaTimingFunction]?
+    /// The cubic modes' spline: each keyframe's tension, continuity and bias (none: zero).
+    open var tensionValues: [NSNumber]?
+    open var continuityValues: [NSNumber]?
+    open var biasValues: [NSNumber]?
 
     var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
@@ -268,7 +273,16 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         } else {
             times = converted.indices.map { converted.count > 1 ? Double($0) / Double(converted.count - 1) : 0 }
         }
-        return [entry(layer: layer, property: property.property, window: window, keyframes: Array(zip(times, converted)))]
+        var keyed = entry(layer: layer, property: property.property, window: window, keyframes: Array(zip(times, converted)))
+        // The spans and the spline run from one given value to the next, which a path's
+        // samples are not.
+        if !paced { keyed.spanCurves = timingFunctions?.map(\.curve.curve) }
+        if calculationMode == .cubic || calculationMode == .cubicPaced {
+            keyed.spline = KeyframeSpline(tension: tensionValues?.map(\.doubleValue) ?? [],
+                                          continuity: continuityValues?.map(\.doubleValue) ?? [],
+                                          bias: biasValues?.map(\.doubleValue) ?? [])
+        }
+        return [keyed]
     }
 
     private func entry(layer: CALayer, property: AnimatableProperty, window: ClosedRange<Double>, keyframes: [(Double, AnimatableValue)]) -> UIViewAnimationGroup.Entry {
@@ -279,6 +293,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         entry.keyframes = keyframes
         entry.discrete = calculationMode == .discrete
         entry.additive = isAdditive
+        entry.keyframeCurve = timingFunction?.curve.curve
         return entry
     }
 

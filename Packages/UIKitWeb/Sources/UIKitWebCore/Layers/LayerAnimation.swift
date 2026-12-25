@@ -27,6 +27,64 @@ enum AnimatableValue {
         default: return t < 1 ? self : other
         }
     }
+
+    /// A weighted sum of values of one kind, component by component (a colour's channels kept
+    /// in 0…1), or nil for values of mixed kinds or an absent colour.
+    static func combination(_ terms: [(Double, AnimatableValue)]) -> AnimatableValue? {
+        guard let first = terms.first?.1 else { return nil }
+        func sum(_ part: (AnimatableValue) -> [Double]?) -> [Double]? {
+            var total: [Double]?
+            for (weight, value) in terms {
+                guard let parts = part(value) else { return nil }
+                total = total.map { zip($0, parts).map { $0 + weight * $1 } } ?? parts.map { weight * $0 }
+            }
+            return total
+        }
+        switch first {
+        case .scalar:
+            return sum { if case .scalar(let v) = $0 { return [v] } else { return nil } }.map { .scalar($0[0]) }
+        case .point:
+            return sum { if case .point(let p) = $0 { return [p.x, p.y] } else { return nil } }.map { .point(CGPoint(x: $0[0], y: $0[1])) }
+        case .rect:
+            return sum { if case .rect(let r) = $0 { return [r.minX, r.minY, r.width, r.height] } else { return nil } }
+                .map { .rect(CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3])) }
+        case .transform:
+            return sum { if case .transform(let t) = $0 { return [t.a, t.b, t.c, t.d, t.tx, t.ty] } else { return nil } }
+                .map { .transform(CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5])) }
+        case .color:
+            return sum { if case .color(let c?) = $0 { return [c.red, c.green, c.blue, c.alpha] } else { return nil } }
+                .map { c in .color(RGBA(red: min(1, max(0, c[0])), green: min(1, max(0, c[1])), blue: min(1, max(0, c[2])), alpha: min(1, max(0, c[3])))) }
+        }
+    }
+}
+
+/// A Kochanek–Bartels spline through keyframes (Core Animation's cubic calculation modes):
+/// each keyframe's tension, continuity and bias shape the tangents there; all zero is a
+/// Catmull–Rom spline.
+struct KeyframeSpline {
+    var tension: [Double] = []
+    var continuity: [Double] = []
+    var bias: [Double] = []
+
+    private func parameter(_ list: [Double], _ index: Int) -> Double { index < list.count ? list[index] : 0 }
+
+    /// The value a fraction `s` of the way through the span from keyframe `index` to the next.
+    func value(_ values: [AnimatableValue], span index: Int, _ s: Double) -> AnimatableValue? {
+        let last = values.count - 1
+        guard index >= 0, index < last else { return nil }
+        func point(_ i: Int) -> AnimatableValue { values[min(last, max(0, i))] }
+        // The tangent leaving keyframe i (outgoing) or arriving at it (incoming).
+        func tangent(_ i: Int, outgoing: Bool) -> AnimatableValue? {
+            let t = parameter(tension, i), c = parameter(continuity, i), b = parameter(bias, i)
+            let before = outgoing ? (1 - t) * (1 + c) * (1 + b) / 2 : (1 - t) * (1 - c) * (1 + b) / 2
+            let after = outgoing ? (1 - t) * (1 - c) * (1 - b) / 2 : (1 - t) * (1 + c) * (1 - b) / 2
+            return AnimatableValue.combination([(before, point(i)), (-before, point(i - 1)), (after, point(i + 1)), (-after, point(i))])
+        }
+        guard let leaving = tangent(index, outgoing: true), let arriving = tangent(index + 1, outgoing: false) else { return nil }
+        let s2 = s * s, s3 = s2 * s
+        return AnimatableValue.combination([(2 * s3 - 3 * s2 + 1, point(index)), (s3 - 2 * s2 + s, leaving),
+                                            (-2 * s3 + 3 * s2, point(index + 1)), (s3 - s2, arriving)])
+    }
 }
 
 /// The layer properties that animate.
@@ -115,6 +173,11 @@ final class UIViewAnimationGroup {
         /// `discrete` holds each value until the next time.
         var keyframes: [(Double, AnimatableValue)]? = nil
         var discrete = false
+        /// A keyframe animation's own timing function over its whole track (none: linear),
+        /// each span's timing function, and the spline its cubic modes follow.
+        var keyframeCurve: AnimationCurve? = nil
+        var spanCurves: [AnimationCurve]? = nil
+        var spline: KeyframeSpline? = nil
         /// An additive animation: the interpolated value is added to the model's.
         var additive = false
     }
@@ -249,11 +312,21 @@ final class UIViewAnimationGroup {
         let eased = scrubsLinearly ? local : (entry.curve ?? curve).value(at: local)
         let value: AnimatableValue
         if let keyframes = entry.keyframes, let first = keyframes.first, let last = keyframes.last {
-            if local <= first.0 { value = first.1 } else if local >= last.0 { value = last.1 } else {
+            // The track's own timing function maps the time, then each span's eases within it.
+            let time = scrubsLinearly ? local : (entry.keyframeCurve?.value(at: local) ?? local)
+            if time <= first.0 { value = first.1 } else if time >= last.0 { value = last.1 } else {
                 var result = last.1
-                for index in 1..<keyframes.count where local < keyframes[index].0 {
+                for index in 1..<keyframes.count where time < keyframes[index].0 {
                     let (t0, v0) = keyframes[index - 1], (t1, v1) = keyframes[index]
-                    result = entry.discrete ? v0 : v0.interpolated(to: v1, t1 > t0 ? (local - t0) / (t1 - t0) : 1)
+                    var fraction = t1 > t0 ? (time - t0) / (t1 - t0) : 1
+                    if let spans = entry.spanCurves, index - 1 < spans.count { fraction = spans[index - 1].value(at: fraction) }
+                    if entry.discrete {
+                        result = v0
+                    } else if let spline = entry.spline, let curved = spline.value(keyframes.map(\.1), span: index - 1, fraction) {
+                        result = curved
+                    } else {
+                        result = v0.interpolated(to: v1, fraction)
+                    }
                     break
                 }
                 value = result
