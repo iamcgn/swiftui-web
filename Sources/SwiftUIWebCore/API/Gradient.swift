@@ -67,7 +67,14 @@ package protocol _ModifiedStyle {
 extension _ModifiedGradientStyle: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
         var gradient = (base as? any _GradientStyle)?._resolveGradient(in: frame(in: bounds), environment: environment)
-            ?? DisplayGradient(kind: .linear(start: bounds.origin, end: bounds.origin), stops: [DisplayGradient.Stop(location: 0, color: base.resolveColor(in: environment))])
+            ?? {
+                // A flat base (`Color.red.secondary`): two stops of its colour along the bounds,
+                // since a one-stop gradient between equal points paints nothing in Canvas2D
+                // (seen in the browser, `gradient/hierarchy`).
+                let color = base.resolveColor(in: environment)
+                return DisplayGradient(kind: .linear(start: bounds.origin, end: CGPoint(x: bounds.maxX + 1, y: bounds.minY)),
+                                       stops: [DisplayGradient.Stop(location: 0, color: color), DisplayGradient.Stop(location: 1, color: color)])
+            }()
         if alpha != 1 { gradient.stops = gradient.stops.map { DisplayGradient.Stop(location: $0.location, color: $0.color.multiplyingAlpha(by: alpha)) } }
         return gradient
     }
@@ -129,7 +136,14 @@ public struct AnyShapeStyle: ShapeStyle {
 extension AnyShapeStyle: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
         (base as? any _GradientStyle)?._resolveGradient(in: bounds, environment: environment)
-            ?? DisplayGradient(kind: .linear(start: bounds.origin, end: bounds.origin), stops: [DisplayGradient.Stop(location: 0, color: base.resolveColor(in: environment))])
+            ?? {
+                // A flat base (`Color.red.secondary`): two stops of its colour along the bounds,
+                // since a one-stop gradient between equal points paints nothing in Canvas2D
+                // (seen in the browser, `gradient/hierarchy`).
+                let color = base.resolveColor(in: environment)
+                return DisplayGradient(kind: .linear(start: bounds.origin, end: CGPoint(x: bounds.maxX + 1, y: bounds.minY)),
+                                       stops: [DisplayGradient.Stop(location: 0, color: color), DisplayGradient.Stop(location: 1, color: color)])
+            }()
     }
     package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         if let gradient = base as? any _GradientStyle {
