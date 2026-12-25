@@ -240,6 +240,45 @@ package protocol _ShapePainting: View {
     func _shapeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize
     /// Emits the drawing into `bounds` (absolute, pixel aligned).
     func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList)
+    /// Whether what the view animates (its shape's animatable data, a stroke's style, a plain
+    /// colour) differs from `old`'s.
+    func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool
+    /// The view `amount` of the way from `old` to itself.
+    func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self
+}
+
+/// Whether two animatable values differ in their animatable data.
+func _animatableDiffers<A: Animatable>(_ a: A, _ b: A) -> Bool {
+    (a.animatableData - b.animatableData).magnitudeSquared > 0
+}
+
+/// `new` with its animatable data `amount` of the way from `old`'s.
+func _animatableInterpolated<A: Animatable>(_ new: A, from old: A, amount: Double) -> A {
+    var shown = new
+    shown.animatableData = old.animatableData.interpolated(towards: new.animatableData, amount: amount)
+    return shown
+}
+
+/// The two colours of a style that changed from one plain colour to another.
+@MainActor
+func _animatableColors<S: ShapeStyle>(_ new: S, from old: S, in environment: EnvironmentValues) -> (RGBA, RGBA)? {
+    guard let a = old as? Color, let b = new as? Color else { return nil }
+    let from: RGBA = a.resolve(in: environment), to: RGBA = b.resolve(in: environment)
+    return from == to ? nil : (from, to)
+}
+
+/// A plain colour `amount` of the way from `old` to `new`, component by component as a
+/// `Color` view's is; any other style is the new one from the start.
+@MainActor
+func _styleInterpolated<S: ShapeStyle>(_ new: S, from old: S, amount: Double, in environment: EnvironmentValues) -> S {
+    guard let (a, b) = _animatableColors(new, from: old, in: environment) else { return new }
+    func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * amount }
+    return Color(red: mix(a.red, b.red), green: mix(a.green, b.green), blue: mix(a.blue, b.blue), opacity: mix(a.alpha, b.alpha)) as? S ?? new
+}
+
+extension _ShapePainting {
+    package func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool { false }
+    package func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self { self }
 }
 
 extension _ShapePainting {
@@ -283,6 +322,17 @@ extension _ShapeView: ShapeView, _ShapePainting {
         guard color.alpha > 0 else { return }
         list.append(_fillCommand(shape, in: bounds, color: color, fillStyle: FillStyle(), direction: environment.layoutDirection))
     }
+
+    package func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool {
+        _animatableDiffers(shape, old.shape) || _animatableColors(style, from: old.style, in: environment) != nil
+    }
+
+    package func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self {
+        var shown = self
+        shown.shape = _animatableInterpolated(shape, from: old.shape, amount: amount)
+        shown.style = _styleInterpolated(style, from: old.style, amount: amount, in: environment)
+        return shown
+    }
 }
 
 /// A shape filled with a style, over an optional background shape view.
@@ -321,6 +371,17 @@ extension FillShapeView: ShapeView, _ShapePainting {
         guard color.alpha > 0 else { return }
         list.append(_fillCommand(shape, in: bounds, color: color, fillStyle: fillStyle, direction: environment.layoutDirection))
     }
+
+    package func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool {
+        _animatableDiffers(shape, old.shape) || _animatableColors(style, from: old.style, in: environment) != nil
+    }
+
+    package func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self {
+        var shown = self
+        shown.shape = _animatableInterpolated(shape, from: old.shape, amount: amount)
+        shown.style = _styleInterpolated(style, from: old.style, amount: amount, in: environment)
+        return shown
+    }
 }
 
 /// A shape stroked with a style, over an optional background shape view.
@@ -356,6 +417,18 @@ extension StrokeShapeView: ShapeView, _ShapePainting {
         let color = style.resolveColor(in: environment)
         guard color.alpha > 0 else { return }
         list.append(.strokePath(_localPath(shape, in: bounds, direction: environment.layoutDirection), style: strokeStyle, color))
+    }
+
+    package func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool {
+        _animatableDiffers(shape, old.shape) || _animatableDiffers(strokeStyle, old.strokeStyle) || _animatableColors(style, from: old.style, in: environment) != nil
+    }
+
+    package func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self {
+        var shown = self
+        shown.shape = _animatableInterpolated(shape, from: old.shape, amount: amount)
+        shown.strokeStyle = _animatableInterpolated(strokeStyle, from: old.strokeStyle, amount: amount)
+        shown.style = _styleInterpolated(style, from: old.style, amount: amount, in: environment)
+        return shown
     }
 }
 
@@ -394,6 +467,18 @@ extension StrokeBorderShapeView: ShapeView, _ShapePainting {
         let color = style.resolveColor(in: environment)
         guard color.alpha > 0 else { return }
         list.append(.strokePath(_localPath(shape.inset(by: strokeStyle.lineWidth / 2), in: bounds, direction: environment.layoutDirection), style: strokeStyle, color))
+    }
+
+    package func _shapeAnimates(from old: Self, in environment: EnvironmentValues) -> Bool {
+        _animatableDiffers(shape, old.shape) || _animatableDiffers(strokeStyle, old.strokeStyle) || _animatableColors(style, from: old.style, in: environment) != nil
+    }
+
+    package func _shapeInterpolated(from old: Self, amount: Double, in environment: EnvironmentValues) -> Self {
+        var shown = self
+        shown.shape = _animatableInterpolated(shape, from: old.shape, amount: amount)
+        shown.strokeStyle = _animatableInterpolated(strokeStyle, from: old.strokeStyle, amount: amount)
+        shown.style = _styleInterpolated(style, from: old.style, amount: amount, in: environment)
+        return shown
     }
 }
 

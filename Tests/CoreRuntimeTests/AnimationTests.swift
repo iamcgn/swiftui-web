@@ -4,6 +4,7 @@ import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
+import WebGraphics
 
 #if !os(WASI)
 @Suite @MainActor struct AnimationTests {
@@ -185,6 +186,56 @@ import SwiftUIWebHeadless
         #expect(painted.contains { $0.hasPrefix("fillRect(140, 80, 40, 40) #80609E") })   // halfway from red to blue
         r.advanceAnimations(elapsed: 0.5)
         #expect(commands(r).contains("beginGroup(opacity: 0.2)") && !r.isAnimating)
+    }
+
+    struct Morphing: View {
+        let model: Model
+        var body: some View {
+            VStack(spacing: 0) {
+                RoundedRectangle(cornerRadius: model.faded ? 20 : 0).fill(model.red ? Color.red : Color.blue).frame(width: 40, height: 40)
+                Circle().trim(from: 0, to: model.faded ? 1 : 0.5).stroke(Color.blue, lineWidth: model.faded ? 6 : 2).frame(width: 40, height: 40)
+            }
+        }
+    }
+
+    /// The fill and stroke commands of the two shapes with their paths' bounds.
+    private func shapes(_ r: Runtime) -> (fill: (CGRect, RGBA, Int)?, stroke: (CGRect, CGFloat)?) {
+        var fill: (CGRect, RGBA, Int)?, stroke: (CGRect, CGFloat)?
+        for command in r.render(scale: 2).commands {
+            switch command {
+            case .fillPath(let path, let color, _): fill = (path.boundingRect, color, path.elements.count)
+            case .fillRect(let rect, let color): fill = (rect, color, 0)
+            case .fillRRect(let rect, _, let color): fill = (rect, color, 0)
+            case .strokePath(let path, let style, _): stroke = (path.boundingRect, style.lineWidth)
+            default: break
+            }
+        }
+        return (fill, stroke)
+    }
+
+    /// Shape views tween what their shape animates, a stroke's style and a plain colour, as
+    /// SwiftUI's do: a progress ring's trim, a filled rounded rectangle's radius and colour.
+    @Test func shapeViewsTweenTheirShapeStrokeAndColour() {
+        let model = Model()
+        let r = runtime(Morphing(model: model))
+        let before = shapes(r)
+        #expect(before.stroke?.1 == 2)
+        withAnimation(.linear(duration: 1)) { model.faded = true; model.red = false }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        let middle = shapes(r)
+        // Halfway: a 4 pt line around three quarters of the circle, a colour between red and blue.
+        #expect(middle.stroke?.1 == 4)
+        #expect(middle.stroke.map { $0.0.width > before.stroke!.0.width - 0.01 } == true)
+        #expect(middle.fill.map { abs($0.1.red - 0.5) < 0.01 && abs($0.1.blue - 0.62) < 0.01 } == true)
+        r.advanceAnimations(elapsed: 0.5)
+        let after = shapes(r)
+        #expect(after.stroke?.1 == 6 && !r.isAnimating)
+        #expect(after.fill.map { $0.1.red == 0 && $0.1.blue == 1 } == true)
+        // Without an animation the change jumps.
+        model.faded = false
+        relayout(r)
+        #expect(shapes(r).stroke?.1 == 2 && !r.isAnimating)
     }
 
     struct Sliding: View {

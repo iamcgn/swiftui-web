@@ -75,6 +75,20 @@ wasm js tests pass.
 
 ## Not yet covered
 
-Animating shape and text colours, `Animatable`/`animatableData` interpolation for shapes,
-`blendDuration` as a real blend, animating `ScrollView` offsets through `withAnimation`,
+Animating a text's colour, a change between gradients or other non-colour styles, a foreground
+style inherited from the environment, `blendDuration` as a real blend, animating `ScrollView` offsets through `withAnimation`,
 `contentTransition(.interpolate)` as a true interpolation (a crossfade here).
+
+## Shape views (2026-12-25)
+
+A shape view (`fill`, `stroke`, `strokeBorder`, or a shape drawn bare) whose values change under
+an animation tweens them from what is shown, as SwiftUI's shape views do: the shape's
+`animatableData` (a trim's fractions, a rounded rectangle's corner size, an offset, scale or
+rotation, an app's own shape's data), a stroke's line width, miter limit and dash phase, and a
+change from one plain `Color` to another (component by component in sRGB, as a `Color` view's).
+`ShapeNode` keeps the view shown when the change arrived and paints
+`_shapeInterpolated(from:amount:in:)` while `presentation.effect` runs; a change mid-flight
+starts from what is shown, one without an animation jumps.
+`AnimationTests.shapeViewsTweenTheirShapeStrokeAndColour` holds a ring's trim and line width
+and a rounded rectangle's colour halfway and at the end. No golden: an animation's middle
+frame cannot be captured from the harness.
