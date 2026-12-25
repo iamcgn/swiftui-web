@@ -260,5 +260,48 @@ public enum LazyPinnedFixtures {
         .padding(8)
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks, hgridTracks]
+    /// One line of probed cells in a lazy vertical grid with a grid alignment and cells of a
+    /// width of their own (`lazy/grid-leftovers`).
+    struct AlignedTrackGrid: View {
+        let name: String
+        var width: CGFloat = 280
+        var alignment: HorizontalAlignment = .center
+        var cellWidth: CGFloat?
+        let columns: [GridItem]
+        var cells: Int?
+
+        var body: some View {
+            LazyVGrid(columns: columns, alignment: alignment, spacing: 4) {
+                ForEach(0..<(cells ?? columns.count), id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: cellWidth, height: 10).probe("\(name)\(index)")
+                }
+            }
+            .frame(width: width)
+            .probe(name)
+        }
+    }
+
+    /// What the track fixtures left out: an adaptive item capped by its maximum before a
+    /// flexible and before a fixed track, tracks short of the width and past it under a leading
+    /// and a trailing grid alignment, and cells narrower than their track under their item's
+    /// alignment, in a vertical and in a horizontal grid.
+    public static let gridLeftovers = Fixture("lazy/grid-leftovers", size: CGSize(width: 320, height: 280)) {
+        VStack(spacing: 8) {
+            AlignedTrackGrid(name: "adaptiveFlexible", columns: [GridItem(.adaptive(minimum: 40, maximum: 45)), GridItem(.flexible())], cells: 8)
+            AlignedTrackGrid(name: "adaptiveFixed", columns: [GridItem(.adaptive(minimum: 40, maximum: 45)), GridItem(.fixed(60))], cells: 8)
+            AlignedTrackGrid(name: "shortLeading", alignment: .leading, columns: [GridItem(.flexible(maximum: 40)), GridItem(.flexible(maximum: 40))])
+            AlignedTrackGrid(name: "shortTrailing", alignment: .trailing, columns: [GridItem(.flexible(maximum: 40)), GridItem(.flexible(maximum: 40))])
+            AlignedTrackGrid(name: "pastLeading", width: 200, alignment: .leading, columns: [GridItem(.flexible(minimum: 150)), GridItem(.flexible(minimum: 150))])
+            AlignedTrackGrid(name: "pastTrailing", width: 200, alignment: .trailing, columns: [GridItem(.flexible(minimum: 150)), GridItem(.flexible(minimum: 150))])
+            AlignedTrackGrid(name: "narrow", cellWidth: 20, columns: [GridItem(.fixed(80), alignment: .leading), GridItem(.fixed(80), alignment: .trailing), GridItem(.fixed(80))])
+            LazyHGrid(rows: [GridItem(.fixed(30), alignment: .top), GridItem(.fixed(30), alignment: .bottom), GridItem(.fixed(30))], spacing: 4) {
+                ForEach(0..<6, id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: 10, height: 10).probe("short\(index)")
+                }
+            }
+            .probe("short")
+        }
+    }
+
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers]
 }

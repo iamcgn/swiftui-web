@@ -125,9 +125,9 @@ One line of cells per grid, spacing 8 between tracks; widths in points.
 | `.adaptive(minimum: 40)`, `.flexible()` | 280 | three of 40, then 136 | `adaptiveMixed` |
 | `.fixed(100)`, `.adaptive(minimum: 40, maximum: 45)` with spacing 2 | 280 | 100, then four of 41.5 two apart | `adaptiveFixed` |
 
-Not measured: what an adaptive item capped by its maximum leaves for a later flexible track
-(ours passes on the width its tracks did not use), overflowing tracks under a leading or
-trailing grid alignment, and the same cases in a `LazyHGrid`.
+What an adaptive item capped by its maximum leaves for a later track, and tracks short of
+the width or past it under a leading or trailing grid alignment, are measured in
+`lazy/grid-leftovers`, below; the `LazyHGrid` cases in `lazy/hgrid-tracks`.
 
 ## Verification (2026-09-04, laziness and pinning 2026-09-19)
 
@@ -165,4 +165,25 @@ width, and ours matched every frame without a change:
 | Width | the columns of cells with the grid's spacing: 10, 24 or 38 for one, two or three columns |
 
 Cells fill their row's height whatever the item's alignment, as the cells here have no height
-of their own. Not measured: cells smaller than their row under an item alignment.
+of their own; cells smaller than their row are measured in `lazy/grid-leftovers`, below.
+
+
+## Measured (macOS 27.0.1, `lazy/grid-leftovers`, 2026-12-25)
+
+Seven `LazyVGrid`s and one `LazyHGrid` in a 320 × 280 `VStack`, captured twice with identical
+frames and pixels (41 probes).
+
+| Case | Measured |
+|---|---|
+| `.adaptive(minimum: 40, maximum: 45)`, `.flexible()` in 280 | three tracks of 40 and one of 136: the adaptive item is offered half, fits three, and the flexible track takes what is left |
+| `.adaptive(minimum: 40, maximum: 45)`, `.fixed(60)` in 280 | four tracks of 45 and the 60: 272 with spacing, centred (from x 4) |
+| two `.flexible(maximum: 40)` under `alignment: .leading` / `.trailing` | the 88 pt of tracks at the leading / trailing edge of the 280 |
+| two `.flexible(minimum: 150)` in 200 under `.leading` / `.trailing` | 308 of tracks centred over the 200 either way (from x -54): the grid's alignment does not move tracks past the width |
+| 20 pt cells in `.fixed(80)` tracks aligned `.leading`, `.trailing`, default | at the track's leading edge, its trailing edge, its centre |
+| 10 pt cells in a `LazyHGrid`'s `.fixed(30)` rows aligned `.top`, `.bottom`, default | at the row's top, its bottom, its centre |
+| The `LazyHGrid` (rows 106 with spacing) as the last child of the `VStack`, 126 left | 126 tall, its rows centred in it: offered an unbounded height it answers with one, so the stack counts it as flexible and gives it what the others leave |
+
+Ours matched every frame but the last: the grid answered an unbounded offer with its tracks'
+total, so the stack gave it 106. It now takes an unbounded offer whole, across its tracks.
+
+Not measured: a grid offered an unbounded extent by something other than a stack.
