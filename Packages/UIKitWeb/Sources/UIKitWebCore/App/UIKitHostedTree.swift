@@ -134,7 +134,7 @@ public final class UIKitHostedTree {
             window.frame = CGRect(origin: .zero, size: size)
         }
         // The host laid out the content's alignment rect: the frame is that rect outset by the
-        // view's alignment insets (a UISwitch's 66 × 30 is a 68 × 30 frame).
+        // view's alignment insets (a UISwitch's 61 × 28 is a 63 × 28 frame).
         if let rootView {
             let frame = rootView.frame(forAlignmentRect: window.bounds)
             if rootView.frame != frame { rootView.frame = frame }

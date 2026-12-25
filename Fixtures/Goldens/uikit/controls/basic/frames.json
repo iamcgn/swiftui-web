@@ -2,20 +2,20 @@
   "fixture" : "uikit\/controls\/basic",
   "frames" : {
     "disabledSwitch" : {
-      "height" : 30,
-      "width" : 68,
+      "height" : 28,
+      "width" : 63,
       "x" : 176,
       "y" : 16
     },
     "off" : {
-      "height" : 30,
-      "width" : 68,
+      "height" : 28,
+      "width" : 63,
       "x" : 16,
       "y" : 16
     },
     "on" : {
-      "height" : 30,
-      "width" : 68,
+      "height" : 28,
+      "width" : 63,
       "x" : 96,
       "y" : 16
     },

@@ -47,6 +47,18 @@ public struct UIKitFixture: Sendable {
         return copy
     }
 
+    /// Runs `body` (the fixture's `instantiate` or one of its steps) with the control metrics
+    /// of the OS its golden came from: iOS 26's while the golden is still from there
+    /// (`UIKitGoldenBaselines.previous`, decision 0028), iOS 27's otherwise. The flag is the
+    /// scene's, so it is set only for the call.
+    @MainActor public func withGoldenBaseline<Result>(_ body: () -> Result) -> Result {
+        let scene = UIKitScene.shared
+        let saved = scene._usesIOS26Metrics
+        scene._usesIOS26Metrics = UIKitGoldenBaselines.previous.contains(name)
+        defer { scene._usesIOS26Metrics = saved }
+        return body()
+    }
+
     public func capturesWindow(_ flag: Bool = true) -> UIKitFixture {
         var copy = self
         copy.capturesWindow = flag
@@ -163,28 +175,35 @@ public final class UIKitFixtureRunner {
         scene.assetCatalog = assets
         scene.configureScreen(size: fixture.size, scale: 2)
         scene.hostColorScheme = fixture.style == .dark ? .dark : .light
-        instance = fixture.instantiate()
-        window = UIWindow(frame: CGRect(origin: .zero, size: fixture.size))
-        window.overrideUserInterfaceStyle = fixture.style
-        window.rootViewController = instance.controller
-        window.makeKeyAndVisible()
+        // A fixture whose golden is still from iOS 26 gets that system's controls (decision 0028).
+        // Controllers load their views as the window shows them, so that is inside the call too.
+        let built = fixture.withGoldenBaseline { () -> (UIKitFixtureInstance, UIWindow) in
+            let instance = fixture.instantiate()
+            let window = UIWindow(frame: CGRect(origin: .zero, size: fixture.size))
+            window.overrideUserInterfaceStyle = fixture.style
+            window.rootViewController = instance.controller
+            window.makeKeyAndVisible()
+            return (instance, window)
+        }
+        instance = built.0
+        window = built.1
     }
 
     /// Lays out at the fixture size and returns the probe frames relative to the root view (or
     /// the window, for a fixture that captures it).
     public func layoutFrames() -> [String: CGRect] {
-        UIKitScene.shared.layout(in: fixture.size)
+        fixture.withGoldenBaseline { UIKitScene.shared.layout(in: fixture.size) }
         return UIKitProbes.frames(in: fixture.capturesWindow ? window : instance.controller.view)
     }
 
     /// Paints the laid-out fixture into a display list at `scale`.
     public func render(scale: CGFloat = 2) -> DisplayList {
-        UIKitScene.shared.layout(in: fixture.size)
+        fixture.withGoldenBaseline { UIKitScene.shared.layout(in: fixture.size) }
         return UIKitScene.shared.render(scale: scale, background: false)
     }
 
     public func apply(step index: Int) {
-        instance.steps[index].run()
+        fixture.withGoldenBaseline { instance.steps[index].run() }
     }
 }
 

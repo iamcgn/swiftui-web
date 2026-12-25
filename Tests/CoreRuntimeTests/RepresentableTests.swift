@@ -232,9 +232,9 @@ import Foundation
         #expect(r.probeFrames["plain"]!.size == CGSize(width: 120, height: 40))
         // The representable's own rule wins.
         #expect(r.probeFrames["sized"]!.size == CGSize(width: 44, height: 22))
-        // A switch hugs its content: the iOS 26 switch's 68 × 30 intrinsic size less its 2 pt
+        // A switch hugs its content: the switch's 63 × 28 intrinsic size less its 2 pt
         // alignment inset on the right.
-        #expect(r.probeFrames["switch"]!.size == CGSize(width: 66, height: 30))
+        #expect(r.probeFrames["switch"]!.size == CGSize(width: 61, height: 28))
         // A text field hugging vertically has an intrinsic height but no width: the frame's 150
         // across, 34 tall.
         #expect(r.probeFrames["field"]!.size == CGSize(width: 150, height: 34))
