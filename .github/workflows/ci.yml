@@ -527,6 +527,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.part == 'apps'
         with: { name: apps-evidence-linux, path: .build/apps, if-no-files-found: error, include-hidden-files: true }
+      # The examples part's probes (Counter's and SceneDemo's WebGL painters) write their reports
+      # and screenshots here too, on their own runner (#1158).
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'examples'
+        with: { name: apps-evidence-linux-examples, path: .build/apps, if-no-files-found: warn, include-hidden-files: true }
   browser:
     # The required check: both halves passed. A failed, skipped or cancelled part fails it.
     needs: [browser-mac, browser-linux]
