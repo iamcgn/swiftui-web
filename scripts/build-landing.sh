@@ -44,7 +44,11 @@ PBYTES=$(stat -f%z "$PWASM" 2>/dev/null || stat -c%s "$PWASM")
 sed -e "s|./.build/wasm/plugins/PackageToJS/outputs/Package/|./$PBUNDLE/|g" -e "s|data-wasm-bytes=\"\"|data-wasm-bytes=\"$PBYTES\"|" \
   -e "s|data-commit=\"\"|data-commit=\"$(git -C "$ROOT" rev-parse --short HEAD)\"|" \
   "$ROOT/Examples/Progress/index.html" > "$PROGRESS/index.html"
-if [[ -z "${1:-}" ]]; then "$ROOT/scripts/size-gate.sh" Examples/Progress 3670016; fi
+if [[ -z "${1:-}" ]]; then
+  # 4 MiB brotli (3.5 MiB until 2026-12-25, when the page reached 3,685,457 bytes and the owner
+  # raised it): decision 0006's base budget.
+  "$ROOT/scripts/size-gate.sh" Examples/Progress 4194304
+fi
 # The apps (decision 0021): the eight unmodified iOS apps, each a release build at /apps/<app>/,
 # from Apps/index.html with the bundle path, name and wasm size filled in. The submodules must be
 # checked out at their pins (scripts/check-apps.sh --verify). SwiftUI2048 needs the Objective-C

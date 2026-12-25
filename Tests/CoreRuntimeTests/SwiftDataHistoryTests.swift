@@ -24,6 +24,7 @@ final class HistoryNote {
     }
 }
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataHistoryTests {
     private func makeContext() throws -> ModelContext {
         let container = try ModelContainer(for: HistoryNote.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -126,5 +127,6 @@ final class HistoryNote {
         try context.save()
         #expect(try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).isEmpty)
     }
+}
 }
 #endif

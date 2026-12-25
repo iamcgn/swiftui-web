@@ -553,11 +553,12 @@ open class NSLayoutManager {
         return result.isNull ? .zero : result
     }
 
-    /// The rectangle every line's used part fills.
+    /// The rectangle every line's used part fills, the extra line fragment's included.
     open func usedRect(for container: NSTextContainer) -> CGRect {
         let layout = laidOut()
-        guard !layout.lines.isEmpty else { return CGRect(x: 0, y: 0, width: 2 * layout.padding, height: layout.pitch) }
-        return layout.lines.map(\.usedRect).reduce(CGRect.null) { $0.union($1) }
+        var rects = layout.lines.map(\.usedRect)
+        if let extra = layout.extraFragment { rects.append(extra.used) }
+        return rects.reduce(CGRect.null) { $0.union($1) }
     }
 
     /// The glyphs of the lines a rectangle (in the container) crosses.
@@ -628,10 +629,14 @@ open class NSLayoutManager {
     /// No glyph is cut by a line's truncation here.
     open func truncatedGlyphRange(inLineFragmentForGlyphAt glyphIndex: Int) -> NSRange { NSRange(location: NSNotFound, length: 0) }
 
-    /// No extra line fragment follows a final newline here.
-    open var extraLineFragmentRect: CGRect { .zero }
-    open var extraLineFragmentUsedRect: CGRect { .zero }
-    open var extraLineFragmentTextContainer: NSTextContainer? { nil }
+    /// The line fragment for the insertion point after the text, when the text is empty or ends
+    /// in a newline: the container's width by a line, under the last line. Else zero.
+    open var extraLineFragmentRect: CGRect { laidOut().extraFragment?.fragment ?? .zero }
+    /// The part of the extra line fragment the insertion point uses: the line fragment padding
+    /// either side, where the text's alignment puts it.
+    open var extraLineFragmentUsedRect: CGRect { laidOut().extraFragment?.used ?? .zero }
+    /// The container holding the extra line fragment (the first), or nil when there is none.
+    open var extraLineFragmentTextContainer: NSTextContainer? { laidOut().extraFragment == nil ? nil : textContainers.first }
 
     /// A font's line height (its ascender to descender plus its leading).
     open func defaultLineHeight(for theFont: UIFont) -> CGFloat { theFont.lineHeight + theFont.leading }
@@ -830,6 +835,9 @@ final class LaidOutText {
     let pitch: CGFloat
     let baselineOffset: CGFloat
     var lines: [Line] = []
+    /// The line fragment after the text and the part of it the insertion point uses, when the
+    /// text is empty or ends in a newline (or a paragraph separator).
+    private(set) var extraFragment: (fragment: CGRect, used: CGRect)?
 
     init(_ source: Source) {
         self.source = source.key
@@ -843,6 +851,7 @@ final class LaidOutText {
         pitch = source.pitch
         baselineOffset = source.baselineOffset
         let text = runs.map(\.string).joined()
+        defer { extraFragment = Self.extraFragment(after: lines, text: text, source: source) }
         guard runs.contains(where: { !$0.string.isEmpty }) else { return }
         let layout = UIKitScene.shared.textEngine.layout(runs, options: UITextView.layoutOptions(lineLimit: source.lineLimit), width: source.wrapWidth)
         let utf16 = Array(text.utf16)
@@ -875,6 +884,27 @@ final class LaidOutText {
                               usedRect: CGRect(x: textX - source.padding, y: y, width: line.width + 2 * source.padding, height: source.pitch),
                               textX: textX, boundaries: boundaries, advances: nil))
         }
+    }
+
+    /// The extra line fragment: under the last line when the text ends in a newline or a
+    /// paragraph separator, at the top when there is no text, else none.
+    private static func extraFragment(after lines: [Line], text: String, source: Source) -> (fragment: CGRect, used: CGRect)? {
+        let y: CGFloat
+        if let last = lines.last {
+            guard let final = text.utf16.last, final == 10 || final == 0x2029, last.characters.length > 0 else { return nil }
+            y = last.fragmentRect.maxY
+        } else {
+            y = 0
+        }
+        let width = source.containerWidth ?? ((lines.map { $0.usedRect.width }.max() ?? 2 * source.padding))
+        let used = 2 * source.padding
+        let x: CGFloat
+        switch source.alignment {
+        case .center: x = (width - used) / 2
+        case .right: x = width - used
+        default: x = 0
+        }
+        return (CGRect(x: 0, y: y, width: width, height: source.pitch), CGRect(x: x, y: y, width: used, height: source.pitch))
     }
 
     /// The line holding a glyph: the last line starting at or before it.

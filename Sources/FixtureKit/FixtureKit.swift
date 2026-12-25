@@ -191,6 +191,7 @@ public final class FixtureRunner {
         runtime.mount(
             instance.view
                 .frame(width: fixture.size.width, height: fixture.size.height)
+                .fixtureRasterized(fixture.rasterized)
                 .coordinateSpace(name: fixtureRootSpace)
                 .onPreferenceChange(ProbeKey.self) { collector.frames = $0 })
     }
@@ -303,5 +304,13 @@ extension View {
     /// `fullScreenCover` (the twin of the harness's helper).
     public func fixtureFullScreenCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         fullScreenCover(isPresented: isPresented, content: content)
+    }
+}
+
+extension View {
+    /// Draws a rasterised fixture (`Fixture.rasterized`) through a `drawingGroup`, as the
+    /// harness does: applied to the fixture's view at the fixture's size.
+    @ViewBuilder public func fixtureRasterized(_ rasterizes: Bool) -> some View {
+        if rasterizes { drawingGroup() } else { self }
     }
 }

@@ -85,6 +85,10 @@ final class Host {
         let format = UIGraphicsImageRendererFormat()
         format.scale = CGFloat(scale)
         format.opaque = false
+        // 8-bit sRGB, as the goldens have always been. Left automatic, the iOS 27.2 simulator
+        // renders 16-bit Display P3, and `pngData()` then writes the premultiplied values as if
+        // they were straight: every translucent pixel comes out darkened by its own alpha.
+        format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(size: bounds.size, format: format)
         var drawn = false
         let image = renderer.image { _ in drawn = root.drawHierarchy(in: bounds, afterScreenUpdates: true) }

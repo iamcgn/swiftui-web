@@ -7,10 +7,11 @@ extension GraphicsContext {
     /// The ways that drawing composites with what is already in the context: the separable and
     /// non-separable modes a view's `blendMode` takes, plus the Porter-Duff operators.
     ///
-    /// The Porter-Duff operators that a view's blend mode doesn't have paint as the nearest mode
-    /// the display list composites: `clear` erases where it draws (as `destinationOut` does), and
-    /// `copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop` and `xor` draw
-    /// normally, as a UIKit context's do here.
+    /// The Porter-Duff operators composite as Core Graphics' do (`canvas/porter-duff`): a fill
+    /// or stroke changes the canvas inside its shape only, so `copy` replaces what is under the
+    /// shape and `destinationIn` keeps the canvas whole outside it. `clear` erases under the
+    /// shape whatever the shading's alpha (a fill or stroke with a colour; other drawing erases
+    /// by its own alpha, as `destinationOut` does).
     public struct BlendMode: RawRepresentable, Equatable, Sendable {
         public typealias RawValue = Int32
         public let rawValue: Int32
@@ -48,7 +49,7 @@ extension GraphicsContext {
         /// The display list's mode this composites as (nil for a raw value no mode has).
         package var _displayMode: WebGraphics.BlendMode? {
             switch rawValue {
-            case 0, 17, 18, 19, 22, 24, 25: return .normal
+            case 0: return .normal
             case 1: return .multiply
             case 2: return .screen
             case 3: return .overlay
@@ -65,8 +66,14 @@ extension GraphicsContext {
             case 14: return .color
             case 15: return .luminosity
             case 16, 23: return .destinationOut
+            case 17: return .copy
+            case 18: return .sourceIn
+            case 19: return .sourceOut
             case 20: return .sourceAtop
             case 21: return .destinationOver
+            case 22: return .destinationIn
+            case 24: return .destinationAtop
+            case 25: return .xor
             case 26: return .plusDarker
             case 27: return .plusLighter
             default: return nil
@@ -154,8 +161,9 @@ extension GraphicsContext.ResolvedText {
 }
 
 extension GraphicsContext {
-    /// Clips what follows to the alpha of a layer that `content` draws, scaled by `opacity`. The
-    /// `inverse` option is accepted; the layer always masks by its own alpha.
+    /// Clips what follows to the alpha of a layer that `content` draws, scaled by `opacity`. With
+    /// the `inverse` option the drawing shows where the layer is clear instead: it is masked by
+    /// one minus the layer's alpha times `opacity`, as SwiftUI does (`canvas/clip-layer`).
     public mutating func clipToLayer(opacity: Double = 1, options: GraphicsContext.ClipOptions = ClipOptions(),
                                      content: (inout GraphicsContext) throws -> Void) rethrows {
         let mark = _runOnMainActor(recorder) { $0.list.commands.count }
@@ -177,10 +185,13 @@ extension GraphicsContext {
             pair.0.list.commands.removeSubrange(pair.1...)
             return commands
         }
+        let inverse = options.contains(.inverse)
+        // An inverse layer with no opacity erases nothing from its mask.
+        if inverse && opacity <= 0 { return }
         guard opacity < 1 else {
-            layerMasks.append(recorded)
+            layerMasks.append((recorded, inverse))
             return
         }
-        layerMasks.append([.beginGroup(opacity: max(opacity, 0))] + recorded + [.endGroup])
+        layerMasks.append(([.beginGroup(opacity: max(opacity, 0))] + recorded + [.endGroup], inverse))
     }
 }
