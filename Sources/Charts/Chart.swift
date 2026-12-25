@@ -282,6 +282,8 @@ struct _ChartPainter {
     let size: CGSize
 
     static let gridColor = Color.primary.opacity(0.13)
+    /// A tick's own colour: black at 26 % in the light appearance (`charts/tick-forms`).
+    static let tickColor = Color.primary.opacity(0.305)
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
@@ -328,13 +330,15 @@ struct _ChartPainter {
             plot.size.width -= column
         }
         // A y tick widens the column by its length (4 for an automatic one) without moving the
-        // labels; one that runs to its label takes only what it extends past it (`charts/ticks`).
+        // labels.
         if yVisible, let tick = configuration.yAxis.marks?.first?.tickLength {
             let extra: CGFloat
             switch tick {
             case .automatic: extra = _ChartGeometry.automaticTick
             case .fixed(let length): extra = length
-            case .label(let past), .longestLabel(let past): extra = past
+            // One that runs to its label, or past it, takes nothing: what reaches past the label
+            // draws outside the chart (`charts/tick-forms`).
+            case .label, .longestLabel: extra = 0
             }
             if yLeading { plot.origin.x += extra }
             plot.size.width -= extra
@@ -459,7 +463,9 @@ struct _ChartPainter {
     /// labels' block).
     private mutating func paintTicks(_ geometry: _ChartGeometry) {
         let plot = geometry.plot
-        func stroke(_ part: _AxisPart) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 1) }
+        // A tick as it comes is half a point of a darker grey than the grid's, and an x axis's
+        // is dashed like its grid lines (measured, `charts/tick-forms`).
+        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : []) }
         if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
             let count = model.x.ticks.count
             let block = geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
@@ -482,7 +488,7 @@ struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.maxY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: true))
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -513,7 +519,7 @@ struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
                 line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: false))
             }
         }
     }

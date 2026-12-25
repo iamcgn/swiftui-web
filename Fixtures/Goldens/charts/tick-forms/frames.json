@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/tick-forms",
+  "frames" : {
+    "bare" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 476
+    },
+    "label" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 108
+    },
+    "leading" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 384
+    },
+    "longest" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 200
+    },
+    "past" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 292
+    },
+    "plain" : {
+      "height" : 80,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    }
+  },
+  "size" : {
+    "height" : 572,
+    "width" : 320
+  }
+}

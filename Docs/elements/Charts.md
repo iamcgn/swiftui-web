@@ -83,10 +83,30 @@ four).
 | `AxisTick()` with labels, x axis | runs through the labels' block, 20 pt, with no more room taken |
 | `AxisTick()` with labels, trailing y axis | 4 pt, in the gap before the labels; the column grows from 24 to 28 and the labels stay 4 pt from the plot |
 
-Not measured: a tick's default colour and line width (ours uses the grid line's colour at 1 pt),
-`.label` and `.longestLabel` on the x axis (ours runs through the labels' block), the
-`extendPastBy:` forms (ours adds the length, and that much room on the y axis), and a
-fixed-length x tick without labels (ours takes its length as room).
+The forms this picture leaves out are measured in `charts/tick-forms`, below.
+
+## Tick forms (macOS 27.0.1, Swift Charts, `charts/tick-forms`, 2026-12-25)
+
+Six 288 × 80 bar charts with a tick on both axes and no grid lines, captured twice with
+identical frames and pixels.
+
+| What | Swift Charts |
+|---|---|
+| `AxisTick()` as it comes | half a point wide, black at 26 % (twice the grid line's 13 %, over half its width); on the x axis dashed 3 on, 3 off from the plot's edge through the labels' block, on the y axis a solid 4 pt |
+| `.label` and `.longestLabel` on the x axis | both run through the labels' block (20 pt); every x label is one line, so the two are the same length |
+| `.longestLabel` on a y axis | every tick as long as the gap and the widest label (23.5 pt for "100") |
+| `.label(extendPastBy: 6)`, `.longestLabel(extendPastBy: 6)` | the tick is 6 pt longer and the chart gives it no room: the plot and the labels stay where they are, and a y tick past the labels ends outside the chart's frame (5.5 pt past its trailing edge here; an x tick 6 pt below its bottom) |
+| the same on a leading y axis | mirrored: the tick ends 5.5 pt before the chart's leading edge |
+| a fixed 8 pt tick on axes without labels | the plot gives up 8 pt on each axis and the ticks end at the chart's edges |
+
+Before this fixture ours drew a plain tick 1 pt wide in the grid's colour without dashes, and
+took `extendPastBy:`'s length off the plot on the y axis (3.26 % of the picture off; now 0.23 %).
+
+Not measured: the plain tick's colour in the dark appearance (ours keeps the same share of the
+primary colour), and whether a plain x tick without labels (4 pt) is dashed (ours dashes it,
+which shows its first 3 pt). In the first chart of the picture Swift Charts places the whole
+plot a sixth of a point further left than ours; nothing else in the fixture shows that shift
+and it is not modelled.
 
 ## Stacking methods and bar ends (macOS 27.0.1, Swift Charts, `charts/stacking`, 2026-12-25)
 

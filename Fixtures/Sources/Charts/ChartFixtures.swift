@@ -261,6 +261,62 @@ public enum ChartFixtures {
         }
     }
 
+    /// One chart of `charts/tick-forms`: bars with the given tick on both axes and no grid lines.
+    struct TickChart<X: AxisMark, Y: AxisMark>: View {
+        let name: String
+        var leading = false
+        var labels = true
+        let x: X
+        let y: Y
+
+        var body: some View {
+            Chart(ChartFixtures.sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxis {
+                AxisMarks {
+                    x
+                    if labels { AxisValueLabel() }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: leading ? .leading : .trailing, values: [0, 50, 100]) {
+                    y
+                    if labels { AxisValueLabel() }
+                }
+            }
+            .frame(height: 80)
+            .probe(name)
+        }
+    }
+
+    /// The forms of an axis tick the first ticks fixture leaves out (`charts/tick-forms`): a
+    /// tick as it comes (its own colour and width), ticks as long as their label and as the
+    /// longest label on both axes, the same reaching past the label, on a leading y axis, and
+    /// ticks of a fixed length on axes without labels.
+    public static let tickForms = Fixture("charts/tick-forms", size: CGSize(width: 320, height: 572)) {
+        VStack(spacing: 12) {
+            TickChart(name: "plain", x: AxisTick(), y: AxisTick())
+            TickChart(name: "label",
+                      x: AxisTick(length: .label, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red),
+                      y: AxisTick(length: .longestLabel, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green))
+            TickChart(name: "longest",
+                      x: AxisTick(length: .longestLabel, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red),
+                      y: AxisTick(length: .label, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green))
+            TickChart(name: "past",
+                      x: AxisTick(length: .label(extendPastBy: 6), stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red),
+                      y: AxisTick(length: .longestLabel(extendPastBy: 6), stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green))
+            TickChart(name: "leading", leading: true,
+                      x: AxisTick(length: .longestLabel(extendPastBy: 6), stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red),
+                      y: AxisTick(length: .label(extendPastBy: 6), stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green))
+            TickChart(name: "bare", labels: false,
+                      x: AxisTick(length: 8, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red),
+                      y: AxisTick(length: 8, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green))
+        }
+        .padding(16)
+    }
+
     /// Axis titles (`charts/titles`): the default places of plain titles, the top and leading
     /// places, a title at a corner, and titles with an alignment and a spacing. The coloured
     /// titles are there to be found in the picture.
@@ -459,7 +515,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms]
 }
 #else
 public enum ChartFixtures {
