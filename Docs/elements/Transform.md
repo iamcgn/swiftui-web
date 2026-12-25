@@ -146,3 +146,17 @@ or on `AnyShape(Rectangle().offset(x: 10))` mirror.
 Effects on ghosts other than scale. In the Canvas2D painter a projection group's layer is the
 size of the canvas, so a part of the view outside the canvas is not in it even where the
 projection would bring it in. PDF output draws a projected group unprojected.
+
+## `visualEffect` measured (macOS 27.0.1, `effects/visual-effect`, 2026-12-25)
+
+Sixteen 48 × 32 two-coloured tiles, each with one closure: `offset`, `scaleEffect` about the
+centre and about `.topLeading`, `rotationEffect` about the centre and about `.bottomTrailing`,
+a scale then a move and a move then a scale, a move by a quarter of the proxy's size,
+`opacity`, `brightness`, `contrast`, `saturation`, `grayscale`, `hueRotation`, `blur` and
+`rotation3DEffect`. Every probe keeps the tile's frame, and our picture differs from SwiftUI's
+in 0.10 % of pixels in the CoreGraphics painter.
+
+The fixture renders offscreen (`rendersOffscreen`): SwiftUI applies a visual effect on the
+view's layer, and the window capture the other fixtures use (`cacheDisplay`) leaves the colour
+effects, the blur and the turn in space out and draws a second copy of a moved tile at the
+window's origin. `scrollTransition` is not measured.
