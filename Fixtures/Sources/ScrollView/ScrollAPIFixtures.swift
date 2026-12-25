@@ -195,6 +195,40 @@ struct AnchorPlain: View {
     }
 }
 
+/// The plain anchor and the roles' anchors nested either way, and a role given `nil`
+/// (`scroll/anchor-nesting`): three 20 pt rows in a 200 pt view show the alignment's anchor,
+/// twenty rows the initial offset's.
+struct AnchorNesting: View {
+    var body: some View {
+        HStack(spacing: 20) {
+            ScrollView { VStack(spacing: 0) { IDRows(count: 3, prefix: "a") } }
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.top, for: .alignment)
+                .probe("plainInsideRole")
+            ScrollView { VStack(spacing: 0) { IDRows(count: 3, prefix: "b") } }
+                .defaultScrollAnchor(nil, for: .alignment)
+                .defaultScrollAnchor(.bottom)
+                .probe("nilRoleInsidePlain")
+            ScrollView { VStack(spacing: 0) { IDRows(count: 3, prefix: "c") } }
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.center)
+                .probe("plainInsidePlain")
+            ScrollView { VStack(spacing: 0) { IDRows(count: 20, prefix: "d") } }
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.top, for: .initialOffset)
+                .probe("plainInsideInitial")
+            ScrollView { VStack(spacing: 0) { IDRows(count: 20, prefix: "e") } }
+                .defaultScrollAnchor(nil, for: .initialOffset)
+                .defaultScrollAnchor(.bottom)
+                .probe("nilInitialInsidePlain")
+            ScrollView { VStack(spacing: 0) { IDRows(count: 20, prefix: "f") } }
+                .defaultScrollAnchor(.center, for: .initialOffset)
+                .defaultScrollAnchor(.bottom)
+                .probe("initialInsidePlain")
+        }
+    }
+}
+
 public enum ScrollAPIFixtures {
     /// `scrollPosition(id:)`: the initial value positions row 10 at the top; setting it scrolls;
     /// a reader scroll updates the binding (rows 20 tall, 200 pt viewport).
@@ -271,6 +305,11 @@ public enum ScrollAPIFixtures {
         AnchorPlain(model: model)
     }
 
+    /// The plain anchor inside a role's and the other way round, and a role given `nil`.
+    public static let anchorNesting = Fixture("scroll/anchor-nesting", size: CGSize(width: 900, height: 200)) {
+        AnchorNesting()
+    }
+
     /// `scrollIndicatorsFlash(onAppear: true)`: the overlay scroller, if the capture catches it.
     public static let flash = Fixture("scroll/flash", size: CGSize(width: 300, height: 200)) {
         ScrollView { VStack(spacing: 0) { IDRows(count: 20) } }
@@ -300,5 +339,5 @@ public enum ScrollAPIFixtures {
         GeometryRows(model: model)
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [position, positionCenter, margins, geometry, anchorRoles, anchorPlain, flash, iosPosition, iosGeometry]
+    public static let all: [Fixture] = [position, positionCenter, margins, geometry, anchorRoles, anchorPlain, anchorNesting, flash, iosPosition, iosGeometry]
 }

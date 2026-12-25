@@ -200,5 +200,20 @@ So the anchor without a role is the initial offset's and stands for the alignmen
 size-change roles too. Before, ours used it for the initial offset only. Every frame and
 pixel now matches (0.00 %).
 
-Not measured: a plain anchor placed inside a role's (ours lets the role win either way), and
-a role given `nil` over a plain anchor.
+### The plain anchor and a role's, nested either way (`scroll/anchor-nesting`, 2026-12-25)
+
+Six scroll views, captured twice with identical frames and pixels.
+
+| What | SwiftUI |
+|---|---|
+| a plain `.bottom` inside `.top` for `.alignment`, three rows | the rows sit at the top: the role wins from outside too |
+| `nil` for `.alignment` inside a plain `.bottom` | at the bottom: a role given `nil` leaves the plain anchor standing |
+| a plain `.bottom` inside a plain `.center` | at the bottom: the inner one |
+| a plain `.bottom` inside `.top` for `.initialOffset`, twenty rows | starts at the top |
+| `nil` for `.initialOffset` inside a plain `.bottom` | starts at the end |
+| `.center` for `.initialOffset` inside a plain `.bottom` | starts centred |
+
+Ours had the plain anchor and the initial offset's role in one value, so whichever modifier was
+inner won: the fourth case started at the end and the fifth at the top. The initial offset's
+role now has its own value over the plain one, as the other two roles have; every frame and
+pixel matches.
