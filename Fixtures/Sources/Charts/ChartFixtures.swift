@@ -338,6 +338,22 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// The legend's other places (`charts/legend-corners`): the four corners, over the plot with
+    /// no alignment, and a side legend with a spacing and with an alignment.
+    public static let legendCorners = Fixture("charts/legend-corners", size: CGSize(width: 320, height: 848)) {
+        VStack(spacing: 12) {
+            LegendChart().chartLegend(position: .topLeading).frame(height: 90).probe("topLeading")
+            LegendChart().chartLegend(position: .topTrailing).frame(height: 90).probe("topTrailing")
+            LegendChart().chartLegend(position: .bottomLeading).frame(height: 90).probe("bottomLeading")
+            LegendChart().chartLegend(position: .bottomTrailing).frame(height: 90).probe("bottomTrailing")
+            LegendChart().chartLegend(position: .overlay).frame(height: 90).probe("overlay")
+            LegendChart().chartLegend(position: .trailing, spacing: 20).frame(height: 90).probe("sideSpaced")
+            LegendChart().chartLegend(position: .leading, alignment: .bottom).frame(height: 90).probe("sideBottom")
+            LegendChart().chartLegend(position: .trailing, alignment: .center).frame(height: 90).probe("sideCenter")
+        }
+        .padding(16)
+    }
+
     /// Line styles past the third and position scales over a range of points
     /// (`charts/scale-ranges`): six lines told apart by their style, then points with the x
     /// scale, the y scale and both mapped onto part of the plot.
@@ -671,7 +687,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners]
 }
 #else
 public enum ChartFixtures {

@@ -124,10 +124,14 @@ struct _ChartBody: View {
         // alignment says; at a side, a column of entries from the top, 8 pt from the block;
         // as an overlay, inside the plot area 8 pt from its edges, the plot keeping its size.
         let legend = configuration.legend
-        let above = legendVisible && (legend.position == .top || legend.position == .topLeading || legend.position == .topTrailing)
-        let below = legendVisible && (legend.position == .bottom || legend.position == .automatic || legend.position == .bottomLeading || legend.position == .bottomTrailing)
-        let corner: HorizontalAlignment? = legend.position == .topTrailing || legend.position == .bottomTrailing ? .trailing : nil
-        VStack(alignment: legend.alignment?.horizontal ?? corner ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? 5.5 : 4)) {
+        // A corner position puts the legend over the plot too, at its top leading corner
+        // whichever corner is named; an overlay with no alignment sits top trailing
+        // (measured, `charts/legend-corners`).
+        let above = legendVisible && legend.position == .top
+        let below = legendVisible && (legend.position == .bottom || legend.position == .automatic)
+        let corners: [AnnotationPosition] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
+        let over: Alignment? = legend.position == .overlay ? .topTrailing : corners.contains(legend.position) ? .topLeading : nil
+        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? 5.5 : 4)) {
             if above { legendView(model, column: false) }
             HStack(alignment: legend.alignment?.vertical ?? .top, spacing: legend.spacing ?? 8) {
                 if legendVisible && legend.position == .leading { legendView(model, column: true) }
@@ -140,13 +144,13 @@ struct _ChartBody: View {
                             if let overlay = configuration.overlay { overlay(proxy) }
                         }
                     }
-                } else if legendVisible && legend.position == .overlay {
+                } else if legendVisible, let over {
                     plot.overlay {
                         GeometryReader { geometry in
                             let area = proxy(model, size: geometry.size, origin: .zero).geometry.plot
                             legendView(model, column: false)
                                 .padding(8)
-                                .frame(width: area.width, height: area.height, alignment: legend.alignment ?? .center)
+                                .frame(width: area.width, height: area.height, alignment: legend.alignment ?? over)
                                 .offset(x: area.minX, y: area.minY)
                         }
                     }

@@ -275,9 +275,8 @@ Seven 288 × 90 charts of two series, captured twice with identical frames and p
 Before, a legend at a side was a centred row, the alignment and the app's own legend were
 ignored and an overlay legend sat below the plot (11.27 % of the picture off).
 
-Not measured: an overlay legend's default alignment (ours centres it), the corner positions
-(ours puts the row above or below at that end), a spacing given for a side legend, and a side
-legend with an alignment. The overlay legend is placed from estimated label widths and sits
+The corner positions, an overlay with no alignment and a side legend with a spacing or an
+alignment are measured in `charts/legend-corners`, below. The overlay legend is placed from estimated label widths and sits
 1 pt from Swift Charts' here.
 
 ## Position scales over points and the line styles past the third (macOS 27.0.1, `charts/scale-ranges`, 2026-12-25)
@@ -320,4 +319,24 @@ Not measured: `roundLowerBound` / `roundUpperBound` given as false without a min
 (ours marks inside that end, as for a fixed domain), a minimum stride (the earlier rule is
 kept for it), whole-number (`Int`) data, which Swift Charts marks at whole numbers only, and
 scales other than linear.
+
+## The legend's corners and side alignments (macOS 27.0.1, `charts/legend-corners`, 2026-12-25)
+
+Eight 288 × 90 charts of two series, captured twice with identical frames and pixels.
+
+| What | Swift Charts |
+|---|---|
+| `position: .topLeading`, `.topTrailing`, `.bottomLeading`, `.bottomTrailing` | all four alike: the row over the plot area at its top leading corner, 8 pt inside, the plot keeping the chart's whole size |
+| `position: .overlay` with no alignment | over the plot area at its top trailing corner, 8 pt inside |
+| `.trailing, spacing: 20` | the column 20 pt from the plot's block |
+| `.leading, alignment: .bottom` | the column's bottom on the chart's bottom |
+| `.trailing, alignment: .center` | the column centred on the chart's height |
+
+Before, a corner legend was a row above or below the plot and an overlay with no alignment was
+centred (11.76 % of the picture off; 1.05 % now). The side spacing and alignment were already
+as measured.
+
+Not measured: a corner position with an alignment given (ours takes the alignment). A
+trailing overlay row and a side column are placed from estimated label widths and sit up to
+2 pt from Swift Charts' here.
 

@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/legend-corners",
+  "frames" : {
+    "bottomLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 226
+    },
+    "bottomTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 328
+    },
+    "overlay" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 430
+    },
+    "sideBottom" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 634
+    },
+    "sideCenter" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 736
+    },
+    "sideSpaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 532
+    },
+    "topLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 22
+    },
+    "topTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 124
+    }
+  },
+  "size" : {
+    "height" : 848,
+    "width" : 320
+  }
+}
