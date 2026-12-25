@@ -196,8 +196,8 @@ final class ObservedAuthor {
         context.autosaveEnabled = false
         let seen = Box()
         let token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { note in
-            seen.inserted = note.userInfo?[ModelContext.NotificationKey.insertedIdentifiers.rawValue] as? [PersistentIdentifier] ?? []
-            seen.deleted = note.userInfo?[ModelContext.NotificationKey.deletedIdentifiers.rawValue] as? [PersistentIdentifier] ?? []
+            seen.inserted = note.userInfo?[ModelContext.NotificationKey.insertedIdentifiers.rawValue] as? Set<PersistentIdentifier> ?? []
+            seen.deleted = note.userInfo?[ModelContext.NotificationKey.deletedIdentifiers.rawValue] as? Set<PersistentIdentifier> ?? []
             seen.saves += 1
         }
         defer { NotificationCenter.default.removeObserver(token) }
@@ -211,11 +211,28 @@ final class ObservedAuthor {
         try context.save()
         #expect(seen.deleted == [identifier])
     }
+
+    @Test func enumerateRefusesEscapingMutationsUnlessAllowed() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        context.insert(ObservedBook(title: "A", genre: "x"))
+        context.insert(ObservedBook(title: "B", genre: "x"))
+        try context.save()
+        let descriptor = FetchDescriptor<ObservedBook>(sortBy: [SortDescriptor(\.title)])
+        var read: [String] = []
+        try context.enumerate(descriptor) { read.append($0.title) }
+        #expect(read == ["A", "B"])
+        #expect(throws: SwiftDataError.self) { try context.enumerate(descriptor, batchSize: 1) { $0.title += "!" } }
+        context.rollback()
+        try context.enumerate(descriptor, allowEscapingMutations: true) { $0.title += "!" }
+        #expect(try context.fetch(descriptor).map(\.title) == ["A!", "B!"])
+    }
 }
 
 private final class Box: @unchecked Sendable {
-    var inserted: [PersistentIdentifier] = []
-    var deleted: [PersistentIdentifier] = []
+    var inserted: Set<PersistentIdentifier> = []
+    var deleted: Set<PersistentIdentifier> = []
     var saves = 0
 }
 

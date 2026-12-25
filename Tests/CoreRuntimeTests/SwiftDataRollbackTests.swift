@@ -30,6 +30,7 @@ final class RollbackBook {
     }
 }
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataRollbackTests {
     private func makeContext() throws -> (ModelContainer, ModelContext) {
         let container = try ModelContainer(for: RollbackShelf.self, RollbackBook.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -88,6 +89,40 @@ final class RollbackBook {
         #expect(context.deletedModelsArray.isEmpty)
     }
 
+    @Test func aRefusedSaveLeavesTheStoreForRollback() throws {
+        nonisolated(unsafe) var saved: [String: String] = [:]
+        nonisolated(unsafe) var refuse = false
+        struct Refused: Error {}
+        _ModelStore.Host.store = (load: { saved[$0] }, save: { name, json in
+            if refuse { throw Refused() }
+            saved[name] = json
+        })
+        defer { _ModelStore.Host.store = nil }
+        let name = "rollback-refused-\(Int.random(in: 0..<1_000_000))"
+        let schema = Schema([RollbackShelf.self, RollbackBook.self])
+        let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(name, schema: schema)])
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let a = RollbackBook(title: "A"), b = RollbackBook(title: "B")
+        context.insert(a)
+        context.insert(b)
+        try context.save()
+
+        a.title = "A2"
+        context.delete(b)
+        context.insert(RollbackBook(title: "C"))
+        refuse = true
+        #expect(throws: SwiftDataError.self) { try context.save() }
+        #expect(context.hasChanges)
+        #expect(context.deletedModelsArray.count == 1)
+        #expect(try titles(ModelContext(container)) == ["A", "B"])
+
+        context.rollback()
+        #expect(try titles(context) == ["A", "B"])
+        #expect(a.title == "A")
+        refuse = false
+    }
+
     @Test func deletingThenInsertingAgainKeepsTheModel() throws {
         let (_, context) = try makeContext()
         let dune = RollbackBook(title: "Dune")
@@ -99,6 +134,7 @@ final class RollbackBook {
         try context.save()
         #expect(try titles(context) == ["Dune"])
     }
+}
 }
 
 #endif

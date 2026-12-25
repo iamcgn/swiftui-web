@@ -322,14 +322,14 @@ extension ModelContext {
         case historyTokens
     }
 
-    /// A save's identifiers by kind, from the transaction it recorded (empty when it changed nothing).
+    /// A save's identifiers by kind, as sets, from the transaction it recorded (empty when it changed nothing).
     static func saveUserInfo(_ transaction: DefaultHistoryTransaction?) -> [AnyHashable: Any] {
-        var inserted: [PersistentIdentifier] = [], updated: [PersistentIdentifier] = [], deleted: [PersistentIdentifier] = []
+        var inserted = Set<PersistentIdentifier>(), updated = Set<PersistentIdentifier>(), deleted = Set<PersistentIdentifier>()
         for change in transaction?.changes ?? [] {
             switch change {
-            case .insert(let insert): inserted.append(insert.changedPersistentIdentifier)
-            case .update(let update): updated.append(update.changedPersistentIdentifier)
-            case .delete(let delete): deleted.append(delete.changedPersistentIdentifier)
+            case .insert(let insert): inserted.insert(insert.changedPersistentIdentifier)
+            case .update(let update): updated.insert(update.changedPersistentIdentifier)
+            case .delete(let delete): deleted.insert(delete.changedPersistentIdentifier)
             }
         }
         var info: [AnyHashable: Any] = [
@@ -353,9 +353,14 @@ extension ModelContext {
     }
 
     /// Runs `block` for each model the descriptor selects, in its order. The models are fetched
-    /// first, so the block may change or delete them.
+    /// first, so the block may change or delete them; unless `allowEscapingMutations`, a context
+    /// left with unsaved changes after a block stops the enumeration with
+    /// `SwiftDataError.escapingMutations`.
     public func enumerate<T: PersistentModel>(_ fetch: FetchDescriptor<T>, batchSize: Int = 5000, allowEscapingMutations: Bool = false,
                                               block: (T) throws -> Void) throws {
-        for model in try self.fetch(fetch) { try block(model) }
+        for model in try self.fetch(fetch) {
+            try block(model)
+            if !allowEscapingMutations, hasChanges { throw SwiftDataError.escapingMutations }
+        }
     }
 }

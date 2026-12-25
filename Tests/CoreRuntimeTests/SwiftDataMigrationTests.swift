@@ -77,6 +77,7 @@ enum ShortTripPlan: SchemaMigrationPlan {
     static var stages: [MigrationStage] { [.lightweight(fromVersion: MigrationV1.self, toVersion: MigrationV2.self)] }
 }
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataMigrationTests {
     private func configuration(_ name: String, _ schema: Schema) -> ModelConfiguration {
         ModelConfiguration(name, schema: schema)
@@ -127,6 +128,7 @@ enum ShortTripPlan: SchemaMigrationPlan {
             _ = try ModelContainer(for: v3, migrationPlan: ShortTripPlan.self, configurations: [configuration(name, v3)])
         }
     }
+}
 }
 
 #endif

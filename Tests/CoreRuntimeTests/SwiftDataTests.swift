@@ -203,6 +203,7 @@ private struct QueryView<T: PersistentModel>: View {
 
 // MARK: - The tests
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataTests {
     static let countries: [ApiModel.Country] = [
         .init(name: "Finland", translations: ["fi": "Suomi", "de": nil], population: 5_530_000, flag: URL(string: "https://flagcdn.com/w640/fi.jpg"), alpha3Code: "FIN"),
@@ -782,5 +783,6 @@ private struct QueryView<T: PersistentModel>: View {
         runtime.layout(in: CGSize(width: 320, height: 100))
         #expect(texts(runtime) == [""])
     }
+}
 }
 #endif
