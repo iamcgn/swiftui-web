@@ -99,6 +99,35 @@ import Charts
         #expect(fy.domain == 10...50 && fy.ticks.map(\.label) == ["10", "20", "30", "40", "50"])
     }
 
+    /// The automatic axis values as measured on Swift Charts (macOS 27.0.1): the step whose
+    /// count of marks is nearest four, or the count asked for; more marks on a tie.
+    @Test func automaticValuesTakeTheStepNearestTheWantedCount() {
+        func marks(_ domain: ClosedRange<Double>, count: Int? = nil, fixed: Bool = false, length: CGFloat = 160) -> String {
+            var scale = _Scale(); scale.domain = domain
+            _ChartModel.finish(&scale, length: length, marks: count.map { [AxisMarks(values: .automatic(desiredCount: $0))] }, fixedDomain: fixed)
+            return scale.ticks.map(\.label).joined(separator: " ")
+        }
+        // The data's own domain, rounded out to the step.
+        #expect(marks(0...1) == "0 0.5 1" && marks(0...2) == "0 0.5 1 1.5 2" && marks(0...4) == "0 1 2 3 4")
+        #expect(marks(0...5) == "0 2 4 6" && marks(0...7) == "0 2 4 6 8" && marks(0...10) == "0 5 10")
+        #expect(marks(0...12) == "0 5 10 15" && marks(0...20) == "0 5 10 15 20" && marks(0...37) == "0 10 20 30 40")
+        #expect(marks(0...45) == "0 20 40 60" && marks(0...50) == "0 20 40 60" && marks(0...71) == "0 25 50 75")
+        #expect(marks(0...80) == "0 20 40 60 80" && marks(0...90) == "0 25 50 75 100" && marks(0...150) == "0 50 100 150")
+        #expect(marks(0...0.71) == "0 0.2 0.4 0.6 0.8" && marks(0...710) == "0 250 500 750" && marks(0...0.9) == "0 0.5 1")
+        #expect(marks(-30...55) == "-50 0 50 100" && marks(-37.5...37.5) == "-40 -20 0 20 40" && marks(-100...300) == "-200 0 200 400")
+        // The axis's length plays no part.
+        #expect(marks(0...50, length: 60) == "0 20 40 60" && marks(0...50, length: 660) == "0 20 40 60")
+        // A fixed domain is marked inside.
+        #expect(marks(0...10, fixed: true) == "0 5 10" && marks(0...50, fixed: true) == "0 20 40" && marks(0...45, fixed: true) == "0 10 20 30 40")
+        #expect(marks(0...71, fixed: true) == "0 20 40 60" && marks(0...9, fixed: true) == "0 2 4 6 8" && marks(3...97, fixed: true) == "20 40 60 80")
+        #expect(marks(51...62, fixed: true) == "52 54 56 58 60 62" && marks(0...12, fixed: true) == "0 5 10")
+        // A count asked for.
+        #expect(marks(0...50, count: 2) == "0 50" && marks(0...50, count: 3) == "0 25 50" && marks(0...50, count: 5) == "0 10 20 30 40 50")
+        #expect(marks(0...71, count: 2) == "0 100" && marks(0...71, count: 3) == "0 50 100" && marks(0...71, count: 6) == "0 20 40 60 80")
+        #expect(marks(0...71, count: 8) == "0 10 20 30 40 50 60 70 80" && marks(0...10, count: 5) == "0 2 4 6 8 10" && marks(0...10, count: 12) == "0 1 2 3 4 5 6 7 8 9 10")
+        #expect(marks(0...71, count: 3, fixed: true) == "0 25 50" && marks(0...71, count: 6, fixed: true) == "0 10 20 30 40 50 60 70")
+    }
+
     @Test func temporalScale() {
         var components = DateComponents()
         components.year = 2026; components.month = 1; components.day = 15

@@ -369,6 +369,45 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Two points at a domain's ends, for the automatic axis values fixture.
+    struct SpanChart: View {
+        let low: Double
+        let high: Double
+        var body: some View {
+            Chart {
+                PointMark(x: .value("X", low), y: .value("Y", low))
+                PointMark(x: .value("X", high), y: .value("Y", high))
+            }
+        }
+    }
+
+    /// The automatic axis values (`charts/auto-values`): the data's own domains rounded out to
+    /// the step, fixed domains marked inside, and counts asked for.
+    public static let autoValues = Fixture("charts/auto-values", size: CGSize(width: 320, height: 432)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                SpanChart(low: 0, high: 50).probe("to50")
+                SpanChart(low: 0, high: 10).probe("to10")
+            }
+            HStack(spacing: 8) {
+                SpanChart(low: 0, high: 71).probe("to71")
+                SpanChart(low: -100, high: 300).probe("signs")
+            }
+            HStack(spacing: 8) {
+                SpanChart(low: 0, high: 45).chartXScale(domain: 0.0...45.0).chartYScale(domain: 0.0...45.0).probe("fixed45")
+                SpanChart(low: 51, high: 62).chartXScale(domain: 51.0...62.0).chartYScale(domain: 51.0...62.0).probe("fixed62")
+            }
+            HStack(spacing: 8) {
+                SpanChart(low: 0, high: 71)
+                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) }
+                    .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+                    .probe("counts")
+                SpanChart(low: 0, high: 0.71).probe("fraction")
+            }
+        }
+        .padding(16)
+    }
+
     /// One bar chart of the six months, for the axis title fixture.
     struct TitleChart: View {
         var body: some View {
@@ -632,7 +671,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues]
 }
 #else
 public enum ChartFixtures {

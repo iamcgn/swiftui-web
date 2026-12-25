@@ -556,30 +556,42 @@ package struct _ChartModel {
                 step = span > 0 ? niceStep(span / Double(intervals)) : niceStep(max(abs(hi), 1) / Double(intervals))
                 if let m = minimumStride, m > 0 { step = max(step, niceStep(m)) }
             }
+            let dataLow = lo, dataHigh = hi
             if !fixedDomain {
-                let dataLow = lo, dataHigh = hi
-                func round(by step: Double) {
-                    lo = roundLower ? (dataLow / step).rounded(.down) * step : dataLow
-                    hi = roundUpper ? (dataHigh / step).rounded(.up) * step : dataHigh
-                }
-                round(by: step)
-                // Of the nice steps that mark the rounded domain in no more intervals than
-                // wanted, the one whose domain is tightest, the smaller step on a tie (measured,
-                // `charts/scale-types` and `charts/stacking-signs`: 0 to 71 is 0 to 75 by 25
-                // where 20 would reach 80, -30 to 55 is -50 to 100 by 50, ±37.5 is ±40 by 20).
-                if case .automatic(let desired, let minimumStride, _, _) = values, desired == nil, minimumStride == nil, roundLower, roundUpper, dataHigh > dataLow {
-                    let intervals = Double(min(max(Int(length / 60), 4), 10))
-                    var best: (step: Double, span: Double)?
-                    var candidate = step
-                    for _ in 0..<4 {
-                        round(by: candidate)
-                        if (hi - lo) / candidate <= intervals + 1e-6, best == nil || hi - lo < best!.span - 1e-9 { best = (candidate, hi - lo) }
-                        candidate = niceStep(candidate * 1.01)
-                    }
-                    if let best { step = best.step }
-                    round(by: step)
-                }
+                lo = roundLower ? (dataLow / step).rounded(.down) * step : dataLow
+                hi = roundUpper ? (dataHigh / step).rounded(.up) * step : dataHigh
                 if hi == lo { hi = lo + step }
+            }
+            // Automatic values: Swift Charts marks the axis with the step whose count of marks
+            // is nearest the count wanted, four unless given; of two as near, the one with more
+            // marks, and of two with as many, the smaller step. The steps are 1, 2 and 5 times
+            // a power of ten, and 25 times one from 25 up (never 2.5 or 0.25). A domain of the
+            // data's is rounded out to the step first; a fixed one is marked inside. The axis's
+            // length plays no part. (Measured on macOS 27.0.1 over 60 domains at five sizes and
+            // eight counts, Docs/elements/Charts.md.)
+            if case .automatic(let desired, let minimumStride, _, _) = values, minimumStride == nil, dataHigh > dataLow {
+                let wanted = max(desired ?? 4, 2)
+                let top = Int((_log(dataHigh - dataLow) / _log(10)).rounded(.down)) + 1
+                var best: (step: Double, lo: Double, hi: Double, count: Int)?
+                for exponent in (top - 3)...top {
+                    var power = 1.0
+                    for _ in 0..<min(abs(exponent), 400) { power *= 10 }
+                    if exponent < 0 { power = 1 / power }
+                    for mantissa in [1, 2, 2.5, 5] where mantissa != 2.5 || exponent >= 1 {
+                        let candidate = mantissa * power
+                        let low = !fixedDomain && roundLower ? (dataLow / candidate + 1e-9).rounded(.down) * candidate : dataLow
+                        let high = !fixedDomain && roundUpper ? (dataHigh / candidate - 1e-9).rounded(.up) * candidate : dataHigh
+                        let count = Int((high / candidate + 1e-9).rounded(.down)) - Int((low / candidate - 1e-9).rounded(.up)) + 1
+                        guard count >= 2 || best == nil else { continue }
+                        let better: Bool
+                        if let best {
+                            let d = abs(count - wanted), bd = abs(best.count - wanted)
+                            better = d < bd || (d == bd && count > best.count)
+                        } else { better = true }
+                        if better { best = (candidate, low, high, count) }
+                    }
+                }
+                if let best { step = best.step; lo = best.lo; hi = best.hi }
             }
             scale.domain = lo...hi
             func ticks(every step: Double) -> [_Tick] {

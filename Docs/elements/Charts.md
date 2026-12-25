@@ -297,3 +297,27 @@ the first three (13.12 % of the picture off; 0.52 % now).
 Not measured: a range of points on a band (category) scale beyond the bars here, a range
 running past the plot, and a reversed range (`200...40` cannot be written as a closed range).
 
+## Automatic axis values (macOS 27.0.1, `charts/auto-values`, 2026-12-25)
+
+Read from Swift Charts itself: a program that draws a chart of two points through
+`ImageRenderer` and records the values its `AxisMarks` content is called with, over 60 domains,
+five chart sizes from 100 × 60 to 900 × 700 and eight counts. The fixture holds eight of the
+cases as a picture (captured twice, identical).
+
+| What | Swift Charts |
+|---|---|
+| The steps | 1, 2 and 5 times a power of ten, and 25 times one from 25 up (25, 250, 2500); never 2.5 or 0.25 |
+| Which step | the one whose count of marks is nearest the count wanted; of two as near, the one with more marks; of two with as many, the smaller |
+| The count wanted | four, whatever the axis's length (the same marks at 60 pt and at 660 pt) and on x as on y; `desiredCount` replaces it |
+| The data's own domain | rounded out to the step: 0 to 50 is 0, 20, 40, 60; 0 to 71 is 0 to 75 by 25; 0 to 10 is 0, 5, 10; -100 to 300 is -200 to 400 by 200; 0 to 0.71 is 0 to 0.8 by 0.2 |
+| A fixed domain | marked inside: 0 to 45 by 10, 0 to 50 is 0, 20, 40, 51 to 62 is 52 to 62 by 2 |
+| `desiredCount` | 0 to 71: two gives 0 and 100, three 0, 50, 100, six 0 to 80 by 20, eight 0 to 80 by 10 |
+
+Before, the count wanted grew with the axis's length and the tightest domain won, so 0 to 50
+was marked 0, 25, 50 and a 0 to 1 x axis in quarters.
+
+Not measured: `roundLowerBound` / `roundUpperBound` given as false without a minimum stride
+(ours marks inside that end, as for a fixed domain), a minimum stride (the earlier rule is
+kept for it), whole-number (`Int`) data, which Swift Charts marks at whole numbers only, and
+scales other than linear.
+
