@@ -174,6 +174,29 @@ the next row's top tint. The tints are the system colours at full strength ((255
 (0, 136, 255), (52, 199, 89)); the lines are 1 pt at 16…304 (36…284 in the iOS cards). Tier A
 exact; Tier C `list/separator-edges` 0.00 %, the iOS two 0.52 % and 0.63 %.
 
+## Section separators on iOS (`ios/list/section-separators`, `ios/list/section-separator-edges`, `ios/list/section-separators-grouped`, iOS 27.2, 2026-12-25)
+
+Two identical captures each. In the plain style a 0.5 pt line (16…304) runs under the last row of
+every section, and under the last row of the list (`ios/list/plain` shows the same at 111 and
+233.5; we drew neither). It is the section's bottom separator:
+
+| Section | Apple |
+|---|---|
+| default | grey line under its last row |
+| `listSectionSeparator(.hidden)` | none |
+| `listSectionSeparator(.hidden, edges: .bottom)` | none |
+| `listSectionSeparator(.hidden, edges: .top)` | grey line (no change) |
+| `listSectionSeparatorTint(.red)` | red |
+| `listSectionSeparatorTint(.blue, edges: .bottom)` | blue |
+| `listSectionSeparatorTint(.green, edges: .top)` | grey (no change) |
+
+The lines between a section's rows stay grey in every case. The headers are transparent in the
+capture, so a line above the first row, inside the header, could not be read. The inset grouped
+style draws no section line and the modifiers change nothing there. Every line of ours is now at
+Apple's place in the five fixtures (the grey is 230 where Apple's reads 232, as before). Not
+measured: a row's own bottom tint against its section's on the last row (the section's wins
+here).
+
 ## Not yet covered
 
 Hover highlight, the pinned header's gradient shadow, the focused selection in dark mode and

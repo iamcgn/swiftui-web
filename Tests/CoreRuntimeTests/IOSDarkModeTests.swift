@@ -52,6 +52,20 @@ import SwiftUIWebHeadless
         #expect(plain.contains { $0.hasPrefix("fillRect(0, 0, 320, 56) #000000") })
     }
 
+    // ios/list/section-separators (light): a plain list draws a line under each section's last
+    // row; `listSectionSeparator(.hidden)` hides it and `listSectionSeparatorTint` colours it.
+    @Test func plainListsDrawTheSectionsBottomLine() {
+        let lines = commands(List {
+            Section { Text("Hi") }
+            Section { Text("Hi") }.listSectionSeparator(.hidden)
+            Section { Text("Hi") }.listSectionSeparatorTint(Color(red: 1, green: 0, blue: 0))
+            Section { Text("Hi") }.listSectionSeparatorTint(Color(red: 0, green: 0, blue: 1), edges: .top)
+        }.listStyle(.plain), scheme: .light).filter { $0.hasPrefix("fillRect(16, ") }
+        #expect(lines.count == 3)
+        #expect(lines.filter { $0.hasSuffix("#FF0000") }.count == 1)
+        #expect(!lines.contains { $0.hasSuffix("#0000FF") })
+    }
+
     @Test func controlsTakeTheirDarkLooks() {
         // The switch's off track is (235, 235, 245) at 76/255 (iOS 27.2) and its on track the dark green
         // (48, 209, 88), as ios/dark/controls draws them.

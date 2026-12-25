@@ -271,6 +271,19 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     let (nextTint, nextEdges) = elements[index + 1].node.layoutValue(for: ListRowSeparatorTintKey.self)
                     if nextEdges.contains(.top) { element.separatorTint = nextTint }
                 }
+                // An iOS plain list draws a line under the last row of a section and of the list
+                // too (ios/list/plain: under the row before a header, and under the last row).
+                // That one is the section's bottom separator: `listSectionSeparator(.hidden)`
+                // with the bottom edge hides it and `listSectionSeparatorTint` with the bottom
+                // edge colours it; the top edge changes nothing (ios/list/section-separators,
+                // ios/list/section-separator-edges).
+                if iOSLayout, !profile.cards, profile.showsSeparators, !followedByRow, environment._listRowSpacing == nil {
+                    let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
+                    element.separator = !(visibility == .hidden && edges.contains(.bottom))
+                        && !(sectionVisibility == .hidden && sectionEdges.contains(.bottom))
+                    let (sectionTint, sectionTintEdges) = element.node.layoutValue(for: ListSectionSeparatorTintKey.self)
+                    if let sectionTint, sectionTintEdges.contains(.bottom) { element.separatorTint = sectionTint }
+                }
             }
             y = element.frame.maxY
             elements[index] = element

@@ -495,6 +495,50 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// Section separators in the plain style: default, hidden, tinted, tinted on the bottom edge.
+    public static let listSectionSeparators = Fixture("ios/list/section-separators", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1") }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("c1") }
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("d1") }
+                .listSectionSeparatorTint(Color.blue, edges: .bottom)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Hidden on one edge, and a tint on the top edge.
+    public static let listSectionSeparatorEdges = Fixture("ios/list/section-separator-edges", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("e1") }
+                .listSectionSeparator(.hidden, edges: .top)
+            Section("Fruit") { Text("Apple").probe("f1") }
+                .listSectionSeparator(.hidden, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("g1") }
+                .listSectionSeparatorTint(Color.green, edges: .top)
+            Section("Fruit") { Text("Apple").probe("h1") }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same modifiers in the inset grouped style, whose cards have no section separators.
+    public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1"); Text("Apple").probe("b2") }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("c1"); Text("Apple").probe("c2") }
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("d1"); Text("Apple").probe("d2") }
+                .listSectionSeparatorTint(Color.blue, edges: .bottom)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
     /// Separator tints by edge in the inset grouped list (the rows of `list/separator-edges`).
     public static let listSeparatorEdges = Fixture("ios/list/separator-edges", size: CGSize(width: 320, height: 560)) {
         List {
@@ -530,7 +574,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

@@ -1200,9 +1200,13 @@
         {
           "api": "listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility",
           "status": "partial",
-          "notes": "listSectionSeparator, listSectionSeparatorTint and listItemTint are stored only. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry is measured on the iOS 27 simulator (ios/list/section-index*, 2026-12-23): 11 pt semibold labels in 14 pt entries, centred in a 15 pt column and down the list; one label alone shows none; a list too short for every label (13.8 pt each) thins them with bullets by the rule Apple's index follows (44 rendered cases match). A drag along the index scrolls to the section under the finger as it moves (unmeasured: the harness cannot touch it); a Q's extra point is not modelled (ListSectionIndexTests)",
+          "notes": "listSectionSeparator and its tint on iOS (ios/list/section-separators, ios/list/section-separator-edges, ios/list/section-separators-grouped, iOS 27.2, 2026-12-25): a plain list draws a line under the last row of each section and of the list; the section's bottom edge hides it or tints it, its top edge changes nothing, and the inset grouped style has no such line. macOS: listSectionSeparator(.hidden) hides the header's line and the tint draws the standard grey, as measured (list/separators); listItemTint tints a row's label icons (list/tint). Not measured: a row's own separator tint against its section's on the last row. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry is measured on the iOS 27 simulator (ios/list/section-index*, 2026-12-23): 11 pt semibold labels in 14 pt entries, centred in a 15 pt column and down the list; one label alone shows none; a list too short for every label (13.8 pt each) thins them with bullets by the rule Apple's index follows (44 rendered cases match). A drag along the index scrolls to the section under the finger as it moves (unmeasured: the harness cannot touch it); a Q's extra point is not modelled (ListSectionIndexTests)",
           "fixtures": [
             "list/modifiers",
+            "list/separators",
+            "ios/list/section-separators",
+            "ios/list/section-separator-edges",
+            "ios/list/section-separators-grouped",
             "ios/list/section-index",
             "ios/list/section-index-plain",
             "ios/list/section-index-hidden",
