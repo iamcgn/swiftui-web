@@ -329,5 +329,28 @@ public enum EffectsFixtures {
         }
     }.rasterized()
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners]
+    /// Shadows drawn by SwiftUI's own renderer: inside a `drawingGroup` the blur is half as
+    /// wide as the same shadow drawn by the window's layers (the last row).
+    public static let shadowGroup = Fixture("effects/shadow-group", size: CGSize(width: 480, height: 380)) {
+        VStack(spacing: 50) {
+            HStack(spacing: 60) {
+                Color.black.frame(width: 60, height: 60).shadow(color: .black, radius: 10).probe("blur10")
+                Color.black.frame(width: 60, height: 60).shadow(color: .black, radius: 4, x: 10).probe("blur4")
+                Color.blue.frame(width: 60, height: 60).shadow(color: .black, radius: 8, x: 4, y: 4).probe("offset")
+                Circle().fill(Color.red).frame(width: 60, height: 60).shadow(color: .black, radius: 16).probe("blur16")
+            }
+            .padding(40)
+            .drawingGroup()
+            .probe("group")
+            HStack(spacing: 60) {
+                Color.black.frame(width: 60, height: 60).drawingGroup().shadow(color: .black, radius: 10).probe("outside")
+                Color.black.frame(width: 60, height: 60).shadow(color: .black, radius: 10).drawingGroup().probe("inside")
+                Color.black.frame(width: 60, height: 60).shadow(color: .black, radius: 10).compositingGroup().probe("compositing")
+                Color.black.frame(width: 60, height: 60).shadow(color: .black, radius: 10).probe("plain")
+            }
+            .probe("row")
+        }
+    }
+
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup]
 }

@@ -328,8 +328,20 @@ package final class CompositingGroupNode<Content: View>: UnaryLayoutModifierNode
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
         var inner = context
         inner.effects = []
-        context.withEffects(context.absoluteRect(target.presentedFrame), into: &list) { list in
+        let bounds = context.absoluteRect(target.presentedFrame)
+        guard modifier.rasterizes else {
+            return context.withEffects(bounds, into: &list, composite: true) { list in super.paintTarget(target, in: node, into: &list, context: inner) }
+        }
+        // A drawing group is an image of the view's bounds, drawn by SwiftUI's renderer: the
+        // content is cut off there.
+        inner.rasterized = true
+        context.withEffects(bounds, into: &list, composite: true) { list in
+            let mark = list.commands.count
+            list.append(.save)
+            list.append(.clipRect(bounds))
+            let content = list.commands.count
             super.paintTarget(target, in: node, into: &list, context: inner)
+            if list.commands.count == content { list.commands.removeSubrange(mark...) } else { list.append(.restore) }
         }
     }
 }
