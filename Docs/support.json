@@ -726,12 +726,13 @@
         {
           "api": "Rectangle / RoundedRectangle (circular, continuous) / UnevenRoundedRectangle / Circle / Ellipse / Capsule",
           "status": "full",
-          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes). Rectangle, RoundedRectangle, Circle, Ellipse and Capsule are .fixed as SwiftUI's are, and so is a trim, offset, rotation, scale, inset, size or stroke of one (2026-12-23, layout/rtl-effects).",
+          "notes": "Paths identical to Apple's element for element (74 recorded paths, PathGoldenTests): continuous corner curves, radius limits, start points; Tier B pixels ≤ 0.24 % Chromium, ≤ 0.11 % WebKit Shape.layoutDirectionBehavior (2026-10-09): .mirrors by default, a shape's path flips in a right-to-left layout; .fixed keeps it (layout/rtl-shapes). Rectangle, RoundedRectangle, Circle, Ellipse and Capsule are .fixed as SwiftUI's are, and so is a trim, offset, rotation, scale, inset, size or stroke of one (2026-12-23, layout/rtl-effects). Corner sizes too large for their rectangle fit as on macOS 27 in both styles (shape/oversized-corners, 2026-12-25: circular exact; continuous within 0.17 %, SwiftUI leaving a slight point where two oversized continuous corners meet).",
           "fixtures": [
             "shape/builtin",
             "shape/layout",
             "paint/shapes",
-            "layout/rtl-shapes"
+            "layout/rtl-shapes",
+            "shape/oversized-corners"
           ]
         },
         {

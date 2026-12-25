@@ -185,8 +185,13 @@ made, beside the container shape. Tier C 0.12 %.
 Found on the way: macOS 27 fits an oversized `RoundedRectangle(cornerSize:)` differently. A
 60 × 8 corner in 100 × 60 is now 50 × 6.667, the whole corner scaled until its width fits half
 the width; macOS 26.2 cut each side to half the shorter side (30 × 8). `Path.addRoundedRect`
-follows 27. Equal sides come to the same either way; the continuous style with unequal oversized
-sides was not measured and takes the same rule.
+follows 27. Equal sides come to the same either way. The continuous style with oversized sides takes
+the same rule and is measured in `shape/oversized-corners` (macOS 27.0.1, 2026-12-25, captured
+twice, identical): 100 × 60 rectangles with corners 60 × 8, 8 × 40, 60 × 40 and 70 × 70 in both
+styles. The circular ones match to the pixel; the continuous ones differ at the corners only
+(0.17 % of the picture): where two oversized continuous corners meet, SwiftUI leaves a slight
+point at the middle of the side (clearest with 70 × 70) and ours joins them smoothly. Not
+modelled.
 
 ## Not yet covered
 
