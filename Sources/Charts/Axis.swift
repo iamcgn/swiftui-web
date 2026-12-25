@@ -383,6 +383,8 @@ package struct _LegendConfiguration {
     package var position: AnnotationPosition = .bottom
     package var alignment: Alignment? = nil
     package var spacing: CGFloat? = nil
+    /// A legend of the app's own, in place of the chart's (`chartLegend(position:) { }`).
+    package var content: AnyView? = nil
 }
 
 /// Everything the chart modifiers set.
@@ -521,11 +523,12 @@ extension View {
     }
 
     public func chartLegend(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
-        _chart { $0.legend.position = position == .automatic ? .bottom : position; $0.legend.alignment = alignment; $0.legend.spacing = spacing }
+        _chart { $0.legend.position = position == .automatic ? .bottom : position; $0.legend.alignment = alignment; $0.legend.spacing = spacing; $0.legend.content = nil }
     }
 
     public func chartLegend<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        _chart { $0.legend.position = position == .automatic ? .bottom : position; $0.legend.alignment = alignment; $0.legend.spacing = spacing }
+        let legend = AnyView(content())
+        return _chart { $0.legend.position = position == .automatic ? .bottom : position; $0.legend.alignment = alignment; $0.legend.spacing = spacing; $0.legend.content = legend }
     }
 
     /// Colours per series value (`["Online": .blue, "Store": .green]`) or a palette in order.

@@ -118,15 +118,19 @@ struct _ChartBody: View {
         let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
-        let legendPosition = configuration.legend.position
-        // The legend's rows are 16 pt high and start 5.5 pt below the plot's block: 21.5 pt in all
-        // for one row, its entries centred 8 pt above the chart's bottom (`charts/line`,
-        // `charts/legend-scales`).
-        let legendSpacing = configuration.legend.spacing ?? 5.5
-        VStack(alignment: .leading, spacing: legendSpacing) {
-            if legendVisible && legendPosition == .top { legend(model) }
-            HStack(alignment: .center, spacing: legendSpacing) {
-                if legendVisible && legendPosition == .leading { legend(model) }
+        // The legend's places (measured, `charts/line`, `charts/legend-scales`,
+        // `charts/legend-sides`): above or below the plot's block, 5.5 pt from it (4 for a
+        // legend of the app's own) or the spacing given, at the leading end or where the
+        // alignment says; at a side, a column of entries from the top, 8 pt from the block;
+        // as an overlay, inside the plot area 8 pt from its edges, the plot keeping its size.
+        let legend = configuration.legend
+        let above = legendVisible && (legend.position == .top || legend.position == .topLeading || legend.position == .topTrailing)
+        let below = legendVisible && (legend.position == .bottom || legend.position == .automatic || legend.position == .bottomLeading || legend.position == .bottomTrailing)
+        let corner: HorizontalAlignment? = legend.position == .topTrailing || legend.position == .bottomTrailing ? .trailing : nil
+        VStack(alignment: legend.alignment?.horizontal ?? corner ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? 5.5 : 4)) {
+            if above { legendView(model, column: false) }
+            HStack(alignment: legend.alignment?.vertical ?? .top, spacing: legend.spacing ?? 8) {
+                if legendVisible && legend.position == .leading { legendView(model, column: true) }
                 if needsProxy {
                     GeometryReader { geometry in
                         let proxy = proxy(model, size: geometry.size, origin: geometry.frame(in: .global).origin)
@@ -136,13 +140,29 @@ struct _ChartBody: View {
                             if let overlay = configuration.overlay { overlay(proxy) }
                         }
                     }
+                } else if legendVisible && legend.position == .overlay {
+                    plot.overlay {
+                        GeometryReader { geometry in
+                            let area = proxy(model, size: geometry.size, origin: .zero).geometry.plot
+                            legendView(model, column: false)
+                                .padding(8)
+                                .frame(width: area.width, height: area.height, alignment: legend.alignment ?? .center)
+                                .offset(x: area.minX, y: area.minY)
+                        }
+                    }
                 } else {
                     plot
                 }
-                if legendVisible && legendPosition == .trailing { legend(model) }
+                if legendVisible && legend.position == .trailing { legendView(model, column: true) }
             }
-            if legendVisible && (legendPosition == .bottom || legendPosition == .automatic || legendPosition == .overlay) { legend(model) }
+            if below { legendView(model, column: false) }
         }
+    }
+
+    /// The legend to show: the app's own, or the chart's in rows or (at a side) in a column.
+    private func legendView(_ model: _ChartModel, column: Bool) -> AnyView {
+        if let content = configuration.legend.content { return content }
+        return AnyView(self.legend(model, column: column))
     }
 
     /// The proxy for a plot size: the geometry with estimated label widths and the scales
@@ -193,13 +213,13 @@ struct _ChartBody: View {
     /// apart; a value drawn in a line style of its own shows a 16 pt stroke of it, any other
     /// its symbol. Sizes follow as circles of each round value's area.
     @ViewBuilder
-    private func legend(_ model: _ChartModel) -> some View {
+    private func legend(_ model: _ChartModel, column: Bool) -> some View {
         let plain = AnyShapeStyle(_ChartModel.defaultColor)
         let entries: [(name: String, style: AnyShapeStyle)] = !model.series.isEmpty ? model.series
             : !model.styleNames.isEmpty ? model.styleNames.map { ($0, plain) } : model.symbolNames.map { ($0, plain) }
         VStack(alignment: .leading, spacing: 8) {
             if !entries.isEmpty {
-                _LegendFlow {
+                _LegendFlow(column: column) {
                     ForEach(Array(entries.enumerated()), id: \.offset) { entry in
                         HStack(spacing: 5) {
                             if let stroke = model.lineStylesBySeries[entry.element.name] {
@@ -241,13 +261,15 @@ struct _LegendStroke: Shape {
 /// below where the next entry does not fit (measured, `charts/legend-scales`).
 struct _LegendFlow: Layout {
     static let spacing: CGFloat = 8, rowHeight: CGFloat = 16
+    /// At a chart's side every entry has a row of its own.
+    var column = false
 
     private func rows(_ subviews: Subviews, width: CGFloat?) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
         var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = []
         var x: CGFloat = 0
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
-            if rows.isEmpty || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
+            if rows.isEmpty || column || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
                 rows.append(([], Self.rowHeight))
                 x = 0
             }

@@ -310,6 +310,34 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Two series of bars, for the legend's places.
+    struct LegendChart: View {
+        var body: some View {
+            Chart(ChartFixtures.sales + ChartFixtures.stores) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                    .foregroundStyle(by: .value("Kind", sale.kind))
+            }
+        }
+    }
+
+    /// The legend's places (`charts/legend-sides`): above, at each side, below at the trailing
+    /// end, below with a spacing, over the plot at a corner, and a legend of the app's own.
+    public static let legendSides = Fixture("charts/legend-sides", size: CGSize(width: 320, height: 746)) {
+        VStack(spacing: 12) {
+            LegendChart().chartLegend(position: .top).frame(height: 90).probe("top")
+            LegendChart().chartLegend(position: .trailing).frame(height: 90).probe("trailing")
+            LegendChart().chartLegend(position: .leading).frame(height: 90).probe("leading")
+            LegendChart().chartLegend(position: .bottom, alignment: .trailing).frame(height: 90).probe("bottomTrailing")
+            LegendChart().chartLegend(position: .bottom, spacing: 20).frame(height: 90).probe("spaced")
+            LegendChart().chartLegend(position: .overlay, alignment: .topTrailing).frame(height: 90).probe("overlay")
+            LegendChart().chartLegend(position: .top, alignment: .center) {
+                Text("Sales by kind").font(.system(size: 11)).foregroundStyle(.purple).probe("customLegend")
+            }
+            .frame(height: 90).probe("custom")
+        }
+        .padding(16)
+    }
+
     /// One bar chart of the six months, for the axis title fixture.
     struct TitleChart: View {
         var body: some View {
@@ -573,7 +601,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides]
 }
 #else
 public enum ChartFixtures {

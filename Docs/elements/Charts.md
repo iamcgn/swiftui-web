@@ -258,3 +258,24 @@ by Swift Charts (0, 1, 2) where ours marks halves; the symbols' soft corners are
 (the triangle's and diamond's are square in ours). Not measured: a chart with two legends of
 different values (ours stacks the size row under the entries), `chartLegend(spacing:)`, the
 pentagon, and the legend on the leading, trailing and top sides with rows that wrap.
+
+## The legend's places (macOS 27.0.1, `charts/legend-sides`, 2026-12-25)
+
+Seven 288 × 90 charts of two series, captured twice with identical frames and pixels.
+
+| What | Swift Charts |
+|---|---|
+| `position: .top` | the row above the plot's block, at the leading end, the same 21.5 pt as below |
+| `.trailing`, `.leading` | a column of entries from the chart's top, one per 16 pt row with 8 pt between rows, 8 pt from the plot's block, which keeps its full height |
+| `.bottom, alignment: .trailing` | the row at the trailing end |
+| `.bottom, spacing: 20` | the row 20 pt below the block (36 pt in all) |
+| `.overlay, alignment: .topTrailing` | over the plot area, 8 pt inside its edges; the plot keeps the chart's whole size |
+| `chartLegend(position: .top, alignment: .center) { }` | the app's own view in the legend's place, centred, 4 pt from the block |
+
+Before, a legend at a side was a centred row, the alignment and the app's own legend were
+ignored and an overlay legend sat below the plot (11.27 % of the picture off).
+
+Not measured: an overlay legend's default alignment (ours centres it), the corner positions
+(ours puts the row above or below at that end), a spacing given for a side legend, and a side
+legend with an alignment. The overlay legend is placed from estimated label widths and sits
+1 pt from Swift Charts' here.
