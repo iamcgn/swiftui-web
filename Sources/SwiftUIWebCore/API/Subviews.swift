@@ -414,17 +414,39 @@ extension ModifiedContent: _StructuralView where Content: View, Modifier: ViewMo
 
 // MARK: - The container initialisers
 
+/// What `Group(subviews:transform:)` holds: the view its transform made of `Subviews`' subviews.
+public struct GroupElementsOfContent<Subviews: View, Content: View>: View {
+    package let content: Content
+    public var body: Content { content }
+}
+
+/// What `Group(sections:transform:)` holds: the view its transform made of `Sections`' sections.
+public struct GroupSectionsOfContent<Sections: View, Content: View>: View {
+    package let content: Content
+    public var body: Content { content }
+}
+
+extension GroupElementsOfContent: _StructuralView {
+    package func _structure() -> [_Structural] { _Subviews.structure(of: content) }
+}
+
+extension GroupSectionsOfContent: _StructuralView {
+    package func _structure() -> [_Structural] { _Subviews.structure(of: content) }
+}
+
 extension Group where Content: View {
     /// A group of the subviews of `view`, arranged by `transform`.
     @MainActor
-    public init<V: View>(subviews view: V, @ViewBuilder transform: @escaping (SubviewsCollection) -> Content) {
-        self.init(_content: transform(_Subviews.subviews(of: view)))
+    public init<Base: View, Result: View>(subviews view: Base, @ViewBuilder transform: @escaping (SubviewsCollection) -> Result)
+        where Content == GroupElementsOfContent<Base, Result> {
+        self.init(_content: GroupElementsOfContent(content: transform(_Subviews.subviews(of: view))))
     }
 
     /// A group of the sections of `view`, arranged by `transform`.
     @MainActor
-    public init<V: View>(sections view: V, @ViewBuilder transform: @escaping (SectionCollection) -> Content) {
-        self.init(_content: transform(_Subviews.sections(of: view)))
+    public init<Base: View, Result: View>(sections view: Base, @ViewBuilder transform: @escaping (SectionCollection) -> Result)
+        where Content == GroupSectionsOfContent<Base, Result> {
+        self.init(_content: GroupSectionsOfContent(content: transform(_Subviews.sections(of: view))))
     }
 }
 
