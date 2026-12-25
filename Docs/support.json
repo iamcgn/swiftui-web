@@ -822,9 +822,11 @@
         },
         {
           "api": "scenePadding(_:) / scenePadding(_:edges:) / ScenePadding.minimum",
-          "status": "approximate",
-          "notes": "pf-scene-padding (2026-11-17): the system's default padding on the edges named, as padding(_:) with no length gives on iOS (BackyardBirds' card titles).",
-          "noFixture": "Same layout as padding(_:) with no length, which has fixtures; CoreRuntimeTests (ScenePaddingTests) checks the two agree."
+          "status": "partial",
+          "notes": "Measured on macOS 27.0.1 (layout/scene-padding, 2026-12-25): 20 pt on each edge named, ScenePadding.minimum the same, where the default padding is 16; the iOS profile keeps the default padding (not measured there). pf-scene-padding (2026-11-17): the system's default padding on the edges named, as padding(_:) with no length gives on iOS (BackyardBirds' card titles).",
+          "fixtures": [
+            "layout/scene-padding"
+          ]
         },
         {
           "api": "ScrollView (axes, showsIndicators) / ScrollViewReader / ScrollViewProxy.scrollTo / onScrollTargetVisibilityChange(idType:threshold:_:)",

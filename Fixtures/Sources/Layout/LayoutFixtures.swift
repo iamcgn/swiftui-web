@@ -284,10 +284,23 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
+    /// `scenePadding`: the scene's padding on every edge, on the edges named, the minimum
+    /// placement, and the plain default padding beside them.
+    public static let scenePadding = Fixture("layout/scene-padding", size: CGSize(width: 320, height: 120)) {
+        HStack(alignment: .top, spacing: 8) {
+            Color.red.frame(width: 20, height: 20).probe("allInner").scenePadding().probe("all")
+            Color.blue.frame(width: 20, height: 20).probe("horizontalInner").scenePadding(.horizontal).probe("horizontal")
+            Color.green.frame(width: 20, height: 20).probe("topInner").scenePadding(.top).probe("top")
+            Color.orange.frame(width: 20, height: 20).probe("minimumInner").scenePadding(.minimum, edges: .all).probe("minimum")
+            Color.purple.frame(width: 20, height: 20).probe("plainInner").padding().probe("plain")
+        }
+        .probe("row")
+    }
+
     public static let all: [Fixture] = [viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
-        nestedStacks, hstackIdeal,
+        nestedStacks, hstackIdeal, scenePadding,
     ]
 }

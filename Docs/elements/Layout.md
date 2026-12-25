@@ -10,6 +10,7 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | Constant | Value | Fixture |
 |---|---|---|
 | `.padding()` default | 16 pt on every edge | `layout/padding-default` |
+| `.scenePadding()`, `.scenePadding(.horizontal)`, `.scenePadding(.minimum, edges:)` | 20 pt on each edge named, the minimum placement the same (macOS 27.0.1, 2026-12-25; captured twice, identical). The iOS profile keeps the default padding: not measured there | `layout/scene-padding` |
 | Default stack spacing (non-text neighbours) | 8 pt | `layout/spacing-default`, `layout/vstack-spacing-default` |
 | `Spacer` default `minLength` | 8 pt | `layout/spacer-min-length` |
 | Spacing between a `Spacer` and its neighbours | 0 (no categories in common) | `layout/spacer` |
