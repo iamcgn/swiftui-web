@@ -269,12 +269,26 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
         }
         appearing = isAppearing
         appearanceAnimated = animated
+        deliveredIsAppearing = false
     }
 
     private var appearing = false
     /// Whether the transition under way animates: the did-callbacks report what the
     /// will-callbacks did, as UIKit passes one flag to both.
     private var appearanceAnimated = false
+    /// Whether viewIsAppearing(_:) has run in the transition under way: it runs once, once the
+    /// view is in the hierarchy and before viewDidAppear(_:).
+    private var deliveredIsAppearing = false
+
+    /// Calls viewIsAppearing(_:) on an appearing controller, then on the children its
+    /// transition reaches, top down as UIKit does: once the view is in the window, and before
+    /// any of them gets viewDidAppear(_:).
+    func deliverViewIsAppearing() {
+        guard appearing, !deliveredIsAppearing else { return }
+        deliveredIsAppearing = true
+        viewIsAppearing(appearanceAnimated)
+        for child in appearanceChildren { child.deliverViewIsAppearing() }
+    }
 
     /// The children a transition of this controller reaches: all of them, or for UIKit's own
     /// navigation and tab bar controllers only the one on screen.
@@ -285,6 +299,7 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
 
     open func endAppearanceTransition() {
         if appearing {
+            deliverViewIsAppearing()
             hasAppeared = true
             viewDidAppear(appearanceAnimated)
             runFirstAppearanceWork()
@@ -348,7 +363,7 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
     func completeAppearanceIfPending() {
         guard pendingAppearance else { return }
         pendingAppearance = false
-        viewIsAppearing(appearanceAnimated)
+        deliverViewIsAppearing()
         endAppearanceTransition()
     }
 
