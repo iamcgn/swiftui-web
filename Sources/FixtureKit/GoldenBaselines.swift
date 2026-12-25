@@ -7,7 +7,6 @@
 public enum GoldenBaselines {
     public static let previous: Set<String> = [
         "accessibility/actions",
-        "accessibility/basic",
         "animation/frame",
         "animation/implicit",
         "animation/transition",
@@ -238,8 +237,6 @@ public enum GoldenBaselines {
         "shapebool/strokes",
         "slider/basic",
         "slider/steps",
-        "stepper/basic",
-        "stepper/steps",
         "tabview/basic",
         "tabview/sized",
         "tabview/tab-api",
