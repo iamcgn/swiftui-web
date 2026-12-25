@@ -110,9 +110,11 @@ import UIKit
         for constraint in vertical { #expect(!log.contains("\(constraint)")) }
         #expect(log.contains("<NSAutoresizingMaskLayoutConstraint:\(layoutAddress(root)) h=--& v=--& \(layoutItemName(root)).width == 320   (active, names: '|':\(layoutItemName(window)))>"))
         #expect(log.contains("\t(Note: If you're seeing NSAutoresizingMaskLayoutConstraints that you don't understand, refer to the documentation for the UIView property translatesAutoresizingMaskIntoConstraints) \n(\n"))
-        #expect(log.contains("Will attempt to recover by breaking constraint \n\(links[4])\n"))
+        // Each view holds its own width, so the widths join the tableau before the root's
+        // constraints, and the last of those, the row's trailing edge, is the one broken.
+        #expect(log.contains("Will attempt to recover by breaking constraint \n\(links[3])\n"))
         #expect(left.frame == CGRect(x: 0, y: 0, width: 200, height: 10))
-        #expect(right.frame == CGRect(x: 200, y: 0, width: 120, height: 10))
+        #expect(right.frame == CGRect(x: 200, y: 0, width: 200, height: 10))
     }
 
     @Test func aViewsFrameCanBeTheConflict() {
