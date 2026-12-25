@@ -262,27 +262,38 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
         if isAppearing {
             loadViewIfNeeded()
             viewWillAppear(animated)
-            for child in children { child.beginAppearanceTransition(true, animated: animated) }
+            for child in appearanceChildren { child.beginAppearanceTransition(true, animated: animated) }
         } else {
             viewWillDisappear(animated)
-            for child in children { child.beginAppearanceTransition(false, animated: animated) }
+            for child in appearanceChildren { child.beginAppearanceTransition(false, animated: animated) }
         }
         appearing = isAppearing
+        appearanceAnimated = animated
     }
 
     private var appearing = false
+    /// Whether the transition under way animates: the did-callbacks report what the
+    /// will-callbacks did, as UIKit passes one flag to both.
+    private var appearanceAnimated = false
+
+    /// The children a transition of this controller reaches: all of them, or for UIKit's own
+    /// navigation and tab bar controllers only the one on screen.
+    var appearanceChildren: [UIViewController] { children }
+    /// Whether this container starts its children's transitions itself as their views come
+    /// and go (the navigation and tab bar controllers), so adding a child starts none.
+    var managesChildAppearance: Bool { false }
 
     open func endAppearanceTransition() {
         if appearing {
             hasAppeared = true
-            viewDidAppear(false)
+            viewDidAppear(appearanceAnimated)
             runFirstAppearanceWork()
         } else {
             hasAppeared = false
-            viewDidDisappear(false)
+            viewDidDisappear(appearanceAnimated)
             runDismissWork()
         }
-        for child in children { child.endAppearanceTransition() }
+        for child in appearanceChildren { child.endAppearanceTransition() }
     }
 
     // MARK: swift-navigation's shim
@@ -337,7 +348,7 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
     func completeAppearanceIfPending() {
         guard pendingAppearance else { return }
         pendingAppearance = false
-        viewIsAppearing(false)
+        viewIsAppearing(appearanceAnimated)
         endAppearanceTransition()
     }
 
@@ -351,7 +362,7 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
         child.willMove(toParent: self)
         children.append(child)
         child.parent = self
-        if hasAppeared { child.beginAppearanceTransition(true, animated: false); child.pendingAppearance = true }
+        if hasAppeared, !managesChildAppearance { child.beginAppearanceTransition(true, animated: false); child.pendingAppearance = true }
     }
 
     open func removeFromParent() {
