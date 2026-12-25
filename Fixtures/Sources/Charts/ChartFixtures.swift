@@ -78,7 +78,83 @@ public enum ChartFixtures {
         .probe("chart")
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales]
+    /// Axis ticks on their own, so their place, length and stroke can be read from the picture:
+    /// fixed-length coloured ticks without grid lines on a quantitative and a nominal axis,
+    /// ticks asked to centre on their band and not to, ticks as long as their label, and
+    /// automatic ticks without and with labels.
+    public static let ticks = Fixture("charts/ticks", size: CGSize(width: 320, height: 468)) {
+        VStack(spacing: 12) {
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxis {
+                AxisMarks {
+                    AxisTick(centered: true, length: 8, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red)
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [0, 50, 100]) {
+                    AxisTick(length: 8, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green)
+                    AxisValueLabel()
+                }
+            }
+            .probe("fixed")
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxis {
+                AxisMarks {
+                    AxisTick(centered: false, length: 6, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red)
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(values: [0, 50, 100]) {
+                    AxisTick(length: .label, stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green)
+                    AxisValueLabel()
+                }
+            }
+            .probe("label")
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxis {
+                AxisMarks {
+                    AxisTick(stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red)
+                }
+            }
+            .chartYAxis {
+                AxisMarks(values: [0, 50, 100]) {
+                    AxisTick(stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green)
+                }
+            }
+            .probe("automatic")
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxis {
+                AxisMarks {
+                    AxisTick(stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.red)
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(values: [0, 50, 100]) {
+                    AxisTick(stroke: StrokeStyle(lineWidth: 2)).foregroundStyle(.green)
+                    AxisValueLabel()
+                }
+            }
+            .probe("automaticLabels")
+        }
+        .padding(16)
+    }
+
+    public static let all: [Fixture] = [bar, line, area, scales, ticks]
 }
 #else
 public enum ChartFixtures {

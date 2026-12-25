@@ -304,6 +304,9 @@ struct _ChartPainter {
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
         if xHasLabels { plot.size.height -= labelHeight + _ChartGeometry.xAxisExtra }
+        // A tick of a fixed length adds it below the labels' block; the labels stay where they
+        // are, and an automatic tick takes no room (`charts/ticks`).
+        if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
         if configuration.xAxisLabel != nil { plot.size.height -= labelHeight + 4 }
         // The y labels a column beside it (unless drawn inside the bands).
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil)
@@ -313,6 +316,18 @@ struct _ChartPainter {
             let column = widest.rounded(.up) + _ChartGeometry.labelGap
             if yLeading { plot.origin.x += column }
             plot.size.width -= column
+        }
+        // A y tick widens the column by its length (4 for an automatic one) without moving the
+        // labels; one that runs to its label takes only what it extends past it (`charts/ticks`).
+        if yVisible, let tick = configuration.yAxis.marks?.first?.tickLength {
+            let extra: CGFloat
+            switch tick {
+            case .automatic: extra = _ChartGeometry.automaticTick
+            case .fixed(let length): extra = length
+            case .label(let past), .longestLabel(let past): extra = past
+            }
+            if yLeading { plot.origin.x += extra }
+            plot.size.width -= extra
         }
         if configuration.yAxisLabel != nil {
             plot.origin.y += labelHeight + 4
@@ -333,7 +348,7 @@ struct _ChartPainter {
         let plot = geometry.plot
         guard plot.width > 0, plot.height > 0 else { return }
 
-        if !model.isPie { paintGrid(geometry) }
+        if !model.isPie { paintGrid(geometry); paintTicks(geometry) }
         var frames: [Int: CGRect] = [:]
         let ordered = model.records.indices.sorted { (model.records[$0].zIndex, $0) < (model.records[$1].zIndex, $1) }
         // Lines and areas join the records of a series; the others paint one by one.
@@ -417,6 +432,74 @@ struct _ChartPainter {
                 line.move(to: CGPoint(x: plot.minX, y: y))
                 line.addLine(to: CGPoint(x: plot.maxX, y: y))
                 context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
+            }
+        }
+    }
+
+    /// The ticks an axis's marks ask for (`AxisTick`; the default marks draw none), measured on
+    /// macOS 27 in `charts/ticks`: a line from the plot's edge outwards, centred on the value's
+    /// position, or on each band edge of a nominal axis whether or not the tick is `centered`.
+    /// A fixed length is that long. An automatic x tick is 4 pt, or runs through the labels'
+    /// block when the marks have labels; an automatic y tick is 4 pt. A `.label` tick runs to
+    /// the end of its label (the x axis's `.label` forms are not measured and run through the
+    /// labels' block).
+    private mutating func paintTicks(_ geometry: _ChartGeometry) {
+        let plot = geometry.plot
+        func stroke(_ part: _AxisPart) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 1) }
+        if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
+            let count = model.x.ticks.count
+            let block = geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            var positions: [(CGFloat, Int)] = []
+            if model.x.isNominal {
+                guard count > 0 else { return }
+                positions = (0...count).map { (plot.minX + CGFloat($0) / CGFloat(count) * plot.width, min($0, count - 1)) }
+            } else {
+                positions = model.x.ticks.enumerated().map { (plot.minX + $0.element.fraction * plot.width, $0.offset) }
+            }
+            for (x, index) in positions {
+                guard let part = xParts(for: model.x.ticks[index], index: index, count: count).first(where: { $0.kind == .tick }),
+                      let kind = part.tickLength else { continue }
+                let length: CGFloat
+                switch kind {
+                case .fixed(let fixed): length = fixed
+                case .automatic: length = geometry.xLabelsVisible ? block : _ChartGeometry.automaticTick
+                case .label(let past), .longestLabel(let past): length = block + past
+                }
+                var line = Path()
+                line.move(to: CGPoint(x: x, y: plot.maxY))
+                line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
+                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
+            }
+        }
+        if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
+            let count = model.y.ticks.count
+            guard count > 0 else { return }
+            let widths: [CGFloat] = geometry.yLabelsVisible && !geometry.yLabelsInside ? model.y.ticks.enumerated().map { index, tick in
+                guard let part = labelPart(yParts(for: tick, index: index, count: count)) else { return 0 }
+                return context.resolve(label(labelText(for: tick, part: part))).measure(in: CGSize(width: 1000, height: 1000)).width
+            } : Array(repeating: 0, count: count)
+            let widest = widths.max() ?? 0
+            var positions: [(CGFloat, Int)] = []
+            if model.y.isNominal {
+                positions = (0...count).map { (plot.maxY - CGFloat($0) / CGFloat(count) * plot.height, min($0, count - 1)) }
+            } else {
+                positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, $0.offset) }
+            }
+            for (y, index) in positions {
+                guard let part = yParts(for: model.y.ticks[index], index: index, count: count).first(where: { $0.kind == .tick }),
+                      let kind = part.tickLength else { continue }
+                let length: CGFloat
+                switch kind {
+                case .fixed(let fixed): length = fixed
+                case .automatic: length = _ChartGeometry.automaticTick
+                case .label(let past): length = (widths[index] > 0 ? _ChartGeometry.labelGap + widths[index] : 0) + past
+                case .longestLabel(let past): length = (widest > 0 ? _ChartGeometry.labelGap + widest : 0) + past
+                }
+                let start = geometry.yAxisLeading ? plot.minX : plot.maxX
+                var line = Path()
+                line.move(to: CGPoint(x: start, y: y))
+                line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
+                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
             }
         }
     }

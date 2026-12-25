@@ -30,7 +30,8 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | Temporal axes: the domain is the data's extent; ticks at years, months, days or hours by the span, labelled "2026", "Jan", "12", "3 PM" | implemented (approximate: Swift Charts' label formats vary with the span) |
 | `chartScrollableAxes`, `chartXSelection`, `chartGesture`, `chartXVisibleDomain`, the accessibility modifiers, `clipShape`, `shadow`, `blur` on marks | accepted, no effect |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
-| `MapKit`-style `chartPlotStyle` gestures, log scales, `AxisTick` rendering, `MarkStackingMethod` other than standard, label collision handling beyond dropping the one past the plot's end | missing |
+| `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default marks draw no ticks, as Swift Charts' do not |
+| `MapKit`-style `chartPlotStyle` gestures, log scales, `MarkStackingMethod` other than standard, label collision handling beyond dropping the one past the plot's end | missing |
 
 ## The measurements (macOS 27, `charts/*` goldens)
 
@@ -63,3 +64,26 @@ annotations into a `Canvas` that is not clipped to its bounds (`Canvas._unclippe
 label and round caps spill as Apple's do). Annotations and axis titles are the canvas's
 symbols. `ChartsTests` (10 tests) holds the records, scales, stacking, the measured geometry
 and the proxy, `ChartsParityTests` what Swift Charts Examples uses; `charts/*` the pixels in Tiers B and C.
+
+## Axis ticks (macOS 27.0.1, Swift Charts, `charts/ticks`, 2026-12-25)
+
+Four 288 × 100 bar charts over a nominal x axis and a 0 to 100 y axis, with coloured 2 pt ticks
+and no grid lines, read from the picture (our render's tick rectangles equal Apple's in all
+four).
+
+| Case | Measured |
+|---|---|
+| Default marks (`charts/bar`) | no tick is drawn |
+| Where a tick is | a line from the plot's edge outwards, centred on the value's position; on a nominal axis one at every band edge (seven for six bands), with `centered: true` and `centered: false` alike |
+| `AxisTick(length: 8)` with labels, x axis | 8 pt below the plot; the room under the plot grows from 20 to 28, and the labels stay 8 pt below the plot |
+| `AxisTick(length: 6)` with labels, x axis | 6 pt; the room is 26 |
+| `AxisTick(length: 8)` with labels, leading y axis | 8 pt left of the plot, over the labels' trailing end; the column grows from 24 to 32 for "100" |
+| `AxisTick(length: .label)`, trailing y axis | from the plot's edge to the end of that value's label (23.5 for "100", 18 for "50", 11 for "0"), through the text; the column stays 24 |
+| `AxisTick()` without labels | 4 pt on both axes; the y axis takes a 4 pt column, the x axis no room (its ticks hang below the chart's frame) |
+| `AxisTick()` with labels, x axis | runs through the labels' block, 20 pt, with no more room taken |
+| `AxisTick()` with labels, trailing y axis | 4 pt, in the gap before the labels; the column grows from 24 to 28 and the labels stay 4 pt from the plot |
+
+Not measured: a tick's default colour and line width (ours uses the grid line's colour at 1 pt),
+`.label` and `.longestLabel` on the x axis (ours runs through the labels' block), the
+`extendPastBy:` forms (ours adds the length, and that much room on the y axis), and a
+fixed-length x tick without labels (ours takes its length as room).

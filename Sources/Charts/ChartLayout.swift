@@ -396,6 +396,8 @@ package struct _ChartGeometry {
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// An automatic tick's length beside the plot (`charts/ticks`).
+    package static let automaticTick: CGFloat = 4
 
     /// A record's x coordinate for a value.
     package func x(_ model: _ChartModel, _ value: _PlotValue) -> CGFloat? {
