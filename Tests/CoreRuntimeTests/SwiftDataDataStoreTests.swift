@@ -83,6 +83,7 @@ final class MemoryDataStore: DataStore {
 
     @Test func savesGoThroughTheStore() throws {
         let context = ModelContext(try container("trips-save"))
+        context.autosaveEnabled = false   // one save per step, so each request's counts are known
         let trip = StoreTrip(name: "Coast")
         context.insert(trip)
         let stop = StoreStop(city: "Monterey")
