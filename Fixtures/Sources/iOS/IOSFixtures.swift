@@ -495,7 +495,42 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Separator tints by edge in the inset grouped list (the rows of `list/separator-edges`).
+    public static let listSeparatorEdges = Fixture("ios/list/separator-edges", size: CGSize(width: 320, height: 560)) {
+        List {
+            Text("Apple").probe("r0")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r1")
+            Text("Apple").probe("r2")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r3")
+            Text("Apple").probe("r4")
+            Text("Apple").listRowSeparatorTint(Color.green).probe("r5")
+            Text("Apple").probe("r6")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r7")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r8")
+            Text("Apple").probe("r9")
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same in the plain list style.
+    public static let listSeparatorEdgesPlain = Fixture("ios/list/separator-edges-plain", size: CGSize(width: 320, height: 560)) {
+        List {
+            Text("Apple").probe("p0")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("p1")
+            Text("Apple").probe("p2")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("p3")
+            Text("Apple").probe("p4")
+            Text("Apple").listRowSeparatorTint(Color.green).probe("p5")
+            Text("Apple").probe("p6")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("p7")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("p8")
+            Text("Apple").probe("p9")
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
