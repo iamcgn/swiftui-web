@@ -98,5 +98,23 @@ public enum ListFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps]
+    /// Separator tints by edge: a tint on a row's top edge alone, on its bottom edge alone, on
+    /// both, and a bottom tint meeting the next row's top tint.
+    public static let separatorEdges = Fixture("list/separator-edges", size: CGSize(width: 320, height: 320)) {
+        List {
+            Text("Apple").probe("r0")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r1")
+            Text("Apple").probe("r2")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r3")
+            Text("Apple").probe("r4")
+            Text("Apple").listRowSeparatorTint(Color.green).probe("r5")
+            Text("Apple").probe("r6")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r7")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r8")
+            Text("Apple").probe("r9")
+        }
+        .probe("list")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges]
 }

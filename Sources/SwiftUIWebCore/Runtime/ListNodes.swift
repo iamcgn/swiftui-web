@@ -264,6 +264,13 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 if iOSLayout && environment._listRowSpacing != nil || profile.alternatesRowBackgrounds { element.separator = false }
                 let (tint, tintEdges) = element.node.layoutValue(for: ListRowSeparatorTintKey.self)
                 if tintEdges.contains(.bottom) { element.separatorTint = tint }
+                // The line under a row also takes the next row's top tint, unless the row has a
+                // bottom tint of its own (list/separator-edges: red above a row tinted red on its
+                // top edge; blue between a blue bottom and a red top).
+                if element.separatorTint == nil, index + 1 < elements.count, elements[index + 1].kind == .row {
+                    let (nextTint, nextEdges) = elements[index + 1].node.layoutValue(for: ListRowSeparatorTintKey.self)
+                    if nextEdges.contains(.top) { element.separatorTint = nextTint }
+                }
             }
             y = element.frame.maxY
             elements[index] = element

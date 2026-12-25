@@ -1183,9 +1183,12 @@
         {
           "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and the bottom edge's tint (a tint on the top edge alone is not drawn); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
+          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; not measured: `.visible` asking for a separator where the style draws none); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
           "fixtures": [
-            "list/modifiers"
+            "list/modifiers",
+            "list/separator-edges",
+            "ios/list/separator-edges",
+            "ios/list/separator-edges-plain"
           ]
         },
         {
