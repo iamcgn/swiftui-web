@@ -42,6 +42,7 @@ class InferredTask {
     init(name: String) { self.name = name }
 }
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataInferredKindsTests {
     @Test func propertyKindsComeFromTheTypes() {
         let task = Dictionary(uniqueKeysWithValues: InferredTask._persistedProperties.map { ($0.name, $0) })
@@ -106,6 +107,7 @@ class InferredTask {
         #expect(project.groups?.map(\.title) == ["Chores"])
         #expect(Set(project.tasks?.map(\.name) ?? []) == ["Fix the tap", "Water plants"])
     }
+}
 }
 
 #endif

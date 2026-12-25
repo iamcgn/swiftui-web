@@ -390,10 +390,19 @@ open class UITextField: UIControl {
         let whole = isSecureTextEntry ? String(repeating: "•", count: (text ?? "").count) : (text ?? "")
         let prefixText = String(decoding: Array((text ?? "").utf16).prefix(offset), as: UTF16.self)
         let prefix = isSecureTextEntry ? String(repeating: "•", count: prefixText.count) : prefixText
-        func width(_ string: String) -> CGFloat {
-            guard !string.isEmpty else { return 0 }
+        func measured(_ string: String) -> CGFloat {
             let layout = UIKitScene.shared.textEngine.layout([StyledRun(string, font: resolvedFont.resolved)], options: TextLayoutOptions(lineLimit: 1), width: nil)
             return layout.size.width
+        }
+        // A laid-out line leaves out its trailing spaces, but the caret after a typed space
+        // stands past it: the text up to them, then a space's advance (measured between two
+        // visible characters) for each.
+        func width(_ string: String) -> CGFloat {
+            let trailing = string.reversed().prefix { $0.isWhitespace }.count
+            guard trailing > 0 else { return string.isEmpty ? 0 : measured(string) }
+            let body = String(string.dropLast(trailing))
+            let space = measured("x x") - measured("xx")
+            return (body.isEmpty ? 0 : measured(body)) + CGFloat(trailing) * space
         }
         let total = width(whole)
         let inset: CGFloat

@@ -1,0 +1,54 @@
+// The previous golden baseline's metrics (decision 0028). The goldens move from macOS 26.2 and
+// iOS 26.0 to macOS 27.0.1 and iOS 27.2 family by family; `PlatformMetricsTable.macOS` and
+// `.iOS` are the model the runtime ships and follow the families that have moved. A fixture
+// whose golden is still from the previous baseline (FixtureKit's `GoldenBaselines.previous`)
+// is run against the tables below, which put back the value a moved family changed.
+//
+// When a family's PR changes a metric to its 27 value, it sets the old value here (in
+// `applyMacOS26` for a macOS default, in `applyIOS26` for an iOS override), naming a fixture
+// that still needs it. Nothing here is read by an app. The file goes when no golden is left on
+// the previous baseline.
+
+extension PlatformMetricsTable {
+    /// macOS 26.2's values of the metrics the macOS 27.0.1 goldens moved.
+    package static func applyMacOS26(to t: PlatformMetricsTable) {
+    }
+
+    /// iOS 26.0's values of the metrics the iOS 27.2 goldens moved.
+    package static func applyIOS26(to t: PlatformMetricsTable) {
+    }
+
+    package static let macOS26: PlatformMetricsTable = {
+        let t = PlatformMetricsTable()
+        applyMacOS26(to: t)
+        return t
+    }()
+
+    /// iOS 26 inherits what it does not measure from macOS 26.2, as iOS does from macOS.
+    package static let iOS26: PlatformMetricsTable = {
+        let t = PlatformMetricsTable()
+        applyMacOS26(to: t)
+        applyIOS(to: t)
+        applyIOS26(to: t)
+        return t
+    }()
+}
+
+extension PlatformProfile {
+    /// The macOS profile as the macOS 26.2 goldens measured it (decision 0028).
+    package static let macOS26: PlatformProfile = {
+        var profile = PlatformProfile.macOS
+        profile.metrics = .macOS26
+        return profile
+    }()
+
+    /// The iOS profile as the iOS 26.0 goldens measured it (decision 0028).
+    package static let iOS26: PlatformProfile = {
+        var profile = PlatformProfile.iOS
+        profile.metrics = .iOS26
+        return profile
+    }()
+
+    /// Whether this profile reproduces the previous golden baseline.
+    package var isPreviousBaseline: Bool { metrics === PlatformMetricsTable.macOS26 || metrics === PlatformMetricsTable.iOS26 }
+}

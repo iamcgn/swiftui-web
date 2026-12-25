@@ -75,22 +75,33 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var checkboxFillOff = 25.0 / 255
     package var checkboxDisabledFillOn = 18.0 / 255              // approximate
     package var checkboxDisabledFillOff = 13.0 / 255
-    // Control sizes and the mixed state (toggle/looks on macOS 26.6: 10 / 12 / 14 / 16 pt boxes for
-    // mini / small / regular / large with 9 / 11 / 13 / 13 pt labels, a 2 pt dash across the box's
-    // middle when mixed; the 26.2 goldens' 16 pt regular shifts the others; approximate).
+    // Control sizes (toggle/sizes, macOS 27.0.1): 12 / 14 / 16 / 18 / 18 pt boxes for mini to
+    // extra large with 9 / 11 / 13 / 13 / 13 pt labels. The mixed state (toggle/looks on macOS
+    // 26.6): a 2 pt dash across the box's middle.
     package var checkboxMiniSize: CGFloat = 12
     package var checkboxSmallSize: CGFloat = 14
     package var checkboxLargeSize: CGFloat = 18
+    // The label sits 1 pt from a mini box and 4 from a small one (5 from the others): the
+    // toggles are 48.5 and 60.5 wide around 35.5 and 42.5 pt labels.
+    package var checkboxMiniLabelSpacing: CGFloat = 1
+    package var checkboxSmallLabelSpacing: CGFloat = 4
     package var controlMiniFontSize: CGFloat = 9
     package var controlSmallFontSize: CGFloat = 11
     package var checkboxMixedDashInset: CGFloat = 4                 // the dash from 4 to 12 of a 16 pt box
     package var checkboxMixedDashWidth: CGFloat = 2
-    // Switch sizes (toggle/looks, 26.6: the mini and small switches 15 and 18 tall with 13 and 16 pt
-    // knobs next to a 22 pt regular; the 26.2 regular is 24 with a 32 × 20 pill knob; approximate).
+    // Switch sizes (toggle/sizes, macOS 27.0.1): tracks 36 × 16, 44 × 20, 54 × 24, 64 × 28 and
+    // 80 × 36 for mini to extra large; pill knobs 21 × 13 inset 1.5, 26 × 16, 32 × 20 and 38 × 24
+    // inset 2, and 47 × 30 inset 3.
     package var switchMiniSize = CGSize(width: 36, height: 16)
-    package var switchMiniKnobSize = CGSize(width: 22, height: 14)
-    package var switchSmallSize = CGSize(width: 45, height: 20)
-    package var switchSmallKnobSize = CGSize(width: 27, height: 16)
+    package var switchMiniKnobSize = CGSize(width: 21, height: 13)
+    package var switchMiniKnobInset: CGFloat = 1.5
+    package var switchSmallSize = CGSize(width: 44, height: 20)
+    package var switchSmallKnobSize = CGSize(width: 26, height: 16)
+    package var switchLargeSize = CGSize(width: 64, height: 28)
+    package var switchLargeKnobSize = CGSize(width: 38, height: 24)
+    package var switchExtraLargeSize = CGSize(width: 80, height: 36)
+    package var switchExtraLargeKnobSize = CGSize(width: 47, height: 30)
+    package var switchExtraLargeKnobInset: CGFloat = 3
     // The knob's soft shadow (toggle/styles pixels: the track reads 51 / 255 next to the knob and
     // 44 two points away, over its 36): two rings around the knob.
     package var switchKnobShadowRingAlpha = 0.045
@@ -203,6 +214,20 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var popUpFill = 20.0 / 255
     package var popUpDisabledFill = 10.0 / 255
     package var popUpDisabledTextAlpha = 73.0 / 255
+    /// The macOS pop-up button at the other control sizes (picker/sizes, macOS 27.0.1): heights
+    /// 16, 20, 28 and 36, the option text at 9, 11, 13 and 13 pt, corners 4 and 5 and then a
+    /// capsule, as the bordered button's. The chevrons are read from their ink at 2×. The
+    /// regular size keeps the fields above.
+    package var popUpGeometries: [ControlSize: PopUpGeometry] = [
+        .mini: PopUpGeometry(height: 16, fontSize: 9, textInset: 8, chevronGap: 11.75, chevronWidth: 4.75, chevronTrailing: 7,
+                             chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 4, baseline: 11.5),
+        .small: PopUpGeometry(height: 20, fontSize: 11, textInset: 10, chevronGap: 15.75, chevronWidth: 4.75, chevronTrailing: 9,
+                              chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 5, baseline: 14),
+        .large: PopUpGeometry(height: 28, fontSize: 13, textInset: 14, chevronGap: 22.25, chevronWidth: 7.75, chevronTrailing: 11.5,
+                              chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 18.75),
+        .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
+                                   chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
+    ]
     // Picker: segmented control
     package var segmentPadding: CGFloat = 21                             // segment = widest option + 21
     package var segmentedHeight: CGFloat = 24
@@ -235,11 +260,24 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderKnobShadowOffset: CGFloat = 1
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
+    package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
+    package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
     package var sliderIdealWidth: CGFloat = 100                          // unverified
 
     // Stepper (fixtures stepper/*)
-    package var stepperSize = CGSize(width: 20, height: 26)
-    package var stepperBaseline: CGFloat = 18.5                             // the control's first text baseline: a grouped form row aligns its label on it, the control 4.5 above the label (form/grouped, macOS 27)
+    package var stepperSize = CGSize(width: 20, height: 24)                 // macOS 27 (stepper/sizes; 26.2 drew it 26 tall)
+    /// The macOS stepper at each control size (stepper/sizes, macOS 27.0.1): 13 × 16, 17 × 20,
+    /// 20 × 24, 23 × 28 and 30 × 36, the corners a quarter of the height, the chevrons read from
+    /// their ink at 2×. The mini bezel is drawn 2 pt past its frame above and below, as AppKit
+    /// draws it.
+    package var stepperGeometries: [ControlSize: StepperGeometry] = [
+        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 2.5, chevronTrailing: 10, chevronRise: 2.5, upBase: 4.75, downBase: 12.25),
+        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4, chevronTrailing: 12.5, chevronRise: 3.5, upBase: 7.25, downBase: 13.75),
+        .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4.5, chevronTrailing: 15.5, chevronRise: 5, upBase: 8.75, downBase: 15.75),
+        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 6, chevronTrailing: 17, chevronRise: 5, upBase: 9.75, downBase: 18.75),
+        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 9.5, chevronTrailing: 20.5, chevronRise: 5, upBase: 11.75, downBase: 24.75),
+    ]
+    package var stepperBaseline: CGFloat = 16.5                             // the control's first text baseline: a grouped form row aligns its label on it, the 24 pt control 2.5 above the label (form/grouped, macOS 27)
     /// A held stepper repeats after the delay, once per interval (NSStepper's autorepeat).
     package var stepperRepeatDelay: Double = 0.5
     package var stepperRepeatInterval: Double = 0.1
@@ -253,7 +291,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperChevronStroke: CGFloat = 1.5
     package var stepperUpChevronBase: CGFloat = 9.25                     // y of the up chevron's feet
     package var stepperDownChevronBase: CGFloat = 17.25                  // y of the down chevron's feet
-    package var stepperDividerAlpha = 43.0 / 255
+    package var stepperDividerAlpha = 52.0 / 255                         // macOS 27 (26.2: 43)
     package var stepperDividerInset: CGFloat = 3
 
     // Default stack spacing of controls (macOS 26.2: form/basic, form/sections row gaps; the 13 pt
@@ -822,6 +860,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
     package var stepperGlyphAlpha = 218.0 / 255
+    package var stepperDisabledDims = true                         // iOS: false, the simulator draws a disabled stepper like an enabled one
     package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white
     package var textFieldDisabledDimsText = true                     // iOS: a disabled field keeps its text's colour (ios/dark/controls)
     package var stepperMinusCenterX: CGFloat = 23.5
@@ -833,15 +872,29 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// distances win (ios/layout/controls: 14.54 under a body text, 8.04 above one).
     package var controlsUsePlainSpacing = false
     package var textFieldPlainTextOffset: CGFloat = 0
+    /// A bordered vertical (`axis: .vertical`) field's text: its offset from the centred position
+    /// when it differs from a one-line field's, and how far sideways it is drawn from where it
+    /// wraps (iOS 26, `ios/textfield/vertical`: 1 up, 1.5 out).
+    package var textFieldVerticalTextOffset: CGFloat? = nil
+    package var textFieldVerticalTextShift: CGFloat = 0
+    /// iOS: a bordered vertical field's border, a point wide across the frame's edge at this alpha.
+    package var textFieldVerticalBorderAlpha: Double? = nil
+    /// iOS: a vertical field's placeholder in the light appearance, placeholderText over white (197, 197, 199).
+    package var textFieldVerticalPlaceholder: RGBA? = nil
     package var textFieldBorderInside = false
     package var textFieldPlaceholder: RGBA? = nil
     package var textFieldPlaceholderDark: RGBA? = nil
     package var segmentedSelectedInset = CGSize(width: 0, height: 0)
     package var segmentedSelectedIsWhite = false
+    package var segmentedTint: RGBA?                                 // iOS: the capsule's colour, at `segmentedFill` (dark: `segmentedTintAlphaDark`)
+    package var segmentedTintAlphaDark = 0.0
+    package var segmentedBottomOverflow: CGFloat = 0                 // iOS: the capsule is drawn this far past its frame's bottom
     package var segmentedFontSize: CGFloat = 13
     package var segmentedFontWeight = 400
     package var segmentedSelectedFontWeight = 400
     package var segmentedTextTop: CGFloat = 0                        // 0: centred in the segment
+    package var popUpRowChevronRoom: CGFloat = 13                    // iOS: what a list row's menu value adds for its chevrons (ios/form/basic)
+    package var popUpTextDrop: CGFloat = 0                           // iOS: the menu button's value under its centred position
     package var popUpChevronRise: CGFloat = 0                        // 0: the macOS chevron pair
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
@@ -974,4 +1027,40 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// A macOS stepper's geometry at one control size, in points from its frame's origin.
+package struct StepperGeometry: Sendable {
+    package var size: CGSize
+    /// How far the bezel is drawn past the frame above and below.
+    package var bezelOverflow: CGFloat
+    package var dividerInset: CGFloat
+    package var chevronLeading: CGFloat
+    package var chevronTrailing: CGFloat
+    package var chevronRise: CGFloat
+    /// y of the up chevron's feet and of the down chevron's.
+    package var upBase: CGFloat
+    package var downBase: CGFloat
+}
+
+/// A macOS pop-up button's geometry at one control size.
+package struct PopUpGeometry: Sendable {
+    package var height: CGFloat
+    package var fontSize: CGFloat
+    package var textInset: CGFloat
+    /// The widest option to the chevrons.
+    package var chevronGap: CGFloat
+    package var chevronWidth: CGFloat
+    package var chevronTrailing: CGFloat
+    package var chevronRise: CGFloat
+    /// The up chevron's feet above the centre line and the down chevron's below it.
+    package var upFeet: CGFloat
+    package var downFeet: CGFloat
+    package var stroke: CGFloat
+    /// `nil`: a capsule.
+    package var cornerRadius: CGFloat?
+    /// The first text baseline from the control's top.
+    package var baseline: CGFloat
+    /// What the control adds to its widest option.
+    package var chrome: CGFloat { textInset + chevronGap + chevronWidth + chevronTrailing }
 }

@@ -11,7 +11,8 @@ import Foundation
 /// A node that can start a drag.
 @MainActor
 package protocol _DragSource: AnyObject {
-    func makeDragItem() -> _TransferItem
+    /// The dragged item (a multi-item drag's first, carrying the rest), or nil when nothing drags.
+    func makeDragItem() -> _TransferItem?
     /// The node painted as the preview.
     var previewNode: ViewNode { get }
 }
@@ -49,7 +50,7 @@ package struct _ActiveDrag {
 package final class DraggableNode<Content: View, Payload: Transferable, Preview: View>: UnaryLayoutModifierNode<Content, _DraggableModifier<Payload, Preview>>, _DragSource {
     private var preview: TypedNode<Preview>?
 
-    package func makeDragItem() -> _TransferItem { _TransferItem(modifier.payload()) }
+    package func makeDragItem() -> _TransferItem? { _TransferItem(modifier.payload()) }
 
     package var previewNode: ViewNode {
         if let make = modifier.preview {
@@ -88,20 +89,43 @@ package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLa
         guard targeted != self.targeted else { return }
         self.targeted = targeted
         modifier.isTargeted(targeted)
+        // `onDropSessionUpdated` around the destination follows the drag in and out.
+        if let updated = environment._dropSessionUpdated {
+            for phase in targeted ? [DropSession.Phase.entering, .active] : [.exiting] {
+                updated(DropSession(id: DropSession.ID(rawValue: _dropSessionCount + 1), location: .zero, size: frame.size, itemsCount: 1, phase: phase))
+            }
+        }
         runtime.requestLayout()
     }
 
     package func perform(_ item: _TransferItem, at point: CGPoint) -> Bool {
-        guard let value = item.load(as: T.self) else { return false }
+        // Every item of a multi-item drag that loads as `T` (a drag container's payload).
+        var values = item.allItems.compactMap { $0.load(as: T.self) }
+        guard !values.isEmpty else { return false }
         if let sessionAction = modifier.sessionAction {
             // Each drop is a session of its own; a drag from this app's own views has a local
-            // session (with the dragged value's id when it is identifiable), one from outside none.
+            // session (with the dragged values' ids when they are identifiable), one from outside none.
             _dropSessionCount += 1
-            let local = item.isExternal ? nil : DropSession.LocalSession(itemIDs: _identity(of: item.value).map { [$0] } ?? [])
-            sessionAction([value], point, frame.size, DropSession.ID(rawValue: _dropSessionCount), local)
+            let id = DropSession.ID(rawValue: _dropSessionCount)
+            let local = item.isExternal ? nil : DropSession.LocalSession(itemIDs: item.allItems.compactMap { _identity(of: $0.value) })
+            // `dropConfiguration` around the destination picks the operation and how many items it takes.
+            var operation = DropOperation.copy
+            if let configure = environment._dropConfiguration {
+                let configuration = configure(DropSession(id: id, location: point, size: frame.size, itemsCount: values.count, phase: .active,
+                                                          localSession: local))
+                operation = configuration.operation
+                if let count = configuration.acceptedItemCount { values = Array(values.prefix(max(0, count))) }
+            }
+            guard operation != .cancel, operation != .forbidden else { return false }
+            sessionAction(values, point, frame.size, id, local, operation)
+            if let updated = environment._dropSessionUpdated {
+                for phase in [DropSession.Phase.ended(operation), .dataTransferCompleted] {
+                    updated(DropSession(id: id, location: point, size: frame.size, itemsCount: values.count, phase: phase, localSession: local))
+                }
+            }
             return true
         }
-        return modifier.action([value], point)
+        return modifier.action(values, point)
     }
 
     override package var nodeDescription: String { "DropDestination" }
@@ -133,11 +157,13 @@ extension Runtime {
 
     /// Lifts the payload of `source`, pressed at `start`, with the pointer now at `point`.
     package func beginDrag(from source: ViewNode & _DragSource, pressedAt start: CGPoint, at point: CGPoint) {
+        // A drag container's payload can be empty: then nothing lifts.
+        guard let item = source.makeDragItem() else { return }
         let preview = source.previewNode
         let origin = source.frameInRoot.origin
         let grab = preview === source ? CGPoint(x: start.x - origin.x, y: start.y - origin.y)
             : CGPoint(x: preview.frame.width / 2, y: preview.frame.height / 2)
-        dragSession = _ActiveDrag(item: source.makeDragItem(), source: source, previewNode: preview, grab: grab, location: point, target: nil)
+        dragSession = _ActiveDrag(item: item, source: source, previewNode: preview, grab: grab, location: point, target: nil)
         for node in simultaneousPressNodes { node.pressEnded(inside: false) }
         simultaneousPressNodes = []
         if let pressed = pressedNode {

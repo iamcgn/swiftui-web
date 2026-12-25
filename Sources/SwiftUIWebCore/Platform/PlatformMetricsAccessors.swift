@@ -44,6 +44,8 @@ extension PlatformMetrics {
     package static var checkboxMiniSize: CGFloat { current.checkboxMiniSize }
     package static var checkboxSmallSize: CGFloat { current.checkboxSmallSize }
     package static var checkboxLargeSize: CGFloat { current.checkboxLargeSize }
+    package static var checkboxMiniLabelSpacing: CGFloat { current.checkboxMiniLabelSpacing }
+    package static var checkboxSmallLabelSpacing: CGFloat { current.checkboxSmallLabelSpacing }
     package static var controlMiniFontSize: CGFloat { current.controlMiniFontSize }
     package static var controlSmallFontSize: CGFloat { current.controlSmallFontSize }
     package static var checkboxMixedDashInset: CGFloat { current.checkboxMixedDashInset }
@@ -52,6 +54,12 @@ extension PlatformMetrics {
     package static var switchMiniKnobSize: CGSize { current.switchMiniKnobSize }
     package static var switchSmallSize: CGSize { current.switchSmallSize }
     package static var switchSmallKnobSize: CGSize { current.switchSmallKnobSize }
+    package static var switchMiniKnobInset: CGFloat { current.switchMiniKnobInset }
+    package static var switchLargeSize: CGSize { current.switchLargeSize }
+    package static var switchLargeKnobSize: CGSize { current.switchLargeKnobSize }
+    package static var switchExtraLargeSize: CGSize { current.switchExtraLargeSize }
+    package static var switchExtraLargeKnobSize: CGSize { current.switchExtraLargeKnobSize }
+    package static var switchExtraLargeKnobInset: CGFloat { current.switchExtraLargeKnobInset }
     package static var switchKnobShadowRingAlpha: Double { current.switchKnobShadowRingAlpha }
     package static var switchKnobShadowRingSpread: CGFloat { current.switchKnobShadowRingSpread }
     package static var checkboxAccentCheckAlpha: Double { current.checkboxAccentCheckAlpha }
@@ -172,6 +180,8 @@ extension PlatformMetrics {
     package static var sliderKnobShadowOffset: CGFloat { current.sliderKnobShadowOffset }
     package static var sliderTickSize: CGFloat { current.sliderTickSize }
     package static var sliderTickTop: CGFloat { current.sliderTickTop }
+    package static var sliderStepDotOffset: CGFloat { current.sliderStepDotOffset }
+    package static var sliderStepDotAlpha: Double { current.sliderStepDotAlpha }
     package static var sliderIdealWidth: CGFloat { current.sliderIdealWidth }
     package static var stepperSize: CGSize { current.stepperSize }
     package static var stepperBaseline: CGFloat { current.stepperBaseline }
@@ -647,6 +657,7 @@ extension PlatformMetrics {
     package static var stepperGlyphSize: CGFloat { current.stepperGlyphSize }
     package static var stepperGlyphStroke: CGFloat { current.stepperGlyphStroke }
     package static var stepperGlyphAlpha: Double { current.stepperGlyphAlpha }
+    package static var stepperDisabledDims: Bool { current.stepperDisabledDims }
     package static var stepperMinusCenterX: CGFloat { current.stepperMinusCenterX }
     package static var stepperPlusCenterX: CGFloat { current.stepperPlusCenterX }
     package static var textFieldTextOffset: CGFloat { current.textFieldTextOffset }
@@ -654,11 +665,20 @@ extension PlatformMetrics {
     package static var textFieldPlainEmptyExtraHeight: CGFloat { current.textFieldPlainEmptyExtraHeight }
     package static var controlsUsePlainSpacing: Bool { current.controlsUsePlainSpacing }
     package static var textFieldPlainTextOffset: CGFloat { current.textFieldPlainTextOffset }
+    package static var textFieldVerticalTextOffset: CGFloat? { current.textFieldVerticalTextOffset }
+    package static var textFieldVerticalTextShift: CGFloat { current.textFieldVerticalTextShift }
+    package static var textFieldVerticalBorderAlpha: Double? { current.textFieldVerticalBorderAlpha }
+    package static var textFieldVerticalPlaceholder: RGBA? { current.textFieldVerticalPlaceholder }
     package static var textFieldBorderInside: Bool { current.textFieldBorderInside }
     package static var textFieldPlaceholder: RGBA? { current.textFieldPlaceholder }
     package static var textFieldPlaceholderDark: RGBA? { current.textFieldPlaceholderDark }
     package static var segmentedSelectedInset: CGSize { current.segmentedSelectedInset }
     package static var segmentedSelectedIsWhite: Bool { current.segmentedSelectedIsWhite }
+    package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
+    package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
+    package static var segmentedTint: RGBA? { current.segmentedTint }
+    package static var segmentedTintAlphaDark: Double { current.segmentedTintAlphaDark }
+    package static var segmentedBottomOverflow: CGFloat { current.segmentedBottomOverflow }
     package static var segmentedFontSize: CGFloat { current.segmentedFontSize }
     package static var segmentedFontWeight: Int { current.segmentedFontWeight }
     package static var segmentedSelectedFontWeight: Int { current.segmentedSelectedFontWeight }

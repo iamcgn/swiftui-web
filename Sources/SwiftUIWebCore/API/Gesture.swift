@@ -69,6 +69,27 @@ public struct GestureMask: OptionSet, Sendable {
     public static let all: GestureMask = [.gesture, .subviews]
 }
 
+// MARK: - Input kinds
+
+/// The kinds of input a gesture recognises (iOS 27): a finger on the content, an indirect touch,
+/// a pencil, or a mouse or trackpad button. Here a touch is `directTouch`, a pen `pencil` and a
+/// mouse or trackpad `pointer`; nothing reports an indirect touch.
+public struct GestureInputKinds: OptionSet, Sendable {
+    public let rawValue: UInt
+    public init(rawValue: UInt) { self.rawValue = rawValue }
+
+    /// Every kind, present and future.
+    public static let all = GestureInputKinds(rawValue: .max)
+    /// A person touching the content directly.
+    public static let directTouch = GestureInputKinds(rawValue: 1 << 0)
+    /// A person touching the content indirectly.
+    public static let indirectTouch = GestureInputKinds(rawValue: 1 << 1)
+    /// A person touching the content with a pencil.
+    public static let pencil = GestureInputKinds(rawValue: 1 << 2)
+    /// A person pressing a mouse or trackpad button over the content.
+    public static let pointer = GestureInputKinds(rawValue: 1 << 3)
+}
+
 // MARK: - Primitive gestures
 
 /// Recognises one or more taps.
@@ -76,9 +97,18 @@ public struct TapGesture: Gesture {
     public typealias Value = Void
     public typealias Body = Never
     public var count: Int
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
     public init(count: Int = 1) { self.count = count }
+    /// A tap gesture limited to some kinds of input (iOS 27); disfavored, so `TapGesture()` keeps
+    /// the older initializer.
+    @_disfavoredOverload
+    public init(count: Int = 1, inputKinds: GestureInputKinds = .all) {
+        self.count = count
+        self.inputKinds = inputKinds
+    }
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Void> { TapRecognizer(count: count) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Void> { _limited(TapRecognizer(count: count), to: inputKinds) }
 }
 
 /// Recognises one or more taps and reports where the last one landed.
@@ -92,6 +122,8 @@ public struct SpatialTapGesture: Gesture {
 
     public var count: Int
     public var coordinateSpace: CoordinateSpace
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
 
     public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) {
         self.count = count
@@ -102,8 +134,17 @@ public struct SpatialTapGesture: Gesture {
         self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace)
     }
 
+    /// Limited to some kinds of input (iOS 27).
+    @_disfavoredOverload
+    public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol = .local, inputKinds: GestureInputKinds = .all) {
+        self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace)
+        self.inputKinds = inputKinds
+    }
+
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { SpatialTapRecognizer(count: count, global: coordinateSpace.isGlobal) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> {
+        _limited(SpatialTapRecognizer(count: count, global: coordinateSpace.isGlobal), to: inputKinds)
+    }
 }
 
 /// Recognises a press held for `minimumDuration` without moving more than `maximumDistance`.
@@ -112,12 +153,22 @@ public struct LongPressGesture: Gesture {
     public typealias Body = Never
     public var minimumDuration: Double
     public var maximumDistance: CGFloat
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
     public init(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10) {
         self.minimumDuration = minimumDuration
         self.maximumDistance = maximumDistance
     }
+    /// Limited to some kinds of input (iOS 27).
+    @_disfavoredOverload
+    public init(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, inputKinds: GestureInputKinds = .all) {
+        self.init(minimumDuration: minimumDuration, maximumDistance: maximumDistance)
+        self.inputKinds = inputKinds
+    }
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Bool> { LongPressRecognizer(minimumDuration: minimumDuration, maximumDistance: maximumDistance) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Bool> {
+        _limited(LongPressRecognizer(minimumDuration: minimumDuration, maximumDistance: maximumDistance), to: inputKinds)
+    }
 }
 
 /// Recognises a drag once the pointer moved `minimumDistance`.
@@ -143,6 +194,8 @@ public struct DragGesture: Gesture {
 
     public var minimumDistance: CGFloat
     public var coordinateSpace: CoordinateSpace
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
 
     public init(minimumDistance: CGFloat = 10, coordinateSpace: CoordinateSpace = .local) {
         self.minimumDistance = minimumDistance
@@ -153,8 +206,17 @@ public struct DragGesture: Gesture {
         self.init(minimumDistance: minimumDistance, coordinateSpace: coordinateSpace.coordinateSpace)
     }
 
+    /// Limited to some kinds of input (iOS 27).
+    @_disfavoredOverload
+    public init(minimumDistance: CGFloat = 10, coordinateSpace: some CoordinateSpaceProtocol = .local, inputKinds: GestureInputKinds = .all) {
+        self.init(minimumDistance: minimumDistance, coordinateSpace: coordinateSpace.coordinateSpace)
+        self.inputKinds = inputKinds
+    }
+
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { DragRecognizer(minimumDistance: minimumDistance, global: coordinateSpace.isGlobal) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> {
+        _limited(DragRecognizer(minimumDistance: minimumDistance, global: coordinateSpace.isGlobal), to: inputKinds)
+    }
 }
 
 /// A pinch: the magnification relative to the pinch's start, from a trackpad (a wheel with the
@@ -180,9 +242,17 @@ public struct MagnifyGesture: Gesture {
         }
     }
     public var minimumScaleDelta: CGFloat
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
     public init(minimumScaleDelta: CGFloat = 0.01) { self.minimumScaleDelta = minimumScaleDelta }
+    /// Limited to some kinds of input (iOS 27).
+    @_disfavoredOverload
+    public init(minimumScaleDelta: CGFloat = 0.01, inputKinds: GestureInputKinds = .all) {
+        self.minimumScaleDelta = minimumScaleDelta
+        self.inputKinds = inputKinds
+    }
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { MagnifyRecognizer(minimumScaleDelta: minimumScaleDelta) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { _limited(MagnifyRecognizer(minimumScaleDelta: minimumScaleDelta), to: inputKinds) }
 }
 
 /// A rotation from a pinch's two fingers (Safari's gesture events and touches; a control-wheel
@@ -206,9 +276,17 @@ public struct RotateGesture: Gesture {
         }
     }
     public var minimumAngleDelta: Angle
+    /// The kinds of input it recognises.
+    public var inputKinds: GestureInputKinds = .all
     public init(minimumAngleDelta: Angle = .degrees(1)) { self.minimumAngleDelta = minimumAngleDelta }
+    /// Limited to some kinds of input (iOS 27).
+    @_disfavoredOverload
+    public init(minimumAngleDelta: Angle = .degrees(1), inputKinds: GestureInputKinds = .all) {
+        self.minimumAngleDelta = minimumAngleDelta
+        self.inputKinds = inputKinds
+    }
     public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { RotateRecognizer(minimumAngleDelta: minimumAngleDelta) }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { _limited(RotateRecognizer(minimumAngleDelta: minimumAngleDelta), to: inputKinds) }
 }
 
 /// The older pinch gesture: the magnification alone.
@@ -557,6 +635,36 @@ extension View {
         nonisolated(unsafe) let action = action
         let gesture = MainActor.assumeIsolated {
             SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { value in action(value.location) }
+        }
+        return modifier(_GestureModifier(gesture: gesture, priority: .normal, mask: .all))
+    }
+
+    /// Runs `action` with where the tap landed, for taps by the given kinds of input (iOS 27).
+    /// Disfavored, so a call without `inputKinds:` keeps the older spelling.
+    @_disfavoredOverload
+    nonisolated public func onTapGesture(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol = .local, inputKinds: GestureInputKinds = .all,
+                                         perform action: @escaping (CGPoint) -> Void) -> some View {
+        nonisolated(unsafe) let action = action
+        let space = coordinateSpace.coordinateSpace
+        let gesture = MainActor.assumeIsolated {
+            var tap = SpatialTapGesture(count: count, coordinateSpace: space)
+            tap.inputKinds = inputKinds
+            return tap.onEnded { value in action(value.location) }
+        }
+        return modifier(_GestureModifier(gesture: gesture, priority: .normal, mask: .all))
+    }
+
+    /// A long press by the given kinds of input (iOS 27).
+    @_disfavoredOverload
+    nonisolated public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, inputKinds: GestureInputKinds = .all,
+                                              perform action: @escaping () -> Void,
+                                              onPressingChanged: ((Bool) -> Void)? = nil) -> some View {
+        nonisolated(unsafe) let action = action
+        nonisolated(unsafe) let onPressingChanged = onPressingChanged
+        let gesture = MainActor.assumeIsolated {
+            LongPressGesture(minimumDuration: minimumDuration, maximumDistance: maximumDistance, inputKinds: inputKinds)
+                .onChanged { pressing in onPressingChanged?(pressing) }
+                .onEnded { _ in action() }
         }
         return modifier(_GestureModifier(gesture: gesture, priority: .normal, mask: .all))
     }

@@ -73,6 +73,19 @@ extension Anchor {
 
 extension Anchor.Source: @unchecked Sendable {}
 
+extension Anchor.Source {
+    /// An optional anchor source: the anchor, or nil without one.
+    public init<T>(_ anchor: Anchor<T>.Source?) where Value == T? {
+        self.init { frame in
+            guard let anchor else {
+                return Anchor(rootValue: nil) { value, _ in value }
+            }
+            nonisolated(unsafe) let made = anchor.make(frame)
+            return Anchor(rootValue: made.rootValue) { value, offset in value.map { made.translate($0, offset) } }
+        }
+    }
+}
+
 extension Anchor.Source where Value == CGRect {
     /// The view's bounds.
     public static var bounds: Anchor<CGRect>.Source { Anchor<CGRect>.Source { frame in Anchor(rootRect: frame) } }

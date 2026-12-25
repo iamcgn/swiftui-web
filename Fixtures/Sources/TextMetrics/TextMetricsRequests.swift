@@ -337,6 +337,8 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(longWord, defaultFont, width: 60))
         requests.append(TextMetricRequest(longWord, defaultFont))
         // Toggle and Label fixtures (default font and, should the controls style their labels, body).
+        // toggle/sizes: the mini and small checkbox labels (9 and 11 pt).
+        for size in [9.0, 11.0] { requests.append(TextMetricRequest("Enabled", .system(size: size, weight: "regular", design: "default"))) }
         for word in ["Enabled", "Title", "On", "Off", "Placeholder", "Name", "Password", "A", "B"] {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
@@ -368,6 +370,11 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
             requests.append(TextMetricRequest(word, .system(size: 13, weight: "regular", design: "default")))
+        }
+        // picker/sizes: the pop-up's options at the mini and small control sizes.
+        for word in ["Apple", "Banana"] {
+            requests.append(TextMetricRequest(word, .system(size: 9, weight: "regular", design: "default")))
+            requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default")))
         }
         for word in ["Apple", "Banana", "Cherry", "Fruit", "Min", "Max"] {
             for style in ["callout", "footnote", "caption", "caption2", "subheadline"] {

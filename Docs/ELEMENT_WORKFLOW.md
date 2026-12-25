@@ -39,6 +39,10 @@ fixture in a representable: `scripts/tier-b.sh --filter uikit/`), docs in
    well), check the harness binary's `LC_BUILD_VERSION` `sdk` field (`otool -l`) before
    believing the OS changed: an SDK stamp below 26 makes macOS draw the pre-26 controls
    (decision 0019; the scripts link with `-isysroot` so the stamp is the SDK's).
+   Baselines (decision 0028): macOS 27.0.1 and the iOS 27.2 simulator; `scripts/golden-baselines.py`
+   lists which OS each family's goldens came from, and after capturing run
+   `scripts/golden-baselines.py --write` (it regenerates `Sources/FixtureKit/GoldenBaselines.swift`,
+   the fixtures still run against the previous baseline's metrics).
 4. **Implement** in `Sources/SwiftUIWebCore/API/...` plus runtime/layout/paint pieces.
 5. **Verify**: `swift test --filter GoldenFrameTests` (Tier A exact, steps included), wasm build
    and `js test` in a worktree, `scripts/tier-b.sh --filter <Element>/` within tolerance (each step
