@@ -103,9 +103,116 @@ import UIKit
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
         #expect(finished == true)
         #expect(window.subviews.count == 1 && window.subviews.first === box)
+    }
 
-        UIView.transition(with: box, duration: 1, options: .transitionFlipFromBottom, animations: { box.alpha = 0.5 })
-        #expect(window.subviews.count == 1 && box.alpha == 0.5)
+    /// The scales the display list's transforms apply, as (x, y).
+    private func scales(_ window: UIWindow) -> [(CGFloat, CGFloat)] {
+        UIKitScene.shared.layout(in: CGSize(width: 200, height: 200))
+        return UIKitScene.shared.render(scale: 2, background: false).commands.compactMap {
+            if case .concat(let t) = $0 { return (t.a, t.d) } else { return nil }
+        }
+    }
+
+    /// A flip turns the old picture edge on over the first half, then the new one back over the
+    /// second, with the view itself hidden until it ends.
+    @Test func flipsTurnTheOldPageAwayThenTheNewOneIn() {
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        box.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+        window.addSubview(box)
+        var finished: [Bool] = []
+        UIView.transition(with: box, duration: 1, options: [.transitionFlipFromLeft, .curveLinear], animations: {
+            box.backgroundColor = UIColor(red: 0, green: 0, blue: 1, alpha: 1)
+        }) { finished.append($0) }
+        // The change is made at once; two pictures lie over the hidden view.
+        #expect(box.isHidden)
+        #expect(window.subviews.count == 3)
+        let old = window.subviews[1] as? UIImageView, new = window.subviews[2] as? UIImageView
+        #expect(old?.frame == box.frame && new?.isHidden == true && old?.isUserInteractionEnabled == false)
+        // A quarter in, the old page is half turned (squeezed to half its width, full height).
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
+        let quarter = scales(window)
+        #expect(quarter.contains { abs($0.0 - 0.5) < 0.01 && abs($0.1 - 1) < 1e-6 }, "\(quarter)")
+        #expect(!fills(window).contains("fillRect(0, 0, 40, 40) #0000FF"))
+        // Past half way the new page turns in, and the old one is gone from view.
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.26)
+        #expect(old?.isHidden == true && new?.isHidden == false)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
+        let threeQuarters = scales(window)
+        #expect(threeQuarters.contains { abs($0.0 - 0.5) < 0.02 && abs($0.1 - 1) < 1e-6 }, "\(threeQuarters)")
+        #expect(finished.isEmpty)
+        // The end: the view shows again with its new look, the pictures are gone, one completion.
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
+        #expect(finished == [true])
+        #expect(window.subviews.count == 1 && !box.isHidden)
+        #expect(fills(window).contains("fillRect(0, 0, 40, 40) #0000FF"))
+    }
+
+    /// A flip from the top or bottom turns about the horizontal axis.
+    @Test func verticalFlipsSqueezeTheHeight() {
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        box.backgroundColor = .systemRed
+        window.addSubview(box)
+        UIView.transition(with: box, duration: 1, options: [.transitionFlipFromBottom, .curveLinear], animations: { box.alpha = 0.5 })
+        #expect(box.alpha == 0.5)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
+        let quarter = scales(window)
+        #expect(quarter.contains { abs($0.0 - 1) < 1e-6 && abs($0.1 - 0.5) < 0.01 }, "\(quarter)")
+        _ = UIKitScene.shared.advanceFrame(elapsed: 1)
+        #expect(window.subviews.count == 1 && !box.isHidden && box.alpha == 0.5)
+    }
+
+    /// A curl up rolls the old page up to its top edge off the new one; a curl down unrolls the
+    /// new page from the top down over the old one.
+    @Test func curlsRollTheOldPageUpOrTheNewOneDown() {
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        box.backgroundColor = .systemRed
+        window.addSubview(box)
+        var finished: Bool?
+        UIView.transition(with: box, duration: 1, options: [.transitionCurlUp, .curveLinear], animations: {
+            box.backgroundColor = .systemBlue
+        }) { finished = $0 }
+        #expect(window.subviews.count == 3 && box.isHidden)
+        let up = window.subviews[2] as? UIImageView
+        // The top page is the old one, rolling up; at the end its top edge hasn't moved.
+        #expect(up?.transform.d ?? 1 < 0.01)
+        #expect(abs((up?.frame.minY ?? -1) - 0) < 1e-6)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.5)
+        let half = scales(window)
+        #expect(half.contains { abs($0.0 - 1) < 1e-6 && abs($0.1 - 0.5) < 0.01 }, "\(half)")
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
+        #expect(finished == true && window.subviews.count == 1 && !box.isHidden)
+
+        finished = nil
+        UIView.transition(with: box, duration: 1, options: [.transitionCurlDown, .curveLinear], animations: {
+            box.backgroundColor = .systemGreen
+        }) { finished = $0 }
+        let down = window.subviews.last as? UIImageView
+        // The top page is the new one, unrolling to its full height.
+        #expect(down?.transform == .identity)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.5)
+        let unrolling = scales(window)
+        #expect(unrolling.contains { abs($0.0 - 1) < 1e-6 && abs($0.1 - 0.5) < 0.01 }, "\(unrolling)")
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
+        #expect(finished == true && window.subviews.count == 1 && !box.isHidden)
+    }
+
+    /// Without a superview to lay the pages in, or without animation, a page turn applies its
+    /// changes at once and completes after the duration, as before.
+    @Test func pageTurnsWithoutRoomApplyAtOnce() {
+        let loose = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        var done = false
+        UIView.transition(with: loose, duration: 0, options: .transitionCurlUp, animations: { loose.alpha = 0.3 }) { _ in done = true }
+        #expect(loose.alpha == 0.3 && done && !loose.isHidden)
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        window.addSubview(box)
+        UIView.performWithoutAnimation {
+            UIView.transition(with: box, duration: 1, options: .transitionFlipFromRight, animations: { box.alpha = 0.4 })
+        }
+        #expect(window.subviews.count == 1 && box.alpha == 0.4 && !box.isHidden)
     }
 
     /// `transition(from:to:)` puts the new view where the old one was, or swaps which is hidden.
