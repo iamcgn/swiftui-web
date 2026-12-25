@@ -1,0 +1,75 @@
+{
+  "fixture" : "effects\/nested",
+  "frames" : {
+    "clipped" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 41,
+      "y" : 135
+    },
+    "clipShape" : {
+      "height" : 56,
+      "width" : 56,
+      "x" : 135,
+      "y" : 132
+    },
+    "faded" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 265,
+      "y" : 52
+    },
+    "fadedGroup" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 345,
+      "y" : 52
+    },
+    "flipped" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 185,
+      "y" : 52
+    },
+    "maskScaled" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 329,
+      "y" : 135
+    },
+    "maskTurned" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 235,
+      "y" : 135
+    },
+    "row1" : {
+      "height" : 50,
+      "width" : 370,
+      "x" : 25,
+      "y" : 52
+    },
+    "row2" : {
+      "height" : 56,
+      "width" : 338,
+      "x" : 41,
+      "y" : 132
+    },
+    "scaled" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 105,
+      "y" : 52
+    },
+    "turned" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 25,
+      "y" : 52
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 420
+  }
+}

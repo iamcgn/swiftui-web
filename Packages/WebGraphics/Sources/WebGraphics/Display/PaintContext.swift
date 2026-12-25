@@ -72,9 +72,30 @@ public struct PaintContext {
         list.commands.removeSubrange(mark...)
         let narrow = rasterized && !composite && effects.contains { if case .shadow = $0 { return true } else { return false } }
             && PaintContext.drawsOneSimpleShape(inner)
-        for effect in effects { list.append(effect.begin(bounds: box, narrowShadow: narrow)) }
+        for effect in PaintContext.layered(effects) { list.append(effect.begin(bounds: box, narrowShadow: narrow)) }
         list.commands += inner
         for _ in effects { list.append(.endGroup) }
+    }
+
+    /// The effects in the order their groups open. An opacity set outside a shadow fades the
+    /// view and its shadow each on their own, as SwiftUI's layers do, so the shadow shows
+    /// through the faded view (`effects/nested` `faded`): the opacity goes inside the shadow,
+    /// which the faded view then casts. A `compositingGroup` between the two keeps them apart
+    /// (its composite takes the opacity whole).
+    static func layered(_ effects: [PendingEffect]) -> [PendingEffect] {
+        var result = effects
+        var index = result.count - 2
+        while index >= 0 {
+            if case .opacity = result[index] {
+                var position = index
+                while position + 1 < result.count, case .shadow = result[position + 1] {
+                    result.swapAt(position, position + 1)
+                    position += 1
+                }
+            }
+            index -= 1
+        }
+        return result
     }
 }
 

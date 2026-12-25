@@ -616,9 +616,11 @@ enum PainterScript {
               if (g.shadow) {
                 // Canvas blur is twice the Gaussian sigma; everything is in device pixels here.
                 parent.shadowColor = g.shadow.color;
-                parent.shadowBlur = g.shadow.radius * 2 * dpr;
-                parent.shadowOffsetX = g.shadow.dx * dpr;
-                parent.shadowOffsetY = g.shadow.dy * dpr;
+                // The offset and blur follow the transform the group opened under (a canvas
+                // shadow ignores the context's transform): they turn, scale and mirror with the view.
+                parent.shadowBlur = g.shadow.radius * 2 * g.shadow.spread;
+                parent.shadowOffsetX = g.shadow.dx;
+                parent.shadowOffsetY = g.shadow.dy;
                 reach = parent.shadowBlur * 2 + Math.abs(parent.shadowOffsetX) + Math.abs(parent.shadowOffsetY);
               }
               if (g.rect) {
@@ -740,7 +742,9 @@ enum PainterScript {
               const shadowColor = color(buf[i++], buf[i++], buf[i++], buf[i++]);
               const radius = buf[i++], dx = buf[i++], dy = buf[i++];
               const o = beginOffscreen(ctx, dpr, w, h);
-              groups.push({ ctx: ctx, off: o.off, opacity: 1, shadow: { color: shadowColor, radius: radius, dx: dx, dy: dy }, box: emptyBox() });
+              const st = ctx.getTransform();
+              const spread = Math.max(Math.hypot(st.a, st.b), Math.hypot(st.c, st.d));
+              groups.push({ ctx: ctx, off: o.off, opacity: 1, shadow: { color: shadowColor, radius: radius, dx: st.a * dx + st.c * dy, dy: st.b * dx + st.d * dy, spread: spread }, box: emptyBox() });
               ctx = o.octx; box = groups[groups.length - 1].box;
               break;
             }

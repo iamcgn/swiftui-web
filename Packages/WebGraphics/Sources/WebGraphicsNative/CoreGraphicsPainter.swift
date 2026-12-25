@@ -255,10 +255,11 @@ public final class CoreGraphicsPainter {
                 ctx.saveGState()
                 // CoreGraphics takes the offset and blur in base (device) space, y up; the blur
                 // is twice the Gaussian sigma, and SwiftUI's radius is the sigma in points.
+                // The offset turns, scales and mirrors with the view (`effects/nested`: under
+                // `scaleEffect(x: -1)` a shadow offset to the right falls to the left).
                 let ctm = ctx.ctm
                 let sx = (ctm.a * ctm.a + ctm.b * ctm.b).squareRoot(), sy = (ctm.c * ctm.c + ctm.d * ctm.d).squareRoot()
-                let flipped = ctm.d < 0
-                ctx.setShadow(offset: CGSize(width: offset.width * sx, height: (flipped ? -offset.height : offset.height) * sy),
+                ctx.setShadow(offset: CGSize(width: ctm.a * offset.width + ctm.c * offset.height, height: ctm.b * offset.width + ctm.d * offset.height),
                               blur: radius * 2 * max(sx, sy), color: Self.cgColor(color))
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
                 groups.append(.layer)
