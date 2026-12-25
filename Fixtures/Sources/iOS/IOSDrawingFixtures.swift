@@ -22,7 +22,7 @@ public enum IOSDrawingFixtures {
         hierarchyRows()
     }.platform(.iOS)
 
-    public static let darkHierarchy = Fixture("ios/drawing/hierarchy-dark", size: CGSize(width: 264, height: 128)) {
+    public static let darkHierarchy = Fixture("ios/dark/hierarchy", size: CGSize(width: 264, height: 128)) {
         hierarchyRows()
     }.platform(.iOS).colorScheme(.dark)
 

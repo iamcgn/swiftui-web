@@ -1,5 +1,5 @@
 {
-  "fixture" : "ios\/drawing\/hierarchy-dark",
+  "fixture" : "ios\/dark\/hierarchy",
   "frames" : {
     "blue" : {
       "height" : 20,

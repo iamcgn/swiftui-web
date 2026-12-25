@@ -83,7 +83,7 @@ import SwiftUIWebHeadless
         #expect(render(Text("Sky").foregroundStyle(.tertiary)).first?.hasSuffix("@0.26)") == true)
         #expect(render(Text("Sky").foregroundStyle(.quaternary)).first?.hasSuffix("@0.1)") == true)
         // Per appearance and platform (`gradient/hierarchy-dark`, `ios/drawing/hierarchy`,
-        // `ios/drawing/hierarchy-dark`): white at 0.25 / 0.1 / 0.05 in the dark, and an iPhone's
+        // `ios/dark/hierarchy`): white at 0.25 / 0.1 / 0.05 in the dark, and an iPhone's
         // label at 0.3 / 0.18 / 0.09, or 0.3 / 0.16 / 0.08 in the dark.
         var dark = EnvironmentValues(); dark.colorScheme = .dark
         var phone = EnvironmentValues(); phone.platformProfile = .iOS

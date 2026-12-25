@@ -83,7 +83,7 @@ public struct HierarchicalShapeStyle: ShapeStyle, Hashable, Sendable {
     /// `labelAlpha`, and in the dark appearance white at 0.25, 0.1 and 0.05
     /// (`gradient/hierarchy-dark`: 63, 25 and 12 of 255). On an iPhone the label is
     /// (60, 60, 67), or (235, 235, 245) in the dark, at 0.3, then 0.18 and 0.09, or 0.16 and
-    /// 0.08 in the dark (`ios/drawing/hierarchy`, `ios/drawing/hierarchy-dark`, iOS 27.2).
+    /// 0.08 in the dark (`ios/drawing/hierarchy`, `ios/dark/hierarchy`, iOS 27.2).
     package func color(foreground: Color?, isIOS: Bool) -> Color {
         if let foreground { return foreground.opacity(opacity) }
         if level == 1 { return Color.secondary }
