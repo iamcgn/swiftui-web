@@ -290,6 +290,8 @@ public final class Runtime {
     /// Drag and drop (Runtime/DragDropNodes.swift): the drag in progress and the source a press may lift.
     package var dragSession: _ActiveDrag?
     package var pendingDrag: (source: ViewNode & _DragSource, start: CGPoint)?
+    /// The operation the last drop's destination took (`dropConfiguration`), read as the drag ends.
+    package var lastDropOperation: DropOperation?
     /// A press on a reorderable row outside a List that may become a reorder (Runtime/ReorderNodes.swift).
     package var reorderDrag: _ReorderDrag?
     /// Frames recorded by `matchedGeometryEffect` sources (Runtime/MatchedGeometryNodes.swift).

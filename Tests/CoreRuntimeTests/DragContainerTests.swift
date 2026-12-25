@@ -104,5 +104,84 @@ import SwiftUIWebHeadless
         _ = Text("x").draggable(item: Fruit(name: "Fig"), containerNamespace: nil)
         _ = Text("x").dragContainer(for: Fruit.self, itemID: \.name) { (names: [String]) in names.map(Fruit.init) }
     }
+
+    // MARK: The source's side: dragConfiguration and onDragSessionUpdated
+
+    final class SourceLog {
+        var phases: [String] = []
+        var locations: [CGPoint] = []
+        var ids: [[String]] = []
+        var dropped: [String] = []
+        var suggested: [DropOperation.Set] = []
+    }
+
+    struct Source: View {
+        let log: SourceLog
+        var allowMove = false
+        var operation: DropOperation = .move
+        var body: some View {
+            HStack(spacing: 40) {
+                Color.green.frame(width: 40, height: 30)
+                    .draggable { Fruit(name: "Date") }
+                    .dragConfiguration(DragConfiguration(allowMove: allowMove))
+                    .onDragSessionUpdated { session in
+                        log.phases.append(session.phase.description)
+                        log.locations.append(session.location)
+                        log.ids.append(session.draggedItemIDs(for: String.self))
+                    }
+                    ._probe("Date")
+                Color.blue.frame(width: 80, height: 80)
+                    .dropDestination(for: Fruit.self) { items, _ in log.dropped += items.map(\.name) }
+                    .dropConfiguration { session in
+                        log.suggested.append(session.suggestedOperations)
+                        return DropConfiguration(operation: operation)
+                    }
+                    ._probe("target")
+            }
+        }
+    }
+
+    private func drag(_ view: Source, to destination: String? = "target") {
+        let r = Runtime()
+        r.mount(view)
+        r.layout(in: CGSize(width: 320, height: 200))
+        let start = r.probeFrames["Date"]!
+        let end = destination.map { r.probeFrames[$0]! }.map { CGPoint(x: $0.minX + 30, y: $0.minY + 20) } ?? CGPoint(x: 300, y: 190)
+        r.pointerDown(at: CGPoint(x: start.midX, y: start.midY))
+        r.pointerMoved(to: CGPoint(x: start.midX + 10, y: start.midY))
+        r.pointerMoved(to: end)
+        r.pointerUp(at: end)
+    }
+
+    @Test func theSourceHearsItsDragFromLiftToDrop() {
+        let log = SourceLog()
+        drag(Source(log: log, allowMove: true))
+        #expect(log.dropped == ["Date"])
+        #expect(log.phases.first == "initial")
+        #expect(log.phases.contains("active"))
+        #expect(Array(log.phases.suffix(3)) == ["ending(move)", "ended(move)", "dataTransferCompleted"])
+        #expect(log.locations.first == CGPoint(x: 20, y: 15), "in the source's own coordinates")
+        #expect(log.ids.first == ["Date"])
+        #expect(log.suggested == [[.copy, .move]])
+    }
+
+    @Test func aMoveTheSourceDoesNotAllowIsRefused() {
+        let log = SourceLog()
+        drag(Source(log: log, allowMove: false))
+        #expect(log.dropped.isEmpty)
+        #expect(Array(log.phases.suffix(2)) == ["ending(cancel)", "ended(cancel)"])
+        // Copy is always allowed.
+        let copies = SourceLog()
+        drag(Source(log: copies, allowMove: false, operation: .copy))
+        #expect(copies.dropped == ["Date"])
+        #expect(copies.phases.last == "dataTransferCompleted")
+    }
+
+    @Test func aDragReleasedOverNothingEndsCancelled() {
+        let log = SourceLog()
+        drag(Source(log: log, allowMove: true), to: nil)
+        #expect(log.dropped.isEmpty)
+        #expect(Array(log.phases.suffix(2)) == ["ending(cancel)", "ended(cancel)"])
+    }
 }
 #endif

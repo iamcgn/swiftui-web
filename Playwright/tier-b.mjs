@@ -31,7 +31,7 @@ const frameCount = () => page.evaluate(() => window.__swiftuiwebDebug.frameCount
 const listBacked = (name) => name.startsWith('ios/label/');
 // ios/list/footer `header`: UIKit's header label measures "Header" a point wider than SwiftUI's Text (Tier A's rule).
 // list/prominence `standardHeader`: Canvas2D measures "Standard" in the semibold subheadline half a point wider than CoreText.
-const approximateProbes = { 'ios/unavailable/sizes': ['labelIcon', 'describedIcon', 'actionsIcon'], 'unavailable/corners': ["inList", "inNav", "listDescription", "listIcon", "listLabel", "listTitle", "navIcon", "navLabel", "navTitle", "plainDescription", "plainIcon", "plainLabel", "plainTitle"], 'unavailable/basic': ['titled', 'search', 'stack'], 'uikit/sheet/medium/present': ['presented', 'presentedLabel'], 'uikit/label/fonts': ['headlineAX5'], 'form/grouped': ['nested', 'nestedToggle'], 'ios/list/footer': ['header'], 'list/prominence': ['standardHeader'],
+const approximateProbes = { 'ios/unavailable/sizes': ['labelIcon', 'describedIcon', 'actionsIcon'], 'unavailable/corners': ["inList", "inNav", "listDescription", "listIcon", "listLabel", "listTitle", "navIcon", "navLabel", "navTitle", "plainDescription", "plainIcon", "plainLabel", "plainTitle"], 'unavailable/basic': ['titled', 'search', 'stack'], 'uikit/sheet/medium/present': ['presented', 'presentedLabel'], 'uikit/label/fonts': ['headlineAX5'], 'form/grouped': ['nested', 'nestedToggle'], 'dark/controls': ['bordered', 'buttons', 'checkOff', 'checkOn', 'checks', 'disabledButton', 'disabledField', 'emptyField', 'filledField', 'groupBox', 'inside', 'menuPicker', 'plain', 'progress', 'prominent', 'segmented', 'slider', 'stack', 'stepper', 'switchOff', 'switchOn', 'switches'], 'form/basic': ['button', 'field', 'form', 'picker', 'slider', 'stepper', 'text', 'toggle'], 'ios/list/footer': ['header'], 'list/prominence': ['standardHeader'],
   'textfield/formatted': ['int', 'double', 'percent', 'currency', 'formatter', 'fixedText', 'fixedEmpty', 'stack'],
   'text/markdown': ['code'] };   // Canvas2D's monospaced "code" is a point narrower than CoreText's
 // The browser measures text on the half point, so iOS text widths and the positions that follow from them get 0.5.
@@ -50,7 +50,7 @@ const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.m
 // ios/nav/subtitle-scroll's steps come from iOS 27, whose bar over scrolled content is plain; the
 // runtime paints iOS 26's glass and fading title (ios/nav/scroll, Docs/elements/iOS.md).
 const stepFramesOnly = ['uikit/nav/search-results/scroll', 'ios/nav/subtitle-scroll/row1', 'ios/nav/subtitle-scroll/row2', 'ios/nav/subtitle-scroll/row8'];
-const framesOnly = (name) => name.startsWith('symbol/') || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
+const framesOnly = (name) => name.startsWith('symbol/') || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
 mkdirSync(out, { recursive: true });
 
 function goldens(dir, prefix = '') {

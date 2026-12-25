@@ -42,7 +42,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     /// list is transparent over the panel. On iOS every style but plain is inset grouped.
     private var profile: _ListProfile {
         if platform.isIOS {
-            var profile = _ListProfile.iOS(style._profile.name)
+            var profile = _ListProfile.iOS(style._profile.name, metrics: platform.metrics)
             if underNavigationBar { profile.topInset = 0 }   // the bar's large title carries the gap (ios/nav/basic)
             return profile
         }
@@ -229,8 +229,9 @@ public struct _ListProfile: Equatable, Sendable {
     package var linkChevron = false
 
     /// The iOS look of a style: inset grouped cards for every style but plain.
-    @MainActor package static func iOS(_ name: String) -> _ListProfile {
-        let m = PlatformMetricsTable.iOS
+    /// `metrics` is the table of the profile in force, so a fixture on the previous golden baseline
+    /// keeps that baseline's insets (decision 0028).
+    @MainActor package static func iOS(_ name: String, metrics m: PlatformMetricsTable = .iOS) -> _ListProfile {
         if name == "plain" {
             return _ListProfile(name: "plain", margin: 0, topInset: 0, minimumRowHeight: m.listGroupedRowHeight, rowFont: nil, rowForeground: nil,
                                 background: Color(storage: .system(.controlBackground)), borderColor: nil, showsSeparators: true,

@@ -155,7 +155,11 @@ extension View {
 /// element.
 @frozen
 public struct _CompositingGroupEffect: Equatable {
+    /// Whether the group is a `drawingGroup`: drawn by SwiftUI's own renderer into an image of
+    /// the view's bounds.
+    public var rasterizes = false
     public init() {}
+    public init(rasterizes: Bool) { self.rasterizes = rasterizes }
 }
 
 extension _CompositingGroupEffect: ViewModifier {
@@ -192,10 +196,12 @@ extension View {
         modifier(_CompositingGroupEffect())
     }
 
-    /// Composites this view's contents into an offscreen image before applying effects; here
-    /// the same as `compositingGroup` (`opaque` and `colorMode` are accepted without effect).
+    /// Composites this view's contents into an offscreen image before applying effects: a
+    /// compositing group whose image is the size of the view, so what the content draws outside
+    /// its bounds is cut off, and whose shadows blur as SwiftUI's renderer blurs them
+    /// (Docs/elements/Effects.md; `opaque` and `colorMode` are accepted without effect).
     nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View {
-        modifier(_CompositingGroupEffect())
+        modifier(_CompositingGroupEffect(rasterizes: true))
     }
 
     /// Masks this view using the alpha channel of the given view, laid out over this view's

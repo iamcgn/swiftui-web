@@ -337,6 +337,8 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(longWord, defaultFont, width: 60))
         requests.append(TextMetricRequest(longWord, defaultFont))
         // Toggle and Label fixtures (default font and, should the controls style their labels, body).
+        // toggle/sizes: the mini and small checkbox labels (9 and 11 pt).
+        for size in [9.0, 11.0] { requests.append(TextMetricRequest("Enabled", .system(size: size, weight: "regular", design: "default"))) }
         for word in ["Enabled", "Title", "On", "Off", "Placeholder", "Name", "Password", "A", "B"] {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
@@ -368,6 +370,11 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
             requests.append(TextMetricRequest(word, .system(size: 13, weight: "regular", design: "default")))
+        }
+        // picker/sizes: the pop-up's options at the mini and small control sizes.
+        for word in ["Apple", "Banana"] {
+            requests.append(TextMetricRequest(word, .system(size: 9, weight: "regular", design: "default")))
+            requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default")))
         }
         for word in ["Apple", "Banana", "Cherry", "Fruit", "Min", "Max"] {
             for style in ["callout", "footnote", "caption", "caption2", "subheadline"] {
@@ -931,6 +938,8 @@ extension TextMetricsRequests {
         // ios/list/spacing: the section headers and the rows at their width.
         for string in ["First", "Second"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         for string in ["Apple", "Banana", "Cherry", "Carrot"] { requests.append(TextMetricRequest(string, .style("body"), width: 256)) }
+        // The same rows on iOS 27.2, whose content starts 20 inside the card (248 wide).
+        for string in ["Apple", "Banana", "Cherry", "Carrot"] { requests.append(TextMetricRequest(string, .style("body"), width: 248)) }
         // ios/datepicker/wheel: the 23 pt rows (the month names, days, years, minutes, periods).
         let wheelStrings = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "AM", "PM"]
             + (1...31).map { "\($0)" } + (2020...2030).map { "\($0)" } + (0...59).map { $0 < 10 ? "0\($0)" : "\($0)" }

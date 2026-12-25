@@ -16,6 +16,9 @@ extension PlatformMetricsTable {
 
     /// iOS 26.0's values of the metrics the iOS 27.2 goldens moved.
     package static func applyIOS26(to t: PlatformMetricsTable) {
+        // iOS 27.2 starts a grouped row's content 20 inside its card; 26.0 and 27.0 drew it 16 in
+        // (ios/nav/basic, ios/dark/list, ios/representable/list).
+        t.listGroupedContentInset = 16
     }
 
     package static let macOS26: PlatformMetricsTable = {
