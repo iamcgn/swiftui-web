@@ -409,12 +409,15 @@
         {
           "api": "Gradient / LinearGradient / RadialGradient / AngularGradient / EllipticalGradient / MeshGradient / HierarchicalShapeStyle / AnyShapeStyle / LinkShapeStyle / PlaceholderTextShapeStyle / SelectionShapeStyle / WindowBackgroundShapeStyle, ShapeStyle.in / opacity / levels (fills, strokes, backgrounds, text, symbols, template images, Canvas shading) / TintShapeStyle (.tint)",
           "status": "full",
-          "notes": "Display-list gradient ops painted by Canvas2D, stops blended in Oklab (≤ 0.08 % pixels); text foreground gradients through an offscreen mask; Canvas gradient shadings; .primary keeps the inherited style. Elliptical gradients (radii as fractions of the bounds), mesh gradients rasterised into a bitmap at the paint scale (bicubic patches, device or perceptual colours; ≤ 0.84 % against SwiftUI), in(_:), opacity and the hierarchical levels (0.5 / 0.25 / 0.18 / 0.18) on gradients and, as measured on macOS 27.0.1, on an inherited colour too, with the label colours' own alphas (0.85 / 0.5 / 0.26 / 0.1 / 0.05) where none is inherited (gradient/hierarchy, 2026-12-25), gradients on symbols and template images (2026-10-11); .tint is the environment's tint, the accent colour unless tint(_:) sets one (2026-10-31). Open: animating a mesh, Bézier control points, a mesh in text; the static ShapeStyle.opacity(_:) is the foreground style at that opacity (`.background(.opacity(0.2), in: .capsule)`, 2026-11-25, Mlem) .link, .placeholder, .selection and .windowBackground (2026-12-17) resolve to the link colour, iOS's placeholder grey, the tint (an iPhone's selection) and the window's ground. ShapeStyle has Resolved and resolve(in:): an app's style resolves to another style in the current environment, and fills and colours paint what it resolves to, gradients included; the system styles are primitive (2026-12-20).",
+          "notes": "Display-list gradient ops painted by Canvas2D, stops blended in Oklab (≤ 0.08 % pixels); text foreground gradients through an offscreen mask; Canvas gradient shadings; .primary keeps the inherited style. Elliptical gradients (radii as fractions of the bounds), mesh gradients rasterised into a bitmap at the paint scale (bicubic patches, device or perceptual colours; ≤ 0.84 % against SwiftUI), in(_:), opacity and the hierarchical levels (0.5 / 0.25 / 0.18 / 0.18) on gradients and, as measured on macOS 27.0.1, on an inherited colour too, with the label colours' own alphas (0.85 / 0.5 / 0.26 / 0.1 / 0.05) where none is inherited (gradient/hierarchy, 2026-12-25); in the dark appearance white at 0.85 / 0.55 / 0.25 / 0.1 / 0.05 (gradient/hierarchy-dark), and on iOS 27.2 the label at 0.6 / 0.3 / 0.18 / 0.09, or 0.6 / 0.3 / 0.16 / 0.08 in the dark, with the same shares of an inherited colour (ios/drawing/hierarchy, ios/drawing/hierarchy-dark), gradients on symbols and template images (2026-10-11); .tint is the environment's tint, the accent colour unless tint(_:) sets one (2026-10-31). Open: animating a mesh, Bézier control points, a mesh in text; the static ShapeStyle.opacity(_:) is the foreground style at that opacity (`.background(.opacity(0.2), in: .capsule)`, 2026-11-25, Mlem) .link, .placeholder, .selection and .windowBackground (2026-12-17) resolve to the link colour, iOS's placeholder grey, the tint (an iPhone's selection) and the window's ground. ShapeStyle has Resolved and resolve(in:): an app's style resolves to another style in the current environment, and fills and colours paint what it resolves to, gradients included; the system styles are primitive (2026-12-20).",
           "fixtures": [
             "gradient/basic",
             "gradient/text",
             "gradient/corners",
-            "gradient/hierarchy"
+            "gradient/hierarchy",
+            "gradient/hierarchy-dark",
+            "ios/drawing/hierarchy",
+            "ios/drawing/hierarchy-dark"
           ]
         },
         {
@@ -738,7 +741,7 @@
         {
           "api": "Path (move/line/curves, addArc/addRelativeArc, rects, ellipses, rounded rects, description and init?(_:), applying, contains, trimmedPath, forEach)",
           "status": "full",
-          "notes": "Element order, arc sweep rules and trimming match Apple; boundingRect is tight; addArc(tangent1End:…) implemented from CGPath's definition, unverified; Path(_ cgPath:) and cgPath on Apple platforms only",
+          "notes": "Element order, arc sweep rules and trimming match Apple; boundingRect is tight; addArc(tangent1End:…) element for element as measured on macOS 27.0.1 (shape/paths.json tangent-*, 2026-12-25: one line to the arc, the current point read through the transform's inverse, an empty path starting with a move, degenerate forms), with the building rules found beside it: a move after a move takes its place, a second close adds nothing, a line or curve with no current point adds nothing, an arc after a closed subpath starts with a move; Path(_ cgPath:) and cgPath on Apple platforms only",
           "fixtures": [
             "shape/path",
             "shape/modifiers"
@@ -826,10 +829,11 @@
         },
         {
           "api": "scenePadding(_:) / scenePadding(_:edges:) / ScenePadding.minimum",
-          "status": "partial",
-          "notes": "Measured on macOS 27.0.1 (layout/scene-padding, 2026-12-25): 20 pt on each edge named, ScenePadding.minimum the same, where the default padding is 16; the iOS profile keeps the default padding (not measured there). pf-scene-padding (2026-11-17): the system's default padding on the edges named, as padding(_:) with no length gives on iOS (BackyardBirds' card titles).",
+          "status": "full",
+          "notes": "Measured on macOS 27.0.1 (layout/scene-padding, 2026-12-25): 20 pt on each edge named, ScenePadding.minimum the same, where the default padding is 16; on iOS 27.2 it is 16 pt, the default padding's length, on every edge named (ios/drawing/scene-padding, 2026-12-25). pf-scene-padding (2026-11-17): the system's default padding on the edges named, as padding(_:) with no length gives on iOS (BackyardBirds' card titles).",
           "fixtures": [
-            "layout/scene-padding"
+            "layout/scene-padding",
+            "ios/drawing/scene-padding"
           ]
         },
         {
@@ -1144,11 +1148,12 @@
         {
           "api": "scrollIndicators / scrollDisabled / scrollBounceBehavior / scrollClipDisabled / defaultScrollAnchor",
           "status": "partial",
-          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor without a role sets the initial offset and stands for the alignment and size-change roles where they have no anchor of their own, as measured on macOS 27 (scroll/anchor-plain, 2026-12-25)",
+          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor without a role sets the initial offset and stands for the alignment and size-change roles where they have no anchor of their own, as measured on macOS 27 (scroll/anchor-plain, 2026-12-25); a role's own anchor wins over the plain one wherever the two modifiers sit, and a role given nil leaves the plain one standing (scroll/anchor-nesting)",
           "fixtures": [
             "scroll/modifiers",
             "scroll/anchor-bottom",
-            "scroll/anchor-plain"
+            "scroll/anchor-plain",
+            "scroll/anchor-nesting"
           ]
         },
         {
@@ -1358,12 +1363,13 @@
         {
           "api": "shadow(color:radius:x:y:) / Color.RGBColorSpace inits",
           "status": "full",
-          "notes": "A shadow group in the display list (op 18) around every element of the view (one around the composite under a compositingGroup); the browser and CoreGraphics painters blur the composite with sigma = radius; the default third-opaque linear black; Tier C pixel-identical (Docs/elements/Effects.md) Inside a drawingGroup and in a Canvas, where SwiftUI's own renderer draws, the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid stroke blurs with sigma = radius / 2, as measured (2026-12-23, effects/shadow-group, canvas/shadow); the renderer's rounder shadow corners are not reproduced.",
+          "notes": "A shadow group in the display list (op 18) around every element of the view (one around the composite under a compositingGroup); the browser and CoreGraphics painters blur the composite with sigma = radius; the default third-opaque linear black; Tier C pixel-identical (Docs/elements/Effects.md) Inside a drawingGroup and in a Canvas, where SwiftUI's own renderer draws, the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid stroke blurs with sigma = radius / 2, as measured (2026-12-23, effects/shadow-group, canvas/shadow); the renderer's rounder shadow corners are not reproduced. Under a transform the offset and blur turn, scale and mirror with the view in the CoreGraphics, Canvas2D and WebGL painters, and an opacity outside a shadow fades the view and its shadow each on their own, so the shadow shows through (effects/nested, 2026-12-25); a vertical offset under a turn is not measured (the capture draws vertical offsets upwards).",
           "fixtures": [
             "effects/shadow",
             "effects/shadow-profile",
             "effects/shadow-offset",
-            "effects/shadow-group"
+            "effects/shadow-group",
+            "effects/nested"
           ]
         },
         {
@@ -2973,7 +2979,7 @@
         {
           "api": "chartXScale / chartYScale / chartForegroundStyleScale / chartSymbolScale / chartLegend / chartXAxisLabel / chartYAxisLabel / chartPlotStyle / chartOverlay / chartBackground / ChartProxy",
           "status": "partial",
-          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and its places as measured (charts/legend-sides, 2026-12-25: a row above or below at the alignment's end, a column at a side, an overlay inside the plot area, a spacing, and a legend of the app's own; charts/legend-corners: a corner position is a row over the plot at its top leading corner whichever corner is named, an overlay with no alignment sits top trailing, and a side column takes a spacing and an alignment), axis titles placed as Swift Charts places them (charts/titles, 2026-12-25: the axis labels' font and grey in a 16 pt strip 8 pt or the title's spacing from the plot; the x title below and leading on the plot, the y title above at the chart's edge on the axis's side; top and bottom positions along the plot by the title's alignment, leading and trailing ones turned a quarter clockwise and centred on the plot's height or at the end the alignment names, corner positions in the row above or below with the plot the title's width and spacing away; overlay and two titles on one edge are not measured), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic, with modifyInferredDomain changing the inferred domain, #937), symbol and colour scales from a domain and a mapping; scale types, position ranges and reversed domains as measured (charts/scale-types, 2026-12-25): log scales over whole decades with a tick at each power of ten (a fixed domain keeps its ends), square root and power scales with a linear scale's ticks thinned where they crowd, symmetric log as sign(v) ln(1 + |v| slope) with powers of ten either side of zero, plotDimension paddings keeping values and bands inside the plot's ends while the grid spans it, and .automatic(reversed: true) running a continuous domain from its upper bound; a position range given in points maps the domain over those points, x from the plot's leading edge and y from its top (charts/scale-ranges, 2026-12-25). Symbol size scales (charts/symbol-scales, 2026-12-25): symbolSize(by:) areas linear in the value from the range's lower bound at the least value to its upper bound at the greatest (32 to 1200 without a range, the domain the data's own unless given), or value by value from a mapping; line style scales: lineStyle(by:) draws a line per value, solid, then 4 on 4 off, 8 on 4 off, 8-4-2-4 and dots 3 pt apart, five styles in a cycle (2 pt, round caps; charts/scale-ranges), or the scale's own styles; legends as measured (charts/legend-scales, 2026-12-25): 16 pt rows that wrap, a stroke of its style per line style value, a row of circles for a size scale's round values, and symbol(by:) giving each value the next of seven symbols (circle, cross, triangle, plus, square, asterisk, diamond) with its symbol in the legend; an axis of Int values is still marked at halves where Swift Charts marks whole numbers. Selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
+          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and its places as measured (charts/legend-sides, 2026-12-25: a row above or below at the alignment's end, a column at a side, an overlay inside the plot area, a spacing, and a legend of the app's own; charts/legend-corners: a corner position is a row over the plot at its top leading corner whichever corner is named, an overlay with no alignment sits top trailing, and a side column takes a spacing and an alignment), axis titles placed as Swift Charts places them (charts/titles, 2026-12-25: the axis labels' font and grey in a 16 pt strip 8 pt or the title's spacing from the plot; the x title below and leading on the plot, the y title above at the chart's edge on the axis's side; top and bottom positions along the plot by the title's alignment, leading and trailing ones turned a quarter clockwise and centred on the plot's height or at the end the alignment names, corner positions in the row above or below with the plot the title's width and spacing away; two titles on one edge share one strip, a y title above or below lying along the chart's width at its axis's side (charts/title-pairs, 2026-12-25); an overlay title is not measured), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic, with modifyInferredDomain changing the inferred domain, #937), symbol and colour scales from a domain and a mapping; scale types, position ranges and reversed domains as measured (charts/scale-types, 2026-12-25): log scales over whole decades with a tick at each power of ten (a fixed domain keeps its ends), square root and power scales with a linear scale's ticks thinned where they crowd, symmetric log as sign(v) ln(1 + |v| slope) with powers of ten either side of zero, plotDimension paddings keeping values and bands inside the plot's ends while the grid spans it, and .automatic(reversed: true) running a continuous domain from its upper bound; a position range given in points maps the domain over those points, x from the plot's leading edge and y from its top (charts/scale-ranges, 2026-12-25). Symbol size scales (charts/symbol-scales, 2026-12-25): symbolSize(by:) areas linear in the value from the range's lower bound at the least value to its upper bound at the greatest (32 to 1200 without a range, the domain the data's own unless given), or value by value from a mapping; line style scales: lineStyle(by:) draws a line per value, solid, then 4 on 4 off, 8 on 4 off, 8-4-2-4 and dots 3 pt apart, five styles in a cycle (2 pt, round caps; charts/scale-ranges), or the scale's own styles; legends as measured (charts/legend-scales, 2026-12-25): 16 pt rows that wrap, a stroke of its style per line style value, a row of circles for a size scale's round values, and symbol(by:) giving each value the next of seven symbols (circle, cross, triangle, plus, square, asterisk, diamond) with its symbol in the legend; an axis of Int values is still marked at halves where Swift Charts marks whole numbers. Selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
           "fixtures": [
             "charts/scales",
             "charts/titles",
@@ -2982,7 +2988,8 @@
             "charts/legend-scales",
             "charts/legend-sides",
             "charts/scale-ranges",
-            "charts/legend-corners"
+            "charts/legend-corners",
+            "charts/title-pairs"
 
           ]
         },
