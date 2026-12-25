@@ -185,6 +185,42 @@ extension Gradient {
     }
 
     package static let subdivisions = 8
+
+    /// The stops as given, for a painter to mix in sRGB as it does: a gradient shading of a
+    /// `GraphicsContext` with no option (measured, `canvas/gradient-options`: halfway from
+    /// system red to system green is 153, 128, 75, the mean of the two).
+    @MainActor package func resolvedDeviceStops(in environment: EnvironmentValues) -> [DisplayGradient.Stop] {
+        stops.map { DisplayGradient.Stop(location: Double(min(max($0.location, 0), 1)), color: $0.color.resolve(in: environment)) }
+    }
+
+    /// The stops of a gradient drawn with `GraphicsContext.GradientOptions.linearColor`: mixed
+    /// in linear sRGB rather than perceptually (measured, `canvas/gradient-options`: halfway
+    /// from system red to system green is 190, 150, 76 where the plain gradient has 153, 128, 75).
+    @MainActor package func resolvedLinearColorStops(in environment: EnvironmentValues) -> [DisplayGradient.Stop] {
+        let resolved = stops.map { DisplayGradient.Stop(location: Double(min(max($0.location, 0), 1)), color: $0.color.resolve(in: environment)) }
+        guard resolved.count > 1 else { return resolved }
+        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : _pow((c + 0.055) / 1.055, 2.4) }
+        func encoded(_ c: Double) -> Double {
+            let v = min(max(c, 0), 1)
+            return v <= 0.0031308 ? v * 12.92 : 1.055 * _pow(v, 1 / 2.4) - 0.055
+        }
+        var result: [DisplayGradient.Stop] = [resolved[0]]
+        for (a, b) in zip(resolved, resolved.dropFirst()) {
+            if a.color == b.color || b.location <= a.location {
+                result.append(b)
+                continue
+            }
+            let steps = Self.subdivisions
+            for i in 1...steps {
+                let t = Double(i) / Double(steps)
+                func mix(_ x: Double, _ y: Double) -> Double { encoded(linear(x) + (linear(y) - linear(x)) * t) }
+                let color = i == steps ? b.color : RGBA(red: mix(a.color.red, b.color.red), green: mix(a.color.green, b.color.green), blue: mix(a.color.blue, b.color.blue),
+                                                        alpha: a.color.alpha + (b.color.alpha - a.color.alpha) * t)
+                result.append(DisplayGradient.Stop(location: a.location + (b.location - a.location) * t, color: color))
+            }
+        }
+        return result
+    }
 }
 
 /// A linear gradient: colors along an axis from a start point to an end point of the bounds.

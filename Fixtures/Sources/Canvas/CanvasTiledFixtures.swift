@@ -25,5 +25,33 @@ public enum CanvasTiledFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [sourceRect]
+    /// `GradientOptions` on gradient shadings over 70 × 50 cells. Row 0: a 20 pt linear gradient
+    /// in the cell's middle with no option, `.repeat`, `.mirror` and both. Row 1: a radial one
+    /// from 5 to 15 pt the same four ways. Row 2: a conic one that repeats, a linear one across
+    /// the cell plain and with `.linearColor`, and a repeating radial one from 10 to 20 pt.
+    public static let gradientOptions = Fixture("canvas/gradient-options", size: CGSize(width: 330, height: 190)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int) -> CGRect { CGRect(x: 8 + CGFloat(column) * 80, y: 8 + CGFloat(row) * 60, width: 70, height: 50) }
+            let colors = Gradient(colors: [.red, .yellow, .blue])
+            let options: [GraphicsContext.GradientOptions] = [[], .repeat, .mirror, [.repeat, .mirror]]
+            for (column, option) in options.enumerated() {
+                let linear = cell(column, 0)
+                context.fill(Path(linear), with: .linearGradient(colors, startPoint: CGPoint(x: linear.minX + 25, y: linear.minY), endPoint: CGPoint(x: linear.minX + 45, y: linear.minY), options: option))
+                let radial = cell(column, 1)
+                context.fill(Path(radial), with: .radialGradient(colors, center: CGPoint(x: radial.midX, y: radial.midY), startRadius: 5, endRadius: 15, options: option))
+            }
+            let conic = cell(0, 2)
+            context.fill(Path(conic), with: .conicGradient(colors, center: CGPoint(x: conic.midX, y: conic.midY), options: .repeat))
+            let pair = Gradient(colors: [.red, .green])
+            let plain = cell(1, 2)
+            context.fill(Path(plain), with: .linearGradient(pair, startPoint: CGPoint(x: plain.minX, y: 0), endPoint: CGPoint(x: plain.maxX, y: 0)))
+            let light = cell(2, 2)
+            context.fill(Path(light), with: .linearGradient(pair, startPoint: CGPoint(x: light.minX, y: 0), endPoint: CGPoint(x: light.maxX, y: 0), options: .linearColor))
+            let ring = cell(3, 2)
+            context.fill(Path(ring), with: .radialGradient(colors, center: CGPoint(x: ring.midX, y: ring.midY), startRadius: 10, endRadius: 20, options: .repeat))
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [sourceRect, gradientOptions]
 }

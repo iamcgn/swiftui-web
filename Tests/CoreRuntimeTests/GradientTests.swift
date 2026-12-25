@@ -93,6 +93,27 @@ import SwiftUIWebHeadless
         #expect(canvas[5].hasPrefix("fillPath(") && canvas[5].hasSuffix("#34C759"))
     }
 
+    /// A `GraphicsContext` gradient shading as measured on macOS 27.0.1
+    /// (`canvas/gradient-options`): the stops as given, for the painter to mix in sRGB;
+    /// `.linearColor` mixes them in linear sRGB; `.repeat` and `.mirror` change nothing.
+    @Test func canvasGradientShadingsMixInSRGBOrLinearLight() {
+        let environment = EnvironmentValues()
+        let colors = Gradient(colors: [Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0)])
+        func stops(_ options: GraphicsContext.GradientOptions) -> [DisplayGradient.Stop] {
+            GraphicsContext.Shading.linearGradient(colors, startPoint: .zero, endPoint: CGPoint(x: 10, y: 0), options: options)
+                .gradient(bounds: CGRect(x: 0, y: 0, width: 10, height: 10), transform: .identity, environment: environment)?.stops ?? []
+        }
+        #expect(stops([]).count == 2 && stops(.repeat) == stops([]) && stops([.repeat, .mirror]) == stops([]))
+        let linear = stops(.linearColor)
+        #expect(linear.count == Gradient.subdivisions + 1)
+        // Halfway in linear light: each of red and green at half intensity, 188 of 255.
+        let middle = linear[Gradient.subdivisions / 2].color
+        #expect(abs(middle.red - 0.7354) < 0.001 && abs(middle.green - 0.7354) < 0.001 && middle.blue == 0)
+        // A view's gradient keeps its perceptual mix.
+        #expect(colors.resolvedStops(in: environment).count == Gradient.subdivisions + 1)
+        #expect(colors.resolvedStops(in: environment)[Gradient.subdivisions / 2].color != middle)
+    }
+
     /// The corners (sw-gradients, `gradient/corners`, measured 2026-10-11): an elliptical
     /// gradient's radii are fractions of the width and height, `in(_:)` pins the frame, `opacity`
     /// and the hierarchical levels multiply the stops' alpha (0.5 / 0.25 / 0.18 / 0.18), a mesh

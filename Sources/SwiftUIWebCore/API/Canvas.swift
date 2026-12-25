@@ -135,6 +135,8 @@ public struct GraphicsContext {
             case palette([Shading])
         }
         package let kind: Kind
+        /// `GradientOptions.linearColor`: the gradient's colours mix in linear sRGB.
+        package var linearColor = false
 
         /// The shading that paths, text and one-layer images draw with: a palette's first.
         package var primary: Shading {
@@ -161,13 +163,13 @@ public struct GraphicsContext {
             Shading(kind: .color(Color(colorSpace == .displayP3 ? .sRGBLinear : colorSpace, white: white, opacity: opacity)))
         }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = GradientOptions()) -> Shading {
-            Shading(kind: .linear(gradient, start: startPoint, end: endPoint))
+            Shading(kind: .linear(gradient, start: startPoint, end: endPoint), linearColor: options.contains(.linearColor))
         }
         public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = GradientOptions()) -> Shading {
-            Shading(kind: .radial(gradient, center: center, startRadius: startRadius, endRadius: endRadius))
+            Shading(kind: .radial(gradient, center: center, startRadius: startRadius, endRadius: endRadius), linearColor: options.contains(.linearColor))
         }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = .zero, options: GradientOptions = GradientOptions()) -> Shading {
-            Shading(kind: .conic(gradient, center: center, angle: angle))
+            Shading(kind: .conic(gradient, center: center, angle: angle), linearColor: options.contains(.linearColor))
         }
         public static func style<S: ShapeStyle>(_ style: S) -> Shading { Shading(kind: .style(style)) }
 
@@ -187,15 +189,18 @@ public struct GraphicsContext {
         /// context's points through `transform`, a style against the path's `bounds`.
         @MainActor package func gradient(bounds: CGRect, transform: CGAffineTransform, environment: EnvironmentValues) -> DisplayGradient? {
             let magnitude = (transform.a * transform.a + transform.b * transform.b).squareRoot()
+            func stops(_ gradient: Gradient) -> [DisplayGradient.Stop] {
+                linearColor ? gradient.resolvedLinearColorStops(in: environment) : gradient.resolvedDeviceStops(in: environment)
+            }
             switch kind {
             case .linear(let gradient, let start, let end):
-                return DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: gradient.resolvedStops(in: environment))
+                return DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: stops(gradient))
             case .radial(let gradient, let center, let r0, let r1):
                 return DisplayGradient(kind: .radial(center: center.applying(transform), startRadius: r0 * magnitude, endRadius: r1 * magnitude),
-                                       stops: gradient.resolvedStops(in: environment))
+                                       stops: stops(gradient))
             case .conic(let gradient, let center, let angle):
                 return DisplayGradient(kind: .angular(center: center.applying(transform), startAngle: angle.radians + _atan2(Double(transform.b), Double(transform.a))),
-                                       stops: gradient.resolvedStops(in: environment))
+                                       stops: stops(gradient))
             case .style(let style):
                 // An erased flat style stays a colour: a one-stop gradient paints nothing in Canvas2D.
                 let base = (style as? AnyShapeStyle)?.base ?? style
@@ -209,7 +214,8 @@ public struct GraphicsContext {
         }
     }
 
-    /// Options for gradient shadings (accepted; gradients neither mirror nor repeat here).
+    /// Options for gradient shadings. `.linearColor` mixes the colours in linear sRGB; `.repeat`
+    /// and `.mirror` change nothing, as on macOS 27.0.1 (measured, `canvas/gradient-options`).
     public struct GradientOptions: OptionSet, Sendable {
         public let rawValue: UInt32
         public init(rawValue: UInt32) { self.rawValue = rawValue }
