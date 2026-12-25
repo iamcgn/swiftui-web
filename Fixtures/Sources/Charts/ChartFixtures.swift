@@ -274,6 +274,42 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Legends of the scales that are not colours (`charts/legend-scales`): lines told apart by
+    /// their style alone, points sized by a value, lines whose colour and style name the same
+    /// series, points whose symbol and colour do, and nine series of symbols in their own order.
+    public static let legendScales = Fixture("charts/legend-scales", size: CGSize(width: 320, height: 600)) {
+        VStack(spacing: 12) {
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .lineStyle(by: .value("Sensor", reading.sensor))
+            }
+            .probe("styles")
+            Chart(readings) { reading in
+                PointMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .symbolSize(by: .value("Weight", reading.weight))
+            }
+            .probe("sizes")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .lineStyle(by: .value("Sensor", reading.sensor))
+            }
+            .probe("both")
+            Chart(readings) { reading in
+                PointMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+            }
+            .probe("symbols")
+            Chart(0..<9, id: \.self) { index in
+                PointMark(x: .value("X", index), y: .value("Y", index % 3))
+                    .symbol(by: .value("Kind", "K\(index)"))
+            }
+            .probe("order")
+        }
+        .padding(16)
+    }
+
     /// One bar chart of the six months, for the axis title fixture.
     struct TitleChart: View {
         var body: some View {
@@ -537,7 +573,7 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners]
+    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales]
 }
 #else
 public enum ChartFixtures {

@@ -71,6 +71,8 @@ public struct _MarkRecord {
     /// `lineStyle(by:)`: the value whose marks make a line of their own, styled by the chart's
     /// line style scale.
     package var styleSeries: String?
+    /// `symbol(by:)`: the value whose symbol the chart's symbol scale gives the mark.
+    package var symbolSeries: String?
     /// An app's symbol shape (`symbol(_:)` with its own `ChartSymbolShape`).
     package var customSymbol: _CustomSymbol?
     /// A view drawn at the point in place of the symbol (`symbol { … }`).
@@ -552,7 +554,11 @@ extension ChartContent {
     }
 
     public func symbol(by value: PlottableValue<some Plottable>) -> some ChartContent {
-        _modified { if $0.kind == .line, $0.symbolSize == nil { $0.symbolSize = _defaultSymbolArea } }
+        let name = value.plotValue.seriesName
+        return _modified {
+            $0.symbolSeries = name
+            if $0.kind == .line, $0.symbolSize == nil { $0.symbolSize = _defaultSymbolArea }
+        }
     }
 
     /// The symbol's area in square points (Swift Charts' default is about 50: an 8 pt circle).

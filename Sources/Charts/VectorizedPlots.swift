@@ -176,7 +176,8 @@ extension VectorizedChartContent {
     }
 
     public func symbol(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, record in
+        _vectorized { element, record in
+            record.symbolSeries = value.plottable(element).plotValue.seriesName
             if record.kind == .line, record.symbolSize == nil { record.symbolSize = _defaultSymbolArea }
         }
     }

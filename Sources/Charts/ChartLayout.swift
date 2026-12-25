@@ -158,6 +158,15 @@ package struct _ChartModel {
     /// Each series name's value as plotted (a date, number or string).
     package var seriesValues: [String: _PlotValue] = [:]
     package var symbolsBySeries: [String: _SymbolShape] = [:]
+    /// The values of `symbol(by:)`, `lineStyle(by:)` in order of appearance, each line style
+    /// value's stroke, and the sizes a symbol size legend shows (`charts/legend-scales`).
+    package var symbolNames: [String] = []
+    package var styleNames: [String] = []
+    package var lineStylesBySeries: [String: StrokeStyle] = [:]
+    package var sizeLegend: [(label: String, area: CGFloat)] = []
+    /// The symbol scale's own symbols in order (measured, `charts/legend-scales`): seven, then
+    /// they repeat.
+    package static let symbolOrder: [_SymbolShape] = [.circle, .cross, .triangle, .plus, .square, .asterisk, .diamond]
     /// A chart of sectors is a pie or donut: no axes or grid, the circle in the whole plot.
     package var isPie: Bool { records.contains { $0.kind == .sector } }
 
@@ -244,6 +253,12 @@ package struct _ChartModel {
         if let symbols = configuration.symbolScale {
             for (name, symbol) in symbols { symbolsBySeries[name] = symbol }
         }
+        // `symbol(by:)`: a symbol per value in order of appearance, unless the scale maps it.
+        for record in records { if let s = record.symbolSeries, !symbolNames.contains(s) { symbolNames.append(s) } }
+        for (index, name) in symbolNames.enumerated() where symbolsBySeries[name] == nil {
+            symbolsBySeries[name] = Self.symbolOrder[index % Self.symbolOrder.count]
+        }
+        for i in records.indices { if let s = records[i].symbolSeries, let symbol = symbolsBySeries[s] { records[i].symbol = symbol } }
         for i in records.indices where records[i].style == nil {
             if let s = records[i].series, let entry = series.first(where: { $0.name == s }) { records[i].style = entry.style }
             if let s = records[i].series, let symbol = symbolsBySeries[s] { records[i].symbol = symbol }
@@ -266,6 +281,23 @@ package struct _ChartModel {
         let numbers = sized.compactMap { records[$0].sizeValue?.number }
         let domain = configuration.symbolSizeDomain ?? (numbers.min() ?? 0)...(numbers.max() ?? 1)
         let range = configuration.symbolSizeRange ?? Self.defaultSymbolSizeRange
+        func area(_ n: Double) -> CGFloat {
+            let span = domain.upperBound - domain.lowerBound
+            let t = span > 0 ? (n - domain.lowerBound) / span : 0.5
+            return range.lowerBound + CGFloat(t) * (range.upperBound - range.lowerBound)
+        }
+        // The legend's sizes: the round values about four steps span the domain with, a circle
+        // of each one's area, those of no area left out (1 to 36 shows 10, 20, 30 and 40).
+        if configuration.symbolSizes == nil, configuration.symbolSizeMapping == nil, numbers.count == sized.count, domain.upperBound > domain.lowerBound {
+            let raw = (domain.upperBound - domain.lowerBound) / 4
+            let step = Self.niceStep(raw)
+            var value = (domain.lowerBound / step).rounded(.down) * step
+            let last = (domain.upperBound / step).rounded(.up) * step
+            while value <= last + step * 1e-6 {
+                if area(value) > 0 { sizeLegend.append((_formatNumber(value), area(value))) }
+                value += step
+            }
+        }
         for i in sized {
             guard let value = records[i].sizeValue else { continue }
             if let fixed = configuration.symbolSizes?.first(where: { $0.0 == value.seriesName })?.1 ?? configuration.symbolSizeMapping?(value) {
@@ -291,6 +323,11 @@ package struct _ChartModel {
         var names: [String] = []
         for r in records { if let s = r.styleSeries, !names.contains(s) { names.append(s) } }
         guard !names.isEmpty else { return }
+        styleNames = names
+        for (index, name) in names.enumerated() {
+            lineStylesBySeries[name] = configuration.lineStyles?.first(where: { $0.0 == name })?.1 ?? configuration.lineStyleMapping?(.category(name))
+                ?? configuration.lineStyleRange.map { $0[index % $0.count] } ?? Self.lineStyle(at: index)
+        }
         for i in records.indices where records[i].lineStyle == nil {
             guard let name = records[i].styleSeries, let index = names.firstIndex(of: name) else { continue }
             if let fixed = configuration.lineStyles?.first(where: { $0.0 == name })?.1 ?? configuration.lineStyleMapping?(.category(name)) {

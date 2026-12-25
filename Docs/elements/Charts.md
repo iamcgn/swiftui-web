@@ -235,3 +235,26 @@ Seven charts of two series, captured twice with identical frames and pixels.
 | Domains | -30 to 55 is -50 to 100 by 50, ±37.5 is ±40 by 20, ±41.5 is ±50 by 25 |
 
 Ours was 22.88 % of pixels off and is 1.57 %, the rest antialiasing on labels and bar edges.
+
+## Legends of the other scales and `symbol(by:)` (macOS 27.0.1, `charts/legend-scales`, 2026-12-25)
+
+Five 288 × 104 charts with their automatic legends, captured twice with identical frames and
+pixels.
+
+| What | Swift Charts |
+|---|---|
+| the legend's rows | 16 pt high, 21.5 pt in all below the plot's block for one row, entries 8 pt apart with 5 pt between swatch and label; entries that do not fit start a new row 8 pt below |
+| `lineStyle(by:)` | an entry per value: a 16 pt stroke of the value's style (2 pt, round caps, the dashes starting at its leading end), in the mark colour or, where `foregroundStyle(by:)` names the same values, in each one's colour |
+| `symbolSize(by:)` | a row of circles for the round values that span the domain in about four steps (10, 20, 30, 40 for weights of 1 to 36), each of its value's area on the size scale, values past the domain's ends included and those of no area left out; the row is as high as its largest circle |
+| `symbol(by:)` | each value takes the next of seven symbols, circle, cross, triangle, plus, square, asterisk, diamond, then the circle again; the legend shows each value's symbol, in its colour where the colour names the same values |
+| the symbols in an 8 pt box | the square 7.5 pt with soft corners; the triangle and diamond 9 pt wide; the cross, plus and asterisk of bars 2.5 to 3 pt thick with soft ends, the plus and asterisk 9 pt across |
+
+Before, `symbol(by:)` drew circles for every value, a chart without a colour scale had no
+legend, and the legend sat 1.5 pt lower in a 13 pt row (7.04 % of this picture off, now 1.18 %;
+`charts/line` went from 1.46 % to 0.50 %).
+
+Open, seen in this picture: an axis of whole-number values (`Int`) is marked at whole numbers
+by Swift Charts (0, 1, 2) where ours marks halves; the symbols' soft corners are approximate
+(the triangle's and diamond's are square in ours). Not measured: a chart with two legends of
+different values (ours stacks the size row under the entries), `chartLegend(spacing:)`, the
+pentagon, and the legend on the leading, trailing and top sides with rows that wrap.

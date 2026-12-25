@@ -100,7 +100,9 @@ struct _ChartBody: View {
         switch configuration.legend.visibility {
         case .hidden: return false
         case .visible: return true
-        case .automatic: return !model.series.isEmpty
+        case .automatic:
+            let model = model
+            return !model.series.isEmpty || !model.styleNames.isEmpty || !model.symbolNames.isEmpty || !model.sizeLegend.isEmpty
         }
     }
 
@@ -117,7 +119,10 @@ struct _ChartBody: View {
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         let legendPosition = configuration.legend.position
-        let legendSpacing = configuration.legend.spacing ?? 8
+        // The legend's rows are 16 pt high and start 5.5 pt below the plot's block: 21.5 pt in all
+        // for one row, its entries centred 8 pt above the chart's bottom (`charts/line`,
+        // `charts/legend-scales`).
+        let legendSpacing = configuration.legend.spacing ?? 5.5
         VStack(alignment: .leading, spacing: legendSpacing) {
             if legendVisible && legendPosition == .top { legend(model) }
             HStack(alignment: .center, spacing: legendSpacing) {
@@ -183,15 +188,92 @@ struct _ChartBody: View {
         CGFloat(text.count) * (platform.name == "iOS" ? 12 : 11) * 0.56
     }
 
+    /// The legend (`charts/legend-scales`): an entry per colour series, or per line style or
+    /// symbol value where no colour tells the marks apart, in rows 16 pt high that wrap 8 pt
+    /// apart; a value drawn in a line style of its own shows a 16 pt stroke of it, any other
+    /// its symbol. Sizes follow as circles of each round value's area.
     @ViewBuilder
     private func legend(_ model: _ChartModel) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(model.series.enumerated()), id: \.offset) { entry in
-                HStack(spacing: 5) {
-                    _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
-                    Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
+        let plain = AnyShapeStyle(_ChartModel.defaultColor)
+        let entries: [(name: String, style: AnyShapeStyle)] = !model.series.isEmpty ? model.series
+            : !model.styleNames.isEmpty ? model.styleNames.map { ($0, plain) } : model.symbolNames.map { ($0, plain) }
+        VStack(alignment: .leading, spacing: 8) {
+            if !entries.isEmpty {
+                _LegendFlow {
+                    ForEach(Array(entries.enumerated()), id: \.offset) { entry in
+                        HStack(spacing: 5) {
+                            if let stroke = model.lineStylesBySeries[entry.element.name] {
+                                _LegendStroke().stroke(entry.element.style, style: stroke).frame(width: 16, height: 8)
+                            } else {
+                                _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
+                            }
+                            Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
+            if !model.sizeLegend.isEmpty {
+                _LegendFlow {
+                    ForEach(Array(model.sizeLegend.enumerated()), id: \.offset) { entry in
+                        let diameter = 2 * (entry.element.area / .pi).squareRoot()
+                        HStack(spacing: 5) {
+                            Circle().fill(plain).frame(width: diameter, height: diameter)
+                            Text(entry.element.label).font(labelFont).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A legend's line swatch: a level line across the middle.
+struct _LegendStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// A legend's entries: left to right 8 pt apart in rows at least 16 pt high, a new row 8 pt
+/// below where the next entry does not fit (measured, `charts/legend-scales`).
+struct _LegendFlow: Layout {
+    static let spacing: CGFloat = 8, rowHeight: CGFloat = 16
+
+    private func rows(_ subviews: Subviews, width: CGFloat?) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
+        var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = []
+        var x: CGFloat = 0
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if rows.isEmpty || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
+                rows.append(([], Self.rowHeight))
+                x = 0
+            }
+            rows[rows.count - 1].items.append((index, size))
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+            x += size.width + Self.spacing
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(subviews, width: proposal.width)
+        let width = rows.map { $0.items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max($0.items.count - 1, 0)) }.max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + Self.spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
+                x += item.size.width + Self.spacing
+            }
+            y += row.height + Self.spacing
         }
     }
 }
@@ -216,43 +298,48 @@ struct _SymbolPath: Shape {
     func path(in rect: CGRect) -> Path { _symbolPath(symbol, in: rect) }
 }
 
+/// The symbols' outlines as Swift Charts draws them in an 8 pt box (measured from the legend
+/// of `charts/legend-scales`): the square a little inside the box with soft corners, the
+/// triangle and diamond a little outside it, and the cross, plus and asterisk of thick bars
+/// with soft ends.
 func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
     var path = Path()
     let c = CGPoint(x: rect.midX, y: rect.midY)
     let r = min(rect.width, rect.height) / 2
+    /// A bar through the centre, `length` long and `thickness` thick, turned by `angle`.
+    func bar(length: CGFloat, thickness: CGFloat, angle: CGFloat) -> Path {
+        var bar = Path()
+        bar.addRoundedRect(in: CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness), cornerSize: CGSize(width: r * 0.15, height: r * 0.15))
+        return bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y))
+    }
     switch symbol {
     case .circle: path.addEllipse(in: rect)
-    case .square: path.addRect(rect)
+    case .square:
+        let side = r * 1.875
+        path.addRoundedRect(in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side), cornerSize: CGSize(width: r * 0.25, height: r * 0.25))
     case .triangle:
         path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r, y: c.y + r))
+        path.addLine(to: CGPoint(x: c.x + r * 1.125, y: c.y + r))
+        path.addLine(to: CGPoint(x: c.x - r * 1.125, y: c.y + r))
         path.closeSubpath()
     case .diamond:
-        path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r, y: c.y))
-        path.addLine(to: CGPoint(x: c.x, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r, y: c.y))
+        let d = r * 1.125
+        path.move(to: CGPoint(x: c.x, y: c.y - d))
+        path.addLine(to: CGPoint(x: c.x + d, y: c.y))
+        path.addLine(to: CGPoint(x: c.x, y: c.y + d))
+        path.addLine(to: CGPoint(x: c.x - d, y: c.y))
         path.closeSubpath()
     case .cross:
-        let t = r * 0.35
-        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] {
-            var bar = Path()
-            bar.addRect(CGRect(x: -r, y: -t / 2, width: 2 * r, height: t))
-            path.addPath(bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y)))
-        }
+        // Two diagonal bars whose box is the symbol's.
+        let t = r * 0.625
+        let length = (2 * r - t) * 1.41421356 + t
+        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] { path.addPath(bar(length: length, thickness: t, angle: angle)) }
     case .plus:
-        let t = r * 0.35
-        path.addRect(CGRect(x: c.x - r, y: c.y - t / 2, width: 2 * r, height: t))
-        path.addRect(CGRect(x: c.x - t / 2, y: c.y - r, width: t, height: 2 * r))
+        let t = r * 0.75
+        for angle in [CGFloat(0), .pi / 2] { path.addPath(bar(length: r * 2.25, thickness: t, angle: angle)) }
     case .asterisk:
-        let t = r * 0.3
-        for i in 0..<3 {
-            let angle = CGFloat(i) * .pi / 3
-            var bar = Path()
-            bar.addRect(CGRect(x: -r, y: -t / 2, width: 2 * r, height: t))
-            path.addPath(bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y)))
-        }
+        let t = r * 0.625
+        for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
     case .pentagon:
         for i in 0..<5 {
             let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5

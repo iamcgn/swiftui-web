@@ -263,6 +263,28 @@ import Charts
     }
 
     /// Symbol size and line style scales (measured, `charts/symbol-scales`).
+    /// `symbol(by:)` gives each value the symbol scale's next symbol, seven in Swift Charts'
+    /// order and then again, and the legend's data follows the scales (`charts/legend-scales`).
+    @Test func symbolsByValueAndLegendEntriesFollowTheScales() {
+        let model = _ChartModel(records: records {
+            ForEach(0..<9, id: \.self) { index in
+                PointMark(x: .value("X", index), y: .value("Y", index)).symbol(by: .value("Kind", "K\(index)"))
+            }
+        }, configuration: _ChartConfiguration())
+        #expect(model.symbolNames.count == 9 && model.series.isEmpty)
+        #expect(model.records.map(\.symbol) == [.circle, .cross, .triangle, .plus, .square, .asterisk, .diamond, .circle, .cross])
+        let sized = _ChartModel(records: records {
+            ForEach([1.0, 16, 36], id: \.self) { weight in
+                PointMark(x: .value("X", weight), y: .value("Y", weight)).symbolSize(by: .value("Weight", weight))
+                LineMark(x: .value("X", weight), y: .value("Y", weight)).lineStyle(by: .value("Kind", weight < 10 ? "A" : "B"))
+            }
+        }, configuration: _ChartConfiguration())
+        // 1 to 36 shows circles for 10, 20, 30 and 40; nothing for 0, whose area would be negative.
+        #expect(sized.sizeLegend.map(\.label) == ["10", "20", "30", "40"])
+        #expect(sized.sizeLegend.first.map { abs($0.area - (32 + 9.0 / 35 * 1168)) < 0.01 } == true)
+        #expect(sized.styleNames == ["A", "B"] && sized.lineStylesBySeries["B"]?.dash == [4, 4])
+    }
+
     @Test func symbolSizeAndLineStyleScalesResolveAsMeasured() {
         struct Reading: Identifiable { let id: Int; let weight: Double; let sensor: String }
         let readings = [Reading(id: 0, weight: 1, sensor: "A"), Reading(id: 1, weight: 16, sensor: "B"), Reading(id: 2, weight: 36, sensor: "C")]
@@ -466,14 +488,14 @@ import Charts
         let (_, commands) = render(Chart(Self.sales + Self.stores) { sale in
             PointMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount)).foregroundStyle(by: .value("Kind", sale.kind))
         }.padding(16))
-        // Two 8 pt swatches in the legend row 8 below the canvas; six 8 pt points.
+        // Two 8 pt swatches in the 16 pt legend row 5 below the canvas; six 8 pt points.
         let ellipses = commands.compactMap { command -> CGRect? in
             if case .fillPath(let path, _, _) = command, abs(path.boundingRect.width - 8) < 0.01 { return path.boundingRect }
             return nil
         }
         #expect(ellipses.count == 8)
         let legendSwatch = ellipses.max { $0.minY < $1.minY }!
-        #expect(legendSwatch.minX == 16 && abs(legendSwatch.midY - (224 - 7)) < 1)
+        #expect(legendSwatch.minX == 16 && abs(legendSwatch.midY - (224 - 8)) < 0.01)
         #expect(drawn(commands).suffix(2) == ["Online", "Store"])
         var captured: ChartProxy?
         let (_, _) = render(Chart(Self.sales) { sale in
