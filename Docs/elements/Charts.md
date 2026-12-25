@@ -102,10 +102,9 @@ centred), read from the picture; captured twice with identical frames and pixels
 | Areas | the same per x: normalized bands fill the plot to 100, centred bands straddle zero |
 | A bar's ends without `cornerRadius` | the outer ends of a stack are rounded by 2 pt: the value end of a bar on its own (and of every unstacked bar), the last bar's end in a stack, and the first bar's start too in a centred stack; bars inside a stack meet square. With this `charts/bar` matches to 0.00 % |
 
-Not measured: stacks mixing positive and negative values under `normalized` and `center` (ours
-takes shares of the sum of magnitudes, and centres one stack), horizontal stacks (the same code
-along x), and which ends a stacked bar rounds when `cornerRadius` is set (ours rounds each
-bar's value end, as before).
+Stacks mixing gains and losses and stacks along x are measured below (`charts/stacking-signs`).
+Not measured: which ends a stacked bar rounds when `cornerRadius` is set (ours rounds each bar's
+value end, as before).
 
 ## Sectors (macOS 27.0.1, Swift Charts, `charts/sectors`, 2026-12-25)
 
@@ -124,3 +123,76 @@ antialiased seams between colours. Not measured: how the radius gives way on a s
 narrow or a ring too thin for it (ours shrinks it to fit), and `cornerRadius` with a
 `RoundedCornerStyle`.
 
+
+## Axis titles (macOS 27.0.1, Swift Charts, `charts/titles`, 2026-12-25)
+
+Four 288 × 120 bar charts, captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| Text | the axis labels' 11 pt font and secondary grey unless the title styles itself |
+| Strip | 16 pt thick (2 more than the title's line), the title centred in it; 8 pt between the strip and the plot with its labels, or the title's `spacing` |
+| x title, no position | below the x labels, leading on the plot |
+| y title, no position | above the plot, trailing at the chart's edge (over the y labels) |
+| `.top`, `.bottom` | along the plot's width: leading, or where the `alignment` says (`.center` centres it on the plot, not the chart) |
+| `.leading`, `.trailing` | turned a quarter clockwise in a 16 pt column outside the y labels, centred on the plot's height; `alignment: .top` starts it at the plot's top |
+| `.topLeading` | unturned in the row above, at the chart's corner, and the plot starts the title's width and spacing in from that side |
+
+Ours was 18.60 % of pixels off (body-size primary text, never turned, always top-trailing and
+bottom-centre) and is 0.21 %; every title's ink box is within half a point of Apple's. Not
+measured: `.overlay`, the other three corners (mirrored from `.topLeading`), a y title without a
+position beside a leading y axis (ours puts it at the chart's leading edge), two titles on one
+edge, and titles on a pie.
+
+## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
+
+Ten 136 × 100 charts, captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| `.log`, data 1 to 5000 | domain 1 to 10,000 (whole decades), a tick at each power of ten, 20 pt a decade over 80 pt; zero is not included |
+| `.log` under `domain: 2...500` | the domain keeps its ends; ticks at 10 and 100 |
+| `.squareRoot`, data 0 to 100 | the linear scale's ticks 0, 25, 50, 75, 100 placed by the root (75 and 100 are 10.75 pt apart and both stay) |
+| `.power(exponent: 2)`, data 0 to 10 | ticks 0, 5, 10: the linear 2.5 would sit 5 pt above 0 and is thinned out |
+| `.symmetricLog`, data -100 to 100 | sign(v) · ln(1 + \|v\|): ticks -100, -10, 0, 10, 100 (±1 would sit 6 pt from 0) |
+| `chartXScale(range: .plotDimension(padding: 20))` | values run from 20 pt inside the plot's leading edge to 20 pt inside its trailing edge; grid lines still span the plot; a nominal axis's bands share the padded range |
+| `chartYScale(domain: 0...100, range: .plotDimension(startPadding: 10, endPadding: 30))` | 0 sits 10 pt above the plot's bottom and 100 30 pt below its top; labels 10 pt apart all stay |
+| `.automatic(reversed: true)` | the domain runs from its upper bound: 0 at the top |
+| Tick steps | 0 to 71 over 80 pt is 0, 25, 50, 75 where 0 to 80 is by 20: of the nice steps that need no more than four intervals, the one with the tightest domain |
+
+Ticks nearer than 8 pt are thinned (`_ChartModel.minimumTickGap`); the threshold is inferred
+from the gaps above (5 and 6 pt thinned, 10 pt kept), not measured directly. Ours: 0.43 % of
+pixels. Not measured: a range given in points (accepted without effect), log scales inside one
+decade (ours marks a linear scale's ticks), `slopeAtZero` other than the default, a reversed
+fixed domain, date scales under a type, and scale types on the colour and size scales.
+
+## Symbol size and line style scales (macOS 27.0.1, `charts/symbol-scales`, 2026-12-25)
+
+Six charts of nine points or three lines, captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| `symbolSize(by:)`, weights 1 to 36 | the area is linear in the value: 32 at the least value, about 1200 at the greatest (circles 6.4 and 39 pt across), the same in a 288 × 108 and a 160 × 70 chart |
+| `chartSymbolSizeScale(range: 10...400)` | 10 at the data's least value (1, not 0) and 400 at its greatest |
+| `chartSymbolSizeScale(domain: 0...72, range: 10...400)` | 10 + 390 · value / 72 |
+| `lineStyle(by:)`, three values | a line for each value in the same colour: solid, 4 on 4 off, 8 on 4 off, all 2 pt with round caps |
+| `chartLineStyleScale([...])` | each value's own `StrokeStyle`, as given |
+| Order | the marks paint over the axis labels: a large symbol hides the label behind it |
+
+Ours: 0.01 % of pixels. Not measured: the legends these scales add (none is drawn), the fourth
+and later default line styles (ours repeat the three), and a size scale's type.
+
+## Stacks of mixed signs and along x (macOS 27.0.1, `charts/stacking-signs`, 2026-12-25)
+
+Seven charts of two series, captured twice with identical frames and pixels.
+
+| Case | Measured |
+|---|---|
+| Standard | gains stack up from zero and losses down, each in the data's order |
+| `normalized` | 100 is the larger of the position's gains and its losses: -20 and 15 plot as -100 and 75 |
+| `center` | the magnitudes in one run from half their sum below zero, the losses first: 45 and -30 are -37.5 to -7.5 (the loss) and -7.5 to 37.5 |
+| Along x | the same rules; a nominal y axis draws its labels inside the bands whether or not its marks are `.leading` |
+| Bands 19 pt tall | the 20 pt label leaves the bar no room: a half-point hairline at the band's end |
+| Domains | -30 to 55 is -50 to 100 by 50, ±37.5 is ±40 by 20, ±41.5 is ±50 by 25 |
+
+Ours was 22.88 % of pixels off and is 1.57 %, the rest antialiasing on labels and bar edges.

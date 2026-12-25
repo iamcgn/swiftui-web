@@ -181,6 +181,155 @@ import Charts
         #expect(strokes.count == 2 && strokes[0].blue == 1 && strokes[1].red == 1)
     }
 
+    /// Stacks with gains and losses (measured, `charts/stacking-signs`).
+    @Test func stacksOfMixedSignsStackNormalizeAndCentreAsMeasured() {
+        let results = [Sale(month: "Q2", amount: -20, kind: "North"), Sale(month: "Q3", amount: 45, kind: "North"), Sale(month: "Q4", amount: -10, kind: "North"),
+                       Sale(month: "Q2", amount: 15, kind: "South"), Sale(month: "Q3", amount: -30, kind: "South"), Sale(month: "Q4", amount: -25, kind: "South")]
+        func spans(_ stacking: MarkStackingMethod) -> [[Double]] {
+            _ChartModel(records: records {
+                ForEach(results) { sale in
+                    BarMark(x: .value("Quarter", sale.month), y: .value("Result", sale.amount), stacking: stacking)
+                        .foregroundStyle(by: .value("Shop", sale.kind))
+                }
+            }, configuration: _ChartConfiguration()).records.map { [$0.yStart?.number ?? .nan, $0.yEnd?.number ?? .nan] }
+        }
+        // Gains up and losses down from zero.
+        #expect(spans(.standard) == [[0, -20], [0, 45], [0, -10], [0, 15], [0, -30], [-10, -35]])
+        // 100 is the larger of a position's gains and its losses.
+        let normalized = spans(.normalized)
+        #expect(normalized[0] == [0, -100] && normalized[3] == [0, 75] && normalized[1] == [0, 100])
+        #expect(abs(normalized[4][1] + 200.0 / 3) < 1e-9 && abs(normalized[2][1] + 200.0 / 7) < 1e-9 && normalized[5][1] == -100)
+        // A centred stack runs its magnitudes from half their sum below zero, losses first.
+        #expect(spans(.center) == [[-17.5, 2.5], [-7.5, 37.5], [-17.5, -7.5], [2.5, 17.5], [-37.5, -7.5], [-7.5, 17.5]])
+    }
+
+    /// The nice domain is the tightest one four intervals mark (`charts/scale-types`,
+    /// `charts/stacking-signs`).
+    @Test func automaticTicksTakeTheTightestNiceDomain() {
+        func ticks(_ low: Double, _ high: Double, length: CGFloat = 80) -> [Double] {
+            var scale = _Scale()
+            scale.domain = low...high
+            _ChartModel.finish(&scale, length: length, marks: nil, fixedDomain: false)
+            return scale.ticks.compactMap(\.value.number)
+        }
+        #expect(ticks(0, 71) == [0, 25, 50, 75])
+        #expect(ticks(0, 80) == [0, 20, 40, 60, 80])
+        #expect(ticks(0, 90, length: 188) == [0, 25, 50, 75, 100])
+        #expect(ticks(-30, 55) == [-50, 0, 50, 100])
+        #expect(ticks(-37.5, 37.5) == [-40, -20, 0, 20, 40])
+    }
+
+    /// Scale types, position ranges and reversed domains (measured, `charts/scale-types`).
+    @Test func scaleTypesRangesAndReversedDomainsPlaceValuesAsMeasured() {
+        func scale(_ low: Double, _ high: Double, _ transform: _ScaleTransform, fixed: Bool = false) -> _Scale {
+            var scale = _Scale()
+            scale.domain = low...high
+            scale.transform = transform
+            _ChartModel.finish(&scale, length: 80, marks: nil, fixedDomain: fixed)
+            return scale
+        }
+        func at(_ scale: _Scale, _ v: Double) -> CGFloat { (scale.fraction(of: .number(v)) ?? -1) * 80 }
+        // Log: whole decades, a tick at each power of ten, 20 pt a decade over 80 pt.
+        let log = scale(1, 5000, .log)
+        #expect(log.domain == 1...10000 && log.ticks.map(\.label) == ["1", "10", "100", "1,000", "10,000"])
+        #expect(abs(at(log, 100) - 40) < 1e-6 && abs(at(log, 5000) - 73.979) < 0.01)
+        // A fixed log domain keeps its ends and marks the powers of ten inside it.
+        let fixed = scale(2, 500, .log, fixed: true)
+        #expect(fixed.domain == 2...500 && fixed.ticks.map(\.label) == ["10", "100"] && abs(at(fixed, 10) - 23.32) < 0.01)
+        // Square root: a linear scale's ticks, placed by the root.
+        let root = scale(0, 100, .squareRoot)
+        #expect(root.ticks.map(\.label) == ["0", "25", "50", "75", "100"] && abs(at(root, 25) - 40) < 1e-9 && abs(at(root, 75) - 69.28) < 0.01)
+        // A squared scale thins the ticks that crowd at its start.
+        let squared = scale(0, 10, .power(2))
+        #expect(squared.ticks.map(\.label) == ["0", "5", "10"] && abs(at(squared, 6) - 28.8) < 1e-9)
+        // Symmetric log: sign(v) ln(1 + |v|), powers of ten either side of zero without ±1.
+        let symmetric = scale(-100, 100, .symmetricLog(1))
+        #expect(symmetric.ticks.map(\.label) == ["-100", "-10", "0", "10", "100"] && abs(at(symmetric, 10) - 60.78) < 0.01)
+        #expect(abs((symmetric.value(at: 0.75)?.number ?? 0) - 9.05) < 0.01)
+        // A range's padding keeps the scale inside the axis's ends; a reversed domain flips it.
+        var padded = scale(0, 100, .linear, fixed: true)
+        padded.startPadding = 10; padded.endPadding = 30
+        #expect(at(padded, 0) == 10 && at(padded, 100) == 50 && padded.value(at: 30.0 / 80)?.number == 50)
+        var reversed = scale(0, 80, .linear)
+        reversed.flipped = true
+        #expect(at(reversed, 20) == 60 && reversed.value(at: 0.25)?.number == 60)
+        // Bands share the padded range.
+        var bands = _Scale()
+        bands.kind = .nominal; bands.categories = ["a", "b", "c", "d"]; bands.startPadding = 20; bands.endPadding = 20
+        _ChartModel.finish(&bands, length: 118, marks: nil, fixedDomain: false)
+        let first: ClosedRange<CGFloat> = bands.band(of: .category("a")) ?? 0...0
+        #expect(abs(first.lowerBound * 118 - 20) < 1e-9)
+        #expect(abs(first.upperBound * 118 - 39.5) < 1e-9)
+    }
+
+    /// Symbol size and line style scales (measured, `charts/symbol-scales`).
+    @Test func symbolSizeAndLineStyleScalesResolveAsMeasured() {
+        struct Reading: Identifiable { let id: Int; let weight: Double; let sensor: String }
+        let readings = [Reading(id: 0, weight: 1, sensor: "A"), Reading(id: 1, weight: 16, sensor: "B"), Reading(id: 2, weight: 36, sensor: "C")]
+        func model(_ change: (inout _ChartConfiguration) -> Void = { _ in }) -> _ChartModel {
+            var configuration = _ChartConfiguration()
+            change(&configuration)
+            return _ChartModel(records: records {
+                ForEach(readings) { reading in
+                    PointMark(x: .value("X", reading.id), y: .value("Y", reading.id)).symbolSize(by: .value("Weight", reading.weight))
+                    LineMark(x: .value("X", reading.id), y: .value("Y", reading.id)).lineStyle(by: .value("Sensor", reading.sensor))
+                }
+            }, configuration: configuration)
+        }
+        func sizes(_ model: _ChartModel) -> [CGFloat] { model.records.filter { $0.kind == .point }.compactMap(\.symbolSize) }
+        // The area runs from 32 at the least value to 1200 at the greatest.
+        #expect(sizes(model()).enumerated().allSatisfy { abs($0.element - [32, 532.57, 1200][$0.offset]) < 0.01 })
+        #expect(sizes(model { $0.symbolSizeRange = 10...400 }).enumerated().allSatisfy { abs($0.element - [10, 177.14, 400][$0.offset]) < 0.01 })
+        #expect(sizes(model { $0.symbolSizeRange = 10...400; $0.symbolSizeDomain = 0...72 }).enumerated().allSatisfy { abs($0.element - [15.42, 96.67, 205][$0.offset]) < 0.01 })
+        // Lines: solid, 4 on 4 off, 8 on 4 off, round-capped 2 pt; a mapping's styles as given.
+        let lines = model().records.filter { $0.kind == .line }
+        #expect(lines.map { $0.lineStyle?.dash ?? [-1] } == [[], [4, 4], [8, 4]] && lines.allSatisfy { $0.lineStyle?.lineCap == .round && $0.lineStyle?.lineWidth == 2 })
+        #expect(Set(lines.compactMap(\.styleSeries)) == ["A", "B", "C"])
+        let mapped = model { $0.lineStyles = [("B", StrokeStyle(lineWidth: 3, dash: [6, 3]))] }.records.filter { $0.kind == .line }
+        #expect(mapped[1].lineStyle?.lineWidth == 3 && mapped[1].lineStyle?.dash == [6, 3] && mapped[0].lineStyle?.dash == [])
+    }
+
+    /// Axis titles take strips off the chart's edges as Swift Charts' do (measured, `charts/titles`).
+    @Test func axisTitlesTakeStripsOffTheChartsEdges() {
+        let chart = CGRect(x: 0, y: 0, width: 288, height: 120)
+        let title = CGSize(width: 28, height: 14)
+        func slot(_ axis: Axis, _ position: AnnotationPosition, alignment: Alignment? = nil, spacing: CGFloat? = nil, in rect: inout CGRect) -> _AxisTitleSlot {
+            var configuration = _AxisConfiguration()
+            configuration.labelPosition = position
+            configuration.labelAlignment = alignment
+            configuration.labelSpacing = spacing
+            return _AxisTitleSlot(axis: axis, configuration: configuration, size: title, yAxisLeading: false, taking: &rect)
+        }
+        // Defaults: the x title in a 16 pt row below with 8 pt above it, leading on the plot;
+        // the y title in a row above, trailing at the chart's edge.
+        var rect = chart
+        let x = slot(.horizontal, .automatic, in: &rect)
+        let y = slot(.vertical, .automatic, in: &rect)
+        #expect(rect == CGRect(x: 0, y: 24, width: 288, height: 72))
+        let plot = CGRect(x: 0, y: 24, width: 264, height: 52)
+        #expect(x.center(plot: plot, chart: chart) == CGPoint(x: 14, y: 112))
+        #expect(y.center(plot: plot, chart: chart) == CGPoint(x: 274, y: 8))
+        // Beside the plot: a turned title in a 16 pt column, centred on the plot's height or at
+        // the end its alignment names, the title's spacing between.
+        rect = chart
+        let leading = slot(.vertical, .leading, in: &rect)
+        #expect(leading.isColumn && rect == CGRect(x: 24, y: 0, width: 264, height: 120))
+        #expect(leading.center(plot: CGRect(x: 24, y: 0, width: 240, height: 100), chart: chart) == CGPoint(x: 8, y: 50))
+        rect = chart
+        let trailing = slot(.vertical, .trailing, alignment: .top, spacing: 10, in: &rect)
+        #expect(rect == CGRect(x: 0, y: 0, width: 262, height: 120))
+        #expect(trailing.center(plot: CGRect(x: 0, y: 0, width: 238, height: 100), chart: chart) == CGPoint(x: 280, y: 14))
+        // A corner: the row above, and the plot the title's width and spacing from that side.
+        rect = chart
+        let corner = slot(.vertical, .topLeading, in: &rect)
+        #expect(rect == CGRect(x: 36, y: 24, width: 252, height: 96))
+        #expect(corner.center(plot: rect, chart: chart) == CGPoint(x: 14, y: 8))
+        // An alignment moves a title along the plot.
+        rect = chart
+        let centred = slot(.horizontal, .bottom, alignment: .center, in: &rect)
+        #expect(centred.center(plot: CGRect(x: 36, y: 0, width: 228, height: 76), chart: chart) == CGPoint(x: 150, y: 112))
+    }
+
     @Test func barChartGeometryMatchesTheMeasurements() {
         // charts/bar: 288 × 208 inside 16 pt padding; the y column takes 24 (a 20 pt "100" + 4),
         // the x labels 20 below; bars 70 % of a 44 pt band from a 188 pt plot.

@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/titles",
+  "frames" : {
+    "corner" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 280
+    },
+    "defaults" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "spaced" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 412
+    },
+    "topLeading" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 148
+    }
+  },
+  "size" : {
+    "height" : 548,
+    "width" : 320
+  }
+}

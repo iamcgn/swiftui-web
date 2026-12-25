@@ -538,13 +538,15 @@ public struct GraphicsContext {
 
     @MainActor private func _draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) {
         let size = text.measure(in: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
-        draw(text, in: CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height))
+        // Drawn as it was measured, without a width: laying the text out again in exactly its
+        // own width can truncate it when the engine's two answers differ by a rounding.
+        _draw(text, in: CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height), unconstrained: true)
     }
 
     /// Draws resolved text into a rectangle (wrapped at its width, from its top leading corner).
-    @MainActor private func _draw(_ text: ResolvedText, in rect: CGRect) {
+    @MainActor private func _draw(_ text: ResolvedText, in rect: CGRect, unconstrained: Bool = false) {
         guard opacity > 0 else { return }
-        let layout = text.layout(width: rect.width.isFinite ? rect.width : nil)
+        let layout = text.layout(width: rect.width.isFinite && !unconstrained ? rect.width : nil)
         let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
         // A shading set on the resolved text replaces its runs' own colours (`.foreground`, the
         // default, keeps them).

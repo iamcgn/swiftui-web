@@ -66,6 +66,11 @@ public struct _MarkRecord {
     package var interpolation: InterpolationMethod = .linear
     package var symbol: _SymbolShape = .circle
     package var symbolSize: CGFloat?
+    /// `symbolSize(by:)`: the value the chart's symbol size scale turns into an area.
+    package var sizeValue: _PlotValue?
+    /// `lineStyle(by:)`: the value whose marks make a line of their own, styled by the chart's
+    /// line style scale.
+    package var styleSeries: String?
     /// An app's symbol shape (`symbol(_:)` with its own `ChartSymbolShape`).
     package var customSymbol: _CustomSymbol?
     /// A view drawn at the point in place of the symbol (`symbol { … }`).
@@ -508,9 +513,11 @@ extension ChartContent {
         _modified { $0.lineStyle = style }
     }
 
-    /// Line styles by a series value (accepted; the line keeps its own style).
+    /// Line styles by a series value: the marks of each value make a line of their own, styled
+    /// by the chart's line style scale (`charts/symbol-scales`).
     public func lineStyle<P: Plottable>(by value: PlottableValue<P>) -> some ChartContent {
-        _modified { _ in }
+        let name = value.plotValue.seriesName
+        return _modified { $0.styleSeries = name }
     }
 
     public func interpolationMethod(_ method: InterpolationMethod) -> some ChartContent {
@@ -557,8 +564,10 @@ extension ChartContent {
         _modified { $0.symbolSize = size.width * size.height * .pi / 4 }
     }
 
+    /// Symbol sizes by a value: the chart's symbol size scale turns it into an area.
     public func symbolSize(by value: PlottableValue<some Plottable>) -> some ChartContent {
-        _modified { _ in }
+        let plotted = value.plotValue
+        return _modified { $0.sizeValue = plotted }
     }
 
     /// Dodges marks sharing a band by a category (bars side by side instead of stacked).

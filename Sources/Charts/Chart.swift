@@ -172,8 +172,9 @@ struct _ChartBody: View {
     private func symbolEntries(_ model: _ChartModel) -> [_SymbolEntry] {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
-        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: title)) }
-        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: title)) }
+        // A title is the axis labels' text unless it styles itself (`charts/titles`).
+        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
         return entries
     }
 
@@ -285,13 +286,13 @@ struct _ChartPainter {
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
     /// The geometry for a size, given a way to measure labels.
-    package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat) -> _ChartGeometry {
+    package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
         var model = model
-        return geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: labelWidth)
+        return geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: labelWidth, titleSize: titleSize)
     }
 
     /// The geometry, leaving the model's scales finished for the plot's lengths.
-    package static func geometry(finishing model: inout _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat) -> _ChartGeometry {
+    package static func geometry(finishing model: inout _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
         if model.isPie {
             return _ChartGeometry(plot: CGRect(origin: .zero, size: size), labelHeight: labelHeight, xLabelsVisible: false, yLabelsVisible: false, yAxisLeading: false, yLabelsInside: false)
         }
@@ -299,15 +300,24 @@ struct _ChartPainter {
         let yVisible = configuration.yAxis.visibility != .hidden
         let yPosition = configuration.yAxis.marks?.first?.position ?? .automatic
         let yLeading = yPosition == .leading
-        let yInside = model.y.isNominal && yLeading
+        // A nominal y axis draws its labels inside the bands, leading, wherever the axis is not
+        // sent to the trailing side (`charts/scales`, `charts/stacking-signs`).
+        let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
+        // The axis titles take strips off the chart's edges, the x axis's first.
+        var titles: [_AxisTitleSlot] = []
+        if configuration.xAxisLabel != nil {
+            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
+        }
+        if configuration.yAxisLabel != nil {
+            titles.append(_AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
+        }
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
         if xHasLabels { plot.size.height -= labelHeight + _ChartGeometry.xAxisExtra }
         // A tick of a fixed length adds it below the labels' block; the labels stay where they
         // are, and an automatic tick takes no room (`charts/ticks`).
         if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
-        if configuration.xAxisLabel != nil { plot.size.height -= labelHeight + 4 }
         // The y labels a column beside it (unless drawn inside the bands).
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
@@ -329,26 +339,28 @@ struct _ChartPainter {
             if yLeading { plot.origin.x += extra }
             plot.size.width -= extra
         }
-        if configuration.yAxisLabel != nil {
-            plot.origin.y += labelHeight + 4
-            plot.size.height -= labelHeight + 4
-        }
         _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil)
-        return _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside)
+        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside)
+        geometry.titles = titles
+        return geometry
     }
 
     mutating func paint() {
         let sample = context.resolve(label("0"))
         let labelHeight = sample.measure(in: CGSize(width: 1000, height: 1000)).height
         var finished = model
-        let geometry = Self.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: labelHeight) { text in
+        let geometry = Self.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
             context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 1000)).width
-        }
+        }, titleSize: { axis in
+            context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
+        })
         model = finished
         let plot = geometry.plot
         guard plot.width > 0, plot.height > 0 else { return }
 
-        if !model.isPie { paintGrid(geometry); paintTicks(geometry) }
+        // The marks paint over the axes' labels and titles (`charts/symbol-scales`: a large
+        // symbol covers the label behind it).
+        if !model.isPie { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
         var frames: [Int: CGRect] = [:]
         let ordered = model.records.indices.sorted { (model.records[$0].zIndex, $0) < (model.records[$1].zIndex, $1) }
         // Lines and areas join the records of a series; the others paint one by one.
@@ -359,7 +371,7 @@ struct _ChartPainter {
             case .line, .area:
                 let members = ordered.filter { j in
                     let o = model.records[j]
-                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
+                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.styleSeries == r.styleSeries && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
                 for m in members { painted.insert(m); frames[m] = frame }
@@ -373,7 +385,6 @@ struct _ChartPainter {
                 frames[i] = paintSector(r, geometry: geometry); painted.insert(i)
             }
         }
-        if !model.isPie { paintLabels(geometry) }
         for (i, r) in model.records.enumerated() where !r.annotations.isEmpty {
             guard let frame = frames[i] else { continue }
             for (j, annotation) in r.annotations.enumerated() {
@@ -406,7 +417,7 @@ struct _ChartPainter {
             let positions: [(CGFloat, _AxisPart?)]
             if model.x.isNominal {
                 let n = model.x.ticks.count
-                positions = (0...max(n, 1)).map { i in (plot.minX + CGFloat(i) / CGFloat(max(n, 1)) * plot.width, gridPart(xParts(for: model.x.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
+                positions = (0...max(n, 1)).map { i in (plot.minX + model.x.placed(CGFloat(i) / CGFloat(max(n, 1))) * plot.width, gridPart(xParts(for: model.x.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
             } else {
                 positions = model.x.ticks.enumerated().map { ($0.element.fraction * plot.width + plot.minX, gridPart(xParts(for: $0.element, index: $0.offset, count: model.x.ticks.count))) }
             }
@@ -425,7 +436,7 @@ struct _ChartPainter {
             let positions: [(CGFloat, _AxisPart?)]
             if model.y.isNominal {
                 let n = model.y.ticks.count
-                positions = (0...max(n, 1)).map { i in (plot.maxY - CGFloat(i) / CGFloat(max(n, 1)) * plot.height, gridPart(yParts(for: model.y.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
+                positions = (0...max(n, 1)).map { i in (plot.maxY - model.y.placed(CGFloat(i) / CGFloat(max(n, 1))) * plot.height, gridPart(yParts(for: model.y.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
@@ -455,7 +466,7 @@ struct _ChartPainter {
             var positions: [(CGFloat, Int)] = []
             if model.x.isNominal {
                 guard count > 0 else { return }
-                positions = (0...count).map { (plot.minX + CGFloat($0) / CGFloat(count) * plot.width, min($0, count - 1)) }
+                positions = (0...count).map { (plot.minX + model.x.placed(CGFloat($0) / CGFloat(count)) * plot.width, min($0, count - 1)) }
             } else {
                 positions = model.x.ticks.enumerated().map { (plot.minX + $0.element.fraction * plot.width, $0.offset) }
             }
@@ -484,7 +495,7 @@ struct _ChartPainter {
             let widest = widths.max() ?? 0
             var positions: [(CGFloat, Int)] = []
             if model.y.isNominal {
-                positions = (0...count).map { (plot.maxY - CGFloat($0) / CGFloat(count) * plot.height, min($0, count - 1)) }
+                positions = (0...count).map { (plot.maxY - model.y.placed(CGFloat($0) / CGFloat(count)) * plot.height, min($0, count - 1)) }
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, $0.offset) }
             }
@@ -533,13 +544,19 @@ struct _ChartPainter {
                     context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
-            if configuration.xAxisLabel != nil, let symbol = context.resolveSymbol(id: "axis.x") {
-                context.draw(symbol, at: CGPoint(x: plot.midX, y: plot.maxY + _ChartGeometry.labelBelow + geometry.labelHeight + 4), anchor: .top)
-            }
         }
-        if configuration.yAxisLabel != nil, let symbol = context.resolveSymbol(id: "axis.y") {
-            let x = geometry.yAxisLeading ? plot.minX - _ChartGeometry.labelGap : plot.maxX + _ChartGeometry.labelGap
-            context.draw(symbol, at: CGPoint(x: x, y: plot.minY - 4), anchor: geometry.yAxisLeading ? .bottomTrailing : .bottomLeading)
+        for title in geometry.titles {
+            guard let symbol = context.resolveSymbol(id: title.axis == .horizontal ? "axis.x" : "axis.y") else { continue }
+            let center = title.center(plot: plot, chart: CGRect(origin: .zero, size: size))
+            if title.isColumn {
+                // A title beside the plot reads downwards: turned a quarter clockwise.
+                var turned = context
+                turned.translateBy(x: center.x, y: center.y)
+                turned.rotate(by: .degrees(90))
+                turned.draw(symbol, at: .zero, anchor: .center)
+            } else {
+                context.draw(symbol, at: center, anchor: .center)
+            }
         }
         if geometry.yLabelsVisible {
             let count = model.y.ticks.count

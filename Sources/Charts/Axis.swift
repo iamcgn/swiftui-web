@@ -363,6 +363,12 @@ package struct _AxisConfiguration {
     package var marks: [AxisMarks]? = nil
     package var label: AnyView? = nil
     package var labelPosition: AnnotationPosition = .automatic
+    /// The axis title's alignment along its edge (nil: the edge's own) and its distance from
+    /// the plot and its labels (nil: 8 pt, `charts/titles`).
+    package var labelAlignment: Alignment?
+    package var labelSpacing: CGFloat?
+
+    package init() {}
 }
 
 /// A scale's domain as `chartXScale` / `chartYScale` set it.
@@ -388,6 +394,14 @@ package struct _ChartConfiguration {
     package var yDomain: _ScaleDomain?
     /// `chartXScale(domain: .automatic(includesZero:))`: whether a numeric scale reaches zero
     /// (nil: Swift Charts' default, it does).
+    /// `chartXScale(type:)` and `chartYScale(type:)`, a position range's padding and a
+    /// reversed automatic domain.
+    package var xScaleType: ScaleType?
+    package var yScaleType: ScaleType?
+    package var xRange: PlotDimensionScaleRange?
+    package var yRange: PlotDimensionScaleRange?
+    package var xReversed: Bool?
+    package var yReversed: Bool?
     package var xIncludesZero: Bool?
     package var yIncludesZero: Bool?
     /// `.automatic(dataType:modifyInferredDomain:)`: the function that changes each inferred domain.
@@ -403,6 +417,16 @@ package struct _ChartConfiguration {
     package var overlay: ((ChartProxy) -> AnyView)?
     package var background: ((ChartProxy) -> AnyView)?
     package var symbolScale: [(String, _SymbolShape)]?
+    /// `chartSymbolSizeScale`: the areas the scale's domain maps onto, the domain when it is
+    /// not the data's, and sizes given value by value.
+    package var symbolSizeRange: ClosedRange<CGFloat>?
+    package var symbolSizeDomain: ClosedRange<Double>?
+    package var symbolSizes: [(String, CGFloat)]?
+    package var symbolSizeMapping: ((_PlotValue) -> CGFloat?)?
+    /// `chartLineStyleScale`: styles value by value, or in the order of the values.
+    package var lineStyles: [(String, StrokeStyle)]?
+    package var lineStyleRange: [StrokeStyle]?
+    package var lineStyleMapping: ((_PlotValue) -> StrokeStyle?)?
     package var xAxisLabel: AnyView?
     package var yAxisLabel: AnyView?
 
@@ -473,22 +497,22 @@ extension View {
     /// above the axis, as GoCycling's speed unit is).
     public func chartXAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position }
+        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartXAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         let view = AnyView(content())
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position }
+        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position }
+        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         let view = AnyView(content())
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position }
+        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     /// The legend's visibility and placement.
