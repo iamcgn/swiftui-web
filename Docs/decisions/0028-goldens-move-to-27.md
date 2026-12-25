@@ -63,3 +63,19 @@ sizes).
 - When no golden is left on the previous baseline, `PlatformMetricsPrevious.swift`,
   `GoldenBaselines.swift` and the profile switch in `FixtureRunner` are deleted, and this
   record gets its closing note.
+
+## Addendum (2026-12-24): iOS captures are 8-bit sRGB
+
+Left to its default, `UIGraphicsImageRenderer` on the Xcode 27 simulators (iOS 27.0 and 27.2)
+renders 16-bit Display P3, and `pngData()` then writes the premultiplied channel values as if
+they were straight alpha: every translucent pixel is darkened by its own alpha. Measured on
+`ios/dark/system-colors`: `.secondary` came out (141, 141, 146, 153) where iOS 26.0's 8-bit
+capture and the 8-bit capture on 27.2 both give (235, 235, 245, 153); across the 27.2 captures
+of 43 iOS fixtures with translucent pixels, none had a channel above its alpha. Opaque window
+captures are unaffected, and light fixtures hide it under Tier C's per-channel threshold
+(translucent black is unchanged by premultiplying); dark ones do not.
+
+Both simulator harnesses (`GoldenGenIOS`, `UIKitGoldenGen`) now set
+`format.preferredRange = .standard`, which gives 8-bit sRGB PNGs with straight alpha, as the
+iOS 26.0 goldens are. Goldens captured in 16-bit before this (find them with
+`file Fixtures/Goldens/**/*.png | grep 16-bit`) are recaptured as their families move.

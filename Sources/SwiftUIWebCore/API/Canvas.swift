@@ -80,6 +80,13 @@ package final class _GraphicsRecorder {
     package weak var node: ViewNode?
     /// The `symbols` views, by their tags (`resolveSymbol`).
     package var symbols: [(id: AnyHashable, node: ViewNode)] = []
+    /// The union of the bounds of the operations recorded since a `drawLayer` began (the box
+    /// its layer is composited over; a text's ink is not in the list's own extent).
+    package var extent = CGRect.null
+    /// Whether an operation blended with a mode that reads or erases the destination's alpha
+    /// (the Porter-Duff operators): the drawing's destination is the canvas's own layer, as in
+    /// SwiftUI, so the canvas paints in a group and not straight onto what is under it.
+    package var blendsWithOwnLayer = false
 
     package init(environment: EnvironmentValues, textEngine: any TextEngine, scale: CGFloat) {
         self.environment = environment
@@ -97,10 +104,14 @@ public struct GraphicsContext {
     public var opacity: Double = 1
     /// The blend mode of drawing that follows: each operation composites with it.
     public var blendMode: BlendMode = .normal
-    /// Layers from `clipToLayer`: each masks the drawing that follows by its alpha.
-    package var layerMasks: [[DisplayCommand]] = []
+    /// Layers from `clipToLayer`: each masks the drawing that follows by its alpha, or, when
+    /// `inverse`, by what its alpha leaves uncovered.
+    package var layerMasks: [(commands: [DisplayCommand], inverse: Bool)] = []
     /// Clips accumulated on this context, in the canvas's space.
     package var clips: [(Path, Bool)] = []
+    /// The bounding rectangle of the clips of the context a `drawLayer` layer was made from:
+    /// the layer reports it, and the clips themselves apply once, to the finished layer.
+    package var inheritedClipBounds: CGRect? = nil
     /// Filters applied to each operation that follows (`addFilter`), in order.
     package var filters: [Filter] = []
     /// The environment of the canvas view.
@@ -202,9 +213,16 @@ public struct GraphicsContext {
 
     // MARK: Clipping
 
-    /// Adds a clip to the context, in the context's current space.
+    /// Adds a clip to the context, in the context's current space. With the `inverse` option
+    /// the drawing is kept outside the path instead: a mask of everything but the path's fill,
+    /// which leaves `clipBoundingRect` as it was, as SwiftUI does (`canvas/clip-inverse`).
     public mutating func clip(to path: Path, style: FillStyle = FillStyle(), options: ClipOptions = ClipOptions()) {
-        clips.append((path.applying(transform), style.isEOFilled))
+        let placed = path.applying(transform)
+        if options.contains(.inverse) {
+            layerMasks.append((commands: [.fillPath(placed, RGBA(r: 0, g: 0, b: 0), eoFill: style.isEOFilled)], inverse: true))
+        } else {
+            clips.append((placed, style.isEOFilled))
+        }
     }
 
     /// Options that affect the use of clip shapes.
@@ -216,7 +234,7 @@ public struct GraphicsContext {
 
     /// The bounding rectangle of the intersection of all current clip shapes.
     public var clipBoundingRect: CGRect {
-        var result: CGRect? = nil
+        var result: CGRect? = inheritedClipBounds
         for (path, _) in clips { result = result.map { $0.intersection(path.boundingRect) } ?? path.boundingRect }
         return result ?? CGRect(x: -CGFloat.infinity, y: -CGFloat.infinity, width: CGFloat.infinity, height: CGFloat.infinity)
     }
@@ -226,41 +244,179 @@ public struct GraphicsContext {
     /// Records one operation inside the context's state: its opacity group, its clips, and the
     /// filters and blend mode as effect groups over `bounds` (each operation on its own, as
     /// SwiftUI applies them).
-    @MainActor private func withState(bounds: CGRect = .zero, _ body: (inout DisplayList) -> Void) {
+    ///
+    /// `coverage` is the shape a fill or stroke covers. Core Graphics composites inside the shape
+    /// only, which matters for the blend modes that change the canvas where the source is clear
+    /// (`copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop`): their blend group
+    /// composites over its whole bounds, so the shape is a clip around it.
+    @MainActor private func withState(bounds: CGRect = .zero, coverage: (path: Path, eoFill: Bool)? = nil, _ body: (inout DisplayList) -> Void) {
+        if !bounds.isEmpty { recorder.extent = recorder.extent.union(bounds) }
         let needsGroup = opacity < 1
-        let needsClip = !clips.isEmpty
-        if needsGroup { recorder.list.append(.beginGroup(opacity: opacity)) }
+        let confined = confinesBlend ? coverage : nil
+        if blendMode._displayMode?._readsDestinationAlpha == true { recorder.blendsWithOwnLayer = true }
+        let needsClip = !clips.isEmpty || confined != nil
         if needsClip {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
+            if let confined { recorder.list.append(.clipPath(confined.path, eoFill: confined.eoFill)) }
         }
-        var effects: [PendingEffect] = []
+        var stages: [EffectStage] = []
         var projection = CGAffineTransform.identity
         for filter in filters {
-            if case .transform(let matrix) = filter.kind { projection = projection.concatenating(matrix) } else { effects.append(filter.effect(in: environment)) }
-        }
-        if let mode = blendMode._displayMode, mode != .normal { effects.append(.blend(mode)) }
-        var context = PaintContext(origin: .zero, scale: recorder.scale)
-        context.effects = effects
-        for mask in layerMasks {
-            recorder.list.append(.beginMask(bounds: bounds))
-            recorder.list.commands += mask
-            recorder.list.append(.beginMasked)
-        }
-        if projection == .identity {
-            context.withEffects(bounds, into: &recorder.list, body)
-        } else {
-            context.withEffects(bounds.applying(projection), into: &recorder.list) { list in
-                list.append(.save)
-                list.append(.concat(projection))
-                body(&list)
-                list.append(.restore)
+            switch filter.kind {
+            case .transform(let matrix): projection = projection.concatenating(matrix)
+            case .threshold(let min, let max, let color):
+                // The filter's colour where the alpha is in range: its own alpha is an opacity
+                // group around the cut.
+                let resolved = color.resolve(in: environment)
+                if resolved.alpha < 1 { stages.append(.effect(.opacity(resolved.alpha))) }
+                let low = Self.thresholdMatrix(resolved, over: min, inclusive: true)
+                if max < 1 {
+                    stages.append(.band(low: low, above: Self.thresholdMatrix(resolved, over: max, inclusive: false)))
+                } else {
+                    stages.append(.effect(.filter(.colorMatrix(low))))
+                }
+            default: stages.append(.effect(filter.effect(in: environment)))
             }
         }
-        for _ in layerMasks { recorder.list.append(.endGroup) }
+        // The blend mode is the outermost group: the operation is finished first (its filters,
+        // the layer masks, the context's opacity) and then blended with the canvas, as SwiftUI
+        // does (`canvas/blend-effects`). Inside another group it would blend with that group's
+        // empty layer, which is no blend at all.
+        var blending = PaintContext(origin: .zero, scale: recorder.scale)
+        if let mode = blendMode._displayMode, mode != .normal { blending.effects = [.blend(mode)] }
+        let alpha = opacity, masks = layerMasks
+        blending.withEffects(bounds.applying(projection), into: &recorder.list) { list in
+            if needsGroup { list.append(.beginGroup(opacity: alpha)) }
+            for mask in masks {
+                list.append(.beginMask(bounds: bounds))
+                if mask.inverse {
+                    // An inverse layer masks by one minus its alpha (measured, `canvas/clip-layer`):
+                    // the mask is the operation's whole box with the layer erased from it, in ops
+                    // every painter already has. The box is a point wider than the operation so its
+                    // own antialiased edge never thins the drawing's.
+                    let cover = bounds.insetBy(dx: -1, dy: -1)
+                    list.append(.fillRect(cover, RGBA(r: 0, g: 0, b: 0)))
+                    list.append(.beginBlend(.destinationOut, bounds: cover))
+                    list.commands += mask.commands
+                    list.append(.endGroup)
+                } else {
+                    list.commands += mask.commands
+                }
+                list.append(.beginMasked)
+            }
+            if projection == .identity {
+                record(stages[...], bounds: bounds, into: &list, body)
+            } else {
+                record(stages[...], bounds: bounds.applying(projection), into: &list) { list in
+                    list.append(.save)
+                    list.append(.concat(projection))
+                    body(&list)
+                    list.append(.restore)
+                }
+            }
+            for _ in masks { list.append(.endGroup) }
+            if needsGroup { list.append(.endGroup) }
+        }
         if needsClip { recorder.list.append(.restore) }
-        if needsGroup { recorder.list.append(.endGroup) }
     }
+
+    /// One step between an operation and the canvas, outermost first: an effect group, or an
+    /// alpha threshold with an upper bound, which needs the operation's drawing twice.
+    private enum EffectStage {
+        case effect(PendingEffect)
+        case band(low: ColorMatrix, above: ColorMatrix)
+    }
+
+    /// Records `body` inside the stages' groups and returns the box they cover (null when the
+    /// body drew nothing). Each group's box takes in what the groups inside it spread to: a
+    /// colour matrix around a blur filters the blur's whole halo, not only the drawing's own box
+    /// (a painter filters a group within its box and composites the rest as it is). A band is
+    /// the drawing cut at its lower alpha, masked by what is left of its box when the drawing
+    /// cut at its upper alpha is erased from it: ops every painter has.
+    @MainActor @discardableResult
+    private func record(_ stages: ArraySlice<EffectStage>, bounds: CGRect, into list: inout DisplayList, _ body: (inout DisplayList) -> Void) -> CGRect {
+        let split = stages.firstIndex { if case .band = $0 { return true } else { return false } } ?? stages.endIndex
+        let effects: [PendingEffect] = stages[..<split].compactMap { if case .effect(let effect) = $0 { return effect } else { return nil } }
+        var inner = DisplayList()
+        var box: CGRect
+        if split < stages.endIndex, case .band(let low, let above) = stages[split] {
+            var content = DisplayList()
+            let covered = record(stages[(split + 1)...], bounds: bounds, into: &content, body)
+            guard !content.commands.isEmpty, !covered.isNull else { return .null }
+            box = covered.insetBy(dx: -1, dy: -1)
+            inner.append(.beginMask(bounds: box))
+            inner.append(.fillRect(box, RGBA(r: 0, g: 0, b: 0)))
+            inner.append(.beginBlend(.destinationOut, bounds: box))
+            inner.append(.beginFilter(.colorMatrix(above), bounds: box))
+            inner.commands += content.commands
+            inner.append(.endGroup)
+            inner.append(.endGroup)
+            inner.append(.beginMasked)
+            inner.append(.beginFilter(.colorMatrix(low), bounds: box))
+            inner.commands += content.commands
+            inner.append(.endGroup)
+            inner.append(.endGroup)
+        } else {
+            // The body paints first so the groups can cover what it paints outside `bounds` (a
+            // stroke wider than its frame is filtered whole).
+            body(&inner)
+            guard !inner.commands.isEmpty else { return .null }
+            let painted = inner.paintedExtent()
+            box = painted.isNull ? bounds : bounds.union(painted)
+        }
+        guard !effects.isEmpty else {
+            list.commands += inner.commands
+            return box
+        }
+        // SwiftUI's renderer draws a canvas: the shadow of one simple shape blurs half as wide
+        // (`PaintContext.rasterized`, `canvas/shadow`).
+        let narrow = split == stages.endIndex && effects.contains { if case .shadow = $0 { return true } else { return false } }
+            && PaintContext.drawsOneSimpleShape(inner.commands)
+        var begins: [DisplayCommand] = []
+        for effect in effects.reversed() {
+            begins.append(effect.begin(bounds: box, narrowShadow: narrow))
+            switch effect {
+            case .filter(.blur(let radius, let opaque)) where !opaque:
+                box = box.insetBy(dx: -(radius * 3).rounded(.up), dy: -(radius * 3).rounded(.up))
+            case .shadow(_, let radius, let offset):
+                let reach = (radius * 3).rounded(.up)
+                box = box.union(box.offsetBy(dx: offset.width, dy: offset.height).insetBy(dx: -reach, dy: -reach))
+            default: break
+            }
+        }
+        list.commands += begins.reversed()
+        list.commands += inner.commands
+        for _ in effects { list.append(.endGroup) }
+        return box
+    }
+
+    /// How steeply an alpha threshold turns on. SwiftUI's cut across a 60 pt fade from clear to
+    /// opaque is a single part-covered pixel at 2x (`canvas/alpha-threshold`), under 1/120 in
+    /// alpha; this ramp is two 8-bit alpha levels wide.
+    private static let thresholdSlope = 128.0
+
+    /// A colour matrix that paints `color` (opaque) where the alpha is over `edge` and nothing
+    /// under it. `inclusive` puts the ramp just below the edge, so an alpha equal to it passes
+    /// whole (a minimum); otherwise just above it, so an alpha equal to it does not (a maximum).
+    private static func thresholdMatrix(_ color: RGBA, over edge: Double, inclusive: Bool) -> ColorMatrix {
+        let slope = thresholdSlope
+        return ColorMatrix([0, 0, 0, 0, color.red,
+                            0, 0, 0, 0, color.green,
+                            0, 0, 0, 0, color.blue,
+                            0, 0, 0, slope, (inclusive ? 1 : 0) - slope * edge])
+    }
+
+    /// Whether the blend mode changes the canvas where the source is clear, so that a fill or
+    /// stroke is confined to its shape by a clip (see `withState`).
+    ///
+    /// Not under a filter: a filtered operation is a picture of its own (a blur reaches past the
+    /// shape), composited over its bounds.
+    private var confinesBlend: Bool { filters.isEmpty && (blendMode._displayMode?._changesDestinationUnderClearSource ?? false) }
+
+    /// The colour a fill or stroke paints with: `clear` erases under the whole shape whatever
+    /// the colour's alpha, so its source is opaque.
+    private func ink(_ color: RGBA) -> RGBA { blendMode == .clear ? RGBA(r: 0, g: 0, b: 0) : color }
 
     /// Appends commands recorded in another space, `base` mapping the context's untransformed
     /// space into it (a text run's glyphs for a text renderer): drawn through the context's
@@ -314,10 +470,17 @@ public struct GraphicsContext {
             return
         }
         if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
-            withState(bounds: transformed.boundingRect) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
+            withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
             return
         }
-        let color = shading.resolve(in: environment)
+        let color = ink(shading.resolve(in: environment))
+        if confinesBlend {
+            // The shape is the clip: the colour fills its box, so the shape's edge is covered
+            // once (by the clip), not twice.
+            let box = transformed.boundingRect
+            withState(bounds: box, coverage: (transformed, style.isEOFilled)) { $0.append(.fillRect(box.insetBy(dx: -1, dy: -1), color)) }
+            return
+        }
         withState(bounds: transformed.boundingRect) { $0.append(.fillPath(transformed, color, eoFill: style.isEOFilled)) }
     }
 
@@ -329,14 +492,18 @@ public struct GraphicsContext {
     /// Strokes a path with the given shading and stroke style.
     @MainActor private func _stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         guard opacity > 0 else { return }
-        let color = shading.resolve(in: environment)
+        let color = ink(shading.resolve(in: environment))
         let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
         var scaled = style
         scaled.lineWidth = style.lineWidth * (scale > 0 ? scale : 1)
         let transformed = path.applying(transform)
         let bounds = transformed.boundingRect.insetBy(dx: -scaled.lineWidth, dy: -scaled.lineWidth)
         if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
-            withState(bounds: bounds) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
+            withState(bounds: bounds, coverage: confinesBlend ? (transformed.strokedPath(scaled), false) : nil) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
+            return
+        }
+        if confinesBlend {
+            withState(bounds: bounds, coverage: (transformed.strokedPath(scaled), false)) { $0.append(.fillRect(bounds.insetBy(dx: -1, dy: -1), color)) }
             return
         }
         withState(bounds: bounds) { $0.append(.strokePath(transformed, style: scaled, color)) }
@@ -398,11 +565,50 @@ public struct GraphicsContext {
         return ResolvedText(runs: runs, colors: colors, engine: recorder.textEngine, options: environment.textLayoutOptions)
     }
 
-    /// Draws a nested layer with a copy of the context (the layer's drawing goes through this
-    /// context's opacity and clip).
+    /// Draws a layer: `content` draws into a context of its own that starts with this context's
+    /// transform, full opacity, the normal blend mode and no filters, and what it drew is then
+    /// composited here as one picture through this context's opacity, clips, layer masks,
+    /// filters and blend mode. Two overlapping fills in a half-transparent layer are one flat
+    /// shape, and a layer has one shadow (measured, `canvas/draw-layer`). What `content` drew
+    /// before throwing is still drawn, as SwiftUI draws it.
     public func drawLayer(content: (inout GraphicsContext) throws -> Void) rethrows {
         var layer = self
-        try content(&layer)
+        guard opacity < 1 || blendMode != .normal || !filters.isEmpty || !clips.isEmpty || !layerMasks.isEmpty else {
+            // Nothing to apply to the layer as a whole: its drawing goes straight in.
+            try content(&layer)
+            return
+        }
+        // The layer keeps the bounding rectangle of the clips (`clipBoundingRect` reads the same
+        // inside); the clips themselves cut the finished layer.
+        if !clips.isEmpty { layer.inheritedClipBounds = clipBoundingRect }
+        layer.opacity = 1
+        layer.blendMode = .normal
+        layer.filters = []
+        layer.clips = []
+        layer.layerMasks = []
+        let (mark, outer): (Int, CGRect) = _runOnMainActor(recorder) { recorder in
+            let outer = recorder.extent
+            recorder.extent = .null
+            return (recorder.list.commands.count, outer)
+        }
+        do {
+            try content(&layer)
+        } catch {
+            _runOnMainActor(self) { $0.composite(layerFrom: mark, outerExtent: outer) }
+            throw error
+        }
+        _runOnMainActor(self) { $0.composite(layerFrom: mark, outerExtent: outer) }
+    }
+
+    /// Takes the commands recorded since `mark` out of the list and records them again as one
+    /// operation of this context.
+    @MainActor private func composite(layerFrom mark: Int, outerExtent: CGRect) {
+        let extent = recorder.extent.union(recorder.list.paintedExtent(from: mark))
+        let recorded = Array(recorder.list.commands[mark...])
+        recorder.list.commands.removeSubrange(mark...)
+        recorder.extent = outerExtent
+        guard !recorded.isEmpty, opacity > 0 else { return }
+        withState(bounds: extent.isNull ? .zero : extent) { $0.commands += recorded }
     }
 
     // MARK: Images
@@ -576,6 +782,8 @@ public struct GraphicsContext {
             case matrix(ColorMatrix)
             /// A projection's affine part, applied to each operation's drawing.
             case transform(CGAffineTransform)
+            /// The colour where the drawing's alpha lies in `min ... max`, nothing elsewhere.
+            case threshold(min: Double, max: Double, color: Color)
             case none
         }
         package let kind: Kind
@@ -585,7 +793,7 @@ public struct GraphicsContext {
             case .blur(let radius, let opaque): return .filter(.blur(radius: radius, opaque: opaque))
             case .shadow(let color, let radius, let offset): return .shadow(color.resolve(in: environment), radius: radius, offset: offset)
             case .matrix(let matrix): return .filter(.colorMatrix(matrix))
-            case .transform, .none: return .opacity(1)
+            case .transform, .threshold, .none: return .opacity(1)
             }
         }
 
@@ -619,8 +827,11 @@ public struct GraphicsContext {
         public static var luminanceToAlpha: Filter {
             Filter(kind: .matrix(ColorMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0])))
         }
-        /// Accepted without effect.
-        public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter { Filter(kind: .none) }
+        /// Paints `color` wherever the drawing's alpha is from `min` to `max` and nothing
+        /// elsewhere, whatever colours the drawing has (after a blur, the gooey look).
+        public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter {
+            Filter(kind: .threshold(min: min, max: max, color: color))
+        }
     }
 
     public struct BlurOptions: OptionSet, Sendable {

@@ -29,6 +29,86 @@ import SwiftUIWebHeadless
         #expect(list.filter { $0.hasPrefix("beginShadow") }.count == 2)
     }
 
+    /// SwiftUI's own renderer, which draws a canvas and the inside of a `drawingGroup`, blurs
+    /// the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid
+    /// stroke half as wide as any other drawing's (measured, `canvas/shadow`,
+    /// `effects/shadow-group`). The display list's radius is the layers' one.
+    @Test func theRendererNarrowsSimpleShapesShadows() {
+        func radii<V: View>(_ view: V) -> [String] {
+            render(view).filter { $0.hasPrefix("beginShadow") }.map { String($0.split(separator: " ")[1]) }
+        }
+        func canvas(_ draw: @escaping (inout GraphicsContext) -> Void) -> some View {
+            Canvas { context, _ in
+                context.addFilter(.shadow(color: .black, radius: 6))
+                draw(&context)
+            }
+        }
+        let box = CGRect(x: 10, y: 10, width: 60, height: 40)
+        let square = CGRect(x: 10, y: 10, width: 40, height: 40)
+        #expect(radii(canvas { $0.fill(Path(box), with: .color(.red)) }) == ["r=3"])
+        #expect(radii(canvas { $0.fill(Path(roundedRect: box, cornerRadius: 8), with: .color(.red)) }) == ["r=3"])
+        #expect(radii(canvas { $0.fill(Path(roundedRect: box, cornerRadius: 20, style: .circular), with: .color(.red)) }) == ["r=3"])   // a capsule
+        #expect(radii(canvas { $0.fill(Path(ellipseIn: square), with: .color(.red)) }) == ["r=3"])
+        #expect(radii(canvas { $0.fill(Path(box), with: .linearGradient(Gradient(colors: [.red, .blue]), startPoint: .zero, endPoint: CGPoint(x: 60, y: 0))) }) == ["r=3"])
+        #expect(radii(canvas { $0.stroke(Path(ellipseIn: square), with: .color(.red), lineWidth: 4) }) == ["r=3"])
+        // Everything else keeps the whole radius: an ellipse, an outline with a slanted side, two
+        // rectangles in one path, the stroke of a rectangle, a dashed ring.
+        #expect(radii(canvas { $0.fill(Path(ellipseIn: box), with: .color(.red)) }) == ["r=6"])
+        #expect(radii(canvas { context in
+            var path = Path()
+            path.move(to: CGPoint(x: 10, y: 10)); path.addLine(to: CGPoint(x: 70, y: 10)); path.addLine(to: CGPoint(x: 70, y: 50)); path.addLine(to: CGPoint(x: 20, y: 50))
+            path.closeSubpath()
+            context.fill(path, with: .color(.red))
+        }) == ["r=6"])
+        #expect(radii(canvas { context in
+            var path = Path()
+            path.addRect(box); path.addRect(box.offsetBy(dx: 80, dy: 0))
+            context.fill(path, with: .color(.red))
+        }) == ["r=6"])
+        #expect(radii(canvas { $0.stroke(Path(box), with: .color(.red), lineWidth: 4) }) == ["r=6"])
+        #expect(radii(canvas { $0.stroke(Path(ellipseIn: square), with: .color(.red), style: StrokeStyle(lineWidth: 4, dash: [6, 3])) }) == ["r=6"])
+
+        // Views: the layers draw a shadow at its radius; inside a drawing group the renderer does.
+        func shadowed<V: View>(_ view: V) -> some View { view.frame(width: 40, height: 40).shadow(color: .black, radius: 6) }
+        #expect(radii(shadowed(Color.red)) == ["r=6"])
+        #expect(radii(shadowed(Color.red).padding(20).drawingGroup()) == ["r=3"])
+        #expect(radii(shadowed(Circle().fill(.red)).padding(20).drawingGroup()) == ["r=3"])
+        #expect(radii(shadowed(RoundedRectangle(cornerRadius: 8).fill(.red)).padding(20).drawingGroup()) == ["r=3"])
+        #expect(radii(shadowed(Rectangle().stroke(.red, lineWidth: 4)).padding(20).drawingGroup()) == ["r=6"])
+        #expect(radii(shadowed(Ellipse().fill(.red).frame(width: 40, height: 20)).padding(20).drawingGroup()) == ["r=6"])
+        #expect(radii(shadowed(Color.red.compositingGroup()).padding(20).drawingGroup()) == ["r=6"])
+        // A shadow on the group itself, and one in a compositing group, are the layers'.
+        #expect(radii(shadowed(Color.red.drawingGroup())) == ["r=6"])
+        #expect(radii(shadowed(Color.red).padding(20).compositingGroup()) == ["r=6"])
+    }
+
+    /// A drawing group is an image of the view's bounds: what the content draws outside them
+    /// is cut off (measured: a shadow inside a group with no room around it does not show).
+    @Test func aDrawingGroupCutsItsContentOffAtItsBounds() {
+        let grouped = render(Color.red.frame(width: 20, height: 10).shadow(color: .black, radius: 4).drawingGroup())
+        #expect(grouped == ["save", "clipRect(90, 45, 20, 10)", "beginShadow(#000000 r=2 dx=0 dy=0)", "fillRect(90, 45, 20, 10) #FF383C", "endGroup", "restore"], "\(grouped)")
+        let composited = render(Color.red.frame(width: 20, height: 10).shadow(color: .black, radius: 4).compositingGroup())
+        #expect(!composited.contains { $0.hasPrefix("clipRect") })
+        #expect(render(EmptyView().drawingGroup()).isEmpty)
+    }
+
+    @Test func pathsKnowWhenTheyAreARoundedRectangle() {
+        let box = CGRect(x: 0, y: 0, width: 60, height: 40)
+        #expect(Path(box).isRoundedRectangle && !Path(box).isCircle)
+        #expect(Path(roundedRect: box, cornerRadius: 8).isRoundedRectangle && Path(roundedRect: box, cornerRadius: 8, style: .circular).isRoundedRectangle)
+        #expect(Path(roundedRect: box, cornerRadii: RectangleCornerRadii(topLeading: 12)).isRoundedRectangle)
+        #expect(Path(roundedRect: box, cornerRadius: 20).isRoundedRectangle)
+        let circle = Path(ellipseIn: CGRect(x: 0, y: 0, width: 40, height: 40))
+        #expect(circle.isCircle && circle.isRoundedRectangle)
+        #expect(!Path(ellipseIn: box).isCircle && !Path(ellipseIn: box).isRoundedRectangle)
+        #expect(Path(box).offsetBy(dx: 5, dy: 5).isRoundedRectangle)
+        #expect(!circle.trimmedPath(from: 0, to: 0.75).isRoundedRectangle)
+        var two = Path(box); two.addRect(box.offsetBy(dx: 80, dy: 0))
+        #expect(!two.isRoundedRectangle && !Path().isRoundedRectangle)
+        var open = Path(); open.move(to: .zero); open.addLine(to: CGPoint(x: 10, y: 0)); open.addLine(to: CGPoint(x: 10, y: 10)); open.addLine(to: CGPoint(x: 0, y: 10))
+        #expect(!open.isRoundedRectangle)
+    }
+
     @Test func shadowEncodesAndDecodes() {
         var list = DisplayList()
         list.append(.beginShadow(RGBA(r: 0, g: 0, b: 0, a: 0.5), radius: 3, offset: CGSize(width: 1, height: -2)))
@@ -140,7 +220,8 @@ import SwiftUIWebHeadless
         #expect(decoded[0] == "beginFilter 1.0,2.0,3.0,4.0 blur 2.5 opaque")
         #expect(decoded[2] == "beginFilter 0.0,0.0,10.0,10.0 matrix [-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]")
         #expect(decoded[4] == "beginBlend 20 5.0,6.0,7.0,8.0")
-        #expect(BlendMode.allCases.map(\._index) == Array(0..<21))
+        // The view modes keep their positions; a canvas context's Porter-Duff operators follow.
+        #expect(BlendMode.allCases.map(\._index) == Array(0..<27) && BlendMode.plusLighter._index == 20)
     }
 
     @Test func gaussianBlurSpreadsSoftEdgesAndKeepsOpaqueOnes() {
@@ -190,7 +271,9 @@ import SwiftUIWebHeadless
         // A compositing group (and drawingGroup) collects them into one group over the whole frame.
         let grouped = render(pair.compositingGroup().opacity(0.5))
         #expect(grouped == ["beginGroup(opacity: 0.5)", "fillRect(70, 30, 40, 40) #FF383C", "fillRect(90, 30, 40, 40) #0088FF", "endGroup"])
-        #expect(render(pair.drawingGroup().shadow(color: .black, radius: 2)) == ["beginShadow(#000000 r=2 dx=0 dy=0)", "fillRect(70, 30, 40, 40) #FF383C", "fillRect(90, 30, 40, 40) #0088FF", "endGroup"])
+        // A drawing group also cuts its content off at its bounds.
+        let drawn = render(pair.drawingGroup().shadow(color: .black, radius: 2))
+        #expect(drawn == ["beginShadow(#000000 r=2 dx=0 dy=0)", "save", "clipRect(70, 30, 60, 40)", "fillRect(70, 30, 40, 40) #FF383C", "fillRect(90, 30, 40, 40) #0088FF", "restore", "endGroup"], "\(drawn)")
         // Without pending effects the group is transparent; a text's background gets its own shadow.
         #expect(render(pair.compositingGroup()) == ["fillRect(70, 30, 40, 40) #FF383C", "fillRect(90, 30, 40, 40) #0088FF"])
         let label = render(Color.red.frame(width: 20, height: 10).padding(5).background(Color.white).shadow(color: .black, radius: 1))
