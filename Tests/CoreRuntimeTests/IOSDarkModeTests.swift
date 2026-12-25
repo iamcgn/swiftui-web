@@ -53,9 +53,9 @@ import SwiftUIWebHeadless
     }
 
     @Test func controlsTakeTheirDarkLooks() {
-        // The switch's off track is (118, 118, 128) at 82/255 and its on track the dark green
+        // The switch's off track is (235, 235, 245) at 76/255 (iOS 27.2) and its on track the dark green
         // (48, 209, 88), as ios/dark/controls draws them.
-        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#767680@0.32") })
+        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#EBEBF5@0.298") })
         #expect(commands(Toggle("Hi", isOn: .constant(true))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#30D158") })
         // The selected segment is the measured translucent grey, not white.
         let segmented = commands(Picker("Hi", selection: .constant(1)) { Text("Hi").tag(1); Text("Hi").tag(2) }.pickerStyle(.segmented))
@@ -66,8 +66,9 @@ import SwiftUIWebHeadless
         #expect(field.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#000000") })
     }
 
-    @Test func aPlainFieldIs26TallEmptyOrNot() {
-        #expect(runtime(TextField("Hi", text: .constant(""))._probe("f")).probeFrames["f"]?.height == 26)
+    /// iOS 27.2: 25 with only the placeholder (26 on iOS 26.0), 26 with text.
+    @Test func aPlainFieldIs25TallEmptyAnd26WithText() {
+        #expect(runtime(TextField("Hi", text: .constant(""))._probe("f")).probeFrames["f"]?.height == 25)
         #expect(runtime(TextField("Hi", text: .constant("Hi"))._probe("f")).probeFrames["f"]?.height == 26)
     }
 }

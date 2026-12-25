@@ -405,9 +405,11 @@ package final class ButtonHostNode: LayoutNode<_ButtonHost>, _Interactive {
     /// macOS: a control's plain spacing. iOS: the label's above (a borderless button sits 8.43
     /// under a toggle, its text's distance from a control) and the plain 8 below (8 to the
     /// bordered button under it; ios/layout/controls); a bordered one declares plain spacing
-    /// itself (`_PlainSpacingModifier`).
+    /// itself (`_PlainSpacingModifier`). iOS 27.2 keeps the label's spacing below as well (14.81
+    /// to that bordered button).
     override package var layoutSpacing: ViewSpacing {
         guard PlatformMetrics.controlsUsePlainSpacing, var spacing = target?.layoutSpacing else { return ViewSpacing() }
+        if PlatformMetrics.buttonLabelSpacesBelow { return spacing }
         for category in [ViewSpacing.Category.textToText, .textBaseline, .edgeBelowText, .edgeAboveText] { spacing[category, .bottom] = nil }
         spacing[nil, .bottom] = ViewSpacing.defaultDistance
         spacing[.edgeAboveText, .bottom] = 0

@@ -811,6 +811,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // Geometry and colours only the iOS code paths read (PlatformMetricsIOS.swift sets them from
     // the ios/ goldens); macOS keeps its look through the values above.
+    /// iOS 27.2: a borderless button spaces as its label does below too (ios/layout/controls:
+    /// 14.81 to the bordered button under it, a text's distance; 8 on iOS 26.0).
+    package var buttonLabelSpacesBelow = false
     package var switchFrameSize = CGSize(width: 54, height: 24)     // the switch's layout frame; the painted capsule is switchSize
     package var switchOnColor = RGBA(r: 52, g: 199, b: 89)          // iOS systemGreen
     package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
