@@ -10,6 +10,15 @@ import FoundationNetworking
 #endif
 
 #if !os(WASI)
+/// Whether the caller is isolated to the main actor (and, on Apple's platforms, on the main
+/// thread too; on Linux the main actor's queue is not served by the main thread).
+private func _callerIsOnTheMainActor(_ isolation: isolated (any Actor)? = #isolation) -> Bool {
+    #if canImport(Darwin)
+    guard Thread.isMainThread else { return false }
+    #endif
+    return isolation === MainActor.shared
+}
+
 @Suite @MainActor struct ItemPresentationAndTaskFormsTests {
     @Observable final class Model: @unchecked Sendable {
         var item: Int?
@@ -129,14 +138,12 @@ import FoundationNetworking
         }
     }
 
-    nonisolated private static func onMainThread() -> Bool { Thread.isMainThread }
-
     struct NamedThreads: View {
         let model: Model
         var body: some View {
             VStack {
-                Text("a").task(name: "load") { model.log.append(ItemPresentationAndTaskFormsTests.onMainThread() ? "main" : "off main") }
-                Text("b").task(id: model.id, name: "reload") { model.log.append(ItemPresentationAndTaskFormsTests.onMainThread() ? "main" : "off main") }
+                Text("a").task(name: "load") { model.log.append(_callerIsOnTheMainActor() ? "main" : "off main") }
+                Text("b").task(id: model.id, name: "reload") { model.log.append(_callerIsOnTheMainActor() ? "main" : "off main") }
             }
         }
     }
