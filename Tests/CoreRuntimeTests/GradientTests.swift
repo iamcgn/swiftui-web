@@ -82,6 +82,20 @@ import SwiftUIWebHeadless
         #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.quinary)).first?.hasSuffix("#FF383C@0.18)") == true)
         #expect(render(Text("Sky").foregroundStyle(.tertiary)).first?.hasSuffix("@0.26)") == true)
         #expect(render(Text("Sky").foregroundStyle(.quaternary)).first?.hasSuffix("@0.1)") == true)
+        // Per appearance and platform (`gradient/hierarchy-dark`, `ios/drawing/hierarchy`,
+        // `ios/drawing/hierarchy-dark`): white at 0.25 / 0.1 / 0.05 in the dark, and an iPhone's
+        // label at 0.3 / 0.18 / 0.09, or 0.3 / 0.16 / 0.08 in the dark.
+        var dark = EnvironmentValues(); dark.colorScheme = .dark
+        var phone = EnvironmentValues(); phone.platformProfile = .iOS
+        var darkPhone = phone; darkPhone.colorScheme = .dark
+        func alphas(isIOS: Bool, in environment: EnvironmentValues) -> [Double] {
+            (2...4).map { (HierarchicalShapeStyle(level: $0).color(foreground: nil, isIOS: isIOS).resolve(in: environment).alpha * 100).rounded() / 100 }
+        }
+        #expect(alphas(isIOS: false, in: EnvironmentValues()) == [0.26, 0.1, 0.05])
+        #expect(alphas(isIOS: false, in: dark) == [0.25, 0.1, 0.05])
+        #expect(alphas(isIOS: true, in: phone) == [0.3, 0.18, 0.09])
+        #expect(alphas(isIOS: true, in: darkPhone) == [0.3, 0.16, 0.08])
+        #expect(HierarchicalShapeStyle(level: 3).color(foreground: nil, isIOS: true).resolve(in: darkPhone).red == 235.0 / 255)
         // Canvas shadings: linear, radial and conic gradients follow the transform, a gradient
         // style resolves against the path's bounds, and colours still fill flat.
         let canvas = render(Canvas { context, _ in

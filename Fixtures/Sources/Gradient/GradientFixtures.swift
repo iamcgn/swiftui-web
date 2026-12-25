@@ -109,5 +109,10 @@ public enum GradientFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, text, corners, hierarchy]
+    /// The same levels in the dark appearance.
+    public static let hierarchyDark = Fixture("gradient/hierarchy-dark", size: CGSize(width: 264, height: 128)) {
+        IOSDrawingFixtures.hierarchyRows()
+    }.colorScheme(.dark)
+
+    public static let all: [Fixture] = [basic, text, corners, hierarchy, hierarchyDark]
 }
