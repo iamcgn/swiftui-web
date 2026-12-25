@@ -128,7 +128,10 @@ import UIKit
         #expect(box.isHidden)
         #expect(window.subviews.count == 3)
         let old = window.subviews[1] as? UIImageView, new = window.subviews[2] as? UIImageView
-        #expect(old?.frame == box.frame && new?.isHidden == true && old?.isUserInteractionEnabled == false)
+        // Each page covers the view (their frames show the turned-away transforms).
+        #expect(old?.bounds.size == box.bounds.size && old?.center == box.center)
+        #expect(new?.bounds.size == box.bounds.size && new?.center == box.center)
+        #expect(new?.isHidden == true && old?.isUserInteractionEnabled == false)
         // A quarter in, the old page is half turned (squeezed to half its width, full height).
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
         let quarter = scales(window)
@@ -159,7 +162,9 @@ import UIKit
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
         let quarter = scales(window)
         #expect(quarter.contains { abs($0.0 - 1) < 1e-6 && abs($0.1 - 0.5) < 0.01 }, "\(quarter)")
-        _ = UIKitScene.shared.advanceFrame(elapsed: 1)
+        // The second half starts on the frame the first ends.
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
         #expect(window.subviews.count == 1 && !box.isHidden && box.alpha == 0.5)
     }
 
@@ -205,14 +210,15 @@ import UIKit
         let loose = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
         var done = false
         UIView.transition(with: loose, duration: 0, options: .transitionCurlUp, animations: { loose.alpha = 0.3 }) { _ in done = true }
-        #expect(loose.alpha == 0.3 && done && !loose.isHidden)
+        // (An alpha is kept as the layer's Float opacity.)
+        #expect(abs(loose.alpha - 0.3) < 1e-6 && done && !loose.isHidden)
         let window = window()
         let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
         window.addSubview(box)
         UIView.performWithoutAnimation {
             UIView.transition(with: box, duration: 1, options: .transitionFlipFromRight, animations: { box.alpha = 0.4 })
         }
-        #expect(window.subviews.count == 1 && box.alpha == 0.4 && !box.isHidden)
+        #expect(window.subviews.count == 1 && abs(box.alpha - 0.4) < 1e-6 && !box.isHidden)
     }
 
     /// `transition(from:to:)` puts the new view where the old one was, or swaps which is hidden.
