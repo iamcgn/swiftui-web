@@ -202,6 +202,9 @@ extension PlatformMetrics {
     package static var controlSpacingAbove: CGFloat { current.controlSpacingAbove }
     package static var controlSpacingBelow: CGFloat { current.controlSpacingBelow }
     package static var checkboxSpacing: CGFloat { current.checkboxSpacing }
+    package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
+    package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
+    package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
@@ -216,7 +219,6 @@ extension PlatformMetrics {
     package static var formGroupedSeparatorAlpha: Double { current.formGroupedSeparatorAlpha }
     package static var formGroupedSeparatorAlphaDark: Double { current.formGroupedSeparatorAlphaDark }
     package static var formGroupedSeparatorHeight: CGFloat { current.formGroupedSeparatorHeight }
-    package static var formLabeledContentRowOffset: CGFloat { current.formLabeledContentRowOffset }
     package static var formGroupedSwitchSize: CGSize { current.formGroupedSwitchSize }
     package static var formGroupedSwitchKnobSize: CGSize { current.formGroupedSwitchKnobSize }
     package static var formGroupedSectionSpacing: CGFloat { current.formGroupedSectionSpacing }

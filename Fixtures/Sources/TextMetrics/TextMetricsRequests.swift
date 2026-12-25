@@ -401,6 +401,10 @@ public enum TextMetricsRequests {
                 for weight in ["medium", "semibold", "bold"] { requests.append(TextMetricRequest(word, .style(style, weight: weight))) }
             }
         }
+        // form/grouped-controls: the header, the labelled content and the prompt.
+        for width: CGFloat? in [nil, 300] { requests.append(TextMetricRequest("Controls", .style("body", weight: "semibold"), width: width)) }
+        for word in ["Version", "More", "Inside"] { requests.append(TextMetricRequest(word, defaultFont)); requests.append(TextMetricRequest(word, .style("body"))) }
+        for word in ["1.0", "Required"] { for width: CGFloat? in [nil, 292, 300] { requests.append(TextMetricRequest(word, defaultFont, width: width)) } }
         // Lifecycle fixtures.
         for word in ["A0 D0", "A1 D0", "A1 D1", "A2 D1", "A2 D2", "Child", "Waiting", "Done"] { requests.append(TextMetricRequest(word, defaultFont)) }
         for word in ["Above", "Below"] { requests.append(TextMetricRequest(word, defaultFont)) }

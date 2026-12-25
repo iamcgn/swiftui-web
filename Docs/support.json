@@ -338,14 +338,15 @@
         {
           "api": "Form / FormStyle (automatic, columns, grouped, custom makeBody, FormStyleConfiguration) / formStyle",
           "status": "partial",
-          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; no LabeledContent, DisclosureGroup, GroupBox; grouped section headers unverified; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
+          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; the grouped style's other rows measured on macOS 27.0.1 (form/grouped-controls, 2026-12-25): a labelled slider with its track over 55 % of the row, a button, an off switch, a segmented picker on the label's baseline (21 tall), LabeledContent, a collapsed DisclosureGroup (24) and an empty field whose prompt is black at 0.75; the content is as tall as its rows rounded up to the half point with the rows centred (a form with one 21.25 pop-up row sits 0.125 lower). Not measured: an expanded DisclosureGroup in a grouped form, the grouped prompt in dark mode; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
           "fixtures": [
             "form/basic",
             "form/sections",
             "form/styles",
             "form/steps",
             "form/grouped",
-            "form/grouped-background"
+            "form/grouped-background",
+            "form/grouped-controls"
           ]
         },
         {
@@ -539,7 +540,7 @@
         {
           "api": "LabeledContent (content:label:, title, value:) / LabeledContentStyle (automatic) / labeledContentStyle(_:)",
           "status": "full",
-          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11)",
+          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11; its rows' 0.125 comes from the form's content height, Docs/elements/Form.md, 2026-12-25)",
           "fixtures": [
             "labeledcontent/basic",
             "labeledcontent/form",

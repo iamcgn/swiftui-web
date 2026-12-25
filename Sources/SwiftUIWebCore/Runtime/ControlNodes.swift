@@ -370,6 +370,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         if view.style == .menu, !environment.platformProfile.isIOS {
             dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + popUp.baseline
             dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + popUp.baseline
+        } else if view.style == .segmented, !environment.platformProfile.isIOS {
+            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
+            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
         }
         return dims
     }
@@ -508,7 +511,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
-                : black(enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2)
+                : black(Self.over(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill,
+                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2))
             list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
@@ -529,6 +533,12 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         for option in options {
             if let shown = option.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
         }
+    }
+
+    /// The alpha that, painted over black at `under`, shows black at `toShow`: the selected
+    /// segment's 50/255 is what picker/basic shows there, not that on top of the control's 20.
+    private static func over(_ under: Double, toShow: Double) -> Double {
+        under < 1 ? max(0, (toShow - under) / (1 - under)) : 0
     }
 
     private func paintRadios(into list: inout DisplayList, context: PaintContext) {

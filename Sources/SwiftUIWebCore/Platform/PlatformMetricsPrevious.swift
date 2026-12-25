@@ -37,6 +37,7 @@ extension PlatformMetricsTable {
         t.formSliderRowHeight = 23
         t.formSliderLabelTop = 7
         t.formSliderTrackTop = 1
+        t.formGroupedPrompt = nil   // unmeasured on 26.2: the field's own prompt colour
     }
 
     /// iOS 26.0's values of the metrics the iOS 27.2 goldens moved.

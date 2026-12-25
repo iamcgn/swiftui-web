@@ -41,8 +41,10 @@ In a grouped form a labeled row is the body-styled label (an 18.5 line) with its
 the trailing edge on the label's first text baseline (`_FormRowMode.groupedBaseline`): a text
 value in the secondary colour, a `Toggle` or `Picker` as the bare control (not a form row of its
 own; the 16 pt checkbox 1 down, the 24 pt pop-up 2.75 up and the row 21.25 tall to its bottom).
-The form's content sits on the window's half-point grid and each of these rows 0.125 lower in
-its cell than other rows (`_formRowTop`; Docs/elements/Label.md). The 2026-10-11 measurement
+The form's content sits on the window's half-point grid. The rows of `label/corners` are 0.125
+lower than that because the form's content, 239.25 tall with its one pop-up row, is rounded up
+to the half point and centred (Docs/elements/Form.md, 2026-12-25); a labeled row by itself is
+not offset (`form/grouped-controls` `labeled`: 233.5). The 2026-10-11 measurement
 first came from a harness drawn with macOS's pre-26 controls (decision 0019); the golden was
 regenerated and the model corrected the same day.
 

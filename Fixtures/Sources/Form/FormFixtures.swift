@@ -129,5 +129,26 @@ public enum FormFixtures {
         .probe("form")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground]
+    /// The grouped style's other control rows: a labelled slider, a button, an off switch, a
+    /// segmented picker, labelled content, a disclosure group and an empty text field with a
+    /// prompt.
+    public static let groupedControls = Fixture("form/grouped-controls", size: CGSize(width: 360, height: 420)) {
+        Form {
+            Section("Controls") {
+                Slider(value: .constant(0.5)) { Text("Volume") }.probe("slider")
+                Button("Save") {}.probe("button")
+                Toggle("Enabled", isOn: .constant(false)).probe("toggle")
+                Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Pear").tag(2) }.pickerStyle(.segmented).probe("segmented")
+            }
+            Section {
+                LabeledContent("Version", value: "1.0").probe("labeled")
+                DisclosureGroup("More") { Text("Inside").probe("inside") }.probe("disclosure")
+                TextField("Name", text: .constant(""), prompt: Text("Required")).probe("field")
+            }
+        }
+        .formStyle(.grouped)
+        .probe("form")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground, groupedControls]
 }

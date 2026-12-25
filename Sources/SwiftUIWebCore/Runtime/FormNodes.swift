@@ -86,6 +86,17 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
             return Plan(labelSize: labelSize, contentSize: contentSize, contentProposal: contentProposal,
                         labelOrigin: .zero, contentOrigin: CGPoint(x: width - contentSize.width, y: contentY),
                         size: CGSize(width: width, height: height))
+        case .groupedSlider:
+            let width = proposal.width ?? labelWidth + contentSize.width
+            guard labelTarget != nil else {
+                return Plan(labelSize: .zero, contentSize: contentSize, contentProposal: contentProposal, labelOrigin: .zero, contentOrigin: .zero,
+                            size: CGSize(width: width, height: contentSize.height))
+            }
+            let trackProposal = ProposedViewSize(width: width * PlatformMetrics.formGroupedSliderFraction, height: nil)
+            let trackSize = contentTarget?.sizeThatFits(trackProposal) ?? .zero
+            return Plan(labelSize: labelSize, contentSize: trackSize, contentProposal: trackProposal,
+                        labelOrigin: .zero, contentOrigin: CGPoint(x: width - trackSize.width, y: 0),
+                        size: CGSize(width: width, height: max(labelSize.height, trackSize.height)))
         case .grouped, .groupedFull:
             // The row is as tall as its label; the control is centred on it (a switch overflows).
             // `groupedFull`: as tall as the taller of the two (the date pills).
@@ -103,7 +114,7 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let plan = plan(proposal)
         var dims = ViewDimensions(size: plan.size)
-        dims.explicit[HorizontalAlignment._formControlColumn.key] = view.mode == .grouped || view.mode == .groupedFull || view.mode == .groupedBaseline ? 0 : plan.contentOrigin.x
+        dims.explicit[HorizontalAlignment._formControlColumn.key] = view.mode == .grouped || view.mode == .groupedFull || view.mode == .groupedBaseline || view.mode == .groupedSlider ? 0 : plan.contentOrigin.x
         if let baseline = labelTarget?.dimensions(in: .unspecified)[explicit: VerticalAlignment.firstTextBaseline] ?? labelTarget.map({ _ in plan.labelSize.height }) {
             dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.labelOrigin.y + baseline
         }
@@ -230,7 +241,19 @@ package final class FormGroupedNode: LayoutNode<_FormGroupedContent> {
                 y += PlatformMetrics.formGroupedHeaderSpacing + size.height
             }
         }
-        return Plan(cards: cards, size: CGSize(width: width, height: y))
+        // The content is as tall as its rows rounded up to a whole pixel and sits centred in that:
+        // a form whose rows add up to a quarter point (one 21.25 pop-up row) has every card and
+        // row 0.125 lower (label/corners: 136.125; with two such rows, or none, there is no
+        // shift, form/grouped-controls).
+        let height = (y * 2 - 0.001).rounded(.up) / 2
+        let shift = (height - y) / 2
+        if shift > 0 {
+            for index in cards.indices {
+                cards[index].frame.origin.y += shift
+                cards[index].rowFrames = cards[index].rowFrames.map { $0.offsetBy(dx: 0, dy: shift) }
+            }
+        }
+        return Plan(cards: cards, size: CGSize(width: width, height: height))
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -250,10 +273,8 @@ package final class FormGroupedNode: LayoutNode<_FormGroupedContent> {
             }
             for (row, cell) in zip(card.rows, card.rowFrames) {
                 let proposal = ProposedViewSize(width: cell.width - 2 * pad, height: nil)
-                // Content sits the padding below the row's top (form/grouped `text`: 10 down); a
-                // row's `_formRowTop` guide moves it (a `LabeledContent` row sits 0.125 lower).
-                let rowTop = row.dimensions(in: proposal)[explicit: VerticalAlignment._formRowTop] ?? 0
-                row.place(at: CGPoint(x: pad, y: cell.minY + pad - rowTop), anchor: .topLeading, proposal: proposal, by: self)
+                // Content sits the padding below the row's top (form/grouped `text`: 10 down).
+                row.place(at: CGPoint(x: pad, y: cell.minY + pad), anchor: .topLeading, proposal: proposal, by: self)
             }
             if let footer = card.footer {
                 let size = footer.sizeThatFits(ProposedViewSize(width: frame.width - 2 * pad, height: nil))

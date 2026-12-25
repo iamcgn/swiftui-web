@@ -76,6 +76,23 @@ import SwiftUIWebHeadless
         #expect(commands.contains { $0.hasPrefix("fillRRect(294, ") && $0.contains("36, 16") })
     }
 
+    // The grouped content is as tall as its rows rounded up to the half point, the rows centred in
+    // it (label/corners; Docs/elements/Form.md, 2026-12-25).
+    @Test func groupedContentCentresInItsRoundedHeight() {
+        func top(_ height: CGFloat) -> CGFloat? {
+            runtime(Form { Color.red.frame(height: height)._probe("row") }.formStyle(.grouped)._probe("form")).probeFrames["row"]?.minY
+        }
+        #expect(top(16) == 30 && top(16.5) == 30)
+        #expect(top(16.25) == 30.125 && top(16.75) == 30.125)
+    }
+
+    // A labelled slider's row is the label's line with the track over 55 % of it at the trailing
+    // edge (form/grouped-controls `slider`).
+    @Test func groupedSliderRowIsTheLabelsLine() {
+        let r = runtime(Form { Slider(value: .constant(0.5)) { Text("Name") }._probe("slider") }.formStyle(.grouped))
+        #expect(r.probeFrames["slider"] == CGRect(x: 30, y: 30, width: 300, height: 18.5))
+    }
+
     struct CardFormStyle: FormStyle {
         func makeBody(configuration: Configuration) -> some View {
             VStack(alignment: .leading, spacing: 4) {
