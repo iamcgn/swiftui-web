@@ -124,11 +124,13 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
 
     /// The image's size in points, or zero when the name did not resolve. A symbol under
     /// `redacted(reason: .placeholder)` takes the placeholder's size, the same for every symbol:
-    /// 1.18 × the point size wide and 1.145 × tall, rounded (measured on `redacted/widths`).
+    /// a square of 1.18 × the point size, rounded (measured on `redacted/widths`, macOS 27;
+    /// macOS 26 made it 1.145 × tall, a point less from 17 pt up).
     package var pointSize: CGSize {
         if case .system = view.source, environment._usesPlaceholderLayout {
             let size = environment._resolvedFont.size
-            return CGSize(width: (size * 1.18).rounded(), height: (size * 1.145).rounded())
+            let side = (size * 1.18).rounded()
+            return CGSize(width: side, height: side)
         }
         if let symbolSize {
             // A resizable symbol's own size is its ink's, not its layout frame's (symbol/ink

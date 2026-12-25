@@ -102,9 +102,9 @@ import SwiftUIWebHeadless
     }
 
     @Test func symbolPlaceholdersTakeTheMeasuredFrameAndSquare() {
-        // At 22 pt: a 26 × 25 frame with a 22 pt square centred, whatever the symbol.
+        // At 22 pt: a 26 × 26 frame (macOS 27) with a 22 pt square centred, whatever the symbol.
         let runtime = runtime(Image(systemName: "star").font(.system(size: 22)).redacted(reason: .placeholder)._probe("i"))
-        #expect(runtime.probeFrames["i"]?.size == CGSize(width: 26, height: 25))
+        #expect(runtime.probeFrames["i"]?.size == CGSize(width: 26, height: 26))
         let squares = commands(runtime).filter { $0.hasPrefix("fillRect") }
         #expect(squares == ["fillRect(89, 39, 22, 22) #000000@0.137"])
         #expect(self.runtime(Image(systemName: "gear").redacted(reason: .placeholder)._probe("i")).probeFrames["i"]?.size == CGSize(width: 15, height: 15))

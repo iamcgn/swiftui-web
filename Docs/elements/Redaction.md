@@ -45,7 +45,7 @@ as itself (measured), as does everything under `invalidated`.
 | Placeholder advance per character (spaces included; letters, digits and weight irrelevant) | 11 pt: 5.45, 13 pt: 6.30, 17 pt: 7.90, 22 pt: 10.50, 26 pt: 12.95 (no fixed fraction of the size: SF's optical sizes); the line width rounds to the nearest half point ("a b c d e" 56.5, "x" 6.5) |
 | Wrapping | by character: 40 characters in 100 pt make three lines of 15, 15 and 10; the first two bars span the full 100 pt, the last 62.5 |
 | Bar | from the baseline up by the cap height rounded up to the half point (9.5 pt at 13 pt, 16 at the 22 pt title); ink 35/255 black; corners about a fifth of the height |
-| Symbol placeholder | frame `round(1.18 × size)` × `round(1.145 × size)` (13 × 13 at 11 pt, 15 × 15 at 13, 20 × 19 at 17, 26 × 25 at 22, 31 × 30 at 26, 40 × 39 at 34) with a square of the point size centred; the same for `star`, `gear` and `chevron.right` |
+| Symbol placeholder | a square frame of `round(1.18 × size)` on macOS 27.0.1 (13 at 11 pt, 15 at 13, 20 at 17, 26 at 22, 31 at 26, 40 at 34; recaptured 2026-12-25) with a square of the point size centred. macOS 26.2 made the frame `round(1.145 × size)` tall, a point less from 17 pt up (20 × 19, 26 × 25, 31 × 30, 40 × 39); the same for `star`, `gear` and `chevron.right` |
 | Privacy | `privacySensitive` text under `.privacy` keeps its plain width (85 for "Hidden secret") under a bar; other text is untouched |
 | Placeholder + privacySensitive | draws as itself |
 | Layout of everything else | unchanged |
