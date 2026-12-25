@@ -60,6 +60,12 @@
           ]
         },
         {
+          "api": "HierarchicalShapeStyleModifier / PresentedWindowContent / LimitedAvailabilityConfiguration / OutlineSubgroupChildren / DebugReplaceableView",
+          "status": "partial",
+          "notes": "2026-12-25: the types SwiftUI names for what its API makes. A style's secondary, tertiary, quaternary and quinary are HierarchicalShapeStyleModifier of it, drawn at 0.5, 0.25, 0.18 and 0.18 opacity; a value window group's content is PresentedWindowContent of the value and the view; a widget configuration under if #available is a LimitedAvailabilityConfiguration that keeps the values its modifiers set and draws, describes and previews as the configuration it holds; OutlineSubgroupChildren and DebugReplaceableView show the view they hold. Open: OutlineGroup keeps its own three generic parameters, so it does not make DisclosureGroup<_, OutlineSubgroupChildren> rows, and nothing here erases a debug build's views to DebugReplaceableView.",
+          "noFixture": "NamedErasedTypesTests (the types each API makes, their colours, window contents and widget views)"
+        },
+        {
           "api": "ViewModifier / ModifiedContent / EmptyModifier / modifier(_:)",
           "status": "partial",
           "notes": "Modifier nodes with bodies, dynamic properties and the environment; layout modifiers distribute over list content (one proxy per element)",

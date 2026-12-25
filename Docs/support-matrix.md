@@ -12,10 +12,10 @@ Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-prog
 
 | Framework | Rows | full | partial | approximate | stub | missing |
 |---|---|---|---|---|---|---|
-| SwiftUI | 259 | 49 | 173 | 13 | 23 | 1 |
+| SwiftUI | 260 | 49 | 174 | 13 | 23 | 1 |
 | UIKit | 73 | 28 | 41 | 4 | 0 | 0 |
 | Interop | 78 | 14 | 64 | 0 | 0 | 0 |
-| **All** | **410** | 91 | 278 | 17 | 23 | 1 |
+| **All** | **411** | 91 | 279 | 17 | 23 | 1 |
 
 ## App lifecycle
 
@@ -32,6 +32,7 @@ Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-prog
 | `View / ViewBuilder (if/else, optional, switch, #available, any child count)` | 🟢 partial | The runtime's node tree with structural identity: if/else, optional, switch and #available branches keep state per branch, any child count through TupleView; every fixture exercises it | layout/nested-stacks, foreach/empty, section/mixed |
 | `EmptyView / TupleView / Group / _ConditionalContent / Optional` | 🟢 partial | Structural nodes transparent to layout; Group forwards its modifiers to each child (layout/group-modifier), EmptyView takes no room; Group also holds toolbar content and commands: its items join the enclosing toolbar and its menus the scene's commands (2026-11-25, Mlem) | layout/group-modifier, foreach/empty |
 | `AnyView` | 🟢 partial | A type-erased node rebuilt when the wrapped type changes and updated in place otherwise (customlayout/any hosts a layout through it) | customlayout/any |
+| `HierarchicalShapeStyleModifier / PresentedWindowContent / LimitedAvailabilityConfiguration / OutlineSubgroupChildren / DebugReplaceableView` | 🟢 partial | 2026-12-25: the types SwiftUI names for what its API makes. A style's secondary, tertiary, quaternary and quinary are HierarchicalShapeStyleModifier of it, drawn at 0.5, 0.25, 0.18 and 0.18 opacity; a value window group's content is PresentedWindowContent of the value and the view; a widget configuration under if #available is a LimitedAvailabilityConfiguration that keeps the values its modifiers set and draws, describes and previews as the configuration it holds; OutlineSubgroupChildren and DebugReplaceableView show the view they hold. Open: OutlineGroup keeps its own three generic parameters, so it does not make DisclosureGroup<_, OutlineSubgroupChildren> rows, and nothing here erases a debug build's views to DebugReplaceableView. | — NamedErasedTypesTests (the types each API makes, their colours, window contents and widget views) |
 | `ViewModifier / ModifiedContent / EmptyModifier / modifier(_:)` | 🟢 partial | Modifier nodes with bodies, dynamic properties and the environment; layout modifiers distribute over list content (one proxy per element) | layout/group-modifier, paint/background-overlay |
 | `EnvironmentValues / EnvironmentKey / @Entry / environment(_:_:) / transformEnvironment` | ✅ full | @Entry on EnvironmentValues, FocusedValues and Transaction extensions (SwiftUIWebMacros), with a computed default as Apple's, so non-Sendable defaults compile in Swift 6 (2026-11-22); Tier B (Chromium) within tolerance dynamicTypeSize and displayScale follow the host (iOS Safari's -apple-system-body, devicePixelRatio; 2026-10-11). an optional @Entry with no initializer defaults to nil, as Apple's (2026-11-25, Mlem). An @Entry with no type written takes its default's type (2026-11-30, IcySky) | text/styles, dark/text, ios/representable/traits |
 | `Transaction / TransactionKey / @Entry / withTransaction` | 🟢 partial | animation, disablesAnimations, isContinuous and custom keys; withTransaction and withAnimation record the animation for the flush and layout that apply the change; the transaction reaches a representable's updateUIView (ios/representable, 2026-09-18) | animation/implicit, animation/frame |
