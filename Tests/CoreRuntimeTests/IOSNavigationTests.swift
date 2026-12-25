@@ -282,6 +282,23 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
     }
 
+    @Test func theDarkCollapsedBarHasItsOwnFillAndHairline() {
+        // ios/dark/nav-scroll `row8` (iOS 27.2): black content reads 8 through the bar, and the
+        // hairline 33.
+        let r = runtime(NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) { ForEach(0..<20, id: \.self) { _ in Text("Root").frame(maxWidth: .infinity).frame(height: 40) } }
+            }
+            .navigationTitle("Settings")
+        }.environment(\.colorScheme, .dark), size: CGSize(width: 320, height: 400))
+        r.scrollWheel(by: CGSize(width: 0, height: 140), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        let collapsed = commands(r)
+        #expect(collapsed.contains { $0.hasPrefix("backdropBlur") })
+        #expect(collapsed.contains { $0.hasPrefix("fillRect(0") && $0.contains("64") && $0.contains("#0C0C0C@0.69") })
+        #expect(collapsed.contains { $0.hasPrefix("fillRect(0") && $0.contains("63.5") && $0.contains("#FFFFFF@\(26.0 / 255)") })
+    }
+
     @Test func thePreviousBaselineKeepsIOS26sGlass() {
         // Fixtures still on the iOS 26.0 goldens (decision 0028): the sliding title blurred
         // under a tint, and the same tint over the collapsed bar.
