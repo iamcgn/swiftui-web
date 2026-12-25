@@ -940,13 +940,23 @@ public final class ModelContext: @unchecked Sendable {
     /// Writes every model's values to the store (the host keeps them for the next open).
     public func save() throws {
         NotificationCenter.default.post(name: ModelContext.willSave, object: self)
-        for model in pendingDeletes { container.store.remove(model._storage.identifier) }
-        pendingDeletes = []
-        for identifier in order {
-            guard let model = models[identifier] else { continue }
-            container.store.put(model)
+        // A refused write leaves the store as it was and the changes pending, so rollback can
+        // still restore the last saved values.
+        let snapshot = container.store.snapshot()
+        let deletes = pendingDeletes
+        do {
+            for model in pendingDeletes { container.store.remove(model._storage.identifier) }
+            pendingDeletes = []
+            for identifier in order {
+                guard let model = models[identifier] else { continue }
+                container.store.put(model)
+            }
+            try container.store.flush()
+        } catch {
+            container.store.restore(snapshot)
+            pendingDeletes = deletes
+            throw error
         }
-        try container.store.flush()   // a refused write leaves the changes pending
         let transaction = container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
@@ -1129,6 +1139,15 @@ public final class _ModelStore: @unchecked Sendable {
         generation += 1
     }
     var allRows: [PersistentIdentifier: [String: _StoredValue]] { rows }
+    /// The rows, counters and history changes of the save in progress, to put back if it fails.
+    struct _Snapshot { let rows: [PersistentIdentifier: [String: _StoredValue]]; let counters: [String: Int]; let pendingHistory: Int }
+    func snapshot() -> _Snapshot { _Snapshot(rows: rows, counters: counters, pendingHistory: historyState.pending.count) }
+    func restore(_ snapshot: _Snapshot) {
+        rows = snapshot.rows
+        counters = snapshot.counters
+        historyState.pending = Array(historyState.pending.prefix(snapshot.pendingHistory))
+        generation += 1
+    }
     var allCounters: [String: Int] { counters }
 
     func nextIdentifier(for entity: String) -> PersistentIdentifier {
@@ -1322,6 +1341,8 @@ public enum SwiftDataError: Error, CustomStringConvertible {
     case incompatibleSchema(String, stored: String, expected: String)
     /// The host refused the write; the context's changes are still pending.
     case saveFailed(String, reason: String)
+    /// `enumerate` left the context with unsaved changes while `allowEscapingMutations` was false.
+    case escapingMutations
     public var description: String {
         switch self {
         case .loadIssueModelContainer: return "SwiftData: the model container could not be loaded"
@@ -1331,6 +1352,7 @@ public enum SwiftDataError: Error, CustomStringConvertible {
         case .corruptStore(let name): return "SwiftData: the stored bytes of '\(name)' are not a store"
         case .incompatibleSchema(let name, let stored, let expected): return "SwiftData: the store '\(name)' was written by schema \(stored), this app expects \(expected)"
         case .saveFailed(let name, let reason): return "SwiftData: the store '\(name)' could not be written: \(reason)"
+        case .escapingMutations: return "SwiftData: enumerate's block left unsaved changes (pass allowEscapingMutations: true to allow them)"
         }
     }
 }
