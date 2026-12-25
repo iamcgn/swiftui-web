@@ -19,6 +19,20 @@ final class LayoutEngine {
     private var placed: [UIView] = []
     private var guides: [UILayoutGuide] = []
     private let scale: CGFloat
+    /// The required rows added so far and where each came from, kept to explain a conflict.
+    private var requiredRows: [(row: LayoutConstraintRow, origin: RequiredOrigin)] = []
+    /// The frame pins already logged as broken, so a conflict is logged once.
+    private static var reportedFramePins: Set<String> = []
+
+    /// Where a required row came from: a constraint the app made, a view's frame pinned
+    /// because it translates its autoresizing mask, the root's own size or origin, or a
+    /// floor that keeps a size from going negative (never named in a report).
+    private enum RequiredOrigin {
+        case constraint(NSLayoutConstraint)
+        case frame(UIView, String, Double)
+        case root(UIView, String, Double)
+        case floor
+    }
 
     /// Whether `root`'s subtree needs a solve: a constraint anywhere, or a view placed by layout.
     static func hasConstraints(_ view: UIView) -> Bool {
@@ -34,11 +48,11 @@ final class LayoutEngine {
         scale = UIScreen.main.scale
         let rootVariables = variables(for: root)
         // The root is the origin of its own space.
-        solver.add(LayoutConstraintRow(expression: LinearExpression(rootVariables.x), relation: .equal, strength: LayoutStrength.required))
-        solver.add(LayoutConstraintRow(expression: LinearExpression(rootVariables.y), relation: .equal, strength: LayoutStrength.required))
+        require(LayoutConstraintRow(expression: LinearExpression(rootVariables.x), relation: .equal, strength: LayoutStrength.required), .root(root, "Left", 0))
+        require(LayoutConstraintRow(expression: LinearExpression(rootVariables.y), relation: .equal, strength: LayoutStrength.required), .root(root, "Top", 0))
         if fixRoot {
-            solver.add(LayoutConstraintRow(expression: LinearExpression(rootVariables.width, constant: -root.bounds.width), relation: .equal, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(rootVariables.height, constant: -root.bounds.height), relation: .equal, strength: LayoutStrength.required))
+            require(LayoutConstraintRow(expression: LinearExpression(rootVariables.width, constant: -root.bounds.width), relation: .equal, strength: LayoutStrength.required), .root(root, "Width", Double(root.bounds.width)))
+            require(LayoutConstraintRow(expression: LinearExpression(rootVariables.height, constant: -root.bounds.height), relation: .equal, strength: LayoutStrength.required), .root(root, "Height", Double(root.bounds.height)))
         }
         addGuides(of: root)
         for subview in root.subviews { add(subview) }
@@ -52,11 +66,11 @@ final class LayoutEngine {
         let own = view.layoutState.guides + [view.layoutState.contentGuide].compactMap { $0 }
         for guide in own where guide.systemInsets == nil {
             let v = variables(for: guide)
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.width), relation: .greaterThanOrEqual, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.height), relation: .greaterThanOrEqual, strength: LayoutStrength.required))
+            require(LayoutConstraintRow(expression: LinearExpression(v.width), relation: .greaterThanOrEqual, strength: LayoutStrength.required), .floor)
+            require(LayoutConstraintRow(expression: LinearExpression(v.height), relation: .greaterThanOrEqual, strength: LayoutStrength.required), .floor)
             if guide.isScrollContent {
-                solver.add(LayoutConstraintRow(expression: LinearExpression(v.x), relation: .equal, strength: LayoutStrength.required))
-                solver.add(LayoutConstraintRow(expression: LinearExpression(v.y), relation: .equal, strength: LayoutStrength.required))
+                require(LayoutConstraintRow(expression: LinearExpression(v.x), relation: .equal, strength: LayoutStrength.required), .floor)
+                require(LayoutConstraintRow(expression: LinearExpression(v.y), relation: .equal, strength: LayoutStrength.required), .floor)
                 // A side nothing constrains keeps the size the app set: the weakest wish, so any
                 // constraint on the guide (or the content's hugging) outweighs it.
                 if let scroll = view as? UIScrollView {
@@ -81,10 +95,10 @@ final class LayoutEngine {
         let v = variables(for: view)
         if view.translatesAutoresizingMaskIntoConstraints {
             let frame = view.frame
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.x, constant: -frame.minX), relation: .equal, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.y, constant: -frame.minY), relation: .equal, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.width, constant: -frame.width), relation: .equal, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.height, constant: -frame.height), relation: .equal, strength: LayoutStrength.required))
+            require(LayoutConstraintRow(expression: LinearExpression(v.x, constant: -frame.minX), relation: .equal, strength: LayoutStrength.required), .frame(view, "minX", Double(frame.minX)))
+            require(LayoutConstraintRow(expression: LinearExpression(v.y, constant: -frame.minY), relation: .equal, strength: LayoutStrength.required), .frame(view, "minY", Double(frame.minY)))
+            require(LayoutConstraintRow(expression: LinearExpression(v.width, constant: -frame.width), relation: .equal, strength: LayoutStrength.required), .frame(view, "width", Double(frame.width)))
+            require(LayoutConstraintRow(expression: LinearExpression(v.height, constant: -frame.height), relation: .equal, strength: LayoutStrength.required), .frame(view, "height", Double(frame.height)))
         } else {
             // A stack view's arranged subviews are laid out by the stack (UIKit's stack makes
             // their constraints itself); the solver sizes them but does not place them.
@@ -103,8 +117,8 @@ final class LayoutEngine {
                 addIntrinsic(v.height, height, hugging: view.contentHuggingPriority(for: .vertical), resistance: view.contentCompressionResistancePriority(for: .vertical))
             }
             // Sizes are never negative.
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.width), relation: .greaterThanOrEqual, strength: LayoutStrength.required))
-            solver.add(LayoutConstraintRow(expression: LinearExpression(v.height), relation: .greaterThanOrEqual, strength: LayoutStrength.required))
+            require(LayoutConstraintRow(expression: LinearExpression(v.width), relation: .greaterThanOrEqual, strength: LayoutStrength.required), .floor)
+            require(LayoutConstraintRow(expression: LinearExpression(v.height), relation: .greaterThanOrEqual, strength: LayoutStrength.required), .floor)
         }
         addGuides(of: view)
         for subview in view.subviews { add(subview) }
@@ -132,7 +146,123 @@ final class LayoutEngine {
             case .lessThanOrEqual: relation = .lessThanOrEqual
             case .greaterThanOrEqual: relation = .greaterThanOrEqual
             }
-            solver.add(LayoutConstraintRow(expression: expression, relation: relation, strength: LayoutStrength.weight(priority: constraint.priority.rawValue)))
+            let row = LayoutConstraintRow(expression: expression, relation: relation, strength: LayoutStrength.weight(priority: constraint.priority.rawValue))
+            if row.strength == LayoutStrength.required {
+                require(row, .constraint(constraint))
+            } else {
+                solver.add(row)
+            }
+        }
+    }
+
+    // MARK: Unsatisfiable constraints
+
+    /// Adds a required row. One that conflicts with the required rows before it is left out
+    /// (UIKit breaks a constraint to recover) and logged once with the rows it conflicts with.
+    private func require(_ row: LayoutConstraintRow, _ origin: RequiredOrigin) {
+        if solver.add(row) {
+            requiredRows.append((row, origin))
+        } else {
+            reportUnsatisfiable(row, origin)
+        }
+    }
+
+    private func reportUnsatisfiable(_ row: LayoutConstraintRow, _ origin: RequiredOrigin) {
+        guard let broken = line(for: origin) else { return }
+        switch origin {
+        case .constraint(let constraint):
+            if constraint.reportedUnsatisfiable { return }
+            constraint.reportedUnsatisfiable = true
+        default:
+            if !Self.reportedFramePins.insert(broken).inserted { return }
+        }
+        let conflict = conflictingRows(with: row)
+        let lines = conflict.compactMap { line(for: requiredRows[$0].origin) } + [broken]
+        let mentionsAutoresizing = lines.contains { $0.hasPrefix("<NSAutoresizingMaskLayoutConstraint") }
+        var text = [
+            "[LayoutConstraints] Unable to simultaneously satisfy constraints.",
+            "\tProbably at least one of the constraints in the following list is one you don't want. ",
+            "\tTry this: ",
+            "\t\t(1) look at each constraint and try to figure out which you don't expect; ",
+            "\t\t(2) find the code that added the unwanted constraint or constraints and fix it. ",
+        ].joined(separator: "\n") + "\n"
+        if mentionsAutoresizing {
+            text += "\t(Note: If you're seeing NSAutoresizingMaskLayoutConstraints that you don't understand, refer to the documentation for the UIView property translatesAutoresizingMaskIntoConstraints) \n"
+        }
+        text += "(\n" + lines.map { "    \"\($0)\"" }.joined(separator: ",\n") + "\n)\n\n"
+        text += "Will attempt to recover by breaking constraint \n\(broken)\n\n"
+        text += "Make a symbolic breakpoint at UIViewAlertForUnsatisfiableConstraints to catch this in the debugger.\n"
+        text += "The methods in the UIConstraintBasedLayoutDebugging category on UIView listed in <UIKitCore/UIView.h> may also be helpful."
+        NSLayoutConstraint.unsatisfiableConstraintsLog(text)
+    }
+
+    /// A smallest set of the required rows so far that `row` cannot be satisfied with: the rows
+    /// that share variables with it (directly or through each other), then each one dropped
+    /// that the conflict survives without.
+    private func conflictingRows(with row: LayoutConstraintRow) -> [Int] {
+        var variables = Set(row.expression.terms.keys)
+        var chosen = Set<Int>()
+        var grew = true
+        while grew {
+            grew = false
+            for (index, entry) in requiredRows.enumerated() where !chosen.contains(index) {
+                let terms = entry.row.expression.terms.keys
+                if terms.contains(where: { variables.contains($0) }) {
+                    chosen.insert(index)
+                    variables.formUnion(terms)
+                    grew = true
+                }
+            }
+        }
+        var conflict = chosen.sorted()
+        // Narrowing re-solves the set once per row: past a few hundred rows, list them all.
+        guard conflict.count <= 300 else { return conflict }
+        var position = 0
+        while position < conflict.count {
+            var trial = conflict
+            trial.remove(at: position)
+            if Self.satisfiable(trial.map { requiredRows[$0].row } + [row]) {
+                position += 1
+            } else {
+                conflict = trial
+            }
+        }
+        return conflict
+    }
+
+    private static func satisfiable(_ rows: [LayoutConstraintRow]) -> Bool {
+        let solver = CassowarySolver()
+        return rows.allSatisfy { solver.add($0) }
+    }
+
+    /// A row as the report lists it: the constraint's own description, a frame pin as UIKit's
+    /// autoresizing-mask constraint, the root's size as its encapsulated layout constraint.
+    private func line(for origin: RequiredOrigin) -> String? {
+        switch origin {
+        case .constraint(let constraint):
+            return constraint.description
+        case .frame(let view, let attribute, let value):
+            let mask = view.autoresizingMask
+            func axis(_ leading: UIView.AutoresizingMask, _ size: UIView.AutoresizingMask, _ trailing: UIView.AutoresizingMask) -> String {
+                let flexible = [mask.contains(leading), mask.contains(size), mask.contains(trailing)]
+                // A mask that lets nothing stretch keeps the far margin flexible.
+                let marks = flexible.contains(true) ? flexible : [false, false, true]
+                return marks.map { $0 ? "&" : "-" }.joined()
+            }
+            let codes = "h=\(axis(.flexibleLeftMargin, .flexibleWidth, .flexibleRightMargin)) v=\(axis(.flexibleTopMargin, .flexibleHeight, .flexibleBottomMargin))"
+            var text = "<NSAutoresizingMaskLayoutConstraint:\(layoutAddress(view)) \(codes) \(layoutItemName(view)).\(attribute) == \(layoutNumber(value))   (active"
+            if let superview = view.superview { text += ", names: '|':\(layoutItemName(superview))" }
+            return text + ")>"
+        case .root(let view, let edge, let value):
+            // The root is the origin of its own space: nothing an app wrote, never listed.
+            if edge == "Left" || edge == "Top" { return nil }
+            // A controller's root view is sized by its container; any other root by its frame.
+            if view.owningViewController == nil, view.translatesAutoresizingMaskIntoConstraints {
+                return line(for: .frame(view, edge.lowercased(), value))
+            }
+            return "<NSLayoutConstraint:\(layoutAddress(view)) 'UIView-Encapsulated-Layout-\(edge)' \(layoutItemName(view)).\(edge.lowercased()) == \(layoutNumber(value))   (active)>"
+        case .floor:
+            return nil
         }
     }
 
