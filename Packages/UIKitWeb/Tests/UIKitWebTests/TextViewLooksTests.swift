@@ -145,6 +145,21 @@ import WebGraphics
         #expect(view.contentHeight(for: 288) == 101.5 + 16)
     }
 
+    @Test func aBlankLineKeepsItsBandAroundExclusionPaths() {
+        let (scene, root) = window()
+        let view = UITextView(frame: CGRect(x: 16, y: 168, width: 288, height: 110))
+        view.isEditable = false
+        view.font = .systemFont(ofSize: 17)
+        view.textContainer.exclusionPaths = [UIBezierPath(rect: CGRect(x: 0, y: 0, width: 80, height: 50))]
+        view.text = "Wraps around\n\nthe box"
+        root.view.addSubview(view)
+        let drawn = texts(scene.render(scale: 2))
+        #expect(drawn.map(\.0) == ["Wraps around", "the box"])
+        // The blank line takes the second band, so "the box" is in the third, still beside the box.
+        #expect(drawn.map { $0.1.x } == [101, 101])
+        #expect(drawn.map { $0.1.y } == [192.5, 233.5])
+    }
+
     @Test func theDefaultFontIsHelveticaTwelve() {
         let (scene, root) = window()
         let view = UITextView(frame: CGRect(x: 16, y: 290, width: 288, height: 10))
