@@ -338,7 +338,7 @@
         {
           "api": "Form / FormStyle (automatic, columns, grouped, custom makeBody, FormStyleConfiguration) / formStyle",
           "status": "partial",
-          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; the grouped style's other rows measured on macOS 27.0.1 (form/grouped-controls, 2026-12-25): a labelled slider with its track over 55 % of the row, a button, an off switch, a segmented picker on the label's baseline (21 tall), LabeledContent, a collapsed DisclosureGroup (24) and an empty field whose prompt is black at 0.75; the content is as tall as its rows rounded up to the half point with the rows centred (a form with one 21.25 pop-up row sits 0.125 lower). Not measured: an expanded DisclosureGroup in a grouped form, the grouped prompt in dark mode; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
+          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; the grouped style's other rows measured on macOS 27.0.1 (form/grouped-controls, 2026-12-25): a labelled slider with its track over 55 % of the row, a button, an off switch, a segmented picker on the label's baseline (21 tall), LabeledContent, a collapsed DisclosureGroup (24) and an empty field whose prompt is black at 0.75; the content is as tall as its rows rounded to the nearest half point with the rows centred (a form with one 21.25 pop-up row sits 0.125 lower; form/grouped-disclosure, 205.65 of rows, 0.075 higher); an expanded DisclosureGroup's rows inside its own row (form/grouped-disclosure) and the control rows in dark (dark/form-grouped: white segment titles at 216/255, the prompt white at 0.8), both 2026-12-25; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
           "fixtures": [
             "form/basic",
             "form/sections",
@@ -346,7 +346,9 @@
             "form/steps",
             "form/grouped",
             "form/grouped-background",
-            "form/grouped-controls"
+            "form/grouped-controls",
+            "form/grouped-disclosure",
+            "dark/form-grouped"
           ]
         },
         {

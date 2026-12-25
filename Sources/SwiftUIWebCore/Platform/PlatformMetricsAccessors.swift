@@ -204,6 +204,7 @@ extension PlatformMetrics {
     package static var checkboxSpacing: CGFloat { current.checkboxSpacing }
     package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
     package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
+    package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }
     package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }

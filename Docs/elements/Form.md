@@ -106,10 +106,21 @@ trough's own fill).
 Twenty-seven throwaway forms were captured to find why `label/corners` has its rows 0.125 low
 (they are not in the golden set). The form's scroll content snaps to the window's half-point
 grid (a form at 0.2 has its rows at 30, at 0.3 at 30.5, at 106.04 and 105.96 at 136). The
-content is as tall as its rows rounded up to the half point, and the rows sit centred in it: a
+content is as tall as its rows rounded to the nearest half point, and the rows sit centred in it: a
 form with one or three 21.25 pop-up rows (content x.25 or x.75) has every row 0.125 lower, a
 form with none or two has not, whatever the row kinds, the form's position or whether it
 overflows its frame. `FormGroupedNode` rounds its height up and centres its cards.
+
+`form/grouped-disclosure` (2026-12-25, two identical captures) settles the rounding: its rows add
+up to 205.65, the content is 205.5 tall and every row is 0.075 higher (the first at 29.925), so
+the height goes to the nearest half point, not up. In it an expanded `DisclosureGroup` is one
+66.65 row: its 24 pt header, then its content as a column (a centred 16 pt text, a toggle row),
+all exact with the layout we had.
+
+`dark/form-grouped` (2026-12-25, two identical captures): the frames are the light ones; the
+segment titles are white at 216/255 (228 over the selected pill's 80; we drew them black) and
+the empty field's prompt is white at about 0.8 (211 over the card's 37, where the label's
+0.85 reads 222; `formGroupedPromptDark`). Tier C 0.63 → 0.30 %.
 
 Tier A exact (`form/grouped-controls`, `label/corners`, `form/grouped`, `dark/chrome`,
 `labeledcontent/form`); Tier C `form/grouped-controls` 0.24 %, `label/corners` 0.23 %.
@@ -122,7 +133,6 @@ picker rows (the known hinting class), pixels ≤ 0.75 %. wasm js tests pass.
 
 ## Not yet covered
 
-The grouped card's 26.2 corner radius and the small switch's exact size, an expanded
-`DisclosureGroup` in a grouped form and its chevron's exact shape, the grouped prompt in dark
-mode, forms in windows with a
+The grouped card's 26.2 corner radius and the small switch's exact size, the disclosure
+chevron's exact shape, forms in windows with a
 toolbar, keyboard focus order between rows.

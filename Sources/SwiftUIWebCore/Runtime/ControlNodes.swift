@@ -143,7 +143,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .segmented:
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
             // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
-            color = inScopeBar ? .primary : (isIOS ? Color.primary : Color.black).opacity(enabled ? alpha : alpha / 2)
+            // macOS: the ink at the segment alpha, white in dark (dark/form-grouped: 228 over the 80 pill).
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : alpha / 2)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)

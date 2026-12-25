@@ -241,13 +241,14 @@ package final class FormGroupedNode: LayoutNode<_FormGroupedContent> {
                 y += PlatformMetrics.formGroupedHeaderSpacing + size.height
             }
         }
-        // The content is as tall as its rows rounded up to a whole pixel and sits centred in that:
-        // a form whose rows add up to a quarter point (one 21.25 pop-up row) has every card and
-        // row 0.125 lower (label/corners: 136.125; with two such rows, or none, there is no
-        // shift, form/grouped-controls).
-        let height = (y * 2 - 0.001).rounded(.up) / 2
+        // The content is as tall as its rows rounded to the nearest half point and sits centred
+        // in that: a form whose rows add up to a quarter point (one 21.25 pop-up row) has every
+        // card and row 0.125 lower (label/corners: 136.125; with two such rows, or none, there is
+        // no shift, form/grouped-controls), and one that adds up to 205.65 has them 0.075 higher
+        // (form/grouped-disclosure: 29.925).
+        let height = (y * 2).rounded() / 2
         let shift = (height - y) / 2
-        if shift > 0 {
+        if shift != 0 {
             for index in cards.indices {
                 cards[index].frame.origin.y += shift
                 cards[index].rowFrames = cards[index].rowFrames.map { $0.offsetBy(dx: 0, dy: shift) }

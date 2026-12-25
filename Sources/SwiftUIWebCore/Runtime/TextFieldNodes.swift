@@ -211,7 +211,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         if focused { paintSelection(into: &list, rect: rect, text: text) }
         if text.isEmpty {
             if !view.placeholder.isEmpty {
-                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil) ?? (view.fitsText && !environment.platformProfile.isIOS ? PlatformMetrics.formGroupedPrompt : nil) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
             }
         } else if view.isSecure {
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)

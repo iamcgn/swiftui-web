@@ -126,5 +126,19 @@ public enum DarkFixtures {
         .probe("stack")
     }.colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome, groupBox]
+    /// The grouped form's control rows in dark (the first section of `form/grouped-controls`
+    /// and its prompt field).
+    public static let formGrouped = Fixture("dark/form-grouped", size: CGSize(width: 360, height: 300)) {
+        Form {
+            Slider(value: .constant(0.5)) { Text("Volume") }.probe("slider")
+            Button("Save") {}.probe("button")
+            Toggle("Enabled", isOn: .constant(false)).probe("toggle")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Pear").tag(2) }.pickerStyle(.segmented).probe("segmented")
+            TextField("Name", text: .constant(""), prompt: Text("Required")).probe("field")
+        }
+        .formStyle(.grouped)
+        .probe("form")
+    }.colorScheme(.dark)
+
+    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome, groupBox, formGrouped]
 }

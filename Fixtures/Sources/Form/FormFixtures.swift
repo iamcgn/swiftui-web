@@ -150,5 +150,20 @@ public enum FormFixtures {
         .probe("form")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground, groupedControls]
+    /// An expanded disclosure group in a grouped form, between two plain rows.
+    public static let groupedDisclosure = Fixture("form/grouped-disclosure", size: CGSize(width: 360, height: 300)) {
+        Form {
+            LabeledContent("Version", value: "1.0").probe("before")
+            DisclosureGroup("More", isExpanded: .constant(true)) {
+                Text("Inside").probe("inside")
+                Toggle("Enabled", isOn: .constant(false)).probe("toggle")
+            }
+            .probe("disclosure")
+            LabeledContent("Version", value: "1.0").probe("after")
+        }
+        .formStyle(.grouped)
+        .probe("form")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground, groupedControls, groupedDisclosure]
 }

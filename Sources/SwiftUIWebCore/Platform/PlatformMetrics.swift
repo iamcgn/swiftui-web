@@ -324,6 +324,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // the label's (the control rises 3 above a 21 pt row)
     package var formGroupedSliderFraction: CGFloat = 0.55
     package var formGroupedPrompt: RGBA? = RGBA(r: 0, g: 0, b: 0, a: 0.75)   // an empty grouped field's prompt (light; dark unmeasured)
+    package var formGroupedPromptDark: RGBA? = RGBA(r: 255, g: 255, b: 255, a: 0.8)   // dark/form-grouped: 211 over the card's 37
     package var segmentedBaseline: CGFloat = 17
     package var formGroupedRowPadding: CGFloat = 10
     package var formGroupedRowMinimumHeight: CGFloat = 0                    // a row is its content plus the padding (form/grouped: a 16 pt text makes a 36 pt row); 38.5 for a label line
