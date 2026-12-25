@@ -112,7 +112,9 @@ extension DocumentGroup where Document == ModelDocument {
             container.store.adopt(rows: stored.rows, counters: stored.counters)
             return _ModelDocumentState(container: container, contentType: contentType, url: url, fileName: name)
         }
-        descriptor.documentType = _DocumentTypeBox(readableTypes: [contentType], makeNew: isEditable ? { makeNew() } : nil, read: read)
+        var newDocument: (@MainActor () -> any _AnyDocumentState)?
+        if isEditable { newDocument = { makeNew() } }
+        descriptor.documentType = _DocumentTypeBox(readableTypes: [contentType], makeNew: newDocument, read: read)
         return descriptor
     }
 }
