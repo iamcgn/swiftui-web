@@ -155,6 +155,7 @@ extension View {
 /// content sits bare under its label (form/grouped `box`: 37.5 × 35 for a 16 pt text).
 package struct _GroupBoxCard: ViewModifier {
     @Environment(\._formStyle) private var formStyle
+    @Environment(\.colorScheme) private var colorScheme
     nonisolated package init() {}
 
     package func body(content: Content) -> some View {
@@ -164,7 +165,9 @@ package struct _GroupBoxCard: ViewModifier {
             content
                 .padding(PlatformMetrics.groupBoxPadding)
                 .background(RoundedRectangle(cornerRadius: PlatformMetrics.groupBoxCornerRadius, style: .continuous)
-                    .fill(Color.black.opacity(PlatformMetrics.groupBoxFillAlpha)))
+                    // The ink at 8/255: black in light, white in dark (dark/groupbox; a nested box
+                    // composites to 16/255).
+                    .fill((colorScheme == .dark ? Color.white : Color.black).opacity(PlatformMetrics.groupBoxFillAlpha)))
         }
     }
 }

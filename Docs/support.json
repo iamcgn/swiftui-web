@@ -532,9 +532,10 @@
         {
           "api": "GroupBox (content, title, custom label, label first) / GroupBoxStyle (automatic) / groupBoxStyle(_:)",
           "status": "partial",
-          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; no dark appearance or Form insets",
+          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; dark (dark/groupbox, macOS 27.0.1, 2026-12-25): the card is white at 8/255 and the frames are the light ones; bare inside a grouped form's card (form/grouped `box`); a columns form's insets not measured",
           "fixtures": [
-            "groupbox/basic"
+            "groupbox/basic",
+            "dark/groupbox"
           ]
         },
         {

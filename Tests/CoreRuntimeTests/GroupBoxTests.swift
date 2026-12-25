@@ -31,6 +31,9 @@ import SwiftUIWebHeadless
         let commands = plain.render(scale: 2).commands.map(\.description)
         // The continuous-corner card is a path; it fills at black 8/255.
         #expect(commands.first?.hasPrefix("fillPath(") == true && commands.first?.hasSuffix("#000000@\(8.0 / 255)") == true)
+        // Dark (dark/groupbox): the card is white at 8/255.
+        let dark = runtime(GroupBox { Text("Inside") }.environment(\.colorScheme, .dark)).render(scale: 2).commands.map(\.description)
+        #expect(dark.contains { $0.hasPrefix("fillPath(") && $0.hasSuffix("#FFFFFF@\(8.0 / 255)") })
         // Titled: the subheadline label 10 pt in, 3 above the card; the box is as wide as the
         // wider of the label (+10) and the card.
         let titled = runtime(GroupBox("Settings") { Text("Inside")._probe("content") }._probe("box"))

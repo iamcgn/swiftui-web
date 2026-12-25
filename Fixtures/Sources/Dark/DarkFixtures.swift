@@ -112,5 +112,19 @@ public enum DarkFixtures {
         .probe("stack")
     }.colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome]
+    /// Group boxes in dark: a titled box, a plain one and a nested pair (the boxes of
+    /// `groupbox/basic`).
+    public static let groupBox = Fixture("dark/groupbox", size: CGSize(width: 320, height: 260)) {
+        VStack(spacing: 12) {
+            GroupBox("Settings") { Text("Inside").probe("inside") }.probe("titled")
+            GroupBox { Text("Plain content").probe("plainContent") }.probe("plain")
+            GroupBox("Outer") {
+                GroupBox("Inner") { Text("Nested").probe("nested") }.probe("inner")
+            }
+            .probe("outer")
+        }
+        .probe("stack")
+    }.colorScheme(.dark)
+
+    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome, groupBox]
 }

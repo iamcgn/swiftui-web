@@ -27,7 +27,7 @@ value applies, `Docs/elements/Toggle.md`); text fields keep the text's distance 
 
 | Property | Value | Probe |
 |---|---|---|
-| Card | content + 5 on every side; radius 12 (from the corner ramp at 2×), fill black 8/255, no border | `plain` (89.5 × 26 around 79.5 × 16), pixels |
+| Card | content + 5 on every side; radius 12 (from the corner ramp at 2×), fill black 8/255 (dark: white 8/255, a nested box compositing to 16/255, read from the capture's alpha; `dark/groupbox`, macOS 27.0.1, 2026-12-25), no border | `plain` (89.5 × 26 around 79.5 × 16), pixels |
 | Label | subheadline (11 pt, 16 line) at x 10, primary colour; 3 between it and the card (19 to the card's top) | `titled`, pixels |
 | Width | max(label + 10, card): a 72.5 wide `Label` makes an 82.5 box over a 40.5 text; a 62 content makes a 72 box under a 52 label | `custom`, `customLabel`, `titled` |
 | Stretching | `frame(maxWidth: .infinity)` content fills the window less 10 | `wide`, `wideContent` |
