@@ -3,6 +3,11 @@
 // the scene's animation groups without touching the model (removed on completion unless the
 // fill mode keeps them); `CATransaction` groups a standalone layer's implicit property
 // animations (0.25 s by default), disables them, and runs a completion block.
+#if os(WASI)
+import WebFoundation   // NSNumber (the spline's tension, continuity and bias values)
+#else
+import Foundation
+#endif
 
 /// A timing function: the named curves or a cubic bezier's control points.
 public final class CAMediaTimingFunction: @unchecked Sendable {
@@ -285,9 +290,9 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         // samples are not.
         if !paced { keyed.spanCurves = timingFunctions?.map(\.curve.curve) }
         if calculationMode == .cubic || calculationMode == .cubicPaced {
-            keyed.spline = KeyframeSpline(tension: tensionValues?.map(\.doubleValue) ?? [],
-                                          continuity: continuityValues?.map(\.doubleValue) ?? [],
-                                          bias: biasValues?.map(\.doubleValue) ?? [])
+            keyed.spline = KeyframeSpline(tension: tensionValues?.map { $0.doubleValue } ?? [],
+                                          continuity: continuityValues?.map { $0.doubleValue } ?? [],
+                                          bias: biasValues?.map { $0.doubleValue } ?? [])
         }
         return [keyed]
     }
