@@ -30,6 +30,7 @@ final class RollbackBook {
     }
 }
 
+extension SwiftDataHostSuites {
 @Suite(.serialized) struct SwiftDataRollbackTests {
     private func makeContext() throws -> (ModelContainer, ModelContext) {
         let container = try ModelContainer(for: RollbackShelf.self, RollbackBook.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -133,6 +134,7 @@ final class RollbackBook {
         try context.save()
         #expect(try titles(context) == ["Dune"])
     }
+}
 }
 
 #endif
