@@ -409,6 +409,29 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// A list's scrollTo from the expanded large title: the row's cell lands under the collapsed bar.
+    public static let navigationListScrollFar = Fixture(
+        "ios/nav/list-scroll-far", size: CGSize(width: 320, height: 400),
+        model: { IOSScrollModel() },
+        steps: [FixtureStep("row3") { $0.target = 3 }]
+    ) { model in
+        NavigationStack {
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(0..<20, id: \.self) { index in
+                        Text("Row").probe("row\(index)").id(index)
+                    }
+                }
+                .navigationTitle("Settings")
+                .probe("list")
+                .onChange(of: model.target) { _, target in
+                    if let target { withAnimation { proxy.scrollTo(target, anchor: .top) } }
+                }
+            }
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
     /// Behaviour: a scroll view ignoring the top safe area under a large title fills the whole
     /// stack, its content starting under the bar.
     public static let navigationIgnores = Fixture(
@@ -574,7 +597,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

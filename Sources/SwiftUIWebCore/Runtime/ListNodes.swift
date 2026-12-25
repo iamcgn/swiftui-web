@@ -17,7 +17,7 @@ package protocol _ListGroundProviding: AnyObject {
 }
 
 @MainActor
-package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling {
+package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling, _ScrollTargetCellProviding {
     package var _groundColor: Color? { profile.cards ? profile.background : nil }
     package private(set) var child: TypedNode<Content>!
     private let identifier: Int
@@ -337,6 +337,19 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     /// Scrolls the entry's section to the top of the viewport: by its place when it has been
     /// made, else by its `ForEach` identity, which a lazy list makes it from.
+    /// `_ScrollTargetCellProviding`: the row cell holding `node`, on iOS (UIKit's cells).
+    package func cellFrameInRoot(containing node: ViewNode) -> CGRect? {
+        guard iOSLayout else { return nil }
+        // The identifier sits around the row (id(_:) on a row is looked through to its content)
+        // or somewhere inside it.
+        let inside = Set(node.descendants(where: { _ in true }).map { ObjectIdentifier($0) })
+        guard let element = elements.first(where: { element in
+            element.kind == .row && (inside.contains(ObjectIdentifier(element.node)) || element.node.descendants(where: { $0 === node }).first != nil)
+        }) else { return nil }
+        let origin = frameInRoot.origin
+        return element.frame.offsetBy(dx: origin.x, dy: origin.y)
+    }
+
     package func scrollToIndexedSection(_ entry: _SectionIndexEntry) {
         var ancestor = parent
         while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }

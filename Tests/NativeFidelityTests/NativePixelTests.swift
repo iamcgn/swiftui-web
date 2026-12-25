@@ -64,7 +64,6 @@ enum NativeGoldens {
         "ios/list/footer": ["footer", "footer2"],
         "ios/textfield/vertical": ["reserved", "stack"],
         "ios/nav/list-scroll/row1": ["row0", "row1", "row2", "row3", "row4", "row5", "row6", "row7", "row8", "row9", "row10", "row11", "row12", "row13", "row14", "row15", "row16", "row17", "row18", "row19"],
-        "ios/nav/list-scroll/row8": ["row0", "row1", "row2", "row3", "row4", "row5", "row6", "row7", "row8", "row9", "row10", "row11", "row12", "row13", "row14", "row15", "row16", "row17", "row18", "row19"],
         "list/pinning": ["b1", "b2", "b3", "b4", "b5", "b6"],
         "list/pinning/scroll": ["a1", "a2", "a3", "a4", "a5", "a6"],
         "list/outline": ["dgFruits"],
@@ -190,7 +189,11 @@ struct Bitmap {
         runner.runtime.symbolMetricsDidLoad(NativeGoldens.symbolMetrics)
         // scroll/flash: the capture missed Apple's flash; ours paints the knob at rest.
         // frameworks/: Apple's Map, VideoPlayer and WebView against painted stand-ins and OpenStreetMap tiles.
+<<<<<<< HEAD
         let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash" || name == "ios/nav/list-scroll"
+=======
+        let framesOnly = name.hasPrefix("symbol/") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash"
+>>>>>>> 02563374 (iOS lists: scrollTo lands the row's cell under the bar)
         compare(runner.layoutFrames(), to: golden.frames, label: name)
         try comparePixels(runner, fixture: fixture, png: "image@2x.png", label: name, framesOnly: framesOnly, painter: painter)
         for (index, step) in (golden.steps ?? []).enumerated() where index < fixture.stepNames.count {
@@ -209,9 +212,11 @@ struct Bitmap {
         }
     }
 
-    /// Steps whose pixels are skipped (their frames are compared). None now: ios/nav/subtitle-scroll
-    /// was here until the runtime drew iOS 27.2's bar over scrolled content (Docs/elements/iOS.md).
-    static let stepFramesOnly: Set<String> = []
+    /// Steps whose pixels are skipped (their frames are compared). ios/nav/list-scroll's row1:
+    /// UIKit lands row 1 6.5 pt further than its cell's top (Docs/elements/iOS.md), so the rows
+    /// are drawn elsewhere. (ios/nav/subtitle-scroll's steps were here until the runtime drew
+    /// iOS 27.2's bar over scrolled content.)
+    static let stepFramesOnly: Set<String> = ["ios/nav/list-scroll/row1"]
 
     /// Tier A's rule: list-backed iOS fixtures (UIKit cells) and iOS symbols within 3 pt.
     static let approximatePrefixes = ["ios/list/", "ios/form/", "ios/nav/", "ios/dark/list", "ios/dark/form", "ios/dark/nav", "ios/symbol/", "ios/label/"]

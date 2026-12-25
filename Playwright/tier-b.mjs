@@ -47,8 +47,14 @@ const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.m
 // fixture's last row holds scaled sizes, allowed 2 pt like Tier A) and their pixels are not.
 // A step whose pixels are skipped: uikit/nav/search-results/scroll shows iOS 26's blurred scroll
 // edges under the collapsed bar and the toolbar, which UIKitWeb does not paint (Docs/todo.json uk-materials).
+<<<<<<< HEAD
 const stepFramesOnly = ['uikit/nav/search-results/scroll'];
 const framesOnly = (name) => (name.startsWith('symbol/') && name !== 'symbol/ink') || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
+=======
+// ios/nav/list-scroll/row1: UIKit lands row 1 6.5 pt further than its cell's top (Docs/elements/iOS.md).
+const stepFramesOnly = ['uikit/nav/search-results/scroll', 'ios/nav/list-scroll/row1'];
+const framesOnly = (name) => name.startsWith('symbol/') || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash';
+>>>>>>> 02563374 (iOS lists: scrollTo lands the row's cell under the bar)
 mkdirSync(out, { recursive: true });
 
 function goldens(dir, prefix = '') {
@@ -90,8 +96,13 @@ const report = [];
 
 // Probes Apple reports but nothing reproduces: a hidden tab's content keeps its stale frame.
 // A collapsed sidebar in Apple's offscreen window keeps its frame and the detail its place.
+<<<<<<< HEAD
 const ignoredProbes = { 'lazy/pinned-headers/a7': ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'aF', 'aH'], 'lazy/pinned-footers/b0-bottom': ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'aF', 'b0', 'bF', 'bH'], 'ios/unavailable/basic': ['inList'], 'uikit/label/fonts': ['abel13', 'abel20', 'mono15', 'mono17'], 'ios/search/active/present': ['row-Apple', 'row-Banana', 'row-Cherry', 'row-Date', 'row-Elderberry'], 'ios/list/footer': ['footer', 'footer2'], 'ios/list/footer-header': ['footer'], 'ios/textfield/vertical': ['reserved', 'stack'],
   'ios/nav/list-scroll/row1': ['row0', 'row1', 'row2', 'row3', 'row4', 'row5', 'row6', 'row7', 'row8', 'row9', 'row10', 'row11', 'row12', 'row13', 'row14', 'row15', 'row16', 'row17', 'row18', 'row19'], 'ios/nav/list-scroll/row8': ['row0', 'row1', 'row2', 'row3', 'row4', 'row5', 'row6', 'row7', 'row8', 'row9', 'row10', 'row11', 'row12', 'row13', 'row14', 'row15', 'row16', 'row17', 'row18', 'row19'],
+=======
+const ignoredProbes = { 'ios/unavailable/basic': ['inList'], 'uikit/label/fonts': ['abel13', 'abel20', 'mono15', 'mono17'], 'ios/search/active/present': ['row-Apple', 'row-Banana', 'row-Cherry', 'row-Date', 'row-Elderberry'], 'ios/list/footer': ['footer', 'footer2'], 'ios/list/footer-header': ['footer'], 'ios/textfield/vertical': ['reserved', 'stack'],
+  'ios/nav/list-scroll/row1': ['row0', 'row1', 'row2', 'row3', 'row4', 'row5', 'row6', 'row7', 'row8', 'row9', 'row10', 'row11', 'row12', 'row13', 'row14', 'row15', 'row16', 'row17', 'row18', 'row19'],
+>>>>>>> 02563374 (iOS lists: scrollTo lands the row's cell under the bar)
   'list/pinning': ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'], 'list/pinning/scroll': ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'], 'list/outline': ['dgFruits'], 'tabview/basic/second': ['first'], 'splitview/visibility': ['sidebar', 'row1', 'detail'], 'splitview/visibility/detailOnly': ['sidebar', 'row1', 'detail'],
   'table/sorting/byCount': ['name2', 'name3', 'count2', 'count3'] };
 function compareFrames(name, frames, goldenFrames) {
