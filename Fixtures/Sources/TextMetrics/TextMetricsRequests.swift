@@ -405,6 +405,9 @@ public enum TextMetricsRequests {
         for width: CGFloat? in [nil, 300] { requests.append(TextMetricRequest("Controls", .style("body", weight: "semibold"), width: width)) }
         for word in ["Version", "More", "Inside"] { requests.append(TextMetricRequest(word, defaultFont)); requests.append(TextMetricRequest(word, .style("body"))) }
         for word in ["1.0", "Required"] { for width: CGFloat? in [nil, 292, 300] { requests.append(TextMetricRequest(word, defaultFont, width: width)) } }
+        // groupbox/form: a box's title and a labelled row.
+        for width: CGFloat? in [nil, 264.5] { requests.append(TextMetricRequest("Rows", .style("subheadline"), width: width)) }
+        for width: CGFloat? in [nil, 0] { requests.append(TextMetricRequest("Build", defaultFont, width: width)) }
         // Lifecycle fixtures.
         for word in ["A0 D0", "A1 D0", "A1 D1", "A2 D1", "A2 D2", "Child", "Waiting", "Done"] { requests.append(TextMetricRequest(word, defaultFont)) }
         for word in ["Above", "Below"] { requests.append(TextMetricRequest(word, defaultFont)) }

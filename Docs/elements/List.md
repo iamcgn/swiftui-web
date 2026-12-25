@@ -231,6 +231,22 @@ card, which is (84, 84, 88) at a half (`listSeparatorDark`; `ios/dark/list-plain
 `ios/dark/list`, `ios/list/plain`, `ios/list/basic`): both set, and the lines of those four
 goldens now read exactly as Apple's.
 
+### `.visible` where the style draws no line (`list/separator-visible`, macOS 27.0.1; `ios/list/separator-visible-grouped`, iOS 27.2; 2026-12-25)
+
+Two identical captures each.
+
+- macOS: `listRowSeparator(.visible)` changes nothing. A row before a section header has its
+  line with or without it, and the list's last row has none even when it asks. We already drew
+  that (every line of the golden at Apple's place and grey, Tier C 0.00 %).
+- iOS inset grouped: a card has no line at its top or bottom, and `.visible` adds them. On the
+  card's last row it is the usual row line (20 in from each side of the card, the last point of
+  the card). On its first row it is a line across the card's whole width at the card's top,
+  drawn over the ground where the corners curve away (220 there, 232 over the card). We drew
+  neither. Now both are at Apple's place: the top line within 4 levels everywhere, the bottom
+  one equal except over the last pixel rows of the card's corners, whose curve differs slightly
+  from Apple's as before. Not measured: `listSectionSeparator(.visible)` alone on a card (the
+  fixture's third card has both), and tints on these lines.
+
 ## Not yet covered
 
 Hover highlight, the pinned header's gradient shadow, the focused selection in dark mode and

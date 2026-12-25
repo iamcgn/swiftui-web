@@ -583,6 +583,17 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
+    /// `.visible` asked of a card's first and last rows, where the inset grouped style draws no line.
+    public static let listSeparatorVisibleGrouped = Fixture("ios/list/separator-visible-grouped", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1").listRowSeparator(.visible); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1"); Text("Apple").probe("b2").listRowSeparator(.visible) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible) }
+                .listSectionSeparator(.visible)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
     /// The same modifiers in the inset grouped style, whose cards have no section separators.
     public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
         List {
@@ -632,7 +643,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

@@ -534,9 +534,10 @@
         {
           "api": "GroupBox (content, title, custom label, label first) / GroupBoxStyle (automatic) / groupBoxStyle(_:)",
           "status": "partial",
-          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; dark (dark/groupbox, macOS 27.0.1, 2026-12-25): the card is white at 8/255 and the frames are the light ones; bare inside a grouped form's card (form/grouped `box`); a columns form's insets not measured",
+          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; dark (dark/groupbox, macOS 27.0.1, 2026-12-25): the card is white at 8/255 and the frames are the light ones; bare inside a grouped form's card (form/grouped `box`); in a columns form (groupbox/form, macOS 27.0.1, 2026-12-25) a box keeps the plain distances from its neighbours (8 from another box, 8.15 under a text row, 4.74 above one), holds its content as a centred column in one card, and lines the control column of a labelled row inside it up with the form's; iOS and the grouped style's boxes are as before",
           "fixtures": [
             "groupbox/basic",
+            "groupbox/form",
             "dark/groupbox"
           ]
         },
@@ -1192,10 +1193,12 @@
         {
           "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; not measured: `.visible` asking for a separator where the style draws none); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
+          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; `.visible` where the style draws no line measured 2026-12-25: nothing on macOS (list/separator-visible), and on an iOS inset grouped card the usual line under its last row and a full-width line at the top of its first (ios/list/separator-visible-grouped); a plain list's first row gets a top line (ios/list/section-separator-visible)); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
           "fixtures": [
             "list/modifiers",
             "list/separator-edges",
+            "list/separator-visible",
+            "ios/list/separator-visible-grouped",
             "ios/list/separator-edges",
             "ios/list/separator-edges-plain"
           ]

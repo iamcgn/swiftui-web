@@ -309,6 +309,17 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                         else if !sectionAsks, tintEdges.contains(.top) { element.topSeparatorTint = tint }
                     }
                 }
+                // An inset grouped card has no line at its top or bottom unless a row asks for
+                // one with `.visible`: its last row then gets the usual line, its first row one
+                // across the card's whole width at its top (ios/list/separator-visible-grouped).
+                if iOSLayout, profile.cards, profile.showsSeparators, environment._listRowSpacing == nil, visibility == .visible {
+                    if !followedByRow, edges.contains(.bottom) { element.separator = true }
+                    let startsCard = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
+                    if startsCard, edges.contains(.top) {
+                        element.topSeparator = true
+                        if tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                    }
+                }
             }
             y = element.frame.maxY
             elements[index] = element
@@ -471,8 +482,10 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
-            let x = element.contentFrame.minX
-            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+            // A card's top line spans the card; a plain list's is a row line.
+            let x = profile.cards ? profile.margin : element.contentFrame.minX
+            let trailing = profile.cards ? profile.margin : profile.separatorTrailing
+            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - trailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).

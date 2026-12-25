@@ -40,7 +40,30 @@ Tier A: `groupbox/basic` exact. Tier B: Chromium 0.60 %, WebKit 0.32 %; Firefox 
 0.5 narrower (its glyph-hinting class: "Inside" measures 36, not 36.5). Tier C: 0.32 %. `GroupBoxTests` cover the
 card and label geometry, widths, nesting, a custom label and a custom style.
 
+## In a columns form (macOS 27.0.1, `groupbox/form`, 2026-12-25)
+
+Two identical captures of a columns form holding a labelled row, a titled box, a box with a
+toggle and a labelled row, an untitled box and another labelled row.
+
+| Measured | Apple | We drew |
+|---|---|---|
+| Labelled row to the box under it | 8.15 | 1.5 |
+| Box to box | 8 | 6 |
+| Box to the labelled row under it | 4.74 | 0 |
+| A box whose content is a toggle and a labelled row | one card, the two as a centred column 4.74 apart (the toggle's 70 centred over the row's 77), 68.25 tall with its title | a card per view, 60.5 tall |
+| That box's place | 48.5 left of the control column (x 113.5): its row's label, the 8 pt gap and the card's 5 pt padding, so the row's value starts on the form's control column | on the control column (x 162) |
+| A box with plain content | on the control column, like any row without a label | the same |
+
+So a box keeps the plain distances from its neighbours rather than those of the text at its
+edges (a text row's own 8.15 under it and 4.74 above it are the text's), its content is a column
+of its own, and the control-column guide of a labelled row inside reaches the form through the
+box. That last part is SwiftUI's rule for any guide crossing a vertical stack, which we had
+not implemented: the stack's value is the mean of its children's explicit values, and it has
+none when no child has one. `VStack` now does that for every guide (no other golden moved).
+All ten frames exact; Tier C 0.02 %. Not measured: iOS, where the box keeps its edges'
+distances as before, and an untitled box holding a labelled row.
+
 ## Not yet covered
 
-Dark appearance, the pre-macOS-26 bordered look, labels with accessory views. Inside a grouped
+The pre-macOS-26 bordered look, labels with accessory views. Inside a grouped
 form the content sits bare under the label (`form/grouped`, Docs/elements/Form.md, 2026-10-04).

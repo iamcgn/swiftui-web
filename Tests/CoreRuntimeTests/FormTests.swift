@@ -107,6 +107,23 @@ import SwiftUIWebHeadless
         #expect(commands.contains { $0.contains("\"Hello\"") && $0.contains("#FFFFFF@0.8") })
     }
 
+    // groupbox/form: a box in a columns form lines the control column of a labelled row inside
+    // it up with the form's (the mean of the explicit guides in its column, here the one), and
+    // keeps the plain distances from its neighbours.
+    @Test func aGroupBoxInAColumnsFormCarriesItsRowsGuide() throws {
+        func x<V: View>(_ v: V) -> CGFloat? {
+            runtime(Form { LabeledContent("Version", value: "1.0"); v }.padding()).probeFrames["p"]?.minX
+        }
+        let plain = try #require(x(LabeledContent("Name", value: "Value")._probe("p")))
+        // A column around the row carries its guide; the box adds its 5 pt padding.
+        #expect(x(VStack { LabeledContent("Name", value: "Value") }._probe("p")) == plain)
+        #expect(x(GroupBox("Rows") { LabeledContent("Name", value: "Value") }._probe("p")) == plain - 5)
+        #expect(x(GroupBox { LabeledContent("Name", value: "Value") }._probe("p")) == plain - 5)
+        // 8 between two boxes, whatever their edges hold.
+        let boxes = runtime(VStack { GroupBox("A") { Text("Hi") }._probe("a"); GroupBox("B") { Text("Hi") }._probe("b") }).probeFrames
+        #expect((boxes["b"]?.minY ?? 0) - (boxes["a"]?.maxY ?? 0) == 8)
+    }
+
     struct CardFormStyle: FormStyle {
         func makeBody(configuration: Configuration) -> some View {
             VStack(alignment: .leading, spacing: 4) {

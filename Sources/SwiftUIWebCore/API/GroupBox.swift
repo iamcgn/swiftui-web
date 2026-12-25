@@ -123,9 +123,32 @@ extension DefaultGroupBoxStyle: GroupBoxStyle {
             if !configuration.label.isEmpty {
                 configuration.label.font(.subheadline).padding(.leading, PlatformMetrics.groupBoxLabelInset)
             }
-            configuration.content
+            // The content is a column of its own (groupbox/form: a toggle centred over a wider
+            // row, the two at their own distance), inside one card.
+            VStack { configuration.content }
                 .modifier(_GroupBoxCard())
         }
+        .modifier(_GroupBoxSpacing())
+    }
+}
+
+/// A group box keeps the plain distance from its neighbours (8 from another box, a text's own
+/// distance from a text: 8.15 under one, 4.74 above one; groupbox/form, macOS 27), not the
+/// distances of the label and content at its edges.
+package struct _GroupBoxSpacing: ViewModifier {
+    nonisolated package init() {}
+    package typealias Body = Never
+
+    package static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        GroupBoxSpacingNode(context)
+    }
+}
+
+@MainActor
+package final class GroupBoxSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _GroupBoxSpacing> {
+    // iOS is unmeasured: the edges' own distances, as before.
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        environment.platformProfile.isIOS ? target.layoutSpacing : ViewSpacing()
     }
 }
 
