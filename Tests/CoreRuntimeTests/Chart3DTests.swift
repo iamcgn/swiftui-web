@@ -11,6 +11,7 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 import Charts
 
+#if !os(WASI)
 @Suite @MainActor struct Chart3DTests {
     private struct Sample: Identifiable { let id: Int; let x, y, z: Double }
 
@@ -95,3 +96,4 @@ import Charts
         #expect(fills.count >= 16 * 16)
     }
 }
+#endif
