@@ -729,6 +729,9 @@ public struct _SwipeActionSet {
     package let edge: HorizontalEdge
     package let allowsFullSwipe: Bool
     package let content: AnyView
+    /// Told true when the set's actions come into view and false when they go
+    /// (`swipeActions(...onPresentationChanged:)`).
+    package var onPresentationChanged: ((Bool) -> Void)? = nil
 }
 
 package struct SwipeActionsKey: LayoutValueKey {
@@ -754,6 +757,19 @@ extension View {
     nonisolated public func swipeActions<T: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> T) -> some View {
         modifier(_SwipeActionsModifier(set: _SwipeActionSet(edge: edge, allowsFullSwipe: allowsFullSwipe, content: AnyView(content()))))
     }
+
+    /// Swipe actions that report when they come into view (`true`) and go (`false`), as a swipe
+    /// opens and shuts the row (iOS 27).
+    nonisolated public func swipeActions(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> some View,
+                                         onPresentationChanged: @escaping (Bool) -> Void) -> some View {
+        modifier(_SwipeActionsModifier(set: _SwipeActionSet(edge: edge, allowsFullSwipe: allowsFullSwipe, content: AnyView(content()),
+                                                            onPresentationChanged: onPresentationChanged)))
+    }
+
+    /// Makes a scroll view or custom container keep one row's swipe actions open at a time (iOS
+    /// 27). Only a `List` swipes rows here, and a list already does that, as on iOS, where this
+    /// is a no-op on a list.
+    nonisolated public func swipeActionsContainer() -> some View { self }
 }
 
 /// A swipe action's cell: a full-height fill (red for the destructive role, else the tint or
