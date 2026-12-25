@@ -39,11 +39,12 @@ import UIKit
         box.addSubview(child)
         #expect(window.hitTest(CGPoint(x: 130, y: 20), with: nil) === child)
         #expect(window.hitTest(CGPoint(x: 110, y: 20), with: nil) === box)
-        // Once it ends, the model's place is where it is.
+        // Once it ends, the model's place is where it is (x 210 is in the box, left of the child).
         _ = scene.advanceFrame(elapsed: 0.6)
         #expect(animator.state == .inactive)
-        #expect(window.hitTest(CGPoint(x: 220, y: 20), with: nil) === box)
-        #expect(window.hitTest(CGPoint(x: 120, y: 20), with: nil) !== box)
+        #expect(window.hitTest(CGPoint(x: 210, y: 20), with: nil) === box)
+        #expect(window.hitTest(CGPoint(x: 230, y: 20), with: nil) === child)
+        #expect(window.hitTest(CGPoint(x: 120, y: 20), with: nil) === window)
     }
 
     @Test func manualHitTestingUsesTheModel() {
