@@ -132,11 +132,69 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     }
 
     /// Shows `viewControllers` (one page; two only with a mid spine, which shows the first).
-    /// A programmatic change tells the delegate nothing, as in UIKit, where only gesture-driven
-    /// transitions (a drag, a tap on the page control) report `didFinishAnimating`.
+    /// Animated, a scrolling controller on screen slides the new page in from the side
+    /// `direction` names and calls `completion` when it lands; `viewControllers` reads the new
+    /// pages at once. A programmatic change tells the delegate nothing, as in UIKit, where only
+    /// gesture-driven transitions (a drag, a tap on the page control) report `didFinishAnimating`.
     open func setViewControllers(_ viewControllers: [UIViewController]?, direction: NavigationDirection, animated: Bool, completion: ((Bool) -> Void)? = nil) {
+        finishSlide()
+        if animated, let target = viewControllers?.first, canSlide(to: target) {
+            slide(to: viewControllers ?? [], forward: direction == .forward, notifiesDelegate: false, completion: completion)
+            return
+        }
         showPages(viewControllers, notifiesDelegate: false)
         completion?(true)
+    }
+
+    // MARK: Sliding to a page (an animated setViewControllers, a tap on the page control)
+
+    /// A slide in flight: the page coming in, the slot it comes in from, and what to report.
+    private struct Slide {
+        var target: UIViewController
+        var slot: Int
+        var previous: [UIViewController]
+        var notifiesDelegate: Bool
+        var completion: ((Bool) -> Void)?
+    }
+    private var activeSlide: Slide?
+
+    private func canSlide(to target: UIViewController) -> Bool {
+        transitionStyle == .scroll && viewIfLoaded?.window != nil && pitch > 0
+            && viewControllers?.first.map { $0 !== target } == true && !scrollView.isDragging
+    }
+
+    /// Puts `pages`' first page in the slot after (or before) the current one and scrolls to it;
+    /// the page moves to the middle slot when the scroll lands (`finishSlide`).
+    private func slide(to pages: [UIViewController], forward: Bool, notifiesDelegate: Bool, completion: ((Bool) -> Void)?) {
+        guard let target = pages.first else { return }
+        let previous = viewControllers ?? []
+        let slot = forward ? 2 : 0
+        viewControllers = pages
+        clear(slot: slot)
+        install(target, in: slot)
+        target.view.frame = CGRect(origin: .zero, size: slots[slot].bounds.size)
+        updatePageControl()
+        activeSlide = Slide(target: target, slot: slot, previous: previous, notifiesDelegate: notifiesDelegate, completion: completion)
+        let distance = CGFloat(slot) * pitch
+        scrollView.setContentOffset(horizontal ? CGPoint(x: distance, y: 0) : CGPoint(x: 0, y: distance), animated: true)
+    }
+
+    /// The slide's scroll landed.
+    public func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { finishSlide() }
+
+    /// Ends a slide in flight (where it landed, or at once when something else needs the
+    /// pages): the new page takes the middle slot and the offset recentres on it.
+    private func finishSlide() {
+        guard let slide = activeSlide else { return }
+        activeSlide = nil
+        for index in slots.indices where index != slide.slot { clear(slot: index) }
+        if let pageView = slide.target.viewIfLoaded { slots[1].addSubview(pageView) }
+        scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch)
+        viewIfLoaded?.setNeedsLayout()
+        if slide.notifiesDelegate {
+            delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: slide.previous, transitionCompleted: true)
+        }
+        slide.completion?(true)
     }
 
     private func showPages(_ viewControllers: [UIViewController]?, notifiesDelegate: Bool) {
@@ -186,6 +244,8 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     open override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         guard let view = viewIfLoaded else { return }
+        // A finger stopped the slide's scroll short: the slide ends where the page was going.
+        if activeSlide != nil, !scrollView.isAnimatingScroll { finishSlide() }
         let size = pageSize
         let spacing = interPageSpacing
         if horizontal {
@@ -198,7 +258,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             for (index, slot) in slots.enumerated() { slot.frame = CGRect(x: 0, y: spacing / 2 + CGFloat(index) * (size.height + spacing), width: size.width, height: size.height) }
         }
         for slot in slots { for subview in slot.subviews { subview.frame = CGRect(origin: .zero, size: slot.bounds.size) } }
-        if !scrollView.isDragging, !scrollView.isDecelerating { scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch) }
+        if !scrollView.isDragging, !scrollView.isDecelerating, activeSlide == nil { scrollView.contentOffset = horizontal ? CGPoint(x: pitch, y: 0) : CGPoint(x: 0, y: pitch) }
         pageControl.isHidden = !showsIndicator
         if showsIndicator {
             let width = pageControl.sizeThatFits(.zero).width
@@ -218,12 +278,18 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         let index = dataSource.presentationIndex(for: self)
         let target = pageControl.currentPage > index ? dataSource.pageViewController(self, viewControllerAfter: current) : pageControl.currentPage < index ? dataSource.pageViewController(self, viewControllerBefore: current) : nil
         guard let target else { return }
-        showPages([target], notifiesDelegate: true)
+        finishSlide()
+        if canSlide(to: target) {
+            slide(to: [target], forward: pageControl.currentPage > index, notifiesDelegate: true, completion: nil)
+        } else {
+            showPages([target], notifiesDelegate: true)
+        }
     }
 
     // MARK: Dragging between pages
 
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        finishSlide()
         guard let current = viewControllers?.first, let dataSource else { return }
         neighbours = (dataSource.pageViewController(self, viewControllerBefore: current), dataSource.pageViewController(self, viewControllerAfter: current))
         if let before = neighbours.before { install(before, in: 0) }

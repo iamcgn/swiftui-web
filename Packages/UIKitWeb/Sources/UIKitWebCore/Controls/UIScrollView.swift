@@ -489,9 +489,64 @@ open class UIScrollView: UIView {
 
     override open var clipsHitTesting: Bool { true }
 
+    /// Moves the content to `offset`. Animated, the content glides there over
+    /// `scrollAnimationDuration` with an ease-in-out curve, the delegate hearing
+    /// `scrollViewDidScroll(_:)` each frame and `scrollViewDidEndScrollingAnimation(_:)` when it
+    /// lands; a finger on the content, a drag or an unanimated change stops it where it is.
+    /// Nothing animates (and nothing is reported) when the content is already there.
     open func setContentOffset(_ offset: CGPoint, animated: Bool) {
-        contentOffset = clamped(offset)
-        if animated { delegate?._webDidEndScrollingAnimation(self) }
+        let target = clamped(offset)
+        scrollAnimation = nil
+        guard animated else {
+            contentOffset = target
+            return
+        }
+        guard target != contentOffset else { return }
+        stopMomentum()
+        scrollAnimation = ScrollAnimation(from: contentOffset, to: target)
+        showIndicators()
+        UIKitScene.shared.beginDecelerating(self)
+    }
+
+    /// How long an animated `setContentOffset` takes (approximate: UIKit's is about 0.3 s).
+    static let scrollAnimationDuration = 0.3
+
+    /// An animated `setContentOffset` in flight.
+    private struct ScrollAnimation {
+        var from: CGPoint
+        var to: CGPoint
+        var elapsed: Double = 0
+    }
+    private var scrollAnimation: ScrollAnimation?
+
+    /// Whether an animated `setContentOffset` is still moving the content.
+    var isAnimatingScroll: Bool { scrollAnimation != nil }
+
+    /// Moves an animated `setContentOffset` on by `elapsed` seconds; false once it has landed or
+    /// something else moved the content (a drag, an unanimated change), which stops it.
+    private func advanceScrollAnimation(elapsed: Double) -> Bool {
+        guard var animation = scrollAnimation else { return false }
+        let expected = position(of: animation)
+        guard contentOffset == expected else {
+            scrollAnimation = nil
+            return false
+        }
+        animation.elapsed += elapsed
+        let done = animation.elapsed >= Self.scrollAnimationDuration
+        scrollAnimation = done ? nil : animation
+        contentOffset = done ? animation.to : position(of: animation)
+        if done {
+            delegate?._webDidEndScrollingAnimation(self)
+            fadeIndicators()
+            return false
+        }
+        return true
+    }
+
+    private func position(of animation: ScrollAnimation) -> CGPoint {
+        let t = AnimationCurve.easeInOut.value(at: min(1, animation.elapsed / Self.scrollAnimationDuration))
+        return CGPoint(x: animation.from.x + (animation.to.x - animation.from.x) * t,
+                       y: animation.from.y + (animation.to.y - animation.from.y) * t)
     }
 
     open func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
@@ -685,6 +740,7 @@ open class UIScrollView: UIView {
 
     /// Carries the content by `elapsed` seconds of momentum; false when it has stopped.
     func advanceMomentum(elapsed: Double) -> Bool {
+        if scrollAnimation != nil { return advanceScrollAnimation(elapsed: elapsed) }
         guard var velocity = momentum else { return false }
         let target = clamped(CGPoint(x: contentOffset.x + velocity.x * elapsed, y: contentOffset.y + velocity.y * elapsed))
         let hitEdge = target.x != contentOffset.x + velocity.x * elapsed || target.y != contentOffset.y + velocity.y * elapsed
@@ -705,7 +761,7 @@ open class UIScrollView: UIView {
     /// A finger down on the scroll view or anything in it (its pan recognizer sees the touch
     /// even when a control inside takes it): the scroll view is tracking, and momentum stops.
     fileprivate func _trackTouch(_ down: Bool) {
-        if down { stopMomentum() }
+        if down { stopMomentum(); scrollAnimation = nil }
         _touchDown = down
     }
 
