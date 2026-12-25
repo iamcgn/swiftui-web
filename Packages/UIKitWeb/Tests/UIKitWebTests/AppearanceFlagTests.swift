@@ -57,14 +57,37 @@ import UIKit
         let navigation = UINavigationController(rootViewController: first)
         _ = window(root: navigation)
         let scene = UIKitScene.shared
-        #expect(first.calls == ["willAppear false", "isAppearing false", "didAppear false"])
+        #expect(first.calls == ["willAppear false", "didAppear false"])
         first.calls = []
         let second = Logged()
         navigation.pushViewController(second, animated: true)
         scene.layout(in: size)
         _ = scene.advanceFrame(elapsed: 0.5)
-        #expect(second.calls.first == "willAppear true")
-        #expect(second.calls.last == "didAppear true")
+        // Each screen goes through one transition: no appearance as the pushed screen
+        // becomes a child, then the slide's, animated.
+        #expect(second.calls == ["willAppear true", "didAppear true"])
         #expect(first.calls == ["willDisappear true", "didDisappear true"])
+    }
+
+    @Test func containersReachOnlyTheScreenOnShow() {
+        // A navigation stack appearing reaches its top screen, not the ones it covers.
+        let bottom = Logged(), top = Logged()
+        let navigation = UINavigationController(rootViewController: bottom)
+        navigation.pushViewController(top, animated: false)
+        _ = window(root: navigation)
+        #expect(top.calls == ["willAppear false", "didAppear false"])
+        #expect(bottom.calls.isEmpty)
+
+        // A tab bar reaches its selected tab; switching tabs moves the transition across.
+        let one = Logged(), two = Logged()
+        let tabs = UITabBarController()
+        tabs.viewControllers = [one, two]
+        _ = window(root: tabs)
+        #expect(one.calls == ["willAppear false", "didAppear false"])
+        #expect(two.calls.isEmpty)
+        one.calls = []
+        tabs.selectedIndex = 1
+        #expect(one.calls == ["willDisappear false", "didDisappear false"])
+        #expect(two.calls == ["willAppear false", "didAppear false"])
     }
 }

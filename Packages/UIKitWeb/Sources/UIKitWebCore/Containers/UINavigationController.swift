@@ -68,6 +68,11 @@ open class UINavigationController: UIViewController {
     }
 
     open var topViewController: UIViewController? { viewControllers.last }
+
+    // The navigation controller starts its screens' appearance transitions as they slide in
+    // and out (showTop); its own transitions reach only the screen on top.
+    override var managesChildAppearance: Bool { true }
+    override var appearanceChildren: [UIViewController] { topViewController.map { [$0] } ?? [] }
     open var visibleViewController: UIViewController? { presentedViewController ?? topViewController }
 
     open override func loadView() {
