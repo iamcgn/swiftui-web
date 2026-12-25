@@ -26,7 +26,8 @@ lists 74 paths that `scripts/gen-goldens.sh shape/` records from real SwiftUI in
 | `AnyShape` | implemented |
 | `Path`: `init()`, `init(_ rect:)`, `init(roundedRect:cornerRadius:style:)`, `init(roundedRect:cornerSize:style:)`, `init(roundedRect:cornerRadii:style:)`, `init(ellipseIn:)`, `init(_ callback:)`, `init?(_ string:)` | implemented; `init(_ cgPath:)` and `cgPath` on Apple platforms only (no CoreGraphics on wasm) |
 | `Path`: `move`, `addLine`, `addQuadCurve`, `addCurve`, `closeSubpath`, `addRect(_:transform:)`, `addRects`, `addLines`, `addEllipse(in:transform:)`, `addRoundedRect(in:cornerSize:style:transform:)`, `addRoundedRect(in:cornerRadii:style:transform:)`, `addArc(center:radius:startAngle:endAngle:clockwise:transform:)`, `addRelativeArc`, `addPath(_:transform:)` | implemented, element for element as Apple |
-| `Path.addArc(tangent1End:tangent2End:radius:transform:)` | implemented from `CGPathAddArcToPoint`'s definition, not verified against SwiftUI |
+| `Path.addArc(tangent1End:tangent2End:radius:transform:)` | as measured on macOS 27.0.1 (`shape/paths.json` `tangent-*`, 2026-12-25, twelve requests, recorded twice, identical): one line to where the arc leaves the first tangent, then cubics of at most a quarter turn; the current point is read through the transform's inverse; an empty path takes the origin as its current point and starts with a move; tangents along one line give the line to `tangent1End` alone; a zero radius or a current point at `tangent1End` gives that line and a curve whose points are all `tangent1End`. Before, the line to the arc's start was added twice and a transform bent the arc from the untransformed current point |
+| Building rules found with them (`move-twice`, `close-twice`, `line-without-a-start`, `quad-without-a-start`, `curve-without-a-start`, `arc-after-close`, `lines-after-move`) | a move straight after a move takes its place; closing a closed subpath adds nothing; a line or curve on a path with no current point adds nothing (the path stays empty); an arc after a closed subpath starts with a move, where a line after one continues from the subpath's start. Ours kept both moves and both closes, added the line or curve, and led to the arc with a line |
 | `Path`: `isEmpty`, `boundingRect` (tight: curves by their extrema), `currentPoint`, `description`, `forEach`, `applying(_:)`, `offsetBy(dx:dy:)`, `contains(_:eoFill:)`, `trimmedPath(from:to:)` | implemented |
 | `Path.strokedPath(_:)` | implemented: the offset outline as CoreGraphics builds it, element for element on lines (curves flattened first); dashes honoured |
 | `Path: Shape` (a `Path` is a view in local coordinates), `Path: LosslessStringConvertible` | implemented |
@@ -195,6 +196,5 @@ modelled.
 
 ## Not yet covered
 
-`addArc(tangent1End:…)` verification, gradients and materials as shape styles,
-`contentShape`/hit testing on shapes, animated shape data (`Animatable` is declared, nothing
-interpolates yet), curve offsetting in `strokedPath` (curves are flattened at up to 96 chords).
+gradients and materials as shape styles,
+`contentShape`/hit testing on shapes, curve offsetting in `strokedPath` (curves are flattened at up to 96 chords).
