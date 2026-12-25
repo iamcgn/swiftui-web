@@ -526,7 +526,7 @@ open class UIScrollView: UIView {
     /// something else moved the content (a drag, an unanimated change), which stops it.
     private func advanceScrollAnimation(elapsed: Double) -> Bool {
         guard var animation = scrollAnimation else { return false }
-        let expected = position(of: animation)
+        let expected = glidePosition(of: animation)
         guard contentOffset == expected else {
             scrollAnimation = nil
             return false
@@ -534,7 +534,7 @@ open class UIScrollView: UIView {
         animation.elapsed += elapsed
         let done = animation.elapsed >= Self.scrollAnimationDuration
         scrollAnimation = done ? nil : animation
-        contentOffset = done ? animation.to : position(of: animation)
+        contentOffset = done ? animation.to : glidePosition(of: animation)
         if done {
             delegate?._webDidEndScrollingAnimation(self)
             fadeIndicators()
@@ -543,8 +543,8 @@ open class UIScrollView: UIView {
         return true
     }
 
-    private func position(of animation: ScrollAnimation) -> CGPoint {
-        let t = AnimationCurve.easeInOut.value(at: min(1, animation.elapsed / Self.scrollAnimationDuration))
+    private func glidePosition(of animation: ScrollAnimation) -> CGPoint {
+        let t = UIKitWebCore.AnimationCurve.easeInOut.value(at: min(1, animation.elapsed / Self.scrollAnimationDuration))
         return CGPoint(x: animation.from.x + (animation.to.x - animation.from.x) * t,
                        y: animation.from.y + (animation.to.y - animation.from.y) * t)
     }
