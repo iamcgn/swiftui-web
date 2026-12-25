@@ -65,8 +65,8 @@ public final class UIKitHostedTree {
     public var safeAreaInsets = UIEdgeInsets.zero {
         didSet {
             guard safeAreaInsets != oldValue else { return }
-            for view in window.subviews { view.safeAreaDidChange() }
-            rootViewController?.viewSafeAreaInsetsDidChange()
+            // Each view and its controller hear it in the next layout pass, as the insets reach it.
+            for view in window.subviews { view.setNeedsSafeAreaCheck(); view.setNeedsLayout() }
             UIKitScene.shared.setNeedsFrame()
         }
     }
@@ -345,14 +345,5 @@ public final class UIKitHostedTree {
         let isHere = (current as? UIView)?.window === window
         guard wasHere || isHere else { return }
         onFocusedTextFieldChange?(focusedTextFieldIdentifier)
-    }
-}
-
-extension UIView {
-    /// The safe area over this subtree changed: every view hears it and lays out again.
-    func safeAreaDidChange() {
-        safeAreaInsetsDidChange()
-        setNeedsLayout()
-        for subview in subviews { subview.safeAreaDidChange() }
     }
 }
