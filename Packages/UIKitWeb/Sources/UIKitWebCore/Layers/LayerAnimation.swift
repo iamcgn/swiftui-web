@@ -121,6 +121,11 @@ final class UIViewAnimationGroup {
     private(set) var entries: [Entry] = []
     /// Scrubbing linearly (`UIViewPropertyAnimator.scrubsLinearly`): the curve is skipped.
     var scrubsLinearly = false
+    /// A property animator's: touches find its views where they show rather than where their
+    /// models are (`isManualHitTestingEnabled` false), or pass them by (`isUserInteractionEnabled`
+    /// false).
+    var hitTestsPresentation = false
+    var blocksInteraction = false
 
     init(duration: Double, delay: Double, curve: AnimationCurve) {
         self.duration = duration

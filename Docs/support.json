@@ -2355,7 +2355,7 @@
         {
           "api": "UIViewPropertyAnimator",
           "status": "partial",
-          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; open: isManualHitTestingEnabled",
+          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; hit testing (2026-12-25): a touch finds the animated views where they show mid-animation, or where their models are with isManualHitTestingEnabled, and isUserInteractionEnabled false lets touches pass them by until the animator ends; open: a view whose size animates is hit-tested within its model size",
           "noFixture": "Motion is not a still: AnimationTests and LayerAnimationRestTests hold the animator's states on the headless clock."
         },
         {
