@@ -238,6 +238,50 @@ import WebGraphics
         #expect(shapes(r).stroke?.1 == 2 && !r.isAnimating)
     }
 
+    struct Shading: View {
+        let model: Model
+        var body: some View {
+            Rectangle().fill(LinearGradient(colors: model.red ? [.red, .blue] : [.blue, .red], startPoint: .leading, endPoint: model.faded ? .bottomTrailing : .trailing))
+                .frame(width: 40, height: 40)
+        }
+    }
+
+    /// A shape view's gradient tweens to another of its kind with as many stops: the stops'
+    /// colours and the gradient's points (modelled on SwiftUI's, not measured).
+    @Test func shapeViewsTweenBetweenGradients() {
+        func gradient(_ r: Runtime) -> DisplayGradient? {
+            for command in r.render(scale: 2).commands { if case .fillGradient(_, let gradient, _) = command { return gradient } }
+            return nil
+        }
+        let model = Model()
+        let r = runtime(Shading(model: model))
+        let before = gradient(r)
+        withAnimation(.linear(duration: 1)) { model.red = false; model.faded = true }
+        relayout(r)
+        r.advanceAnimations(elapsed: 0.5)
+        let middle = gradient(r)
+        #expect(r.isAnimating && middle != before)
+        let red = before!.stops.first!.color, blue = before!.stops.last!.color
+        #expect(middle?.stops.first.map { abs($0.color.red - (blue.red + red.red) / 2) < 0.01 && abs($0.color.blue - (blue.blue + red.blue) / 2) < 0.01 } == true)
+        r.advanceAnimations(elapsed: 0.5)
+        let after = gradient(r)
+        #expect(!r.isAnimating && after != middle)
+        #expect(after?.stops.first?.color == blue && after?.stops.last?.color == red)
+        // A gradient with another count of stops has nothing to tween from: it jumps.
+        struct Counts: View {
+            let model: Model
+            var body: some View {
+                Rectangle().fill(LinearGradient(colors: model.red ? [.red, .blue, .green] : [.blue, .red], startPoint: .leading, endPoint: .trailing)).frame(width: 40, height: 40)
+            }
+        }
+        let other = Model()
+        let jumping = runtime(Counts(model: other))
+        withAnimation(.linear(duration: 1)) { other.red = false }
+        relayout(jumping)
+        #expect(!jumping.isAnimating)
+        #expect(gradient(jumping) != nil && gradient(jumping) == gradient(runtime(Counts(model: other))))
+    }
+
     struct Sliding: View {
         let model: Model
         var body: some View {

@@ -92,3 +92,9 @@ starts from what is shown, one without an animation jumps.
 `AnimationTests.shapeViewsTweenTheirShapeStrokeAndColour` holds a ring's trim and line width
 and a rounded rectangle's colour halfway and at the end. No golden: an animation's middle
 frame cannot be captured from the harness.
+
+A gradient fill or stroke tweens to another gradient of its kind (linear, radial, elliptical,
+angular) with as many stops: each stop's colour and location, and the gradient's points, radii
+and angles. Gradients with different stop counts, a gradient and a colour, and other styles
+jump (`AnimationTests.shapeViewsTweenBetweenGradients`). This is modelled on SwiftUI's
+behaviour, not measured.
