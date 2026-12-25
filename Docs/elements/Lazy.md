@@ -29,10 +29,15 @@ the bottom of the available height.
 **Grids.** `_LazyGridLayout` is a `Layout`: the `GridItem`s are the tracks across the minor axis
 (columns of a vertical grid); cells flow line by line, one per track, in order (a horizontal
 grid flows column by column). Fixed tracks take their size; the remaining space (the proposal
-less fixed tracks and the item spacings, 8 by default) is shared equally by the flexible tracks,
-each clamped to its bounds with the remainder not redistributed (a 280 grid with 60 fixed and
-two flexible tracks capped at 80 gets 102 and 80, not 102 and 122); an adaptive track becomes
-`floor((room + spacing) / (minimum + spacing))` tracks of the shared width. A line is as tall as
+less fixed tracks and the item spacings, 8 by default) is shared by the flexible and adaptive
+items one after another: each is offered what is left divided by the items still to come and
+clamped to its bounds, and what it leaves or takes beyond its share changes what the later ones
+are offered (`lazy/grid-tracks`). So a 280 grid with 60 fixed and two flexible tracks gets 102
+and 80 when the second is capped at 80, and 80 and 124 when the first is. An adaptive item
+becomes `floor((room + spacing) / (minimum + spacing))` tracks of its share's width, each at
+most its maximum. Minimums that do not fit make the grid wider than its proposal: it reports the
+tracks' total, shares that width again when it is placed, and its tracks start at its leading
+edge when they are still wider than it. A line is as tall as
 its tallest cell (each cell proposed its track's width), lines are `spacing` (8) apart. The grid
 takes the proposed size across the minor axis and places its tracks in it by its alignment
 (centred by default, so a grid narrower than its frame is centred); cells align in their cell by
@@ -101,6 +106,28 @@ it was 284 pt further down), and the second section's rows report nothing. A lon
 forced display and layout pass change nothing. The positions in the table above for those two
 steps are therefore held by the pictures (0.00 % on the CoreGraphics painter), and their
 probes are not compared (`ignoredProbes`).
+
+## Measured (macOS 27.0.1, `lazy/grid-tracks`, 2026-12-25)
+
+One line of cells per grid, spacing 8 between tracks; widths in points.
+
+| Columns | In | Tracks | Probe |
+|---|---|---|---|
+| `.flexible(maximum: 80)`, `.flexible()`, `.fixed(60)` | 280 | 80, 124, 60 | `cappedFirst` |
+| `.flexible()`, `.flexible(maximum: 40)` | 280 | 136, 40 (184 centred, x 48) | `cappedLast` |
+| `.flexible(maximum: 50)`, `.flexible(maximum: 70)`, `.flexible()` | 280 | 50, 70, 144 | `cascade` |
+| `.flexible(minimum: 150)`, `.flexible()` | 200 | 150, 42 | `minFirst` |
+| `.flexible()`, `.flexible(minimum: 150)` | 200 | 123, 150 from x −27: the grid is 254 wide (96 + 8 + 150 as measured in 200), centred in its 200 frame, and its tracks are shared again in 254 | `minLast` |
+| three with minimums 120, 120 and none | 200 | 120, 120, 10 from x −33 (266 wide) | `minBoth` |
+| `.flexible(minimum: 100, maximum: 110)`, `.flexible(maximum: 30)`, `.flexible()` | 280 | 100, 30, 134 | `bounded` |
+| three `.flexible()` | 200 | 61.33 each, unrounded | `thirds` |
+| `.adaptive(minimum: 50, maximum: 60)` | 280 | four of 60 (264 centred, x 8) | `adaptiveMax` |
+| `.adaptive(minimum: 40)`, `.flexible()` | 280 | three of 40, then 136 | `adaptiveMixed` |
+| `.fixed(100)`, `.adaptive(minimum: 40, maximum: 45)` with spacing 2 | 280 | 100, then four of 41.5 two apart | `adaptiveFixed` |
+
+Not measured: what an adaptive item capped by its maximum leaves for a later flexible track
+(ours passes on the width its tracks did not use), overflowing tracks under a leading or
+trailing grid alignment, and the same cases in a `LazyHGrid`.
 
 ## Verification (2026-09-04, laziness and pinning 2026-09-19)
 
