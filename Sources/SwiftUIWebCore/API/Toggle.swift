@@ -273,19 +273,24 @@ extension View {
 
 // MARK: - Style bodies
 
-/// The label a control shows: hidden by `labelsHidden`, dimmed when disabled, in `.body` (macOS:
-/// 9 and 11 pt for the mini and small control sizes, toggle/looks).
+/// The label a control shows: hidden by `labelsHidden`, dimmed when disabled, in `.body` at
+/// every control size (toggle/sizes, stepper/sizes). A macOS checkbox's label alone follows the
+/// control size: 9 and 11 pt at mini and small.
 package struct _ControlLabel<Content: View>: View {
     package let label: Content
+    package var followsControlSize = false
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.platformProfile) private var profile
     @Environment(\.controlSize) private var controlSize
 
-    package init(label: Content) { self.label = label }
+    package init(label: Content, followsControlSize: Bool = false) {
+        self.label = label
+        self.followsControlSize = followsControlSize
+    }
 
     private var font: Font {
-        guard !profile.isIOS else { return .body }
+        guard !profile.isIOS, followsControlSize else { return .body }
         switch controlSize {
         case .mini: return .system(size: PlatformMetrics.controlMiniFontSize)
         case .small: return .system(size: PlatformMetrics.controlSmallFontSize)
@@ -308,10 +313,22 @@ struct _CheckboxToggleBody: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
 
+    @Environment(\.platformProfile) private var profile
+
+    /// macOS: a mini box's label sits 1 pt from it and a small one's 4 (toggle/sizes).
+    private var spacing: CGFloat {
+        guard !profile.isIOS else { return PlatformMetrics.checkboxLabelSpacing }
+        switch controlSize {
+        case .mini: return PlatformMetrics.checkboxMiniLabelSpacing
+        case .small: return PlatformMetrics.checkboxSmallLabelSpacing
+        default: return PlatformMetrics.checkboxLabelSpacing
+        }
+    }
+
     var body: some View {
-        HStack(alignment: ._iconCenter, spacing: PlatformMetrics.checkboxLabelSpacing) {
+        HStack(alignment: ._iconCenter, spacing: spacing) {
             _CheckboxControl(isOn: configuration.isOn, isMixed: configuration.isMixed, size: controlSize)
-            _ControlLabel(label: configuration.label)
+            _ControlLabel(label: configuration.label, followsControlSize: true)
         }
     }
 }
@@ -383,7 +400,8 @@ public struct _CheckboxControl: View {
     }
 }
 
-/// The 54 × 24 macOS switch (or the small one grouped forms use; the mini and small control sizes).
+/// The 54 × 24 macOS switch (or the small one grouped forms use; 36 × 16 to 80 × 36 for the
+/// other control sizes).
 public struct _SwitchControl: View {
     package let isOn: Bool
     package let small: Bool

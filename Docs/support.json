@@ -230,11 +230,12 @@
         {
           "api": "Toggle (isOn:label:, title, image, systemImage, configuration) / ToggleStyle / ToggleStyleConfiguration / toggleStyle",
           "status": "partial",
-          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (approximate from macOS 26.6), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18)",
+          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (measured on macOS 27.0.1, toggle/sizes, 2026-12-23: 12 / 14 / 16 / 18 / 18 pt boxes with 9 / 11 / 13 pt labels, 36 × 16 to 80 × 36 switches with their knobs, a switch's label the body font at every size), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18)",
           "fixtures": [
             "toggle/basic",
             "toggle/styles",
-            "toggle/steps"
+            "toggle/steps",
+            "toggle/sizes"
           ]
         },
         {
@@ -307,10 +308,11 @@
         {
           "api": "Picker (title, string, custom label, systemImage, image, sources, currentValueLabel) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette, navigationLink) / pickerStyle / tag / WheelPickerStyle",
           "status": "partial",
-          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling); currentValueLabel stands in for the selected option on a menu picker's button (other styles show the options), and every systemImage, image (asset) and sources form of the title (2026-12-13) WheelPickerStyle (.wheel, iOS) opens the options as a menu does (2026-12-17).",
+          "notes": "macOS pop-up button, segmented control and radio group geometry measured; the pop-up at every controlSize (picker/sizes, macOS 27: 16, 20, 24, 28 and 36 tall, 9, 11 and 13 pt options, capsules at large and extraLarge; 2026-12-23); segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling); currentValueLabel stands in for the selected option on a menu picker's button (other styles show the options), and every systemImage, image (asset) and sources form of the title (2026-12-13) WheelPickerStyle (.wheel, iOS) opens the options as a menu does (2026-12-17).",
           "fixtures": [
             "picker/basic",
             "picker/forms",
+            "picker/sizes",
             "picker/steps"
           ]
         },
@@ -326,10 +328,11 @@
         {
           "api": "Stepper (value/step/bounds, closure and format forms, onEditingChanged)",
           "status": "partial",
-          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; the host's increment and decrement (assistive technology, or the arrow keys on the focused stepper) step it (ControlTests); the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18); the iOS control re-measured on the simulator goldens (2026-12-23): a 93 × 32 capsule (238), also around a list row's line, black glyphs, and a disabled stepper drawn like an enabled one",
+          "notes": "20 × 24 chevron button pair 8 pt after the body label (macOS 27; 26.2 drew it 26 tall), 13 × 16 to 30 × 36 at the other control sizes with the label still the body font (stepper/sizes, 2026-12-23); top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; the host's increment and decrement (assistive technology, or the arrow keys on the focused stepper) step it (ControlTests); the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18); the iOS control re-measured on the simulator goldens (2026-12-23): a 93 × 32 capsule (238), also around a list row's line, black glyphs, and a disabled stepper drawn like an enabled one",
           "fixtures": [
             "stepper/basic",
-            "stepper/steps"
+            "stepper/steps",
+            "stepper/sizes"
           ]
         },
         {
