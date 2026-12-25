@@ -1,6 +1,8 @@
 // The appearance callbacks' animated flag (App/UIViewController.swift): a transition passes
 // one flag to all of its callbacks, so an animated presentation or push reports true in
 // viewIsAppearing and the did-callbacks as in the will-callbacks, and an unanimated one false.
+// viewIsAppearing runs in every appearance (a pushed screen as its slide starts, a selected
+// tab, a container's children), once, with the view in the window and before viewDidAppear.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -57,15 +59,18 @@ import UIKit
         let navigation = UINavigationController(rootViewController: first)
         _ = window(root: navigation)
         let scene = UIKitScene.shared
-        #expect(first.calls == ["willAppear false", "didAppear false"])
+        #expect(first.calls == ["willAppear false", "isAppearing false", "didAppear false"])
         first.calls = []
         let second = Logged()
         navigation.pushViewController(second, animated: true)
         scene.layout(in: size)
+        // The pushed screen is in the hierarchy as the slide starts, so viewIsAppearing runs
+        // then, and viewDidAppear once the slide ends.
+        #expect(second.calls == ["willAppear true", "isAppearing true"])
         _ = scene.advanceFrame(elapsed: 0.5)
         // Each screen goes through one transition: no appearance as the pushed screen
         // becomes a child, then the slide's, animated.
-        #expect(second.calls == ["willAppear true", "didAppear true"])
+        #expect(second.calls == ["willAppear true", "isAppearing true", "didAppear true"])
         #expect(first.calls == ["willDisappear true", "didDisappear true"])
     }
 
@@ -75,7 +80,7 @@ import UIKit
         let navigation = UINavigationController(rootViewController: bottom)
         navigation.pushViewController(top, animated: false)
         _ = window(root: navigation)
-        #expect(top.calls == ["willAppear false", "didAppear false"])
+        #expect(top.calls == ["willAppear false", "isAppearing false", "didAppear false"])
         #expect(bottom.calls.isEmpty)
 
         // A tab bar reaches its selected tab; switching tabs moves the transition across.
@@ -83,11 +88,64 @@ import UIKit
         let tabs = UITabBarController()
         tabs.viewControllers = [one, two]
         _ = window(root: tabs)
-        #expect(one.calls == ["willAppear false", "didAppear false"])
+        #expect(one.calls == ["willAppear false", "isAppearing false", "didAppear false"])
         #expect(two.calls.isEmpty)
         one.calls = []
         tabs.selectedIndex = 1
         #expect(one.calls == ["willDisappear false", "didDisappear false"])
-        #expect(two.calls == ["willAppear false", "didAppear false"])
+        #expect(two.calls == ["willAppear false", "isAppearing false", "didAppear false"])
+    }
+
+    final class Shared: UIViewController {
+        let name: String
+        let log: Log
+        final class Log { var lines: [String] = [] }
+        init(_ name: String, log: Log) { self.name = name; self.log = log; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); log.lines.append("\(name) will") }
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            // The view is in the window by now.
+            log.lines.append("\(name) is \(view.window != nil)")
+        }
+        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); log.lines.append("\(name) did") }
+    }
+
+    @Test func childrenGetViewIsAppearingTopDownBeforeAnyDidAppear() {
+        // A custom container's children appear with it: every viewIsAppearing, parent first,
+        // runs with the views in the window and before any viewDidAppear.
+        let log = Shared.Log()
+        let parent = Shared("parent", log: log)
+        let child = Shared("child", log: log)
+        parent.addChild(child)
+        parent.view.addSubview(child.view)
+        child.didMove(toParent: parent)
+        _ = window(root: parent)
+        #expect(log.lines == ["parent will", "child will", "parent is true", "child is true", "parent did", "child did"])
+
+        // A child added once the parent is on screen gets its own transition, viewIsAppearing
+        // included, when it moves to its parent.
+        log.lines = []
+        let late = Shared("late", log: log)
+        parent.addChild(late)
+        parent.view.addSubview(late.view)
+        late.didMove(toParent: parent)
+        #expect(log.lines == ["late will", "late is true", "late did"])
+    }
+
+    @Test func viewIsAppearingRunsOncePerTransition() {
+        // Showing a screen again is a new transition with its own viewIsAppearing; one
+        // transition never delivers it twice.
+        let one = Logged(), two = Logged()
+        let tabs = UITabBarController()
+        tabs.viewControllers = [one, two]
+        _ = window(root: tabs)
+        tabs.selectedIndex = 1
+        tabs.selectedIndex = 0
+        #expect(one.calls == ["willAppear false", "isAppearing false", "didAppear false",
+                              "willDisappear false", "didDisappear false",
+                              "willAppear false", "isAppearing false", "didAppear false"])
+        UIKitScene.shared.layout(in: size)
+        #expect(one.calls.filter { $0.hasPrefix("isAppearing") }.count == 2)
     }
 }
