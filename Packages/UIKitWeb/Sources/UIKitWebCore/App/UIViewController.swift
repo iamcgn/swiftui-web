@@ -268,18 +268,22 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
             for child in children { child.beginAppearanceTransition(false, animated: animated) }
         }
         appearing = isAppearing
+        appearanceAnimated = animated
     }
 
     private var appearing = false
+    /// Whether the transition under way animates: the did-callbacks report what the
+    /// will-callbacks did, as UIKit passes one flag to both.
+    private var appearanceAnimated = false
 
     open func endAppearanceTransition() {
         if appearing {
             hasAppeared = true
-            viewDidAppear(false)
+            viewDidAppear(appearanceAnimated)
             runFirstAppearanceWork()
         } else {
             hasAppeared = false
-            viewDidDisappear(false)
+            viewDidDisappear(appearanceAnimated)
             runDismissWork()
         }
         for child in children { child.endAppearanceTransition() }
@@ -337,7 +341,7 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
     func completeAppearanceIfPending() {
         guard pendingAppearance else { return }
         pendingAppearance = false
-        viewIsAppearing(false)
+        viewIsAppearing(appearanceAnimated)
         endAppearanceTransition()
     }
 
