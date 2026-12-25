@@ -1223,7 +1223,12 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        // Text wraps at the proposed width; an unspecified or infinite width means one line.
+        rendererSize(proposal) ?? naturalSize(proposal)
+    }
+
+    /// The size the text lays out at: it wraps at the proposed width, and an unspecified or
+    /// infinite width means one line.
+    private func naturalSize(_ proposal: ProposedViewSize) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         var size = textLayout(width: width, height: proposal.height).size
         let shift = baselineShift
@@ -1231,11 +1236,18 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         return size
     }
 
+    /// The size a text renderer gives the text view (`TextRenderer.sizeThatFits(proposal:text:)`).
+    private func rendererSize(_ proposal: ProposedViewSize) -> CGSize? {
+        guard let renderer = environment._textRenderer else { return nil }
+        return renderer.sizeThatFits(proposal: proposal, text: TextProxy { [unowned self] in self.naturalSize($0) })
+    }
+
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         let layout = textLayout(width: width, height: proposal.height)
         let shift = baselineShift
-        return ViewDimensions(size: CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down), explicit: [
+        let size = rendererSize(proposal) ?? CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down)
+        return ViewDimensions(size: size, explicit: [
             VerticalAlignment.firstTextBaseline.key: layout.firstBaseline + shift.up,
             VerticalAlignment.lastTextBaseline.key: layout.lastBaseline + shift.up,
             // A text as a label's icon aligns half a cap height above its baseline, like the
