@@ -84,7 +84,7 @@ import UIKit
         #expect(segments.intrinsicContentSize == CGSize(width: 88, height: 31) && segments.sizeThatFits(.zero) == CGSize(width: 88, height: 32))
         let toggle = UISwitch()
         toggle.frame = CGRect(x: 0, y: 0, width: 10, height: 10)
-        #expect(toggle.frame.size == CGSize(width: 68, height: 30) && toggle.intrinsicContentSize.width == 66 && toggle.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width == 68)
+        #expect(toggle.frame.size == CGSize(width: 63, height: 28) && toggle.intrinsicContentSize.width == 61 && toggle.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width == 63)
         let progress = UIProgressView(progressViewStyle: .default)
         progress.frame = CGRect(x: 0, y: 0, width: 100, height: 8)
         #expect(progress.frame.height == 4)

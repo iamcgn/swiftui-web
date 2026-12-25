@@ -1814,7 +1814,7 @@
         {
           "api": "UISwitch",
           "status": "full",
-          "notes": "68 × 30 on iOS 26 with the 2 pt alignment inset, isOn / setOn(_:animated:), onTintColor / thumbTintColor, a tap or a pan toggles, valueChanged through UIAction, a switch in the semantics tree",
+          "notes": "63 × 28 as on iOS 27.2 (a 37 × 24 knob 2 pt in, the off track the tertiary label colour; 68 × 30 for fixtures whose golden is still from iOS 26, decision 0028) with the 2 pt alignment inset, isOn / setOn(_:animated:), onTintColor / thumbTintColor, a tap or a pan toggles, valueChanged through UIAction, a switch in the semantics tree",
           "fixtures": [
             "uikit/controls/basic",
             "uikit/controls/intrinsic",

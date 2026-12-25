@@ -29,7 +29,8 @@ struct UIKitFixtureHost: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         UIKitProbes.reset()
-        let instance = fixture.instantiate()
+        // A fixture whose golden is still from iOS 26 gets that system's controls (decision 0028).
+        let instance = fixture.withGoldenBaseline { fixture.instantiate() }
         box.instance = instance
         currentHostedInstance = instance
         currentHostedCapturesWindow = fixture.capturesWindow
@@ -43,7 +44,7 @@ struct UIKitFixtureHost: UIViewControllerRepresentable {
 /// A UIKit fixture as a gallery fixture: hosted, with its steps as steps.
 @MainActor func hostedFixture(_ uikit: UIKitFixture) -> Fixture {
     let steps = uikit.stepNames.enumerated().map { index, name in
-        FixtureStep<UIKitFixtureBox>(name) { box in box.instance?.steps[index].run() }
+        FixtureStep<UIKitFixtureBox>(name) { box in uikit.withGoldenBaseline { box.instance?.steps[index].run() } }
     }
     // The width class follows the fixture's width as the simulator harness's window does
     // (500 and up is regular: the iPad's split views, uikit/split/*).

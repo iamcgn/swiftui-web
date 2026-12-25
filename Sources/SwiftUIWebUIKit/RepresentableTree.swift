@@ -29,6 +29,18 @@ final class RepresentableTree: _PlatformViewTree {
         if scene.imageRasterizer == nil, let rasterizer = imageRasterizer { scene.imageRasterizer = rasterizer }
     }
 
+    /// Runs a representable's make or update step with the control metrics of the
+    /// environment's baseline for the UIKit views it creates: iOS 26's under the previous
+    /// platform profile (a fixture whose golden is from iOS 26, decision 0028), iOS 27's
+    /// otherwise.
+    static func withBaseline<Result>(of environment: EnvironmentValues, _ body: () -> Result) -> Result {
+        let scene = UIKitScene.shared
+        let saved = scene._usesIOS26Metrics
+        scene._usesIOS26Metrics = environment.platformProfile.isPreviousBaseline
+        defer { scene._usesIOS26Metrics = saved }
+        return body()
+    }
+
     /// `UIPasteboard.general` reads the runtime's text when it copied more recently, and its
     /// own writes reach the runtime's pasteboard.
     func connectPasteboard(_ bridge: _PasteboardBridge) {
