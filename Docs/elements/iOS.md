@@ -114,9 +114,21 @@ is a material over the top 64 pt: what is behind it blurred under the window col
 text reads 229 to 243 through it and a (242, 242, 247) grouped ground 251, which fits the window
 colour at 0.69; the blur's sigma of 3 pt is fitted, not measured), with a (230, 230, 230)
 hairline along its bottom edge (y 63.5 to 64). Tier C against the 27.2 goldens: `row1` 8.31 →
-0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. The dark appearance is
-not measured (the window colour at the same alpha, no hairline). Fixtures still on the iOS 26.0
+0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. Fixtures still on the iOS 26.0
 goldens keep the tint above (`PlatformMetricsPrevious.swift`).
+
+#### Dark (`ios/dark/nav-scroll`, iOS 27.2, 2026-12-25)
+
+Two identical captures. The sliding large title (`row1`) has nothing over it, as in light. The
+collapsed bar (`row8`) is not the black window colour: black content reads 8 through it (with a
+±1 dither), a (28, 28, 30) list card 18 to 19 (from a list capture that is not in the golden
+set, whose scroll position `scrollTo` does not reproduce), and white 17 pt row text 26 at its
+brightest. The hairline along its bottom (y 63.5 to 64) reads 33 over the bar's 8, 35 over 11
+and 44 over 18: white at about 26/255. Model: the blurred content under (12, 12, 12) at 0.69,
+the hairline white at 26/255, the blur 6 pt. The alpha and the blur are fitted and do not fit
+both readings at once (the card asks for an alpha near 0.63, the text for 0.72 or more), so the
+material is not a plain blend; the mean error over the bar's text is a little over 2 of 255.
+Tier B in Chromium: `row1` 0.83 %, `row8` 0.62 %.
 
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint

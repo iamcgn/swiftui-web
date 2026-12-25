@@ -182,6 +182,9 @@ extension PlatformMetricsTable {
         t.navigationBarMaterialAlpha = 0.69
         t.navigationBarMaterialBlur = 3
         t.navigationBarHairline = RGBA(r: 230, g: 230, b: 230)
+        t.navigationBarMaterialDark = RGBA(r: 12, g: 12, b: 12, a: 0.69)
+        t.navigationBarMaterialBlurDark = 6
+        t.navigationBarHairlineDark = RGBA(r: 255, g: 255, b: 255, a: 26.0 / 255)
         t.navigationTitleInset = 16                                     // the large title starts 16 in (ios/nav/basic pixels)
         t.navigationLargeTitleTop = 64                                  // its line starts 64 down: the S of Settings ends at 101 (ios/nav/basic pixels)
         t.sheetNavigationBarTopInset = 5.5                              // ios/sheet/nav (iOS 27)

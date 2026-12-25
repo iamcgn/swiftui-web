@@ -960,6 +960,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBarMaterialAlpha: Double = 0
     package var navigationBarMaterialBlur: CGFloat = 3
     package var navigationBarHairline: RGBA? = nil
+    // The dark appearance (ios/dark/nav-scroll): the material's own fill (black content reads 8
+    // through it; a (28, 28, 30) list card 18 to 19, from a capture outside the golden set) and
+    // its hairline (33 over the black's 8).
+    package var navigationBarMaterialDark: RGBA? = nil
+    package var navigationBarMaterialBlurDark: CGFloat = 3              // fitted: white row text reads 26 at most through the dark bar
+    package var navigationBarHairlineDark: RGBA? = nil
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
     // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
     package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
