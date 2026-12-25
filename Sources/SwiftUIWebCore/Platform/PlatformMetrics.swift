@@ -229,14 +229,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
                                    chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
     ]
     // Picker: segmented control
-    package var segmentPadding: CGFloat = 21                             // segment = widest option + 21
+    package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentedHeight: CGFloat = 24
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
     package var segmentedCornerRadius: CGFloat = 6
-    package var segmentedTextAlpha = 137.0 / 255
-    package var segmentedSelectedTextAlpha = 152.0 / 255
-    package var segmentedDividerAlpha = 43.0 / 255
+    // macOS 27 (picker/basic): the titles in the label colour, a 75/255 divider (26.2: 137,
+    // 152 and 43)
+    package var segmentedTextAlpha = 216.0 / 255
+    package var segmentedSelectedTextAlpha = 216.0 / 255
+    package var segmentedDividerAlpha = 75.0 / 255
     package var segmentedDividerInset: CGFloat = 6                       // approximate
     // Picker: radio group
     package var radioSize: CGFloat = 16
@@ -250,14 +252,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // Slider (fixtures slider/*)
     package var sliderHeight: CGFloat = 16
     package var sliderTrackHeight: CGFloat = 5
-    package var sliderKnobSize = CGSize(width: 22, height: 16)
-    package var sliderKnobInset: CGFloat = 11                            // knob centre travel, each end
+    package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
+    package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
-    package var sliderDisabledFilledAlpha = 42.0 / 255
+    package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42)
     package var sliderKnobShadowAlpha = 25.0 / 255                       // the knob's blurred shadow (sw-slider-stepper, measured)
     package var sliderKnobShadowRadius: CGFloat = 2
-    package var sliderKnobShadowOffset: CGFloat = 1
+    package var sliderKnobShadowOffset: CGFloat = -1                     // macOS 27: the shadow sits above the knob (26.2: a point below)
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
     package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
@@ -299,12 +301,23 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var controlSpacingAbove: CGFloat = 4.7421875
     package var controlSpacingBelow: CGFloat = 8.15087890625
     package var checkboxSpacing: CGFloat = 6
+    // macOS 27 (toggle/spacing): a checkbox keeps 6 from other controls and leaves a text its
+    // own distance (8.15 under a text, 4.74 above one), as a text field does above a text;
+    // 26.2 put the 6 next to text too.
+    package var controlsKeepSixFromText = false
+    // macOS 27 keeps the accent on a slider's fill, a checked box and a selected radio button
+    // in the harness's window, which 26.2 drew as an inactive one, in greys (slider/basic,
+    // picker/basic, toggle/basic; progress bars and selections stay grey on both).
+    // `Runtime.windowIsActive` overrides it.
+    package var inactiveControlsKeepAccent = true
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)
-    package var formSliderRowHeight: CGFloat = 23
-    package var formSliderLabelTop: CGFloat = 7
-    package var formSliderTrackTop: CGFloat = 1
+    // macOS 27 (form/basic): a 17 pt slider row, the track at its top and the label a point
+    // and a half down (26.2: 23, 1 and 7)
+    package var formSliderRowHeight: CGFloat = 17
+    package var formSliderLabelTop: CGFloat = 1.5
+    package var formSliderTrackTop: CGFloat = 0
     package var formGroupedInset: CGFloat = 20
     package var formGroupedRowPadding: CGFloat = 10
     package var formGroupedRowMinimumHeight: CGFloat = 0                    // a row is its content plus the padding (form/grouped: a 16 pt text makes a 36 pt row); 38.5 for a label line
@@ -485,13 +498,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // pop-up's box, insets and chevron gap; one chevron centred 12 pt before the trailing edge.
     package var pullDownChevronTrailing: CGFloat = 12
     package var pullDownChevronHalfHeight: CGFloat = 1.75
-    package var menuSplitGap: CGFloat = 8                               // label to divider
+    // macOS 27 (menu/basic `primary`, 94.5 wide; 26.2: 8, 0.12, 24, 11.25 and 1)
+    package var menuSplitGap: CGFloat = 12.25                           // label to divider
     package var menuSplitDividerWidth: CGFloat = 1
     package var menuSplitDividerInset: CGFloat = 5
-    package var menuSplitDividerAlpha = 0.12
-    package var menuSplitTrailing: CGFloat = 24                         // divider to trailing edge
-    package var menuSplitChevronTrailing: CGFloat = 11.25
-    package var menuSplitChevronStroke: CGFloat = 1
+    package var menuSplitDividerAlpha = 75.0 / 255
+    package var menuSplitTrailing: CGFloat = 22.75                         // divider to trailing edge
+    package var menuSplitChevronTrailing: CGFloat = 11.875
+    package var menuSplitChevronStroke: CGFloat = 1.5
 
     // ProgressView (macOS 26.2: fixtures progress/*, Docs/elements/ProgressView.md; the greys of
     // the inactive golden window)

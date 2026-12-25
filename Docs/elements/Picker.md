@@ -82,6 +82,20 @@ regular; 97, 118, 146 and 162 at the other sizes, 16 to 36 tall).
 
 Tier A exact (21 probes); Tier C 0.20 %.
 
+## macOS 27.0.1 (`picker/basic`, `picker/forms`, `picker/steps`, 2026-12-24)
+
+Two identical captures each.
+
+| What | macOS 27.0.1 | macOS 26.2 |
+|---|---|---|
+| Segment width | widest title + 24 (`picker/basic`: 206 for three) | + 21 (197) |
+| Segment titles | the label colour, black at 216/255, selected or not | 152/255 selected, 137/255 otherwise |
+| Segment divider | black at 75/255 | 43/255 |
+| Selected radio button in the harness window | the accent with a white dot | black at 36/255 with a dark dot |
+
+Tier A exact; Tier C `picker/basic` 0.06 % (3.43 % before), `picker/steps` at most 0.07 %
+(4.65 %), `picker/forms` 0.26 %.
+
 ## macOS 26.6 (observed 2026-10-04, `picker/options` out of the golden set)
 
 On macOS 26.6 (SwiftUI 7.6) every picker in a leading-aligned column stretches to the proposed

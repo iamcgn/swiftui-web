@@ -63,6 +63,7 @@ extension PlatformMetricsTable {
         t.sliderTrackHeight = 6
         t.sliderKnobSize = CGSize(width: 38, height: 25)
         t.sliderKnobInset = 19
+        t.segmentPadding = 21
         t.sliderTrackAlpha = 25.0 / 255
         t.sliderTickSize = 3
         t.sliderFillsWithAccent = true

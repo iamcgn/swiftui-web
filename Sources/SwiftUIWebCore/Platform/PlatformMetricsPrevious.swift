@@ -15,6 +15,28 @@ extension PlatformMetricsTable {
         // macOS 26.6 centred a navigation stack's layers in a box as large as the largest one
         // (nav/path-change on its 26.6.2 golden; any fixture still on that baseline).
         t.navigationLayersCentreInFrame = false
+        // macOS 26.2 drew the harness's inactive window in greys: sliders, checked boxes and
+        // selected radio buttons without the accent, dimmed segment titles (any control
+        // fixture still on that baseline).
+        t.inactiveControlsKeepAccent = false
+        t.segmentedTextAlpha = 137.0 / 255
+        t.segmentedSelectedTextAlpha = 152.0 / 255
+        t.segmentedDividerAlpha = 43.0 / 255
+        // macOS 26.2: a segment 21 wider than its title, the slider knob's shadow below it, a
+        // checkbox 6 from a text on either side.
+        t.segmentPadding = 21
+        t.sliderKnobShadowOffset = 1
+        t.sliderDisabledFilledAlpha = 42.0 / 255
+        t.controlsKeepSixFromText = true
+        // macOS 26.2's split menu button and form slider row.
+        t.menuSplitGap = 8
+        t.menuSplitDividerAlpha = 0.12
+        t.menuSplitTrailing = 24
+        t.menuSplitChevronTrailing = 11.25
+        t.menuSplitChevronStroke = 1
+        t.formSliderRowHeight = 23
+        t.formSliderLabelTop = 7
+        t.formSliderTrackTop = 1
     }
 
     /// iOS 26.0's values of the metrics the iOS 27.2 goldens moved.
