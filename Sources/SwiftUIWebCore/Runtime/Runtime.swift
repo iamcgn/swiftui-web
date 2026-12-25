@@ -292,6 +292,8 @@ public final class Runtime {
     package var pendingDrag: (source: ViewNode & _DragSource, start: CGPoint)?
     /// The operation the last drop's destination took (`dropConfiguration`), read as the drag ends.
     package var lastDropOperation: DropOperation?
+    /// A press on a reorderable row outside a List that may become a reorder (Runtime/ReorderNodes.swift).
+    package var reorderDrag: _ReorderDrag?
     /// Frames recorded by `matchedGeometryEffect` sources (Runtime/MatchedGeometryNodes.swift).
     package var matchedGeometry: [MatchedGeometryKey: MatchedGeometryRecord] = [:]
     /// Timeline views re-rendering every frame (Runtime/TimelineNodes.swift).

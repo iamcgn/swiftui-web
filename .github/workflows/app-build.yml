@@ -40,8 +40,8 @@ jobs:
         run: |
           scripts/ci-mac-setup.sh binaryen brotli   # on the laptop, also Xcode's macOS SDK and linker
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.11/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum facb44103dc634f8c850c31252acd9456688241c44de69bb7593ffc514e9d5a1
           scripts/objc-sdk/add-api-notes.sh
       - name: Build (every error is printed, then the step fails if there were any)
         run: |

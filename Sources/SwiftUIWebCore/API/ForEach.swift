@@ -3,7 +3,7 @@ import WebFoundation   // NSItemProvider off Apple's platforms
 #if !os(WASI)
 import Foundation
 #endif
-public protocol DynamicViewContent: View {
+public protocol DynamicViewContent<Data>: View {
     /// The type of the underlying collection of data.
     associatedtype Data: Collection
 
@@ -21,12 +21,29 @@ public protocol DynamicViewContent: View {
     /// This content with `action` as its rows' move (`ForEach` keeps it; other content returns
     /// itself).
     func _movingRows(_ action: ((IndexSet, Int) -> Void)?) -> Self
+
+    /// This content made reorderable in `collection` inside a `reorderContainer` (`ForEach`
+    /// keeps it; other content returns itself).
+    func _reordering(in collection: AnyHashable) -> Self
 }
 
 extension DynamicViewContent {
     public func _droppingBetweenRows(_ drop: _ForEachDrop) -> Self { self }
     public func _deletingRows(_ action: ((IndexSet) -> Void)?) -> Self { self }
     public func _movingRows(_ action: ((IndexSet, Int) -> Void)?) -> Self { self }
+    public func _reordering(in collection: AnyHashable) -> Self { self }
+
+    /// Lets a person reorder these views inside the enclosing `reorderContainer` (iOS 27), as
+    /// the container's one collection.
+    public func reorderable() -> some DynamicViewContent<Data> {
+        _reordering(in: AnyHashable(ReorderableSingleCollectionIdentifier()))
+    }
+
+    /// Lets a person reorder these views inside the enclosing `reorderContainer` (iOS 27), as
+    /// the collection `collectionID` names; a move's destination carries it.
+    public func reorderable(collectionID: some Hashable & Sendable) -> some DynamicViewContent<Data> {
+        _reordering(in: AnyHashable(collectionID))
+    }
 
     /// Sets the deletion action on any dynamic content (what generic code over
     /// `DynamicViewContent` reaches; `ForEach`'s own form returns the `ForEach`).
@@ -77,6 +94,8 @@ public struct ForEach<Data: RandomAccessCollection, ID: Hashable, Content> {
     /// The edit actions a list applies to these rows (`onDelete`, `onMove`, `editActions:`).
     package var _onDelete: ((IndexSet) -> Void)?
     package var _onMove: ((IndexSet, Int) -> Void)?
+    /// The collection `reorderable()` or `reorderable(collectionID:)` put these rows in.
+    package var _reorderCollection: AnyHashable?
     /// Drops between the rows (`dropDestination(for:action:)`, `onInsert(of:perform:)`).
     package var _dropInsert: _ForEachDrop?
 
@@ -167,6 +186,12 @@ extension ForEach where Content: View {
     public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> ForEach<Data, ID, Content> {
         var copy = self
         copy._onMove = action
+        return copy
+    }
+
+    public func _reordering(in collection: AnyHashable) -> ForEach<Data, ID, Content> {
+        var copy = self
+        copy._reorderCollection = collection
         return copy
     }
 
