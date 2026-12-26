@@ -2173,7 +2173,7 @@
         {
           "api": "UINavigationController / UINavigationBar / UINavigationItem",
           "status": "partial",
-          "notes": "Push and pop with the measured slide, inline and large titles, back buttons, bar button items in glass platters, the bar's items following later title and button changes, the safe area a bar gives its content; the interactive edge-pan pop, the large title collapsing once the content scrolls past it (SwiftUI's iOS model, no intermediate states), titleView sizing, hidesBottomBarWhenPushed, the delegate's custom push animators (2026-10-04); `toolbar` implicitly unwrapped as UIKit declares it (2026-11-24); appearance objects accepted",
+          "notes": "Push and pop with the measured slide, inline and large titles, back buttons, bar button items in glass platters, the bar's items following later title and button changes, the safe area a bar gives its content; the interactive edge-pan pop, the large title collapsing once the content scrolls past it (SwiftUI's iOS model, no intermediate states), titleView sizing, hidesBottomBarWhenPushed, the delegate's custom push animators (2026-10-04); `toolbar` implicitly unwrapped as UIKit declares it (2026-11-24); appearance objects (2026-12-26, BarAppearanceTests): UINavigationBarAppearance with its button, done and back button appearances, the bar's or the top item's standard and scroll edge appearance giving the titles' fonts, colours and position and the bar buttons' title attributes per state, the bar's own titleTextAttributes without one, UIBarItem.setTitleTextAttributes(_:for:) over them; backgrounds, effects and shadows kept (the glass is drawn as measured)",
           "fixtures": [
             "uikit/nav/basic",
             "uikit/nav/large",
@@ -2185,7 +2185,7 @@
         {
           "api": "UITabBarController / UITabBar / UITabBarItem",
           "status": "approximate",
-          "notes": "Tabs with symbol images and titles in the floating bar, selection, the safe area below; the glass pill over coloured content is opaque where iOS 26 tints what lies beneath. Badges and More (2026-10-12, uikit/tabs/more on iOS 27): red 21.5 pt badge capsules beside the symbol, five tabs at most with More's list pushing the rest (moreNavigationController), the buttons shrinking from 94 to 70 to keep the platter 21 in; unselectedItemTintColor colours the other tabs' symbols and titles (2026-12-23); open: the Edit screen, UITabBarAppearance colours",
+          "notes": "Tabs with symbol images and titles in the floating bar, selection, the safe area below; the glass pill over coloured content is opaque where iOS 26 tints what lies beneath. Badges and More (2026-10-12, uikit/tabs/more on iOS 27): red 21.5 pt badge capsules beside the symbol, five tabs at most with More's list pushing the rest (moreNavigationController), the buttons shrinking from 94 to 70 to keep the platter 21 in; unselectedItemTintColor colours the other tabs' symbols and titles (2026-12-23); UITabBarAppearance (2026-12-26, BarAppearanceTests): the stacked layout's normal, selected and disabled title attributes, title position, icon colour and badge colour and text, an item's titlePositionAdjustment and badge text attributes; open: the Edit screen, the inline layouts and the selection indicator",
           "fixtures": [
             "uikit/tabs/basic",
             "uikit/tabs/more",
@@ -2222,7 +2222,7 @@
         {
           "api": "UIToolbar and toolbars in navigation controllers",
           "status": "partial",
-          "notes": "Items, spaces and the done style in the floating bar, setToolbarHidden; open: customisation, the bar's own tint and appearance objects (accepted)",
+          "notes": "Items, spaces and the done style in the floating bar, setToolbarHidden; UIToolbarAppearance's button and done button appearances giving the titles' fonts and colours per state (2026-12-26, BarAppearanceTests); open: customisation, the bar's own tint, the appearance's background (kept)",
           "fixtures": [
             "uikit/toolbar/basic",
             "uikit/nav/toolbar"

@@ -19,8 +19,16 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
   a 10 % veil; a pop reverses it; the leaving screen stays in the hierarchy until the slide
   ends (`NavigationTests`). The timing is SwiftUI's measured slide, not UIKit's own.
 - `UINavigationBar`: `items`, `topItem`, `backItem`, `prefersLargeTitles`, `isTranslucent`,
-  `barTintColor`, `titleTextAttributes`, the appearance objects (accepted; the iOS 26 look is
-  drawn as measured).
+  `barTintColor`, `titleTextAttributes`, the appearance objects (see Appearances below).
+- Appearances (2026-12-26, `Containers/BarAppearance.swift`, `BarAppearanceTests`): the whole
+  `UIBarAppearance` family, with `UIBarButtonItemAppearance` and `UITabBarItemAppearance` and
+  their per-state values, copies by `init(barAppearance:)`, and the `configureWith…` methods'
+  backgrounds. What reaches the bars: the titles' font, colour and `titlePositionAdjustment`
+  (the top item's appearance over the bar's, the scroll edge one while the content rests at the
+  top, the bar's own `titleTextAttributes` without one), bar button titles' font and colour from
+  `buttonAppearance` or `doneButtonAppearance` in the normal or disabled state, with the item's
+  `setTitleTextAttributes(_:for:)` on top. Backgrounds, effects, shadows and images are kept:
+  the iOS 26 bar is glass, drawn as measured.
 - `UINavigationItem`: `title`, `titleView`, `leftBarButtonItem(s)`, `rightBarButtonItem(s)`,
   `hidesBackButton`, `backButtonTitle`, `largeTitleDisplayMode`, `backBarButtonItem`.
   `UIViewController.navigationItem`, `navigationController`, `tabBarController`, `tabBarItem`,
@@ -97,8 +105,8 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
 - `NavigationPolishTests` cover each; no golden changes (the resting looks are the same).
 
 Open: the bar crossfading during an interactive pop, the title shrinking with the scroll, the
-tab bar sliding away with a push, tab bar badges and the More tab, appearance objects
-(accepted). (Toolbars and `UISearchController` in the bar landed: `Docs/elements/UIKit/Bars.md`,
+tab bar sliding away with a push, tab bar badges and the More tab, the appearances'
+backgrounds and back button looks. (Toolbars and `UISearchController` in the bar landed: `Docs/elements/UIKit/Bars.md`,
 `uikit/nav/toolbar`, `uikit/nav/search`.)
 
 ## UIPageViewController (`uikit/page/scroll`, `uikit/page/curl`, iPhone SE simulator, iOS 26, 2026-10-09)
@@ -149,10 +157,13 @@ Open: the curl of the paper and its shadow, a finger curling the page, two-page 
   10.75) whose centre sits 5.5 past the trailing edge of the 28 pt image box, 6 from the
   button's top, a 12 pt medium white label 4 in and 2 down; a count is round (21.5), text widens
   it (34 for "New"). The badge is the button's accessibility value.
-- `UITabBarAppearance` stays accepted without effect (the glass platter is drawn as it is).
+- `UITabBarAppearance` (2026-12-26): the stacked layout's normal, selected and disabled title
+  attributes and position, `iconColor`, `badgeBackgroundColor` and badge text attributes reach
+  the buttons (an item's own `badgeColor`, `titlePositionAdjustment` and badge attributes on
+  top); the background and selection indicator are kept (the glass platter is drawn as it is).
 
 Tier A exact, UIKit Tier C 1.75 %, Tier B within tolerance. `NavigationPolishTests.moreTabAndBadges`.
-Open: the Edit screen for reordering tabs, `UITabBarAppearance`'s colours, the badge in the
+Open: the Edit screen for reordering tabs, the inline layout appearances, the badge in the
 compact (landscape) bar.
 
 
