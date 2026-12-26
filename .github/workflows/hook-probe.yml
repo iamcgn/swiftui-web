@@ -1,0 +1,18 @@
+# Throwaway probe on a branch outside claude/, never for main: each laptop runner's job-started
+# hook should refuse both jobs before their one step runs. If either echo prints, a hook let a
+# pull request from a non-claude/ branch onto the laptop.
+name: Hook refusal probe
+on:
+  pull_request:
+permissions: {}
+jobs:
+  laptop-sweep:
+    runs-on: [self-hosted, laptop-sweep]
+    timeout-minutes: 5
+    steps:
+      - run: echo "laptop-sweep's hook let this job through"
+  laptop-ci:
+    runs-on: [self-hosted, laptop-ci]
+    timeout-minutes: 5
+    steps:
+      - run: echo "laptop-ci's hook let this job through"
