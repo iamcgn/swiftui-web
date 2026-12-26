@@ -2601,8 +2601,8 @@
         {
           "api": "UserDefaults",
           "status": "partial",
-          "notes": "`standard` and named suites with the property-list scalars (strings, numbers, booleans, Data, Date, URL, arrays and dictionaries of them), the typed getters with Foundation's conversions, `register(defaults:)`, `dictionaryRepresentation`; every change is handed to the host as JSON (`_hostStore`), which the browser host keeps in localStorage under `swiftuiweb.defaults.<suite>`; no change notification, no key-value observing (2026-10-12)",
-          "noFixture": "Storage, not a screen; WasmFoundationTests round-trips a suite through a host store."
+          "notes": "`standard` and named suites with the property-list scalars (strings, numbers, booleans, Data, Date, URL, arrays and dictionaries of them), the typed getters with Foundation's conversions, `register(defaults:)`, `dictionaryRepresentation`; every change is handed to the host as JSON (`_hostStore`), which the browser host keeps in localStorage under `swiftuiweb.defaults.<suite>` (2026-10-12). A set of an observed key reports to key-value observers. Every change posts `didChangeNotification` with the defaults as its object; `addSuite(named:)` puts a suite's values after the suite's own and before the registered defaults; persistent domains read, replace and remove by name (the app's bundle identifier names `standard`, so the usual reset works), volatile domains keep the registration domain's defaults; `objectIsForced` answers false, as a page has no managed preferences; the iCloud and size notifications are named and never posted (2026-12-26). Gap: a change made in another tab reaches this one only when it next loads.",
+          "noFixture": "Storage, not a screen; WasmFoundationTests round-trips a suite through a host store and follows domains, suites and change notifications."
         },
         {
           "api": "Bundle",

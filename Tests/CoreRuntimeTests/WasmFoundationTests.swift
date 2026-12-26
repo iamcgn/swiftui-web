@@ -225,6 +225,46 @@ import WebCombine
         #expect(UserDefaults(suiteName: nil) == nil)
     }
 
+    // A change posts didChangeNotification; added suites answer after the suite's own values
+    // and before the registered defaults; persistent and volatile domains read and replace.
+    @Test func userDefaultsDomainsSuitesAndChangeNotifications() throws {
+        nonisolated(unsafe) var saved: [String: String] = [:]
+        UserDefaults._hostStore = (load: { saved[$0] }, save: { saved[$0] = $1 })
+        defer { UserDefaults._hostStore = nil }
+        let id = Int.random(in: 0..<1_000_000)
+        let app = try #require(UserDefaults(suiteName: "app.\(id)"))
+        let group = try #require(UserDefaults(suiteName: "group.\(id)"))
+        nonisolated(unsafe) var changes = 0
+        let token = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: app, queue: nil) { _ in changes += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        group.set("shared", forKey: "theme")
+        group.set(9, forKey: "count")
+        app.register(defaults: ["count": 1, "theme": "plain", "size": 12])
+        app.addSuite(named: group._suiteName)
+        #expect(app.string(forKey: "theme") == "shared" && app.integer(forKey: "count") == 9 && app.integer(forKey: "size") == 12)
+        app.set(4, forKey: "count")
+        #expect(app.integer(forKey: "count") == 4 && changes == 1)
+        #expect(app.dictionaryRepresentation()["theme"] as? String == "shared")
+        app.removeSuite(named: group._suiteName)
+        #expect(app.string(forKey: "theme") == "plain")
+
+        #expect(app.persistentDomain(forName: app._suiteName)?["count"] as? Int == 4)
+        #expect(app.persistentDomain(forName: group._suiteName)?["theme"] as? String == "shared")
+        app.setPersistentDomain(["mode": "dark"], forName: app._suiteName)
+        #expect(app.string(forKey: "mode") == "dark" && app.object(forKey: "count") as? Int == 1 && changes == 2)
+        app.removePersistentDomain(forName: app._suiteName)
+        #expect(app.persistentDomain(forName: app._suiteName) == nil && app.string(forKey: "mode") == nil && changes == 3)
+
+        #expect(app.volatileDomain(forName: UserDefaults.registrationDomain)["size"] as? Int == 12)
+        app.setVolatileDomain(["size": 20], forName: UserDefaults.registrationDomain)
+        app.setVolatileDomain(["temp": true], forName: "scratch")
+        #expect(app.integer(forKey: "size") == 20 && app.object(forKey: "temp") == nil)
+        #expect(app.volatileDomainNames == [UserDefaults.registrationDomain, "scratch"])
+        app.removeVolatileDomain(forName: "scratch")
+        #expect(app.volatileDomain(forName: "scratch").isEmpty && !app.objectIsForced(forKey: "size"))
+    }
+
     @Test func listFormatterJoinsAsProse() {
         #expect(ListFormatter.localizedString(byJoining: []) == "" && ListFormatter.localizedString(byJoining: ["Ann"]) == "Ann")
         #expect(ListFormatter.localizedString(byJoining: ["Ann", "Bo"]) == "Ann and Bo")
