@@ -96,6 +96,12 @@ extension PlatformMetrics {
     package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
     package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
     package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
+    package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
+    package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
+    package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
+    package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
+    package static var dateStepperChevronAlpha: Double { current.dateStepperChevronAlpha }
+    package static var dateStepperFieldTrailing: CGFloat { current.dateStepperFieldTrailing }
     package static var textFieldHeight: CGFloat { current.textFieldHeight }
     package static var textFieldMultilinePadding: CGFloat { current.textFieldMultilinePadding }
     package static var textFieldIdealInset: CGFloat { current.textFieldIdealInset }

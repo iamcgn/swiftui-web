@@ -191,8 +191,10 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// The bezel (its fill; the border is drawn outside) and where the content starts.
     package var bezel: CGRect {
         if view.stepper {
-            return CGRect(x: PlatformMetrics.dateStepperBezelInset + PlatformMetrics.textFieldBorderWidth, y: 0,
-                          width: contentWidth - 2 * PlatformMetrics.textFieldBorderWidth, height: frame.height)
+            // macOS 27 (datepicker/basic): the capsule's edge runs from the frame's leading edge
+            // to 17 before its trailing one, a point above the frame's top to its bottom.
+            let border = PlatformMetrics.textFieldBorderWidth
+            return CGRect(x: border, y: 0, width: frame.width - PlatformMetrics.dateStepperFieldTrailing - 2 * border, height: frame.height - border)
         }
         return CGRect(x: PlatformMetrics.textFieldBorderWidth, y: 0, width: contentWidth + 2 * PlatformMetrics.dateFieldInset - 2 * PlatformMetrics.textFieldBorderWidth,
                       height: frame.height)
@@ -204,7 +206,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     package var stepperRect: CGRect? {
         guard view.stepper else { return nil }
-        return CGRect(x: frame.width - PlatformMetrics.dateStepperSize.width, y: (frame.height - PlatformMetrics.dateStepperSize.height) / 2 + PlatformMetrics.dateStepperOffset,
+        return CGRect(x: frame.width - PlatformMetrics.dateStepperSize.width + PlatformMetrics.dateStepperOverhang, y: (frame.height - PlatformMetrics.dateStepperSize.height) / 2 + PlatformMetrics.dateStepperOffset,
                       width: PlatformMetrics.dateStepperSize.width, height: PlatformMetrics.dateStepperSize.height)
     }
 
@@ -358,17 +360,18 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                                    black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
             let divider = CGRect(x: stepper.minX + PlatformMetrics.dateStepperDividerInset, y: stepper.minY + PlatformMetrics.dateStepperDividerTop,
                                  width: stepper.width - 2 * PlatformMetrics.dateStepperDividerInset, height: 1)
-            list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
-            let x0 = stepper.minX + PlatformMetrics.dateStepperChevronInset, x1 = stepper.maxX - PlatformMetrics.dateStepperChevronInset
+            list.append(.fillRect(divider, black(PlatformMetrics.dateStepperDividerAlpha)))
+            let shift = PlatformMetrics.dateStepperChevronShift, mid = stepper.midX + shift
+            let x0 = stepper.minX + PlatformMetrics.dateStepperChevronInset + shift, x1 = stepper.maxX - PlatformMetrics.dateStepperChevronInset + shift
             var chevrons = Path()
             chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
-            chevrons.addLine(to: CGPoint(x: stepper.midX, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase - PlatformMetrics.dateStepperChevronRise))
+            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase - PlatformMetrics.dateStepperChevronRise))
             chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
             chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            chevrons.addLine(to: CGPoint(x: stepper.midX, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase + PlatformMetrics.dateStepperChevronRise))
+            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase + PlatformMetrics.dateStepperChevronRise))
             chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .round),
-                                    black(enabled ? PlatformMetrics.stepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
+            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.dateStepperChevronStroke, lineCap: .round, lineJoin: .miter),
+                                    black(enabled ? PlatformMetrics.dateStepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
         }
     }
 

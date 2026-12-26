@@ -64,18 +64,18 @@ import SwiftUIWebHeadless
         // The field style: the bezel is the control with 3 pt insets, 21 tall.
         #expect(r.probeFrames["field"]?.size == CGSize(width: 28.5 + 8 + 78, height: 21))
         let node = field(r)
-        #expect(node.bezel == CGRect(x: 2, y: 0, width: 70, height: 20))
-        #expect(node.stepperRect == CGRect(x: 82.5, y: -0.5, width: 12.5, height: 20))   // half a point above the field's top
+        #expect(node.bezel == CGRect(x: 1, y: 0, width: 76, height: 19))   // its edge 0 ... 78 of the 95, a point above the top to the bottom (macOS 27.0.1)
+        #expect(node.stepperRect == CGRect(x: 85.5, y: -0.5, width: 13, height: 20))   // half a point above the field's top
         #expect(node.slots.map(\.rect.minX) == [3, 23, 43])
         #expect(node.text == "3/15/2025")
         let painted = r.render(scale: 2).commands.map(\.description)
         // The month is right-aligned in its slot ("3" is 8 wide here), the year at its slot, the
-        // baseline 1 + 13 down (the recorded 13 pt line); the bezel's border box is the 20 pt frame grown by a point.
+        // baseline 13 down (the recorded 13 pt line); the bezel's border box is the 20 pt frame grown by a point.
         let control = date.minX + 28.5 + 8
         func fmt(_ v: CGFloat) -> String { v == v.rounded() ? "\(Int(v))" : "\(v)" }
-        #expect(painted.contains { $0.hasPrefix("drawText(\"3\"") && $0.contains(" at \(fmt(control + 3 + 16 - 8)),34 ") }, "\(painted.filter { $0.hasPrefix("drawText(\"3\"") })")
-        #expect(painted.contains { $0.hasPrefix("drawText(\"2025\"") && $0.contains(" at \(fmt(control + 43)),34 ") })
-        #expect(painted.contains { $0.hasPrefix("fillRRect(\(fmt(control + 1)), 19, 72, 22) r=6") })
+        #expect(painted.contains { $0.hasPrefix("drawText(\"3\"") && $0.contains(" at \(fmt(control + 3 + 16 - 8)),33 ") }, "\(painted.filter { $0.hasPrefix("drawText(\"3\"") })")
+        #expect(painted.contains { $0.hasPrefix("drawText(\"2025\"") && $0.contains(" at \(fmt(control + 43)),33 ") })
+        #expect(painted.contains { $0.hasPrefix("fillRRect(\(fmt(control)), 19, 78, 21) r=6") })
     }
 
     @Test func steppingAndSelection() {
@@ -94,7 +94,7 @@ import SwiftUIWebHeadless
         #expect(r.keyDown(KeyEvent(key: .upArrow)) && parts(model.date).year == 2026)
         // The focused field paints the selected slot in the accent colour.
         let painted = r.render(scale: 2).commands.map(\.description)
-        #expect(painted.contains { $0.hasPrefix("fillRRect(43, 1, 32, 16) r=2") }, "\(painted.filter { $0.contains("r=2") })")
+        #expect(painted.contains { $0.hasPrefix("fillRRect(43, 0, 32, 16) r=2") }, "\(painted.filter { $0.contains("r=2") })")
     }
 
     @Test func rangeAndPeriod() {

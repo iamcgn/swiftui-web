@@ -120,5 +120,17 @@ corner radius (approximate), typing on iOS.
 
 2026-12-26 (`ios/controls/disabled-inputs` `date`): a labelled iOS date picker outside a list
 spans the offered width, the label leading and the value trailing (288 × 38.5 in a 288 column).
-Open, found on `datepicker/basic` and `button/disabled-inputs`: the macOS 27 field is about 6.5
-wider than ours and its stepper 3 further right, past the frame's trailing edge.
+
+2026-12-26, macOS 27.0.1 (`datepicker/basic`, pixel columns and rows of `hidden`, `date`,
+`dateTime`, `time`): the compact field against its frame of width W.
+
+| | Apple | Was |
+|---|---|---|
+| Capsule edge | 0 ... W − 17, from a point above the frame's top to its bottom (21 tall) | 1 ... W − 22, 22 tall |
+| Stepper | W − 9.5 ... W + 3.5 (13 wide, 3.5 past the frame), 7.5 after the capsule | W − 12.5 ... W |
+| Digits | ink 3.5 ... 15.5 below the frame's top | a point lower |
+| Stepper divider | 2 tall, 2.1 in, black at 35/255 | 2.5 in, 52/255 |
+| Stepper chevrons | mitred, 45°, a 1.05 pt stroke of black at 127/255, apex a quarter point left of centre, feet 6.5 and 13 below the stepper's top, 3.2 either side | round joins, 1.5 pt at 137/255, feet at 5.5 and 13.5 |
+
+Tier C after the change: `datepicker/basic` 0.91 % (2.46), `datepicker/styles` 0.96 % (1.74),
+`datepicker/steps` 0.61 % (1.51), `dark/chrome` 0.28 % (0.63). The frame (W) is unchanged.

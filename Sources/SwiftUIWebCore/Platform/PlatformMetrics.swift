@@ -646,18 +646,27 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var datePeriodLead: CGFloat = 1                          // the period's text starts a point before its slot
     package var dateFieldInset: CGFloat = 3                          // the field style's content insets
     package var dateFieldTextTop: CGFloat = 1                        // the field style's text line sits 1 pt down, not centred
-    package var dateCompactTextTop: CGFloat = 1                      // the compact styles' body line (18.5, baseline 14) sits 1 pt down in the 20: digits bottom at 15 (macOS 27)
+    package var dateCompactTextTop: CGFloat = 0                      // macOS 27.0.1 (datepicker/basic `hidden`): the digits' ink 3.5 ... 15.5 in the 20
     package var dateStepperBezelInset: CGFloat = 1                   // the stepper styles' bezel starts a point in
-    package var dateStepperGap: CGFloat = 9.5
-    package var dateStepperSize = CGSize(width: 12.5, height: 20)
+    package var dateStepperGap: CGFloat = 9                          // with the 13 pt stepper, the frame ends 22 after the content
+    package var dateStepperSize = CGSize(width: 13, height: 20)
+    package var dateStepperOverhang: CGFloat = 3.5                   // macOS 27: the stepper ends 3.5 past the frame's trailing edge (datepicker/basic: 85.5 ... 98.5 of 95)
+    package var dateStepperFieldTrailing: CGFloat = 17               // and the capsule's edge 17 before it, 7.5 before the stepper
     package var dateStepperOffset: CGFloat = -0.5                    // the stepper sits half a point above the 20 pt field's top (macOS 27, datepicker/basic)
     package var dateStepperDividerTop: CGFloat = 9.5                 // the divider's top below the stepper's (macOS 27)
     package var dateStepperCornerRadius: CGFloat = 4.5               // approximate
-    package var dateStepperDividerInset: CGFloat = 2.5               // approximate
-    package var dateStepperChevronInset: CGFloat = 3
-    package var dateStepperChevronRise: CGFloat = 3
-    package var dateStepperUpChevronBase: CGFloat = 5.5              // y of the up chevron's feet (macOS 27; 26.2: 6.5 in the 22 pt field)
-    package var dateStepperDownChevronBase: CGFloat = 13.5           // y of the down chevron's feet
+    // macOS 27.0.1 (datepicker/basic `hidden`, pixel rows of the stepper): a 2 pt divider of black
+    // at 35/255 2.1 in; mitred chevrons at 45°, a 1.05 pt stroke of black at 127/255, the apexes a
+    // quarter point left of centre, feet 6.5 and 13 below the stepper's top.
+    package var dateStepperDividerInset: CGFloat = 2.1
+    package var dateStepperDividerAlpha = 35.0 / 255
+    package var dateStepperChevronInset: CGFloat = 3.3
+    package var dateStepperChevronRise: CGFloat = 3.2
+    package var dateStepperChevronShift: CGFloat = -0.25
+    package var dateStepperChevronStroke: CGFloat = 1.05
+    package var dateStepperChevronAlpha = 127.0 / 255
+    package var dateStepperUpChevronBase: CGFloat = 6.5              // y of the up chevron's feet
+    package var dateStepperDownChevronBase: CGFloat = 13             // y of the down chevron's feet
     package var dateSelectionCornerRadius: CGFloat = 2               // unverified: the focused component's highlight
     package var calendarSize = CGSize(width: 138.5, height: 148)
     package var calendarBoxInset = CGSize(width: 0.5, height: 0)
