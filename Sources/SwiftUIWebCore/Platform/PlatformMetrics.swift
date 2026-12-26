@@ -317,6 +317,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // picker/basic, toggle/basic; progress bars and selections stay grey on both).
     // `Runtime.windowIsActive` overrides it.
     package var inactiveControlsKeepAccent = true
+    // paint/accent, dark/accent (macOS 27.0.1; the same in a key window): what a checkbox, a
+    // radio button and a slider's fill paint, and a prominent button's fill, beside
+    // `Color.accentColor`'s (0, 122, 255). nil: the accent colour itself (iOS).
+    package var controlAccentColor: RGBA? = RGBA(r: 0, g: 120, b: 249)
+    package var controlAccentColorDark: RGBA? = RGBA(r: 6, g: 126, b: 255)
+    package var buttonProminentFill: RGBA? = RGBA(r: 0, g: 123, b: 255)
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)
@@ -590,6 +596,20 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRingLabelSize: CGFloat = 11
     package var gaugeRingValueLift: CGFloat = 1                      // the centre value sits 1 pt above the centre
     package var gaugeRingEndOffset: CGFloat = 18.385                 // 26 / √2: the arc ends' x and y from the centre
+    package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
+    package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
+    package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
+    package var gaugeRingLabelWeight: Font.Weight = .regular
+    package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
+    package var gaugeFillsWithAccent = false                         // else green, or the tint
+    package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
+    package var gaugeAccessoryCapacityValueStyle: Font.TextStyle? = nil  // nil: gaugeAccessoryCapacityValueSize
+    package var gaugeAccessoryValueDesign: Font.Design = .default
+    package var listEdgeMarginGiven: CGFloat = 0                     // iOS: how much of its side margin a list set in from the window's edge gives up
+    package var linkRowChevronReserve: CGFloat = 22                  // ios/picker/link: a link row's label ends 22 before the content's trailing edge
+    package var pickerLinkValueSpacing: CGFloat = 8                   // not measured: the least gap between a link picker's label and value
+    package var pickerInlineCheckmarkInset: CGFloat = 2              // ios/picker/form: places the checkmark's ink to end 4.5 before the row's trailing edge, as Apple's
+    package var gaugeRowSpacesAsAView = false                        // the bar's row keeps the default distances beside bounds labels
 
     // DatePicker (macOS 26.2: fixtures datepicker/*, Docs/elements/DatePicker.md; the compact height from 27)
     package var dateFieldHeight: CGFloat = 21                        // the field style
@@ -733,6 +753,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // ColorPicker (macOS 26.2: fixtures colorpicker/*, Docs/elements/ColorPicker.md)
     package var colorWellSize = CGSize(width: 48, height: 24)
+    package var colorWellIsRing = false                              // iOS: a disc inside a rainbow ring
+    package var colorWellRingWidth: CGFloat = 3                      // ios/colorpicker/basic: radii 14 to 11
+    package var colorWellRingGap: CGFloat = 2                        // then the disc, radius 9
     package var colorWellCornerRadius: CGFloat = 11
     package var colorWellAlpha = 25.0 / 255                          // the well's grey (230)
     package var colorWellActiveColor = Color(storage: .dynamic(light: RGBA(r: 71, g: 145, b: 248, a: 1), dark: RGBA(r: 26, g: 169, b: 255, a: 1)))   // the 3 pt frame while the colour panel targets the well (macOS 27, probed 2026-10-11; dark unverified)

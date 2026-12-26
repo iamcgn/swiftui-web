@@ -3,6 +3,36 @@
 import SwiftUI
 import FixtureKit
 
+/// A guide of the fixtures' own, at the leading edge unless a view says otherwise.
+private enum GuideCrossingColumn: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[HorizontalAlignment.leading] }
+}
+
+private extension HorizontalAlignment {
+    static let guideCrossingColumn = HorizontalAlignment(GuideCrossingColumn.self)
+}
+
+/// A layout that places its subviews at its origin and answers an explicit top only when it
+/// is given one.
+private struct GuideCrossingLayout: Layout {
+    var top: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.reduce(CGSize.zero) { size, subview in
+            let fit = subview.sizeThatFits(.unspecified)
+            return CGSize(width: max(size.width, fit.width), height: max(size.height, fit.height))
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews { subview.place(at: bounds.origin, anchor: .topLeading, proposal: .unspecified) }
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        guide == .top ? top.map { bounds.minY + $0 } : nil
+    }
+}
+
 public enum LayoutFixtures {
     static func box(_ color: Color, _ w: CGFloat, _ h: CGFloat) -> some View {
         color.frame(width: w, height: h)
@@ -297,7 +327,132 @@ public enum LayoutFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [viewThatFits, 
+    private static func guideCell<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        content().frame(width: 80, height: 50).background(Color.orange.opacity(0.3))
+    }
+
+    private static var guideBlue: some View { box(.blue, 30, 10) }
+    private static var guideGreen: some View { box(.green, 10, 20) }
+
+    /// Which explicit guides a stack hands on to whoever aligns it: an overlay or a frame asking
+    /// for an edge (a to e, k, l), an outer stack asking for an edge (f) or for a guide of its
+    /// own through a VStack, an HStack, a GroupBox and a ZStack (g to j), and two children with
+    /// different values for that guide in one stack (m, n).
+    public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Color.clear.frame(width: 80, height: 50).background(Color.orange.opacity(0.3)).overlay(alignment: .leading) {
+                    VStack(spacing: 2) {
+                        guideBlue.alignmentGuide(.leading) { _ in -6 }
+                        guideGreen.alignmentGuide(.leading) { _ in -10 }
+                    }.probe("a")
+                }.probe("aCell")
+                Color.clear.frame(width: 80, height: 50).background(Color.orange.opacity(0.3)).overlay(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        guideBlue.alignmentGuide(.leading) { _ in -6 }
+                        guideGreen.alignmentGuide(.leading) { _ in -10 }
+                    }.probe("b")
+                }.probe("bCell")
+                VStack(alignment: .leading, spacing: 2) {
+                    guideBlue.alignmentGuide(.leading) { _ in -6 }
+                    guideGreen
+                }.probe("c").frame(width: 80, height: 50, alignment: .leading).background(Color.orange.opacity(0.3)).probe("cCell")
+                HStack(alignment: .top, spacing: 4) {
+                    GuideCrossingLayout { guideBlue.alignmentGuide(.top) { _ in -6 } }
+                    GuideCrossingLayout(top: 10) { guideGreen }
+                    box(.red, 20, 30)
+                }.probe("d").frame(width: 80, height: 50, alignment: .top).background(Color.orange.opacity(0.3)).probe("dCell")
+            }
+            HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 4) {
+                    guideBlue.alignmentGuide(.top) { _ in -6 }
+                    guideGreen
+                }.probe("e").frame(width: 80, height: 50, alignment: .top).background(Color.orange.opacity(0.3)).probe("eCell")
+                guideCell {
+                    VStack(alignment: .leading, spacing: 2) {
+                        box(.red, 4, 4).probe("fMark")
+                        VStack(spacing: 2) {
+                            guideBlue.alignmentGuide(.leading) { _ in -6 }
+                            guideGreen.alignmentGuide(.leading) { _ in -10 }
+                        }.probe("f")
+                    }
+                }
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("gMark")
+                        VStack(spacing: 2) {
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen
+                        }.probe("g")
+                    }
+                }
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("hMark")
+                        HStack(spacing: 2) {
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen
+                        }.probe("h")
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("iMark")
+                        GroupBox {
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen
+                        }.probe("i")
+                    }
+                }
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("jMark")
+                        ZStack {
+                            guideGreen
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                        }.probe("j")
+                    }
+                }
+                Color.clear.frame(width: 80, height: 50).background(Color.orange.opacity(0.3)).overlay(alignment: .leading) {
+                    HStack(spacing: 2) {
+                        guideBlue.alignmentGuide(.leading) { _ in -6 }
+                        guideGreen
+                    }.probe("k")
+                }.probe("kCell")
+                Color.clear.frame(width: 80, height: 50).background(Color.orange.opacity(0.3)).overlay(alignment: .top) {
+                    VStack(spacing: 2) {
+                        guideBlue.alignmentGuide(.top) { _ in -6 }
+                        guideGreen
+                    }.probe("l")
+                }.probe("lCell")
+            }
+            HStack(spacing: 10) {
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("mMark")
+                        VStack(alignment: .leading, spacing: 2) {
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen.alignmentGuide(.guideCrossingColumn) { _ in 4 }
+                        }.probe("m")
+                    }
+                }
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("nMark")
+                        HStack(spacing: 2) {
+                            guideGreen.alignmentGuide(.guideCrossingColumn) { _ in 4 }
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen
+                        }.probe("n")
+                    }
+                }
+            }
+        }
+    }
+
+    public static let all: [Fixture] = [guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/colorpicker\/basic",
+  "frames" : {
+    "disabled" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 168
+    },
+    "half" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 120
+    },
+    "hidden" : {
+      "height" : 28,
+      "width" : 28,
+      "x" : 16,
+      "y" : 72
+    },
+    "labelled" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 24
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 320
+  }
+}
