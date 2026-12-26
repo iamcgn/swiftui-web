@@ -17,7 +17,7 @@ Apple docs: [List](https://developer.apple.com/documentation/swiftui/list),
 | `List(data, children:)` (outline), `List(Binding<C>)` and `editActions:` forms | missing |
 | `ListStyle`: `.automatic` (= inset on macOS), `.inset`, `.plain`, `.bordered`, `.sidebar`; `listStyle(_:)` | implemented; `.inset(alternatesRowBackgrounds:)` / `.bordered(alternatesRowBackgrounds:)` missing; custom styles are not (Apple's protocol is closed) |
 | `listRowInsets(_:)`, `listRowBackground(_:)` | implemented |
-| `listRowSeparator(_:edges:)`, `listRowSeparatorTint(_:edges:)` | implemented for the bottom edge (macOS draws one separator per row); the top edge is ignored |
+| `listRowSeparator(_:edges:)`, `listRowSeparatorTint(_:edges:)` | implemented: there is one line between two rows; it is hidden by the upper row's bottom edge or by the lower row's top edge alone, and takes the upper row's bottom tint, else the lower row's top tint (`list/separator-edges`) |
 | `listSectionSeparator(_:edges:)`, `listSectionSeparatorTint(_:edges:)`, `listItemTint(_:)` | `listSectionSeparator(.hidden)` hides the header's line (2026-09-19, `list/separators`); the tint is stored (macOS draws the standard grey); `listItemTint` tints a row's label icons (`list/tint`) |
 | `Visibility`, `VerticalEdge`, `VerticalEdge.Set` | implemented |
 | Selection by press: single (press again deselects), multiple (accumulates) | implemented; keyboard navigation with Shift ranges and an accent selection when focused since 2026-09-04 (`Docs/elements/Keyboard.md`); Cmd ranges and the real focused look missing |
@@ -155,6 +155,24 @@ only the grouped rows' content inset moved (20 for 16) and the index did not.
 Not modelled: a Q sits 1 pt lower than the other capitals and pushes the labels after it down
 by that point (its tail; `g` and `y` do not). A press or drag on the index cannot be driven in the
 harness, so the scroll it causes follows UITableView's index and is not measured.
+
+## Separator tints by edge (`list/separator-edges`, macOS 27.0.1; `ios/list/separator-edges`, `ios/list/separator-edges-plain`, iOS 27.2; 2026-12-25)
+
+Two identical captures each. Ten rows; the lines between them, top to bottom:
+
+| Line between | Rows' tints | Apple |
+|---|---|---|
+| r0, r1 | r1: red on `.top` | red |
+| r1, r2 | none | the separator grey |
+| r3, r4 | r3: blue on `.bottom` | blue |
+| r4, r5 and r5, r6 | r5: green on every edge | green, both |
+| r7, r8 | r7: blue on `.bottom`, r8: red on `.top` | blue |
+| r8, r9 | none below r8 | grey |
+
+The same on macOS and in both iOS styles: the line under a row takes that row's bottom tint, else
+the next row's top tint. The tints are the system colours at full strength ((255, 56, 60),
+(0, 136, 255), (52, 199, 89)); the lines are 1 pt at 16…304 (36…284 in the iOS cards). Tier A
+exact; Tier C `list/separator-edges` 0.00 %, the iOS two 0.52 % and 0.63 %.
 
 ## Not yet covered
 

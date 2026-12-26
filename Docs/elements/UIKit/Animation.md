@@ -103,8 +103,14 @@ varies uniformly by its range either side (`emissionRange` either side of the lo
 `lifetime`, `velocity`, `scale` and `spin` multiply the cells'. A particle draws the cell's
 `contents` CGImage, its size the image's pixels over `contentsScale` times the particle's
 scale, centred on the particle, turned by its angle, at its alpha; `renderMode` `oldestLast`
-draws the newest underneath. At most 4,000 particles live at once. Open: a particle's own
-`emitterCells`, tinting the contents by the colour, `emissionLatitude` and depth, cell timing.
+draws the newest underneath. At most 4,000 particles live at once. The contents are tinted by
+the particle's colour. Cells are timed as CAMediaTiming times them: a cell emits from its
+`beginTime` for its `duration` (times `repeatCount`, or for `repeatDuration`, doubled by
+`autoreverses`; 0 is for ever), `timeOffset` starting it part way and `speed` scaling its
+clock. A top-level cell's clock is the layer's, from when it starts emitting; a cell's own
+`emitterCells` run on each particle's age, so each particle emits them from where it is (a
+rocket bursting into sparks), nested up to eight deep; particles do not take on their parent's
+velocity. Open: `emissionLatitude` and depth.
 
 ## CADisplayLink (2026-10-09)
 

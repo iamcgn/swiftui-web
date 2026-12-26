@@ -38,6 +38,15 @@ package final class ToggleHostNode: LayoutNode<_ToggleHost>, _Interactive, _Focu
     /// neighbour's value applies), unlike text fields, which keep the text's distance.
     override package var layoutSpacing: ViewSpacing {
         if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing() }
+        // macOS 27 (toggle/spacing): 6 from any control on either side, whatever that control
+        // declares (a button's 8, a pop-up button's 8.15); a text keeps its own distance (8.15
+        // above the box, 4.74 below it).
+        guard PlatformMetrics.controlsKeepSixFromText else {
+            var spacing = ViewSpacing.control(top: PlatformMetrics.checkboxSpacing, bottom: PlatformMetrics.checkboxSpacing)
+            spacing[.fixed, .top] = PlatformMetrics.checkboxSpacing
+            spacing[.fixed, .bottom] = PlatformMetrics.checkboxSpacing
+            return spacing
+        }
         var spacing = ViewSpacing.control(top: PlatformMetrics.checkboxSpacing, bottom: PlatformMetrics.checkboxSpacing,
                                           belowText: PlatformMetrics.checkboxSpacing, aboveText: PlatformMetrics.checkboxSpacing)
         spacing[.edgeBelowText, .top] = nil
@@ -97,7 +106,7 @@ package final class CheckboxNode: LeafNode<_CheckboxControl> {
         let box = absoluteBounds(context)
         let enabled = environment.isEnabled
         let marked = view.isOn || view.isMixed
-        let accent = marked && enabled && runtime.windowIsActive
+        let accent = marked && enabled && runtime.controlsShowAccent
         let s = box.width / PlatformMetrics.checkboxSize
         if accent {
             list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s),
@@ -158,7 +167,7 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         let enabled = environment.isEnabled
         var fill = view.isOn ? PlatformMetrics.switchTrackOn : PlatformMetrics.switchTrackOff
         if !enabled { fill /= 2 }
-        if view.isOn, enabled, runtime.windowIsActive {
+        if view.isOn, enabled, runtime.windowIsActive == true {
             // An active window's switch: the tint (approximate, unverified).
             list.append(.fillRRect(track, cornerRadius: track.height / 2, (environment._tint ?? Color.accentColor).resolve(in: environment)))
         } else {

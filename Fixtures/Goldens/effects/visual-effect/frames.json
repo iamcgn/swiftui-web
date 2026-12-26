@@ -1,0 +1,105 @@
+{
+  "fixture" : "effects\/visual-effect",
+  "frames" : {
+    "blur" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 175,
+      "y" : 212
+    },
+    "brightness" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 97,
+      "y" : 148
+    },
+    "contrast" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 175,
+      "y" : 148
+    },
+    "grayscale" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 19,
+      "y" : 212
+    },
+    "hue" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 97,
+      "y" : 212
+    },
+    "offset" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 19,
+      "y" : 20
+    },
+    "offsetThenScale" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 175,
+      "y" : 84
+    },
+    "opacity" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 19,
+      "y" : 148
+    },
+    "proxy" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 253,
+      "y" : 84
+    },
+    "rotate" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 253,
+      "y" : 20
+    },
+    "rotateAnchor" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 19,
+      "y" : 84
+    },
+    "saturation" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 253,
+      "y" : 148
+    },
+    "scale" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 97,
+      "y" : 20
+    },
+    "scaleAnchor" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 175,
+      "y" : 20
+    },
+    "scaleThenOffset" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 97,
+      "y" : 84
+    },
+    "turn" : {
+      "height" : 32,
+      "width" : 48,
+      "x" : 253,
+      "y" : 212
+    }
+  },
+  "size" : {
+    "height" : 264,
+    "width" : 320
+  }
+}

@@ -908,9 +908,13 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             // is the window colour over the blurred content, a hairline along its bottom.
             guard collapsed else { return }
             let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationBarInlineHeight)
-            list.append(.backdropBlur(Path(band), bounds: band, radius: PlatformMetrics.navigationBarMaterialBlur))
-            list.append(.fillRect(band, environment._windowBackground.multiplyingAlpha(by: PlatformMetrics.navigationBarMaterialAlpha)))
-            if let hairline = PlatformMetrics.navigationBarHairline, !environment._isDark {
+            list.append(.backdropBlur(Path(band), bounds: band, radius: environment._isDark ? PlatformMetrics.navigationBarMaterialBlurDark : PlatformMetrics.navigationBarMaterialBlur))
+            // Dark (ios/dark/nav-scroll): a near-black fill of its own, lighter than the black
+            // window, and a faint white hairline.
+            let fill = (environment._isDark ? PlatformMetrics.navigationBarMaterialDark : nil)
+                ?? environment._windowBackground.multiplyingAlpha(by: PlatformMetrics.navigationBarMaterialAlpha)
+            list.append(.fillRect(band, fill))
+            if let hairline = environment._isDark ? PlatformMetrics.navigationBarHairlineDark : PlatformMetrics.navigationBarHairline {
                 list.append(.fillRect(CGRect(x: band.minX, y: band.maxY - 0.5, width: band.width, height: 0.5), hairline))
             }
             return

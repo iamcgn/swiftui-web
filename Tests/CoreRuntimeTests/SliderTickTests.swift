@@ -106,13 +106,13 @@ private struct _Mark: Identifiable { let at: Double; var id: Double { at } }
         let painted = commands(r)
         // Track, the fill, three ticks and the knob.
         #expect(painted.filter { $0.hasPrefix("fillRRect") }.count == 2 + 3 + 1, "\(painted)")
-        // The fill runs from the neutral value's point (50 → 111 in) to the knob (75 → 161 in).
-        #expect(painted.contains { $0.hasPrefix("fillRRect(\(fmt(slider.minX + 111)), ") && $0.contains(", 50, ") }, "\(painted.filter { $0.hasPrefix("fillRRect") })")
+        // The fill runs from the neutral value's point (50 → 111 in) to the knob (75 → 161.5 in).
+        #expect(painted.contains { $0.hasPrefix("fillRRect(\(fmt(slider.minX + 111)), ") && $0.contains(", 50.5, ") }, "\(painted.filter { $0.hasPrefix("fillRRect") })")
         // Below the neutral value the fill runs back from it to the knob.
         box.value = 25
         r.setNeedsDisplay()
         let lower = commands(r)
-        #expect(lower.contains { $0.hasPrefix("fillRRect(\(fmt(slider.minX + 61)), ") && $0.contains(", 50, ") }, "\(lower.filter { $0.hasPrefix("fillRRect") })")
+        #expect(lower.contains { $0.hasPrefix("fillRRect(\(fmt(slider.minX + 60.5)), ") && $0.contains(", 50.5, ") }, "\(lower.filter { $0.hasPrefix("fillRRect") })")
     }
 }
 

@@ -1019,9 +1019,20 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     }
 
     /// A transition. A cross dissolve fades a picture of the view as it was out over the view as
-    /// the changes leave it; the flips and curls apply their changes at once. `completion` runs
-    /// when the duration has passed.
+    /// the changes leave it. A flip turns a picture of the view as it was edge on over the first
+    /// half, then one of the view as the changes leave it back over the second; a curl up rolls
+    /// the old picture up off the new one, a curl down unrolls the new one down over the old.
+    /// Both are drawn flat (a page has no perspective here). `completion` runs when the duration
+    /// has passed.
     open class func transition(with view: UIView, duration: Double, options: AnimationOptions = [], animations: (() -> Void)?, completion: ((Bool) -> Void)? = nil) {
+        if let turn = pageTurn(options), duration > 0, areAnimationsEnabled, !UIViewAnimationContext.disabled,
+           view.bounds.width > 0, view.bounds.height > 0, let parent = view.superview, view.transform.isIdentity {
+            let before = picture(of: view)
+            animations?()
+            view.layoutIfNeeded()
+            turnPage(turn, of: view, in: parent, from: before, to: picture(of: view), duration: duration, options: options, completion: completion)
+            return
+        }
         let dissolve = crossDissolve(over: view, duration: duration, options: options)
         animations?()
         if let dissolve {
@@ -1056,6 +1067,87 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     /// The transition kind `options` names (bits 20 to 22).
     static func transitionKind(_ options: AnimationOptions) -> UInt { (options.rawValue >> 20) & 7 }
+
+    /// The page turns: a flip edge on about the vertical axis (from the left or right) or the
+    /// horizontal one (from the top or bottom), or a curl up or down.
+    enum PageTurn: Equatable { case flip(horizontal: Bool), curlUp, curlDown }
+
+    static func pageTurn(_ options: AnimationOptions) -> PageTurn? {
+        switch transitionKind(options) {
+        case transitionKind(.transitionFlipFromLeft), transitionKind(.transitionFlipFromRight): return .flip(horizontal: true)
+        case transitionKind(.transitionFlipFromTop), transitionKind(.transitionFlipFromBottom): return .flip(horizontal: false)
+        case transitionKind(.transitionCurlUp): return .curlUp
+        case transitionKind(.transitionCurlDown): return .curlDown
+        default: return nil
+        }
+    }
+
+    /// How far a page goes: edge on for a flip, rolled up to its top edge for a curl (a scale of
+    /// zero would leave nothing to invert, so a sliver stays).
+    static func turnedAway(_ turn: PageTurn, height: CGFloat) -> CGAffineTransform {
+        let sliver: CGFloat = 0.001
+        switch turn {
+        case .flip(horizontal: true): return CGAffineTransform(scaleX: sliver, y: 1)
+        case .flip(horizontal: false): return CGAffineTransform(scaleX: 1, y: sliver)
+        case .curlUp, .curlDown: return CGAffineTransform(translationX: 0, y: -height * (1 - sliver) / 2).scaledBy(x: 1, y: sliver)
+        }
+    }
+
+    private class func picture(of view: UIView) -> UIImage {
+        UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    /// Lays the two pictures over the view, which hides for the turn, and turns them.
+    private class func turnPage(_ turn: PageTurn, of view: UIView, in parent: UIView, from before: UIImage, to after: UIImage,
+                                duration: Double, options: AnimationOptions, completion: ((Bool) -> Void)?) {
+        func page(_ image: UIImage) -> UIImageView {
+            let page = UIImageView(image: image)
+            page.frame = view.frame
+            page.isUserInteractionEnabled = false
+            return page
+        }
+        let old = page(before), new = page(after)
+        let wasHidden = view.isHidden
+        view.isHidden = true
+        let away = turnedAway(turn, height: view.bounds.height)
+        let finish: (Bool) -> Void = { finished in
+            old.removeFromSuperview()
+            new.removeFromSuperview()
+            view.isHidden = wasHidden
+            completion?(finished)
+        }
+        let linear: Bool
+        if case .linear = options.curve { linear = true } else { linear = false }
+        switch turn {
+        case .flip:
+            // Edge on half way: the old page turns away, then the new one turns in.
+            parent.insertSubview(old, aboveSubview: view)
+            new.transform = away
+            new.isHidden = true
+            parent.insertSubview(new, aboveSubview: old)
+            let half = duration / 2
+            animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseIn, animations: { old.transform = away }) { finished in
+                old.isHidden = true
+                new.isHidden = false
+                animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseOut, animations: { new.transform = .identity }) { done in
+                    finish(finished && done)
+                }
+            }
+        case .curlUp:
+            parent.insertSubview(new, aboveSubview: view)
+            parent.insertSubview(old, aboveSubview: new)
+            animate(withDuration: duration, delay: 0, options: AnimationOptions(rawValue: options.rawValue & (3 << 16)),
+                    animations: { old.transform = away }, completion: finish)
+        case .curlDown:
+            parent.insertSubview(old, aboveSubview: view)
+            new.transform = away
+            parent.insertSubview(new, aboveSubview: old)
+            animate(withDuration: duration, delay: 0, options: AnimationOptions(rawValue: options.rawValue & (3 << 16)),
+                    animations: { new.transform = .identity }, completion: finish)
+        }
+    }
 
     /// The picture a cross dissolve fades out: the view as it shows now, laid over it (above it in
     /// its superview, so the changes' new subviews stay below), or nil when nothing dissolves.
