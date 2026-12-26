@@ -12,10 +12,10 @@ Generated from `Docs/support.json` (last edited 2026-12-26) by `scripts/gen-prog
 
 | Framework | Rows | full | partial | approximate | stub | missing |
 |---|---|---|---|---|---|---|
-| SwiftUI | 260 | 49 | 174 | 13 | 23 | 1 |
+| SwiftUI | 261 | 49 | 175 | 13 | 23 | 1 |
 | UIKit | 73 | 28 | 41 | 4 | 0 | 0 |
 | Interop | 78 | 14 | 64 | 0 | 0 | 0 |
-| **All** | **411** | 91 | 279 | 17 | 23 | 1 |
+| **All** | **412** | 91 | 280 | 17 | 23 | 1 |
 
 ## App lifecycle
 
