@@ -366,6 +366,12 @@
       "lastBaseline" : 18.5,
       "width" : 42
     },
+    "style:body:w500||Flavour" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 57.5
+    },
     "style:body:w500||Footer" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -460,6 +466,12 @@
       "firstBaseline" : 18.5,
       "height" : 127,
       "lastBaseline" : 121,
+      "width" : 0
+    },
+    "style:body:w500|0.0|Flavour" : {
+      "firstBaseline" : 18.5,
+      "height" : 180.5,
+      "lastBaseline" : 174.5,
       "width" : 0
     },
     "style:body:w500|0.0|Footer" : {
@@ -2352,6 +2364,12 @@
       "lastBaseline" : 18.5,
       "width" : 53
     },
+    "style:body||Cocoa" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 49
+    },
     "style:body||Compact" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -2640,6 +2658,12 @@
       "lastBaseline" : 18.5,
       "width" : 40
     },
+    "style:body||Linked" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 50.5
+    },
     "style:body||Long cell" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -2675,6 +2699,12 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 31.5
+    },
+    "style:body||Mint" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 33.5
     },
     "style:body||Mixed" : {
       "firstBaseline" : 18.5,
@@ -3492,6 +3522,12 @@
       "lastBaseline" : 148.5,
       "width" : 0
     },
+    "style:body|0.0|Cocoa" : {
+      "firstBaseline" : 18.5,
+      "height" : 128.5,
+      "lastBaseline" : 122.5,
+      "width" : 0
+    },
     "style:body|0.0|Compact" : {
       "firstBaseline" : 18.5,
       "height" : 179,
@@ -3780,6 +3816,12 @@
       "lastBaseline" : 122.5,
       "width" : 0
     },
+    "style:body|0.0|Linked" : {
+      "firstBaseline" : 18.5,
+      "height" : 154.5,
+      "lastBaseline" : 148.5,
+      "width" : 0
+    },
     "style:body|0.0|Long cell" : {
       "firstBaseline" : 18.5,
       "height" : 205,
@@ -3814,6 +3856,12 @@
       "firstBaseline" : 18.5,
       "height" : 101,
       "lastBaseline" : 95,
+      "width" : 0
+    },
+    "style:body|0.0|Mint" : {
+      "firstBaseline" : 18.5,
+      "height" : 102.5,
+      "lastBaseline" : 96.5,
       "width" : 0
     },
     "style:body|0.0|Mixed" : {

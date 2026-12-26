@@ -968,7 +968,62 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Pickers as rows of an iOS form: the inline style lists its options as rows with a
+    /// checkmark on the selected one (its label the section's header when it is a section of
+    /// its own), the navigation link style is a row showing the selection and a chevron.
+    public static let pickerForm = Fixture("ios/picker/form", size: CGSize(width: 320, height: 620)) {
+        Form {
+            Picker("Flavour", selection: .constant("Mint")) {
+                Text("Vanilla").probe("vanilla").tag("Vanilla")
+                Text("Mint").probe("mint").tag("Mint")
+                Text("Cocoa").probe("cocoa").tag("Cocoa")
+            }
+            .pickerStyle(.inline)
+            Section {
+                Text("Above").probe("above")
+                Picker("Size", selection: .constant(2)) {
+                    Text("Small").probe("small").tag(1)
+                    Text("Large").probe("large").tag(2)
+                }
+                .pickerStyle(.inline)
+            }
+            Section {
+                Picker("Linked", selection: .constant(2)) {
+                    Text("One").tag(1)
+                    Text("Two").tag(2)
+                }
+                .pickerStyle(.navigationLink)
+                .probe("link")
+            }
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    /// The navigation link picker in a stack, where it is enabled: the label, the selected
+    /// option in the secondary colour and the row's chevron.
+    public static let pickerLink = Fixture("ios/picker/link", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Form {
+                Picker("Linked", selection: .constant(2)) {
+                    Text("One").tag(1)
+                    Text("Two").tag(2)
+                }
+                .pickerStyle(.navigationLink)
+                .probe("link")
+                Picker(selection: .constant("Mint")) {
+                    Text("Vanilla").tag("Vanilla")
+                    Text("Mint").tag("Mint")
+                } label: {
+                    Text("Flavour").probe("label")
+                } currentValueLabel: {
+                    Text("Cocoa").probe("value")
+                }
+                .pickerStyle(.navigationLink)
+            }
+        }
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

@@ -445,6 +445,9 @@ extension PlatformMetrics {
     package static var gaugeAccessoryCapacityValueStyle: Font.TextStyle? { current.gaugeAccessoryCapacityValueStyle }
     package static var gaugeAccessoryValueDesign: Font.Design { current.gaugeAccessoryValueDesign }
     package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
+    package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
+    package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
+    package static var linkRowChevronReserve: CGFloat { current.linkRowChevronReserve }
     package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
     package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }

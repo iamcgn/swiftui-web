@@ -604,6 +604,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
     package var gaugeAccessoryCapacityValueStyle: Font.TextStyle? = nil  // nil: gaugeAccessoryCapacityValueSize
     package var gaugeAccessoryValueDesign: Font.Design = .default
+    package var linkRowChevronReserve: CGFloat = 22                  // ios/picker/link: a link row's label ends 22 before the content's trailing edge
+    package var pickerLinkValueSpacing: CGFloat = 8                   // not measured: the least gap between a link picker's label and value
+    package var pickerInlineCheckmarkInset: CGFloat = 2              // ios/picker/form: places the checkmark's ink to end 4.5 before the row's trailing edge, as Apple's
     package var gaugeRowSpacesAsAView = false                        // the bar's row keeps the default distances beside bounds labels
 
     // DatePicker (macOS 26.2: fixtures datepicker/*, Docs/elements/DatePicker.md; the compact height from 27)
