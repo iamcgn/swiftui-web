@@ -2072,7 +2072,7 @@
         {
           "api": "UICollectionView with a flow layout",
           "status": "partial",
-          "notes": "Item sizes, spacing and insets from the layout and the delegate, horizontal scrolling, self-sizing with estimatedItemSize, selection, supplementary headers and footers, interactive movement (beginInteractiveMovementForItem and friends, canMoveItemAt / moveItemAt), the layout's animation hooks (initial / final attributes for appearing and disappearing items, prepare(forCollectionViewUpdates:)); open: decoration views in flow layouts",
+          "notes": "Item sizes, spacing and insets from the layout and the delegate, horizontal scrolling, self-sizing with estimatedItemSize, selection, supplementary headers and footers, interactive movement (beginInteractiveMovementForItem and friends, canMoveItemAt / moveItemAt), the layout's animation hooks (initial / final attributes for appearing and disappearing items, prepare(forCollectionViewUpdates:)); decoration views a flow layout subclass registers (class or nib) and returns from layoutAttributesForElements, behind the cells at a zIndex of 0 or less and in front for a higher one (2026-12-26)",
           "fixtures": [
             "uikit/collection/grid",
             "uikit/collection/horizontal",
@@ -2172,7 +2172,7 @@
         {
           "api": "UIPageViewController",
           "status": "partial",
-          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll, a programmatic setViewControllers telling the delegate nothing (as in UIKit, 2026-12-22); animated setViewControllers and page control taps slide the page in from the side the direction names, viewControllers reading the new page at once and the completion (or, for a tap, didFinishAnimating) coming when it lands (2026-12-25); open: the curl animation, two-page spreads",
+          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll, a programmatic setViewControllers telling the delegate nothing (as in UIKit, 2026-12-22); animated setViewControllers and page control taps slide the page in from the side the direction names, viewControllers reading the new page at once and the completion (or, for a tap, didFinishAnimating) coming when it lands (2026-12-25); an animated setViewControllers on a page-curl controller turns the page about its spine (2026-12-26): forward, the old page folds to the spine over the new one, in reverse the new one unfolds over the old, drawn flat over half a second; open: the paper's curl and shadow, a finger curling the page, two-page spreads",
           "fixtures": [
             "uikit/page/scroll",
             "uikit/page/curl"
@@ -2380,7 +2380,7 @@
         {
           "api": "UIViewPropertyAnimator",
           "status": "partial",
-          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; open: isManualHitTestingEnabled",
+          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; hit testing (2026-12-25): a touch finds the animated views where they show mid-animation, or where their models are with isManualHitTestingEnabled, and isUserInteractionEnabled false lets touches pass them by until the animator ends; open: a view whose size animates is hit-tested within its model size",
           "noFixture": "Motion is not a still: AnimationTests and LayerAnimationRestTests hold the animator's states on the headless clock."
         },
         {
