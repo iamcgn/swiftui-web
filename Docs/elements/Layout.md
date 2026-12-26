@@ -95,6 +95,35 @@ now measures the children a second time with the stack's cross size when none wa
 `ZStackLayout` places with its own size on the axes nothing was offered on; a stack offered
 nothing along its axis offers its children nothing along it at placement.
 
+## A flexible frame offered nothing (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/flex-frame-unsized` and `ios/layout/flex-frame-unsized` (two identical captures each,
+the same frames on both platforms apart from the text's). Found by agent 2b. Each cell is a
+colour (ideal 10 x 10) in a flexible frame under `fixedSize()`, or in a stack inside a scroll
+view; the inner probe is the colour.
+
+| Frame | The frame | The colour inside |
+|---|---|---|
+| `minWidth: 50, maxWidth: 80, minHeight: 30` | 50 x 30 | 50 x 30 |
+| `maxWidth: 30, maxHeight: 6` | 10 x 6 | 10 x 6 |
+| `minWidth: 40` / `minHeight: 40` | 40 x 10 / 10 x 40 | fills it |
+| `idealWidth: 24, maxWidth: 60, idealHeight: 16` | 24 x 16 | 24 x 16 |
+| `minWidth: 30, idealWidth: 20, minHeight: 8, idealHeight: 30, maxHeight: 20` | 30 x 30 | 30 x 30 |
+| `maxWidth: .infinity, maxHeight: .infinity` | 10 x 10 | 10 x 10 |
+| `minWidth: 40, minHeight: 30, alignment: .bottomTrailing` around a 12 x 12 box | 40 x 30 | 12 x 12 at the bottom trailing corner |
+| `minWidth: 60, minHeight: 30` around a text | 60 x 30 | the text at its own size, centred |
+| `padding(4)` inside `minWidth: 40, minHeight: 20` | 40 x 20 | 32 x 12 |
+| In a row of a vertical scroll view: `minHeight: 30`, `maxHeight: 6`, `idealHeight: 16, maxHeight: 40` | 30, 6 and 30 high | fill them |
+| In a column of a horizontal scroll view: `minWidth: 30`, `maxWidth: 6` | 30 and 6 wide | fill them |
+
+Offered nothing on an axis, a flexible frame resolves its size there from the content's ideal
+and its own limits, and then offers the content that size. Ours agreed on the frame and placed
+the content with the nil offer, so the colour stayed 10 x 10 in the middle of a 50 x 30 frame
+and stood 2 pt out of a 6 pt one. `FlexFrameNode.placementProposal` now offers the resolved
+size on the axes the frame constrains.
+An ideal above the maximum stands when nothing is offered (30 high for `idealHeight: 30,
+maxHeight: 20`); ours clamped it to 20.
+
 ## Confirmed behaviours
 
 - Frames reported by `GeometryReader` are **not** pixel-rounded (`text/hello` has y = 40.75).

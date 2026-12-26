@@ -463,6 +463,50 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
+    /// Flexible frames offered no size (under `fixedSize`, in a scroll view): the size the
+    /// frame takes, and what its content is offered inside it.
+    public static let flexFrameUnsized = Fixture("layout/flex-frame-unsized", size: CGSize(width: 460, height: 300)) { flexFrameUnsizedBody() }
+
+    @MainActor static func flexFrameUnsizedBody() -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Color.green.probe("minBothIn").frame(minWidth: 50, maxWidth: 80, minHeight: 30).fixedSize().probe("minBoth")
+                Color.orange.probe("maxBothIn").frame(maxWidth: 30, maxHeight: 6).fixedSize().probe("maxBoth")
+                Color.red.probe("minWidthIn").frame(minWidth: 40).fixedSize().probe("minWidth")
+                Color.blue.probe("minHeightIn").frame(minHeight: 40).fixedSize().probe("minHeight")
+                Color.purple.probe("idealIn").frame(idealWidth: 24, maxWidth: 60, idealHeight: 16).fixedSize().probe("ideal")
+                Color.pink.probe("idealMinIn").frame(minWidth: 30, idealWidth: 20, minHeight: 8, idealHeight: 30, maxHeight: 20).fixedSize().probe("idealMin")
+                Color.teal.probe("infinityIn").frame(maxWidth: .infinity, maxHeight: .infinity).fixedSize().probe("infinity")
+            }
+            HStack(spacing: 12) {
+                Color.green.probe("horizontalIn").frame(minWidth: 50, minHeight: 30).fixedSize(horizontal: true, vertical: false).frame(height: 20).probe("horizontal")
+                Color.orange.probe("verticalIn").frame(minWidth: 50, minHeight: 30).fixedSize(horizontal: false, vertical: true).frame(width: 20).probe("vertical")
+                Color.red.frame(width: 12, height: 12).probe("alignedIn")
+                    .frame(minWidth: 40, minHeight: 30, alignment: .bottomTrailing).fixedSize().probe("aligned")
+                Text("Apple").probe("textIn").frame(minWidth: 60, minHeight: 30).fixedSize().probe("text")
+                Color.blue.probe("paddedIn").padding(4).frame(minWidth: 40, minHeight: 20).fixedSize().probe("padded")
+            }
+            ScrollView {
+                HStack(spacing: 12) {
+                    Color.green.probe("scrollMinIn").frame(minHeight: 30).probe("scrollMin")
+                    Color.orange.probe("scrollMaxIn").frame(maxHeight: 6).probe("scrollMax")
+                    Color.red.probe("scrollIdealIn").frame(idealHeight: 16, maxHeight: 40).probe("scrollIdeal")
+                }
+                .probe("scrollRow")
+            }
+            .frame(width: 200, height: 50).probe("scroll")
+            ScrollView(.horizontal) {
+                VStack(spacing: 4) {
+                    Color.green.probe("sideMinIn").frame(minWidth: 30).probe("sideMin")
+                    Color.orange.probe("sideMaxIn").frame(maxWidth: 6).probe("sideMax")
+                }
+                .probe("sideColumn")
+            }
+            .frame(width: 200, height: 40).probe("sideScroll")
+        }
+        .probe("stack")
+    }
+
     public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -577,7 +621,7 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
+    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

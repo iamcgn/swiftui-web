@@ -699,7 +699,7 @@
         {
           "api": "Color (as a view)",
           "status": "partial",
-          "notes": "macOS light system colour table; painting via display list; Tier B (Chromium) within tolerance Color.ResolvedHDR (iOS 26) carries the components and an HDR headroom (Codable, a shape style); headroom(_:) and resolveHDR(in:) compile, and a page paints in standard dynamic range, so the colour is unchanged and resolves with no headroom (2026-12-18). The accent measured on macOS 27.0.1 and iOS 27.2 (2026-12-26): Color.accentColor and .tint are (0, 122, 255) on macOS in both appearances (the table held blue's 0, 136, 255), a checkbox, radio button, on toggle button and slider fill (0, 120, 249) or (6, 126, 255) in dark, a prominent button (0, 123, 255); iOS has one blue per appearance; tint(.red) on the controls (paint/tint, dark/tint, ios/color/tint, ios/dark/tint, 2026-12-26): Color.accentColor stays the accent; buttons and menu pickers take the tint (macOS: a bordered button and pop-up in the tint over the tint at 13/255; iOS: the label in the tint, a bordered fill at 46/255 or 51/255 in dark), a macOS checkbox, radio button and slider fill with it 2.4 % towards black (white in dark), an iOS slider with the tint itself; pressed, disabled and destructive tinted buttons are not measured",
+          "notes": "macOS light system colour table; painting via display list; Tier B (Chromium) within tolerance Color.ResolvedHDR (iOS 26) carries the components and an HDR headroom (Codable, a shape style); headroom(_:) and resolveHDR(in:) compile, and a page paints in standard dynamic range, so the colour is unchanged and resolves with no headroom (2026-12-18). The accent measured on macOS 27.0.1 and iOS 27.2 (2026-12-26): Color.accentColor and .tint are (0, 122, 255) on macOS in both appearances (the table held blue's 0, 136, 255), a checkbox, radio button, on toggle button and slider fill (0, 120, 249) or (6, 126, 255) in dark, a prominent button (0, 123, 255); iOS has one blue per appearance; tint(.red) on the controls (paint/tint, dark/tint, ios/color/tint, ios/dark/tint, 2026-12-26): Color.accentColor stays the accent; buttons and menu pickers take the tint (macOS: a bordered button and pop-up in the tint over the tint at 13/255; iOS: the label in the tint, a bordered fill at 46/255 or 51/255 in dark), a macOS checkbox, radio button and slider fill with it 2.4 % towards black (white in dark), an iOS slider with the tint itself; disabled and destructive under a tint (paint/tint-states, ios/color/tint-states and their dark twins, 2026-12-26): the tint wins over a destructive role on bordered and prominent buttons (a borderless iOS one stays red); a disabled macOS bordered button keeps the tint, the label at 82/255 over a fill at 7/255, a disabled iOS one loses it; iOS fills are 64/255 in dark except red (51/255), and yellow is 51/255 in light. Pressed tinted buttons are not measured",
           "fixtures": [
             "paint/system-colors",
             "paint/accent",
@@ -711,7 +711,11 @@
             "paint/tint",
             "dark/tint",
             "ios/color/tint",
-            "ios/dark/tint"
+            "ios/dark/tint",
+            "paint/tint-states",
+            "dark/tint-states",
+            "ios/color/tint-states",
+            "ios/dark/tint-states"
           ]
         },
         {
@@ -1098,10 +1102,12 @@
         {
           "api": "frame",
           "status": "partial",
-          "notes": "Fixed and flexible forms exact; Tier B (Chromium) within tolerance",
+          "notes": "Fixed and flexible forms exact; Tier B (Chromium) within tolerance. A flexible frame offered nothing (under fixedSize, in a scroll view) offers its content the size it resolved to, so a colour fills a minimum and is capped by a maximum (layout/flex-frame-unsized, ios/layout/flex-frame-unsized, macOS 27.0.1 and iOS 27.2, 2026-12-26)",
           "fixtures": [
             "layout/frame-fixed",
-            "layout/frame-flex"
+            "layout/frame-flex",
+            "layout/flex-frame-unsized",
+            "ios/layout/flex-frame-unsized"
           ]
         },
         {
