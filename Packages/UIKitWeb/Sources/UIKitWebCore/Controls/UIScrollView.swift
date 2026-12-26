@@ -367,7 +367,10 @@ open class UIScrollView: UIView {
 
     private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
         guard let view = zoomView, maximumZoomScale > minimumZoomScale else { return }
-        let centre = pinch.location(in: self)
+        // The fingers' centre in the visible area: the recognizer's location is in the scroll
+        // view's own coordinates, which the content offset shifts.
+        let location = pinch.location(in: self)
+        let centre = CGPoint(x: location.x - contentOffset.x, y: location.y - contentOffset.y)
         switch pinch.state {
         case .began, .changed:
             if pinch.state == .began {
