@@ -3,7 +3,8 @@
 // A run carries the custom attributes of the text it came from (`Text.customAttribute`), so a
 // renderer can fill behind some runs and draw the rest as they would have drawn (Harbour's
 // highlighted search matches). Each run draws its glyphs, inline images and decorations as the
-// text would have; a renderer's own sizing (`sizeThatFits`) is not consulted.
+// text would have. A renderer's `sizeThatFits(proposal:text:)` sizes the text view, measuring the
+// text as it would lay out through its `TextProxy`.
 import WebFoundation
 
 /// A value a text carries for its renderer to read (`Text.customAttribute`).
@@ -31,10 +32,21 @@ public protocol TextRenderer: Animatable {
     func draw(layout: Text.Layout, in context: inout GraphicsContext)
     /// How far the drawing may spill past the text's frame.
     var displayPadding: EdgeInsets { get }
+    /// The size of the text view for a proposal; by default, the size the text lays out at.
+    func sizeThatFits(proposal: ProposedViewSize, text: TextProxy) -> CGSize
 }
 
 extension TextRenderer {
     public var displayPadding: EdgeInsets { EdgeInsets() }
+    public func sizeThatFits(proposal: ProposedViewSize, text: TextProxy) -> CGSize { text.sizeThatFits(proposal) }
+}
+
+/// The text view a text renderer sizes: it measures the text as it lays out on its own.
+public struct TextProxy {
+    private let measure: (ProposedViewSize) -> CGSize
+    package init(measure: @escaping (ProposedViewSize) -> CGSize) { self.measure = measure }
+    /// The space the text needs for a proposal.
+    public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { measure(proposal) }
 }
 
 package struct TextRendererKey: EnvironmentKey {
