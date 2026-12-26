@@ -24,6 +24,7 @@ extension _RecordMark {
 extension _MarkRecord {
     mutating func setX<V: Plottable>(_ v: PlottableValue<V>) { x = v.plotValue; xLabel = v.label; xUnit = v.unit }
     mutating func setY<V: Plottable>(_ v: PlottableValue<V>) { y = v.plotValue; yLabel = v.label; yUnit = v.unit }
+    mutating func setZ<V: Plottable>(_ v: PlottableValue<V>) { z = v.plotValue; zLabel = v.label }
     mutating func setXRange<V: Plottable>(_ start: PlottableValue<V>, _ end: PlottableValue<V>) {
         xStart = start.plotValue; xEnd = end.plotValue; xLabel = start.label
     }
