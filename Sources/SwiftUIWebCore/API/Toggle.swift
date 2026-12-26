@@ -279,14 +279,20 @@ extension View {
 package struct _ControlLabel<Content: View>: View {
     package let label: Content
     package var followsControlSize = false
+    /// Whether a disabled control dims this label: AppKit's titled controls do (a checkbox, a
+    /// switch, a text field's and a labelled row's label, as before), the labels SwiftUI draws
+    /// beside a stepper, a date picker, a colour well, a pop-up button or a slider do not
+    /// (button/disabled-inputs: black at 216/255, the enabled label).
+    package var dimsWhenDisabled = true
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.platformProfile) private var profile
     @Environment(\.controlSize) private var controlSize
 
-    package init(label: Content, followsControlSize: Bool = false) {
+    package init(label: Content, followsControlSize: Bool = false, dimsWhenDisabled: Bool = true) {
         self.label = label
         self.followsControlSize = followsControlSize
+        self.dimsWhenDisabled = dimsWhenDisabled
     }
 
     private var font: Font {
@@ -304,7 +310,7 @@ package struct _ControlLabel<Content: View>: View {
             // label black (ios/toggle/basic, ios/stepper/basic `disabled`).
             _IconAlignedTitle(content: label)
                 .font(font)
-                .foregroundColor(isEnabled || profile.isIOS ? nil : Color.primary.opacity(PlatformMetrics.disabledLabelOpacity))
+                .foregroundColor(isEnabled || profile.isIOS || !dimsWhenDisabled ? nil : Color.primary.opacity(PlatformMetrics.disabledLabelOpacity))
         }
     }
 }

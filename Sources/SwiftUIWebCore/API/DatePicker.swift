@@ -95,9 +95,10 @@ public struct DatePicker<Label: View>: View {
             content = AnyView(_DateFieldHost(date: date, binding: binding, components: components, stepper: style._kind != .field,
                                              opensPopover: style._kind == .compact && !platform.isIOS))
         }
-        // A grouped form row (or any iOS list row) spans its width: the label leading, the field trailing.
-        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: content,
-                               mode: formStyle == .grouped || (platform.isIOS && inListRow) ? .groupedFull : .centered)
+        // A grouped form row (or any iOS list row) spans its width: the label leading, the field
+        // trailing; so does a labelled iOS picker anywhere (ios/controls/disabled-inputs `date`).
+        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: content,
+                               mode: formStyle == .grouped || (platform.isIOS && (inListRow || !labelsHidden)) ? .groupedFull : .centered)
     }
 }
 

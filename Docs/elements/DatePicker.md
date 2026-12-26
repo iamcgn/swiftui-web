@@ -117,3 +117,8 @@ Docs/elements/DarkMode.md (`dark/chrome`). Tier A exact, Tier C `basic` 2.5 %.
 Calendars other than the Gregorian, localised month and weekday names, the compact popover's
 real look, the wheel's inertia and its real perspective, the exact hand widths and the stepper's
 corner radius (approximate), typing on iOS.
+
+2026-12-26 (`ios/controls/disabled-inputs` `date`): a labelled iOS date picker outside a list
+spans the offered width, the label leading and the value trailing (288 × 38.5 in a 288 column).
+Open, found on `datepicker/basic` and `button/disabled-inputs`: the macOS 27 field is about 6.5
+wider than ours and its stepper 3 further right, past the frame's trailing edge.

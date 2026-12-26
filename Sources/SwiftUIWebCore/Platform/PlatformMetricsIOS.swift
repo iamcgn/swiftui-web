@@ -86,6 +86,7 @@ extension PlatformMetricsTable {
         t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
+        t.textFieldDisabledFillAlpha = 230.0 / 255                      // ios/controls/disabled-inputs `field`: (250, 250, 250) over the border
         t.stepperDisabledFill = 17.0 / 255
         t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.
@@ -106,6 +107,9 @@ extension PlatformMetricsTable {
         t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
         t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
+        t.textEditorBaseSize = 17
+        t.textEditorTopGap = 14.5                                       // ios/controls/disabled-inputs `editor`: the body cap top 14.5 below the frame's (other sizes unverified)
+        t.textFieldPlainDrawOffset = 1                                  // iOS 27.2: the glyphs' cap top 7 below the frame's top, not 6
         t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
         t.textFieldVerticalTextShift = -1.5
         t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white

@@ -167,7 +167,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let height = drawnPitch * CGFloat(lines - 1) + lineHeight
         // iOS draws a bordered vertical field's text a little further out than it wraps it.
         let shift = isVertical && bezel != .plain ? PlatformMetrics.textFieldVerticalTextShift : 0
-        return CGRect(x: insets.leading + shift, y: textTop(height: frame.height, lines: lines), width: width, height: height)
+        // iOS 27.2 draws a plain field's text a point below where its baseline guide puts it
+        // (ios/textfield/basic `plain`, ios/controls/disabled-inputs `plainField`).
+        let drawn = bezel == .plain && !isVertical ? PlatformMetrics.textFieldPlainDrawOffset : 0
+        return CGRect(x: insets.leading + shift, y: textTop(height: frame.height, lines: lines) + drawn, width: width, height: height)
     }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
@@ -230,7 +233,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             list.append(.fillRRect(bar.rect, cornerRadius: bar.radius, environment._placeholderColor))
         } else {
             var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
-            if !enabled && PlatformMetrics.textFieldDisabledDimsText { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }
+            if !enabled && PlatformMetrics.textFieldDisabledDimsText {
+                // A plain field's text is half strength, a bezelled one's fainter (button/disabled-inputs).
+                color = color.multiplyingAlpha(by: bezel == .plain ? PlatformMetrics.textFieldPlainDisabledTextAlpha : PlatformMetrics.disabledLabelOpacity)
+            }
             list.withSavedState { list in
                 list.append(.clipRect(rect))
                 if let layout = wrappedLayout(width: rect.width) {

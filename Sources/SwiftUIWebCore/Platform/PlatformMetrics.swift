@@ -137,6 +137,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
     package var textFieldBorderAlpha = 23.0 / 255
     package var textFieldDisabledFillAlpha = 192.0 / 255
+    package var textFieldPlainDisabledTextAlpha = 112.0 / 216         // button/disabled-inputs `plainField`: black at 112/255
     package var secureBulletDiameter: CGFloat = 5.5
     package var secureBulletPitch: CGFloat = 8
     package var secureBulletInset: CGFloat = 1.5                  // first bullet's ink starts 7.5 pt in
@@ -728,6 +729,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding
     package var textEditorLineFactor: CGFloat = 0.955                 // 13 pt → a 12 pt pitch, 22 pt → 21 (unverified)
     package var textEditorBaseSize: CGFloat = 13
+    package var textEditorTopGap: CGFloat = 0                         // iOS: the text view's container inset and line box above the cap height
     package var textEditorTopGrowth: CGFloat = 0.944                  // the 22 pt title's cap top sits 8.5 down; 13 pt's at the top
     package var textEditorTextColor = RGBA(red: 0, green: 0, blue: 0, alpha: 1)   // pure black, unlike SwiftUI text
     package var textEditorIdealSize = CGSize(width: 100, height: 100)  // unverified
@@ -785,7 +787,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var colorWellSwatchInset: CGFloat = 3                    // 42 × 18, concentric corners
     package var colorWellStrokeAlpha = 0.1                           // the 0.5 pt inner stroke
     package var colorWellTopShadeAlpha = 0.15                        // the extra shade along the swatch's top
-    package var colorWellDisabledOpacity = 0.5
+    package var colorWellDisabledOpacity = 134.0 / 255                // colorpicker/basic `disabled`: the swatch at 134/255
     package var colorWellBaseline: CGFloat = 22.5                    // the label sits 1.5 pt above the well's bottom in a form
     package var colorPanelSwatchSize: CGFloat = 22                   // unverified: the popover cannot be captured
     package var colorPanelSwatchSpacing: CGFloat = 6
@@ -951,6 +953,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// distances win (ios/layout/controls: 14.54 under a body text, 8.04 above one).
     package var controlsUsePlainSpacing = false
     package var textFieldPlainTextOffset: CGFloat = 0
+    package var textFieldPlainDrawOffset: CGFloat = 0
     /// A bordered vertical (`axis: .vertical`) field's text: its offset from the centred position
     /// when it differs from a one-line field's, and how far sideways it is drawn from where it
     /// wraps (iOS 26, `ios/textfield/vertical`: 1 up, 1.5 out).

@@ -131,3 +131,12 @@ spacing replacing the text's 8.15, so the toggle declares that value in the text
 | iOS, disabled | the fill unchanged, the label in the disabled ink ((60, 60, 67) at 76/255; dark (235, 235, 245) at 76/255) | `toggleOn`, `toggleOff` |
 | macOS, disabled on | fill (0, 116, 242) at 180/255 over white, pale label | `toggleOn` |
 | macOS, disabled off | a disabled bordered button: black at 10/255, label at 73/255 | `toggleOff` |
+
+2026-12-26 (`button/disabled-inputs`, `dark/disabled-inputs`, `ios/controls/disabled-inputs`,
+`ios/dark/disabled-inputs`; two identical captures each): disabled inputs.
+
+| | Apple | Probes |
+|---|---|---|
+| macOS labels | only a toggle dims its label; the label beside a stepper, date picker, colour well, pop-up picker or slider stays black at 216/255 (white at 216/255 in dark) | `stepper`, `date`, `well`, `labelledPicker`, `labelledSlider` |
+| macOS switch | the knob keeps its colour (white; dark white at 220/255) over a track of black at 13/255 off and 19/255 on | `switchOn`, `switchOff` |
+| iOS switch | the whole switch at half strength as one layer: the knob is white at 128/255 with no track under it | `switchOn`, `switchOff` |

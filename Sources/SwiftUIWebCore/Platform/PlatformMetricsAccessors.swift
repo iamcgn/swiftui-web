@@ -93,6 +93,9 @@ extension PlatformMetrics {
     package static var switchTrackOn: Double { current.switchTrackOn }
     package static var switchTrackOff: Double { current.switchTrackOff }
     package static var disabledLabelOpacity: Double { current.disabledLabelOpacity }
+    package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
+    package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
+    package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
     package static var textFieldHeight: CGFloat { current.textFieldHeight }
     package static var textFieldMultilinePadding: CGFloat { current.textFieldMultilinePadding }
     package static var textFieldIdealInset: CGFloat { current.textFieldIdealInset }

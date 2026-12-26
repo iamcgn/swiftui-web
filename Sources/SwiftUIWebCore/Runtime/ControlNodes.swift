@@ -105,7 +105,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func labelEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = .body
-        if !enabled { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
+        // macOS keeps a disabled picker's label as it is (button/disabled-inputs `labelledPicker`).
+        if !enabled, isIOS { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
         return environment
     }
 

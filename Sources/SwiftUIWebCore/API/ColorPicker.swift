@@ -52,7 +52,7 @@ public struct ColorPicker<Label: View>: View {
         case .columns: mode = .firstTextBaseline
         case nil: mode = .centeredFractional
         }
-        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(well), mode: mode))
+        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: AnyView(well), mode: mode))
     }
 }
 

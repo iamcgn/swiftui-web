@@ -100,6 +100,39 @@ public enum DisabledFixtures {
         .disabled(true)
     }
 
+    /// Disabled inputs: text fields, a text editor, a slider, a stepper, a date picker, a colour
+    /// well and switches, in light and dark.
+    @MainActor static func inputs(labelled: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.roundedBorder).probe("field")
+            TextField("Placeholder", text: .constant("")).textFieldStyle(.roundedBorder).probe("emptyField")
+            TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.plain).probe("plainField")
+            TextEditor(text: .constant("Hello")).frame(height: 40).probe("editor")
+            Slider(value: .constant(0.5)).probe("slider")
+            Stepper("Count", value: .constant(1)).probe("stepper")
+            DatePicker("Off", selection: .constant(DatePickerFixtures.fixed), displayedComponents: .date).probe("date")
+            ColorPicker("Off", selection: .constant(Color.red)).probe("well")
+            HStack(spacing: 12) {
+                Toggle("Toggle", isOn: .constant(true)).toggleStyle(.switch).labelsHidden().probe("switchOn")
+                Toggle("Toggle", isOn: .constant(false)).toggleStyle(.switch).labelsHidden().probe("switchOff")
+            }
+            // macOS: which controls dim their label.
+            if labelled {
+                Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1) }.fixedSize().probe("labelledPicker")
+                Slider(value: .constant(0.5)) { Text("Count") }.probe("labelledSlider")
+            }
+        }
+        .padding(16)
+        .environment(\.timeZone, DatePickerFixtures.utc)
+        .disabled(true)
+    }
+
+    public static let inputsLight = Fixture("button/disabled-inputs", size: CGSize(width: 320, height: 420)) { inputs(labelled: true) }
+    public static let inputsDark = Fixture("dark/disabled-inputs", size: CGSize(width: 320, height: 420)) { inputs(labelled: true) }.colorScheme(.dark)
+    public static let iOSInputs = Fixture("ios/controls/disabled-inputs", size: CGSize(width: 320, height: 480)) { inputs() }.platform(.iOS)
+    public static let iOSDarkInputs = Fixture("ios/dark/disabled-inputs", size: CGSize(width: 320, height: 480)) { inputs() }
+        .platform(.iOS).colorScheme(.dark)
+
     public static let more = Fixture("button/disabled-more", size: CGSize(width: 320, height: 340)) { samples(radio: true, label: "Open site") }
     public static let darkMore = Fixture("dark/disabled-more", size: CGSize(width: 320, height: 340)) { samples(radio: true, label: "Open site") }.colorScheme(.dark)
     public static let iOSMore = Fixture("ios/controls/disabled-more", size: CGSize(width: 320, height: 420)) { samples(radio: false, symbol: false) }.platform(.iOS)
@@ -140,5 +173,5 @@ public enum DisabledFixtures {
     public static let iOSDarkToggleButtons = Fixture("ios/dark/toggle-button-style", size: CGSize(width: 320, height: 330)) { toggleButtons() }
         .platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [more, darkMore, iOSMore, iOSDarkMore, iOSToggleButtons, iOSDarkToggleButtons]
+    public static let all: [Fixture] = [more, darkMore, iOSMore, iOSDarkMore, iOSToggleButtons, iOSDarkToggleButtons, inputsLight, inputsDark, iOSInputs, iOSDarkInputs]
 }

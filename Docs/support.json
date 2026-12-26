@@ -238,7 +238,7 @@
         {
           "api": "Toggle (isOn:label:, title, image, systemImage, configuration) / ToggleStyle / ToggleStyleConfiguration / toggleStyle",
           "status": "partial",
-          "notes": "iOS 27.2 (recaptured 2026-12-24): the switch is 61 × 28 with a 63 × 27 track, a 37 × 24 knob and a tertiary-label off track (66 × 30 on 26.0, kept for the previous baseline). Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (measured on macOS 27.0.1, toggle/sizes, 2026-12-23: 12 / 14 / 16 / 18 / 18 pt boxes with 9 / 11 / 13 pt labels, 36 × 16 to 80 × 36 switches with their knobs, a switch's label the body font at every size), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18) macOS 27.0.1 (recaptured 2026-12-24): the checked box keeps the accent in the harness window (grey on 26.2), a checkbox leaves a text its own distance (8.15 under one, 4.74 above one) and keeps 6 from any other control (toggle/spacing). 2026-12-26: the button style on iOS 27.2 is a bordered button's frame with a capsule in the tint at 46/255 when on and the label alone when off; disabled button-style toggles measured on both platforms (macOS on: the accent at 180/255 over white).",
+          "notes": "iOS 27.2 (recaptured 2026-12-24): the switch is 61 × 28 with a 63 × 27 track, a 37 × 24 knob and a tertiary-label off track (66 × 30 on 26.0, kept for the previous baseline). Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (measured on macOS 27.0.1, toggle/sizes, 2026-12-23: 12 / 14 / 16 / 18 / 18 pt boxes with 9 / 11 / 13 pt labels, 36 × 16 to 80 × 36 switches with their knobs, a switch's label the body font at every size), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18) macOS 27.0.1 (recaptured 2026-12-24): the checked box keeps the accent in the harness window (grey on 26.2), a checkbox leaves a text its own distance (8.15 under one, 4.74 above one) and keeps 6 from any other control (toggle/spacing). 2026-12-26: the button style on iOS 27.2 is a bordered button's frame with a capsule in the tint at 46/255 when on and the label alone when off; disabled button-style toggles measured on both platforms (macOS on: the accent at 180/255 over white). Disabled switches (2026-12-26): macOS keeps the knob's colour, iOS draws the switch as one half-strength layer; of the macOS controls only a toggle dims its label.",
           "fixtures": [
             "toggle/basic",
             "toggle/styles",
@@ -247,7 +247,11 @@
             "ios/toggle/button-style",
             "ios/dark/toggle-button-style",
             "button/disabled-more",
-            "ios/controls/disabled-more"
+            "ios/controls/disabled-more",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {
@@ -495,7 +499,7 @@
         {
           "api": "DatePicker (selection, displayedComponents, in: ranges, title/label forms) / DatePickerComponents / DatePickerStyle (automatic, compact, field, stepperField, graphical; app styles through makeBody) / DatePickerStyleConfiguration / datePickerStyle / EnvironmentValues.timeZone, calendar",
           "status": "partial",
-          "notes": "The macOS textual field: tabular two-digit slots in a text-field bezel with a 12.5 × 20 mini stepper (the field style without it, 21 tall); component selection by press, stepping by the stepper and arrow keys, ranges clamp; the graphical calendar (13 pt bold header, 10 pt bold weekdays, 11 pt days in 18.5 × 18 cells, paging and day selection) and the display-only clock; en_US Gregorian in the environment's time zone; no typing, popover or hand dragging; typing into the field's components, the compact style's popover calendar on macOS, days outside the range dimmed and inert, dragging the clock's hands, the iOS wheel style (ios/datepicker/wheel, approximate), locale-driven field formats (en_GB, de_DE, fr_FR, ja_JP, nl; measured on macOS 26.6), both graphical components on one row 18 apart (2026-10-04); an app style's makeBody draws from the configuration (label, selection binding, bounds, components), and a picker inside it draws with the system style (2026-12-13) The system date picker styles' makeBody draws the standard picker in that style, so an app's style can wrap one (2026-12-20). iOS small looks re-measured against the iOS 26.0 goldens (2026-12-23): the compact date pill 11.75 either side of its text (123 wide in ios/datepicker/compact), no shadow under the switch's knob and its capsule 68 wide on the 66 pt frame (ios/controls/settings), a link row's chevron in the tertiary label colour (197, 197, 199), the bordered button's fill (118, 118, 124) at 41/255 (IOSSmallLooksTests; Docs/elements/iOS.md).",
+          "notes": "The macOS textual field: tabular two-digit slots in a text-field bezel with a 12.5 × 20 mini stepper (the field style without it, 21 tall); component selection by press, stepping by the stepper and arrow keys, ranges clamp; the graphical calendar (13 pt bold header, 10 pt bold weekdays, 11 pt days in 18.5 × 18 cells, paging and day selection) and the display-only clock; en_US Gregorian in the environment's time zone; no typing, popover or hand dragging; typing into the field's components, the compact style's popover calendar on macOS, days outside the range dimmed and inert, dragging the clock's hands, the iOS wheel style (ios/datepicker/wheel, approximate), locale-driven field formats (en_GB, de_DE, fr_FR, ja_JP, nl; measured on macOS 26.6), both graphical components on one row 18 apart (2026-10-04); an app style's makeBody draws from the configuration (label, selection binding, bounds, components), and a picker inside it draws with the system style (2026-12-13) The system date picker styles' makeBody draws the standard picker in that style, so an app's style can wrap one (2026-12-20). iOS small looks re-measured against the iOS 26.0 goldens (2026-12-23): the compact date pill 11.75 either side of its text (123 wide in ios/datepicker/compact), no shadow under the switch's knob and its capsule 68 wide on the 66 pt frame (ios/controls/settings), a link row's chevron in the tertiary label colour (197, 197, 199), the bordered button's fill (118, 118, 124) at 41/255 (IOSSmallLooksTests; Docs/elements/iOS.md). 2026-12-26: a labelled iOS picker outside a list spans the offered width; open: the macOS 27 field is about 6.5 wider than drawn.",
           "fixtures": [
             "datepicker/basic",
             "datepicker/styles",
@@ -503,7 +507,11 @@
             "datepicker/clock",
             "datepicker/steps",
             "datepicker/looks",
-            "ios/datepicker/wheel"
+            "ios/datepicker/wheel",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {
@@ -515,13 +523,17 @@
         {
           "api": "TextEditor(text:) / TextEditorStyle (automatic, plain) / textEditorStyle / scrollContentBackground / TextSelection.affinity / TextSelection Hashable",
           "status": "full",
-          "notes": "The macOS text view: fills its proposal, white background (removable), black text 5 pt in with the text view's 12 pt pitch for 13 pt and the line spacing, font and colour modifiers; editing through the host's multi-line input (a textarea in the browser, typing natively); NSTextView's tighter letter spacing is not reproduced, no find/replace or selection binding Selection binding both ways, findNavigator (a measured 32 pt bar with approximate control looks, highlighted matches, next/previous, Done, Replace), findDisabled/replaceDisabled, wheel and host scrolling of long content, lineLimit measured as no effect (2026-10-11). Open: writingToolsBehavior, NSTextView spacing parity TextSelection is Hashable and keeps an affinity (automatic by default; the input places the caret itself) (2026-12-17). An app's TextEditorStyle draws its makeBody around the standard editor (the configuration's content), and the system styles' makeBody draws the editor in that style (2026-12-20).",
+          "notes": "The macOS text view: fills its proposal, white background (removable), black text 5 pt in with the text view's 12 pt pitch for 13 pt and the line spacing, font and colour modifiers; editing through the host's multi-line input (a textarea in the browser, typing natively); NSTextView's tighter letter spacing is not reproduced, no find/replace or selection binding Selection binding both ways, findNavigator (a measured 32 pt bar with approximate control looks, highlighted matches, next/previous, Done, Replace), findDisabled/replaceDisabled, wheel and host scrolling of long content, lineLimit measured as no effect (2026-10-11). Open: writingToolsBehavior, NSTextView spacing parity TextSelection is Hashable and keeps an affinity (automatic by default; the input places the caret itself) (2026-12-17). An app's TextEditorStyle draws its makeBody around the standard editor (the configuration's content), and the system styles' makeBody draws the editor in that style (2026-12-20). 2026-12-26: dark grounds and white text on both platforms, the iOS text 14.5 below the top (body size measured).",
           "fixtures": [
             "texteditor/corners",
             "texteditor/basic",
             "texteditor/sizing",
             "texteditor/styles",
-            "texteditor/steps"
+            "texteditor/steps",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {
@@ -554,7 +566,7 @@
         {
           "api": "ColorPicker(_:selection:supportsOpacity:) / ColorPicker(selection:label:) (Color and CGColor selections) / Color(_: CGColor)",
           "status": "partial",
-          "notes": "The macOS colour well: 48 × 24 grey rounded rect with the colour in a concentric swatch over a black/white diagonal (translucent and clear colours show it), inner stroke, half opacity disabled; body label centred in stacks, on the well's baseline in forms; a press (or Space) opens the host's system colour chooser (the browser's <input type=color>, NSColorPanel natively; the preset popover without one) and the well's frame turns the focus blue while it targets the well (2026-10-11); dropped colours set it (Color: Transferable); no tint or controlSize; iOS 27.2 (ios/colorpicker/basic, ios/colorpicker/form, 2026-12-26): a full-width row with a 28 pt well, a disc of the colour inside a rainbow ring, the same when disabled and in dark (ios/dark/form-controls); the sheet it opens is not measured; `Color(_:)` takes a CGColor as `Color(cgColor:)` does (2026-11-27, Clendar)",
+          "notes": "The macOS colour well: 48 × 24 grey rounded rect with the colour in a concentric swatch over a black/white diagonal (translucent and clear colours show it), inner stroke, half opacity disabled; body label centred in stacks, on the well's baseline in forms; a press (or Space) opens the host's system colour chooser (the browser's <input type=color>, NSColorPanel natively; the preset popover without one) and the well's frame turns the focus blue while it targets the well (2026-10-11); dropped colours set it (Color: Transferable); no tint or controlSize; iOS 27.2 (ios/colorpicker/basic, ios/colorpicker/form, 2026-12-26): a full-width row with a 28 pt well, a disc of the colour inside a rainbow ring, the same when disabled and in dark (ios/dark/form-controls); the sheet it opens is not measured; `Color(_:)` takes a CGColor as `Color(cgColor:)` does (2026-11-27, Clendar) 2026-12-26: a disabled well shows an opaque colour alone at 134/255.",
           "fixtures": [
             "colorpicker/basic",
             "colorpicker/labels",
@@ -563,7 +575,11 @@
             "colorpicker/steps",
             "ios/colorpicker/basic",
             "ios/colorpicker/form",
-            "ios/dark/form-controls"
+            "ios/dark/form-controls",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {
@@ -705,11 +721,15 @@
         {
           "api": "TextField (title/resource/prompt/label forms, text:selection:) / SecureField / TextFieldStyle (automatic, roundedBorder, squareBorder, plain) / textFieldStyle / custom styles (_body(configuration:))",
           "status": "partial",
-          "notes": "Bezel, insets, baseline, placeholder, bullets and disabled look measured; editing through the host's transparent <input> (browser caret/selection/IME); no @FocusState, multi-line (axis), formatted values or custom styles Forms (2026-10-03): axis: .vertical wraps and grows (lineLimit caps, reservesSpace and ranges reserve; on iOS its lines are drawn 26 apart as its frame counts them, and a bordered one has its text 1.5 further out and 1.25 higher than a one-line field's inside a point-wide fainter border, measured 2026-12-23 on ios/textfield/vertical), value fields with format styles (.number, .percent, .currency; WebFoundation stand-ins on wasm) and NumberFormatter committing on Return or blur, the onEditingChanged/onCommit forms, submitLabel, textContentType, keyboardType, textInputAutocapitalization and autocorrectionDisabled reaching the input element, the caret and selection painted by the scene (native and browser alike; colours unverified); the ideal width is the shown text plus 4 (macOS); an app's style with a body dresses the field it is handed, which draws with the style the body sets, else the default (2026-11-18); text:selection: follows and sets the input's selection like TextEditor's (2026-12-14)",
+          "notes": "Bezel, insets, baseline, placeholder, bullets and disabled look measured; editing through the host's transparent <input> (browser caret/selection/IME); no @FocusState, multi-line (axis), formatted values or custom styles Forms (2026-10-03): axis: .vertical wraps and grows (lineLimit caps, reservesSpace and ranges reserve; on iOS its lines are drawn 26 apart as its frame counts them, and a bordered one has its text 1.5 further out and 1.25 higher than a one-line field's inside a point-wide fainter border, measured 2026-12-23 on ios/textfield/vertical), value fields with format styles (.number, .percent, .currency; WebFoundation stand-ins on wasm) and NumberFormatter committing on Return or blur, the onEditingChanged/onCommit forms, submitLabel, textContentType, keyboardType, textInputAutocapitalization and autocorrectionDisabled reaching the input element, the caret and selection painted by the scene (native and browser alike; colours unverified); the ideal width is the shown text plus 4 (macOS); an app's style with a body dresses the field it is handed, which draws with the style the body sets, else the default (2026-11-18); text:selection: follows and sets the input's selection like TextEditor's (2026-12-14) 2026-12-26: disabled plain text at 112/255 on macOS, the iOS disabled rounded fill (250), and iOS 27.2's plain text a point lower.",
           "fixtures": [
             "textfield/basic",
             "textfield/styles",
-            "textfield/steps"
+            "textfield/steps",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {
@@ -1259,14 +1279,18 @@
         {
           "api": "disabled(_:) / EnvironmentValues.isEnabled",
           "status": "partial",
-          "notes": "Blocks activation; the disabled looks of buttons, toggles (checkbox, switch, button style), pickers (pop-up, segmented, radio, menu), menus, links, labels, text, disclosure groups, progress views and gauges are measured on macOS 27.0.1 and iOS 27.2, light and dark (2026-12-26). Open: sliders, steppers, text fields and date pickers are not re-measured here.",
+          "notes": "Blocks activation; the disabled looks of buttons, toggles (checkbox, switch, button style), pickers (pop-up, segmented, radio, menu), menus, links, labels, text, disclosure groups, progress views, gauges, text fields, text editors, sliders, steppers, date pickers and colour wells are measured on macOS 27.0.1 and iOS 27.2, light and dark (2026-12-26). Open: the macOS 27 date field's width, wheel and graphical date pickers, tables and lists.",
           "fixtures": [
             "toggle/basic",
             "button/disabled-more",
             "dark/disabled-more",
             "ios/controls/disabled-more",
             "ios/dark/disabled-more",
-            "ios/toggle/button-style"
+            "ios/toggle/button-style",
+            "button/disabled-inputs",
+            "dark/disabled-inputs",
+            "ios/controls/disabled-inputs",
+            "ios/dark/disabled-inputs"
           ]
         },
         {

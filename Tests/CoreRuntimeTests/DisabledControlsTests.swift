@@ -84,5 +84,80 @@ import SwiftUIWebHeadless
         let gauge = Gauge(value: 0.4) { Text("Cap") }.gaugeStyle(.accessoryLinearCapacity)
         #expect(try #require(runtime(gauge._probe("g")).probeFrames["g"]).height == 36)
     }
+
+    // MARK: Inputs (button/disabled-inputs, ios/controls/disabled-inputs and their dark twins)
+
+    private func texts(_ commands: [String], _ text: String) -> [String] {
+        commands.filter { $0.hasPrefix("drawText(\"\(text)\"") }.map { String($0.split(separator: " ").last ?? "") }
+    }
+
+    /// macOS dims a disabled toggle's label and no other control's.
+    @Test func onlyAToggleDimsItsLabel() {
+        func label<V: View>(_ view: V, disabled: Bool) -> [String] { texts(commands(view.disabled(disabled)), "Abc") }
+        let stepper = Stepper("Abc", value: .constant(1))
+        #expect(label(stepper, disabled: true) == label(stepper, disabled: false) && !label(stepper, disabled: true).isEmpty)
+        let date = DatePicker("Abc", selection: .constant(Date(timeIntervalSinceReferenceDate: 0)), displayedComponents: .date)
+        #expect(label(date, disabled: true) == label(date, disabled: false) && !label(date, disabled: true).isEmpty)
+        let well = ColorPicker("Abc", selection: .constant(Color.red))
+        #expect(label(well, disabled: true) == label(well, disabled: false) && !label(well, disabled: true).isEmpty)
+        let slider = Slider(value: .constant(0.5)) { Text("Abc") }
+        #expect(label(slider, disabled: true) == label(slider, disabled: false) && !label(slider, disabled: true).isEmpty)
+        let picker = Picker("Abc", selection: .constant(1)) { Text("One").tag(1) }
+        #expect(label(picker, disabled: true) == label(picker, disabled: false) && !label(picker, disabled: true).isEmpty)
+        let toggle = Toggle("Abc", isOn: .constant(true))
+        #expect(label(toggle, disabled: true) != label(toggle, disabled: false))
+    }
+
+    /// A disabled switch keeps its knob on macOS; on iOS the knob is white at half alpha and
+    /// the track stops at it.
+    @Test func disabledSwitchKnob() {
+        let toggle = Toggle("A", isOn: .constant(false)).toggleStyle(.switch).labelsHidden()
+        #expect(commands(toggle.disabled(true)).last == commands(toggle).last)
+        let iOS = commands(toggle.disabled(true), iOS: true)
+        #expect(iOS.last?.hasSuffix("#FFFFFF@0.5") == true, "\(iOS)")
+        #expect(iOS.contains { $0.hasPrefix("fillPath") }, "\(iOS)")
+        #expect(commands(toggle, iOS: true).last?.hasSuffix("#FFFFFF") == true)
+    }
+
+    /// A disabled well shows an opaque colour without the black and white under it.
+    @Test func disabledColorWell() {
+        let well = ColorPicker("A", selection: .constant(Color.red)).labelsHidden()
+        let enabled = commands(well), disabled = commands(well.disabled(true))
+        #expect(disabled.count == enabled.count - 2, "\(enabled) \(disabled)")
+        let clear = ColorPicker("A", selection: .constant(Color.red.opacity(0.5))).labelsHidden()
+        #expect(commands(clear.disabled(true)).count == commands(clear).count)
+    }
+
+    /// A plain field's disabled text is black at 112/255, a bezelled one's fainter.
+    @Test func disabledFieldText() {
+        let plain = texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.plain).disabled(true)), "Abc")
+        let rounded = texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.roundedBorder).disabled(true)), "Abc")
+        #expect(plain.count == 1 && rounded.count == 1 && plain != rounded, "\(plain) \(rounded)")
+        #expect(plain.first?.hasPrefix("#000000@0.44") == true, "\(plain)")
+    }
+
+    /// The editor's ground and text follow the appearance; iOS starts the text 14.5 lower.
+    @Test func textEditorAppearance() {
+        let editor = TextEditor(text: .constant("Abc")).frame(height: 40)
+        #expect(commands(editor).contains { $0.hasPrefix("fillRect") && $0.hasSuffix("#FFFFFF") })
+        #expect(texts(commands(editor), "Abc") == ["#000000)"])
+        let dark = commands(editor, dark: true)
+        #expect(dark.contains { $0.hasPrefix("fillRect") && $0.hasSuffix("#1E1E1E") }, "\(dark)")
+        #expect(texts(dark, "Abc") == ["#FFFFFF)"])
+        let iOSDark = commands(editor, iOS: true, dark: true)
+        #expect(iOSDark.contains { $0.hasPrefix("fillRect") && $0.hasSuffix("#000000") }, "\(iOSDark)")
+        #expect(texts(iOSDark, "Abc") == ["#FFFFFF)"])
+    }
+
+    /// A labelled iOS date picker takes the offered width; without its label it hugs.
+    @Test func iOSDatePickerSpansItsWidth() throws {
+        let date = Date(timeIntervalSinceReferenceDate: 0)
+        let frames = runtime(VStack {
+            DatePicker("Abc", selection: .constant(date), displayedComponents: .date)._probe("labelled")
+            DatePicker("Abc", selection: .constant(date), displayedComponents: .date).labelsHidden()._probe("bare")
+        }, iOS: true).probeFrames
+        #expect(try #require(frames["labelled"]).width == 320)
+        #expect(try #require(frames["bare"]).width < 320)
+    }
 }
 #endif
