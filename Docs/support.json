@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23",
+  "generated": "2026-12-26",
   "sections": [
     {
       "title": "App lifecycle",
@@ -829,8 +829,8 @@
         {
           "api": "Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect",
           "status": "stub",
-          "notes": "pf-everyday-apis (2026-11-28): the whole API builds: ShaderLibrary.default, bundle(_:), init(url:) and init(data:) with their functions as dynamic members (static and instance), calling a function with its arguments (float, float2 from two values, a point, a size or a vector, float3, float4, floatArray, color, colorArray, image, data, boundingRect), Shader(function:arguments:), dithersColor and Shader.UsageType. An app's shaders are Metal Shading Language, which a browser can't run, so none runs: a view under colorEffect, distortionEffect or layerEffect (or the same in a visualEffect) paints as it would without it, a shader used as a fill paints nothing, and compile(as:) throws, as it does on a device for a shader that won't compile",
-          "noFixture": "Nothing to measure: no shader runs. CoreRuntimeTests ShaderTests check the calls build, the effects leave the paint alone, a shader fill paints nothing and compile(as:) throws"
+          "notes": "pf-everyday-apis (2026-11-28): the whole API builds: ShaderLibrary.default, bundle(_:), init(url:) and init(data:) with their functions as dynamic members (static and instance), calling a function with its arguments (float, float2 from two values, a point, a size or a vector, float3, float4, floatArray, color, colorArray, image, data, boundingRect), Shader(function:arguments:), dithersColor and Shader.UsageType. An app's shaders are Metal Shading Language, which a browser can't run, so none runs: a view under colorEffect, distortionEffect or layerEffect (or the same in a visualEffect) paints as it would without it, a shader used as a fill paints nothing, and compile(as:) throws, as it does on a device for a shader that won't compile. Decision 0030 (2026-12-26): the MetalShaders build plugin translates a target's [[ stitchable ]] functions to GLSL ES 3.0 with our own translator and adds them to ShaderLibrary as members carrying that source; compile(as:) succeeds for a translated function whose signature fits the use and the arguments. The effects don't run them yet; images, raw data and templates are left out",
+          "noFixture": "Nothing to measure: no shader runs. CoreRuntimeTests ShaderTests check the calls build, the effects leave the paint alone, a shader fill paints nothing and compile(as:) throws; MetalShadersTests check the translator's GLSL and the members the plugin writes for Effects.metal"
         },
         {
           "api": "Image(_:bundle:) / Image(decorative:bundle:) / Image(_:bundle:label:) from asset catalogs",

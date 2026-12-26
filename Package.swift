@@ -49,6 +49,7 @@ let package = Package(
         .plugin(name: "AssetSymbols", targets: ["AssetSymbols"]),
         // The build plugin that writes an app's intent classes from its `.intentdefinition` files, as Xcode does.
         .plugin(name: "IntentDefinitions", targets: ["IntentDefinitions"]),
+        .plugin(name: "MetalShaders", targets: ["MetalShaders"]),
         .library(name: "CryptoKit", targets: ["CryptoKit"]),
         .library(name: "CoreHaptics", targets: ["CoreHaptics"]),
         .library(name: "WidgetKit", targets: ["WidgetKit"]),
@@ -194,6 +195,11 @@ let package = Package(
         // The IntentDefinitions plugin's tool: `.intentdefinition` to Swift (host only).
         .executableTarget(name: "IntentDefinitionsGen", swiftSettings: [.treatAllWarnings(as: .error)]),
         .plugin(name: "IntentDefinitions", capability: .buildTool(), dependencies: ["IntentDefinitionsGen"]),
+        // The MetalShaders plugin's translator and tool: SwiftUI's `[[ stitchable ]]` shader
+        // functions from Metal to GLSL (decision 0030; host only, no outside tool).
+        .target(name: "MetalShaderTranslator", swiftSettings: [.treatAllWarnings(as: .error)]),
+        .executableTarget(name: "MetalShadersGen", dependencies: ["MetalShaderTranslator"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .plugin(name: "MetalShaders", capability: .buildTool(), dependencies: ["MetalShadersGen"]),
         // UserNotifications and its host hook live in UIKitWeb, whose UIKit re-exports them as Apple's
         // does (Harbour's app delegate names UNUserNotificationCenter with only `import UIKit`).
         // Hashes, HMAC and symmetric keys; haptics on hardware without an engine; the app's calls
@@ -499,6 +505,15 @@ let package = Package(
             exclude: ["Media.xcassets", "AssetSymbolExtensions"],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             plugins: ["AssetSymbols"]
+        ),
+        // The translator's GLSL, and the `ShaderLibrary` members the MetalShaders plugin writes for
+        // Tests/MetalShadersTests/Effects.metal.
+        .testTarget(
+            name: "MetalShadersTests",
+            dependencies: ["SwiftUI", "MetalShaderTranslator", .product(name: "WebFoundation", package: "WebGraphics")],
+            exclude: ["Effects.metal"],
+            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
+            plugins: ["MetalShaders"]
         ),
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
