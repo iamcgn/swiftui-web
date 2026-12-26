@@ -199,7 +199,10 @@ extension PlatformMetricsTable {
         t.placeholderInkAlpha = 41.0 / 255
         t.textFieldRedactsText = true
         t.buttonTintedFillAlpha = 46.0 / 255
-        t.buttonTintedFillAlphaDark = 51.0 / 255
+        t.buttonTintedFillAlphaDark = 64.0 / 255
+        t.buttonTintedFillRedAlphaDark = 51.0 / 255
+        t.buttonTintedFillYellowAlpha = 51.0 / 255
+        t.buttonTintedDisabledFillAlpha = nil
         t.buttonProminentFill = nil
         t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
         t.gaugeFillsWithAccent = true

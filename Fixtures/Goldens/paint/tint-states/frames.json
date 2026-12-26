@@ -1,0 +1,123 @@
+{
+  "fixture" : "paint\/tint-states",
+  "frames" : {
+    "blue" : {
+      "height" : 24,
+      "width" : 49,
+      "x" : 16,
+      "y" : 144.75
+    },
+    "borderedDestructive" : {
+      "height" : 24,
+      "width" : 80,
+      "x" : 110,
+      "y" : 76.75
+    },
+    "borderedDestructiveDisabled" : {
+      "height" : 24,
+      "width" : 80,
+      "x" : 110,
+      "y" : 110.75
+    },
+    "borderedDisabled" : {
+      "height" : 24,
+      "width" : 80,
+      "x" : 110,
+      "y" : 42.75
+    },
+    "borderedOwn" : {
+      "height" : 24,
+      "width" : 80,
+      "x" : 110,
+      "y" : 178.75
+    },
+    "gray" : {
+      "height" : 24,
+      "width" : 49,
+      "x" : 244,
+      "y" : 144.75
+    },
+    "orange" : {
+      "height" : 24,
+      "width" : 49,
+      "x" : 73,
+      "y" : 144.75
+    },
+    "plainDestructive" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 198,
+      "y" : 76.75
+    },
+    "plainDestructiveDisabled" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 198,
+      "y" : 110.75
+    },
+    "plainDisabled" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 198,
+      "y" : 42.75
+    },
+    "plainOwn" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 198,
+      "y" : 178.75
+    },
+    "prominentDestructive" : {
+      "height" : 24,
+      "width" : 86,
+      "x" : 16,
+      "y" : 76.75
+    },
+    "prominentDestructiveDisabled" : {
+      "height" : 24,
+      "width" : 86,
+      "x" : 16,
+      "y" : 110.75
+    },
+    "prominentDisabled" : {
+      "height" : 24,
+      "width" : 86,
+      "x" : 16,
+      "y" : 42.75
+    },
+    "prominentOwn" : {
+      "height" : 24,
+      "width" : 86,
+      "x" : 16,
+      "y" : 178.75
+    },
+    "purple" : {
+      "height" : 24,
+      "width" : 49,
+      "x" : 187,
+      "y" : 144.75
+    },
+    "sliderDisabled" : {
+      "height" : 16,
+      "width" : 288,
+      "x" : 16,
+      "y" : 241.25
+    },
+    "toggleDisabled" : {
+      "height" : 18.5,
+      "width" : 62,
+      "x" : 16,
+      "y" : 212.75
+    },
+    "yellow" : {
+      "height" : 24,
+      "width" : 49,
+      "x" : 130,
+      "y" : 144.75
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

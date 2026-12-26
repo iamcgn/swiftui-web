@@ -30,8 +30,15 @@ import SwiftUIWebHeadless
         #expect(!has(commands(bordered), "#FF383C"))
         // The same alpha in dark, on the dark red.
         #expect(has(commands(bordered.tint(.red), dark: true), "#FF4245@\(13.0 / 255)"))
-        // A disabled button keeps its grey look.
-        #expect(!has(commands(bordered.disabled(true).tint(.red)), "#FF383C"))
+        // A disabled one keeps the tint: the label at 82/255 over a fill at 7/255
+        // (paint/tint-states).
+        let disabled = commands(bordered.disabled(true).tint(.red))
+        #expect(has(disabled, "#FF383C@\(7.0 / 255)") && has(disabled, "#FF383C@\(82.0 / 255)"), "\(disabled)")
+        // The tint wins over a destructive role, bordered and prominent.
+        let destructive = commands(Button("A", role: .destructive) {}.buttonStyle(.bordered).tint(.green))
+        #expect(has(destructive, "#34C759@\(13.0 / 255)") && !has(destructive, "#FF383C"), "\(destructive)")
+        let prominentDestructive = commands(Button("A", role: .destructive) {}.buttonStyle(.borderedProminent).tint(.green))
+        #expect(prominentDestructive.contains { $0.hasSuffix("#34C759") } && !has(prominentDestructive, "#FF383C"), "\(prominentDestructive)")
         let prominent = commands(Button("A") {}.buttonStyle(.borderedProminent).tint(.red))
         #expect(prominent.contains { $0.hasSuffix("#FF383C") } && !has(prominent, "#007BFF"), "\(prominent)")
         let popUp = commands(Picker("P", selection: .constant(1)) { Text("One").tag(1) }.labelsHidden().tint(.red))
@@ -62,6 +69,19 @@ import SwiftUIWebHeadless
         #expect(has(commands(bordered.tint(.red), iOS: true), "#FF383C@\(46.0 / 255)"))
         #expect(has(commands(bordered.tint(.red), iOS: true, dark: true), "#FF4245@\(51.0 / 255)"))
         #expect(!has(commands(bordered, iOS: true), "#FF383C"))
+        // Other tints are 64/255 in dark; yellow is 51/255 in light (ios/…/tint-states).
+        #expect(has(commands(bordered.tint(.green), iOS: true, dark: true), "#30D158@\(64.0 / 255)"))
+        #expect(has(commands(bordered.tint(.green), iOS: true), "#34C759@\(46.0 / 255)"))
+        #expect(has(commands(bordered.tint(.yellow), iOS: true), "#FFCC00@\(51.0 / 255)"))
+        // A bordered or prominent destructive button takes the tint; a borderless one stays red.
+        let destructive = commands(Button("A", role: .destructive) {}.buttonStyle(.bordered).tint(.green), iOS: true)
+        #expect(has(destructive, "#34C759@\(46.0 / 255)") && !has(destructive, "#FF383C"), "\(destructive)")
+        let prominentDestructive = commands(Button("A", role: .destructive) {}.buttonStyle(.borderedProminent).tint(.green), iOS: true)
+        #expect(has(prominentDestructive, "#34C759") && !has(prominentDestructive, "#FF383C"), "\(prominentDestructive)")
+        let plainDestructive = commands(Button("A", role: .destructive) {}.tint(.green), iOS: true)
+        #expect(has(plainDestructive, "#FF393B") && !has(plainDestructive, "#34C759"), "\(plainDestructive)")
+        // Disabled, the tint is gone.
+        #expect(!has(commands(bordered.tint(.green).disabled(true), iOS: true), "#34C759"))
         let prominent = commands(Button("A") {}.buttonStyle(.borderedProminent).tint(.red), iOS: true)
         #expect(has(prominent, "#FF383C") && !has(prominent, "#0088FF"), "\(prominent)")
         let slider = commands(Slider(value: .constant(0.5)).tint(.red), iOS: true)

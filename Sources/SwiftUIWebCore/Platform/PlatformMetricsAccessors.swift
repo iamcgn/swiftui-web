@@ -20,6 +20,10 @@ extension PlatformMetrics {
     package static var textFieldRedactsText: Bool { current.textFieldRedactsText }
     package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
     package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
+    package static var buttonTintedFillRedAlphaDark: Double? { current.buttonTintedFillRedAlphaDark }
+    package static var buttonTintedFillYellowAlpha: Double? { current.buttonTintedFillYellowAlpha }
+    package static var buttonTintedDisabledFillAlpha: Double? { current.buttonTintedDisabledFillAlpha }
+    package static var buttonTintedDisabledLabelAlpha: Double { current.buttonTintedDisabledLabelAlpha }
     package static var buttonPressedFill: Color { current.buttonPressedFill }
     package static var buttonVerticalPadding: CGFloat { current.buttonVerticalPadding }
     package static var buttonMiniHeight: CGFloat { current.buttonMiniHeight }

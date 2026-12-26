@@ -331,6 +331,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var controlTintShade = 0.024                             // a tint in a checkbox, radio button or slider: this far towards black (white in dark); paint/tint, dark/tint
     package var buttonTintedFillAlpha = 13.0 / 255                   // a bordered button or pop-up under a tint: the tint at this alpha under a label in the tint (paint/tint)
     package var buttonTintedFillAlphaDark = 13.0 / 255
+    package var buttonTintedFillRedAlphaDark: Double? = nil          // iOS dark: a red tint's fill is fainter than the others' (ios/dark/tint-states)
+    package var buttonTintedFillYellowAlpha: Double? = nil           // iOS light: a yellow tint's fill is stronger than the others' (ios/color/tint-states)
+    package var buttonTintedDisabledFillAlpha: Double? = 7.0 / 255   // macOS: a disabled bordered button under a tint keeps the tint, the fill at this alpha (paint/tint-states); nil: the plain disabled look (iOS)
+    package var buttonTintedDisabledLabelAlpha = 82.0 / 255          // ... and the label in the tint at this alpha
     package var buttonProminentFill: RGBA? = RGBA(r: 0, g: 123, b: 255)
     package var textFieldSpacing: CGFloat = 6
 

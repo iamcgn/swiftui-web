@@ -140,9 +140,30 @@ platforms, the iOS slider and menu picker in the accent, and the macOS checkbox,
 and slider in the unshaded tint. Tier C before and after: `paint/tint` 2.08 to 0.25 %,
 `dark/tint` 2.06 to 0.25 %, `ios/color/tint` 4.24 to 0.86 %, `ios/dark/tint` 4.36 to 1.01 %.
 
-Not measured: a tinted button pressed or disabled (ours keeps the untinted disabled look), a
-destructive role under a tint, a tint on a key window's switch and progress bar, tints other
-than red (the 2.4 % step is fitted to red and the accent).
+Not measured: a tinted button pressed, a tint on a key window's switch and progress bar, the
+2.4 % step for tints other than red (it is fitted to red and the accent).
+
+### Disabled, destructive and other tints (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`paint/tint-states`, `dark/tint-states`, `ios/color/tint-states`, `ios/dark/tint-states` (two
+identical captures each): buttons under `tint(.red)`, disabled; destructive ones under
+`tint(.green)`, enabled and disabled; a row tinted green inside the red; bordered buttons in
+blue, orange, yellow, purple and gray.
+
+| | macOS | iOS |
+|---|---|---|
+| Bordered or default, disabled | keeps the tint: label at 82/255 over the tint at 7/255 | the untinted disabled look (grey fill, grey label) |
+| Prominent, disabled | the tint at 176/255 under a pale label | the untinted disabled look |
+| Destructive, bordered | the tint (green label over green at 13/255), not red | the tint (green over green at 46/255) |
+| Destructive, prominent | filled with the tint | filled with the tint |
+| Destructive, borderless | (the default style is bordered) | stays red |
+| A tint inside a tint | the inner one | the inner one |
+| Bordered fill by tint | 13/255 for every colour, light and dark | 46/255 light, 64/255 dark; red is 51/255 in dark and yellow 51/255 in light |
+
+Ours drew a disabled macOS button grey, kept the destructive red under a tint with an untinted
+fill on iOS, and used 51/255 for every dark iOS fill. iOS's two exceptions are kept as
+measured (`buttonTintedFillRedAlphaDark`, `buttonTintedFillYellowAlpha`); they apply to
+`Color.red` and `Color.yellow` themselves, not to custom colours near them.
 
 Seen in these captures and not part of this row: macOS's slider fill is about 25 pt longer
 than ours and its knob a wider opaque capsule; the macOS light progress fill is an opaque
