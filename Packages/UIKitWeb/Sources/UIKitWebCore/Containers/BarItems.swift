@@ -1,6 +1,7 @@
 // The items bars show (Docs/elements/UIKit/Navigation.md): a navigation item per view
 // controller (title, bar button items, large title mode), bar button items (a title, an image
 // or a system item, with an action), tab bar items.
+import WebFoundation   // NSAttributedString.Key, for the title text attributes
 
 /// An abstract superclass for items that can be added to a bar that appears at the bottom or
 /// top of the screen. Rooted as the responders are (`UIResponderBase`, `NSObject` with the
