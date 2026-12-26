@@ -684,6 +684,12 @@
       "lastBaseline" : 14,
       "width" : 64.5
     },
+    "style:body:w600||Controls" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 54
+    },
     "style:body:w600||Copy" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -1074,6 +1080,12 @@
       "lastBaseline" : 166,
       "width" : 0
     },
+    "style:body:w600|0.0|Controls" : {
+      "firstBaseline" : 14,
+      "height" : 151.5,
+      "lastBaseline" : 147,
+      "width" : 0
+    },
     "style:body:w600|0.0|Copy" : {
       "firstBaseline" : 14,
       "height" : 75.5,
@@ -1385,6 +1397,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 52.5
+    },
+    "style:body:w600|300.0|Controls" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 54
     },
     "style:body:w600|300.0|Levels" : {
       "firstBaseline" : 14,
@@ -2646,6 +2664,12 @@
       "lastBaseline" : 14,
       "width" : 31
     },
+    "style:body||Inside" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 36.5
+    },
     "style:body||Kind" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -2717,6 +2741,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 36.5
+    },
+    "style:body||More" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 31
     },
     "style:body||More content" : {
       "firstBaseline" : 14,
@@ -3173,6 +3203,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 39.5
+    },
+    "style:body||Version" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 45.5
     },
     "style:body||Volume" : {
       "firstBaseline" : 14,
@@ -3732,6 +3768,12 @@
       "lastBaseline" : 90,
       "width" : 0
     },
+    "style:body|0.0|Inside" : {
+      "firstBaseline" : 14,
+      "height" : 113.5,
+      "lastBaseline" : 109,
+      "width" : 0
+    },
     "style:body|0.0|Kind" : {
       "firstBaseline" : 14,
       "height" : 75.5,
@@ -3802,6 +3844,12 @@
       "firstBaseline" : 14,
       "height" : 94.5,
       "lastBaseline" : 90,
+      "width" : 0
+    },
+    "style:body|0.0|More" : {
+      "firstBaseline" : 14,
+      "height" : 75.5,
+      "lastBaseline" : 71,
       "width" : 0
     },
     "style:body|0.0|More content" : {
@@ -4255,6 +4303,12 @@
       "width" : 0
     },
     "style:body|0.0|Vanilla" : {
+      "firstBaseline" : 14,
+      "height" : 132.5,
+      "lastBaseline" : 128,
+      "width" : 0
+    },
+    "style:body|0.0|Version" : {
       "firstBaseline" : 14,
       "height" : 132.5,
       "lastBaseline" : 128,
@@ -10830,6 +10884,12 @@
       "lastBaseline" : 12,
       "width" : 78
     },
+    "style:subheadline||Rows" : {
+      "firstBaseline" : 12,
+      "height" : 16,
+      "lastBaseline" : 12,
+      "width" : 28
+    },
     "style:subheadline||Save" : {
       "firstBaseline" : 12,
       "height" : 16,
@@ -11034,6 +11094,12 @@
       "lastBaseline" : 182,
       "width" : 0
     },
+    "style:subheadline|0.0|Rows" : {
+      "firstBaseline" : 12,
+      "height" : 67,
+      "lastBaseline" : 63,
+      "width" : 0
+    },
     "style:subheadline|0.0|Save" : {
       "firstBaseline" : 12,
       "height" : 67,
@@ -11081,6 +11147,12 @@
       "height" : 203,
       "lastBaseline" : 199,
       "width" : 0
+    },
+    "style:subheadline|264.5|Rows" : {
+      "firstBaseline" : 12,
+      "height" : 16,
+      "lastBaseline" : 12,
+      "width" : 28
     },
     "style:subheadline|290.0|Box" : {
       "firstBaseline" : 12,
@@ -15102,6 +15174,12 @@
       "lastBaseline" : 13,
       "width" : 33.5
     },
+    "system:13:400:default||1.0" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 17.5
+    },
     "system:13:400:default||2" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -15557,6 +15635,12 @@
       "height" : 16,
       "lastBaseline" : 13,
       "width" : 37.5
+    },
+    "system:13:400:default||Build" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 30.5
     },
     "system:13:400:default||Button" : {
       "firstBaseline" : 13,
@@ -16752,6 +16836,12 @@
       "lastBaseline" : 13,
       "width" : 46.5
     },
+    "system:13:400:default||Required" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 54.5
+    },
     "system:13:400:default||Rest" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -17214,6 +17304,12 @@
       "lastBaseline" : 13,
       "width" : 68
     },
+    "system:13:400:default||Version" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 45.5
+    },
     "system:13:400:default||Visible under privacy" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -17632,6 +17728,12 @@
       "firstBaseline" : 13,
       "height" : 80,
       "lastBaseline" : 77,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|1.0" : {
+      "firstBaseline" : 13,
+      "height" : 48,
+      "lastBaseline" : 45,
       "width" : 0
     },
     "system:13:400:default|0.0|2" : {
@@ -18085,6 +18187,12 @@
       "width" : 0
     },
     "system:13:400:default|0.0|Boxed" : {
+      "firstBaseline" : 13,
+      "height" : 80,
+      "lastBaseline" : 77,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|Build" : {
       "firstBaseline" : 13,
       "height" : 80,
       "lastBaseline" : 77,
@@ -19284,6 +19392,12 @@
       "lastBaseline" : 109,
       "width" : 0
     },
+    "system:13:400:default|0.0|Required" : {
+      "firstBaseline" : 13,
+      "height" : 128,
+      "lastBaseline" : 125,
+      "width" : 0
+    },
     "system:13:400:default|0.0|Rest" : {
       "firstBaseline" : 13,
       "height" : 64,
@@ -19744,6 +19858,12 @@
       "firstBaseline" : 13,
       "height" : 160,
       "lastBaseline" : 157,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|Version" : {
+      "firstBaseline" : 13,
+      "height" : 112,
+      "lastBaseline" : 109,
       "width" : 0
     },
     "system:13:400:default|0.0|Visible under privacy" : {
@@ -20712,6 +20832,24 @@
       "lastBaseline" : 61,
       "width" : 35.5
     },
+    "system:13:400:default|292.0|1.0" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 17.5
+    },
+    "system:13:400:default|292.0|Required" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 54.5
+    },
+    "system:13:400:default|300.0|1.0" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 17.5
+    },
     "system:13:400:default|300.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 13,
       "height" : 32,
@@ -20723,6 +20861,12 @@
       "height" : 16,
       "lastBaseline" : 13,
       "width" : 55
+    },
+    "system:13:400:default|300.0|Required" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 54.5
     },
     "system:13:400:default|300.0|Your details." : {
       "firstBaseline" : 13,

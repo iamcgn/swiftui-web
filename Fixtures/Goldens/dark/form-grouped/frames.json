@@ -1,0 +1,45 @@
+{
+  "fixture" : "dark\/form-grouped",
+  "frames" : {
+    "button" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 30,
+      "y" : 69.5
+    },
+    "field" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 196
+    },
+    "form" : {
+      "height" : 300,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    },
+    "segmented" : {
+      "height" : 21,
+      "width" : 300,
+      "x" : 30,
+      "y" : 154
+    },
+    "slider" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 30
+    },
+    "toggle" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 114.5
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 360
+  }
+}

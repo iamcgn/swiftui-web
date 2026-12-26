@@ -16,6 +16,13 @@ package protocol _ScrollTarget: AnyObject {
     func scrollTo(id: AnyHashable, anchor: UnitPoint?) -> Bool
 }
 
+/// A container whose rows are cells a scroll target stands for (an iOS list).
+@MainActor
+package protocol _ScrollTargetCellProviding: AnyObject {
+    /// The frame, in root coordinates, of the cell holding `node`, or `nil` if it holds none.
+    func cellFrameInRoot(containing node: ViewNode) -> CGRect?
+}
+
 /// A node that carries a `View.id(_:)` identifier.
 @MainActor
 package protocol _IdentifiedNode: AnyObject {
@@ -119,6 +126,8 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// The animation of the transaction that asked for `pendingTarget` (withAnimation around
     /// scrollTo or a scroll position change): the content glides to the target under it.
     private var pendingTargetAnimation: Animation?
+    /// Whether the target last resolved was an iOS list row's cell (`targetRect`).
+    private var targetIsCell = false
     /// A programmatic scroll gliding to its target; scrolling by hand stops it.
     private var scrollAnimation: (from: CGPoint, to: CGPoint, animation: Animation, elapsed: Double, placed: CGPoint)?
     private var lastContentSize: CGSize?
@@ -280,10 +289,14 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                     // back where it was, with that adjustment, to glide there frame by frame.
                     let start = contentOffset
                     contentOffset = offset
+                    let collapsed = contentOffset.y != offset.y
+                    // UIKit lands a list's cell under the collapsed bar (ios/nav/list-scroll),
+                    // where a scroll view's content stays put (ios/nav/scroll).
+                    if collapsed, targetIsCell { contentOffset = offset }
                     let final = contentOffset
-                    var from = CGPoint(x: start.x + final.x - offset.x, y: start.y + final.y - offset.y)
+                    var from = collapsed && targetIsCell ? start : CGPoint(x: start.x + final.x - offset.x, y: start.y + final.y - offset.y)
                     // Back at the very top a collapsed bar would expand again.
-                    if final.y != offset.y { from.y = max(from.y, min(final.y, 1)) }
+                    if collapsed { from.y = max(from.y, min(final.y, 1)) }
                     from = clamped(from)
                     contentOffset = from
                     scrollAnimation = (from, final, animation, 0, contentOffset)
@@ -296,6 +309,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
                 } else if offset != contentOffset {
                     scrollAnimation = nil
                     contentOffset = offset
+                    if contentOffset != offset, targetIsCell { contentOffset = offset }
                     placeContent(proposal: contentProposal)
                     materializeLazyContent(proposal: contentProposal)
                 }
@@ -613,11 +627,20 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// The frame of the identified descendant in content coordinates, or `nil`: a scroll target
     /// (a `ForEach` element of the target layout) or a `View.id(_:)` descendant.
     private func targetRect(id: AnyHashable) -> CGRect? {
+        targetIsCell = false
         if let target = targets.first(where: { $0.id == id }) { return target.rect }
         guard let node = identifiedNode(id) else { return nil }
         let frames = node.layoutChildren.map(\.frameInRoot)
         guard var union = frames.first else { return nil }
         for frame in frames.dropFirst() { union = union.union(frame) }
+        // An identified view in an iOS list row stands for its whole cell, as UIKit scrolls to the
+        // cell (scrollTo(2, anchor: .top) puts the 56 pt cell's top under the bar, its text 15.75
+        // lower; Docs/elements/iOS.md).
+        if let cell = child.descendants(where: { $0 is any _ScrollTargetCellProviding }).lazy
+            .compactMap({ ($0 as? any _ScrollTargetCellProviding)?.cellFrameInRoot(containing: node) }).first {
+            union = cell
+            targetIsCell = true
+        }
         let origin = child.frameInRoot.origin
         return CGRect(x: union.minX - origin.x, y: union.minY - origin.y, width: union.width, height: union.height)
     }

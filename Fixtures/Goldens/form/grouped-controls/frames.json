@@ -1,0 +1,57 @@
+{
+  "fixture" : "form\/grouped-controls",
+  "frames" : {
+    "button" : {
+      "height" : 24,
+      "width" : 53.5,
+      "x" : 30,
+      "y" : 98
+    },
+    "disclosure" : {
+      "height" : 24,
+      "width" : 300,
+      "x" : 30,
+      "y" : 273
+    },
+    "field" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 318
+    },
+    "form" : {
+      "height" : 420,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    },
+    "labeled" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 233.5
+    },
+    "segmented" : {
+      "height" : 21,
+      "width" : 300,
+      "x" : 30,
+      "y" : 182.5
+    },
+    "slider" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 58.5
+    },
+    "toggle" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 143
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 360
+  }
+}

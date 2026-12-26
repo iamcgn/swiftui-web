@@ -177,6 +177,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listSectionSpacing: CGFloat = 20
     package var listSeparatorThickness: CGFloat = 1
     package var listSeparatorAlpha = 25.0 / 255
+    /// The separator in dark where it is not the ink at `listSeparatorAlpha` (iOS).
+    package var listSeparatorDark: RGBA?
     package var listSelectionInset: CGFloat = 10
     package var listSelectionCornerRadius: CGFloat = 7                 // approximate
     package var listSelectionAlpha = 35.0 / 255
@@ -319,6 +321,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var formSliderLabelTop: CGFloat = 1.5
     package var formSliderTrackTop: CGFloat = 0
     package var formGroupedInset: CGFloat = 20
+    // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
+    // 300); a segmented control's title baseline is 17 down its 24, which a grouped row puts on
+    // the label's (the control rises 3 above a 21 pt row)
+    package var formGroupedSliderFraction: CGFloat = 0.55
+    package var formGroupedPrompt: RGBA? = RGBA(r: 0, g: 0, b: 0, a: 0.75)   // an empty grouped field's prompt (light; dark unmeasured)
+    package var formGroupedPromptDark: RGBA? = RGBA(r: 255, g: 255, b: 255, a: 0.8)   // dark/form-grouped: 211 over the card's 37
+    package var segmentedBaseline: CGFloat = 17
     package var formGroupedRowPadding: CGFloat = 10
     package var formGroupedRowMinimumHeight: CGFloat = 0                    // a row is its content plus the padding (form/grouped: a 16 pt text makes a 36 pt row); 38.5 for a label line
     package var formGroupedCardCornerRadius: CGFloat = 10                  // approximate
@@ -326,7 +335,6 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var formGroupedSeparatorAlpha = 20.0 / 255
     package var formGroupedSeparatorAlphaDark = 10.0 / 255                   // white over the 37 card (dark/chrome: 47)
     package var formGroupedSeparatorHeight: CGFloat = 1                     // between rows, not overlapping
-    package var formLabeledContentRowOffset: CGFloat = 0.125                // a LabeledContent row sits this much lower in its cell (label/corners, macOS 27)
     package var formGroupedSwitchSize = CGSize(width: 36, height: 16)        // approximate (form/styles pixels)
     package var formGroupedSwitchKnobSize = CGSize(width: 22, height: 14)    // approximate
     package var formGroupedSectionSpacing: CGFloat = 10                     // form/grouped (26.6 lays the grouped form out as 26.2): cards 10 apart, a footer 10 under its card

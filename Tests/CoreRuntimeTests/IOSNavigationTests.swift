@@ -175,6 +175,35 @@ import SwiftUIWebHeadless
         #expect(empty.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 363.5))
     }
 
+    /// ios/nav/list-scroll: scrollTo in a list scrolls to the row's cell, as UIKit does, so the
+    /// 56 pt cell's top sits under the collapsed bar and its text 15.75 lower.
+    @Test func scrollToInAListLandsTheRowsCellUnderTheBar() throws {
+        final class Box { var proxy: ScrollViewProxy? }
+        let box = Box()
+        let size = CGSize(width: 320, height: 400)
+        let r = runtime(NavigationStack {
+            ScrollViewReader { proxy in
+                let _ = (box.proxy = proxy)
+                List {
+                    ForEach(0..<20, id: \.self) { index in Text("Row")._probe("row\(index)").id(index) }
+                }
+                .navigationTitle("Settings")
+            }
+        }, size: size)
+        // Row 0's text sits as far into its cell as any row's, and its cell starts the list; the
+        // bar collapses by 52.5, so a row whose cell is under the bar has its text 52.5 higher
+        // than row 0's was.
+        let first = try #require(r.probeFrames["row0"]?.minY)
+        #expect(r.probeFrames["row2"]?.minY == first + 112)
+        box.proxy?.scrollTo(8, anchor: .top)
+        r.layout(in: size)
+        r.layout(in: size)   // the collapse the scroll set off
+        #expect(r.probeFrames["row8"]?.minY == first - 52.5)
+        box.proxy?.scrollTo(3, anchor: .top)
+        r.layout(in: size)
+        #expect(r.probeFrames["row3"]?.minY == first - 52.5)
+    }
+
     /// ios/nav/subtitle-scroll: the subtitle scrolls with the large title, and the bar
     /// collapses once the content has scrolled both lines away (75 pt, not 52.5).
     @Test func scrollingCollapsesTheLargeTitleAndItsSubtitle() throws {

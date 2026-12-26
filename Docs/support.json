@@ -338,14 +338,17 @@
         {
           "api": "Form / FormStyle (automatic, columns, grouped, custom makeBody, FormStyleConfiguration) / formStyle",
           "status": "partial",
-          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; no LabeledContent, DisclosureGroup, GroupBox; grouped section headers unverified; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
+          "notes": "macOS 27.0.1 (recaptured 2026-12-24): a 17 pt slider row, 4.74 from a checkbox to a labelled row or header under it, segments 3 wider (form/basic 184.03 tall). Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; the grouped style's other rows measured on macOS 27.0.1 (form/grouped-controls, 2026-12-25): a labelled slider with its track over 55 % of the row, a button, an off switch, a segmented picker on the label's baseline (21 tall), LabeledContent, a collapsed DisclosureGroup (24) and an empty field whose prompt is black at 0.75; the content is as tall as its rows rounded to the nearest half point with the rows centred (a form with one 21.25 pop-up row sits 0.125 lower; form/grouped-disclosure, 205.65 of rows, 0.075 higher); an expanded DisclosureGroup's rows inside its own row (form/grouped-disclosure) and the control rows in dark (dark/form-grouped: white segment titles at 216/255, the prompt white at 0.8), both 2026-12-25; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
           "fixtures": [
             "form/basic",
             "form/sections",
             "form/styles",
             "form/steps",
             "form/grouped",
-            "form/grouped-background"
+            "form/grouped-background",
+            "form/grouped-controls",
+            "form/grouped-disclosure",
+            "dark/form-grouped"
           ]
         },
         {
@@ -531,15 +534,17 @@
         {
           "api": "GroupBox (content, title, custom label, label first) / GroupBoxStyle (automatic) / groupBoxStyle(_:)",
           "status": "partial",
-          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; no dark appearance or Form insets",
+          "notes": "macOS 26 card (radius 12, black 8/255, content padded 5) under a subheadline label; measured exactly; dark (dark/groupbox, macOS 27.0.1, 2026-12-25): the card is white at 8/255 and the frames are the light ones; bare inside a grouped form's card (form/grouped `box`); in a columns form (groupbox/form, macOS 27.0.1, 2026-12-25) a box keeps the plain distances from its neighbours (8 from another box, 8.15 under a text row, 4.74 above one), holds its content as a centred column in one card, and lines the control column of a labelled row inside it up with the form's; iOS and the grouped style's boxes are as before",
           "fixtures": [
-            "groupbox/basic"
+            "groupbox/basic",
+            "groupbox/form",
+            "dark/groupbox"
           ]
         },
         {
           "api": "LabeledContent (content:label:, title, value:) / LabeledContentStyle (automatic) / labeledContentStyle(_:)",
           "status": "full",
-          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11)",
+          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11; its rows' 0.125 comes from the form's content height, Docs/elements/Form.md, 2026-12-25)",
           "fixtures": [
             "labeledcontent/basic",
             "labeledcontent/form",
@@ -807,7 +812,7 @@
         {
           "api": "ScrollView (axes, showsIndicators) / ScrollViewReader / ScrollViewProxy.scrollTo / onScrollTargetVisibilityChange(idType:threshold:_:)",
           "status": "partial",
-          "notes": "Fills the proposal along its axes and is exactly content-sized across them, implicit VStack content, clipping, defaultScrollAnchor and its sizeChanges/alignment roles, scrollTo with/without anchor resolved at layout; wheel scrolling with chaining, touch pan + momentum (0.998/ms), overlay indicators while scrolling (the knob measured from NSScroller.drawKnob 2026-09-19; hold and fade approximate), scrollIndicatorsFlash; scrollPosition (id and ScrollPosition bindings: writes scroll, the positioned identity is written back as the user scrolls, the initial value does not scroll), scrollTargetLayout, scrollTargetBehavior (paging, viewAligned with limits, custom behaviours; the content eases to the target when a pan ends or a wheel goes quiet), contentMargins (content and indicator placements), onScrollGeometryChange, onScrollPhaseChange, scrollDismissesKeyboard on iOS (2026-09-19, six macOS goldens and two simulator twins); no bounce or keyboard scrolling; withAnimation around scrollTo or a scroll position change glides the content to the target under the transaction's animation (phase animating; scrolling by hand stops it; AnimatedScrollToTests, 2026-12-24) Right-to-left (2026-10-09): a horizontal scroll view starts at its trailing end, a leftward swipe lowers the offset, scrollTo measures from the trailing end (layout/rtl-scroll, RTLTests). onScrollTargetVisibilityChange (2026-12-17) reports the identities of the scrollTargetLayout targets showing at least the threshold share of their area, in layout order, at first layout and whenever that list changes (ScrollAPITests).",
+          "notes": "Fills the proposal along its axes and is exactly content-sized across them, implicit VStack content, clipping, defaultScrollAnchor and its sizeChanges/alignment roles, scrollTo with/without anchor resolved at layout; wheel scrolling with chaining, touch pan + momentum (0.998/ms), overlay indicators while scrolling (the knob measured from NSScroller.drawKnob 2026-09-19; hold and fade approximate), scrollIndicatorsFlash; scrollPosition (id and ScrollPosition bindings: writes scroll, the positioned identity is written back as the user scrolls, the initial value does not scroll), scrollTargetLayout, scrollTargetBehavior (paging, viewAligned with limits, custom behaviours; the content eases to the target when a pan ends or a wheel goes quiet), contentMargins (content and indicator placements), onScrollGeometryChange, onScrollPhaseChange, scrollDismissesKeyboard on iOS (2026-09-19, six macOS goldens and two simulator twins); no bounce or keyboard scrolling; withAnimation around scrollTo or a scroll position change glides the content to the target under the transaction's animation (phase animating; scrolling by hand stops it; AnimatedScrollToTests, 2026-12-24) In an iOS list scrollTo scrolls to the identified row's cell, as UIKit does: with anchor .top the 56 pt cell's top lands under the bar (measured on iOS 27.2 for targets 1 to 5, ios/nav/list-scroll row8 exact), also when the scroll collapses a large title on the way (ios/nav/list-scroll-far; a scroll view's content stays put there instead); target 1 lands 6.5 further on Apple's side, not reproduced (2026-12-25). Right-to-left (2026-10-09): a horizontal scroll view starts at its trailing end, a leftward swipe lowers the offset, scrollTo measures from the trailing end (layout/rtl-scroll, RTLTests). onScrollTargetVisibilityChange (2026-12-17) reports the identities of the scrollTargetLayout targets showing at least the threshold share of their area, in layout order, at first layout and whenever that list changes (ScrollAPITests).",
           "fixtures": [
             "scroll/*",
             "layout/rtl-scroll"
@@ -1188,10 +1193,12 @@
         {
           "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; not measured: `.visible` asking for a separator where the style draws none); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
+          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; `.visible` where the style draws no line measured 2026-12-25: nothing on macOS (list/separator-visible), and on an iOS inset grouped card the usual line under its last row and a full-width line at the top of its first (ios/list/separator-visible-grouped); a plain list's first row gets a top line (ios/list/section-separator-visible)); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky)",
           "fixtures": [
             "list/modifiers",
             "list/separator-edges",
+            "list/separator-visible",
+            "ios/list/separator-visible-grouped",
             "ios/list/separator-edges",
             "ios/list/separator-edges-plain"
           ]
@@ -1199,16 +1206,22 @@
         {
           "api": "listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility",
           "status": "partial",
-          "notes": "listSectionSeparator, listSectionSeparatorTint and listItemTint are stored only. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry is measured on the iOS 27 simulator (ios/list/section-index*, 2026-12-23): 11 pt semibold labels in 14 pt entries, centred in a 15 pt column and down the list; one label alone shows none; a list too short for every label (13.8 pt each) thins them with bullets by the rule Apple's index follows (44 rendered cases match). A drag along the index scrolls to the section under the finger as it moves (unmeasured: the harness cannot touch it); a Q's extra point is not modelled (ListSectionIndexTests)",
+          "notes": "listSectionSeparator and its tint on iOS (ios/list/section-separators, ios/list/section-separator-edges, ios/list/section-separators-grouped, iOS 27.2, 2026-12-25): a plain list draws a line under the last row of each section and of the list; the section's bottom edge hides it or tints it, its top edge changes nothing, and the inset grouped style has no such line. macOS: listSectionSeparator(.hidden) hides the header's line and the tint draws the standard grey, as measured (list/separators); listItemTint tints a row's label icons (list/tint). Rows against their section and `.visible` measured 2026-12-25 (ios/list/section-separator-rows, -visible): the section's `.visible` draws its bottom line whatever the last row says and a top line above its first row (so does `.visible` on the first row); a section tint draws the bottom line over a row hiding its own; otherwise the line follows the row. The iOS separator grey is black at 23/255, and (84, 84, 88) at a half in dark. Not measured: the top line's tint, lists without sections, macOS. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry is measured on the iOS 27 simulator (ios/list/section-index*, 2026-12-23): 11 pt semibold labels in 14 pt entries, centred in a 15 pt column and down the list; one label alone shows none; a list too short for every label (13.8 pt each) thins them with bullets by the rule Apple's index follows (44 rendered cases match). A drag along the index scrolls to the section under the finger as it moves (unmeasured: the harness cannot touch it); a Q's extra point is not modelled (ListSectionIndexTests)",
           "fixtures": [
             "list/modifiers",
+            "list/separators",
+            "ios/list/section-separators",
+            "ios/list/section-separator-edges",
+            "ios/list/section-separators-grouped",
             "ios/list/section-index",
             "ios/list/section-index-plain",
             "ios/list/section-index-hidden",
             "ios/list/section-index-partial",
             "ios/list/section-index-alphabet",
             "ios/list/section-index-crowded",
-            "ios/list/section-index-nav"
+            "ios/list/section-index-nav",
+            "ios/list/section-separator-rows",
+            "ios/list/section-separator-visible"
           ]
         },
         {
@@ -1223,7 +1236,7 @@
         {
           "api": "navigationSubtitle / navigationBarBackButtonHidden",
           "status": "partial",
-          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle is drawn in the iOS bar as measured on the iOS 27 simulator: under a large title the bar is 22.5 taller (139), the title 4.5 lower and the subtitle an 11 pt medium secondary line 18 below its baseline, both scrolling away before the bar collapses (75 pt); in the inline bar the title drops to 15 pt semibold over a 12 pt subtitle (2026-12-23, ios/nav/subtitle*). Open: macOS does not show it, and the scrolled bar keeps iOS 26's glass where iOS 27 draws a plain bar",
+          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle is drawn in the iOS bar as measured on the iOS 27 simulator: under a large title the bar is 22.5 taller (139), the title 4.5 lower and the subtitle an 11 pt medium secondary line 18 below its baseline, both scrolling away before the bar collapses (75 pt); in the inline bar the title drops to 15 pt semibold over a 12 pt subtitle (2026-12-23, ios/nav/subtitle*). The scrolled steps of ios/nav/subtitle-scroll are compared by pixels since 2026-12-25 (0.63 to 0.78 %), the bar over scrolled content being iOS 27.2's. Open: macOS does not show it",
           "fixtures": [
             "ios/nav/push-noback",
             "ios/nav/subtitle",
