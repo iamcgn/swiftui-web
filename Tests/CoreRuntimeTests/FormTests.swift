@@ -53,6 +53,32 @@ import SwiftUIWebHeadless
         #expect(abs(button.minY - stepper.maxY - 8.15087890625) < 1e-9)
     }
 
+    /// macOS 27 (form/toggle-rows): a labelled pop-up or stepper row keeps a text's distances
+    /// from a checkbox, a labelled field or slider row the checkbox's 6.
+    @Test func checkboxesKeepATextsDistanceFromLabelledPopUpAndStepperRows() {
+        let r = runtime(Form {
+            Toggle("Enabled", isOn: .constant(true))._probe("t0")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1) }._probe("picker")
+            Toggle("Enabled", isOn: .constant(true))._probe("t1")
+            Stepper("Count", value: .constant(1))._probe("stepper")
+            Toggle("Enabled", isOn: .constant(true))._probe("t2")
+            Slider(value: .constant(0.5)) { Text("Count") }._probe("slider")
+            Toggle("Enabled", isOn: .constant(true))._probe("t3")
+            TextField("Name", text: .constant("Hello"))._probe("field")
+            Toggle("Enabled", isOn: .constant(true))._probe("t4")
+        }, size: CGSize(width: 360, height: 400))
+        func gap(_ upper: String, _ lower: String) -> CGFloat { r.probeFrames[lower]!.minY - r.probeFrames[upper]!.maxY }
+        let above: CGFloat = 4.7421875, below: CGFloat = 8.15087890625
+        #expect(abs(gap("t0", "picker") - above) < 1e-9)
+        #expect(abs(gap("picker", "t1") - below) < 1e-9)
+        #expect(abs(gap("t1", "stepper") - above) < 1e-9)
+        #expect(abs(gap("stepper", "t2") - below) < 1e-9)
+        #expect(gap("t2", "slider") == 6)
+        #expect(gap("slider", "t3") == 6)
+        #expect(gap("t3", "field") == 6)
+        #expect(gap("field", "t4") == 6)
+    }
+
     @Test func columnsFormWithoutLabelsIsContentSized() {
         let r = runtime(Form { Toggle("Enabled", isOn: .constant(true))._probe("toggle") }.frame(width: 200, height: 100)._probe("frame"))
         // No label column: the toggle is the form, centred by the frame.

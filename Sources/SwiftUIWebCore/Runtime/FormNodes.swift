@@ -137,7 +137,17 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
     override package var paintedChildren: [ViewNode] { [labelTarget, contentTarget].compactMap { $0 } }
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } }
     /// The control decides the row's spacing to its neighbours.
-    override package var layoutSpacing: ViewSpacing { contentTarget?.layoutSpacing ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing {
+        guard var spacing = contentTarget?.layoutSpacing else { return ViewSpacing() }
+        // macOS 27 (form/toggle-rows): a labelled pop-up or stepper row keeps a text's distances
+        // from a checkbox (4.74 under it, 8.15 above it) where the bare control would get the
+        // checkbox's 6; a labelled field or slider row gets the 6.
+        if labelTarget != nil, view.mode == .centered, spacing == .textLikeControl {
+            spacing[.keepsOwn, .top] = PlatformMetrics.controlSpacingAbove
+            spacing[.keepsOwn, .bottom] = PlatformMetrics.controlSpacingBelow
+        }
+        return spacing
+    }
     override package var nodeDescription: String { "FormRow" }
 
     override package func unmount() {

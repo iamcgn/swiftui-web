@@ -416,7 +416,17 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         (label?.layoutChildren ?? []) + options.compactMap { style == .menu && !isSelected($0) ? nil : $0.shown }
     }
     override package var layoutSpacing: ViewSpacing {
-        PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : style == .segmented ? .plainControl : .textLikeControl
+        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing() }
+        if style == .segmented { return .plainControl }
+        var spacing = ViewSpacing.textLikeControl
+        // macOS 27 (form/toggle-rows): in a columns form the labelled pop-up row keeps a text's
+        // distances from a checkbox (4.74 under it, 8.15 above it); in a plain stack the
+        // checkbox's 6 applies (toggle/spacing). `FormRowNode` does the same for a stepper.
+        if label != nil, environment._formStyle == .columns {
+            spacing[.keepsOwn, .top] = PlatformMetrics.controlSpacingAbove
+            spacing[.keepsOwn, .bottom] = PlatformMetrics.controlSpacingBelow
+        }
+        return spacing
     }
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } + titles }
     override package var nodeDescription: String { "Picker" }

@@ -165,5 +165,28 @@ public enum FormFixtures {
         .probe("form")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground, groupedControls, groupedDisclosure]
+    /// A checkbox above and below every kind of row: what it keeps from a labelled row and
+    /// from a row without a label (macOS 27).
+    public static let toggleRows = Fixture("form/toggle-rows", size: CGSize(width: 360, height: 480)) {
+        Form {
+            Toggle("Enabled", isOn: .constant(true)).probe("t0")
+            TextField("Name", text: .constant("Hello")).probe("field")
+            Toggle("Enabled", isOn: .constant(true)).probe("t1")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.probe("picker")
+            Toggle("Enabled", isOn: .constant(true)).probe("t2")
+            Slider(value: .constant(0.5)) { Text("Volume") }.probe("slider")
+            Toggle("Enabled", isOn: .constant(true)).probe("t3")
+            Stepper("Count", value: .constant(1)).probe("stepper")
+            Toggle("Enabled", isOn: .constant(true)).probe("t4")
+            Button("Save") {}.probe("button")
+            Toggle("Enabled", isOn: .constant(true)).probe("t5")
+            Text("Plain").probe("text")
+            Toggle("Enabled", isOn: .constant(true)).probe("t6")
+            LabeledContent("Cap") { Text("Off") }.probe("labeled")
+            Toggle("Enabled", isOn: .constant(true)).probe("t7")
+        }
+        .probe("form")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground, groupedControls, groupedDisclosure, toggleRows]
 }
