@@ -2072,7 +2072,7 @@
         {
           "api": "UICollectionView with a flow layout",
           "status": "partial",
-          "notes": "Item sizes, spacing and insets from the layout and the delegate, horizontal scrolling, self-sizing with estimatedItemSize, selection, supplementary headers and footers, interactive movement (beginInteractiveMovementForItem and friends, canMoveItemAt / moveItemAt), the layout's animation hooks (initial / final attributes for appearing and disappearing items, prepare(forCollectionViewUpdates:)); open: decoration views in flow layouts",
+          "notes": "Item sizes, spacing and insets from the layout and the delegate, horizontal scrolling, self-sizing with estimatedItemSize, selection, supplementary headers and footers, interactive movement (beginInteractiveMovementForItem and friends, canMoveItemAt / moveItemAt), the layout's animation hooks (initial / final attributes for appearing and disappearing items, prepare(forCollectionViewUpdates:)); decoration views a flow layout subclass registers (class or nib) and returns from layoutAttributesForElements, behind the cells at a zIndex of 0 or less and in front for a higher one (2026-12-26)",
           "fixtures": [
             "uikit/collection/grid",
             "uikit/collection/horizontal",
