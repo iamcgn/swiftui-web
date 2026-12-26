@@ -222,5 +222,104 @@ public enum SymbolFixtures {
         .probe("stack")
     })
 
-    public static let all: [Fixture] = catalogs + [basic, variants, extended, renderingModes]
+    /// The symbols of `symbol/canvas-shadings`, one row each.
+    public static let canvasShadingNames = ["xmark.circle.fill", "xmark.circle", "heart.fill", "exclamationmark.triangle.fill"]
+
+    /// Resolved symbols drawn in a canvas, 40 pt cells, one row per symbol. Columns: its own
+    /// colours; a colour shading; a palette shading; palette mode with a palette shading;
+    /// hierarchical mode with a colour shading; multicolor mode with a colour shading; a
+    /// gradient shading; palette mode with no shading; hierarchical mode with a palette
+    /// shading. A last row fills a path and draws a catalog image with a palette shading and
+    /// with a colour shading. Under the canvas: palette mode with one style, as views.
+    public static let canvasShadings = Fixture("symbol/canvas-shadings", size: CGSize(width: 380, height: 270)) {
+        VStack(spacing: 8) {
+        Canvas { context, size in
+            let blue = GraphicsContext.Shading.color(.blue), green = GraphicsContext.Shading.color(.green)
+            for (row, name) in canvasShadingNames.enumerated() {
+                let image = Image(systemName: name)
+                func draw(_ column: Int, _ image: Image, _ shading: GraphicsContext.Shading?) {
+                    var resolved = context.resolve(image)
+                    if let shading { resolved.shading = shading }
+                    context.draw(resolved, at: CGPoint(x: 20 + 40 * CGFloat(column), y: 20 + 40 * CGFloat(row)))
+                }
+                draw(0, image, nil)
+                draw(1, image, blue)
+                draw(2, image, .palette([blue, green]))
+                draw(3, image.symbolRenderingMode(.palette), .palette([blue, green]))
+                draw(4, image.symbolRenderingMode(.hierarchical), blue)
+                draw(5, image.symbolRenderingMode(.multicolor), blue)
+                let cell = CGRect(x: 240, y: 40 * CGFloat(row), width: 40, height: 40)
+                draw(6, image, .linearGradient(Gradient(colors: [.blue, .green]), startPoint: CGPoint(x: cell.minX + 4, y: cell.midY), endPoint: CGPoint(x: cell.maxX - 4, y: cell.midY)))
+                draw(7, image.symbolRenderingMode(.palette), nil)
+                draw(8, image.symbolRenderingMode(.hierarchical), .palette([blue, green]))
+            }
+            context.fill(Path(CGRect(x: 8, y: 168, width: 64, height: 24)), with: .palette([blue, green]))
+            var bitmap = context.resolve(Image("photo"))
+            bitmap.shading = .palette([blue, green])
+            context.draw(bitmap, in: CGRect(x: 88, y: 164, width: 32, height: 32))
+            var template = context.resolve(Image("photo"))
+            template.shading = green
+            context.draw(template, in: CGRect(x: 128, y: 164, width: 32, height: 32))
+        }
+        .foregroundStyle(Color.purple)
+        .frame(width: 360, height: 200)
+        .probe("canvas")
+        // Palette mode with one style, as views.
+        HStack(spacing: 8) {
+            ForEach(Array(canvasShadingNames.enumerated()), id: \.offset) { index, name in
+                Image(systemName: name).symbolRenderingMode(.palette).foregroundStyle(Color.purple).probe("single\(index)")
+            }
+            Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).probe("plainPalette")
+        }
+        }
+        .font(.largeTitle)
+        .probe("stack")
+    }
+
+    /// Where a symbol's ink sits in its frame and how heavy its strokes are (sw-symbol-ink):
+    /// ten plain symbols in fixed cells at 26 and 13 pt in three weights, then resized ones.
+    /// The pixels are compared: the stand-ins are other drawings, but of the same size and weight.
+    public static let ink = Fixture("symbol/ink", size: CGSize(width: 420, height: 390)) {
+        let names = ["plus", "minus", "xmark", "checkmark", "circle", "square", "chevron.right", "star", "heart", "magnifyingglass"]
+        VStack(spacing: 0) {
+            ForEach(Array([Font.Weight.regular, .semibold, .bold].enumerated()), id: \.offset) { weight in
+                HStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        Image(systemName: name).frame(width: 40, height: 44)
+                    }
+                }
+                .font(.system(size: 26, weight: weight.element))
+                .probe("large\(weight.offset)")
+            }
+            ForEach(Array([Font.Weight.regular, .semibold, .bold].enumerated()), id: \.offset) { weight in
+                HStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        Image(systemName: name).frame(width: 40, height: 26)
+                    }
+                }
+                .font(.system(size: 13, weight: weight.element))
+                .probe("body\(weight.offset)")
+            }
+            HStack(spacing: 0) {
+                Image(systemName: "star").resizable().frame(width: 40, height: 40).frame(width: 70, height: 60).probe("resized")
+                Image(systemName: "star").resizable().frame(width: 60, height: 30).frame(width: 70, height: 60).probe("stretched")
+                Image(systemName: "chevron.right").resizable().scaledToFit().probe("fitted").frame(width: 50, height: 40).frame(width: 70, height: 60)
+                Image(systemName: "star.fill").font(.system(size: 26)).frame(width: 70, height: 60).probe("filled")
+                Image(systemName: "xmark.circle.fill").font(.system(size: 26)).frame(width: 70, height: 60).probe("enclosed")
+                Image(systemName: "ellipsis").font(.system(size: 26)).frame(width: 70, height: 60).probe("flat")
+            }
+            // The size a resizable symbol has of its own, and the shape it keeps when fitted.
+            HStack(spacing: 0) {
+                Image(systemName: "chevron.right").resizable().fixedSize().probe("ownSize").frame(width: 70, height: 60)
+                Image(systemName: "ellipsis").resizable().fixedSize().probe("ownFlat").frame(width: 70, height: 60)
+                Image(systemName: "ellipsis").resizable().scaledToFit().probe("fittedFlat").frame(width: 60, height: 40).frame(width: 70, height: 60)
+                Image(systemName: "chevron.right").resizable().scaledToFill().probe("filling").frame(width: 30, height: 30).clipped().frame(width: 70, height: 60)
+                Image(systemName: "star").resizable().fixedSize().font(.system(size: 26)).probe("ownLarge").frame(width: 70, height: 60)
+                Image(systemName: "star").resizable().aspectRatio(contentMode: .fit).probe("fittedStar").frame(width: 60, height: 50).frame(width: 70, height: 60)
+            }
+        }
+        .frame(width: 420, height: 390)
+    }
+
+    public static let all: [Fixture] = catalogs + [basic, variants, extended, renderingModes, canvasShadings, ink]
 }

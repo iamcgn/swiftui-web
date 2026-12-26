@@ -177,6 +177,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listSectionSpacing: CGFloat = 20
     package var listSeparatorThickness: CGFloat = 1
     package var listSeparatorAlpha = 25.0 / 255
+    /// The separator in dark where it is not the ink at `listSeparatorAlpha` (iOS).
+    package var listSeparatorDark: RGBA?
     package var listSelectionInset: CGFloat = 10
     package var listSelectionCornerRadius: CGFloat = 7                 // approximate
     package var listSelectionAlpha = 35.0 / 255
@@ -229,14 +231,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
                                    chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
     ]
     // Picker: segmented control
-    package var segmentPadding: CGFloat = 21                             // segment = widest option + 21
+    package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentedHeight: CGFloat = 24
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
     package var segmentedCornerRadius: CGFloat = 6
-    package var segmentedTextAlpha = 137.0 / 255
-    package var segmentedSelectedTextAlpha = 152.0 / 255
-    package var segmentedDividerAlpha = 43.0 / 255
+    // macOS 27 (picker/basic): the titles in the label colour, a 75/255 divider (26.2: 137,
+    // 152 and 43)
+    package var segmentedTextAlpha = 216.0 / 255
+    package var segmentedSelectedTextAlpha = 216.0 / 255
+    package var segmentedDividerAlpha = 75.0 / 255
     package var segmentedDividerInset: CGFloat = 6                       // approximate
     // Picker: radio group
     package var radioSize: CGFloat = 16
@@ -250,14 +254,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // Slider (fixtures slider/*)
     package var sliderHeight: CGFloat = 16
     package var sliderTrackHeight: CGFloat = 5
-    package var sliderKnobSize = CGSize(width: 22, height: 16)
-    package var sliderKnobInset: CGFloat = 11                            // knob centre travel, each end
+    package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
+    package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
-    package var sliderDisabledFilledAlpha = 42.0 / 255
+    package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42)
     package var sliderKnobShadowAlpha = 25.0 / 255                       // the knob's blurred shadow (sw-slider-stepper, measured)
     package var sliderKnobShadowRadius: CGFloat = 2
-    package var sliderKnobShadowOffset: CGFloat = 1
+    package var sliderKnobShadowOffset: CGFloat = -1                     // macOS 27: the shadow sits above the knob (26.2: a point below)
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
     package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
@@ -299,13 +303,31 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var controlSpacingAbove: CGFloat = 4.7421875
     package var controlSpacingBelow: CGFloat = 8.15087890625
     package var checkboxSpacing: CGFloat = 6
+    // macOS 27 (toggle/spacing): a checkbox keeps 6 from other controls and leaves a text its
+    // own distance (8.15 under a text, 4.74 above one), as a text field does above a text;
+    // 26.2 put the 6 next to text too.
+    package var controlsKeepSixFromText = false
+    // macOS 27 keeps the accent on a slider's fill, a checked box and a selected radio button
+    // in the harness's window, which 26.2 drew as an inactive one, in greys (slider/basic,
+    // picker/basic, toggle/basic; progress bars and selections stay grey on both).
+    // `Runtime.windowIsActive` overrides it.
+    package var inactiveControlsKeepAccent = true
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)
-    package var formSliderRowHeight: CGFloat = 23
-    package var formSliderLabelTop: CGFloat = 7
-    package var formSliderTrackTop: CGFloat = 1
+    // macOS 27 (form/basic): a 17 pt slider row, the track at its top and the label a point
+    // and a half down (26.2: 23, 1 and 7)
+    package var formSliderRowHeight: CGFloat = 17
+    package var formSliderLabelTop: CGFloat = 1.5
+    package var formSliderTrackTop: CGFloat = 0
     package var formGroupedInset: CGFloat = 20
+    // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
+    // 300); a segmented control's title baseline is 17 down its 24, which a grouped row puts on
+    // the label's (the control rises 3 above a 21 pt row)
+    package var formGroupedSliderFraction: CGFloat = 0.55
+    package var formGroupedPrompt: RGBA? = RGBA(r: 0, g: 0, b: 0, a: 0.75)   // an empty grouped field's prompt (light; dark unmeasured)
+    package var formGroupedPromptDark: RGBA? = RGBA(r: 255, g: 255, b: 255, a: 0.8)   // dark/form-grouped: 211 over the card's 37
+    package var segmentedBaseline: CGFloat = 17
     package var formGroupedRowPadding: CGFloat = 10
     package var formGroupedRowMinimumHeight: CGFloat = 0                    // a row is its content plus the padding (form/grouped: a 16 pt text makes a 36 pt row); 38.5 for a label line
     package var formGroupedCardCornerRadius: CGFloat = 10                  // approximate
@@ -313,7 +335,6 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var formGroupedSeparatorAlpha = 20.0 / 255
     package var formGroupedSeparatorAlphaDark = 10.0 / 255                   // white over the 37 card (dark/chrome: 47)
     package var formGroupedSeparatorHeight: CGFloat = 1                     // between rows, not overlapping
-    package var formLabeledContentRowOffset: CGFloat = 0.125                // a LabeledContent row sits this much lower in its cell (label/corners, macOS 27)
     package var formGroupedSwitchSize = CGSize(width: 36, height: 16)        // approximate (form/styles pixels)
     package var formGroupedSwitchKnobSize = CGSize(width: 22, height: 14)    // approximate
     package var formGroupedSectionSpacing: CGFloat = 10                     // form/grouped (26.6 lays the grouped form out as 26.2): cards 10 apart, a footer 10 under its card
@@ -485,13 +506,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // pop-up's box, insets and chevron gap; one chevron centred 12 pt before the trailing edge.
     package var pullDownChevronTrailing: CGFloat = 12
     package var pullDownChevronHalfHeight: CGFloat = 1.75
-    package var menuSplitGap: CGFloat = 8                               // label to divider
+    // macOS 27 (menu/basic `primary`, 94.5 wide; 26.2: 8, 0.12, 24, 11.25 and 1)
+    package var menuSplitGap: CGFloat = 12.25                           // label to divider
     package var menuSplitDividerWidth: CGFloat = 1
     package var menuSplitDividerInset: CGFloat = 5
-    package var menuSplitDividerAlpha = 0.12
-    package var menuSplitTrailing: CGFloat = 24                         // divider to trailing edge
-    package var menuSplitChevronTrailing: CGFloat = 11.25
-    package var menuSplitChevronStroke: CGFloat = 1
+    package var menuSplitDividerAlpha = 75.0 / 255
+    package var menuSplitTrailing: CGFloat = 22.75                         // divider to trailing edge
+    package var menuSplitChevronTrailing: CGFloat = 11.875
+    package var menuSplitChevronStroke: CGFloat = 1.5
 
     // ProgressView (macOS 26.2: fixtures progress/*, Docs/elements/ProgressView.md; the greys of
     // the inactive golden window)
@@ -847,6 +869,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // Geometry and colours only the iOS code paths read (PlatformMetricsIOS.swift sets them from
     // the ios/ goldens); macOS keeps its look through the values above.
+    /// iOS 27.2: a borderless button spaces as its label does below too (ios/layout/controls:
+    /// 14.81 to the bordered button under it, a text's distance; 8 on iOS 26.0).
+    package var buttonLabelSpacesBelow = false
     package var switchFrameSize = CGSize(width: 54, height: 24)     // the switch's layout frame; the painted capsule is switchSize
     package var switchOnColor = RGBA(r: 52, g: 199, b: 89)          // iOS systemGreen
     package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
@@ -899,6 +924,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
     package var segmentedSelectedDark = RGBA(r: 191, g: 191, b: 204, a: 120.0 / 255)   // ios/dark/controls: the selected segment over the fill
+    /// macOS 27 centres every layer of a navigation stack in the stack's frame (the top screen's
+    /// size); 26.6 centred them in a box as large as the largest layer, anchored at the frame's
+    /// top-left (nav/path-change).
+    package var navigationLayersCentreInFrame = true
     package var listGroupedMargin: CGFloat = 16                        // the card's inset from the list's edges
     package var listGroupedContentInset: CGFloat = 20                  // a row's content inside the card (iOS 27.2; 16 through 27.0)
     package var listGroupedCornerRadius: CGFloat = 26
@@ -932,6 +961,19 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
     package var navigationLargeTitleGlassBlur: CGFloat = 0             // iOS: the sigma the bar's glass blurs the scrolling large title with
+    // iOS 27.2 (ios/nav/scroll, ios/nav/ignores `row8`): the collapsed bar is a material over the
+    // content, not 26's tint: what is behind it blurred under the window colour at this alpha
+    // (black text reads 229 to 243 through it, a (242, 242, 247) ground 251), with a hairline
+    // along its bottom edge. 0 keeps iOS 26's tint.
+    package var navigationBarMaterialAlpha: Double = 0
+    package var navigationBarMaterialBlur: CGFloat = 3
+    package var navigationBarHairline: RGBA? = nil
+    // The dark appearance (ios/dark/nav-scroll): the material's own fill (black content reads 8
+    // through it; a (28, 28, 30) list card 18 to 19, from a capture outside the golden set) and
+    // its hairline (33 over the black's 8).
+    package var navigationBarMaterialDark: RGBA? = nil
+    package var navigationBarMaterialBlurDark: CGFloat = 3              // fitted: white row text reads 26 at most through the dark bar
+    package var navigationBarHairlineDark: RGBA? = nil
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
     // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
     package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
@@ -969,35 +1011,43 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // down next to a 48 pt cancel circle, the bar hides and the content starts 10 down (54 with
     // the scope bar's band); suggestions replace the content as a plain list in the accent
     // colour. macOS keeps the field in the window toolbar (these metrics are iOS's).
-    package var searchBandHeight: CGFloat = 76                                // the band the field takes at rest
-    package var searchPresentedBandHeight: CGFloat = 60                       // while presented (the capture has no keyboard)
+    package var searchBandHeight: CGFloat = 86                                // the band the field takes at rest (iOS 27.2; 76 before)
+    package var searchPresentedBandHeight: CGFloat = 86                       // while presented (the capture has no keyboard)
     package var searchPresentedTopInset: CGFloat = 10                         // the content's top while the bar hides
-    package var searchFieldHeight: CGFloat = 46
+    package var searchFieldHeight: CGFloat = 48                                // iOS 27.2; 46 before, about the same centre
     package var searchFieldInset: CGFloat = 28                                // from the window's sides at rest
-    package var searchPresentedFieldInset: CGFloat = 12
-    package var searchFieldTop: CGFloat = 1                                   // below the band's top at rest
-    package var searchPresentedFieldTop: CGFloat = 0.5
-    package var searchFieldFill = RGBA(r: 252, g: 253, b: 255, a: 0.8)        // (250, 251, 254) over the grey ground, 252 over white
-    package var searchFieldShadowAlpha = 0.08
-    package var searchFieldShadowRadius: CGFloat = 8
+    package var searchPresentedFieldInset: CGFloat = 28                        // iOS 27.2 keeps the resting inset; 12 before
+    package var searchFieldTop: CGFloat = 10                                  // below the band's top at rest
+    package var searchPresentedFieldTop: CGFloat = 10
+    package var searchFieldFill = RGBA(r: 253, g: 253, b: 254, a: 0.5)        // iOS 27.2: (247, 247, 252) over the grey ground, 253 over white
+    package var searchFieldEdgeAlpha = 0.0                                    // a 0.5 pt dark edge: its ink at the capsule's ends…
+    package var searchFieldEdgeEndAlpha = 0.0                                 // …and at its top and bottom (iOS 27.2's glass)
+    package var searchFieldRimAlpha = 0.0                                     // a 1 pt white rim inside the top and bottom edges
+    package var searchMagnifierWeight: Font.Weight = .regular
+    package var searchGlyphsArePrimary = false                                // the magnifier in the label colour, the clear button black
+    package var searchPlaceholder: RGBA? = nil                                // nil: a text field's placeholder colour
+    package var searchFieldShadowAlpha = 0.02
+    package var searchFieldShadowRadius: CGFloat = 4
     package var searchFieldShadowOffset: CGFloat = 4
-    package var searchMagnifierInset: CGFloat = 20                            // the magnifier's left edge from the capsule's
-    package var searchMagnifierSize: CGFloat = 17                             // its symbol's point size (a 16 × 16.5 glyph)
-    package var searchTextInset: CGFloat = 48                                 // the text's left edge from the capsule's
+    package var searchMagnifierInset: CGFloat = 13                            // the magnifier's left edge from the capsule's
+    package var searchMagnifierSize: CGFloat = 15.5                           // its symbol's point size (a 16 × 16.5 glyph)
+    package var searchTextInset: CGFloat = 40.5                               // the text's left edge from the capsule's
     package var searchTextLineHeight: CGFloat = 24.5                          // the body line, centred in the capsule
     package var searchCancelDiameter: CGFloat = 48
+    package var searchCancelTop: CGFloat = 10                                 // below the band's top (iOS 27.2: level with the field; 0 before)
     package var searchCancelGap: CGFloat = 12                                 // between the capsule and the cancel circle
     package var searchCancelGlyphSize: CGFloat = 17
     package var searchClearDiameter: CGFloat = 17
-    package var searchClearTrailing: CGFloat = 21                             // the clear circle's right edge from the capsule's
+    package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
     package var searchTokenHeight: CGFloat = 28.5
     package var searchTokenPadding: CGFloat = 4.5
     package var searchTokenGap: CGFloat = 3
+    package var searchTokenLeading: CGFloat = 1.5                             // the first token after the text's start (iOS 27.2; 0 before)
     package var searchTokenTextGap: CGFloat = 4                               // from the last token to the text
     package var searchTokenCornerRadius: CGFloat = 6
     package var searchTokenFill = RGBA(r: 142, g: 142, b: 147)
-    package var searchScopeBandHeight: CGFloat = 44
+    package var searchScopeBandHeight: CGFloat = 36                            // iOS 27.2 (the list starts 36 lower with scopes); 44 before
     package var searchScopeBandInk = 7.0 / 255                                // (248) over white
     package var searchScopeBarTop: CGFloat = 2
     package var searchScopeBarHeight: CGFloat = 32

@@ -100,6 +100,11 @@ open class UITabBarController: UIViewController {
         if isViewLoaded { showSelected(previous: nil) }
     }
 
+    // The tab bar controller starts its tabs' appearance transitions as they are selected
+    // (showSelected); its own transitions reach only the selected tab.
+    override var managesChildAppearance: Bool { true }
+    override var appearanceChildren: [UIViewController] { selectedViewController.map { [$0] } ?? [] }
+
     private func showSelected(previous: Int?) {
         guard let view = viewIfLoaded else { return }
         let controllers = tabControllers

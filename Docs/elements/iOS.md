@@ -14,7 +14,7 @@ Catalyst route of decision 0013 remains as a comparison tool); the metrics live 
 | Default text font | 13 pt system font | `.body` (17 pt, 24.5 pt line, baseline 18.5) |
 | Text styles | HIG macOS table | HIG iOS table: largeTitle 34 (48.5 line), title 28 (41), title2 22 (32), title3 20 (28), headline 17 semibold, subheadline 15 (21), body 17, callout 16 (24), footnote 13 (18.5), caption 12 (17.5), caption2 11 (16) |
 | Bold trait | per style (`text/bold-trait`) | bold for largeTitle, title and title2; semibold for every other style, headline included (`ios/text/bold-trait`: the widths of the w600 faces) |
-| Default padding, stack spacing | 16, 8 | 16, 8 (text-to-text 2 for body, 8 sideways); controls keep the plain 8 and let a text's own distances win: 14.81 from a body text down to a control, 8.43 from a control up to a text; a borderless button takes its label's distance above and the plain 8 below; a toggle or stepper row spaces like a control, not like its label (`ios/layout/controls`) |
+| Default padding, stack spacing | 16, 8 | 16, 8 (text-to-text 2 for body, 8 sideways); controls keep the plain 8 and let a text's own distances win: 14.81 from a body text down to a control, 8.43 from a control up to a text; a borderless button takes its label's distance above and the plain 8 below on iOS 26.0, and its label's distance below too on iOS 27.2 (14.81 down to a bordered button); a toggle or stepper row spaces like a control, not like its label (`ios/layout/controls`) |
 | Button (automatic) | bordered | borderless: body label in the accent colour, red for a destructive role |
 | Button sizes and states | bezel sizes | `controlSize`: mini and small are 31 pt capsules of a subheadline label 10 in, large and extra large 54.5 pt capsules of a body label 20 in; a destructive prominent button is a red capsule with a white label; a disabled prominent one wears the bordered fill with its label at 17 %, a disabled plain one its label at 50 % (`ios/button/looks`) |
 | Bordered / prominent button | 24 pt rounded rect, 13 pt label | 38.5 pt capsule: body label, 12 pt sideways and 7 pt vertical padding; fill black 41/255 (prominent: the accent, white label) |
@@ -39,7 +39,7 @@ Catalyst route of decision 0013 remains as a comparison tool); the metrics live 
 | NavigationStack | content-sized; no bar (the window's title) | fills its proposal (`ios/nav/sizing`: 320 × 267.5 above a text in a 300 pt column); each screen under its own bar: 117 pt with the large title (34 pt bold, 20 in, its line 65.5 down; 16 in and 64 down on the iPhone) or 64 pt inline (headline, centred), none for an untitled root or a pushed screen with neither title nor back button (`ios/nav/push-noback` fills the stack); a large title takes the list's 35 pt top inset, an inline one does not; `.automatic` on a pushed screen inherits the previous screen's large title (`ios/nav/push`: 117 over the detail) |
 | Large title on scroll | — | the title scrolls up with the screen's content, clipped under the 64 pt inline zone; once the content has scrolled its full 53 pt the bar is the inline one, the content frame grows by 53 and its offset shrinks by 53 so what is on screen stays put (`ios/nav/scroll`: a 40 pt scroll leaves the bar large, a far one collapses it); back at the top it expands again (UIKit leaves a programmatic scroll to the top collapsed; a drag expands it) |
 | `navigationSubtitle` | not shown | measured on the iPhone SE simulator (iOS 27.0, 2026-12-23). Under a large title the bar is 139 pt, 22.5 more (`ios/nav/subtitle`: the list at 139 against 116.5), the title sits 4.5 lower and the subtitle is an 11 pt medium line in the secondary colour, 16 in like the title, its baseline 18 below the title's. The inline bar stays 64 pt (`ios/nav/subtitle-inline`): the title drops to 15 pt semibold with its baseline 28.25 down and the subtitle is 12 pt regular, secondary, its baseline 48.25 down, each centred. The subtitle scrolls with the large title and the bar collapses once both lines are gone, 75 pt (139 − 64) instead of 52.5: a 40 pt scroll leaves it large, an 80 pt one collapses it to the inline title over the subtitle (`ios/nav/subtitle-scroll`) |
-| Search field | the window toolbar | iOS 26 puts a navigation stack's `searchable` in a 46 pt capsule at the bottom of the screen (28 in, the content 76 shorter); presented, the bar hides, the field moves down beside a 48 pt cancel circle, suggestions replace the content and an active scope bar takes a 44 pt band at the top (`ios/search/*`, Docs/elements/Toolbar.md "iOS") |
+| Search field | the window toolbar | iOS 26 puts a navigation stack's `searchable` in a 46 pt capsule at the bottom of the screen (28 in, the content 76 shorter); presented, the bar hides, the field moves down beside a 48 pt cancel circle, suggestions replace the content and an active scope bar takes a 44 pt band at the top (`ios/search/*`, Docs/elements/Toolbar.md "iOS"). iOS 27.2: a 48 pt glass capsule in an 86 pt band, 28 in presented too, a 36 pt scope band (Toolbar.md "iOS 27.2") |
 | DatePicker (wheel) | the field | `.wheel`: a 320 × 216 picker of three columns on a cylinder, the selected row on a 30 pt band, 23 pt labels shrinking and fading away from it (`ios/datepicker/wheel`, Docs/elements/DatePicker.md "iOS wheel") |
 | Back button | none | a pushed screen's bar (unless `navigationBarBackButtonHidden`): a 44 pt circle at (10, 10) filled (246, 246, 246) at 66 % (white behind it reads 249.5, the grey ground 243), a chevron 8 × 16 between its tips of a 3 pt round stroke, its centre 1.5 left and 0.5 below the circle's, in the accent colour; the large title keeps its place below it; pressing pops |
 | Push, pop | instant | a 0.35 s ease-in-out slide: the pushed screen arrives from the trailing edge over the old one, which travels 30 % of the width the other way under a black dimming that reaches 10 %; the bars cross-fade; a pop reverses it and keeps the popped screen mounted until it is out. Inferred from iOS, not measurable from goldens |
@@ -91,7 +91,7 @@ at 47 % over a (117, 117, 130) 24 % fill.
 | Behaviour | Value | Fixture |
 |---|---|---|
 | `ScrollView` ignoring the top safe area | its probe frame is the safe one (116.5 down, 283.5 tall; 64 and 336 once collapsed) while its content starts at the window's top (row 0 at y 0) and `scrollTo(8, anchor: .top)` lands row 8 at y 0: the collapse grows nothing and shifts no offset | `ios/nav/ignores` |
-| `List` under the large title | rows 56 apart from 132.25 (the list 116.5 down with its 15.75 inset); `scrollTo(1, anchor: .top)` collapses the bar (56 ≥ 53) and UIKit re-anchors the row: row 1 at 73.25, 9.25 under the inline bar; `scrollTo(8)` lands row 8 at 79.75, 15.75 under it (the plain scroll view's row 8 lands 52.5 under it). Ours collapses the bar and keeps the content put, so the rows sit elsewhere after a programmatic scroll; the rows in view are compared only before the steps | `ios/nav/list-scroll` |
+| `List` under the large title | rows 56 apart from 132.25 (the list 116.5 down with its 15.75 inset); `scrollTo(1, anchor: .top)` collapses the bar (56 ≥ 53) and UIKit re-anchors the row: row 1 at 73.25, 9.25 under the inline bar; `scrollTo(8)` lands row 8 at 79.75, 15.75 under it (the plain scroll view's row 8 lands 52.5 under it). Measured again on iOS 27.2 for targets 1 to 5, grouped and plain alike (throwaway captures, 2026-12-25): targets 2 to 5 all land at 79.75, which is the row's 56 pt cell with its top under the bar (the text sits 15.75 into its cell), and only target 1 lands 6.5 further (73.25). Since 2026-12-25 an identified view in an iOS list row scrolls as its cell, so `row8` is exact in frames and compared by pixels (Tier C 0.50 %, the resting image 0.59 %). The cell lands under the collapsed bar even when the scroll itself collapses it, where a scroll view's content stays put 52.5 lower (`ios/nav/scroll`): `ios/nav/list-scroll-far` scrolls to row 3 from the expanded title (two identical captures; frames exact, Tier C 0.50 %; we landed it 52.5 low before); target 1's extra 6.5 is not reproduced and `row1` stays frames-only with its rows exempt | `ios/nav/list-scroll`, `ios/nav/list-scroll-far` |
 
 ## The navigation bar's glass (iOS 26)
 
@@ -106,11 +106,36 @@ its colour and is blurred (measured 2026-12-23 on `row1`, 40 pt of scroll: its d
 tint fits the golden with a mean error of 5.5 of 255, against 22.8 unblurred; it was drawn
 unblurred at 24 % of its colour). The blur here is that sigma, growing with the glass.
 
+### iOS 27.2 (`ios/nav/scroll`, `ios/nav/ignores`, recaptured 2026-12-24)
+
+The tint is gone. While the large title is still scrolling (`row1`, 40 pt) it stays sharp and
+black with nothing over it, and the rows show under it as they are. The collapsed bar (`row8`)
+is a material over the top 64 pt: what is behind it blurred under the window colour (black row
+text reads 229 to 243 through it and a (242, 242, 247) grouped ground 251, which fits the window
+colour at 0.69; the blur's sigma of 3 pt is fitted, not measured), with a (230, 230, 230)
+hairline along its bottom edge (y 63.5 to 64). Tier C against the 27.2 goldens: `row1` 8.31 →
+0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. Fixtures still on the iOS 26.0
+goldens keep the tint above (`PlatformMetricsPrevious.swift`).
+
+#### Dark (`ios/dark/nav-scroll`, iOS 27.2, 2026-12-25)
+
+Two identical captures. The sliding large title (`row1`) has nothing over it, as in light. The
+collapsed bar (`row8`) is not the black window colour: black content reads 8 through it (with a
+±1 dither), a (28, 28, 30) list card 18 to 19 (from a list capture that is not in the golden
+set, whose scroll position `scrollTo` does not reproduce), and white 17 pt row text 26 at its
+brightest. The hairline along its bottom (y 63.5 to 64) reads 33 over the bar's 8, 35 over 11
+and 44 over 18: white at about 26/255. Model: the blurred content under (12, 12, 12) at 0.69,
+the hairline white at 26/255, the blur 6 pt. The alpha and the blur are fitted and do not fit
+both readings at once (the card asks for an alpha near 0.63, the text for 0.72 or more), so the
+material is not a plain blend; the mean error over the bar's text is a little over 2 of 255.
+Tier B in Chromium: `row1` 0.83 %, `row8` 0.62 %.
+
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
 sits at the top, and the collapsed bar is the plain ground over a 0.5 pt hairline (230) at 64.
-The frames are the same on both. The runtime still paints iOS 26's glass, so the scrolled steps of
-`ios/nav/subtitle-scroll` are compared by frames only; the iOS 27 look is open.
+The frames are the same on both. The runtime paints iOS 27.2's bar since 2026-12-24 (above), and
+since 2026-12-25 the scrolled steps of `ios/nav/subtitle-scroll` are compared by pixels too:
+Tier C `row1` 0.78 %, `row2` 0.65 %, `row8` 0.63 %.
 
 The large title's line starts 64 down (`ios/nav/basic` pixels: the S of "Settings" spans 76 to
 101; it was drawn 1.5 lower until 2026-12-23).

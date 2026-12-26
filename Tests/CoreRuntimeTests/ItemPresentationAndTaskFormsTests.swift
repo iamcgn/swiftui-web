@@ -10,6 +10,15 @@ import FoundationNetworking
 #endif
 
 #if !os(WASI)
+/// Whether the caller is isolated to the main actor (and, on Apple's platforms, on the main
+/// thread too; on Linux the main actor's queue is not served by the main thread).
+private func _callerIsOnTheMainActor(_ isolation: isolated (any Actor)? = #isolation) -> Bool {
+    #if canImport(Darwin)
+    guard Thread.isMainThread else { return false }
+    #endif
+    return isolation === MainActor.shared
+}
+
 @Suite @MainActor struct ItemPresentationAndTaskFormsTests {
     @Observable final class Model: @unchecked Sendable {
         var item: Int?
@@ -117,17 +126,42 @@ import FoundationNetworking
         }
     }
 
+    /// Waits for `condition`, up to 30 s (a loaded CI runner gets to the tasks late), and
+    /// returns as soon as it holds.
     private func settle(until condition: @escaping @MainActor () -> Bool) async {
-        for _ in 0..<400 {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(30))
+        while clock.now < deadline {
             if condition() { return }
+            await Task.yield()
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
+    }
+
+    struct NamedThreads: View {
+        let model: Model
+        var body: some View {
+            VStack {
+                Text("a").task(name: "load") { model.log.append(_callerIsOnTheMainActor() ? "main" : "off main") }
+                Text("b").task(id: model.id, name: "reload") { model.log.append(_callerIsOnTheMainActor() ? "main" : "off main") }
+            }
+        }
+    }
+
+    /// The named forms take their closure with `@_inheritActorContext`, as Apple's do: written
+    /// in a view's body, it runs on the main actor. Without it the two closures ran off it at
+    /// once and one append to the model could be lost (the flake this test file had).
+    @Test func namedTasksRunOnTheBodysActor() async {
+        let model = Model()
+        _ = runtime(NamedThreads(model: model))
+        await settle(until: { model.log.count >= 2 })
+        #expect(model.log == ["main", "main"])
     }
 
     @Test func namedTasksRunAndRestartLikeTheUnnamedOnes() async {
         let model = Model()
         let r = runtime(Named(model: model))
-        await settle(until: { model.log.count >= 2 })
+        await settle(until: { Set(model.log).isSuperset(of: ["named", "id 0"]) })
         #expect(Set(model.log) == ["named", "id 0"])
         model.id = 1
         r.layout(in: size)

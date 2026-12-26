@@ -12,7 +12,28 @@ private final class Box: @unchecked Sendable {
     var values: [Int] { lock.withLock { items } }
 }
 
+/// Apple's compiler runs a closure given to `DispatchQueue.main.async` or `asyncAfter` on the main
+/// actor, so it may read and change main-actor state (OscarWeather's map coordinator ends a map
+/// gesture this way, and Mlem passes `flags:` to `asyncAfter`). Compiling this is the check: on
+/// wasm the queue is WebFoundation's, which the compiler's rule doesn't know. Nothing calls
+/// `scheduleEnd`, because Linux's test runner doesn't drain the main queue.
+@MainActor private final class MainQueueCoordinator {
+    var isInteracting = true
+    func endInteraction() { isInteracting = false }
+    func scheduleEnd() {
+        DispatchQueue.main.async { if self.isInteracting { self.endInteraction() } }
+        DispatchQueue.main.async(qos: .userInitiated, flags: []) { self.isInteracting = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.isInteracting = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300), qos: .userInitiated, flags: []) { self.endInteraction() }
+        DispatchQueue.main.asyncAfter(wallDeadline: .now() + 0.3, qos: .default, flags: []) {}
+    }
+}
+
 @Suite struct DispatchTests {
+    @Test @MainActor func mainQueueWorkMayUseMainActorState() {
+        #expect(MainQueueCoordinator().isInteracting)
+    }
+
     @Test func semaphoresAndGroupsAnswerTimedWaits() {
         let semaphore = DispatchSemaphore(value: 1)
         #expect(semaphore.wait(timeout: .now()) == .success)

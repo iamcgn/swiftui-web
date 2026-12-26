@@ -609,10 +609,9 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
     }
 
     /// Lines flowing around the exclusion paths: paragraph by paragraph, each line laid out in
-    /// the band's free width (a path crossing the band from the left half pushes the line
-    /// start after it, one in the right half ends the line before it; both halves taken, the
-    /// wider side wins) and shifted to where it starts. Fragment positions stay relative to
-    /// the usual text origin (the padding in from the inset).
+    /// the band's free span (exclusionFreeSpan, as the layout manager answers) and shifted to
+    /// where it starts; a blank line keeps its band. Fragment positions stay relative to the
+    /// usual text origin (the padding in from the inset).
     private func excludedLayout(_ styled: [StyledRun], width: CGFloat) -> TextLayout {
         let engine = UIKitScene.shared.textEngine
         let pitch = linePitch
@@ -620,19 +619,17 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         let containerWidth = width + 2 * padding
         let exclusions = textContainer.exclusionPaths.map(\.bounds)
         var lines: [TextLayout.Line] = []
+        var rows = 0
         var widest: CGFloat = 0
         let limit = textContainer.maximumNumberOfLines > 0 ? textContainer.maximumNumberOfLines : Int.max
         paragraphs: for paragraph in Self.paragraphs(styled) {
+            guard rows < limit else { break }
+            guard paragraph.contains(where: { !$0.string.isEmpty }) else { rows += 1; continue }
             var remaining = paragraph
             repeat {
-                guard lines.count < limit else { break paragraphs }
-                let band = CGRect(x: 0, y: CGFloat(lines.count) * pitch, width: containerWidth, height: pitch)
-                var left: CGFloat = 0
-                var right = containerWidth
-                for rect in exclusions where rect.intersects(band) {
-                    if rect.midX < containerWidth / 2 { left = max(left, rect.maxX) } else { right = min(right, rect.minX) }
-                }
-                if right - left < containerWidth / 4 { left = 0; right = containerWidth }   // too little room: ignore the path
+                guard rows < limit else { break paragraphs }
+                let band = CGRect(x: 0, y: CGFloat(rows) * pitch, width: containerWidth, height: pitch)
+                let (left, right) = exclusionFreeSpan(band: band, containerWidth: containerWidth, exclusions: exclusions)
                 let available = max(1, right - left - 2 * padding)
                 let layout = engine.layout(remaining, options: Self.layoutOptions(lineLimit: nil), width: available)
                 guard var line = layout.lines.first else { break }
@@ -641,9 +638,10 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
                     shifted.x += left
                     return shifted
                 }
-                line.baseline = CGFloat(lines.count) * pitch + layoutFont.ascender
+                line.baseline = CGFloat(rows) * pitch + layoutFont.ascender
                 widest = max(widest, left + line.width)
                 lines.append(line)
+                rows += 1
                 let joined = remaining.map(\.string).joined()
                 let consumed = joined.distance(from: joined.startIndex, to: min(line.range.upperBound, joined.endIndex))
                 guard consumed > 0 else { break }
@@ -651,12 +649,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
                 remaining = Self.droppingLeadingSpace(from: remaining)
             } while remaining.contains(where: { !$0.string.isEmpty })
         }
-        let height = pitch * CGFloat(lines.count)
+        let height = pitch * CGFloat(rows)
         return TextLayout(size: CGSize(width: widest, height: height), firstBaseline: layoutFont.ascender,
                           lastBaseline: lines.last?.baseline ?? 0, lines: lines)
     }
 
-    /// The runs cut at newlines into paragraphs (the newlines dropped).
+    /// The runs cut at newlines into paragraphs (the newlines dropped; a blank line is an empty
+    /// paragraph, a final newline adds none).
     private static func paragraphs(_ styled: [StyledRun]) -> [[StyledRun]] {
         var result: [[StyledRun]] = [[]]
         for run in styled {
@@ -666,7 +665,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
                 if !part.isEmpty { result[result.count - 1].append(StyledRun(String(part), font: run.font)) }
             }
         }
-        return result.filter { $0.contains(where: { !$0.string.isEmpty }) }
+        if result.count > 1, result.last?.isEmpty == true { result.removeLast() }
+        return result
     }
 
     /// The runs with their first `count` characters removed.
@@ -770,6 +770,13 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         }
     }
 
+    /// Which band a line is drawn in: its index, except around exclusion paths, where a blank
+    /// line takes a band of its own (the line's baseline says which).
+    private func band(_ index: Int, in layout: TextLayout) -> CGFloat {
+        guard !textContainer.exclusionPaths.isEmpty, layout.lines.indices.contains(index) else { return CGFloat(index) }
+        return ((layout.lines[index].baseline - layout.firstBaseline) / linePitch).rounded()
+    }
+
     /// The lines drawn: a non-scrolling view shows only those its container holds.
     private func visibleLines(_ layout: TextLayout) -> [TextLayout.Line] {
         visibleLineLimit.map { Array(layout.lines.prefix($0)) } ?? layout.lines
@@ -799,7 +806,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         let selectionEnd = String(decoding: utf16.prefix(selectedRange.location + selectedRange.length), as: UTF16.self).count
         // The highlight starts a point above the line's band (347 for the band at 348).
         return spans(from: selectionStart, to: selectionEnd, in: layout, runs: runs).map { span in
-            CGRect(x: span.minX, y: textContainerInset.top + linePitch * CGFloat(span.line) - 1, width: span.maxX - span.minX, height: linePitch + 1)
+            CGRect(x: span.minX, y: textContainerInset.top + linePitch * band(span.line, in: layout) - 1, width: span.maxX - span.minX, height: linePitch + 1)
         }
     }
 
@@ -838,7 +845,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         var runStarts: [Int] = []
         for run in runs { runStarts.append(offset); offset += run.text.utf16.count }
         for (index, line) in visibleLines(layout).enumerated() {
-            let top = textContainerInset.top + pitch * CGFloat(index)
+            let top = textContainerInset.top + pitch * band(index, in: layout)
             guard point.y >= top, point.y < top + pitch else { continue }
             let inset = alignmentInset(line, in: rect.width)
             for fragment in line.fragments where runs.indices.contains(fragment.run) {
@@ -865,7 +872,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
             list.append(.fillRect(context.absoluteRect(highlight), Self.selectionColor))
         }
         for (index, line) in visibleLines(layout).enumerated() {
-            let baseline = context.origin.y + firstBaseline + pitch * CGFloat(index)
+            let baseline = context.origin.y + firstBaseline + pitch * band(index, in: layout)
             let inset = alignmentInset(line, in: rect.width)
             for fragment in line.fragments where !fragment.text.isEmpty {
                 let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : Run(text: "", font: layoutFont, color: nil)
@@ -882,7 +889,7 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
             guard run.underlined, count > 0 else { continue }
             let runColor = run.link != nil ? linkColor : (run.color?.rgba(for: style) ?? color)
             for span in spans(from: runStart, to: runStart + count, in: layout, runs: runs) {
-                let baseline = context.origin.y + firstBaseline + pitch * CGFloat(span.line)
+                let baseline = context.origin.y + firstBaseline + pitch * band(span.line, in: layout)
                 list.append(.fillRect(CGRect(x: context.origin.x + span.minX, y: baseline + (run.font.pointSize / 10).rounded(),
                                              width: span.maxX - span.minX, height: max(1, run.font.pointSize / 17)), runColor))
             }
@@ -936,7 +943,8 @@ open class UITextView: UIScrollView, HostTextInput, UITextInput, UITextPasteConf
         let limit = textContainer.maximumNumberOfLines > 0 ? textContainer.maximumNumberOfLines : nil
         return LaidOutText.Source(runs: runs.map { StyledRun($0.text, font: $0.font.resolved) }, wrapWidth: width > 0 ? width : nil,
                                   containerWidth: width > 0 ? width + 2 * padding : nil, lineLimit: limit, padding: padding,
-                                  pitch: linePitch, baselineOffset: firstBaseline - textContainerInset.top, alignment: textAlignment)
+                                  pitch: linePitch, baselineOffset: firstBaseline - textContainerInset.top, alignment: textAlignment,
+                                  exclusions: textContainer.exclusionPaths.map(\.bounds))
     }
 
     // MARK: Text input (UITextInput: positions are UTF-16 offsets, as `selectedRange`'s)

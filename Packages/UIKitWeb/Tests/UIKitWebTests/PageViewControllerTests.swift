@@ -81,10 +81,20 @@ import UIKit
         #expect((pager.viewControllers?.first as? Page)?.index == 1 && source.finished.last?.completed == false)
 
         // The page control steps forward; the last page cannot be dragged past.
+        // The tap slides the page in, as UIKit does, and reports the change once it lands.
+        let reportedBeforeTap = source.finished.count
         pager.pageControl.currentPage = 2
         pager.pageControl.sendActions(for: .valueChanged)
         scene.layout(in: CGSize(width: 320, height: 400))
         #expect((pager.viewControllers?.first as? Page)?.index == 2 && pager.pageControl.currentPage == 2)
+        #expect(source.finished.count == reportedBeforeTap)
+        _ = scene.advanceFrame(elapsed: 0.15)
+        #expect(pager.scrollView.contentOffset.x > 340 && pager.scrollView.contentOffset.x < 680)
+        _ = scene.advanceFrame(elapsed: 0.2)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        #expect(source.finished.count == reportedBeforeTap + 1 && source.finished.last?.previous == [1])
+        #expect(pager.scrollView.contentOffset == CGPoint(x: 340, y: 0) && pager.children.count == 1)
+        #expect(source.pages[2].view.convert(source.pages[2].view.bounds, to: nil) == CGRect(x: 0, y: 0, width: 320, height: 374))
         drag(scene, from: CGPoint(x: 300, y: 200), to: CGPoint(x: 20, y: 200))
         _ = scene.advanceFrame(elapsed: 1)
         scene.layout(in: CGSize(width: 320, height: 400))
@@ -94,5 +104,60 @@ import UIKit
         pager.setViewControllers([source.pages[0]], direction: .reverse, animated: false)
         scene.layout(in: CGSize(width: 320, height: 400))
         #expect((pager.viewControllers?.first as? Page)?.index == 0 && source.finished.count == reported)
+    }
+
+    @Test func animatedSetViewControllersSlidesThePageIn() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.textEngine = try! Goldens.textEngine()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let source = Source()
+        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        pager.delegate = source
+        pager.setViewControllers([source.pages[0]], direction: .forward, animated: false)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.rootViewController = pager
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        #expect(pager.scrollView.contentOffset == CGPoint(x: 320, y: 0))
+
+        var landed: [Bool] = []
+        pager.setViewControllers([source.pages[1]], direction: .forward, animated: true) { landed.append($0) }
+        // The pages read the new one at once; the old page is still on screen.
+        #expect((pager.viewControllers?.first as? Page)?.index == 1 && landed.isEmpty)
+        #expect(source.pages[0].view.window === window && source.pages[1].view.window === window)
+        _ = scene.advanceFrame(elapsed: 0.15)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        // Half way: the new page comes in from the trailing edge.
+        let middle = source.pages[1].view.convert(source.pages[1].view.bounds, to: nil)
+        #expect(middle.minX > 0 && middle.minX < 320)
+        #expect(source.pages[0].view.convert(source.pages[0].view.bounds, to: nil).maxX == middle.minX)
+        _ = scene.advanceFrame(elapsed: 0.2)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        #expect(landed == [true])
+        #expect(source.pages[1].view.convert(source.pages[1].view.bounds, to: nil) == CGRect(x: 0, y: 0, width: 320, height: 400))
+        #expect(pager.scrollView.contentOffset == CGPoint(x: 320, y: 0))
+        #expect(pager.children.count == 1 && source.pages[0].parent == nil)
+        // A programmatic change tells the delegate nothing.
+        #expect(source.finished.isEmpty)
+
+        // Reverse comes in from the leading edge.
+        pager.setViewControllers([source.pages[0]], direction: .reverse, animated: true) { landed.append($0) }
+        _ = scene.advanceFrame(elapsed: 0.15)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        let coming = source.pages[0].view.convert(source.pages[0].view.bounds, to: nil)
+        #expect(coming.maxX > 0 && coming.maxX < 320)
+        _ = scene.advanceFrame(elapsed: 0.2)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        #expect(landed == [true, true] && (pager.viewControllers?.first as? Page)?.index == 0)
+        #expect(source.pages[0].view.convert(source.pages[0].view.bounds, to: nil) == CGRect(x: 0, y: 0, width: 320, height: 400))
+        #expect(pager.children.count == 1 && source.pages[1].parent == nil)
+
+        // Off screen there is nothing to slide: the change is immediate.
+        let offscreen = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        offscreen.setViewControllers([Page(5)], direction: .forward, animated: false)
+        var immediate = false
+        offscreen.setViewControllers([Page(6)], direction: .forward, animated: true) { immediate = $0 }
+        #expect(immediate && (offscreen.viewControllers?.first as? Page)?.index == 6)
     }
 }

@@ -44,7 +44,18 @@ final class Host {
         capturesWindow = fixture.capturesWindow
         UIKitProbes.reset()
         instance = fixture.instantiate()
-        window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        // A phone-sized window belongs to the app's connected scene, as GoldenGenIOS's does: on
+        // iOS 27.2 a window outside a scene loses its layout margins (an inset grouped table
+        // draws edge to edge without cards, grouped headers start at x 0), where on iOS 26 and
+        // 27.0 it kept them. The wide iPad fixtures stay outside the scene: inside it a split
+        // view takes the scene's size rather than the window's and its columns no longer settle
+        // (uikit/split/triple differed between two captures).
+        if size.width < 500, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+        } else {
+            window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        }
         window.overrideUserInterfaceStyle = fixture.style
         window.traitOverrides.verticalSizeClass = .regular   // portrait screens whatever the fixture height
         // A window outside a scene has no width class of its own: wide fixtures (the iPad's
