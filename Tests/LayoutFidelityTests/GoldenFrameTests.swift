@@ -102,6 +102,11 @@ enum Goldens {
     /// Probes Apple reports but nothing reproduces: a hidden tab's content keeps its stale frame
     /// (AppKit keeps the view alive without updating it).
     static let ignoredProbes: [String: Set<String>] = [
+        // SwiftUI 8 (macOS 27) draws these steps where SwiftUI 7 did (the pictures are equal), but
+        // its GeometryReader probes keep the frames of the scroll before (a0 at -260 with the
+        // content back at the top): the pixels hold the step, the probes are not compared.
+        "lazy/pinned-headers/a7": ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "aH"],
+        "lazy/pinned-footers/b0-bottom": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "b0", "bF", "bH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "tabview/basic/second": ["first"],
@@ -123,11 +128,10 @@ enum Goldens {
         // Three reserved lines of an empty rounded field: 84.287 (two 26 pt lines, the
         // placeholder's own 24.287 and 8), a rule not yet pinned down.
         "ios/textfield/vertical": ["reserved", "stack"],
-        // UIKit's list re-anchors the targeted row after the bar collapses (row 1 lands 9.25
-        // under the inline bar, row 8 15.75 under it) by a rule not yet pinned down; the list's
+        // scrollTo(1): UIKit lands row 1 9.25 under the inline bar, 6.5 further than its cell's
+        // top (rows 2 and later land their cell under the bar, 15.75, as we do); the list's
         // frame and the collapse itself are compared.
         "ios/nav/list-scroll/row1": ["row0", "row1", "row2", "row3", "row4", "row5", "row6", "row7", "row8", "row9", "row10", "row11", "row12", "row13", "row14", "row15", "row16", "row17", "row18", "row19"],
-        "ios/nav/list-scroll/row8": ["row0", "row1", "row2", "row3", "row4", "row5", "row6", "row7", "row8", "row9", "row10", "row11", "row12", "row13", "row14", "row15", "row16", "row17", "row18", "row19"],
     ]
 
     /// Fixtures whose probes are allowed three points: the symbol table extrapolates iOS's
@@ -137,7 +141,8 @@ enum Goldens {
     /// Fixtures whose lazy stack lays out only the rows in view on Apple's side: ours may carry
     /// more probes than the golden.
     static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/laziness",
-                               "ios/nav/list-scroll"]   // UIKit's list reports only the rows in view
+                               "ios/nav/list-scroll", "ios/nav/list-scroll-far",   // UIKit's list reports only the rows in view
+                               "ios/list/section-index-alphabet", "ios/list/section-index-crowded"]
 
     private func compare(_ ours: [String: CGRect], to golden: [String: GoldenFrames.Rect], label: String) throws {
         let approximateFixture = Self.approximatePrefixes.contains { label.hasPrefix($0) }

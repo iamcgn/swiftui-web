@@ -38,7 +38,7 @@ public struct BarMark: _RecordMark {
     public let _record: _MarkRecord
 
     public init<X: Plottable, Y: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, width: MarkDimension = .automatic, height: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .bar); r.setX(x); r.setY(y); r.width = width; r.height = height; _record = r
+        var r = _MarkRecord(kind: .bar); r.setX(x); r.setY(y); r.width = width; r.height = height; r.stacking = stacking; _record = r
     }
 
     public init<X: Plottable, Y: Plottable>(x: PlottableValue<X>, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>, width: MarkDimension = .automatic) {
@@ -56,16 +56,18 @@ public struct BarMark: _RecordMark {
     /// A bar over the whole y axis (a single stacked column), or between two heights given
     /// in points from the plot's top.
     public init<X: Plottable>(x: PlottableValue<X>, yStart: CGFloat? = nil, yEnd: CGFloat? = nil, width: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .bar); r.setX(x); r.width = width; r.pointStart = yStart; r.pointEnd = yEnd; _record = r
+        var r = _MarkRecord(kind: .bar); r.setX(x); r.width = width; r.pointStart = yStart; r.pointEnd = yEnd; r.stacking = stacking; _record = r
     }
 
     /// A bar across the whole x axis, or between two points from the plot's leading edge.
     public init<Y: Plottable>(xStart: CGFloat? = nil, xEnd: CGFloat? = nil, y: PlottableValue<Y>, height: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .bar); r.setY(y); r.height = height; r.pointStart = xStart; r.pointEnd = xEnd; _record = r
+        var r = _MarkRecord(kind: .bar); r.setY(y); r.height = height; r.pointStart = xStart; r.pointEnd = xEnd; r.stacking = stacking; _record = r
     }
 }
 
-/// How stacked marks combine (accepted; bars and areas stack by their series).
+/// How marks sharing a position combine: summed one on the other (`standard`), as shares of
+/// their total out of 100 (`normalized`), summed and centred on zero (`center`), or each from
+/// zero, later marks over earlier ones (`unstacked`).
 public enum MarkStackingMethod: Hashable, Sendable {
     case standard, normalized, center, unstacked
 }
@@ -97,7 +99,7 @@ public struct AreaMark: _RecordMark {
     public let _record: _MarkRecord
 
     public init<X: Plottable, Y: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); _record = r
+        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); r.stacking = stacking; _record = r
     }
 
     public init<X: Plottable, Y: Plottable>(x: PlottableValue<X>, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>) {
@@ -105,7 +107,7 @@ public struct AreaMark: _RecordMark {
     }
 
     public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); r.dodge = series.plotValue.seriesName; _record = r
+        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); r.dodge = series.plotValue.seriesName; r.stacking = stacking; _record = r
     }
 
     /// A band between two values per x, one band per series (FoodTruck's weather card).

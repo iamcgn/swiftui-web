@@ -55,6 +55,13 @@ public struct _MarkRecord {
     package var style: AnyShapeStyle?
     package var opacity: Double = 1
     package var cornerRadius: CGFloat = 0
+    /// Whether `cornerRadius(_:)` set the radius; a bar without one rounds its outer ends by
+    /// Swift Charts' own 2 pt.
+    package var hasCornerRadius = false
+    /// Which ends of a bar are the outer ends of its stack: the value end of a bar on its own,
+    /// the last bar's end in a stack, and the first bar's start too in a centred one.
+    package var roundsStart = false
+    package var roundsEnd = true
     package var lineStyle: StrokeStyle?
     package var interpolation: InterpolationMethod = .linear
     package var symbol: _SymbolShape = .circle
@@ -65,6 +72,8 @@ public struct _MarkRecord {
     package var symbolView: AnyView?
     package var width: MarkDimension?
     package var height: MarkDimension?
+    /// How the mark combines with the others at its position.
+    package var stacking: MarkStackingMethod = .standard
     package var offset: CGSize = .zero
     /// `offset(xStart:xEnd:yStart:yEnd:)`: each edge of a bar or rectangle moved on its own.
     package var edges = _EdgeOffsets()
@@ -492,7 +501,7 @@ extension ChartContent {
     }
 
     public func cornerRadius(_ radius: CGFloat, style: RoundedCornerStyle = .continuous) -> some ChartContent {
-        _modified { $0.cornerRadius = radius }
+        _modified { $0.cornerRadius = radius; $0.hasCornerRadius = true }
     }
 
     public func lineStyle(_ style: StrokeStyle) -> some ChartContent {

@@ -256,8 +256,7 @@ extension Runtime {
         // The window toolbar's customisation menu (`toolbar(id:)`).
         if let toolbar, toolbar.presentCustomizationMenu(at: point) { return }
         for node in root.layoutChildren.reversed() {
-            let shift = node.hitTestOffset
-            let local = CGPoint(x: point.x - node.frame.minX - shift.x, y: point.y - node.frame.minY - shift.y)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if node.clipsHitTesting, !node.contains(local) { continue }
             if let hit = node.hitTest(local, where: { $0 is _ContextMenuProviding }) as? _ContextMenuProviding {
                 hit.presentContextMenu(at: point)

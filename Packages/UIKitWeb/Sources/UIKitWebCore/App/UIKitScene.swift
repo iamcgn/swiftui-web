@@ -11,6 +11,11 @@ public final class UIKitScene: HostedScene {
 
     private init() {}
 
+    /// Whether views made now take iOS 26's control metrics (the 68 × 30 switch) instead of
+    /// iOS 27's: set around a fixture whose golden is still from iOS 26 (decision 0028), by
+    /// UIKitFixtureRunner and by SwiftUI's representables under the previous platform profile.
+    public var _usesIOS26Metrics = false
+
     // MARK: Windows
 
     public private(set) var windows: [UIWindow] = []

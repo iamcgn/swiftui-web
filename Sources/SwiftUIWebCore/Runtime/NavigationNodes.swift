@@ -126,7 +126,14 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         for (index, screen) in screens.enumerated() {
             let bar = bar(over: screen.nodes, index: index, previousLarge: previousLarge, hiddenBySearch: false)
             previousLarge = bar?.large ?? false
-            let actual = bar?.large ?? false
+            var actual = bar?.large ?? false
+            // A presented search hides the bar: a grouped list under it gets its own 35 pt top
+            // inset back (ios/search/presented: the list at 10, its first row at 45), except
+            // under the scope band (ios/search/active `typed`: the row at the list's top).
+            if actual, let search = search(over: screen.nodes), search.isPresented, !search.searchSource.keepsBar,
+               runtime.activeSearchScopes == nil {
+                actual = false
+            }
             let subtitled = actual && bar?.subtitle != nil
             if let entry = screen.entry {
                 if entry.largeBar != actual || entry.subtitledBar != subtitled {
@@ -793,6 +800,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             for (((group, bar), chrome), bottom) in zip(zip(placed, chromes), bottoms) {
                 let taken = (bar?.height ?? 0) + (chrome?.top ?? 0) + (chrome?.bottom ?? 0) + bottom
                 let inner = taken > 0 ? ProposedViewSize(width: proposal.width, height: proposal.height.map { max(0, $0 - taken) }) : proposal
+                // macOS 27 centres each layer in the frame itself (a 44 pt root under a 16 pt
+                // presented screen hangs 14 out above and below); 26.6 grew the box to the
+                // largest layer (nav/path-change).
+                if PlatformMetrics.navigationLayersCentreInFrame { continue }
                 for node in group {
                     let size = node.sizeThatFits(inner)
                     box.width = max(box.width, size.width)
@@ -866,7 +877,11 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             list.append(.save)
             list.append(.concat(CGAffineTransform(translationX: shift, y: 0)))
         }
-        if bar != nil, let top = nodes.first,
+        // A presented search hides the bar and keeps the ground (ios/search/presented); its
+        // suggestions cover the screen in the window's colour (ios/search/active).
+        let search = bar == nil ? search(over: nodes) : nil
+        let searching = search?.isPresented == true && search?.showsSuggestions == false
+        if bar != nil || searching, let top = nodes.first,
            let ground = (top.descendants(where: { $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
             list.append(.fillRect(bounds, ground.resolve(in: environment)))
         } else if environment.platformProfile.isIOS {
@@ -886,8 +901,24 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// 80 pt (ios/nav/scroll `row1`, `row8`: 218 at the top, 231 at 40 pt, 246 at 60, 253 at
     /// 80 over white), full once the content has moved a quarter of the collapse. At rest there
     /// is none.
-    private func paintGlass(strength: Double, into list: inout DisplayList, bounds: CGRect) {
+    private func paintGlass(strength: Double, collapsed: Bool = false, into list: inout DisplayList, bounds: CGRect) {
         guard strength > 0 else { return }
+        if PlatformMetrics.navigationBarMaterialAlpha > 0 {
+            // iOS 27.2: nothing over a large title that is still scrolling; the collapsed bar
+            // is the window colour over the blurred content, a hairline along its bottom.
+            guard collapsed else { return }
+            let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationBarInlineHeight)
+            list.append(.backdropBlur(Path(band), bounds: band, radius: environment._isDark ? PlatformMetrics.navigationBarMaterialBlurDark : PlatformMetrics.navigationBarMaterialBlur))
+            // Dark (ios/dark/nav-scroll): a near-black fill of its own, lighter than the black
+            // window, and a faint white hairline.
+            let fill = (environment._isDark ? PlatformMetrics.navigationBarMaterialDark : nil)
+                ?? environment._windowBackground.multiplyingAlpha(by: PlatformMetrics.navigationBarMaterialAlpha)
+            list.append(.fillRect(band, fill))
+            if let hairline = environment._isDark ? PlatformMetrics.navigationBarHairlineDark : PlatformMetrics.navigationBarHairline {
+                list.append(.fillRect(CGRect(x: band.minX, y: band.maxY - 0.5, width: band.width, height: 0.5), hairline))
+            }
+            return
+        }
         let zone = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationGlassHeight)
         let ink = environment._isDark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
         let stops = [(0.0, 37.0), (0.25, 34.0), (0.5, 24.0), (0.75, 9.0), (1.0, 1.0)].map {
@@ -913,7 +944,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         } else if background.visibility == .visible {
             list.append(.fillRect(band, environment._windowBackground))
         }
-        if profile.isIOS, bar.large, bar.collapsed, background.visibility != .hidden, background.style == nil { paintGlass(strength: 1, into: &list, bounds: bounds) }
+        if profile.isIOS, bar.large, bar.collapsed, background.visibility != .hidden, background.style == nil { paintGlass(strength: 1, collapsed: true, into: &list, bounds: bounds) }
         if let title = bar.title {
             if bar.showsLargeTitle {
                 // The large title scrolls up with the content until it is under the inline zone

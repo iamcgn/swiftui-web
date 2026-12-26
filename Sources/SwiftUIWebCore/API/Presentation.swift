@@ -279,6 +279,72 @@ extension View {
         alert(Text(error?.errorDescription ?? ""), isPresented: isPresented, actions: actions)
     }
 
+    // MARK: Alerts and dialogs over an optional item (iOS 15 item forms)
+
+    /// Presents an alert while `data` holds a value, its actions (and message) built from it;
+    /// dismissing the alert clears the binding.
+    nonisolated public func alert<A: View, M: View, T>(_ title: Text, item data: Binding<T?>, @ViewBuilder actions: (T) -> A,
+                                                       @ViewBuilder message: (T) -> M) -> some View {
+        alert(title, isPresented: _itemBinding(data), presenting: data.wrappedValue, actions: actions, message: message)
+    }
+    nonisolated public func alert<A: View, T>(_ title: Text, item data: Binding<T?>, @ViewBuilder actions: (T) -> A) -> some View {
+        alert(title, isPresented: _itemBinding(data), presenting: data.wrappedValue, actions: actions)
+    }
+    nonisolated public func alert<A: View, M: View, T>(_ titleKey: LocalizedStringKey, item data: Binding<T?>, @ViewBuilder actions: (T) -> A,
+                                                       @ViewBuilder message: (T) -> M) -> some View {
+        alert(Text(titleKey), item: data, actions: actions, message: message)
+    }
+    nonisolated public func alert<A: View, T>(_ titleKey: LocalizedStringKey, item data: Binding<T?>, @ViewBuilder actions: (T) -> A) -> some View {
+        alert(Text(titleKey), item: data, actions: actions)
+    }
+    @_disfavoredOverload
+    nonisolated public func alert<S: StringProtocol, A: View, M: View, T>(_ title: S, item data: Binding<T?>, @ViewBuilder actions: (T) -> A,
+                                                                           @ViewBuilder message: (T) -> M) -> some View {
+        alert(Text(title), item: data, actions: actions, message: message)
+    }
+    @_disfavoredOverload
+    nonisolated public func alert<S: StringProtocol, A: View, T>(_ title: S, item data: Binding<T?>, @ViewBuilder actions: (T) -> A) -> some View {
+        alert(Text(title), item: data, actions: actions)
+    }
+
+    /// Presents an alert while the bound error holds a value, titled with its description;
+    /// dismissing the alert clears the binding.
+    nonisolated public func alert<E: LocalizedError, A: View, M: View>(error: Binding<E?>, @ViewBuilder actions: (E) -> A,
+                                                                       @ViewBuilder message: (E) -> M) -> some View {
+        alert(isPresented: _itemBinding(error), error: error.wrappedValue, actions: actions, message: message)
+    }
+    nonisolated public func alert<E: LocalizedError, A: View>(error: Binding<E?>, @ViewBuilder actions: () -> A) -> some View {
+        alert(isPresented: _itemBinding(error), error: error.wrappedValue, actions: actions)
+    }
+
+    /// Presents a confirmation dialog while `data` holds a value; dismissing it clears the binding.
+    nonisolated public func confirmationDialog<A: View, M: View, T>(_ title: Text, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                                    @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View {
+        confirmationDialog(title, isPresented: _itemBinding(data), titleVisibility: titleVisibility, presenting: data.wrappedValue, actions: actions, message: message)
+    }
+    nonisolated public func confirmationDialog<A: View, T>(_ title: Text, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                           @ViewBuilder actions: (T) -> A) -> some View {
+        confirmationDialog(title, isPresented: _itemBinding(data), titleVisibility: titleVisibility, presenting: data.wrappedValue, actions: actions)
+    }
+    nonisolated public func confirmationDialog<A: View, M: View, T>(_ titleKey: LocalizedStringKey, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                                    @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View {
+        confirmationDialog(Text(titleKey), item: data, titleVisibility: titleVisibility, actions: actions, message: message)
+    }
+    nonisolated public func confirmationDialog<A: View, T>(_ titleKey: LocalizedStringKey, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                           @ViewBuilder actions: (T) -> A) -> some View {
+        confirmationDialog(Text(titleKey), item: data, titleVisibility: titleVisibility, actions: actions)
+    }
+    @_disfavoredOverload
+    nonisolated public func confirmationDialog<S: StringProtocol, A: View, M: View, T>(_ title: S, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                                                        @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View {
+        confirmationDialog(Text(title), item: data, titleVisibility: titleVisibility, actions: actions, message: message)
+    }
+    @_disfavoredOverload
+    nonisolated public func confirmationDialog<S: StringProtocol, A: View, T>(_ title: S, item data: Binding<T?>, titleVisibility: Visibility = .automatic,
+                                                                               @ViewBuilder actions: (T) -> A) -> some View {
+        confirmationDialog(Text(title), item: data, titleVisibility: titleVisibility, actions: actions)
+    }
+
     /// Presents a confirmation dialog using the given data to produce its content.
     nonisolated public func confirmationDialog<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?,
                                                                     @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View {

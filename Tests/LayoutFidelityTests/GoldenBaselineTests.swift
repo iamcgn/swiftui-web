@@ -39,6 +39,36 @@ import Foundation
         return previous
     }
 
+    /// Every golden image is an 8-bit PNG tagged sRGB with no embedded profile. On the Xcode 27
+    /// simulators `UIGraphicsImageRenderer` defaults to 16-bit Display P3 and `pngData()` then
+    /// writes premultiplied values as straight alpha, darkening every translucent pixel; the
+    /// harnesses ask for the standard range (decision 0028, addendum), and this fails on a
+    /// capture that did not.
+    @Test func everyGoldenImageIs8BitSRGB() throws {
+        var wrong: [String] = []
+        let root = Goldens.root
+        let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == "png" else { continue }
+            let file = String(url.path.dropFirst(root.path.count + 1))
+            let bytes = [UInt8](try Data(contentsOf: url))
+            guard bytes.count > 33 else { wrong.append(file); continue }
+            // IHDR's bit depth is the 25th byte; the chunks before the first IDAT say how the
+            // colours are tagged.
+            var chunks: Set<String> = []
+            var index = 8
+            while index + 8 <= bytes.count {
+                let length = bytes[index..<index + 4].reduce(0) { $0 << 8 | Int($1) }
+                let type = String(decoding: bytes[index + 4..<index + 8], as: UTF8.self)
+                if type == "IDAT" { break }
+                chunks.insert(type)
+                index += 12 + length
+            }
+            if bytes[24] != 8 || chunks.contains("iCCP") || !chunks.contains("sRGB") { wrong.append(file) }
+        }
+        #expect(wrong.isEmpty, "not 8-bit sRGB (recapture with the current harness): \(wrong.sorted().prefix(20))")
+    }
+
     /// Every golden from the previous baseline is listed. A listed fixture whose golden has since
     /// been recaptured is not a failure here: a PR that recaptures goldens can merge beside one
     /// that regenerated the list, and that fixture's own frames and pixels fail if the two

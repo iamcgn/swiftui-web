@@ -143,7 +143,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .segmented:
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
             // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
-            color = inScopeBar ? .primary : (isIOS ? Color.primary : Color.black).opacity(enabled ? alpha : alpha / 2)
+            // macOS: the ink at the segment alpha, white in dark (dark/form-grouped: 228 over the 80 pill).
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : alpha / 2)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
@@ -370,6 +371,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         if view.style == .menu, !environment.platformProfile.isIOS {
             dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + popUp.baseline
             dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + popUp.baseline
+        } else if view.style == .segmented, !environment.platformProfile.isIOS {
+            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
+            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + PlatformMetrics.segmentedBaseline
         }
         return dims
     }
@@ -508,7 +512,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
-                : black(enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2)
+                : black(Self.over(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill,
+                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2))
             list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
@@ -531,6 +536,12 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         }
     }
 
+    /// The alpha that, painted over black at `under`, shows black at `toShow`: the selected
+    /// segment's 50/255 is what picker/basic shows there, not that on top of the control's 20.
+    private static func over(_ under: Double, toShow: Double) -> Double {
+        under < 1 ? max(0, (toShow - under) / (1 - under)) : 0
+    }
+
     private func paintRadios(into list: inout DisplayList, context: PaintContext) {
         for option in options {
             let selected = isSelected(option)
@@ -540,7 +551,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             if !enabled { fill /= 2 }
             var path = Path()
             path.addEllipse(in: circle)
-            list.append(.fillPath(path, black(fill)))
+            // macOS 27's selected radio button: the accent with a white dot (picker/basic).
+            let accent = selected && enabled && runtime.controlsShowAccent
+            list.append(.fillPath(path, accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(fill)))
             // Keyboard focus: the accent ring around the selected circle (approximate, as for
             // the segmented control).
             if selected, runtime.focusedIdentifier == identifier, runtime.focusVisible {
@@ -554,7 +567,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                                          dy: (PlatformMetrics.radioSize - PlatformMetrics.radioDotSize) / 2)
                 var dotPath = Path()
                 dotPath.addEllipse(in: dot)
-                list.append(.fillPath(dotPath, black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.radioDotAlpha / 2)))
+                list.append(.fillPath(dotPath, accent ? RGBA(r: 255, g: 255, b: 255) : black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.radioDotAlpha / 2)))
             }
             if let shown = option.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
         }
@@ -726,7 +739,13 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             if !enabled { list.append(.endGroup) }
             return
         }
-        list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+        // macOS 27's slider fills with the accent (slider/basic); a disabled one, and 26.2's in an
+        // inactive window, is grey.
+        if enabled, runtime.controlsShowAccent {
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, (environment._tint ?? Color.accentColor).resolve(in: environment)))
+        } else {
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+        }
         if let ticks = view.ticks {
             appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
         } else if let step = view.step, step > 0 {

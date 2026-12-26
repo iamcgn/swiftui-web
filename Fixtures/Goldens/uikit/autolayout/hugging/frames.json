@@ -218,8 +218,8 @@
       "y" : 8
     },
     "pinned-switch" : {
-      "height" : 30,
-      "width" : 68,
+      "height" : 28,
+      "width" : 63,
       "x" : 200,
       "y" : 48
     },
@@ -434,8 +434,8 @@
       "y" : 284
     },
     "switch" : {
-      "height" : 30,
-      "width" : 68,
+      "height" : 28,
+      "width" : 63,
       "x" : 8,
       "y" : 152
     },

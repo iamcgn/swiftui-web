@@ -90,31 +90,31 @@ private struct Root: View {
     @Test func theFieldTakesABandAtTheBottomAndFocusPresentsTheSearch() {
         let model = SearchModel()
         let runtime = runtime(Root(model: model))
-        // At rest: the list ends 76 above the window's bottom under the large title; the field
+        // At rest: the list ends 86 above the window's bottom under the large title; the field
         // carries the prompt and sits in the band.
-        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 287.5))
+        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 277.5))
         let field = try! #require(self.field(runtime))
-        #expect(field.label == "Find fruit" && field.frame.minY > 404 && field.frame.minX == 76)
+        #expect(field.label == "Find fruit" && field.frame.minY > 404 && field.frame.minX == 68.5)
         #expect(buttons(runtime).map(\.label) == ["Idle"])
         // Pressing the field focuses it: the search presents, the bar hides and the scope bar
         // (on presentation) takes a band under the 10 pt inset; the cancel button appears.
         press(runtime, CGPoint(x: field.frame.midX, y: field.frame.midY))
         #expect(model.presented)
-        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 54, width: 320, height: 366))
+        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 46, width: 320, height: 348))
         let suggestion = try! #require(runtime.probeFrames["suggest-Apple"])
-        #expect(suggestion.minX == 16 && suggestion.minY > 54 && suggestion.maxY < 54 + 56)
+        #expect(suggestion.minX == 16 && suggestion.minY > 46 && suggestion.maxY < 46 + 56)
         #expect(buttons(runtime).map(\.label).contains("Searching"))
-        // The presented field is narrower, next to the 48 pt cancel circle.
+        // The presented field is narrower, level with the 48 pt cancel circle.
         let presented = try! #require(self.field(runtime))
-        #expect(presented.frame.minX == 60 && presented.frame.minY > 420)
+        #expect(presented.frame.minX == 68.5 && presented.frame.minY > 404)
         let cancel = try! #require(buttons(runtime).first { $0.label == "Cancel" })
-        #expect(cancel.frame.minX == 260 && cancel.frame.minY == 420)
+        #expect(cancel.frame.minX == 244 && cancel.frame.minY == 404)
         // Cancel ends the search and clears the text.
         model.query = "an"
         runtime.layout(in: size)
         press(runtime, CGPoint(x: cancel.frame.midX, y: cancel.frame.midY))
         #expect(!model.presented && model.query.isEmpty)
-        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 287.5))
+        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 277.5))
         #expect(runtime.probeFrames["suggest-Apple"] == nil)
     }
 
@@ -201,10 +201,10 @@ private struct Root: View {
         model.presented = true
         let runtime = runtime(Kept(model: model))
         // The bar stays; the scopes (automatic = on text entry on iOS) wait for text.
-        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 303.5))
+        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 277.5))
         model.query = "a"
         runtime.layout(in: size)
-        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 160.5, width: 320, height: 259.5))
+        #expect(runtime.probeFrames["list"] == CGRect(x: 0, y: 152.5, width: 320, height: 241.5))
     }
 
     @Test func macOSToolbarGrowsAScopeRowAndOpensASuggestionMenu() {

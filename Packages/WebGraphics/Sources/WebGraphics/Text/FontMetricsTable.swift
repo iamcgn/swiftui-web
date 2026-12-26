@@ -103,7 +103,26 @@ public enum SystemFontMetricsTables {
         .title3: (23, 24, 21.66666666666667),
     ]
 
+    /// The serif design's line at the point sizes where it was measured to differ from the
+    /// default design's (text-metrics.json fonts `system:<size>:400:serif`, 2026-12-23: 13 at
+    /// 11 pt where the default is 14, 21 at 17 and 31 at 26 where it is 20 and 30; the first
+    /// baseline is a point higher at 11 and 13). Other sizes keep the default design's line.
+    static let macOSSerifPointSizeLines: [CGFloat: (lineHeight: CGFloat, baseline: CGFloat)] = [
+        11: (13, 10), 13: (16, 12), 17: (21, 16), 26: (31, 25),
+    ]
+
     public static func systemFontMetrics(for font: ResolvedFont) -> SystemFontMetrics {
+        var metrics = defaultDesignMetrics(for: font)
+        if font.family == "system-serif", font.textStyle == nil, font.profile != "iOS", let serif = macOSSerifPointSizeLines[font.size] {
+            metrics.lineHeight = serif.lineHeight
+            metrics.baseline = serif.baseline
+            metrics.linePitch = serif.lineHeight
+            metrics.unroundedLineHeight = serif.lineHeight
+        }
+        return metrics
+    }
+
+    private static func defaultDesignMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         // A bundled custom font: its own tables (unknown families fall through to the system's).
         if !font.family.hasPrefix("system"), let custom = CustomFontRegistry.metrics(for: font) { return custom }
         let iOS = font.profile == "iOS"

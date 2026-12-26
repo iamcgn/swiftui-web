@@ -11,6 +11,9 @@ public struct ViewSpacing: Sendable, Equatable {
         case textBaseline
         case edgeBelowText
         case edgeAboveText
+        /// A distance that replaces the other categories next to anything but a text (macOS
+        /// 27's checkbox: 6 from a button's 8 and a pop-up button's 8.15 alike).
+        case fixed
     }
 
     package struct Key: Hashable, Sendable {
@@ -72,6 +75,11 @@ public struct ViewSpacing: Sendable, Equatable {
     /// specified spacing preference.
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         let (selfEdge, nextEdge): (Edge, Edge) = axis == .horizontal ? (.trailing, .leading) : (.bottom, .top)
+        // A fixed distance on either side wins unless the other side is a text (which declares
+        // no default category on that edge and keeps its font's distance).
+        let ownFixed = minima[Key(category: .fixed, edge: selfEdge)], nextFixed = next.minima[Key(category: .fixed, edge: nextEdge)]
+        if let ownFixed, nextFixed != nil || next.minima[Key(category: nil, edge: nextEdge)] != nil { return max(ownFixed, nextFixed ?? 0) }
+        if let nextFixed, minima[Key(category: nil, edge: selfEdge)] != nil { return nextFixed }
         var result: CGFloat?
         for (key, value) in minima where key.edge == selfEdge {
             guard let other = next.minima[Key(category: key.category, edge: nextEdge)] else { continue }

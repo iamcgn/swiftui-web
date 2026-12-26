@@ -78,5 +78,20 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow()
 
-    public static let all: [Fixture] = [basic, active, tokens]
+    /// Presented without scopes or suggestions: the field's band and the list's top while the bar hides.
+    public static let presented = Fixture(
+        "ios/search/presented", size: phone,
+        model: { IOSSearchModel() },
+        steps: [FixtureStep("present") { $0.presented = true }, FixtureStep("typed") { $0.query = "an" }]
+    ) { model in
+        NavigationStack {
+            FruitList(query: model.query)
+                .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }),
+                            isPresented: Binding(get: { model.presented }, set: { model.presented = $0 }),
+                            prompt: "Find fruit")
+        }
+        .probe("nav")
+    }.platform(.iOS).capturesWindow()
+
+    public static let all: [Fixture] = [basic, active, tokens, presented]
 }

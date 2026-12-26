@@ -55,7 +55,7 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
 
     /// The fill colour: iOS's accent (or tint); macOS's grey, or the tint in an active window.
     private var fillColor: RGBA {
-        if PlatformMetrics.progressFillsWithAccent || runtime.windowIsActive {
+        if PlatformMetrics.progressFillsWithAccent || runtime.windowIsActive == true {
             return (environment._tint ?? Color.accentColor).resolve(in: environment)
         }
         return environment._isDark ? PlatformMetrics.progressFillDark : environment._ink(PlatformMetrics.progressFillAlpha)
@@ -173,7 +173,7 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             guard fraction > 0 else { return }
             var arc = Path()
             arc.addArc(center: center, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
-            let fillColor = runtime.windowIsActive ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressRingFillAlpha)
+            let fillColor = runtime.windowIsActive == true ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressRingFillAlpha)
             list.append(.strokePath(arc, style: StrokeStyle(lineWidth: stroke, lineCap: fraction < 1 ? .round : .butt), fillColor))
         } else {
             let scale = view.diameter / PlatformMetrics.progressRingDiameter(.regular)
