@@ -161,6 +161,12 @@ final class UIViewAnimationGroup {
     var fillsBackwards = true
     /// A property animator's group runs backwards after `isReversed` (the entries swap ends).
     private(set) var isReversed = false
+    /// Core Animation's `timeOffset`, in the group's seconds: added to the time before the
+    /// cycle is found, so the run starts that far in and wraps round to the start (the run's
+    /// length stays the same).
+    var timeOffset: Double = 0
+    /// An animation with a speed of 0: its clock stands at `timeOffset` and it never ends.
+    var isFrozen = false
     struct Entry {
         weak var layer: CALayer?
         let property: AnimatableProperty
@@ -206,11 +212,21 @@ final class UIViewAnimationGroup {
     /// The linear position in the current cycle (0…1; back from 1 on an autoreversing odd cycle).
     var cycleFraction: Double {
         guard duration > 0 else { return elapsed >= delay ? 1 : 0 }
-        let time = max(0, elapsed - delay)
-        if isFinished { return autoreverses ? 0 : 1 }
-        let cycle = time / duration
-        var fraction = cycle - cycle.rounded(.down)
-        if autoreverses, Int(cycle.rounded(.down)) % 2 == 1 { fraction = 1 - fraction }
+        if isFinished {
+            guard timeOffset != 0 else { return autoreverses ? 0 : 1 }
+            return cyclePosition(atTime: totalDuration + timeOffset, endingACycle: true)
+        }
+        return cyclePosition(atTime: max(0, elapsed - delay) + timeOffset, endingACycle: false)
+    }
+
+    /// The position in the cycle at `time` into the run; a time on a cycle's boundary counts as
+    /// that cycle's end when `endingACycle` (the run's last frame), otherwise as the next's start.
+    private func cyclePosition(atTime time: Double, endingACycle: Bool) -> Double {
+        let cycle = max(0, time) / duration
+        var whole = cycle.rounded(.down)
+        var fraction = cycle - whole
+        if endingACycle, fraction == 0, cycle > 0 { whole -= 1; fraction = 1 }
+        if autoreverses, Int(whole) % 2 == 1 { fraction = 1 - fraction }
         return min(1, max(0, fraction))
     }
 
@@ -220,7 +236,20 @@ final class UIViewAnimationGroup {
         return duration * max(1, repeatCount) * (autoreverses ? 2 : 1)
     }
 
-    var isFinished: Bool { elapsed >= delay + totalDuration }
+    var isFinished: Bool { !isFrozen && elapsed >= delay + totalDuration }
+
+    /// The layer whose clock runs the group: its first entry's (a Core Animation's own layer).
+    var clockLayer: CALayer? { entries.first?.layer }
+
+    /// How fast the group runs against the scene's clock: 0 when frozen, otherwise the
+    /// product of the layer speeds above its layer.
+    var timeScale: Double { isFrozen ? 0 : (clockLayer?.effectiveSpeed ?? 1) }
+
+    /// The layer's local time jumped (its clock changed): the group moves with it.
+    func shift(by seconds: Double) {
+        guard !isFrozen else { return }
+        elapsed += seconds
+    }
 
     /// `UIView.animate`'s `.beginFromCurrentState`: a property already animating starts from
     /// its presented value rather than the model's.
@@ -255,7 +284,7 @@ final class UIViewAnimationGroup {
     /// Moves the clock; returns whether the group still runs. A finished group leaves its
     /// layers unless it retains its final value (`removeFromLayers` takes it off then).
     func advance(by seconds: Double) -> Bool {
-        elapsed += seconds
+        elapsed += seconds * timeScale
         if isFinished {
             if !retainsFinalValue { removeFromLayers() }
             return false
@@ -395,7 +424,9 @@ extension UIKitScene {
             group.completion = nil
             completion?(true)
         }
-        return !animationGroups.isEmpty
+        // Frames are needed while something moves: a frozen or paused group holds still
+        // (a change to a layer's clock asks for a frame again).
+        return animationGroups.contains { $0.timeScale != 0 }
     }
 
     func add(_ group: UIViewAnimationGroup) {

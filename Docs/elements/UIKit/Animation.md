@@ -74,6 +74,18 @@ group's duration, each with its own timing function. Open: `cubic` interpolation
 linear), per-span `timingFunctions` (stored), `removedOnCompletion` semantics for a group's children, timing functions beyond the
 four names and control points.
 
+Clocks (2026-12-26, `Layers/LayerTiming.swift`, `CALayerTimingTests`): an animation's
+`timeOffset` starts its run that far in and wraps round to the start for the rest of its
+length, and a `speed` of 0 holds it at its `timeOffset` for as long as it stays on the layer.
+A layer keeps its own `speed`, `timeOffset` and `beginTime`: its local time is the superlayer's
+minus `beginTime`, times `speed`, plus `timeOffset`, and `convertTime(_:from:)` and
+`convertTime(_:to:)` move times between layers (nil is CACurrentMediaTime()'s clock). The
+animations on a layer run at the product of the speeds above it, a new animation's
+`beginTime` is in its layer's time, and a change to a layer's clock jumps its animations (and
+its sublayers') by the change in its local time, so the usual pause (speed 0, `timeOffset` the
+current local time) and resume (`beginTime` the time since the pause) hold an animation and
+carry it on. Open: negative speeds, the layer clock on an emitter's particles.
+
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
 `Layers/CALayer.swift`; measured on the simulator in `uikit/layer/content` (Tier A exact, Tier C

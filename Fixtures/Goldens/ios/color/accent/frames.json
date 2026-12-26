@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/color\/accent",
+  "frames" : {
+    "accentColor" : {
+      "height" : 40,
+      "width" : 72,
+      "x" : 16,
+      "y" : 79.75
+    },
+    "accentFill" : {
+      "height" : 40,
+      "width" : 72,
+      "x" : 160,
+      "y" : 79.75
+    },
+    "blue" : {
+      "height" : 40,
+      "width" : 72,
+      "x" : 232,
+      "y" : 79.75
+    },
+    "progress" : {
+      "height" : 4,
+      "width" : 288,
+      "x" : 16,
+      "y" : 336.25
+    },
+    "prominent" : {
+      "height" : 38.5,
+      "width" : 102,
+      "x" : 16,
+      "y" : 129.75
+    },
+    "segmented" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 295.25
+    },
+    "slider" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 254.25
+    },
+    "switch" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 216.25
+    },
+    "tint" : {
+      "height" : 40,
+      "width" : 72,
+      "x" : 88,
+      "y" : 79.75
+    },
+    "toggle" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 178.25
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 320
+  }
+}

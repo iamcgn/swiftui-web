@@ -43,7 +43,7 @@ controls follow the window, not the environment) and the fixture catalog's dark 
 | indigo, purple, pink, brown, gray | 97 85 245 · 203 48 224 · 255 45 85 · 172 127 94 · 142 142 147 | 109 124 255 · 219 52 242 · 255 55 95 · 183 138 102 · 152 152 157 | |
 | primary, secondary | black 216/255, black 127/255 | white 216/255, white 140/255 | `dark/text` |
 | tertiary, quaternary (`fill(.tertiary)`) | — | white 63/255, white 25/255 (drawn as primary × 0.35 and × 0.25, within a channel's tolerance) | `dark/system-colors` |
-| accentColor | 0 136 255 | 0 122 255 (not the dark blue) | |
+| accentColor | 0 122 255 on macOS 27.0.1 (the table held blue's 0 136 255 until 2026-12-26) | 0 122 255 (not the dark blue) | `paint/accent`, `dark/accent`; Docs/elements/Paint.md |
 | link | 0 104 218 | 65 156 255 | `dark/text` |
 | window / control background | white (`NSColor.windowBackgroundColor` on 26.2) | 30 30 30 | `dark/list`, `dark/controls` text fields |
 | control inks | black at 19–50/255 (buttons 19, checkbox 25/36, switch 25/36, pop-up 20, segmented 20/50, stepper 20, slider 25/58, progress 15, group box 8) | white at the same alphas | `dark/controls` |

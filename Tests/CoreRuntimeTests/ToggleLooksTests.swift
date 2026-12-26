@@ -126,12 +126,14 @@ private struct Item {
         // The checkbox of a window the host calls inactive is grey; an active window fills it
         // with the accent and draws a white mark.
         runtime.windowIsActive = false
-        #expect(!commands(runtime).contains { $0.hasPrefix("fillPath") && $0.hasSuffix("#0088FF") })
+        #expect(!commands(runtime).contains { $0.hasPrefix("fillPath") && $0.hasSuffix("#0078F9") })
         runtime.windowIsActive = true
         let active = commands(runtime)
-        #expect(active.contains { $0.hasPrefix("fillPath") && $0.hasSuffix("#0088FF") })
+        // The checkbox is the control accent (paint/accent: 0, 120, 249); the switch's track,
+        // which no capture shows in the accent, is the accent colour itself.
+        #expect(active.contains { $0.hasPrefix("fillPath") && $0.hasSuffix("#0078F9") })
         #expect(active.contains { $0.hasPrefix("strokePath") && $0.hasSuffix("#FFFFFF") })
-        #expect(active.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#0088FF") })
+        #expect(active.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#007AFF") })
     }
 
     @Test func switchStyleTintAndAccentColor() {
@@ -148,7 +150,7 @@ private struct Item {
         accented.windowIsActive = true
         let fills = commands(accented).filter { $0.hasPrefix("fillPath") }
         #expect(fills.contains { $0.hasSuffix("#00FF00") })
-        #expect(fills.contains { $0.hasSuffix("#0088FF") })
+        #expect(fills.contains { $0.hasSuffix("#007AFF") })
     }
 }
 #endif

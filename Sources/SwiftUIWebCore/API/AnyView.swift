@@ -89,3 +89,16 @@ package final class AnyViewStorage<V: View>: AnyViewStorageBase {
         visitor.visit(view)
     }
 }
+
+/// What a debug build's opaque result types are erased to, so a preview can swap a view's
+/// definition; it shows the view it holds, like `AnyView`. Nothing here makes one: a page runs
+/// the app's own types.
+public struct DebugReplaceableView: View {
+    let content: AnyView
+
+    package init<V: View>(_ view: V) {
+        content = AnyView(view)
+    }
+
+    public var body: AnyView { content }
+}

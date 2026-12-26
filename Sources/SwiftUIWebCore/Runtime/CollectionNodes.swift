@@ -282,9 +282,9 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
             expandableHeader = _ExpandableSectionHeader._makeNode(_NodeContext(view: _ExpandableSectionHeader(header: AnyView(view.header), isExpanded: isExpanded),
                                                                                parent: self, environment: Self.headerEnvironment(context.environment)))
             expandable = _ExpandableSectionContent<Content>._makeNode(_NodeContext(view: _ExpandableSectionContent(content: view.content, isExpanded: isExpanded.wrappedValue),
-                                                                                   parent: self, environment: context.environment))
+                                                                                   parent: self, environment: Self.contentEnvironment(context.environment)))
         } else {
-            content = Content._makeNode(_NodeContext(view: view.content, parent: self, environment: context.environment))
+            content = Content._makeNode(_NodeContext(view: view.content, parent: self, environment: Self.contentEnvironment(context.environment)))
         }
         footer = Footer._makeNode(_NodeContext(view: view.footer, parent: self, environment: Self.headerEnvironment(context.environment, footer: true)))
         if context.environment._inMenu, !(view.header is EmptyView) {
@@ -297,15 +297,22 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
         self.environment = environment
         clearNeedsUpdate()
         header.update(view: view.header, environment: Self.headerEnvironment(environment), force: force)
-        content?.update(view: view.content, environment: environment, force: force)
+        content?.update(view: view.content, environment: Self.contentEnvironment(environment), force: force)
         if let expandable {
             let isExpanded = view.isExpanded ?? .constant(true)
             expandableHeader?.update(view: _ExpandableSectionHeader(header: AnyView(view.header), isExpanded: isExpanded),
                                      environment: Self.headerEnvironment(environment), force: force)
-            expandable.update(view: _ExpandableSectionContent(content: view.content, isExpanded: isExpanded.wrappedValue), environment: environment, force: force)
+            expandable.update(view: _ExpandableSectionContent(content: view.content, isExpanded: isExpanded.wrappedValue), environment: Self.contentEnvironment(environment), force: force)
         }
         footer.update(view: view.footer, environment: Self.headerEnvironment(environment, footer: true), force: force)
         menuHeader?.update(view: AnyView(_MenuSectionHeader(header: AnyView(view.header))), environment: environment, force: force)
+    }
+
+    /// The content knows it is in a section (`_inSection`).
+    private static func contentEnvironment(_ environment: EnvironmentValues) -> EnvironmentValues {
+        var inside = environment
+        inside._inSection = true
+        return inside
     }
 
     /// Inside a `List` the header and footer take the container's styling (`_sectionStyling`).

@@ -55,6 +55,28 @@ digits in the 17 pt labels, half-pixel edges of the ring, the marker halo). Tier
 accessory row (labels centred on the 8 pt track, the knob), the capsule capacity column, the
 rings' arcs, trim and marker, and a custom style.
 
+## iOS (iOS 27.2, `ios/gauge/basic` and `ios/gauge/accessory`, 2026-12-26)
+
+Two captures each, identical. The styles are built as on macOS; what differs:
+
+| Property | Value | Probe |
+|---|---|---|
+| Linear capacity | the body label (24.5) 14.81 over a 16 pt bar, a current value label 8.43 under it: a view's distances from a text, with bounds labels in the row as without | `bare` 55.31, `value` 88.24, `bounds` 96.74 |
+| Bar | a capsule; the track (115, 115, 123) at 31/255, the fill the accent (0, 136, 255) or the tint, a capsule of the fraction's width | `bare`, `tinted` |
+| Bounds labels | body, 8 from the bar, centred on it | `min`, `max` |
+| `labelsHidden()` | no effect, as on macOS | `hidden` |
+| Accessory linear capacity | the progress bar: the body label, a 4 pt capsule 4 under it (accent on (120, 120, 125) at 51/255), a caption value in the secondary colour 4 under that; 54 tall | `linearCapacity`, `capacityLabel`, `capacityValue` |
+| Accessory linear | an 8 pt track and knob in the label colour at full strength (macOS: 216/255); the labels 17 pt semibold rounded (17 pt bold has the same frames; the rounded glyphs are the closer picture, and a browser without the rounded font sets "100" a point narrower), 8 from the track and centred on it; the knob's centre runs from 4 inside one end to 4 inside the other | `linear`, `linearValue`, `linearMin`, `linearMax` |
+| Rings | 58 pt, radius 26, 6 pt stroke in the label colour at full strength; a capacity ring's track is 89/255 of it | `circular`, `circularCapacity` |
+| A ring's texts | the value on the ring's centre (no lift); the end labels' centres 20.3 under it, the minimum starting and the maximum ending 17.98 from it | first capture's `circularValue`, `circularMin`, `circularMax`, `circularLabel` |
+
+Not matched: the texts inside a ring. Apple reported them 30.5 × 31 ("40"), 7.5 × 16 ("0"),
+20 × 16 ("100") and 8.5 × 16 ("D"): frames taller than any font of those widths, which reads as
+26 pt and 13 pt text scaled down to fit. Ours are 24 pt medium and 11 pt medium, the same
+widths in frames of those heights, and the fixture carries no probes on them. The knob and
+marker halos are painted white rather than cut out of the track, and the dark appearance is
+not measured.
+
 ## Not yet covered
 
 Marked value labels, the watchOS tinted accessory looks, the exact marker halo radius and the

@@ -47,6 +47,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @Environment(\._formStyle) private var formStyle
     @Environment(\.platformProfile) private var profile
     @Environment(\._inMenu) private var inMenu
+    @Environment(\._inListRow) private var inListRow
+    @Environment(\._inSection) private var inSection
 
     public var body: some View {
         let selected = mixed?.isMixed() == true ? AnyHashable(_MixedSelection()) : AnyHashable(selection.wrappedValue)   // read here so observation tracks it
@@ -55,6 +57,34 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         if inMenu {
             // Inside a menu the options are rows, the selected one checked (Docs/elements/Menu.md).
             _MenuPickerRows(content: AnyView(content), selected: selected, select: select)
+        } else if profile.isIOS, inListRow, style is InlinePickerStyle {
+            // iOS (ios/picker/form): in a form or list the options are rows, the selected one
+            // checked. In a section the label is a row above them; outside one the picker is
+            // a section of its own with the label as its header.
+            if inSection {
+                if !labelsHidden { label }
+                _IOSInlinePickerRows(content: AnyView(content), selected: selected, select: select)
+            } else if labelsHidden {
+                Section { _IOSInlinePickerRows(content: AnyView(content), selected: selected, select: select) }
+            } else {
+                Section { _IOSInlinePickerRows(content: AnyView(content), selected: selected, select: select) } header: { label }
+            }
+        } else if profile.isIOS, inListRow, style is NavigationLinkPickerStyle {
+            // iOS (ios/picker/form, ios/picker/link): a link row with the label, the selected
+            // option in the secondary colour and the chevron; it pushes the options as a list
+            // of checkable rows. With no stack to push onto the row is a disabled link's.
+            NavigationLink {
+                List { _IOSInlinePickerRows(content: AnyView(content), selected: selected, select: select) }
+            } label: {
+                HStack(spacing: 0) {
+                    if !labelsHidden { label }
+                    Spacer(minLength: PlatformMetrics.pickerLinkValueSpacing)
+                    Group {
+                        if let currentValue { currentValue } else { _PickerSelectedOption(content: AnyView(content), selected: selected) }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
         } else if formStyle == .grouped {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
                             content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
@@ -106,6 +136,46 @@ extension Picker where Label == Text {
 
 /// Type-erased selection setter (a class so the runtime's field reflection ignores it).
 @MainActor
+/// An inline picker's options as rows of an iOS form or list (ios/picker/form, iOS 27.2):
+/// each option at the leading edge and, on the selected one, a checkmark in the accent at
+/// the trailing edge; pressing a row selects it.
+package struct _IOSInlinePickerRows: View {
+    package let content: AnyView
+    package let selected: AnyHashable
+    package let select: _PickerSelection
+
+    package var body: some View {
+        let selected = selected, select = select
+        ForEach(subviews: content) { option in
+            let tag = option.containerValues.tag
+            Button(action: { if let tag { select.select(tag) } }) {
+                HStack(spacing: 0) {
+                    option
+                    Spacer(minLength: 0)
+                    if let tag, tag == selected {
+                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                            .padding(.trailing, PlatformMetrics.pickerInlineCheckmarkInset)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The selected option's view.
+package struct _PickerSelectedOption: View {
+    package let content: AnyView
+    package let selected: AnyHashable
+
+    package var body: some View {
+        let selected = selected
+        ForEach(subviews: content) { option in
+            if option.containerValues.tag == selected { option }
+        }
+    }
+}
+
 package final class _PickerSelection {
     package let select: (AnyHashable) -> Void
     package init(_ select: @escaping (AnyHashable) -> Void) { self.select = select }

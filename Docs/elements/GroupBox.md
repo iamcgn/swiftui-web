@@ -62,9 +62,11 @@ toggle and a labelled row, an untitled box and another labelled row.
 So a box keeps the plain distances from its neighbours rather than those of the text at its
 edges (a text row's own 8.15 under it and 4.74 above it are the text's), its content is a column
 of its own, and the control-column guide of a labelled row inside reaches the form through the
-box. That last part is SwiftUI's rule for any guide crossing a vertical stack, which we had
-not implemented: the stack's value is the mean of its children's explicit values, and it has
-none when no child has one. `VStack` now does that for every guide (no other golden moved).
+box. That last part is SwiftUI's rule for a guide with an `AlignmentID` of its own crossing a
+stack (the control column is one): the stack's value is the mean of its children's explicit
+values, and it has none when no child has one. It was first applied here to every guide
+across a `VStack`; `layout/guide-crossing` (2026-12-26) showed that edge and centre guides
+do not cross, and that custom ones cross rows and `ZStack`s too (Docs/elements/Layout.md).
 All ten frames exact; Tier C 0.02 %. Not measured: an untitled box holding a labelled row.
 
 ## iOS (`ios/groupbox/stack`, `ios/dark/groupbox`, iOS 27.2, 2026-12-25)
