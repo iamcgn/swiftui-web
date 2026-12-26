@@ -577,10 +577,10 @@ open class UINavigationBar: UIView {
     open func backgroundImage(for barMetrics: UIBarMetrics) -> UIImage? { backgroundImages[barMetrics] }
     open var barStyle = 0
     open var barTintColor: UIColor?
-    open var titleTextAttributes: [NSAttributedString.Key: Any]?
-    open var largeTitleTextAttributes: [NSAttributedString.Key: Any]?
-    open var standardAppearance: UINavigationBarAppearance = UINavigationBarAppearance()
-    open var scrollEdgeAppearance: UINavigationBarAppearance?
+    open var titleTextAttributes: [NSAttributedString.Key: Any]? { didSet { setNeedsLayout() } }
+    open var largeTitleTextAttributes: [NSAttributedString.Key: Any]? { didSet { setNeedsLayout() } }
+    open var standardAppearance: UINavigationBarAppearance = UINavigationBarAppearance() { didSet { rebuild() } }
+    open var scrollEdgeAppearance: UINavigationBarAppearance? { didSet { rebuild() } }
     open var compactAppearance: UINavigationBarAppearance?
     open var compactScrollEdgeAppearance: UINavigationBarAppearance?
     weak var controller: UINavigationController?
@@ -638,13 +638,16 @@ open class UINavigationBar: UIView {
             addSubview(back)
             backButton = back
         }
+        let look = shownAppearance
         for barItem in item.leftBarButtonItems ?? [] where !barItem.isSpace {
             let button = BarPlatterButton(item: barItem)
+            button.applyTitleAttributes(BarPlatterButton.titleAttributes(for: barItem, plain: look.buttonAppearance, done: look.doneButtonAppearance))
             addSubview(button)
             leftButtons.append(button)
         }
         for barItem in item.rightBarButtonItems ?? [] where !barItem.isSpace {
             let button = BarPlatterButton(item: barItem)
+            button.applyTitleAttributes(BarPlatterButton.titleAttributes(for: barItem, plain: look.buttonAppearance, done: look.doneButtonAppearance))
             addSubview(button)
             rightButtons.append(button)
         }
@@ -652,10 +655,26 @@ open class UINavigationBar: UIView {
         setNeedsLayout()
     }
 
+    /// The appearance the bar shows: the top item's, else the bar's; the scroll edge one while
+    /// the content rests at the top (a large title not scrolled away), if there is one.
+    var shownAppearance: UINavigationBarAppearance {
+        let item = topItem
+        if !isCollapsed, let edge = item?.scrollEdgeAppearance ?? scrollEdgeAppearance { return edge }
+        return item?.standardAppearance ?? standardAppearance
+    }
+
     open override func layoutSubviews() {
         super.layoutSubviews()
         let item = topItem
         let large = showsLargeTitle && !hostsActiveSearch
+        // The titles take the appearance's attributes, or the bar's own when it sets none.
+        let look = shownAppearance
+        let titleAttributes = look.titleTextAttributes.isEmpty ? (titleTextAttributes ?? [:]) : look.titleTextAttributes
+        titleLabel.font = titleAttributes.barFont ?? .systemFont(ofSize: 17, weight: .semibold)
+        titleLabel.textColor = titleAttributes.barColor ?? .label
+        let largeAttributes = look.largeTitleTextAttributes.isEmpty ? (largeTitleTextAttributes ?? [:]) : look.largeTitleTextAttributes
+        largeTitleLabel.font = largeAttributes.barFont ?? .systemFont(ofSize: 34, weight: .bold)
+        largeTitleLabel.textColor = largeAttributes.barColor ?? .label
         // The inline title: 24.5 tall at 9.75, centred (uikit/nav/basic); hidden under a large
         // title or an active search.
         titleLabel.text = item?.title
@@ -666,7 +685,9 @@ open class UINavigationBar: UIView {
         // A split view's secondary under the sidebar centres its title in the uncovered part
         // (`leadingInset`); an overlaid column's title sits 3 left of centre (uikit/split/modes).
         let titleRoom = bounds.width - leadingInset
-        titleLabel.frame = CGRect(x: leadingInset + ((titleRoom - titleWidth) / 2 * 4).rounded() / 4 + titleOffset, y: 9.75, width: titleWidth, height: 24.5)
+        let adjustment = look.titlePositionAdjustment
+        titleLabel.frame = CGRect(x: leadingInset + ((titleRoom - titleWidth) / 2 * 4).rounded() / 4 + titleOffset + adjustment.horizontal,
+                                  y: 9.75 + adjustment.vertical, width: titleWidth, height: 24.5)
         // The large title: 34 pt bold at 16, 49 tall under the content area (uikit/nav/large).
         largeTitleLabel.text = large ? item?.title : nil
         largeTitleLabel.isHidden = !large
@@ -704,19 +725,6 @@ open class UINavigationBar: UIView {
     }
 
     open override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: preferredHeight) }
-}
-
-/// A bar's appearance (accepted; the iOS 26 bar is drawn as measured).
-@preconcurrency @MainActor
-public final class UINavigationBarAppearance {
-    public var backgroundColor: UIColor?
-    public var titleTextAttributes: [NSAttributedString.Key: Any] = [:]
-    public var largeTitleTextAttributes: [NSAttributedString.Key: Any] = [:]
-    public var shadowColor: UIColor?
-    public init() {}
-    public func configureWithOpaqueBackground() {}
-    public func configureWithTransparentBackground() {}
-    public func configureWithDefaultBackground() {}
 }
 
 /// A glass platter in a bar (uikit/nav/items): a near-white capsule with a faint shadow holding
@@ -808,6 +816,20 @@ final class BarPlatterButton: UIControl {
             label.textColor = isProminent ? .white : .label
             addSubview(label)
         }
+    }
+
+    /// A title button takes the font and colour its bar's appearance and its item give it.
+    func applyTitleAttributes(_ attributes: [NSAttributedString.Key: Any]) {
+        guard case .title = kind else { return }
+        if let font = attributes.barFont { label.font = font }
+        if let color = attributes.barColor { label.textColor = color }
+    }
+
+    /// The title attributes for `item` in a bar whose appearance gives `plain` and `done`
+    /// button looks: the look for its style in its state, then the item's own.
+    static func titleAttributes(for item: UIBarButtonItem, plain: UIBarButtonItemAppearance, done: UIBarButtonItemAppearance) -> [NSAttributedString.Key: Any] {
+        let look = item.style == .done ? done : plain
+        return look.state(enabled: item.isEnabled).titleTextAttributes.overlaid(with: item.shownTitleAttributes)
     }
 
     /// The image a system item draws, at its own size (a 17 pt medium symbol: 23 × 22 for plus,

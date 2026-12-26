@@ -19,6 +19,26 @@ open class UIBarItem: UIResponderBase {
 
     public override init() { super.init() }
 
+    private var titleAttributesByState: [UInt: [NSAttributedString.Key: Any]] = [:]
+
+    /// The title's attributes in a state (font and foreground colour reach the bar's button).
+    open func setTitleTextAttributes(_ attributes: [NSAttributedString.Key: Any]?, for state: UIControl.State) {
+        titleAttributesByState[state.rawValue] = attributes
+        itemDidChange()
+    }
+
+    open func titleTextAttributes(for state: UIControl.State) -> [NSAttributedString.Key: Any]? {
+        titleAttributesByState[state.rawValue]
+    }
+
+    /// The title attributes a button shows with: the disabled state's when disabled, falling
+    /// back to the normal state's.
+    var shownTitleAttributes: [NSAttributedString.Key: Any] {
+        let normal = titleAttributesByState[UIControl.State.normal.rawValue] ?? [:]
+        guard !isEnabled, let disabled = titleAttributesByState[UIControl.State.disabled.rawValue] else { return normal }
+        return normal.overlaid(with: disabled)
+    }
+
     /// The bar showing the item, told when it changes.
     var onChange: (@MainActor () -> Void)?
     func itemDidChange() { onChange?() }
@@ -151,7 +171,19 @@ open class UITabBarItem: UIBarItem {
 
     open var selectedImage: UIImage?
     open var badgeValue: String? { didSet { itemDidChange() } }
-    open var badgeColor: UIColor?
+    open var badgeColor: UIColor? { didSet { itemDidChange() } }
+    /// Moves the title from where the bar puts it.
+    open var titlePositionAdjustment = UIOffset.zero { didSet { itemDidChange() } }
+    private var badgeAttributesByState: [UInt: [NSAttributedString.Key: Any]] = [:]
+
+    open func setBadgeTextAttributes(_ textAttributes: [NSAttributedString.Key: Any]?, for state: UIControl.State) {
+        badgeAttributesByState[state.rawValue] = textAttributes
+        itemDidChange()
+    }
+
+    open func badgeTextAttributes(for state: UIControl.State) -> [NSAttributedString.Key: Any]? {
+        badgeAttributesByState[state.rawValue]
+    }
 
     public override init() { super.init() }
 
@@ -197,6 +229,11 @@ open class UINavigationItem {
     open var backButtonDisplayMode: BackButtonDisplayMode = .default
     open var hidesBackButton = false { didSet { onChange?() } }
     open var largeTitleDisplayMode: LargeTitleDisplayMode = .automatic { didSet { onChange?() } }
+    /// The bar's appearances while this item is on top (the bar's own where nil).
+    open var standardAppearance: UINavigationBarAppearance? { didSet { onChange?() } }
+    open var compactAppearance: UINavigationBarAppearance? { didSet { onChange?() } }
+    open var scrollEdgeAppearance: UINavigationBarAppearance? { didSet { onChange?() } }
+    open var compactScrollEdgeAppearance: UINavigationBarAppearance? { didSet { onChange?() } }
     open var leftBarButtonItems: [UIBarButtonItem]? { didSet { onChange?() } }
     open var rightBarButtonItems: [UIBarButtonItem]? { didSet { onChange?() } }
     open var leftItemsSupplementBackButton = false
