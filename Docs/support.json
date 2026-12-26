@@ -2106,7 +2106,7 @@
         {
           "api": "UICollectionViewDiffableDataSource / NSDiffableDataSourceSnapshot / CellRegistration / SupplementaryRegistration",
           "status": "partial",
-          "notes": "Snapshots applied with or without animation (an item that changes section keeps its cell), registrations dequeuing configured cells and supplementaries, section snapshots for outlines, reordering handlers with transactions driving interactive movement; open: outline reordering across parents",
+          "notes": "Snapshots applied with or without animation (an item that changes section keeps its cell), registrations dequeuing configured cells and supplementaries, section snapshots for outlines, reordering handlers with transactions (with one section transaction per touched section) driving interactive movement; in an outline a dragged row takes its subtree and lands by the row above the drop, first child of an expanded parent or beside that row, so rows move between parents and levels",
           "fixtures": [
             "uikit/collection/list",
             "uikit/collection/outline",
