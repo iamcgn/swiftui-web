@@ -139,12 +139,41 @@ package struct _LabeledContentRow {
     package let configuration: LabeledContentStyleConfiguration
     @Environment(\._formStyle) private var formStyle
     @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\.platformProfile) private var profile
     package init(configuration: LabeledContentStyleConfiguration) { self.configuration = configuration }
+}
+
+/// iOS's row (ios/labeled/stack, ios/labeled/form; iOS 27.2): the label at the leading edge, the
+/// value at the trailing one in the secondary colour, centred on the label's height, in a row
+/// as wide as it is offered that keeps the default distances. A label's later views are a
+/// column under the first, subheadlines in the secondary colour.
+package struct _IOSLabeledContentRow: View {
+    package let configuration: LabeledContentStyleConfiguration
+    @Environment(\._inListRow) private var inListRow
+
+    package var body: some View {
+        HStack(spacing: 0) {
+            Group(subviews: configuration.label) { subviews in
+                // The subtitle stands 2.5 under the title in a stack (the texts' own distance)
+                // and 4 in a form or list row.
+                VStack(alignment: .leading, spacing: inListRow ? 4 : nil) {
+                    if subviews.count > 0 { subviews[0] }
+                    if subviews.count > 1 { subviews[1..<subviews.count].font(.subheadline).foregroundStyle(.secondary) }
+                }
+            }
+            Spacer(minLength: 0)
+            // A control is itself, not a form row of its own (a 61 × 28 switch).
+            configuration.content.foregroundStyle(.secondary).environment(\._formStyle, nil)
+        }
+        .modifier(_GroupBoxSpacing())
+    }
 }
 
 extension _LabeledContentRow: View {
     package var body: some View {
-        if formStyle == .columns {
+        if profile.isIOS, !labelsHidden {
+            _IOSLabeledContentRow(configuration: configuration)
+        } else if formStyle == .columns {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(configuration.label), content: AnyView(configuration.content), mode: .firstTextBaseline)
         } else if formStyle == .grouped {
             // A grouped form row: the body-styled label (an 18.5 line), the value in the

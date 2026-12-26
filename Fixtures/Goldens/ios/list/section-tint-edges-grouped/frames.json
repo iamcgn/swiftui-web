@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/list\/section-tint-edges-grouped",
+  "frames" : {
+    "i1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 60.25
+    },
+    "j1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 178.25
+    },
+    "k1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 296.25
+    },
+    "l1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 414.25
+    },
+    "l2" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 470.25
+    },
+    "list" : {
+      "height" : 520,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 320
+  }
+}

@@ -162,40 +162,45 @@ public struct WindowGroup<Content: View> {
     }
 
     /// A group whose windows show a value; `openWindow(value:)` opens one per distinct value.
-    public init<D: Hashable & Codable>(for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> Content) {
+    public init<D: Hashable & Codable, C: View>(for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: nil, type: type, content: content)
     }
 
-    public init<D: Hashable & Codable>(id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> Content) {
+    public init<D: Hashable & Codable, C: View>(id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: id, title: nil, type: type, content: content)
     }
 
-    public init<D: Hashable & Codable>(_ title: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> Content) {
+    public init<D: Hashable & Codable, C: View>(_ title: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: title, type: type, content: content)
     }
 
-    public init<D: Hashable & Codable>(_ title: String, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> Content) {
+    public init<D: Hashable & Codable, C: View>(_ title: String, id: String, for type: D.Type, @ViewBuilder content: @escaping @MainActor (Binding<D?>) -> C)
+    where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: id, title: title, type: type, content: content)
     }
 
     /// A group whose windows show a value, `defaultValue` while a window opens with none.
-    public init<D: Hashable & Codable>(for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping @MainActor () -> D) {
+    public init<D: Hashable & Codable, C: View>(for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: nil, type: type, content: content, defaultValue: defaultValue)
     }
 
-    public init<D: Hashable & Codable>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping @MainActor () -> D) {
+    public init<D: Hashable & Codable, C: View>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: id, title: nil, type: type, content: content, defaultValue: defaultValue)
     }
 
-    public init<D: Hashable & Codable>(_ title: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping @MainActor () -> D) {
+    public init<D: Hashable & Codable, C: View>(_ title: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C,
+                                                defaultValue: @escaping @MainActor () -> D) where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: nil, title: title, type: type, content: content, defaultValue: defaultValue)
     }
 
-    public init<D: Hashable & Codable>(_ title: String, id: String, for type: D.Type = D.self,
-                                       @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content, defaultValue: @escaping @MainActor () -> D) {
+    public init<D: Hashable & Codable, C: View>(_ title: String, id: String, for type: D.Type = D.self,
+                                                @ViewBuilder content: @escaping @MainActor (Binding<D>) -> C, defaultValue: @escaping @MainActor () -> D)
+    where Content == PresentedWindowContent<D, C> {
         descriptor = Self.valued(id: id, title: title, type: type, content: content, defaultValue: defaultValue)
     }
 
@@ -220,8 +225,8 @@ public struct WindowGroup<Content: View> {
         descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title) { _ in AnyView(makeContent()) }
     }
 
-    private static func valued<D: Hashable & Codable>(id: String?, title: String?, type: D.Type,
-                                                       content: @escaping @MainActor (Binding<D>) -> Content,
+    private static func valued<D: Hashable & Codable, C: View>(id: String?, title: String?, type: D.Type,
+                                                       content: @escaping @MainActor (Binding<D>) -> C,
                                                        defaultValue: @escaping @MainActor () -> D) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
             let box = box ?? _WindowValueBox(nil)
@@ -233,18 +238,30 @@ public struct WindowGroup<Content: View> {
                 box.onStore?()
                 return made
             }, set: { box.value = $0; box.onStore?(); box.onChange?() })
-            return AnyView(content(binding))
+            return AnyView(PresentedWindowContent<D, C> { content(binding) })
         }
     }
 
-    private static func valued<D: Hashable & Codable>(id: String?, title: String?, type: D.Type,
-                                                       content: @escaping @MainActor (Binding<D?>) -> Content) -> _WindowDescriptor {
+    private static func valued<D: Hashable & Codable, C: View>(id: String?, title: String?, type: D.Type,
+                                                       content: @escaping @MainActor (Binding<D?>) -> C) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
             let box = box ?? _WindowValueBox(nil)
             let binding = Binding<D?>(get: { box.value as? D }, set: { box.value = $0; box.onStore?(); box.onChange?() })
-            return AnyView(content(binding))
+            return AnyView(PresentedWindowContent<D, C> { content(binding) })
         }
     }
+}
+
+/// What a window of a value's group shows: its content for the value it was opened with
+/// (`WindowGroup(for:)` makes it, as SwiftUI's does).
+public struct PresentedWindowContent<Data: Decodable & Encodable & Hashable, Content: View>: View {
+    let make: @MainActor () -> Content
+
+    package init(_ make: @escaping @MainActor () -> Content) {
+        self.make = make
+    }
+
+    public var body: Content { make() }
 }
 
 extension WindowGroup: Scene {

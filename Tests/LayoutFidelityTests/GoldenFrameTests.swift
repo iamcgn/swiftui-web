@@ -141,7 +141,7 @@ enum Goldens {
     /// Fixtures whose lazy stack lays out only the rows in view on Apple's side: ours may carry
     /// more probes than the golden.
     static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/laziness",
-                               "ios/nav/list-scroll", "ios/nav/list-scroll-far",   // UIKit's list reports only the rows in view
+                               "ios/nav/list-scroll", "ios/nav/list-scroll-far", "list/scroll-to",   // UIKit's and AppKit's lists report only the rows in view
                                "ios/list/section-index-alphabet", "ios/list/section-index-crowded"]
 
     private func compare(_ ours: [String: CGRect], to golden: [String: GoldenFrames.Rect], label: String) throws {

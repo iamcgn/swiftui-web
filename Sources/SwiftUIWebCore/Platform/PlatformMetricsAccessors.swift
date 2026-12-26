@@ -4,6 +4,9 @@ extension PlatformMetrics {
     package static var defaultPadding: CGFloat { current.defaultPadding }
     package static var defaultSpacing: CGFloat { current.defaultSpacing }
     package static var dividerThickness: CGFloat { current.dividerThickness }
+    package static var dividerColor: RGBA? { current.dividerColor }
+    package static var dividerColorDark: RGBA? { current.dividerColorDark }
+    package static var dividerAlpha: Double { current.dividerAlpha }
     package static var buttonHeight: CGFloat { current.buttonHeight }
     package static var buttonHorizontalPadding: CGFloat { current.buttonHorizontalPadding }
     package static var buttonLabelSize: CGFloat { current.buttonLabelSize }
@@ -600,6 +603,7 @@ extension PlatformMetrics {
     package static var disclosureChevronRise: CGFloat { current.disclosureChevronRise }
     package static var disclosureChevronStroke: CGFloat { current.disclosureChevronStroke }
     package static var disclosureChevronAlpha: Double { current.disclosureChevronAlpha }
+    package static var disclosureChevronTrailing: Bool { current.disclosureChevronTrailing }
     package static var linkDisabledOpacity: Double { current.linkDisabledOpacity }
     package static var groupBoxPadding: CGFloat { current.groupBoxPadding }
     package static var groupBoxCornerRadius: CGFloat { current.groupBoxCornerRadius }
