@@ -268,6 +268,7 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
             if let identifier = runtime.platformHostElementIdentifiers[key] { return identifier }
             let identifier = runtime.nextHostElementIdentifier()
             runtime.platformHostElementIdentifiers[key] = identifier
+            runtime.platformHostElementObjects[identifier] = _WeakHostObject(view)
             return identifier
         }
     }
