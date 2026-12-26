@@ -74,7 +74,7 @@ private struct Tracking: ButtonStyle {
         ])
         renderer.mount(Button("OK") {}.buttonStyle(.borderedProminent))
         #expect(renderer.renderFrame().commands.map(\.description) == [
-            "fillRRect(79, 38, 42.5, 24) r=6 #0088FF",
+            "fillRRect(79, 38, 42.5, 24) r=6 #007BFF",
             "drawText(\"OK\" system 13 w400 at 91,55 #FFFFFF)",
         ])
         renderer.mount(Button("OK") {}.buttonStyle(.plain))

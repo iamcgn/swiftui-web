@@ -77,21 +77,27 @@ open class CAAnimation {
     open var repeatDuration: Double = 0
     open var autoreverses = false
     open var speed: Float = 1
+    open var timeOffset: Double = 0
     open weak var delegate: (any CAAnimationDelegate)?
 
     public init() {}
 
     /// The group that plays this animation on `layer` (nil when nothing animates). A beginTime
-    /// is in the layer's time, CACurrentMediaTime()'s: one ahead delays the start, one passed
-    /// starts part way through, and 0 starts now. A speed above 0 plays it that many times as
-    /// fast.
+    /// is in the layer's local time (CACurrentMediaTime()'s, until the layer's own clock is
+    /// changed): one ahead delays the start, one passed starts part way through, and 0 starts
+    /// now. A speed above 0 plays it that many times as fast; a speed of 0 holds it at its
+    /// `timeOffset` for as long as it stays on the layer. A timeOffset starts the run that far
+    /// in, wrapping round to the start for the rest of its length.
     func makeGroup(for layer: CALayer) -> UIViewAnimationGroup? {
         let entries = self.entries(for: layer, window: 0...1)
         guard !entries.isEmpty else { return nil }
+        let frozen = speed == 0
         let rate = speed > 0 ? Double(speed) : 1
-        let begin = beginTime > 0 ? beginTime - layerMediaTime() : 0
+        let begin = beginTime > 0 && !frozen ? beginTime - layer.convertTime(layerMediaTime(), from: nil) : 0
         let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
+        group.isFrozen = frozen
+        group.timeOffset = timeOffset / rate
         if begin < 0 { group.start(after: -begin) }
         for entry in entries { group.add(entry) }
         return group

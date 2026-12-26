@@ -203,6 +203,22 @@ open class CALayer: CALayerBase {
     }
     /// The animation groups with a running animation of one of this layer's properties.
     var animatingGroups: [UIViewAnimationGroup] = []
+
+    // MARK: Timing (CAMediaTiming)
+
+    /// The layer's clock, as Core Animation keeps it: its local time is the superlayer's minus
+    /// `beginTime`, times `speed`, plus `timeOffset`. Speed scales the animations of the layer
+    /// and its sublayers (0 pauses them), and a change that moves the local time moves the
+    /// running animations with it (LayerTiming.swift).
+    open var speed: Float = 1 {
+        didSet { if speed != oldValue { clockDidChange(speed: oldValue, timeOffset: timeOffset, beginTime: beginTime) } }
+    }
+    open var timeOffset: Double = 0 {
+        didSet { if timeOffset != oldValue { clockDidChange(speed: speed, timeOffset: oldValue, beginTime: beginTime) } }
+    }
+    open var beginTime: Double = 0 {
+        didSet { if beginTime != oldValue { clockDidChange(speed: speed, timeOffset: timeOffset, beginTime: oldValue) } }
+    }
     /// The point of `bounds`, in unit coordinates, that `position` places and transforms pivot on.
     open var anchorPoint = CGPoint(x: 0.5, y: 0.5) {
         didSet { if anchorPoint != oldValue { setNeedsDisplay() } }

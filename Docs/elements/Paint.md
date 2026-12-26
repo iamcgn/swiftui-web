@@ -25,7 +25,8 @@ painters consume the same list (decision 0002); the flat `Float64` encoding for 
 | mint | 0, 200, 179 |
 | teal | 0, 195, 208 |
 | cyan | 0, 192, 232 |
-| blue / accentColor | 0, 136, 255 |
+| blue | 0, 136, 255 |
+| accentColor | 0, 122, 255 (see "The accent" below) |
 | indigo | 97, 85, 245 |
 | purple | 203, 48, 224 |
 | pink | 255, 45, 85 |
@@ -82,6 +83,37 @@ measurement (`paint/image-paint-drawn` is compared by pixels). A symbol's tile i
 so it is 86 % of the layout size on the half point (14 × 14, 29 × 28 and 11.5 × 11 for the
 three measured above, each within half a point), the glyph is the stand-in, and an enlarged
 tile stays sharp. `paint/image-paint-symbols` is compared by frames only for that reason.
+
+## The accent (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`paint/accent`, `dark/accent`, their `-key` twins, `ios/color/accent` and `ios/dark/accent`:
+one column of everything that paints the accent, beside `Color.blue`. Two captures each,
+identical; 8-bit RGBA PNGs tagged sRGB with no ICC profile, read without conversion. No accent
+or tint is set by the fixtures or the harness, whose app has no `AccentColor` asset; the Mac's
+own accent setting was not read or changed.
+
+| What paints | macOS light | macOS dark | iOS light | iOS dark |
+|---|---|---|---|---|
+| `Color.accentColor` as a view, `fill(Color.accentColor)`, `fill(.tint)` | 0, 122, 255 | 0, 122, 255 | 0, 136, 255 | 0, 145, 255 |
+| `Color.blue` | 0, 136, 255 | 0, 145, 255 | 0, 136, 255 | 0, 145, 255 |
+| Prominent button's fill | 0, 123, 255 | 0, 123, 255 | 0, 136, 255 | 0, 145, 255 |
+| Checkbox, radio button, slider's fill | 0, 120, 249 | 6, 126, 255 | slider 0, 136, 255 | slider 0, 145, 255 |
+| Switch, on | no accent (grey) | no accent | green 52, 199, 89 | green 48, 209, 88 |
+| Segmented control's selection, progress bar | no accent | no accent | bar 0, 135, 252 (a gradient to 0, 136, 255) | bar 0, 143, 252 |
+
+So on macOS the accent colour is not the blue, AppKit's controls paint a third and a fourth
+value, and none of them changes between the appearances except the controls'. On iOS there is
+one blue per appearance. The `-key` captures put the window on screen with
+`makeKeyAndOrderFront` in an app with the regular activation policy and are pixel-identical to
+the off-screen ones; whether AppKit reported that window as key was not read back.
+
+Ours: the macOS table's accent is (0, 122, 255) in both appearances and iOS's is its blue;
+`.tint` is the tint or else that accent; a checkbox, a radio button and a slider's fill use
+`EnvironmentValues._controlAccent` (the tint, else the app's own accent, else the platform's
+control accent `controlAccentColor` / `controlAccentColorDark`), and the macOS prominent button
+fills with `buttonProminentFill` unless the app has an accent of its own. Not measured: what
+the controls paint for a custom accent or tint (ours paint that colour unchanged), and the
+other macOS accent settings (graphite and the colours).
 
 ## Not yet covered
 

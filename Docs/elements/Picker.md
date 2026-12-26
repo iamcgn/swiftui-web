@@ -104,6 +104,33 @@ radio group's rows are 22.5 apart (18.5 lines, 4 between); the runtime keeps the
 the goldens above (natural width, 24 pt controls, rows 6 apart), so that fixture stays out of
 Tier A and the unit tests (`PickerOptionsTests`) hold the behaviour instead.
 
+## iOS: inline and navigation link pickers in a form (iOS 27.2, `ios/picker/form`, `ios/picker/link`, 2026-12-26)
+
+Two identical simulator captures of each fixture.
+
+**Inline.** In a form or list the options are rows (56 pt each, the option at the row's
+leading edge, 36), and the selected row has a checkmark in the accent (0, 136, 255) at the
+trailing edge: its ink is 15 × 14.5 and ends 4.5 before the row's content edge (284 in a
+320 pt form). Outside a section the picker is a section of its own and its label is that
+section's header (44.5 pt before the first row, the list's header text). Inside a
+`Section` the label is an ordinary row above the options (`Above`, `Size`, `Small`,
+`Large` are four rows of one card). Pressing a row selects its option.
+
+**Navigation link.** A row with the label at the leading edge, the selected option (or the
+`currentValueLabel`) in the secondary colour (138, 138, 142) ending 22 pt before the
+content edge, and the list's link chevron (7 × 12 ink, ending 2.5 before the edge). With no
+navigation stack above it the row is a disabled link's: label and value at half strength
+(`ios/picker/form` `link`). That 22 pt is the link row's, so `NavigationLink` labels in an
+iOS list now end there too (`linkRowChevronReserve`).
+
+Ours: the checkmark is the `checkmark` symbol at body semibold, whose ink is 14.5 × 11.5,
+so it is 3 pt shorter than Apple's; its trailing edge matches. Pressing the link row pushes
+a list of the options as checkable rows.
+
+Not measured: the pushed page (its title, whether choosing pops it), the inline style
+outside a list on iOS, a label with `labelsHidden`, the pressed row's highlight, the
+`.wheel` and `.palette` styles (still a menu here), dark mode.
+
 ## Not yet covered
 
 The real menu look (highlighted rows), `palette` icons, the macOS 26.6 metrics above.
