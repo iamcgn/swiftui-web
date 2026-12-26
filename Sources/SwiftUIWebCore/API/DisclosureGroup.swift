@@ -87,7 +87,9 @@ package struct _DisclosureGroupBody: View {
             // In a list the group is an outline: the label a row with a chevron, the content rows
             // a level deeper while expanded (list/outline).
             let binding = isExpanded
+            // iOS: the label's row is as wide as the list's content (ios/disclosure/form).
             label
+                .frame(maxWidth: PlatformMetrics.disclosureChevronTrailing ? .infinity : nil, alignment: .leading)
                 .layoutValue(key: OutlineRowKey.self, value: _OutlineRow(depth: depth, hasChildren: true, isExpanded: binding.wrappedValue, toggle: _ActionBox { binding.wrappedValue.toggle() }))
             if binding.wrappedValue {
                 content.environment(\._outlineDepth, depth + 1)
@@ -183,15 +185,29 @@ extension _DisclosureRow: View {
         let binding = isExpanded
         // A press expands or collapses with the default animation, as SwiftUI does; a binding
         // changed elsewhere snaps unless its own transaction animates.
-        return Button(action: { withAnimation(PlatformMetrics.disclosureAnimation) { binding.wrappedValue.toggle() } }) {
-            HStack(spacing: PlatformMetrics.disclosureChevronSpacing) {
-                _DisclosureChevron(isExpanded: binding.wrappedValue)
-                label
+        let row = Button(action: { withAnimation(PlatformMetrics.disclosureAnimation) { binding.wrappedValue.toggle() } }) {
+            if PlatformMetrics.disclosureChevronTrailing {
+                // iOS: the label in the accent colour at the leading edge, the chevron at the
+                // trailing one (ios/disclosure/basic).
+                HStack(spacing: 0) {
+                    label.foregroundStyle(Color.accentColor)
+                    Spacer(minLength: 0)
+                    _DisclosureChevron(isExpanded: binding.wrappedValue)
+                }
+                .padding(.vertical, PlatformMetrics.disclosureRowPadding)
+            } else {
+                HStack(spacing: PlatformMetrics.disclosureChevronSpacing) {
+                    _DisclosureChevron(isExpanded: binding.wrappedValue)
+                    label
+                }
+                .padding(.vertical, PlatformMetrics.disclosureRowPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, PlatformMetrics.disclosureRowPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.plain)
+        // iOS: the row keeps the default distances whatever its label is (8 between two closed
+        // groups, not a text's 14.81: ios/disclosure/basic).
+        return Group { if PlatformMetrics.disclosureChevronTrailing { row.modifier(_GroupBoxSpacing()) } else { row } }
     }
 }
 
@@ -206,7 +222,7 @@ package struct _DisclosureChevron: View {
     package var body: some View {
         _DisclosureChevronShape(isExpanded: isExpanded)
             .stroke(style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round))
-            .foregroundColor(Color.black.opacity(PlatformMetrics.disclosureChevronAlpha))
+            .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : Color.black.opacity(PlatformMetrics.disclosureChevronAlpha))
             .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
     }
 }
@@ -215,8 +231,30 @@ package struct _DisclosureChevronShape: Sendable {
     package let isExpanded: Bool
 }
 
+extension _DisclosureChevronShape {
+    /// iOS's chevron against a trailing edge and a row's middle (iOS 27.2, ios/disclosure/basic
+    /// and /form): pointing right its ink is 7 × 12, 1 in from the edge and 0.25 below the
+    /// middle; pointing down 11.5 × 7.5 at the edge, 1 below. Stroked 2 with round ends.
+    package static func trailingPath(maxX: CGFloat, midY: CGFloat, isExpanded: Bool) -> Path {
+        var path = Path()
+        if isExpanded {
+            let centre = CGPoint(x: maxX - 5.75, y: midY + 1)
+            path.move(to: CGPoint(x: centre.x - 4.75, y: centre.y - 2.75))
+            path.addLine(to: CGPoint(x: centre.x, y: centre.y + 2.75))
+            path.addLine(to: CGPoint(x: centre.x + 4.75, y: centre.y - 2.75))
+        } else {
+            let centre = CGPoint(x: maxX - 4.5, y: midY + 0.25)
+            path.move(to: CGPoint(x: centre.x - 2.5, y: centre.y - 5))
+            path.addLine(to: CGPoint(x: centre.x + 2.5, y: centre.y))
+            path.addLine(to: CGPoint(x: centre.x - 2.5, y: centre.y + 5))
+        }
+        return path
+    }
+}
+
 extension _DisclosureChevronShape: Shape {
     package func path(in rect: CGRect) -> Path {
+        if PlatformMetrics.disclosureChevronTrailing { return Self.trailingPath(maxX: rect.maxX, midY: rect.midY, isExpanded: isExpanded) }
         var path = Path()
         let w = PlatformMetrics.disclosureChevronSpan, h = PlatformMetrics.disclosureChevronRise
         if isExpanded {

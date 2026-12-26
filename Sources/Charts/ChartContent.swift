@@ -40,6 +40,9 @@ public struct _MarkRecord {
     package var yEnd: _PlotValue?
     package var xLabel: String?
     package var yLabel: String?
+    /// A 3D mark's z (Chart3D) and its label.
+    package var z: _PlotValue?
+    package var zLabel: String?
     package var xUnit: Calendar.Component?
     package var yUnit: Calendar.Component?
     /// The series the mark belongs to (`foregroundStyle(by:)`): the scale's label and the value.

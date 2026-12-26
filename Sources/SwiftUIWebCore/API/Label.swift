@@ -208,6 +208,7 @@ package struct _TitleAndIconLabel: View {
     @Environment(\._labelIconLayout) private var iconLayout
     @Environment(\.labelIconToTitleSpacing) private var iconToTitleSpacing
     @Environment(\.labelReservedIconWidth) private var reservedIconWidth
+    @Environment(\.platformProfile) private var profile
 
     package init(configuration: LabelStyleConfiguration) { self.configuration = configuration }
 
@@ -242,6 +243,13 @@ package struct _TitleAndIconLabel: View {
             // labels with icons of different widths line up.
             HStack(alignment: ._iconCenter, spacing: spacing) {
                 icon.frame(width: reservedIconWidth)
+                _IconAlignedTitle(content: configuration.title)
+            }
+        } else if profile.isIOS {
+            // iOS 27.2 (ios/link/basic): a label stands a text's distance from the texts above
+            // and below it, so the icon asks nothing there.
+            HStack(alignment: ._iconCenter, spacing: spacing) {
+                icon.modifier(_NoVerticalSpacing())
                 _IconAlignedTitle(content: configuration.title)
             }
         } else {

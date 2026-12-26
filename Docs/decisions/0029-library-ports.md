@@ -1,0 +1,41 @@
+# 0029 — Web versions of libraries apps pin
+
+Date: 2026-12-26
+Status: accepted (Corey, 2026-12-25: "build all" for MapLibre, Sentry and SDWebImage)
+
+## Context
+
+After the Swift 6.4.4 sweep, almost all of the corpus's remaining errors were in apps' pinned libraries
+that can't build for wasm. Some ship only as a prebuilt Apple binary: MapLibre Native, Sentry's
+frameworks and MailCore2. Others are Objective-C sources (SDWebImage has about 70 files) that the
+sweep doesn't compile. MapLibre alone accounts for about 258 of OscarWeather's 267 errors. SDWebImage
+accounts for Mlem's Media package and OldOS's `WebImage`. Sentry accounts for Dime's 23.
+
+## Decision
+
+SwiftUIWeb carries its own web version of such a library, as it carries Apple's frameworks:
+
+- **Name:** a module under the library's own module name (`Sentry`, `SDWebImage`, `MapLibre`), so
+  the app's `import` lines don't change.
+- **Linking:** a product an app links in place of the library's package, as it links SwiftUIWeb's
+  Apple frameworks.
+- **Behavior:** it does what the library does, on the browser's own facilities, not as a mock
+  (decision 0021):
+  - Sentry sends events to the app's DSN with fetch.
+  - SDWebImage decodes with the browser's image decoders.
+  - MapLibre draws with MapLibre's own web library, maplibre-gl-js (BSD-3-Clause).
+- **Page size:** an app that doesn't link a library carries none of it.
+- **Sweep:** the coverage sweep (`PORTS` in `Tools/Coverage/sweep.py`) doesn't build the package's
+  own target, and builds what depends on it against SwiftUIWeb's.
+
+Not every pinned library gets a web version. Those that need what a page can't have stay out:
+swift-nio-ssl and MailCore2 (raw TCP sockets for mail) and Firebase (dozens of binary and
+Objective-C targets for 2 errors in the corpus).
+
+## Consequences
+
+- No test, sweep or demo of ours sends anything to an app's own service. Sentry's tests check the
+  requests a capture makes through a stand-in transport that keeps them, with `.invalid` DSNs.
+  Sweeps only compile.
+- A web version has to follow the library's API as apps call it, so it grows as the sweep shows
+  new calls, like the framework modules do.
