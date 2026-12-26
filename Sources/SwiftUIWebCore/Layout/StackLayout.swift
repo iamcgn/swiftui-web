@@ -215,6 +215,12 @@ extension HStackLayout: Layout {
                                                 spacing: spacing, proposal: proposal, subviews: subviews) }
     }
 
+    public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                                  subviews: Subviews, cache: inout Void) -> CGFloat? {
+        onMain { _StackAxisLayout.explicitAxisAlignment(axis: .horizontal, stackGuide: alignment.key, guide: guide.key,
+                                               spacing: spacing, in: bounds, proposal: proposal, subviews: subviews) }
+    }
+
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -315,6 +321,27 @@ extension ZStackLayout: Layout {
         }
     }
 
+    /// A guide of the app's own crosses a `ZStack` like any stack: its children's explicit
+    /// values where they sit, merged by the guide's rule; an edge or centre guide does not
+    /// (layout/guide-crossing `j`).
+    @MainActor private func explicitValue(of guide: AlignmentKey, proposal: ProposedViewSize, subviews: Subviews) -> CGFloat? {
+        guard !guide.isEdgeOrCentre, guide != VerticalAlignment.firstTextBaseline.key, guide != VerticalAlignment.lastTextBaseline.key else { return nil }
+        let dimensions = subviews.map { $0.dimensions(in: proposal) }
+        let own = guide.axis == .horizontal ? alignment.horizontal.key : alignment.vertical.key
+        let extent = StackLayoutEngine.crossExtent(dimensions, guide: own, axis: guide.axis == .horizontal ? .vertical : .horizontal)
+        return guide.merged(dimensions.compactMap { dims in dims.explicitValue(guide).map { extent.guide - dims[own] + $0 } })
+    }
+
+    public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                                  subviews: Subviews, cache: inout Void) -> CGFloat? {
+        onMain { explicitValue(of: guide.key, proposal: proposal, subviews: subviews) }
+    }
+
+    public func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                                  subviews: Subviews, cache: inout Void) -> CGFloat? {
+        onMain { explicitValue(of: guide.key, proposal: proposal, subviews: subviews) }
+    }
+
     public typealias AnimatableData = EmptyAnimatableData
 }
 
@@ -408,25 +435,48 @@ package enum _StackAxisLayout {
                                                spacing: CGFloat?, proposal: ProposedViewSize,
                                                subviews: LayoutSubviews) -> CGFloat? {
         guard !subviews.isEmpty else { return nil }
-        let plan = plan(axis: axis, guide: stackGuide, spacing: spacing, proposal: proposal, subviews: subviews)
-        if guide == stackGuide {
-            // The aligned line is the stack's guide only when a child's value for it is explicit
-            // (SwiftUI's rule); a plain edge or centre stays implicit, so `padding` and an outer
-            // aligning frame keep a stack's inset (`VStack(alignment: .leading).padding()`).
-            return plan.dimensions.contains { $0.explicitValue(guide) != nil } ? plan.extent.guide : nil
-        }
         let first = VerticalAlignment.firstTextBaseline.key, last = VerticalAlignment.lastTextBaseline.key
         if axis == .horizontal, guide == first || guide == last {
+            let plan = plan(axis: axis, guide: stackGuide, spacing: spacing, proposal: proposal, subviews: subviews)
             let values = plan.dimensions.map { dims in plan.extent.guide - dims[stackGuide] + dims[guide] }
             return guide == first ? values.min() : values.max()
         }
-        // Any other guide across a vertical stack: the mean of the children's explicit values,
-        // where they sit in the stack, and none when no child has one (SwiftUI's default merge;
-        // groupbox/form: a box holding a labelled row lines its control column up with the
-        // form's, a toggle beside it having no say).
-        guard axis == .vertical else { return nil }
-        let values = plan.dimensions.compactMap { dims in dims.explicitValue(guide).map { plan.extent.guide - dims[stackGuide] + $0 } }
-        return values.isEmpty ? nil : values.reduce(0, +) / CGFloat(values.count)
+        // An edge or centre guide stops at the stack (layout/guide-crossing): a child's explicit
+        // `.leading` or `.top`, set with `alignmentGuide` or answered by a custom layout, moves
+        // the child inside the stack that aligns on it and tells whoever aligns the stack
+        // nothing, whether that is an overlay, a frame or another stack.
+        guard !guide.isEdgeOrCentre else { return nil }
+        let plan = plan(axis: axis, guide: stackGuide, spacing: spacing, proposal: proposal, subviews: subviews)
+        if guide == stackGuide {
+            // The stack's own guide, when a child's value for it is explicit: where the children's
+            // guides meet.
+            return plan.dimensions.contains { $0.explicitValue(guide) != nil } ? plan.extent.guide : nil
+        }
+        // Any other guide of the app's own (or the form's control column) crosses the stack:
+        // the children's explicit values, where they sit in the stack, merged by the guide's
+        // rule (the mean), and none when no child has one (groupbox/form: a box holding a
+        // labelled row lines its control column up with the form's, a toggle beside it having
+        // no say).
+        return guide.merged(plan.dimensions.compactMap { dims in dims.explicitValue(guide).map { plan.extent.guide - dims[stackGuide] + $0 } })
+    }
+
+    /// A guide of the app's own that runs along the stack's axis (a horizontal guide in an
+    /// `HStack`, a vertical one in a `VStack`): the children's explicit values, each where its
+    /// child sits along the axis when the stack is placed in `bounds`, merged by the guide's
+    /// rule (layout/guide-crossing `h`).
+    package static func explicitAxisAlignment(axis: Axis, stackGuide: AlignmentKey, guide: AlignmentKey,
+                                              spacing: CGFloat?, in bounds: CGRect, proposal: ProposedViewSize,
+                                              subviews: LayoutSubviews) -> CGFloat? {
+        guard !subviews.isEmpty, !guide.isEdgeOrCentre else { return nil }
+        let plan = plan(axis: axis, guide: stackGuide, spacing: spacing, proposal: proposal, subviews: subviews)
+        let used = plan.sizes.reduce(0) { $0 + $1[axis] } + plan.gaps.reduce(0, +)
+        var cursor = (bounds.size[axis] - used) / 2
+        var values: [CGFloat] = []
+        for index in subviews.indices {
+            if let value = plan.dimensions[index].explicitValue(guide) { values.append(cursor + value) }
+            cursor += plan.sizes[index][axis] + (index < plan.gaps.count ? plan.gaps[index] : 0)
+        }
+        return guide.merged(values)
     }
 
     /// A `VStack`'s text baselines run along its axis: the first child's first baseline and the
@@ -435,7 +485,10 @@ package enum _StackAxisLayout {
                                              spacing: CGFloat?, in bounds: CGRect, proposal: ProposedViewSize,
                                              subviews: LayoutSubviews) -> CGFloat? {
         let first = VerticalAlignment.firstTextBaseline.key, last = VerticalAlignment.lastTextBaseline.key
-        guard axis == .vertical, guide == first || guide == last, !subviews.isEmpty else { return nil }
+        guard axis == .vertical, !subviews.isEmpty else { return nil }
+        guard guide == first || guide == last else {
+            return explicitAxisAlignment(axis: axis, stackGuide: stackGuide, guide: guide, spacing: spacing, in: bounds, proposal: proposal, subviews: subviews)
+        }
         let plan = plan(axis: axis, guide: stackGuide, spacing: spacing, proposal: proposal, subviews: subviews)
         let used = plan.sizes.reduce(0) { $0 + $1[axis] } + plan.gaps.reduce(0, +)
         var cursor = (bounds.size[axis] - used) / 2
