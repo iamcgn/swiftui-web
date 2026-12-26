@@ -4404,11 +4404,23 @@
       "lastBaseline" : 18.5,
       "width" : 18
     },
+    "style:body|168.0|Forty" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 40
+    },
     "style:body|169.75|Long cell" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 68.5
+    },
+    "style:body|184.0|Forty" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 40
     },
     "style:body|192.0|Deep" : {
       "firstBaseline" : 18.5,
@@ -4422,11 +4434,41 @@
       "lastBaseline" : 18.5,
       "width" : 99.5
     },
+    "style:body|218.0|Leading" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 60.5
+    },
+    "style:body|224.0|Twelve" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 53
+    },
+    "style:body|226.0|Leading" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 60.5
+    },
     "style:body|228.0|Shown" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 51.5
+    },
+    "style:body|240.0|Four" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 34.5
+    },
+    "style:body|240.0|Twelve" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 53
     },
     "style:body|248.0|Apple" : {
       "firstBaseline" : 18.5,
@@ -4457,6 +4499,12 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 53
+    },
+    "style:body|248.0|Four" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 34.5
     },
     "style:body|248.0|In a form" : {
       "firstBaseline" : 18.5,

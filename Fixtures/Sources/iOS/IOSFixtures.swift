@@ -992,7 +992,9 @@ public enum IOSFixtures {
                     Text("One").tag(1)
                     Text("Two").tag(2)
                 }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
                 .pickerStyle(.navigationLink)
+                #endif
                 .probe("link")
             }
         }
@@ -1008,7 +1010,9 @@ public enum IOSFixtures {
                     Text("One").tag(1)
                     Text("Two").tag(2)
                 }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
                 .pickerStyle(.navigationLink)
+                #endif
                 .probe("link")
                 Picker(selection: .constant("Mint")) {
                     Text("Vanilla").tag("Vanilla")
@@ -1018,7 +1022,9 @@ public enum IOSFixtures {
                 } currentValueLabel: {
                     Text("Cocoa").probe("value")
                 }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
                 .pickerStyle(.navigationLink)
+                #endif
             }
         }
     }.platform(.iOS)
@@ -1043,7 +1049,20 @@ public enum IOSFixtures {
         }
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Forms set in from the screen's edges: the cards' margin shrinks as the form itself
+    /// moves in (4, 12 and 40 pt paddings, then 30 pt on the leading side only), and a plain
+    /// list's rows under the same 12 pt.
+    public static let listInsetMargins = Fixture("ios/list/inset-margins", size: CGSize(width: 320, height: 640)) {
+        VStack(spacing: 0) {
+            Form { Text("Four").probe("four") }.padding(.horizontal, 4)
+            Form { Text("Twelve").probe("twelve") }.padding(.horizontal, 12)
+            Form { Text("Forty").probe("forty") }.padding(.horizontal, 40)
+            Form { Text("Leading").probe("leading") }.padding(.leading, 30)
+            List { Text("Plain").probe("plain") }.listStyle(.plain).padding(.horizontal, 12)
+        }
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

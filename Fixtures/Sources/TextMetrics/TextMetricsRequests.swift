@@ -1017,6 +1017,11 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("Flavour", .style("body", weight: "medium")))
         for word in ["Mint", "Cocoa", "Linked", "Clear"] { requests.append(TextMetricRequest(word, .style("body"))) }
         requests.append(TextMetricRequest("Text", .style("body"), width: 248))   // ios/colorpicker/form
+        // ios/list/inset-margins: each row is measured at the list's own margins, then laid out
+        // at the margins its place in the window leaves it.
+        for (word, widths) in [("Four", [240.0, 248]), ("Twelve", [224, 240]), ("Forty", [168, 184]), ("Leading", [218, 226])] {
+            for width in widths { requests.append(TextMetricRequest(word, .style("body"), width: width)) }
+        }
         // ios/gauge/basic, ios/gauge/accessory
         for string in ["Battery", "Level", "60%", "Range", "30", "0", "100", "Narrow", "Tinted", "Cap", "Bare", "Hidden"] { requests.append(TextMetricRequest(string, .style("body"))) }
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .style("caption"))) }
