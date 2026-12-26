@@ -1004,6 +1004,11 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("Deep", .style("body"), width: 192))
         // ios/groupbox/form: an unlabelled box in a form row (248 wide, 216 inside the card).
         requests.append(TextMetricRequest("Plain content", .style("body"), width: 216))
+        // ios/disclosure/basic, ios/disclosure/form
+        for string in ["Closed", "Open", "Custom"] { requests.append(TextMetricRequest(string, .style("body"))) }
+        requests.append(TextMetricRequest("Shown", .style("body"), width: 288))
+        for string in ["Closed", "Open"] { requests.append(TextMetricRequest(string, .style("body"), width: 248)) }
+        requests.append(TextMetricRequest("Shown", .style("body"), width: 228))
         return requests
     }()
 }

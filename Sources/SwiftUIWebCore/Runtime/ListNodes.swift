@@ -518,6 +518,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
             defer { if let shift = liftedShift[index], shift != 0 { list.append(.restore) } }
             if outline, element.kind == .row, let row = outlineRow(element), row.hasChildren {
+                // iOS: the chevron stands at the row's trailing edge, in the label colour (ios/disclosure/form).
+                if PlatformMetrics.disclosureChevronTrailing {
+                    let path = _DisclosureChevronShape.trailingPath(maxX: context.origin.x + element.contentFrame.maxX, midY: context.origin.y + element.frame.midY,
+                                                                    isExpanded: row.isExpanded)
+                    list.append(.strokePath(path, style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round), environment._ink(1)))
+                }
                 // The disclosure chevron: 1 pt grey, pointing right, or down while expanded.
                 let centre = CGPoint(x: context.origin.x + PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent,
                                      y: context.origin.y + element.frame.midY)
@@ -532,7 +538,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     chevron.addLine(to: CGPoint(x: centre.x + size.width / 2, y: centre.y))
                     chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y + size.height / 2))
                 }
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
+                if !PlatformMetrics.disclosureChevronTrailing {
+                    list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
+                }
             }
             if element.kind == .row, let background = backgrounds[ObjectIdentifier(element.node)] {
                 for layer in background.layoutChildren { layer.paint(into: &list, context: context.child(at: layer.presentedFrame)) }
@@ -1111,8 +1119,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         guard inside, let element = elements.first(where: { $0.kind == .row && $0.frame.contains(point) }) else { return }
         // An outline row's chevron discloses or hides its children: a press within the chevron's
         // slot (its centre ± the slot's half width); the rest of the row selects as any row.
+        // On iOS the whole row does (not verified by a press on a device: the chevron has no slot of its own there).
         if let row = outlineRow(element), row.hasChildren,
-           abs(point.x - (PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent)) <= PlatformMetrics.listOutlineChevronHitRadius {
+           PlatformMetrics.disclosureChevronTrailing || abs(point.x - (PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent)) <= PlatformMetrics.listOutlineChevronHitRadius {
             row.toggle.run()
             runtime.setNeedsDisplay()
             return

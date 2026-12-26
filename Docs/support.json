@@ -567,9 +567,11 @@
         {
           "api": "DisclosureGroup (title, isExpanded:, custom label) / DisclosureGroupStyle (automatic) / disclosureGroupStyle(_:)",
           "status": "partial",
-          "notes": "A full-width 24 pt row (grey chevron, 5, label, 4 above/below) toggling the content centred below; own state without a binding; no animation, outline rows in lists or OutlineGroup; the row's press expands and collapses under the default animation with the content fading (2026-10-04); outline rows in lists since 2026-09-19",
+          "notes": "A full-width 24 pt row (grey chevron, 5, label, 4 above/below) toggling the content centred below; own state without a binding; no animation, outline rows in lists or OutlineGroup; the row's press expands and collapses under the default animation with the content fading (2026-10-04); outline rows in lists since 2026-09-19. iOS 27.2 since 2026-12-25: the label in the accent colour with a black chevron at the trailing edge (32.5 row), and in a form or list the children as rows 20 further in under a full-width label row. Not done: Apple's chevron glyph (two strokes here), the reveal's clip, and on iOS the whole label row toggling in a list is not measured on a device",
           "fixtures": [
-            "disclosure/basic"
+            "disclosure/basic",
+            "ios/disclosure/basic",
+            "ios/disclosure/form"
           ]
         },
         {
@@ -658,9 +660,14 @@
         {
           "api": "Divider",
           "status": "partial",
-          "notes": "Layout exact (1 pt across the stack's axis); painted as a hairline in the separator colour",
+          "notes": "Layout exact (1 pt across the stack's axis, 0.5 on iOS). Painted since 2026-12-25 (it drew nothing outside menus): black at 25/255 on macOS 27.0.1, white at 25/255 in dark; (60, 60, 67) at 74/255 on iOS 27.2, (84, 84, 88) at 153/255 in dark. Not done: a divider does not take a foreground style or tint (not measured)",
           "fixtures": [
-            "layout/divider"
+            "layout/divider",
+            "dark/divider",
+            "ios/divider/basic",
+            "ios/dark/divider",
+            "layout/spacing-frames",
+            "ios/layout/spacing-frames"
           ]
         },
         {

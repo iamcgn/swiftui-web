@@ -698,6 +698,35 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// Dividers on iOS: in a column, in a row, and at a set width.
+    public static let dividerBasic = Fixture("ios/divider/basic", size: CGSize(width: 320, height: 240)) {
+        VStack {
+            Text("Above").probe("above")
+            Divider().probe("h")
+            Text("Below").probe("below")
+            HStack {
+                Text("Left").probe("left")
+                Divider().probe("v")
+                Text("Right").probe("right")
+            }
+            .frame(height: 40)
+            .probe("row")
+            Divider().frame(width: 100).probe("short")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    public static let dividerDark = Fixture("ios/dark/divider", size: CGSize(width: 320, height: 120)) {
+        VStack {
+            Text("Above").probe("above")
+            Divider().probe("h")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
     /// `layout/spacing-frames` on iOS, whose texts keep larger distances.
     public static let spacingFrames = Fixture("ios/layout/spacing-frames", size: CGSize(width: 320, height: 720)) {
         VStack {
@@ -726,6 +755,37 @@ public enum IOSFixtures {
         }
         .padding()
         .probe("stack")
+    }.platform(.iOS)
+
+    /// Disclosure groups on iOS: closed, open, and with a custom label.
+    public static let disclosureBasic = Fixture("ios/disclosure/basic", size: CGSize(width: 320, height: 400)) {
+        VStack(alignment: .leading) {
+            DisclosureGroup("Closed") { Text("Hidden").probe("hidden") }.probe("closed")
+            DisclosureGroup("Open", isExpanded: .constant(true)) {
+                Text("Shown").probe("shown")
+                Text("Second").probe("second")
+            }
+            .probe("open")
+            DisclosureGroup(isExpanded: .constant(true)) { Text("Inside").probe("inside") } label: { Text("Custom").probe("customLabel") }
+                .probe("custom")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The same groups as rows of a form.
+    public static let disclosureForm = Fixture("ios/disclosure/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            DisclosureGroup("Closed") { Text("Hidden").probe("hidden") }.probe("closed")
+            DisclosureGroup("Open", isExpanded: .constant(true)) {
+                Text("Shown").probe("shown")
+                Text("Second").probe("second")
+            }
+            .probe("open")
+            Text("Apple").probe("row")
+        }
+        .probe("form")
     }.platform(.iOS)
 
     /// Group boxes as rows of an iOS form and of a plain list.
@@ -818,7 +878,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, spacingFrames, groupBoxForm, groupBoxList, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

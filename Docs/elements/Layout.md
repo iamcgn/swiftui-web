@@ -14,6 +14,8 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | `Spacer` default `minLength` | 8 pt | `layout/spacer-min-length` |
 | Spacing between a `Spacer` and its neighbours | 0 (no categories in common) | `layout/spacer` |
 | `Divider` thickness | 1 pt; fills the cross axis | `layout/divider` |
+| `Divider` colour (macOS 27.0.1) | black at 25/255, white at 25/255 in dark; it fills its frame | `layout/divider`, `dark/divider` |
+| `Divider` on iOS 27.2 | 0.5 pt of (60, 60, 67) at 74/255, (84, 84, 88) at 153/255 in dark: UIKit's separator, not a list's line | `ios/divider/basic`, `ios/dark/divider` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
 
 ## What a stack and a frame ask of their neighbours (macOS 27.0.1 and iOS 27.2, 2026-12-25)
