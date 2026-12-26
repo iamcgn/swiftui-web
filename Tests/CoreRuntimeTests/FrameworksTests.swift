@@ -163,18 +163,19 @@ private final class Finished: @unchecked Sendable { var value: Bool? }
         })
         let elements = runtime.hostElements()
         #expect(elements.count == 1 && elements.first?.kind == .script(name: "probe", code: "", state: "{\"zoom\":3}"))
-        #expect(elements.first?.frame == CGRect(x: 0, y: 100, width: 320, height: 120), "\(String(describing: elements.first?.frame))")
+        // The stack's 160 pt sit 40 down in 240; the view is under the 40 pt bar.
+        #expect(elements.first?.frame == CGRect(x: 0, y: 80, width: 320, height: 120), "\(String(describing: elements.first?.frame))")
         runtime.hostElement(elements[0].identifier, sent: "idle")
         runtime.hostElement(elements[0].identifier + 99, sent: "nobody")
         #expect(view.heard == ["idle"])
         // The view clears its frame on the canvas, so the page's element shows through.
         runtime.layout(in: CGSize(width: 320, height: 240))
         let list = runtime.render(scale: 2)
-        let cleared = list.commands.contains { command in
-            if case .beginBlend(.destinationOut, let bounds) = command { return bounds == CGRect(x: 0, y: 100, width: 320, height: 120) }
-            return false
+        let clears = list.commands.compactMap { command -> CGRect? in
+            if case .beginBlend(.destinationOut, let bounds) = command { return bounds }
+            return nil
         }
-        #expect(cleared)
+        #expect(clears == [CGRect(x: 0, y: 80, width: 320, height: 120)], "\(clears)")
     }
 
     /// A controller that dismisses itself, as `SFSafariViewController`'s Done does.
