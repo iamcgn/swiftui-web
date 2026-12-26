@@ -146,11 +146,14 @@ private let collection = Data("""
         let lines = state.split(separator: "\n", maxSplits: 1).map(String.init)
         #expect(lines.count == 2)
         let camera = try #require(try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any])
-        #expect(camera["zoom"] as? Double == 7 && (camera["center"] as? [Double])?.first == 13.4)
+        // JSON numbers come back as integers or doubles, depending on the Foundation.
+        func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as? Int).map(Double.init) }
+        let center = (camera["center"] as? [Any])?.compactMap(number)
+        #expect(number(camera["zoom"]) == 7 && abs((center?.first ?? 0) - 13.4) < 1e-9, "\(camera)")
         let payload = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
         #expect((payload["style"] as? [String: Any])?["name"] as? String == "Base" && (payload["images"] as? [String: Any])?.isEmpty == true)
         // Taking this revision drops the style from the state; a change brings it back.
-        let revision = try #require(camera["styleRevision"] as? Int)
+        let revision = try #require(number(camera["styleRevision"]).map { Int($0) })
         map._hostElementReceived(#"{"event":"styled","revision":\#(revision)}"#)
         guard case .script(_, _, let lighter)? = map._hostElementKind else { Issue.record("no element"); return }
         #expect(!lighter.contains("\n"))
