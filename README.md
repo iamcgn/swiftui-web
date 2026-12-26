@@ -155,7 +155,7 @@ the same way, with `"CoreText"` in place of `"Foundation"`.
 sales page with live controls and the support matrix (generated from `Docs/support.json` by
 `scripts/gen-progress.py`). `scripts/build-landing.sh` builds it into `Examples/Landing/dist`
 and `scripts/deploy-landing.sh` publishes that to GitHub Pages (the `gh-pages` branch); the
-`Landing page` workflow does the same on every push to `main` that changes the page. See
+`Landing page` workflow does the same every night from `main` (and on a manual run). See
 `Examples/Landing/README.md`.
 
 `Examples/Gallery` lists every fixture in a left pane and shows the selected one as code (the
