@@ -119,7 +119,7 @@ import MetalShaderTranslator
         return runtime.render(scale: 2)
     }
     private func render<V: View>(_ view: V) -> [String] { list(view).commands.map(\.description) }
-    private let box = Color.red.frame(width: 20, height: 10)
+    private var box: some View { Color.red.frame(width: 20, height: 10) }
     private let halfBlue = Color(red: 0, green: 0, blue: 1, opacity: 0.5)
 
     @Test func eachEffectPaintsTheViewIntoAShaderGroup() {
