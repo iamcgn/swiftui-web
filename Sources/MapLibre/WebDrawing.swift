@@ -22,8 +22,9 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving {
         return .script(name: "maplibre", code: Self.pageScript, state: hostState())
     }
 
-    /// The camera as JSON on the first line; the style JSON after a line break while the page
-    /// hasn't taken this revision of it (JSON text never holds a raw line break).
+    /// The camera as JSON on the first line; after a line break, while the page hasn't taken this
+    /// revision of the style, the style JSON and the images the app gave the style, as PNG data
+    /// URLs with their scale (JSON text never holds a raw line break).
     func hostState() -> String {
         if let hostStateCache { return hostStateCache }
         let camera: [String: Any] = [
@@ -34,8 +35,13 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving {
             "styleRevision": styleRevision,
         ]
         var text = Self.jsonText(camera) ?? "{}"
-        if drawnStyleRevision != styleRevision, let style, let json = Self.jsonText(style.styleJSON()) {
-            text += "\n" + json
+        if drawnStyleRevision != styleRevision, let style {
+            var images: [String: Any] = [:]
+            for name in style.imageNames {
+                guard let image = style.image(forName: name), let png = image.pngData() ?? image.data else { continue }
+                images[name] = ["url": "data:image/png;base64," + png.base64EncodedString(), "pixelRatio": Double(image.scale)]
+            }
+            if let json = Self.jsonText(["style": style.styleJSON(), "images": images]) { text += "\n" + json }
         }
         hostStateCache = text
         return text
@@ -92,7 +98,20 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving {
         s.onload = () => ok(); s.onerror = () => { ready = null; fail(new Error('MapLibre GL JS did not load')); };
         document.head.appendChild(s);
       }));
-      const parse = (t) => { const i = t.indexOf('\\n'); return { c: JSON.parse(i < 0 ? t : t.slice(0, i)), s: i < 0 ? null : t.slice(i + 1) }; };
+      const parse = (t) => { const i = t.indexOf('\\n'); return { c: JSON.parse(i < 0 ? t : t.slice(0, i)), s: i < 0 ? null : JSON.parse(t.slice(i + 1)) }; };
+      // The app's style images join when the style asks for one; a changed image is dropped and
+      // asked for again.
+      const images = (el, map, given) => {
+        for (const name of Object.keys(el.__images || {})) if (map.hasImage(name)) map.removeImage(name);
+        el.__images = given || {};
+      };
+      const missing = (el, map, name) => {
+        const entry = (el.__images || {})[name];
+        if (!entry || map.hasImage(name)) return;
+        const img = new Image();
+        img.onload = () => { if (!map.hasImage(name)) map.addImage(name, img, { pixelRatio: entry.pixelRatio || 1 }); };
+        img.src = entry.url;
+      };
       const styled = (el, c) => el.__send(JSON.stringify({ event: 'styled', revision: c.styleRevision }));
       const view = (c) => ({ center: c.center, zoom: c.zoom, bearing: c.bearing, pitch: c.pitch });
       window.__swiftuiwebElements.modules.maplibre = {
@@ -102,8 +121,10 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving {
             if (!el.isConnected || el.__map) return;
             const { c, s } = parse(el.__state);
             const map = new maplibregl.Map(Object.assign({ container: el, interactive: false,
-              style: s ? JSON.parse(s) : { version: 8, sources: {}, layers: [] } }, view(c)));
+              style: s ? s.style : { version: 8, sources: {}, layers: [] } }, view(c)));
             el.__map = map;
+            el.__images = s ? s.images : {};
+            map.on('styleimagemissing', (e) => missing(el, map, e.id));
             if (s) styled(el, c); else send('{"event":"restyle"}');
             map.on('idle', () => send('{"event":"idle"}'));
             map.on('error', (e) => send(JSON.stringify({ event: 'error', message: String((e && e.error && e.error.message) || 'error') })));
@@ -116,7 +137,7 @@ extension MLNMapView: _UIHostElementProviding, _HostElementReceiving {
           const map = el.__map;
           if (!map) return;
           const { c, s } = parse(t);
-          if (s) { map.setStyle(JSON.parse(s)); styled(el, c); }
+          if (s) { images(el, map, s.images); map.setStyle(s.style); styled(el, c); }
           map.jumpTo(view(c));
         },
         unmount(el) {

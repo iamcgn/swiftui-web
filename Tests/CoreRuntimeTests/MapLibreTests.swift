@@ -147,8 +147,8 @@ private let collection = Data("""
         #expect(lines.count == 2)
         let camera = try #require(try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any])
         #expect(camera["zoom"] as? Double == 7 && (camera["center"] as? [Double])?.first == 13.4)
-        let style = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
-        #expect(style["name"] as? String == "Base")
+        let payload = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
+        #expect((payload["style"] as? [String: Any])?["name"] as? String == "Base" && (payload["images"] as? [String: Any])?.isEmpty == true)
         // Taking this revision drops the style from the state; a change brings it back.
         let revision = try #require(camera["styleRevision"] as? Int)
         map._hostElementReceived(#"{"event":"styled","revision":\#(revision)}"#)
@@ -162,6 +162,13 @@ private let collection = Data("""
         map._hostElementReceived(#"{"event":"restyle"}"#)
         guard case .script(_, _, let again)? = map._hostElementKind else { Issue.record("no element"); return }
         #expect(again.contains("\n"))
+        // The style's images go with it, as PNG data URLs.
+        let pixel = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        map.style?.setImage(try #require(UIImage(data: pixel)), forName: "pin")
+        guard case .script(_, _, let withImage)? = map._hostElementKind else { Issue.record("no element"); return }
+        let imageLine = String(try #require(withImage.split(separator: "\n", maxSplits: 1).last))
+        let images = try #require((try JSONSerialization.jsonObject(with: Data(imageLine.utf8)) as? [String: Any])?["images"] as? [String: Any])
+        #expect(((images["pin"] as? [String: Any])?["url"] as? String)?.hasPrefix("data:image/png;base64,iVBOR") == true)
     }
 
     @Test @MainActor func thePageReportsDrawingAndFailures() throws {
