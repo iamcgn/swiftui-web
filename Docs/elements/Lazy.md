@@ -86,7 +86,7 @@ Three sections of a 24 pt header, eight 20 pt rows and a 16 pt footer (200 pt ea
 
 | Behaviour | Value | Fixture |
 |---|---|---|
-| Pinned header | `bH` at y 0 with its natural place at −84; `cH` at its natural 116; the push by the next header is unmeasured | `lazy/pinned-headers/b3` |
+| Pinned header | `bH` at y 0 with its natural place at −84; `cH` at its natural 116; the push is measured below (`lazy/pinned-push`) | `lazy/pinned-headers/b3` |
 | Pinned footer | `cF` at y 184 (natural 300) while section c starts at 116; `bF` at its natural 100 | `lazy/pinned-footers/b3` |
 | Pinned footer of a section entering from below | `bF` at 184 (natural 340) with `bH` at 156, `aF` natural at 140 | `lazy/pinned-footers/b0-bottom` |
 | Both | the same positions at once | `lazy/pinned-both/b3` |
@@ -125,9 +125,9 @@ One line of cells per grid, spacing 8 between tracks; widths in points.
 | `.adaptive(minimum: 40)`, `.flexible()` | 280 | three of 40, then 136 | `adaptiveMixed` |
 | `.fixed(100)`, `.adaptive(minimum: 40, maximum: 45)` with spacing 2 | 280 | 100, then four of 41.5 two apart | `adaptiveFixed` |
 
-Not measured: what an adaptive item capped by its maximum leaves for a later flexible track
-(ours passes on the width its tracks did not use), overflowing tracks under a leading or
-trailing grid alignment, and the same cases in a `LazyHGrid`.
+What an adaptive item capped by its maximum leaves for a later track, and tracks short of
+the width or past it under a leading or trailing grid alignment, are measured in
+`lazy/grid-leftovers`, below; the `LazyHGrid` cases in `lazy/hgrid-tracks`.
 
 ## Verification (2026-09-04, laziness and pinning 2026-09-19)
 
@@ -139,11 +139,68 @@ cross-axis filling; `LazyTests` cover rows created a viewport ahead, the scroll 
 placeholders, `scrollTo` creating a row, pinned header and footer positions and paint order,
 and a grid section's lines.
 
+## The push (macOS 27.0.1, `lazy/pinned-push`, `lazy/pinned-push-headers`, 2026-12-25)
+
+Three sections of a 24 pt header, eight 20 pt rows and a 16 pt footer in a 200 pt scroll view,
+scrolled downwards in steps; captured twice with identical frames and pixels.
+
+| Case | SwiftUI |
+|---|---|
+| A pinned footer whose header has just come in (header at 171 to 195) | the footer sits at the header's bottom, 195, past the visible end's 184 |
+| The section's footer at 14, headers and footers pinned, or headers alone | the pinned header lies at -10: it stays above its own section's footer, which pushes it off |
+| The footer at -4 | the header is gone, the footer still shows; the next header is at 12 and has not reached the top |
+
+Ours let the header sit until the section's end or the next header reached it (at -12 in the
+last case, over the footer: 4.00 % of pixels off). The footer's own place is now the limit, and
+every picture matches (0.00 %). A header pushed wholly out of view is reported by Apple a
+header's length above its own place (-212); that probe is not compared. Not measured: a
+section without a footer (ours: the section's end, or the next header), lazy grids, and a
+sideways stack.
+
 ## Not yet covered
 
-Releasing elements scrolled far away (Apple keeps only the rows in view); the push of a pinned
-header by the next and a pinned footer meeting its header (implemented, unmeasured); hit testing
+Releasing elements scrolled far away (Apple keeps only the rows in view); hit testing
 under a pinned header reaches the rows it covers; `ForEach` elements with several layout
 children estimate as their sum; grids inside `ScrollView` with unbounded proposals (flexible
 tracks fall back to their minimum); duplicate ids across sections (Apple drops the cells, ours
 shows them).
+
+## Measured (macOS 27.0.1, `lazy/hgrid-tracks`, 2026-12-25)
+
+Eleven `LazyHGrid`s of 10 pt wide cells, 120, 100 or 80 pt high, captured twice with identical
+frames and pixels. The rows resolve down the height as a `LazyVGrid`'s columns do across the
+width, and ours matched every frame without a change:
+
+| Case | Measured |
+|---|---|
+| `flexible(maximum: 30)`, `flexible()`, `fixed(20)` in 120 | 30, 54, 20: each row offered what is left over the rows still to come |
+| `flexible()`, `flexible(maximum: 20)` in 120 | 56 and 20: the tracks are 84 with their spacing and sit centred in the height (from y 18) |
+| `flexible(minimum: 50)` twice and `flexible()` in 80 | 50, 50, 10: 126 with spacing, centred over the height (from y -23) |
+| `adaptive(minimum: 20, maximum: 25)` in 120 | four rows of 24 |
+| `adaptive(minimum: 20)` beside `flexible()` | two rows of 24 and one of 56 |
+| `fixed(40)`, then `adaptive(minimum: 20, maximum: 24)` with spacing 2 | 40, then three rows of 22.67 |
+| Width | the columns of cells with the grid's spacing: 10, 24 or 38 for one, two or three columns |
+
+Cells fill their row's height whatever the item's alignment, as the cells here have no height
+of their own; cells smaller than their row are measured in `lazy/grid-leftovers`, below.
+
+
+## Measured (macOS 27.0.1, `lazy/grid-leftovers`, 2026-12-25)
+
+Seven `LazyVGrid`s and one `LazyHGrid` in a 320 × 280 `VStack`, captured twice with identical
+frames and pixels (41 probes).
+
+| Case | Measured |
+|---|---|
+| `.adaptive(minimum: 40, maximum: 45)`, `.flexible()` in 280 | three tracks of 40 and one of 136: the adaptive item is offered half, fits three, and the flexible track takes what is left |
+| `.adaptive(minimum: 40, maximum: 45)`, `.fixed(60)` in 280 | four tracks of 45 and the 60: 272 with spacing, centred (from x 4) |
+| two `.flexible(maximum: 40)` under `alignment: .leading` / `.trailing` | the 88 pt of tracks at the leading / trailing edge of the 280 |
+| two `.flexible(minimum: 150)` in 200 under `.leading` / `.trailing` | 308 of tracks centred over the 200 either way (from x -54): the grid's alignment does not move tracks past the width |
+| 20 pt cells in `.fixed(80)` tracks aligned `.leading`, `.trailing`, default | at the track's leading edge, its trailing edge, its centre |
+| 10 pt cells in a `LazyHGrid`'s `.fixed(30)` rows aligned `.top`, `.bottom`, default | at the row's top, its bottom, its centre |
+| The `LazyHGrid` (rows 106 with spacing) as the last child of the `VStack`, 126 left | 126 tall, its rows centred in it: offered an unbounded height it answers with one, so the stack counts it as flexible and gives it what the others leave |
+
+Ours matched every frame but the last: the grid answered an unbounded offer with its tracks'
+total, so the stack gave it 106. It now takes an unbounded offer whole, across its tracks.
+
+Not measured: a grid offered an unbounded extent by something other than a stack.

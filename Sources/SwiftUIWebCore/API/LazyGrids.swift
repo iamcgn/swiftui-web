@@ -210,9 +210,15 @@ extension _LazyGridLayout: Layout {
         if axis == .vertical {
             // The proposal, or the tracks when their minimums do not fit in it (`lazy/grid-tracks`:
             // a 150 pt minimum beside a flexible track makes a grid proposed 200 254 wide).
+            // Offered everything, the grid takes everything: a stack then counts it as flexible
+            // and gives it the room its siblings leave (`lazy/grid-leftovers` `short`: a
+            // LazyHGrid of three fixed 30 pt rows, 106 with spacing, is 126 tall in the 126 left
+            // over, its rows centred).
+            if proposal.width == .infinity { return CGSize(width: .infinity, height: plan.major) }
             let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
             return CGSize(width: width, height: plan.major)
         } else {
+            if proposal.height == .infinity { return CGSize(width: plan.major, height: .infinity) }
             let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
             return CGSize(width: plan.major, height: height)
         }

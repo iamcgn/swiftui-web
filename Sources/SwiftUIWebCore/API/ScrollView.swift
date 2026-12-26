@@ -164,9 +164,12 @@ extension EnvironmentValues {
         set { self[VerticalScrollBounceBehaviorKey.self] = newValue }
     }
 
-    /// The anchor a scroll view starts at (`defaultScrollAnchor`).
+    /// The anchor a scroll view starts at: the initial offset role's own
+    /// (`defaultScrollAnchor(_:for: .initialOffset)`), or the anchor given without a role. The
+    /// role's wins wherever the two modifiers sit, and a role given `nil` leaves the plain
+    /// anchor standing (measured, `scroll/anchor-nesting`).
     package var defaultScrollAnchor: UnitPoint? {
-        get { self[DefaultScrollAnchorKey.self] }
+        get { self[DefaultScrollAnchorKey.self] ?? _defaultScrollAnchorPlain }
         set { self[DefaultScrollAnchorKey.self] = newValue }
     }
 
@@ -217,8 +220,14 @@ extension View {
 
     /// Associates an anchor to control which part of the scroll view's content should be
     /// rendered by default.
+    ///
+    /// Without a role the anchor is the initial offset's and also stands for the other roles
+    /// where they have none of their own: short content is aligned by it and content sitting
+    /// at it stays there as it grows (measured, `scroll/anchor-plain`).
     nonisolated public func defaultScrollAnchor(_ anchor: UnitPoint?) -> some View {
-        environment(\.defaultScrollAnchor, anchor)
+        transformEnvironment(\.self) { environment in
+            environment._defaultScrollAnchorPlain = anchor
+        }
     }
 }
 

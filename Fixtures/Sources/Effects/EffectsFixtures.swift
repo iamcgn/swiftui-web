@@ -403,5 +403,43 @@ public enum EffectsFixtures {
         }
     }.rendersOffscreen()
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect]
+    /// Shadows and masks of views inside a transformed or clipped ancestor (`effects/nested`):
+    /// a shadow under a turn, a scale, a mirror and a move with an opacity outside it (and
+    /// a compositing group between the two), inside a clip and a clip shape, and a mask under
+    /// a turn and a scale. The shadows are offset sideways only: the harness's offscreen
+    /// window draws a vertical offset upwards (`effects/shadow-offset`).
+    public static let nested = Fixture("effects/nested", size: CGSize(width: 420, height: 240)) {
+        VStack(spacing: 30) {
+            HStack(spacing: 30) {
+                Color.blue.frame(width: 50, height: 50).shadow(color: .black, radius: 6)
+                    .rotationEffect(.degrees(30)).probe("turned")
+                Color.blue.frame(width: 50, height: 50).shadow(color: .black, radius: 6, x: 6)
+                    .scaleEffect(0.6).probe("scaled")
+                Color.blue.frame(width: 50, height: 50).shadow(color: .black, radius: 6, x: 6)
+                    .scaleEffect(x: -1, y: 1).probe("flipped")
+                Color.blue.frame(width: 50, height: 50).shadow(color: .black, radius: 6, x: 6)
+                    .offset(x: 8, y: -8).opacity(0.5).probe("faded")
+                Color.blue.frame(width: 50, height: 50).shadow(color: .black, radius: 6, x: 6)
+                    .compositingGroup().opacity(0.5).probe("fadedGroup")
+            }
+            .probe("row1")
+            HStack(spacing: 44) {
+                Color.blue.frame(width: 40, height: 40).shadow(color: .black, radius: 6, x: 6)
+                    .frame(width: 50, height: 50).clipped().probe("clipped")
+                Color.blue.frame(width: 40, height: 40).shadow(color: .black, radius: 6, x: 6)
+                    .frame(width: 56, height: 56).clipShape(Circle()).probe("clipShape")
+                LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 50, height: 50)
+                    .mask(Circle().frame(width: 30, height: 30).offset(x: 10))
+                    .rotationEffect(.degrees(45)).probe("maskTurned")
+                LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 50, height: 50)
+                    .mask(Rectangle().frame(width: 30, height: 50).offset(x: -10))
+                    .scaleEffect(x: 0.5, y: 1, anchor: .leading).probe("maskScaled")
+            }
+            .probe("row2")
+        }
+    }
+
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested]
 }

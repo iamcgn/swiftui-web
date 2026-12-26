@@ -1,0 +1,75 @@
+{
+  "fixture" : "layout\/scene-padding",
+  "frames" : {
+    "all" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 18,
+      "y" : 30
+    },
+    "allInner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 38,
+      "y" : 50
+    },
+    "horizontal" : {
+      "height" : 20,
+      "width" : 60,
+      "x" : 86,
+      "y" : 30
+    },
+    "horizontalInner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 106,
+      "y" : 30
+    },
+    "minimum" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 182,
+      "y" : 30
+    },
+    "minimumInner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 202,
+      "y" : 50
+    },
+    "plain" : {
+      "height" : 52,
+      "width" : 52,
+      "x" : 250,
+      "y" : 30
+    },
+    "plainInner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 266,
+      "y" : 46
+    },
+    "row" : {
+      "height" : 60,
+      "width" : 284,
+      "x" : 18,
+      "y" : 30
+    },
+    "top" : {
+      "height" : 40,
+      "width" : 20,
+      "x" : 154,
+      "y" : 30
+    },
+    "topInner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 154,
+      "y" : 50
+    }
+  },
+  "size" : {
+    "height" : 120,
+    "width" : 320
+  }
+}

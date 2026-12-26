@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/symbol-scales",
+  "frames" : {
+    "sized" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "sizedDomain" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 256
+    },
+    "sizedRange" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 136
+    },
+    "sizedSmall" : {
+      "height" : 70,
+      "width" : 160,
+      "x" : 80,
+      "y" : 616
+    },
+    "styled" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 376
+    },
+    "styledMapping" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 496
+    }
+  },
+  "size" : {
+    "height" : 702,
+    "width" : 320
+  }
+}

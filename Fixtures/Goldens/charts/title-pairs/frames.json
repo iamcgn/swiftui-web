@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/title-pairs",
+  "frames" : {
+    "bothBottom" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 148
+    },
+    "bothLeading" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 280
+    },
+    "bothTop" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "bothTopTrailing" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 412
+    }
+  },
+  "size" : {
+    "height" : 548,
+    "width" : 320
+  }
+}

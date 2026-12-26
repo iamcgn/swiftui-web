@@ -1,0 +1,39 @@
+{
+  "fixture" : "charts\/legend-scales",
+  "frames" : {
+    "both" : {
+      "height" : 104,
+      "width" : 288,
+      "x" : 16,
+      "y" : 248
+    },
+    "order" : {
+      "height" : 104,
+      "width" : 288,
+      "x" : 16,
+      "y" : 480
+    },
+    "sizes" : {
+      "height" : 104,
+      "width" : 288,
+      "x" : 16,
+      "y" : 132
+    },
+    "styles" : {
+      "height" : 104,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "symbols" : {
+      "height" : 104,
+      "width" : 288,
+      "x" : 16,
+      "y" : 364
+    }
+  },
+  "size" : {
+    "height" : 600,
+    "width" : 320
+  }
+}

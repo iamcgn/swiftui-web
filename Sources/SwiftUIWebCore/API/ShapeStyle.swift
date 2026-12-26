@@ -71,17 +71,29 @@ public struct HierarchicalShapeStyle: ShapeStyle, Hashable, Sendable {
     public static let quaternary = HierarchicalShapeStyle(level: 3)
     public static let quinary = HierarchicalShapeStyle(level: 4)
 
-    package var opacity: Double { [1, 0.5, 0.35, 0.25, 0.18][min(level, 4)] }
+    /// What a level leaves of an inherited colour (measured on macOS 27.0.1,
+    /// `gradient/hierarchy`: red and blue at 128, 64, 46 and 46 of 255), as of a gradient.
+    package var opacity: Double { [1, 0.5, 0.25, 0.18, 0.18][min(level, 4)] }
+    /// The label colours' alphas on macOS with no colour inherited (`gradient/hierarchy`:
+    /// black at 216, 127, 66, 25 and 12 of 255).
+    package var labelAlpha: Double { [0.85, 0.5, 0.26, 0.1, 0.05][min(level, 4)] }
 
     /// The colour a level below the first resolves to when no foreground colour is set: the
-    /// secondary label, then on macOS the primary faded by the level; on an iPhone the tertiary
-    /// and quaternary labels are the secondary at half and 0.3 (ios/color/system: (60, 60, 67)
-    /// at 60 %, 30 % and 18 %).
+    /// secondary label, then the label colour at the level's alpha. On macOS that is black at
+    /// `labelAlpha`, and in the dark appearance white at 0.25, 0.1 and 0.05
+    /// (`gradient/hierarchy-dark`: 63, 25 and 12 of 255). On an iPhone the label is
+    /// (60, 60, 67), or (235, 235, 245) in the dark, at 0.3, then 0.18 and 0.09, or 0.16 and
+    /// 0.08 in the dark (`ios/drawing/hierarchy`, `ios/dark/hierarchy`, iOS 27.2).
     package func color(foreground: Color?, isIOS: Bool) -> Color {
         if let foreground { return foreground.opacity(opacity) }
         if level == 1 { return Color.secondary }
-        if isIOS { return Color.secondary.opacity(level == 2 ? 0.5 : 0.3) }
-        return Color.primary.opacity(opacity)
+        let index = min(level, 4) - 2
+        if isIOS {
+            return Color(storage: .dynamic(light: RGBA(r: 60, g: 60, b: 67, a: [0.3, 0.18, 0.09][index]),
+                                           dark: RGBA(r: 235, g: 235, b: 245, a: [0.3, 0.16, 0.08][index])))
+        }
+        return Color(storage: .dynamic(light: RGBA(r: 0, g: 0, b: 0, a: labelAlpha),
+                                       dark: RGBA(r: 255, g: 255, b: 255, a: [0.25, 0.1, 0.05][index])))
     }
 }
 

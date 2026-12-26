@@ -101,6 +101,24 @@ private struct Changing: View {
         #expect(runtime.probeFrames["content"] == CGRect(x: 100, y: -200, width: 100, height: 400))
     }
 
+    /// The initial offset's own anchor wins over the plain one wherever the two modifiers sit,
+    /// and a role given `nil` leaves the plain anchor standing (measured, `scroll/anchor-nesting`).
+    @Test func theInitialOffsetRoleWinsOverThePlainAnchorEitherWay() {
+        func contentY<V: View>(_ view: V) -> CGFloat? {
+            let runtime = Runtime()
+            runtime.mount(view)
+            runtime.layout(in: CGSize(width: 300, height: 200))
+            return runtime.probeFrames["content"]?.minY
+        }
+        #expect(contentY(ScrollView { rows(20) }.defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .initialOffset)) == 0)
+        #expect(contentY(ScrollView { rows(20) }.defaultScrollAnchor(.center, for: .initialOffset).defaultScrollAnchor(.bottom)) == -100)
+        #expect(contentY(ScrollView { rows(20) }.defaultScrollAnchor(nil, for: .initialOffset).defaultScrollAnchor(.bottom)) == -200)
+        #expect(contentY(ScrollView { rows(20) }.defaultScrollAnchor(.bottom).defaultScrollAnchor(.center)) == -200)
+        // Short content: the alignment role likewise.
+        #expect(contentY(ScrollView { rows(3) }.defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment)) == 0)
+        #expect(contentY(ScrollView { rows(3) }.defaultScrollAnchor(nil, for: .alignment).defaultScrollAnchor(.bottom)) == 140)
+    }
+
     @Test func wheelScrollingClampsAndChains() {
         let runtime = Runtime()
         runtime.mount(

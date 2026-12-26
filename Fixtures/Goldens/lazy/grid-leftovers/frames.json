@@ -1,0 +1,255 @@
+{
+  "fixture" : "lazy\/grid-leftovers",
+  "frames" : {
+    "adaptiveFixed" : {
+      "height" : 24,
+      "width" : 280,
+      "x" : 20,
+      "y" : 32
+    },
+    "adaptiveFixed0" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 24,
+      "y" : 32
+    },
+    "adaptiveFixed1" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 77,
+      "y" : 32
+    },
+    "adaptiveFixed2" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 130,
+      "y" : 32
+    },
+    "adaptiveFixed3" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 183,
+      "y" : 32
+    },
+    "adaptiveFixed4" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 236,
+      "y" : 32
+    },
+    "adaptiveFixed5" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 24,
+      "y" : 46
+    },
+    "adaptiveFixed6" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 77,
+      "y" : 46
+    },
+    "adaptiveFixed7" : {
+      "height" : 10,
+      "width" : 45,
+      "x" : 130,
+      "y" : 46
+    },
+    "adaptiveFlexible" : {
+      "height" : 24,
+      "width" : 280,
+      "x" : 20,
+      "y" : 0
+    },
+    "adaptiveFlexible0" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 20,
+      "y" : 0
+    },
+    "adaptiveFlexible1" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 68,
+      "y" : 0
+    },
+    "adaptiveFlexible2" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 116,
+      "y" : 0
+    },
+    "adaptiveFlexible3" : {
+      "height" : 10,
+      "width" : 136,
+      "x" : 164,
+      "y" : 0
+    },
+    "adaptiveFlexible4" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 20,
+      "y" : 14
+    },
+    "adaptiveFlexible5" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 68,
+      "y" : 14
+    },
+    "adaptiveFlexible6" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 116,
+      "y" : 14
+    },
+    "adaptiveFlexible7" : {
+      "height" : 10,
+      "width" : 136,
+      "x" : 164,
+      "y" : 14
+    },
+    "narrow" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 136
+    },
+    "narrow0" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 32,
+      "y" : 136
+    },
+    "narrow1" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 180,
+      "y" : 136
+    },
+    "narrow2" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 238,
+      "y" : 136
+    },
+    "pastLeading" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 100
+    },
+    "pastLeading0" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 6,
+      "y" : 100
+    },
+    "pastLeading1" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 164,
+      "y" : 100
+    },
+    "pastTrailing" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 118
+    },
+    "pastTrailing0" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 6,
+      "y" : 118
+    },
+    "pastTrailing1" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 164,
+      "y" : 118
+    },
+    "short" : {
+      "height" : 126,
+      "width" : 24,
+      "x" : 148,
+      "y" : 154
+    },
+    "short0" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 148,
+      "y" : 164
+    },
+    "short1" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 148,
+      "y" : 222
+    },
+    "short2" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 148,
+      "y" : 250
+    },
+    "short3" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 162,
+      "y" : 164
+    },
+    "short4" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 162,
+      "y" : 222
+    },
+    "short5" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 162,
+      "y" : 250
+    },
+    "shortLeading" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 64
+    },
+    "shortLeading0" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 20,
+      "y" : 64
+    },
+    "shortLeading1" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 68,
+      "y" : 64
+    },
+    "shortTrailing" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 82
+    },
+    "shortTrailing0" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 212,
+      "y" : 82
+    },
+    "shortTrailing1" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 260,
+      "y" : 82
+    }
+  },
+  "size" : {
+    "height" : 280,
+    "width" : 320
+  }
+}

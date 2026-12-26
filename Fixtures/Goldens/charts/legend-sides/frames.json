@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/legend-sides",
+  "frames" : {
+    "bottomTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 328
+    },
+    "custom" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 634
+    },
+    "customLegend" : {
+      "height" : 14,
+      "width" : 69.5,
+      "x" : 125.25,
+      "y" : 634
+    },
+    "leading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 226
+    },
+    "overlay" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 532
+    },
+    "spaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 430
+    },
+    "top" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 22
+    },
+    "trailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 124
+    }
+  },
+  "size" : {
+    "height" : 746,
+    "width" : 320
+  }
+}

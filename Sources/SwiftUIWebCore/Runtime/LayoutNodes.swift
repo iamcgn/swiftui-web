@@ -435,7 +435,7 @@ package func _alignedOrigin(_ child: ViewDimensions, in size: CGSize, alignment:
 package final class PaddingNode<Content: View>: UnaryLayoutModifierNode<Content, _PaddingLayout> {
     override package var changesChildSize: Bool { true }
     package var insets: EdgeInsets {
-        modifier.insets ?? EdgeInsets(modifier.edges, PlatformMetrics.defaultPadding)
+        modifier.insets ?? EdgeInsets(modifier.edges, modifier.scene ? PlatformMetrics.scenePadding : PlatformMetrics.defaultPadding)
     }
     override package func childProposal(_ proposal: ProposedViewSize) -> ProposedViewSize {
         let insets = insets
