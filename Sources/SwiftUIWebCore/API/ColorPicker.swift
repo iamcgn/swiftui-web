@@ -36,13 +36,23 @@ public struct ColorPicker<Label: View>: View {
         // Read the selection here so observation tracks the model it comes from.
         let color = selection.wrappedValue
         let well = _ColorWellHost(color: color, selection: _ColorBinding(selection), supportsOpacity: supportsOpacity, title: title)
+        if PlatformMetrics.colorWellIsRing {
+            // iOS (ios/colorpicker/basic): the label leads, the well trails, as wide as offered.
+            return AnyView(HStack(spacing: 0) {
+                if !labelsHidden {
+                    label
+                    Spacer(minLength: 8)   // not measured: the least gap
+                }
+                well
+            })
+        }
         let mode: _FormRowMode
         switch formStyle {
         case .grouped: mode = .grouped
         case .columns: mode = .firstTextBaseline
         case nil: mode = .centeredFractional
         }
-        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(well), mode: mode)
+        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(well), mode: mode))
     }
 }
 
