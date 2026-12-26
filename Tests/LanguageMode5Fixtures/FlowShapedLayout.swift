@@ -3,8 +3,9 @@
 // `Layout` when the content is `EmptyView`; its content-less initializer hands an empty
 // `@ViewBuilder` closure to the one that takes content. A `View` in its primary declaration, the
 // type is main-actor isolated while `Layout` is not, which this mode allows (Swift 6 rejects the
-// conformance), as it does over Apple's SwiftUI. Mlem's copy stopped compiling for wasm with Swift
-// 6.4.4 (a crash lowering that initializer), so building this module for wasm is half the check.
+// conformance), as it does over Apple's SwiftUI. Swift 6.4.4 crashed lowering that initializer
+// while `Layout.callAsFunction` competed with it (Mlem's copy stopped building), so building this
+// module is half the check.
 import SwiftUI
 
 public struct ColumnFlowLayout: Layout {
@@ -31,119 +32,6 @@ public struct ColumnFlowLayout: Layout {
             let size = subview.sizeThatFits(.unspecified)
             subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(size))
             y += size.height + (itemSpacing ?? 0)
-        }
-    }
-}
-
-// PROBE (temporary, to find which shape crashes Swift 6.4.4's SILGen): the same type with the
-// closure passed by label, then the trailing closure in an extension that adds no Layout.
-@frozen
-public struct ColumnFlowLabelProbe<Content: View>: View {
-    @usableFromInline let layout: ColumnFlowLayout
-    @usableFromInline let content: Content
-
-    @inlinable
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false,
-        @ViewBuilder content contentBuilder: () -> Content
-    ) {
-        content = contentBuilder()
-        layout = ColumnFlowLayout(alignment: alignment, itemSpacing: itemSpacing, columnSpacing: columnSpacing)
-    }
-
-    @inlinable
-    public var body: some View {
-        layout {
-            content
-        }
-    }
-}
-
-extension ColumnFlowLabelProbe: Animatable where Content == EmptyView {
-    public typealias AnimatableData = EmptyAnimatableData
-}
-
-extension ColumnFlowLabelProbe: Layout where Content == EmptyView {
-    @inlinable
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false
-    ) {
-        self.init(
-            alignment: alignment,
-            itemSpacing: itemSpacing,
-            columnSpacing: columnSpacing,
-            justified: justified,
-            distributeItemsEvenly: distributeItemsEvenly,
-            content: { EmptyView() }
-        )
-    }
-
-    @inlinable
-    public func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize {
-        layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
-    }
-
-    @inlinable
-    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
-        layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
-    }
-}
-
-@frozen
-public struct ColumnFlowNoLayoutProbe<Content: View>: View {
-    @usableFromInline let layout: ColumnFlowLayout
-    @usableFromInline let content: Content
-
-    @inlinable
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false,
-        @ViewBuilder content contentBuilder: () -> Content
-    ) {
-        content = contentBuilder()
-        layout = ColumnFlowLayout(alignment: alignment, itemSpacing: itemSpacing, columnSpacing: columnSpacing)
-    }
-
-    @inlinable
-    public var body: some View {
-        layout {
-            content
-        }
-    }
-}
-
-extension ColumnFlowNoLayoutProbe: Animatable where Content == EmptyView {
-    public typealias AnimatableData = EmptyAnimatableData
-}
-
-extension ColumnFlowNoLayoutProbe where Content == EmptyView {
-    @inlinable
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false
-    ) {
-        self.init(
-            alignment: alignment,
-            itemSpacing: itemSpacing,
-            columnSpacing: columnSpacing,
-            justified: justified,
-            distributeItemsEvenly: distributeItemsEvenly
-        ) {
-            EmptyView()
         }
     }
 }
