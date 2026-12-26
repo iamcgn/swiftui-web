@@ -675,6 +675,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarBoxBorderAlpha = 5.0 / 255                   // approximate: the border is barely there
     package var calendarBoxFillDark = 13.0 / 255                     // the dark appearance fills the box white at 13/255 under a 20/255 edge (dark/chrome)
     package var calendarBoxBorderAlphaDark = 20.0 / 255
+    package var calendarCardLine: CGFloat = 0.5                      // macOS 27.0.1 (datepicker/looks): the card's hairlines
+    package var calendarCardEdgeAlpha = 20.0 / 255
+    package var calendarCardBottomAlpha = 61.0 / 255
+    package var calendarCardShadowAlpha = 31.0 / 255
+    package var calendarRuleTop: CGFloat = 37                        // the rule under the weekdays: 37 ... 38 below the frame's top, 2.5 in from the card's edges
+    package var calendarRuleInset: CGFloat = 2.5
+    package var calendarNeighbourAlpha = 25.0 / 255                  // the neighbouring months' days and the rule: (230)
+    package var calendarControlDrop: CGFloat = 0.5                   // the arrows and the dot sit half a point below the title's centre
     package var calendarHeaderLeading: CGFloat = 3
     package var calendarHeaderCenter: CGFloat = 10                   // the header line's centre below the box's top
     package var calendarWeekdayCenter: CGFloat = 30
@@ -718,6 +726,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarControlTrailing: CGFloat = 6
     package var clockSize = CGSize(width: 119, height: 119)
     package var clockCenter = CGPoint(x: 60.25, y: 61.5)             // the dial overflows the view a little
+    package var clockShiftBesideCalendar = CGSize(width: -1.25, height: -2)   // datepicker/looks `both`: the dial 155.75 ... 275.75 by 14 ... 134 of the row
     package var clockRadius: CGFloat = 60
     package var clockRingWidth: CGFloat = 6
     package var clockRingTop = RGBA(red: 209.0 / 255, green: 231.0 / 255, blue: 237.0 / 255, alpha: 1)
@@ -725,14 +734,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var clockInnerShadowWidth: CGFloat = 1.5                 // approximate
     package var clockInnerShadowAlpha = 70.0 / 255                   // 185 at the top, fading out at the bottom
     package var clockFaceColor = RGBA(red: 252.0 / 255, green: 253.0 / 255, blue: 254.0 / 255, alpha: 1)
-    package var clockNumeralRadius: CGFloat = 48.5
+    package var clockNumeralRadius: CGFloat = 45
     package var clockPeriodOffset: CGFloat = 17.5
     package var clockPeriodAlpha = 85.0 / 255                        // 170
     package var clockHourHandLength: CGFloat = 36                    // approximate
     package var clockMinuteHandLength: CGFloat = 52
     package var clockHourHandWidth: CGFloat = 3.5                    // approximate
     package var clockMinuteHandWidth: CGFloat = 2.5                  // approximate
-    package var clockCapRadius: CGFloat = 4.5
+    package var clockCapRadius: CGFloat = 3.75
 
     // TextEditor (macOS 26.2: fixtures texteditor/*, Docs/elements/TextEditor.md)
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding

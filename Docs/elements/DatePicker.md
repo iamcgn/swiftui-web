@@ -134,3 +134,23 @@ spans the offered width, the label leading and the value trailing (288 × 38.5 i
 
 Tier C after the change: `datepicker/basic` 0.91 % (2.46), `datepicker/styles` 0.96 % (1.74),
 `datepicker/steps` 0.61 % (1.51), `dark/chrome` 0.28 % (0.63). The frame (W) is unchanged.
+
+2026-12-26, macOS 27.0.1 (`datepicker/looks`, `datepicker/graphical`, `datepicker/clock`): the
+graphical style in the light appearance.
+
+| | Apple | Was |
+|---|---|---|
+| Calendar card | square, opaque white, on whole pixels, 0.5 below the frame's top and 147 tall; hairlines of black at 20/255 on the top and sides, 61/255 along the bottom, a 31/255 line under it | a rounded outline at 5/255, no fill |
+| Rule | (230), 37 ... 38 below the frame's top, 2.5 in from the card's edges | none |
+| Weekdays | the secondary colour (128) | (189) |
+| Neighbouring months' days | (230) | (189) |
+| Days outside the range | (189) | same |
+| Arrows and dot | half a point lower | |
+| Clock ink | numerals, hands and cap plain black | the label colour |
+| Clock beside the calendar | the dial 1.25 left and 2 above its place alone | |
+| Clock numerals, cap | about 45 from the centre, cap radius 3.75 | 48.5, 4.5 |
+
+Tier C: `datepicker/looks` 2.69 % (4.05), `datepicker/clock` 1.24 % (1.63), `datepicker/graphical`
+1.61 % (1.72). Open on the clock: Apple's numerals are larger and sit on a flatter oval, its hands
+are thicker, and the bezel's inner shadow is wider at the top (about 5 pt) than drawn; the dark
+appearance of the card is not re-measured.

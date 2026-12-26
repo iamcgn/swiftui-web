@@ -574,7 +574,7 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
     /// The previous-month, today and next-month controls, trailing in the header row.
     package var controls: (previous: CGRect, today: CGRect, next: CGRect) {
         let box = box
-        let centerY = box.minY + PlatformMetrics.calendarHeaderCenter
+        let centerY = box.minY + PlatformMetrics.calendarHeaderCenter + PlatformMetrics.calendarControlDrop
         let arrow = PlatformMetrics.calendarArrowSize, dot = PlatformMetrics.calendarDotDiameter, gap = PlatformMetrics.calendarControlGap
         let next = CGRect(x: box.maxX - PlatformMetrics.calendarControlTrailing - arrow.width, y: centerY - arrow.height / 2, width: arrow.width, height: arrow.height)
         let today = CGRect(x: next.minX - gap - dot, y: centerY - dot / 2, width: dot, height: dot)
@@ -591,10 +591,31 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         if dark {
             list.append(.fillRRect(box, cornerRadius: PlatformMetrics.calendarBoxCornerRadius, black(PlatformMetrics.calendarBoxFillDark)))
         }
-        list.append(.strokePath(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: PlatformMetrics.calendarBoxCornerRadius, style: .circular),
-                                style: StrokeStyle(lineWidth: 1), black(dark ? PlatformMetrics.calendarBoxBorderAlphaDark : PlatformMetrics.calendarBoxBorderAlpha)))
+        if dark {
+            list.append(.strokePath(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: PlatformMetrics.calendarBoxCornerRadius, style: .circular),
+                                    style: StrokeStyle(lineWidth: 1), black(PlatformMetrics.calendarBoxBorderAlphaDark)))
+        } else {
+            // macOS 27.0.1 (datepicker/looks): a square white card on whole pixels, half a point
+            // below the frame's top, with a hairline of black at 20/255 on three sides, 61/255
+            // along the bottom and a 31/255 line under it; a (230) rule under the weekdays.
+            let line = PlatformMetrics.calendarCardLine
+            let card = CGRect(x: context.round(box.minX), y: box.minY + line, width: box.width, height: box.height - 2 * line)
+            list.append(.fillRect(card, RGBA(r: 255, g: 255, b: 255, a: 1)))
+            let edge = black(PlatformMetrics.calendarCardEdgeAlpha)
+            list.append(.fillRect(CGRect(x: card.minX, y: card.minY, width: card.width, height: line), edge))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
+            list.append(.fillRect(CGRect(x: card.maxX - line, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(PlatformMetrics.calendarCardBottomAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(PlatformMetrics.calendarCardShadowAlpha)))
+            let rule = PlatformMetrics.calendarRuleInset
+            list.append(.fillRect(CGRect(x: card.minX + rule, y: box.minY + PlatformMetrics.calendarRuleTop, width: card.width - 2 * rule, height: 1),
+                                  black(PlatformMetrics.calendarNeighbourAlpha)))
+        }
         let primary = Color.primary.resolve(in: environment)
         let grey = black(dark ? PlatformMetrics.calendarMutedAlphaDark : PlatformMetrics.calendarMutedAlpha)
+        // Light: the weekdays are the secondary colour (128), the neighbouring months' days (230).
+        let weekdayColor = dark ? grey : Color.secondary.resolve(in: environment)
+        let neighbour = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
         // Header: "Mar 2025" in 13 pt bold, the controls in the secondary colour.
         let (year, month) = visibleMonth
         let header = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .bold)
@@ -624,7 +645,7 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
             let cell = context.absoluteRect(self.cell(row: 0, column: column))
             let width = _textWidth(name, font: weekdayFont)
             _drawText(name, font: weekdayFont, lineTop: CGPoint(x: cell.midX - width / 2, y: box.minY + PlatformMetrics.calendarWeekdayCenter - weekdayLine / 2),
-                      color: grey, into: &list)
+                      color: weekdayColor, into: &list)
         }
         // Days, right-aligned 3 pt before the cell's trailing edge; the selection highlighted.
         let dayFont = _fontFor(size: PlatformMetrics.calendarDaySize)
@@ -643,7 +664,7 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
                 let text = "\(day.day)"
                 let width = _textWidth(text, font: dayFont)
                 // Days outside the picker's range are dimmed (datepicker/looks `rangeCalendar`).
-                let color = !day.inMonth ? grey : isInRange(row: row, day: day) ? primary : dimmed
+                let color = !day.inMonth ? neighbour : isInRange(row: row, day: day) ? primary : dimmed
                 _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2),
                           color: color, into: &list)
             }
@@ -822,7 +843,9 @@ package final class ClockNode: LeafNode<_ClockHost>, _Interactive {
         // Numerals around the dial and the period under the centre.
         let font = _fontFor(size: PlatformMetrics.buttonLabelSize)
         let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
-        let primary = Color.primary.resolve(in: environment)
+        // The face is light in both appearances, so its numerals, hands and cap are plain black
+        // (datepicker/looks, macOS 27.0.1: (0, 0, 0), not the label colour).
+        let primary = RGBA(r: 0, g: 0, b: 0, a: 1)
         for hour in 1...12 {
             let angle = Double.pi / 2 - Double(hour) * .pi / 6
             let text = "\(hour)"

@@ -429,7 +429,12 @@ extension _GraphicalDatePicker: View {
     package var body: some View {
         HStack(spacing: PlatformMetrics.graphicalDateTimeSpacing) {
             if components.contains(.date) { _CalendarHost(date: date, binding: binding) }
-            if components.contains(.hourAndMinute) { _ClockHost(date: date, binding: binding) }
+            if components.contains(.hourAndMinute) {
+                // Beside the calendar the dial sits up and to the left of where it is alone
+                // (datepicker/looks `both` against datepicker/clock, macOS 27.0.1).
+                let shift = components.contains(.date) ? PlatformMetrics.clockShiftBesideCalendar : .zero
+                _ClockHost(date: date, binding: binding).offset(x: shift.width, y: shift.height)
+            }
         }
     }
 }

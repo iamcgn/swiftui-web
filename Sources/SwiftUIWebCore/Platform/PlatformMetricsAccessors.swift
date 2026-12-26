@@ -97,6 +97,15 @@ extension PlatformMetrics {
     package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
     package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
     package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
+    package static var calendarCardLine: CGFloat { current.calendarCardLine }
+    package static var clockShiftBesideCalendar: CGSize { current.clockShiftBesideCalendar }
+    package static var calendarCardEdgeAlpha: Double { current.calendarCardEdgeAlpha }
+    package static var calendarCardBottomAlpha: Double { current.calendarCardBottomAlpha }
+    package static var calendarCardShadowAlpha: Double { current.calendarCardShadowAlpha }
+    package static var calendarRuleTop: CGFloat { current.calendarRuleTop }
+    package static var calendarRuleInset: CGFloat { current.calendarRuleInset }
+    package static var calendarNeighbourAlpha: Double { current.calendarNeighbourAlpha }
+    package static var calendarControlDrop: CGFloat { current.calendarControlDrop }
     package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
     package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
     package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
