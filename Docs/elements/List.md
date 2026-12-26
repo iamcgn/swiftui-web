@@ -336,6 +336,18 @@ the lifted reorder row's exact look. Rows are lazy since 2026-10-12 (pf-perf): a
 a list creates rows a viewport ahead of the visible region, as a lazy stack's does
 (`Docs/elements/Performance.md`).
 
+## iOS: a row's height is a whole number of pixels (iOS 27.2, `ios/dark/form-controls`, 2026-12-26)
+
+A gauge's row content is 55.31 pt tall (a 21.31 pt body label over a 16 pt bar and the caption
+labels), which with the row's 15 pt insets is 85.31 pt. On the 2x simulator the row is
+85.5 pt: the gauge sits at y 320.595 and the next row's content at 406.0, where an unrounded
+row would put them at 320.5 and 405.81. So a row's height is rounded up to a whole pixel and
+its content is centred in the rounded height (the 0.095 pt above the gauge is half of the
+0.19 added). Rows whose height is already a whole pixel (every other iOS list golden) are
+unchanged. Ours: `ListContentNode` rounds `(height × displayScale)` up on iOS
+(`IOSListRowPixelTests`). Not measured: a 3x device (the rule is applied at the display's
+scale), macOS (unrounded, as its goldens show).
+
 ## iOS: a list set in from the window's edge (iOS 27.2, `ios/list/inset-margins`, 2026-12-26)
 
 Two identical simulator captures. A grouped list's cards are 16 pt from the list's edges

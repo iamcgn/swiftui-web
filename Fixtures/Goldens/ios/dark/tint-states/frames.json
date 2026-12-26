@@ -1,0 +1,123 @@
+{
+  "fixture" : "ios\/dark\/tint-states",
+  "frames" : {
+    "blue" : {
+      "height" : 38.5,
+      "width" : 55.5,
+      "x" : 16,
+      "y" : 184.75
+    },
+    "borderedDestructive" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 126,
+      "y" : 87.75
+    },
+    "borderedDestructiveDisabled" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 126,
+      "y" : 136.25
+    },
+    "borderedDisabled" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 126,
+      "y" : 39.25
+    },
+    "borderedOwn" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 126,
+      "y" : 233.25
+    },
+    "gray" : {
+      "height" : 38.5,
+      "width" : 55.5,
+      "x" : 246,
+      "y" : 184.75
+    },
+    "orange" : {
+      "height" : 38.5,
+      "width" : 55.5,
+      "x" : 73.5,
+      "y" : 184.75
+    },
+    "plainDestructive" : {
+      "height" : 24.5,
+      "width" : 36.5,
+      "x" : 229,
+      "y" : 94.75
+    },
+    "plainDestructiveDisabled" : {
+      "height" : 24.5,
+      "width" : 36.5,
+      "x" : 229,
+      "y" : 143.25
+    },
+    "plainDisabled" : {
+      "height" : 24.5,
+      "width" : 36.5,
+      "x" : 229,
+      "y" : 46.25
+    },
+    "plainOwn" : {
+      "height" : 24.5,
+      "width" : 36.5,
+      "x" : 229,
+      "y" : 240.25
+    },
+    "prominentDestructive" : {
+      "height" : 38.5,
+      "width" : 102,
+      "x" : 16,
+      "y" : 87.75
+    },
+    "prominentDestructiveDisabled" : {
+      "height" : 38.5,
+      "width" : 102,
+      "x" : 16,
+      "y" : 136.25
+    },
+    "prominentDisabled" : {
+      "height" : 38.5,
+      "width" : 102,
+      "x" : 16,
+      "y" : 39.25
+    },
+    "prominentOwn" : {
+      "height" : 38.5,
+      "width" : 102,
+      "x" : 16,
+      "y" : 233.25
+    },
+    "purple" : {
+      "height" : 38.5,
+      "width" : 55.5,
+      "x" : 188.5,
+      "y" : 184.75
+    },
+    "sliderDisabled" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 319.75
+    },
+    "toggleDisabled" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 281.75
+    },
+    "yellow" : {
+      "height" : 38.5,
+      "width" : 55.5,
+      "x" : 131,
+      "y" : 184.75
+    }
+  },
+  "size" : {
+    "height" : 390,
+    "width" : 320
+  }
+}

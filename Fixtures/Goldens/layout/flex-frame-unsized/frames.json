@@ -1,0 +1,243 @@
+{
+  "fixture" : "layout\/flex-frame-unsized",
+  "frames" : {
+    "aligned" : {
+      "height" : 30,
+      "width" : 40,
+      "x" : 195,
+      "y" : 104
+    },
+    "alignedIn" : {
+      "height" : 12,
+      "width" : 12,
+      "x" : 223,
+      "y" : 122
+    },
+    "horizontal" : {
+      "height" : 20,
+      "width" : 50,
+      "x" : 101,
+      "y" : 109
+    },
+    "horizontalIn" : {
+      "height" : 30,
+      "width" : 50,
+      "x" : 101,
+      "y" : 104
+    },
+    "ideal" : {
+      "height" : 16,
+      "width" : 24,
+      "x" : 265,
+      "y" : 64
+    },
+    "idealIn" : {
+      "height" : 16,
+      "width" : 24,
+      "x" : 265,
+      "y" : 64
+    },
+    "idealMin" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 301,
+      "y" : 57
+    },
+    "idealMinIn" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 301,
+      "y" : 57
+    },
+    "infinity" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 343,
+      "y" : 67
+    },
+    "infinityIn" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 343,
+      "y" : 67
+    },
+    "maxBoth" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 169,
+      "y" : 69
+    },
+    "maxBothIn" : {
+      "height" : 6,
+      "width" : 10,
+      "x" : 169,
+      "y" : 69
+    },
+    "minBoth" : {
+      "height" : 30,
+      "width" : 50,
+      "x" : 107,
+      "y" : 57
+    },
+    "minBothIn" : {
+      "height" : 30,
+      "width" : 50,
+      "x" : 107,
+      "y" : 57
+    },
+    "minHeight" : {
+      "height" : 40,
+      "width" : 10,
+      "x" : 243,
+      "y" : 52
+    },
+    "minHeightIn" : {
+      "height" : 40,
+      "width" : 10,
+      "x" : 243,
+      "y" : 52
+    },
+    "minWidth" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 191,
+      "y" : 67
+    },
+    "minWidthIn" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 191,
+      "y" : 67
+    },
+    "padded" : {
+      "height" : 20,
+      "width" : 40,
+      "x" : 319,
+      "y" : 109
+    },
+    "paddedIn" : {
+      "height" : 12,
+      "width" : 32,
+      "x" : 323,
+      "y" : 113
+    },
+    "scroll" : {
+      "height" : 50,
+      "width" : 200,
+      "x" : 130,
+      "y" : 146
+    },
+    "scrollIdeal" : {
+      "height" : 30,
+      "width" : 58.666666666666686,
+      "x" : 271.33333333333331,
+      "y" : 146
+    },
+    "scrollIdealIn" : {
+      "height" : 30,
+      "width" : 58.666666666666686,
+      "x" : 271.33333333333331,
+      "y" : 146
+    },
+    "scrollMax" : {
+      "height" : 6,
+      "width" : 58.666666666666657,
+      "x" : 200.66666666666666,
+      "y" : 158
+    },
+    "scrollMaxIn" : {
+      "height" : 6,
+      "width" : 58.666666666666657,
+      "x" : 200.66666666666666,
+      "y" : 158
+    },
+    "scrollMin" : {
+      "height" : 30,
+      "width" : 58.666666666666657,
+      "x" : 130,
+      "y" : 146
+    },
+    "scrollMinIn" : {
+      "height" : 30,
+      "width" : 58.666666666666657,
+      "x" : 130,
+      "y" : 146
+    },
+    "scrollRow" : {
+      "height" : 30,
+      "width" : 200,
+      "x" : 130,
+      "y" : 146
+    },
+    "sideColumn" : {
+      "height" : 40,
+      "width" : 30,
+      "x" : 130,
+      "y" : 208
+    },
+    "sideMax" : {
+      "height" : 18,
+      "width" : 6,
+      "x" : 142,
+      "y" : 230
+    },
+    "sideMaxIn" : {
+      "height" : 18,
+      "width" : 6,
+      "x" : 142,
+      "y" : 230
+    },
+    "sideMin" : {
+      "height" : 18,
+      "width" : 30,
+      "x" : 130,
+      "y" : 208
+    },
+    "sideMinIn" : {
+      "height" : 18,
+      "width" : 30,
+      "x" : 130,
+      "y" : 208
+    },
+    "sideScroll" : {
+      "height" : 40,
+      "width" : 200,
+      "x" : 130,
+      "y" : 208
+    },
+    "stack" : {
+      "height" : 196,
+      "width" : 258,
+      "x" : 101,
+      "y" : 52
+    },
+    "text" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 247,
+      "y" : 104
+    },
+    "textIn" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 259.5,
+      "y" : 111
+    },
+    "vertical" : {
+      "height" : 30,
+      "width" : 20,
+      "x" : 163,
+      "y" : 104
+    },
+    "verticalIn" : {
+      "height" : 30,
+      "width" : 50,
+      "x" : 148,
+      "y" : 104
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 460
+  }
+}

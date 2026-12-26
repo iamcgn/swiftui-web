@@ -271,7 +271,14 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 if editingAccessories, canMove(element) { insets.trailing += PlatformMetrics.listEditGripWidth }
                 let available = max(0, contentWidth - insets.leading - insets.trailing)
                 let size = element.node.sizeThatFits(ProposedViewSize(width: available, height: nil))
-                let height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight, size.height + insets.top + insets.bottom)
+                var height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight, size.height + insets.top + insets.bottom)
+                // iOS rounds a row's height up to a whole pixel and centres the content in it
+                // (ios/dark/form-controls: a 55.31 pt gauge makes an 85.5 pt row at 2x, the
+                // gauge 15.1 below its top).
+                if iOSLayout {
+                    let scale = max(1, environment.displayScale)
+                    height = (height * scale - 0.001).rounded(.up) / scale
+                }
                 element.frame = CGRect(x: 0, y: y, width: width, height: height)
                 let contentY = y + (height - size.height) / 2
                 let shift = swipe?.row == index ? presentedSwipeOffset(swipe!) : 0

@@ -156,14 +156,18 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu, .radioGroup:
             if isIOS && style == .menu {
                 // iOS: the value in the accent colour (secondary inside a row), body font.
-                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : Color.accentColor
+                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : environment._tintOrAccent
                 font = .body
             } else {
-                color = enabled ? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
+                // macOS under a tint (paint/tint): a pop-up's value in the tint.
+                color = enabled ? (style == .menu ? environment._tint : nil) ?? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
                 if style == .menu { font = .system(size: popUp.fontSize) }
             }
         }
-        return AnyView(Text(title).font(font).foregroundColor(color))
+        // Redacted (redacted/controls, ios/redacted/controls): a segment's bar is its title's
+        // ink undimmed, and so is an iOS menu picker's value; a macOS pop-up's is the plain ink.
+        let ownInk: Color? = style == .segmented || (isIOS && style == .menu) ? color : nil
+        return AnyView(Text(title).font(font).foregroundColor(color).environment(\._placeholderInk, ownInk))
     }
 
     private func mountChildren(force: Bool) {
@@ -453,13 +457,16 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             chevrons.move(to: CGPoint(x: x0, y: midY + feet))
             chevrons.addLine(to: CGPoint(x: midX, y: midY + feet + rise))
             chevrons.addLine(to: CGPoint(x: x1, y: midY + feet))
-            let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : Color.accentColor.resolve(in: environment)
+            let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : environment._tintOrAccent.resolve(in: environment)
             list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round), tint))
             return
         }
         let popUp = popUp
+        // Under a tint (paint/tint, macOS 27): the tint at 13/255 under a value and chevrons in it.
+        let tint = enabled ? environment._tint?.resolve(in: environment) : nil
+        let tintAlpha = environment._isDark ? PlatformMetrics.buttonTintedFillAlphaDark : PlatformMetrics.buttonTintedFillAlpha
         list.append(.fillRRect(control, cornerRadius: popUp.cornerRadius ?? control.height / 2,
-                               black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+                               tint?.multiplyingAlpha(by: tintAlpha) ?? black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
         if let shown = options.first(where: isSelected)?.shown {
             shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
         }
@@ -474,8 +481,15 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         chevrons.move(to: CGPoint(x: x0, y: midY + popUp.downFeet))
         chevrons.addLine(to: CGPoint(x: midX, y: midY + popUp.downFeet + popUp.chevronRise))
         chevrons.addLine(to: CGPoint(x: x1, y: midY + popUp.downFeet))
+        if environment._drawsPlaceholders {
+            // Redacted (redacted/controls): a square of the ink where the chevrons were.
+            let side = PlatformMetrics.popUpPlaceholderSquare
+            let square = CGRect(x: ((midX - side / 2) * 2).rounded() / 2, y: ((midY - side / 2) * 2).rounded() / 2, width: side, height: side)
+            list.append(.fillRect(square, environment._ink(PlatformMetrics.placeholderInkAlpha)))
+            return
+        }
         let style = StrokeStyle(lineWidth: popUp.stroke, lineCap: .round, lineJoin: .round)
-        list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
+        list.append(.strokePath(chevrons, style: style, tint ?? black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
     }
 
     private func paintSegmented(into list: inout DisplayList, context: PaintContext) {
@@ -709,7 +723,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             // shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
             // disabled slider is the same drawing at half opacity as one layer (the thumb hides
             // the track under it).
-            let accent = Color.accentColor.resolve(in: environment)
+            let accent = environment._controlAccent
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent))
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
@@ -744,7 +758,10 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         if enabled, runtime.controlsShowAccent {
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, environment._controlAccent))
         } else {
-            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+            // A disabled fill reads 37/255 where it lies, the track's 25 included (slider/basic).
+            let trackAlpha = PlatformMetrics.sliderTrackAlpha
+            let disabled = max(0, 1 - (1 - PlatformMetrics.sliderDisabledFilledAlpha) / (1 - trackAlpha))
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : disabled)))
         }
         if let ticks = view.ticks {
             appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
@@ -765,7 +782,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         guard environment._sliderThumbVisibility != .hidden else { return }
         let knobSize = PlatformMetrics.sliderKnobSize
         let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.minY + (bounds.height - knobSize.height) / 2, width: knobSize.width, height: knobSize.height)
-        if enabled {
+        if enabled || PlatformMetrics.sliderDisabledKnobKeepsShadow {
             // The knob's blurred shadow (slider/basic pixels: 17/255 at the bottom edge fading
             // over 4.5 pt, 6/255 at the top: black at a tenth, sigma 2, a point down).
             list.append(.beginShadow(black(PlatformMetrics.sliderKnobShadowAlpha), radius: PlatformMetrics.sliderKnobShadowRadius,
@@ -898,6 +915,15 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             let half = PlatformMetrics.stepperGlyphSize / 2, midY = bounds.midY
             var glyphs = Path()
             let minusX = bounds.minX + PlatformMetrics.stepperMinusCenterX, plusX = bounds.minX + PlatformMetrics.stepperPlusCenterX
+            if environment._drawsPlaceholders {
+                // Redacted (ios/redacted/controls): a 16.5 pt square of the ink for each glyph.
+                let side = PlatformMetrics.stepperPlaceholderSquare
+                for x in [minusX, plusX] {
+                    let square = CGRect(x: ((x - side / 2) * 2).rounded() / 2, y: ((midY - side / 2) * 2).rounded() / 2, width: side, height: side)
+                    list.append(.fillRect(square, black(PlatformMetrics.placeholderInkAlpha)))
+                }
+                return
+            }
             glyphs.move(to: CGPoint(x: minusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: minusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))

@@ -12,6 +12,20 @@ private extension HorizontalAlignment {
     static let guideCrossingColumn = HorizontalAlignment(GuideCrossingColumn.self)
 }
 
+/// Answers half of what it is offered plus 30 on each axis, so offering it its own answer
+/// gives a different size again; it places its subviews a quarter of the placement offer
+/// wide and high, which shows what offer it was placed with (layout/stack-offer).
+private struct HalfPlusThirtyLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: (proposal.width ?? 100) / 2 + 30, height: (proposal.height ?? 100) / 2 + 30)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let offer = ProposedViewSize(width: (proposal.width ?? 0) / 4, height: (proposal.height ?? 0) / 4)
+        for subview in subviews { subview.place(at: bounds.origin, anchor: .topLeading, proposal: offer) }
+    }
+}
+
 /// A layout that places its subviews at its origin and answers an explicit top only when it
 /// is given one.
 private struct GuideCrossingLayout: Layout {
@@ -325,6 +339,174 @@ public enum LayoutFixtures {
     /// for an edge (a to e, k, l), an outer stack asking for an edge (f) or for a guide of its
     /// own through a VStack, an HStack, a GroupBox and a ZStack (g to j), and two children with
     /// different values for that guide in one stack (m, n).
+    /// What a stack offers a child when it places it: the share of the sizing pass, or the
+    /// child's answer. Each `…Offer` marker is a quarter of the placement offer.
+    public static let stackOffer = Fixture("layout/stack-offer", size: CGSize(width: 440, height: 420)) { stackOfferBody() }
+
+    @MainActor static func stackOfferBody() -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                Color.red.frame(width: 112, height: 20)
+                Color.blue.frame(width: 96, height: 20)
+                HalfPlusThirtyLayout { Color.green.probe("hOffer") }
+                    .background(Color.gray.opacity(0.3)).probe("hHalf")
+            }
+            .frame(height: 60).probe("hRow")
+            HStack(spacing: 16) {
+                HalfPlusThirtyLayout { Color.green.probe("pairOfferA") }
+                    .background(Color.gray.opacity(0.3)).probe("pairA")
+                HalfPlusThirtyLayout { Color.green.probe("pairOfferB") }
+                    .background(Color.gray.opacity(0.3)).probe("pairB")
+                Color.orange.frame(height: 20).probe("pairRest")
+            }
+            .frame(height: 60).probe("pairRow")
+            HStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Color.red.frame(width: 20, height: 40)
+                    Color.blue.frame(width: 20, height: 30)
+                    HalfPlusThirtyLayout { Color.green.probe("vOffer") }
+                        .background(Color.gray.opacity(0.3)).probe("vHalf")
+                }
+                .frame(width: 100).probe("vColumn")
+                VStack(spacing: 8) {
+                    HalfPlusThirtyLayout { Color.green.probe("framedOffer") }
+                        .background(Color.gray.opacity(0.3)).probe("framedHalf")
+                }
+                .frame(width: 100, height: 120).probe("framedColumn")
+                HalfPlusThirtyLayout { Color.green.probe("paddedOffer") }
+                    .background(Color.gray.opacity(0.3)).probe("paddedHalf")
+                    .padding(10).probe("padded")
+            }
+            .probe("columns")
+        }
+        .probe("stack")
+    }
+
+    /// A stack offered no size across its axis (under `fixedSize`, in a scroll view): what its
+    /// flexible children are offered across once the stack knows its own cross size.
+    public static let fixedStackCross = Fixture("layout/fixed-stack-cross", size: CGSize(width: 460, height: 360)) { fixedStackCrossBody() }
+
+    @MainActor static func fixedStackCrossBody() -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20, idealHeight: 10).probe("s1")
+                    Color.blue.frame(width: 10, height: 30).probe("s2")
+                    Color.green.probe("s3")
+                }
+                .fixedSize().probe("hstack")
+                VStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20, idealHeight: 10).probe("v1")
+                    Color.blue.frame(width: 30, height: 10)
+                    Color.green.probe("v3")
+                }
+                .fixedSize().probe("vstack")
+                ZStack {
+                    Color.red.probe("zs1")
+                    Color.blue.frame(width: 30, height: 20)
+                }
+                .fixedSize().probe("zstackFixed")
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20).probe("h1")
+                    Color.blue.frame(width: 10, height: 30)
+                }
+                .fixedSize(horizontal: true, vertical: false).frame(height: 40).probe("hstackHorizontal")
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20).probe("hv1")
+                    Color.blue.frame(width: 10, height: 30)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(width: 60).probe("hstackVertical")
+            }
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    Divider().probe("divider")
+                    Color.red.frame(minHeight: 5, maxHeight: 25).probe("capped")
+                    Color.green.frame(width: 12).probe("wide")
+                    Color.orange.aspectRatio(2, contentMode: .fit).probe("ratio")
+                }
+                .fixedSize().probe("mixed")
+                VStack(spacing: 4) {
+                    Color.blue.frame(width: 60, height: 10)
+                    Divider().probe("vDivider")
+                    Color.red.frame(height: 8).probe("vWide")
+                    Color.orange.aspectRatio(2, contentMode: .fit).probe("vRatio")
+                }
+                .fixedSize().probe("vMixed")
+                ZStack(alignment: .topLeading) {
+                    Color.blue.frame(width: 40, height: 30)
+                    Color.red.frame(maxWidth: 20, maxHeight: 50).probe("zCapped")
+                    Color.green.frame(width: 60, height: 6).probe("zWide")
+                }
+                .fixedSize().probe("zMixed")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 30)
+                    VStack(spacing: 2) {
+                        Color.red.probe("nested1")
+                        Color.green.frame(width: 16, height: 6)
+                    }
+                    .probe("nested")
+                }
+                .fixedSize().probe("outer")
+            }
+            ScrollView {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 24)
+                    Color.red.probe("scrolled")
+                    Divider().probe("scrolledDivider")
+                    Color.green.frame(width: 10)
+                }
+                .probe("scrollRow")
+            }
+            .frame(width: 200, height: 60).probe("scroll")
+        }
+        .probe("stack")
+    }
+
+    /// Flexible frames offered no size (under `fixedSize`, in a scroll view): the size the
+    /// frame takes, and what its content is offered inside it.
+    public static let flexFrameUnsized = Fixture("layout/flex-frame-unsized", size: CGSize(width: 460, height: 300)) { flexFrameUnsizedBody() }
+
+    @MainActor static func flexFrameUnsizedBody() -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Color.green.probe("minBothIn").frame(minWidth: 50, maxWidth: 80, minHeight: 30).fixedSize().probe("minBoth")
+                Color.orange.probe("maxBothIn").frame(maxWidth: 30, maxHeight: 6).fixedSize().probe("maxBoth")
+                Color.red.probe("minWidthIn").frame(minWidth: 40).fixedSize().probe("minWidth")
+                Color.blue.probe("minHeightIn").frame(minHeight: 40).fixedSize().probe("minHeight")
+                Color.purple.probe("idealIn").frame(idealWidth: 24, maxWidth: 60, idealHeight: 16).fixedSize().probe("ideal")
+                Color.pink.probe("idealMinIn").frame(minWidth: 30, idealWidth: 20, minHeight: 8, idealHeight: 30, maxHeight: 20).fixedSize().probe("idealMin")
+                Color.teal.probe("infinityIn").frame(maxWidth: .infinity, maxHeight: .infinity).fixedSize().probe("infinity")
+            }
+            HStack(spacing: 12) {
+                Color.green.probe("horizontalIn").frame(minWidth: 50, minHeight: 30).fixedSize(horizontal: true, vertical: false).frame(height: 20).probe("horizontal")
+                Color.orange.probe("verticalIn").frame(minWidth: 50, minHeight: 30).fixedSize(horizontal: false, vertical: true).frame(width: 20).probe("vertical")
+                Color.red.frame(width: 12, height: 12).probe("alignedIn")
+                    .frame(minWidth: 40, minHeight: 30, alignment: .bottomTrailing).fixedSize().probe("aligned")
+                Text("Apple").probe("textIn").frame(minWidth: 60, minHeight: 30).fixedSize().probe("text")
+                Color.blue.probe("paddedIn").padding(4).frame(minWidth: 40, minHeight: 20).fixedSize().probe("padded")
+            }
+            ScrollView {
+                HStack(spacing: 12) {
+                    Color.green.probe("scrollMinIn").frame(minHeight: 30).probe("scrollMin")
+                    Color.orange.probe("scrollMaxIn").frame(maxHeight: 6).probe("scrollMax")
+                    Color.red.probe("scrollIdealIn").frame(idealHeight: 16, maxHeight: 40).probe("scrollIdeal")
+                }
+                .probe("scrollRow")
+            }
+            .frame(width: 200, height: 50).probe("scroll")
+            ScrollView(.horizontal) {
+                VStack(spacing: 4) {
+                    Color.green.probe("sideMinIn").frame(minWidth: 30).probe("sideMin")
+                    Color.orange.probe("sideMaxIn").frame(maxWidth: 6).probe("sideMax")
+                }
+                .probe("sideColumn")
+            }
+            .frame(width: 200, height: 40).probe("sideScroll")
+        }
+        .probe("stack")
+    }
+
     public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -439,7 +621,7 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [guideCrossing, viewThatFits, 
+    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

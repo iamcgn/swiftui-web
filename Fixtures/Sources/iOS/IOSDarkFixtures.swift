@@ -164,9 +164,39 @@ public enum IOSDarkFixtures {
         .probe("nav")
     }.platform(.iOS).colorScheme(.dark)
 
+    public static let tint = Fixture("ios/color/tint", size: CGSize(width: 320, height: 420)) { PaintFixtures.tintSamples(radio: false) }.platform(.iOS)
+    public static let darkTint = Fixture("ios/dark/tint", size: CGSize(width: 320, height: 420)) { PaintFixtures.tintSamples(radio: false) }
+        .platform(.iOS).colorScheme(.dark)
     public static let accent = Fixture("ios/color/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }.platform(.iOS)
     public static let darkAccent = Fixture("ios/dark/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }
         .colorScheme(.dark).platform(.iOS)
 
-    public static let all: [Fixture] = [accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
+    /// The form controls measured in light (ios/picker/form, ios/colorpicker/form,
+    /// ios/gauge/basic) in the dark appearance: an inline picker's rows and checkmark, a
+    /// navigation link picker (disabled here, with no stack), a colour well, a gauge and a progress bar.
+    public static let darkFormControls = Fixture("ios/dark/form-controls", size: CGSize(width: 320, height: 620)) {
+        Form {
+            Picker("Flavour", selection: .constant("Mint")) {
+                Text("Vanilla").probe("vanilla").tag("Vanilla")
+                Text("Mint").probe("mint").tag("Mint")
+            }
+            .pickerStyle(.inline)
+            Section {
+                Picker("Linked", selection: .constant(2)) {
+                    Text("One").tag(1)
+                    Text("Two").tag(2)
+                }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
+                .pickerStyle(.navigationLink)
+                #endif
+                .probe("link")
+                ColorPicker("Row", selection: .constant(Color(red: 1, green: 0, blue: 1))).probe("well")
+                Gauge(value: 0.6) { Text("Level") }.probe("gauge")
+                Gauge(value: 0.4) { Text("Cap") }.gaugeStyle(.accessoryLinearCapacity).probe("capacity")
+                ProgressView(value: 0.3).probe("progress")
+            }
+        }
+    }.platform(.iOS).colorScheme(.dark)
+
+    public static let all: [Fixture] = [darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }

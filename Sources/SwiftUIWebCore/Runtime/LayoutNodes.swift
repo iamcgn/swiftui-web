@@ -260,8 +260,14 @@ open class UnaryLayoutModifierNode<Content: View, Modifier: ViewModifier>:
         return dims
     }
 
+    /// The offer the child is placed with inside `size`; the sizing offer unless a subclass
+    /// says otherwise (a flexible frame offered nothing).
+    package func placementProposal(_ proposal: ProposedViewSize, in size: CGSize) -> ProposedViewSize {
+        childProposal(proposal)
+    }
+
     package func placeTarget(_ target: ViewNode, in bounds: CGRect, proposal: ProposedViewSize, by placer: ViewNode) {
-        let cp = childProposal(proposal)
+        let cp = placementProposal(proposal, in: bounds.size)
         let childDims = target.dimensions(in: cp)
         let origin = childOrigin(childDims, in: bounds.size)
         target.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
@@ -400,9 +406,23 @@ package final class FlexFrameNode<Content: View>: UnaryLayoutModifierNode<Conten
             height: clampedProposal(proposal.height, min: modifier.minHeight, ideal: modifier.idealHeight, max: modifier.maxHeight))
     }
 
+    /// Offered nothing on an axis it constrains (under `fixedSize`, in a scroll view), the
+    /// frame places its content with the size it resolved to there: a colour in
+    /// `frame(minWidth: 50).fixedSize()` fills the 50, and one in `frame(maxHeight: 6)` is 6
+    /// high, not its ideal 10 (layout/flex-frame-unsized).
+    override package func placementProposal(_ proposal: ProposedViewSize, in size: CGSize) -> ProposedViewSize {
+        var result = childProposal(proposal)
+        if proposal.width == nil, modifier.minWidth != nil || modifier.maxWidth != nil, size.width.isFinite { result.width = size.width }
+        if proposal.height == nil, modifier.minHeight != nil || modifier.maxHeight != nil, size.height.isFinite { result.height = size.height }
+        return result
+    }
+
     private func resolve(proposal: CGFloat?, child: CGFloat, min: CGFloat?, ideal: CGFloat?, max: CGFloat?) -> CGFloat {
         guard let proposal else {
-            return (ideal ?? child).clamped(min, max)
+            // An ideal above the maximum stands (30 for `idealHeight: 30, maxHeight: 20`); one
+            // below the minimum gives way to it (layout/flex-frame-unsized `idealMin`).
+            if let ideal { return Swift.max(ideal, min ?? ideal) }
+            return child.clamped(min, max)
         }
         if max != nil {
             return proposal.clamped(min, max)

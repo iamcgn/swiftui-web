@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/dark\/form-controls",
+  "frames" : {
+    "capacity" : {
+      "height" : 32.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 406
+    },
+    "gauge" : {
+      "height" : 55.30908203125,
+      "width" : 248,
+      "x" : 36,
+      "y" : 320.595458984375
+    },
+    "link" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 207.25
+    },
+    "mint" : {
+      "height" : 24.5,
+      "width" : 33.5,
+      "x" : 36,
+      "y" : 116.25
+    },
+    "progress" : {
+      "height" : 4,
+      "width" : 248,
+      "x" : 36,
+      "y" : 479.5
+    },
+    "vanilla" : {
+      "height" : 24.5,
+      "width" : 49.5,
+      "x" : 36,
+      "y" : 60.25
+    },
+    "well" : {
+      "height" : 28,
+      "width" : 248,
+      "x" : 36,
+      "y" : 262.5
+    }
+  },
+  "size" : {
+    "height" : 620,
+    "width" : 320
+  }
+}

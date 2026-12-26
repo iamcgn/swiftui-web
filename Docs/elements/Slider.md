@@ -82,6 +82,23 @@ Two identical captures each. Frames are the 26.2 ones outside a form.
 
 Tier C: `slider/basic` 1.19 % (6.06 % before), `slider/steps` at most 0.85 % (4.98 %).
 
+## macOS 27.0.1 details read from the goldens' pixels (2026-12-26)
+
+Read from the committed `slider/basic` golden (macOS 27.0.1), which Tier C passed with these
+differences inside its tolerance:
+
+- A minimum or maximum value label stands 4 pt from the track ("Min" ends at 70.5, the track
+  runs 74.5 to 296, "Max" starts at 300). Ours used the label spacing, 8
+  (`sliderValueLabelSpacing`).
+- A disabled slider: the fill reads black at 37/255 where it lies, with no track showing
+  through, and the knob is drawn as the enabled one, shadow included. Ours painted 37/255 over
+  the track's 25/255 (197 on white where Apple's is 218) and a knob with no shadow, so the
+  knob vanished on a white ground.
+
+Probe differences over 8/255 on that golden: `disabled` 20.8 to 5.9 %, `minMax` 4.5 to 3.8 %.
+Left: in the 18.5 pt label rows Apple's track is 6 pt tall (a pixel more on each side than
+the 5 pt track of a 16 pt row); ours stays 5.
+
 ## Not yet covered
 
 The focused (accent) fill, keyboard control and `onEditingChanged` for keyboard changes, ideal

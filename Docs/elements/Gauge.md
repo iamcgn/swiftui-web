@@ -77,6 +77,11 @@ widths in frames of those heights, and the fixture carries no probes on them. Th
 marker halos are painted white rather than cut out of the track, and the dark appearance is
 not measured.
 
+Dark (`ios/dark/form-controls`, 2026-12-26): the capacity bar's track is (50, 50, 54) over a
+form's (28, 28, 30) card (ours white at 26/255, (51, 51, 53)); the accessory capacity bar's
+track is the progress bar's dark one, (120, 120, 128) at 92/255. The accessory rings and the
+knob track are not measured in dark.
+
 ## Not yet covered
 
 Marked value labels, the watchOS tinted accessory looks, the exact marker halo radius and the

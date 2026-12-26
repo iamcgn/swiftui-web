@@ -115,6 +115,61 @@ fills with `buttonProminentFill` unless the app has an accent of its own. Not me
 the controls paint for a custom accent or tint (ours paint that colour unchanged), and the
 other macOS accent settings (graphite and the colours).
 
+## A tint on the controls (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`paint/tint`, `dark/tint`, `ios/color/tint` and `ios/dark/tint`: the accent column again with
+bordered, default and menu-picker controls added, all under `tint(.red)`. Two captures each,
+identical. Red is (255, 56, 60), in dark (255, 66, 69).
+
+| | macOS | iOS |
+|---|---|---|
+| `Color.accentColor` | stays the accent | stays the accent |
+| `.tint` style | the tint | the tint |
+| Prominent button | fills with the tint | fills with the tint |
+| Bordered and default button | label in the tint over the tint at 13/255, both appearances (untinted: the ink at 19/255 under a label-colour title) | label in the tint over the tint at 46/255, 51/255 in dark (untinted: the grey fill); the default borderless label in the tint |
+| Menu picker | value and chevrons in the tint over the tint at 13/255 | value and chevrons in the tint |
+| Checkbox, radio button, slider fill | the tint 2.4 % towards black: (249, 55, 59); in dark 2.4 % towards white: (255, 71, 74) | (no checkbox) the slider fills with the tint itself |
+| Switch | no tint in the harness's window (grey) | the tint |
+| Segmented picker | no tint | no tint |
+| Progress bar | no tint in the harness's window (grey) | the tint |
+
+The shade is the same step the accent takes on macOS ((0, 122, 255) fills (0, 120, 249), in
+dark (6, 126, 255)); the accent's measured constants stay, a tint goes through
+`EnvironmentValues._controlShaded`. Ours drew every button and pop-up as if untinted on both
+platforms, the iOS slider and menu picker in the accent, and the macOS checkbox, radio button
+and slider in the unshaded tint. Tier C before and after: `paint/tint` 2.08 to 0.25 %,
+`dark/tint` 2.06 to 0.25 %, `ios/color/tint` 4.24 to 0.86 %, `ios/dark/tint` 4.36 to 1.01 %.
+
+Not measured: a tinted button pressed, a tint on a key window's switch and progress bar, the
+2.4 % step for tints other than red (it is fitted to red and the accent).
+
+### Disabled, destructive and other tints (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`paint/tint-states`, `dark/tint-states`, `ios/color/tint-states`, `ios/dark/tint-states` (two
+identical captures each): buttons under `tint(.red)`, disabled; destructive ones under
+`tint(.green)`, enabled and disabled; a row tinted green inside the red; bordered buttons in
+blue, orange, yellow, purple and gray.
+
+| | macOS | iOS |
+|---|---|---|
+| Bordered or default, disabled | keeps the tint: label at 82/255 over the tint at 7/255 | the untinted disabled look (grey fill, grey label) |
+| Prominent, disabled | the tint at 176/255 under a pale label | the untinted disabled look |
+| Destructive, bordered | the tint (green label over green at 13/255), not red | the tint (green over green at 46/255) |
+| Destructive, prominent | filled with the tint | filled with the tint |
+| Destructive, borderless | (the default style is bordered) | stays red |
+| A tint inside a tint | the inner one | the inner one |
+| Bordered fill by tint | 13/255 for every colour, light and dark | 46/255 light, 64/255 dark; red is 51/255 in dark and yellow 51/255 in light |
+
+Ours drew a disabled macOS button grey, kept the destructive red under a tint with an untinted
+fill on iOS, and used 51/255 for every dark iOS fill. iOS's two exceptions are kept as
+measured (`buttonTintedFillRedAlphaDark`, `buttonTintedFillYellowAlpha`); they apply to
+`Color.red` and `Color.yellow` themselves, not to custom colours near them.
+
+Seen in these captures and not part of this row: macOS's slider fill is about 25 pt longer
+than ours and its knob a wider opaque capsule; the macOS light progress fill is an opaque
+(170, 170, 170) where ours is the ink at an alpha that reads 160; iOS's dark selected segment
+has no fill under it ((193, 193, 204) at 119/255 alone), ours paints it over the fill.
+
 ## Not yet covered
 
 Gradients, materials, `shadow`, dark appearance, `blendMode`, `mask`. Shapes, strokes, `border`

@@ -44,6 +44,86 @@ the distances above and below with the default; a frame of a set width leaves th
 width resets the distances at the sides is not measured (a text's are the default there anyway),
 nor is a flexible frame's minimum or maximum height.
 
+## The offer a stack places a child with (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/stack-offer` and `ios/layout/stack-offer` (two identical captures each; every frame the
+same on both platforms). The fixture's layout answers half of its offer plus 30 on each axis,
+so offering it its own answer gives a different size, and it places its marker a quarter of the
+offer it is placed with, which makes that offer readable. Found by agent 2b with an unframed
+`Grid` of flexible cells in an `HStack`.
+
+| Case | Share offered | Answer (frame) | Marker (placement offer / 4) |
+|---|---|---|---|
+| `HStack` in 440: 112, 96, the layout, spacing 16 | 200 | 130 | 50, so placed with 200 |
+| `HStack` of two layouts and a flexible colour | 136, then (408 - 98) / 2 = 155 | 98, 107.5 | 34 and 38.75: 136 and 155 |
+| `VStack`: 40, 30, the layout, spacing 8 | 190 | 125 | 47.5: 190 |
+| `VStack` in `frame(width: 100, height: 120)` | 120 | 90 | 30: 120 |
+| `padding(10)` around the layout | 188 x 256 | 124 x 158 | 47 x 64: the offer less the padding |
+
+A stack places each child with the share it offered it in the sizing pass, not with the size
+the child answered. Ours proposed the answer again, so such a child was laid out a second
+time for a smaller offer (95 for 130 in the first row) while the stack still counted 130.
+`_StackAxisLayout` now keeps each share next to the size it produced and places with it;
+children that were not offered a share (rigid ones, and bounded ones given their maximum) are
+placed with their size as before.
+
+## A stack offered nothing across its axis (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/fixed-stack-cross` and `ios/layout/fixed-stack-cross` (two identical captures each; iOS
+differs only in its half-point dividers). Found by agent 2b under `fixedSize()`.
+
+Offered no size across its axis (under `fixedSize`, or a row in a vertical scroll view), a
+stack is as large across as its largest child, and then offers every child that size across.
+Along the axis the stack's size counts the children's first answers.
+
+| Case | Apple |
+|---|---|
+| Fixed `HStack`: a colour with ideal 20 x 10, a 10 x 30 box, a plain colour | 48 x 30; the colours 20 x 30 and 10 x 30 |
+| Fixed `VStack`: the same turned | 30 x 38; the colours 30 x 10 |
+| Fixed `ZStack`: a colour behind a 30 x 20 box | the colour 30 x 20 |
+| Fixed `HStack` with a 10 x 40 box | a `Divider` 40 high; `frame(maxHeight: 25)` 25, centred; `frame(width: 12)` 12 x 40 |
+| ... and `Color.aspectRatio(2, .fit)` | counted 10 wide in the stack's 59, placed 80 x 40: offered nothing along the axis and 40 across |
+| Fixed `VStack` 60 wide | a `Divider` 60 wide; the ratio colour counted 10 high, placed 60 x 30 |
+| Fixed `ZStack(alignment: .topLeading)` of 40 x 30, `frame(maxWidth: 20, maxHeight: 50)`, 60 x 6 | 60 x 30; the capped colour 20 x 30 |
+| A `VStack` of a colour and a 16 x 6 box inside a fixed `HStack` with a 30 pt box | the column 16 x 30, its colour 16 x 22 |
+| A row in a vertical `ScrollView` 200 wide: a 10 x 24 box, a colour, a divider, a 10 pt wide colour | the row 200 x 24; the colour 167 x 24, the divider 24 high |
+| Fixed across only (`fixedSize(horizontal: false, vertical: true)`, 60 wide) | 60 x 30, the colour 46 x 30 |
+
+Ours offered nothing across at placement too, so the flexible children kept their ideal 10
+(the colour 20 x 10 beside the 30 pt box, the divider 10 high). `_StackAxisLayout.makePlan`
+now measures the children a second time with the stack's cross size when none was offered and
+`ZStackLayout` places with its own size on the axes nothing was offered on; a stack offered
+nothing along its axis offers its children nothing along it at placement.
+
+## A flexible frame offered nothing (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/flex-frame-unsized` and `ios/layout/flex-frame-unsized` (two identical captures each,
+the same frames on both platforms apart from the text's). Found by agent 2b. Each cell is a
+colour (ideal 10 x 10) in a flexible frame under `fixedSize()`, or in a stack inside a scroll
+view; the inner probe is the colour.
+
+| Frame | The frame | The colour inside |
+|---|---|---|
+| `minWidth: 50, maxWidth: 80, minHeight: 30` | 50 x 30 | 50 x 30 |
+| `maxWidth: 30, maxHeight: 6` | 10 x 6 | 10 x 6 |
+| `minWidth: 40` / `minHeight: 40` | 40 x 10 / 10 x 40 | fills it |
+| `idealWidth: 24, maxWidth: 60, idealHeight: 16` | 24 x 16 | 24 x 16 |
+| `minWidth: 30, idealWidth: 20, minHeight: 8, idealHeight: 30, maxHeight: 20` | 30 x 30 | 30 x 30 |
+| `maxWidth: .infinity, maxHeight: .infinity` | 10 x 10 | 10 x 10 |
+| `minWidth: 40, minHeight: 30, alignment: .bottomTrailing` around a 12 x 12 box | 40 x 30 | 12 x 12 at the bottom trailing corner |
+| `minWidth: 60, minHeight: 30` around a text | 60 x 30 | the text at its own size, centred |
+| `padding(4)` inside `minWidth: 40, minHeight: 20` | 40 x 20 | 32 x 12 |
+| In a row of a vertical scroll view: `minHeight: 30`, `maxHeight: 6`, `idealHeight: 16, maxHeight: 40` | 30, 6 and 30 high | fill them |
+| In a column of a horizontal scroll view: `minWidth: 30`, `maxWidth: 6` | 30 and 6 wide | fill them |
+
+Offered nothing on an axis, a flexible frame resolves its size there from the content's ideal
+and its own limits, and then offers the content that size. Ours agreed on the frame and placed
+the content with the nil offer, so the colour stayed 10 x 10 in the middle of a 50 x 30 frame
+and stood 2 pt out of a 6 pt one. `FlexFrameNode.placementProposal` now offers the resolved
+size on the axes the frame constrains.
+An ideal above the maximum stands when nothing is offered (30 high for `idealHeight: 30,
+maxHeight: 20`); ours clamped it to 20.
+
 ## Confirmed behaviours
 
 - Frames reported by `GeometryReader` are **not** pixel-rounded (`text/hello` has y = 40.75).

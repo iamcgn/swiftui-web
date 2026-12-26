@@ -117,6 +117,13 @@ package final class CheckboxNode: LeafNode<_CheckboxControl> {
             list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s), environment._ink(fill)))
         }
         guard marked else { return }
+        if accent, environment._drawsPlaceholders {
+            // Redacted (redacted/controls): an 11.5 pt square of white at 41/255 for the mark.
+            let side = 11.5 * s
+            let square = CGRect(x: ((box.midX - side / 2) * 2).rounded() / 2, y: ((box.midY - side / 2) * 2).rounded() / 2, width: side, height: side)
+            list.append(.fillRect(square, RGBA(r: 255, g: 255, b: 255, a: PlatformMetrics.placeholderTintedInkAlpha)))
+            return
+        }
         var mark = Path()
         if view.isMixed {
             let inset = PlatformMetrics.checkboxMixedDashInset * s

@@ -262,7 +262,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
     package var sliderFilledAlpha = 58.0 / 255
     package var sliderTrackAlpha = 25.0 / 255
-    package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42)
+    package var sliderDisabledFilledAlpha = 37.0 / 255                   // macOS 27 (26.2: 42): what the disabled fill reads, with no track under it
+    package var sliderDisabledKnobKeepsShadow = true                     // macOS 27 (slider/basic): the disabled knob is drawn as the enabled one
+    package var sliderValueLabelSpacing: CGFloat? = 4                    // macOS 27 (slider/basic): a minimum or maximum value label to the track; nil: controlLabelSpacing
     package var sliderKnobShadowAlpha = 25.0 / 255                       // the knob's blurred shadow (sw-slider-stepper, measured)
     package var sliderKnobShadowRadius: CGFloat = 2
     package var sliderKnobShadowOffset: CGFloat = -1                     // macOS 27: the shadow sits above the knob (26.2: a point below)
@@ -321,6 +323,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // `Color.accentColor`'s (0, 122, 255). nil: the accent colour itself (iOS).
     package var controlAccentColor: RGBA? = RGBA(r: 0, g: 120, b: 249)
     package var controlAccentColorDark: RGBA? = RGBA(r: 6, g: 126, b: 255)
+    package var placeholderInkAlpha = 0.137                          // a redaction bar: the ink at this alpha (redacted/placeholder)
+    package var placeholderTintedInkAlpha = 41.0 / 255               // a bar on a coloured label (white on a prominent button, iOS's accent on a bordered one): that colour at this alpha; also the white square on a redacted checked checkbox (redacted/controls)
+    package var popUpPlaceholderSquare: CGFloat = 10.5                // a redacted pop-up's chevrons: a square of the ink (redacted/controls)
+    package var stepperPlaceholderSquare: CGFloat = 16.5              // iOS: a redacted stepper's glyphs (ios/redacted/controls)
+    package var textFieldRedactsText = false                          // iOS: a redacted field's text is a bar; macOS keeps the text
+    package var controlTintShade = 0.024                             // a tint in a checkbox, radio button or slider: this far towards black (white in dark); paint/tint, dark/tint
+    package var buttonTintedFillAlpha = 13.0 / 255                   // a bordered button or pop-up under a tint: the tint at this alpha under a label in the tint (paint/tint)
+    package var buttonTintedFillAlphaDark = 13.0 / 255
+    package var buttonTintedFillRedAlphaDark: Double? = nil          // iOS dark: a red tint's fill is fainter than the others' (ios/dark/tint-states)
+    package var buttonTintedFillYellowAlpha: Double? = nil           // iOS light: a yellow tint's fill is stronger than the others' (ios/color/tint-states)
+    package var buttonTintedDisabledFillAlpha: Double? = 7.0 / 255   // macOS: a disabled bordered button under a tint keeps the tint, the fill at this alpha (paint/tint-states); nil: the plain disabled look (iOS)
+    package var buttonTintedDisabledLabelAlpha = 82.0 / 255          // ... and the label in the tint at this alpha
     package var buttonProminentFill: RGBA? = RGBA(r: 0, g: 123, b: 255)
     package var textFieldSpacing: CGFloat = 6
 
@@ -529,6 +543,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // the inactive golden window)
     package var progressRowHeight: CGFloat = 20
     package var progressTrackColor: RGBA? = nil                        // nil: the ink at progressTrackAlpha
+    package var progressTrackColorDark: RGBA? = nil                    // nil: progressTrackColor in the dark appearance too
     package var progressFillsWithAccent = false
     package var progressLabelSpacing: CGFloat = 0                      // the linear style's label to its bar
     package var progressCircularIsSpinner = false                      // iOS: the circular style is always the spinner
@@ -538,6 +553,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var progressTrackAlpha = 15.0 / 255
     package var progressFillAlpha = 85.0 / 255
     package var progressFillDark = RGBA(r: 170, g: 170, b: 170)                          // opaque in the dark appearance (dark/controls)
+    package var progressFillLight: RGBA? = RGBA(r: 170, g: 170, b: 170)                  // macOS 27: opaque in light too (progress/basic); nil: the ink at progressFillAlpha
+    package var progressTrackEdgeAlpha = 18.0 / 255                    // macOS 27: a half-point line inside the track's edge, reading 32/255 over the track's 15 (progress/basic)
+    package var progressTrackEdgeAlphaDark = 10.0 / 255                // dark: 29/255 over the track's 20 (dark/controls)
+    package var progressRingFillLight: RGBA? = RGBA(r: 185, g: 185, b: 185)              // macOS 27: the ring's arc, opaque (progress/basic); dark not measured
     package var progressIndeterminateSegment: CGFloat = 8
     package var progressRingStroke: CGFloat = 5
     package var progressRingTrackAlpha = 13.0 / 255
@@ -953,7 +972,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var popUpChevronRise: CGFloat = 0                        // 0: the macOS chevron pair
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).
-    package var segmentedSelectedDark = RGBA(r: 191, g: 191, b: 204, a: 120.0 / 255)   // ios/dark/controls: the selected segment over the fill
+    package var segmentedSelectedDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // ios/dark/controls, ios/dark/accent: the selected segment over the fill reads (193, 193, 204) at 119/255, which is this over the fill's (117, 117, 130) at 61/255
     /// macOS 27 centres every layer of a navigation stack in the stack's frame (the top screen's
     /// size); 26.6 centred them in a box as large as the largest layer, anchored at the frame's
     /// top-left (nav/path-change).

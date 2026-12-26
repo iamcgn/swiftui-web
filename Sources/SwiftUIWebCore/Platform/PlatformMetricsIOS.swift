@@ -167,6 +167,8 @@ extension PlatformMetricsTable {
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)
+        // ios/dark/form-controls (iOS 27.2): (61, 61, 65) over the (28, 28, 30) card.
+        t.progressTrackColorDark = RGBA(r: 120, g: 120, b: 128, a: 92.0 / 255)
         // ios/list/inset-margins (iOS 27.2): forms 4, 12, 16 and 40 pt in have cards 12, 8, 8 and 8
         // from their edge; a plain list 12 in starts its rows 8 in. Each side on its own.
         t.listEdgeMarginGiven = 8
@@ -174,6 +176,9 @@ extension PlatformMetricsTable {
         t.colorWellSize = CGSize(width: 28, height: 28)
         t.colorWellIsRing = true
         t.progressFillsWithAccent = true
+        t.progressTrackEdgeAlpha = 0
+        t.progressTrackEdgeAlphaDark = 0
+        t.sliderValueLabelSpacing = nil   // not measured on iOS
         t.progressIndeterminateSegment = 0
         t.progressLabelSpacing = 4
         t.progressCircularIsSpinner = true
@@ -187,6 +192,17 @@ extension PlatformMetricsTable {
         t.gaugeBarCornerRadius = 8
         t.controlAccentColor = nil
         t.controlAccentColorDark = nil
+        // ios/color/tint, ios/dark/tint (iOS 27.2): controls fill with the tint itself; a
+        // bordered button under a tint is the tint at 46/255 (51/255 in dark) under its label.
+        t.controlTintShade = 0
+        // ios/redacted/controls (iOS 27.2): bars are the ink at 41/255; a field's text is a bar.
+        t.placeholderInkAlpha = 41.0 / 255
+        t.textFieldRedactsText = true
+        t.buttonTintedFillAlpha = 46.0 / 255
+        t.buttonTintedFillAlphaDark = 64.0 / 255
+        t.buttonTintedFillRedAlphaDark = 51.0 / 255
+        t.buttonTintedFillYellowAlpha = 51.0 / 255
+        t.buttonTintedDisabledFillAlpha = nil
         t.buttonProminentFill = nil
         t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
         t.gaugeFillsWithAccent = true
