@@ -17,7 +17,11 @@ package final class GaugeBarNode: LeafNode<_GaugeBar> {
     package var presentedFraction: Double { _presentedGaugeValue(self, view.fraction) }
 
     private var height: CGFloat {
-        view.kind == .capacity ? PlatformMetrics.gaugeBarHeight : PlatformMetrics.gaugeAccessoryBarHeight
+        switch view.kind {
+        case .capacity: return PlatformMetrics.gaugeBarHeight
+        case .accessoryCapacity: return PlatformMetrics.gaugeAccessoryCapacityBarHeight
+        case .accessoryLinear: return PlatformMetrics.gaugeAccessoryBarHeight
+        }
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -37,18 +41,21 @@ package final class GaugeBarNode: LeafNode<_GaugeBar> {
         switch view.kind {
         case .capacity:
             let radius = PlatformMetrics.gaugeBarCornerRadius
-            list.append(.fillRRect(bounds, cornerRadius: radius, black(environment.colorScheme == .dark ? PlatformMetrics.gaugeTrackAlphaDark : PlatformMetrics.gaugeTrackAlpha)))
+            let dark = environment.colorScheme == .dark
+            list.append(.fillRRect(bounds, cornerRadius: radius, (dark ? nil : PlatformMetrics.gaugeTrackColor) ?? black(dark ? PlatformMetrics.gaugeTrackAlphaDark : PlatformMetrics.gaugeTrackAlpha)))
             let width = bounds.width * fraction
             guard width > 0 else { return }
-            let tint = (environment._tint ?? Color.green).resolve(in: environment)
+            let tint = (environment._tint ?? (PlatformMetrics.gaugeFillsWithAccent ? Color.accentColor : Color.green)).resolve(in: environment)
             list.append(.fillRRect(CGRect(x: bounds.minX, y: bounds.minY, width: max(width, 2 * radius), height: bounds.height), cornerRadius: radius, tint))
         case .accessoryCapacity:
             let radius = bounds.height / 2
-            list.append(.fillRRect(bounds, cornerRadius: radius, black(PlatformMetrics.progressTrackAlpha)))
+            // iOS draws the progress bar's colours: the accent (or the tint) on its track.
+            let accent = PlatformMetrics.gaugeFillsWithAccent
+            list.append(.fillRRect(bounds, cornerRadius: radius, (accent ? PlatformMetrics.progressTrackColor : nil) ?? black(PlatformMetrics.progressTrackAlpha)))
             let width = bounds.width * fraction
             guard width > 0 else { return }
             list.append(.fillRRect(CGRect(x: bounds.minX, y: bounds.minY, width: max(width, bounds.height), height: bounds.height), cornerRadius: radius,
-                                   black(PlatformMetrics.progressFillAlpha)))
+                                   accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressFillAlpha)))
         case .accessoryLinear:
             let radius = bounds.height / 2
             list.append(.fillRRect(bounds, cornerRadius: radius, black(PlatformMetrics.gaugePrimaryAlpha)))

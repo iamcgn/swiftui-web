@@ -257,7 +257,9 @@ public struct NavigationLink<Label: View, Destination: View>: View {
         let dimming = hasStack ? 1 : PlatformMetrics.disabledLinkRowOpacity
         if inListRow && platform.isIOS {
             // iOS: the label fills the row, which shows a chevron at its trailing edge.
-            label.frame(maxWidth: .infinity, alignment: .leading).opacity(dimming).layoutValue(key: NavigationLinkActivationKey.self, value: action)
+            // The label stops short of the chevron (ios/picker/link: 22 pt before the row's content edge).
+            label.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, PlatformMetrics.linkRowChevronReserve)
+                .opacity(dimming).layoutValue(key: NavigationLinkActivationKey.self, value: action)
         } else if inListRow {
             // A list row: the row itself is the press target (`ListContentNode`).
             label.opacity(dimming).layoutValue(key: NavigationLinkActivationKey.self, value: action)
@@ -634,6 +636,10 @@ package struct InListRowKey: EnvironmentKey {
     package static let defaultValue = false
 }
 
+package struct InSectionKey: EnvironmentKey {
+    package static let defaultValue = false
+}
+
 extension EnvironmentValues {
     package var _navigationContext: _NavigationContext? {
         get { self[NavigationContextKey.self] }
@@ -641,6 +647,13 @@ extension EnvironmentValues {
     }
 
     /// Whether the view is a row of a `List` (links render as plain rows there).
+    /// Whether the view is in a `Section`'s content (an inline picker outside one is a section
+    /// of its own on iOS).
+    package var _inSection: Bool {
+        get { self[InSectionKey.self] }
+        set { self[InSectionKey.self] = newValue }
+    }
+
     package var _inListRow: Bool {
         get { self[InListRowKey.self] }
         set { self[InListRowKey.self] = newValue }
