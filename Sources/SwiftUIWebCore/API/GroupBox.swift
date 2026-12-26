@@ -119,22 +119,81 @@ public struct DefaultGroupBoxStyle {
 
 extension DefaultGroupBoxStyle: GroupBoxStyle {
     public func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: PlatformMetrics.groupBoxLabelSpacing) {
-            if !configuration.label.isEmpty {
-                configuration.label.font(.subheadline).padding(.leading, PlatformMetrics.groupBoxLabelInset)
-            }
-            // The content is a column of its own (groupbox/form: a toggle centred over a wider
-            // row, the two at their own distance), inside one card.
-            VStack { configuration.content }
-                .modifier(_GroupBoxCard())
-        }
-        .modifier(_GroupBoxSpacing())
+        _DefaultGroupBox(configuration: configuration)
     }
 }
 
-/// A group box keeps the plain distance from its neighbours (8 from another box, a text's own
-/// distance from a text: 8.15 under one, 4.74 above one; groupbox/form, macOS 27), not the
-/// distances of the label and content at its edges.
+/// The default style's body: macOS's card under a label, or iOS's card around both.
+package struct _DefaultGroupBox: View {
+    package let configuration: GroupBoxStyleConfiguration
+    @Environment(\.platformProfile) private var profile
+    @Environment(\._formStyle) private var formStyle
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\._groupBoxDepth) private var depth
+
+    package var body: some View {
+        if profile.isIOS {
+            // iOS (ios/groupbox/stack, ios/dark/groupbox, and as a row: ios/groupbox/form, -list; iOS 27.2): one card around the label
+            // and the content, padded 16, radius 8. The label is a headline at the leading edge
+            // of a row as wide as it is offered, so a labelled box fills the width and an
+            // unlabelled one hugs its content; the content is a centred column under it, at
+            // the stack's own distances (2 under the label for a text, 14.81 for a control or
+            // another box).
+            VStack {
+                if !configuration.label.isEmpty {
+                    HStack(spacing: 0) {
+                        configuration.label.font(.headline)
+                        Spacer(minLength: 0)
+                    }
+                }
+                configuration.content
+            }
+            .environment(\._groupBoxDepth, depth + 1)
+            .padding(PlatformMetrics.groupBoxPadding)
+            .background(RoundedRectangle(cornerRadius: PlatformMetrics.groupBoxCornerRadius, style: .continuous).fill(iOSFill))
+            .modifier(_GroupBoxSpacing())
+        } else {
+            VStack(alignment: .leading, spacing: PlatformMetrics.groupBoxLabelSpacing) {
+                if !configuration.label.isEmpty {
+                    configuration.label.font(.subheadline).padding(.leading, PlatformMetrics.groupBoxLabelInset)
+                }
+                // The content is a column of its own (groupbox/form: a toggle centred over a wider
+                // row, the two at their own distance), inside one card.
+                VStack { configuration.content }
+                    .modifier(_GroupBoxCard())
+            }
+            .modifier(_GroupBoxSpacing())
+        }
+    }
+
+    /// The card's fill by how deep the box sits in other boxes: the secondary system background,
+    /// then the tertiary one; a third level is the secondary again in the light appearance and
+    /// (58, 58, 60) in the dark one. Deeper levels are unmeasured and repeat the pattern.
+    private var iOSFill: Color {
+        func grey(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
+        if colorScheme == .dark {
+            return depth == 0 ? grey(28, 28, 30) : depth == 1 ? grey(44, 44, 46) : grey(58, 58, 60)
+        }
+        return depth.isMultiple(of: 2) ? grey(242, 242, 247) : .white
+    }
+}
+
+package struct _GroupBoxDepthKey: EnvironmentKey {
+    package static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    /// How many default-style group boxes enclose the view (iOS: the cards' fills alternate).
+    package var _groupBoxDepth: Int {
+        get { self[_GroupBoxDepthKey.self] }
+        set { self[_GroupBoxDepthKey.self] = newValue }
+    }
+}
+
+/// A group box keeps the plain distance from its neighbours, not the distances of the label and
+/// content at its edges: 8 from another box and a text's own distance from a text (8.15 under
+/// one and 4.74 above one on macOS 27, groupbox/form; 14.81 under one and 8.43 above one on
+/// iOS 27.2, ios/groupbox/stack).
 package struct _GroupBoxSpacing: ViewModifier {
     nonisolated package init() {}
     package typealias Body = Never
@@ -146,9 +205,27 @@ package struct _GroupBoxSpacing: ViewModifier {
 
 @MainActor
 package final class GroupBoxSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _GroupBoxSpacing> {
-    // iOS is unmeasured: the edges' own distances, as before.
+    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
+}
+
+/// A view that asks nothing of the views above and below it, so in a row its neighbours'
+/// preferences stand alone there (a label's icon beside its title on iOS: a label stands a
+/// text's 2 from the texts around it, ios/link/basic).
+package struct _NoVerticalSpacing: ViewModifier {
+    nonisolated package init() {}
+    package typealias Body = Never
+
+    package static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        NoVerticalSpacingNode(context)
+    }
+}
+
+@MainActor
+package final class NoVerticalSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _NoVerticalSpacing> {
     override package func spacing(of target: ViewNode) -> ViewSpacing {
-        environment.platformProfile.isIOS ? target.layoutSpacing : ViewSpacing()
+        var spacing = target.layoutSpacing
+        spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        return spacing
     }
 }
 

@@ -142,8 +142,9 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         if environment.platformProfile.isIOS {
             // In a list row the toggle is its label's line (ios/form/basic: 24.5) and the switch
-            // overflows it, centred; elsewhere the 66 × 30 frame.
-            if environment._inListRow { return CGSize(width: PlatformMetrics.switchFrameSize.width, height: environment._lineHeight) }
+            // overflows it, centred; elsewhere the 66 × 30 frame. A switch with its label hidden
+            // keeps its own frame in a row too (ios/labeled/form: 61 × 28 as a row's value).
+            if environment._inListRow, !environment.labelsHidden { return CGSize(width: PlatformMetrics.switchFrameSize.width, height: environment._lineHeight) }
             return PlatformMetrics.switchFrameSize
         }
         return macSizes.track

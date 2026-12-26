@@ -738,7 +738,17 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         let inside = self.point(inside: point, with: event)
         guard inside || !clipsToBounds else { return nil }
         for subview in subviews.reversed() {
-            let local = convert(point, to: subview)
+            let groups = subview.layer.animatingGroups
+            let local: CGPoint
+            if groups.contains(where: { $0.blocksInteraction }) {
+                // A property animator that turned interaction off: touches pass its views by.
+                continue
+            } else if groups.contains(where: { $0.hitTestsPresentation }), subview.layer.superlayer === layer {
+                // A property animator's views are found where they show mid-animation.
+                local = point.applying(subview.layer.presentedTransformToSuperlayer.inverted())
+            } else {
+                local = convert(point, to: subview)
+            }
             if let hit = subview.hitTest(local, with: event) { return hit }
         }
         return inside ? self : nil
@@ -1083,7 +1093,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         }
     }
 
-    private class func picture(of view: UIView) -> UIImage {
+    class func picture(of view: UIView) -> UIImage {
         UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
         }

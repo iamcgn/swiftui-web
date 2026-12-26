@@ -51,6 +51,38 @@ public enum LayoutFixtures {
         .probe("vstack")
     }
 
+    /// What a stack and a fixed frame do to the distances of the texts inside them: a row of
+    /// texts, a row with a plain view among them, and texts in frames of a set height or width,
+    /// each between dividers.
+    public static let spacingFrames = Fixture("layout/spacing-frames", size: CGSize(width: 320, height: 540)) {
+        VStack {
+            Text("Above").probe("t1")
+            HStack { Text("Left"); Color.red.frame(width: 10, height: 10); Text("Right") }.probe("mixed")
+            Divider().probe("d1")
+            Text("Below").frame(height: 40).probe("tall")
+            Divider().probe("d2")
+            HStack { Text("Left"); Text("Right") }.probe("texts")
+            Divider().probe("d3")
+            Text("Above").frame(width: 100).probe("wide")
+            Divider().probe("d4")
+            HStack { Text("Left"); Color.red.frame(width: 10, height: 10); Text("Right") }.frame(height: 40).probe("mixedTall")
+            Divider().probe("d5")
+            VStack { Text("Left"); Text("Right") }.probe("column")
+            Divider().probe("d6")
+            ZStack { Text("Left"); Text("Right") }.probe("layers")
+            Divider().probe("d7")
+            HStack { Spacer(); Color.red.frame(width: 10, height: 10) }.probe("plain")
+            Divider().probe("d8")
+            VStack { Color.red.frame(width: 10, height: 10); Text("Right") }.probe("colorFirst")
+            Divider().probe("d9")
+            VStack { Text("Left"); Color.red.frame(width: 10, height: 10) }.probe("textFirst")
+            Divider().probe("d10")
+            Text("Below").probe("t2")
+        }
+        .padding()
+        .probe("stack")
+    }
+
     public static let hstackDistribution = Fixture("layout/hstack-distribution", size: CGSize(width: 300, height: 100)) {
         HStack(spacing: 0) {
             Color.red.probe("a")
@@ -253,7 +285,7 @@ public enum LayoutFixtures {
     }
 
     public static let all: [Fixture] = [viewThatFits, 
-        rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider,
+        rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
         nestedStacks, hstackIdeal,

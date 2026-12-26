@@ -34,8 +34,11 @@ open class UIViewPropertyAnimator {
     public let duration: Double
     public private(set) var timingParameters: (any UITimingCurveProvider)?
     open var delay: Double = 0
-    open var isUserInteractionEnabled = true
-    open var isManualHitTestingEnabled = false
+    /// Whether the animated views take touches while it runs (false: touches pass them by).
+    open var isUserInteractionEnabled = true { didSet { group?.blocksInteraction = !isUserInteractionEnabled } }
+    /// Whether the app hit-tests the animated views itself: by default touches find them where
+    /// they show mid-animation; when true, where their models are, as for any view.
+    open var isManualHitTestingEnabled = false { didSet { group?.hitTestsPresentation = !isManualHitTestingEnabled } }
     open var isInterruptible = true
     open var scrubsLinearly = false
     open var pausesOnCompletion = false
@@ -198,6 +201,8 @@ open class UIViewPropertyAnimator {
         let curve = timingParameters?.animationCurve.curve ?? .easeInOut
         let group = UIViewAnimationGroup(duration: duration, delay: delay, curve: curve)
         group.completion = { [weak self] _ in self?.didFinish() }
+        group.hitTestsPresentation = !isManualHitTestingEnabled
+        group.blocksInteraction = !isUserInteractionEnabled
         for animation in animations { record(animation, into: group) }
         for (animation, factor) in delayed { record(animation, into: group, from: factor) }
         if reversed { group.reverse() }

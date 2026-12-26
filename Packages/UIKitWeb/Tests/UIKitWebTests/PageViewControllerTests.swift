@@ -1,6 +1,7 @@
 // uk-pageviewcontroller (Containers/UIPageViewController.swift): the slots and the indicator,
 // a drag loading the neighbours and settling on the next page with the delegate's callbacks,
-// the edges without neighbours, setViewControllers, and a tap on the page control.
+// the edges without neighbours, setViewControllers (sliding, or turning a page-curl
+// controller's page), and a tap on the page control.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -159,5 +160,68 @@ import UIKit
         var immediate = false
         offscreen.setViewControllers([Page(6)], direction: .forward, animated: true) { immediate = $0 }
         #expect(immediate && (offscreen.viewControllers?.first as? Page)?.index == 6)
+    }
+
+    /// The horizontal and vertical scales the frame's drawing is turned by.
+    private func scales(_ scene: UIKitScene) -> [(CGFloat, CGFloat)] {
+        scene.layout(in: CGSize(width: 320, height: 400))
+        return scene.render(scale: 2, background: false).commands.compactMap {
+            if case .concat(let t) = $0 { return (t.a, t.d) } else { return nil }
+        }
+    }
+
+    /// An animated change on a page-curl controller turns the page about its spine: forward,
+    /// the old page folds to the spine over the new one; in reverse, the new one unfolds over
+    /// the old.
+    @Test func animatedSetViewControllersTurnsTheCurlControllersPage() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.textEngine = try! Goldens.textEngine()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let source = Source()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        pager.setViewControllers([source.pages[0]], direction: .forward, animated: false)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.rootViewController = pager
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        func pictures() -> [UIImageView] { pager.view.subviews.compactMap { $0 as? UIImageView } }
+
+        var turned: [Bool] = []
+        pager.setViewControllers([source.pages[1]], direction: .forward, animated: true) { turned.append($0) }
+        // The new page is in place at once, under a picture of the old one.
+        #expect((pager.viewControllers?.first as? Page)?.index == 1 && turned.isEmpty)
+        #expect(source.pages[1].view.window === window && source.pages[0].parent == nil)
+        #expect(pictures().count == 1)
+        #expect(pictures().first?.bounds.size == CGSize(width: 320, height: 400))
+        #expect(pictures().first?.isUserInteractionEnabled == false)
+        // Half way the old page is half its width, full height.
+        _ = scene.advanceFrame(elapsed: 0.25)
+        let half = scales(scene)
+        #expect(half.contains { abs($0.0 - 0.5) < 0.02 && abs($0.1 - 1) < 1e-6 }, "\(half)")
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(turned == [true])
+        #expect(pictures().isEmpty)
+        // A programmatic change tells the delegate nothing.
+        #expect(source.finished.isEmpty)
+
+        // In reverse the old page stays underneath and the new one unfolds over it.
+        pager.setViewControllers([source.pages[0]], direction: .reverse, animated: true) { turned.append($0) }
+        #expect(pictures().count == 2)
+        _ = scene.advanceFrame(elapsed: 0.25)
+        let unfolding = scales(scene)
+        #expect(unfolding.contains { abs($0.0 - 0.5) < 0.02 && abs($0.1 - 1) < 1e-6 }, "\(unfolding)")
+        // A new change mid-turn ends the turn first.
+        pager.setViewControllers([source.pages[2]], direction: .forward, animated: false)
+        #expect(turned == [true, true])
+        #expect(pictures().isEmpty && (pager.viewControllers?.first as? Page)?.index == 2)
+
+        // A page folds towards its spine: the leading edge, or the trailing one for a spine at the end.
+        #expect(pager.turnedToSpine(CGSize(width: 320, height: 400)).tx < 0)
+        let rightToLeft = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal, options: [.spineLocation: UIPageViewController.SpineLocation.max])
+        #expect(rightToLeft.turnedToSpine(CGSize(width: 320, height: 400)).tx > 0)
+        let vertical = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .vertical)
+        let down = vertical.turnedToSpine(CGSize(width: 320, height: 400))
+        #expect(down.ty < 0 && down.a == 1 && down.d < 0.01)
     }
 }
