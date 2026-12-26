@@ -200,10 +200,11 @@
         {
           "api": "VStack / HStack / ZStack",
           "status": "partial",
-          "notes": "Layout exact against the goldens: alignment, spacing (default and explicit), priorities, ideal sizes, nesting; painted as their children Right-to-left (2026-10-09, layout/rtl-*): every container mirrors its placements under layoutDirection == .rightToLeft (leading alignment, leading padding, Spacer, ZStack, frame alignment, alignment guides, a left-to-right island inside stays as written).",
+          "notes": "Layout exact against the goldens: alignment, spacing (default and explicit), priorities, ideal sizes, nesting; painted as their children Right-to-left (2026-10-09, layout/rtl-*): every container mirrors its placements under layoutDirection == .rightToLeft (leading alignment, leading padding, Spacer, ZStack, frame alignment, alignment guides, a left-to-right island inside stays as written). A child is placed with the share it was offered in the sizing pass, not with its answer (layout/stack-offer, ios/layout/stack-offer, macOS 27.0.1 and iOS 27.2, 2026-12-26): a grid of flexible cells or a custom layout whose answer is not a fixed point keeps the layout the stack sized it for.",
           "fixtures": [
             "layout/*",
-            "layout/rtl-stacks"
+            "layout/rtl-stacks",
+            "ios/layout/stack-offer"
           ]
         },
         {

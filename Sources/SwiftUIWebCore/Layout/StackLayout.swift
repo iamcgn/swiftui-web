@@ -49,7 +49,19 @@ package enum StackLayoutEngine {
     /// Sizes for every child along `axis`, distributing `available` (already net of spacing).
     package static func distribute(_ subviews: LayoutSubviews, axis: Axis, available: CGFloat,
                                    crossProposal: CGFloat?) -> [CGSize] {
+        distributeWithOffers(subviews, axis: axis, available: available, crossProposal: crossProposal).sizes
+    }
+
+    /// The sizes, and for each child that was offered a share of the length, that share: the
+    /// stack places the child with the same offer (layout/stack-offer). A child that answers
+    /// less than its share and would answer something else again if offered its own answer (a
+    /// grid with flexible cells, a custom layout) is laid out for the share, as SwiftUI does;
+    /// offering it its answer a second time laid it out narrower than the size the stack had
+    /// counted for it.
+    package static func distributeWithOffers(_ subviews: LayoutSubviews, axis: Axis, available: CGFloat,
+                                             crossProposal: CGFloat?) -> (sizes: [CGSize], offers: [CGFloat?]) {
         var sizes = Array(repeating: CGSize.zero, count: subviews.count)
+        var offers = [CGFloat?](repeating: nil, count: subviews.count)
         var zero = ProposedViewSize.unspecified, infinite = ProposedViewSize.unspecified
         zero[axis] = 0
         infinite[axis] = .infinity
@@ -109,6 +121,7 @@ package enum StackLayoutEngine {
                         subview.node.runtime.shareProbes["\(subview.node.nodeDescription.prefix(40)) in \(subview.container.nodeDescription.prefix(30)) [\(axis)]: \(why)", default: 0] += 1
                     }
                     size = subview.sizeThatFits(proposal)
+                    offers[measurement.index] = share
                 }
                 sizes[measurement.index] = size
                 groupAvailable = max(0, groupAvailable - size[axis])
@@ -128,7 +141,7 @@ package enum StackLayoutEngine {
                 leftover = max(0, leftover - size[axis])
             }
         }
-        return sizes
+        return (sizes, offers)
     }
 
     /// A length no layout proposes in earnest: a child's answer to it tells a bounded view (a
@@ -382,15 +395,18 @@ package enum _StackAxisLayout {
         let totalSpacing = gaps.reduce(0, +)
         let cross = proposal[axis.perpendicular]
         let sizes: [CGSize]
+        var offers = [CGFloat?](repeating: nil, count: subviews.count)
         if let length = proposal[axis] {
-            sizes = StackLayoutEngine.distribute(subviews, axis: axis, available: length - totalSpacing, crossProposal: cross)
+            (sizes, offers) = StackLayoutEngine.distributeWithOffers(subviews, axis: axis, available: length - totalSpacing, crossProposal: cross)
         } else {
             sizes = StackLayoutEngine.idealSizes(subviews, axis: axis, crossProposal: cross)
         }
         var proposals: [ProposedViewSize] = []
-        let dimensions = zip(subviews, sizes).map { subview, size -> ViewDimensions in
+        let dimensions = zip(subviews.indices, sizes).map { index, size -> ViewDimensions in
+            let subview = subviews[index]
             var p = ProposedViewSize.unspecified
-            p[axis] = size[axis]
+            // The share the child was offered, where it was offered one; else its size.
+            p[axis] = offers[index] ?? size[axis]
             p[axis.perpendicular] = cross
             proposals.append(p)
             return subview.dimensions(in: p)

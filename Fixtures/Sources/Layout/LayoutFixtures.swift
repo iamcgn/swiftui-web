@@ -12,6 +12,20 @@ private extension HorizontalAlignment {
     static let guideCrossingColumn = HorizontalAlignment(GuideCrossingColumn.self)
 }
 
+/// Answers half of what it is offered plus 30 on each axis, so offering it its own answer
+/// gives a different size again; it places its subviews a quarter of the placement offer
+/// wide and high, which shows what offer it was placed with (layout/stack-offer).
+private struct HalfPlusThirtyLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: (proposal.width ?? 100) / 2 + 30, height: (proposal.height ?? 100) / 2 + 30)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let offer = ProposedViewSize(width: (proposal.width ?? 0) / 4, height: (proposal.height ?? 0) / 4)
+        for subview in subviews { subview.place(at: bounds.origin, anchor: .topLeading, proposal: offer) }
+    }
+}
+
 /// A layout that places its subviews at its origin and answers an explicit top only when it
 /// is given one.
 private struct GuideCrossingLayout: Layout {
@@ -325,6 +339,49 @@ public enum LayoutFixtures {
     /// for an edge (a to e, k, l), an outer stack asking for an edge (f) or for a guide of its
     /// own through a VStack, an HStack, a GroupBox and a ZStack (g to j), and two children with
     /// different values for that guide in one stack (m, n).
+    /// What a stack offers a child when it places it: the share of the sizing pass, or the
+    /// child's answer. Each `…Offer` marker is a quarter of the placement offer.
+    public static let stackOffer = Fixture("layout/stack-offer", size: CGSize(width: 440, height: 420)) { stackOfferBody() }
+
+    @MainActor static func stackOfferBody() -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                Color.red.frame(width: 112, height: 20)
+                Color.blue.frame(width: 96, height: 20)
+                HalfPlusThirtyLayout { Color.green.probe("hOffer") }
+                    .background(Color.gray.opacity(0.3)).probe("hHalf")
+            }
+            .frame(height: 60).probe("hRow")
+            HStack(spacing: 16) {
+                HalfPlusThirtyLayout { Color.green.probe("pairOfferA") }
+                    .background(Color.gray.opacity(0.3)).probe("pairA")
+                HalfPlusThirtyLayout { Color.green.probe("pairOfferB") }
+                    .background(Color.gray.opacity(0.3)).probe("pairB")
+                Color.orange.frame(height: 20).probe("pairRest")
+            }
+            .frame(height: 60).probe("pairRow")
+            HStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Color.red.frame(width: 20, height: 40)
+                    Color.blue.frame(width: 20, height: 30)
+                    HalfPlusThirtyLayout { Color.green.probe("vOffer") }
+                        .background(Color.gray.opacity(0.3)).probe("vHalf")
+                }
+                .frame(width: 100).probe("vColumn")
+                VStack(spacing: 8) {
+                    HalfPlusThirtyLayout { Color.green.probe("framedOffer") }
+                        .background(Color.gray.opacity(0.3)).probe("framedHalf")
+                }
+                .frame(width: 100, height: 120).probe("framedColumn")
+                HalfPlusThirtyLayout { Color.green.probe("paddedOffer") }
+                    .background(Color.gray.opacity(0.3)).probe("paddedHalf")
+                    .padding(10).probe("padded")
+            }
+            .probe("columns")
+        }
+        .probe("stack")
+    }
+
     public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -439,7 +496,7 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [guideCrossing, viewThatFits, 
+    public static let all: [Fixture] = [stackOffer, guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

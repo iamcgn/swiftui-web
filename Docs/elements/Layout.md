@@ -44,6 +44,29 @@ the distances above and below with the default; a frame of a set width leaves th
 width resets the distances at the sides is not measured (a text's are the default there anyway),
 nor is a flexible frame's minimum or maximum height.
 
+## The offer a stack places a child with (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/stack-offer` and `ios/layout/stack-offer` (two identical captures each; every frame the
+same on both platforms). The fixture's layout answers half of its offer plus 30 on each axis,
+so offering it its own answer gives a different size, and it places its marker a quarter of the
+offer it is placed with, which makes that offer readable. Found by agent 2b with an unframed
+`Grid` of flexible cells in an `HStack`.
+
+| Case | Share offered | Answer (frame) | Marker (placement offer / 4) |
+|---|---|---|---|
+| `HStack` in 440: 112, 96, the layout, spacing 16 | 200 | 130 | 50, so placed with 200 |
+| `HStack` of two layouts and a flexible colour | 136, then (408 - 98) / 2 = 155 | 98, 107.5 | 34 and 38.75: 136 and 155 |
+| `VStack`: 40, 30, the layout, spacing 8 | 190 | 125 | 47.5: 190 |
+| `VStack` in `frame(width: 100, height: 120)` | 120 | 90 | 30: 120 |
+| `padding(10)` around the layout | 188 x 256 | 124 x 158 | 47 x 64: the offer less the padding |
+
+A stack places each child with the share it offered it in the sizing pass, not with the size
+the child answered. Ours proposed the answer again, so such a child was laid out a second
+time for a smaller offer (95 for 130 in the first row) while the stack still counted 130.
+`_StackAxisLayout` now keeps each share next to the size it produced and places with it;
+children that were not offered a share (rigid ones, and bounded ones given their maximum) are
+placed with their size as before.
+
 ## Confirmed behaviours
 
 - Frames reported by `GeometryReader` are **not** pixel-rounded (`text/hello` has y = 40.75).
