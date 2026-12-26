@@ -92,3 +92,90 @@ struct _SchedulerWait<S: Scheduler>: @unchecked Sendable {
         }
     }
 }
+
+extension Publisher {
+    /// The values in arrays, one for each `interval` of the strategy's scheduler that had any
+    /// (and, by time or count, one as soon as `count` are waiting); what's left goes out when the
+    /// upstream finishes, and a failure drops it.
+    public func collect<S: Scheduler>(_ strategy: Publishers.TimeGroupingStrategy<S>, options: S.SchedulerOptions? = nil) -> _Pipe<[Output], Failure> {
+        let scheduler: S
+        let interval: S.SchedulerTimeType.Stride
+        let limit: Int?
+        switch strategy {
+        case .byTime(let context, let stride):
+            scheduler = context
+            interval = stride
+            limit = nil
+        case .byTimeOrCount(let context, let stride, let count):
+            scheduler = context
+            interval = stride
+            limit = count
+        }
+        let wait = _SchedulerWait(scheduler, interval, nil, options)
+        return _Pipe { receive, complete in
+            let waiting = _State<[Output]>([])
+            let live = _State(true)
+            // Sends what each interval collected, then waits for the next; cleared when the stream ends.
+            let tick = _State<(@MainActor () -> Void)?>(nil)
+            tick.value = {
+                guard live.value else { return }
+                if !waiting.value.isEmpty {
+                    let group = waiting.value
+                    waiting.value = []
+                    receive(group)
+                }
+                if live.value, let next = tick.value { wait.after(next) }
+            }
+            let upstream = self._subscribeOnMain({ value in
+                guard live.value else { return }
+                waiting.value.append(value)
+                if let limit, waiting.value.count >= limit {
+                    let group = waiting.value
+                    waiting.value = []
+                    receive(group)
+                }
+            }, { completion in
+                guard live.value else { return }
+                live.value = false
+                tick.value = nil
+                let rest = waiting.value
+                waiting.value = []
+                if case .finished = completion, !rest.isEmpty { receive(rest) }
+                complete(completion)
+            })
+            wait.after { tick.value?() }
+            return AnyCancellable {
+                live.value = false
+                tick.value = nil
+                upstream.cancel()
+            }
+        }
+    }
+
+    /// The time since the previous value (since subscribing, for the first) by `scheduler`'s
+    /// clock, in place of each value.
+    public func measureInterval<S: Scheduler>(using scheduler: S, options: S.SchedulerOptions? = nil) -> _Pipe<S.SchedulerTimeType.Stride, Failure> {
+        nonisolated(unsafe) let scheduler = scheduler
+        return _Pipe { receive, complete in
+            let last = _State(scheduler.now)
+            return self._subscribeOnMain({ _ in
+                let now = scheduler.now
+                let interval = last.value.distance(to: now)
+                last.value = now
+                receive(interval)
+            }, complete)
+        }
+    }
+}
+
+extension Publishers {
+    /// How `collect(_:options:)` groups values: by the scheduler's intervals, or by them and a
+    /// largest count.
+    public enum TimeGroupingStrategy<Context: Scheduler> {
+        case byTime(Context, Context.SchedulerTimeType.Stride)
+        case byTimeOrCount(Context, Context.SchedulerTimeType.Stride, Int)
+    }
+
+    public typealias CollectByTime<Upstream: Publisher, Context: Scheduler> = _Pipe<[Upstream.Output], Upstream.Failure>
+    public typealias MeasureInterval<Upstream: Publisher, Context: Scheduler> = _Pipe<Context.SchedulerTimeType.Stride, Upstream.Failure>
+}

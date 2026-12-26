@@ -32,6 +32,14 @@ host's opener. The font is the environment's (a title link is 33 tall).
 Tier A: `link/basic` exact. Tier B: Chromium 0.43 %, WebKit 0.08 %, Firefox 0.44 %; Tier C 0.08 %. `LinkTests` cover the colour,
 the disabled look, the system opener, custom handlers and redirects.
 
+## iOS (iOS 27.2, `ios/link/basic`, 2026-12-25)
+
+Two captures, identical. A link is the accent colour, (0, 136, 255), and (0, 145, 255) in dark
+(`ios/dark/text`), not macOS's link blue; a label with a symbol the same. Disabled it is
+(60, 60, 67) at 76/255; the dark disabled colour is not measured. Links in a column stand a
+text's 2 apart, one with a `Label` included: a label's icon asks nothing of the views above and
+below it. In a form a link is a row of its own with the title at the leading edge in the accent.
+
 ## Not yet covered
 
 A pointing hand on hover since 2026-10-11 (`pointerStyle(.link)`; no underline, as macOS). Open: `ShareLink` inside menus. `Link` inside `Text` markdown (`[text](url)`) and the `link` attribute of an attributed string open through `openURL` since 2026-10-03 (Docs/elements/Text.md, "Rich text").

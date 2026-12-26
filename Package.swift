@@ -77,6 +77,10 @@ let package = Package(
         .library(name: "QuickLook", targets: ["QuickLook"]),
         .library(name: "LinkPresentation", targets: ["LinkPresentation"]),
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
+        // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
+        .library(name: "SDWebImage", targets: ["SDWebImage"]),
+        .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
+        .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
         .library(name: "MediaPlayer", targets: ["MediaPlayer"]),
         .library(name: "CoreTelephony", targets: ["CoreTelephony"]),
         .library(name: "WatchConnectivity", targets: ["WatchConnectivity"]),
@@ -310,6 +314,13 @@ let package = Package(
         // Weather: the service's queries and values; requests fail, as a page can't reach Apple's service.
         .target(name: "WeatherKit", dependencies: ["CoreLocation", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
+        // browser's image decoders, with its WebP coder and SwiftUI views.
+        .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
+                                                   .product(name: "WebImageIO", package: "WebGraphics", condition: .when(platforms: [.wasi]))],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "SDWebImageWebPCoder", dependencies: ["SDWebImage"], swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "SDWebImageSwiftUI", dependencies: ["SwiftUI", "SDWebImage"], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The media library and music players: the library is empty, as a page has none.
         // The Media Session behind the Now Playing and remote command centres (NowPlayingHost.swift).
         .target(name: "MediaPlayerHost", swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -426,7 +437,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these

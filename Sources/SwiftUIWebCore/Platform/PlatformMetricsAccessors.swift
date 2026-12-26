@@ -4,6 +4,9 @@ extension PlatformMetrics {
     package static var defaultPadding: CGFloat { current.defaultPadding }
     package static var defaultSpacing: CGFloat { current.defaultSpacing }
     package static var dividerThickness: CGFloat { current.dividerThickness }
+    package static var dividerColor: RGBA? { current.dividerColor }
+    package static var dividerColorDark: RGBA? { current.dividerColorDark }
+    package static var dividerAlpha: Double { current.dividerAlpha }
     package static var buttonHeight: CGFloat { current.buttonHeight }
     package static var buttonHorizontalPadding: CGFloat { current.buttonHorizontalPadding }
     package static var buttonLabelSize: CGFloat { current.buttonLabelSize }
@@ -209,6 +212,9 @@ extension PlatformMetrics {
     package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
+    package static var controlAccentColor: RGBA? { current.controlAccentColor }
+    package static var controlAccentColorDark: RGBA? { current.controlAccentColorDark }
+    package static var buttonProminentFill: RGBA? { current.buttonProminentFill }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
@@ -429,6 +435,19 @@ extension PlatformMetrics {
     package static var gaugeRingLabelSize: CGFloat { current.gaugeRingLabelSize }
     package static var gaugeRingValueLift: CGFloat { current.gaugeRingValueLift }
     package static var gaugeRingEndOffset: CGFloat { current.gaugeRingEndOffset }
+    package static var gaugeRingLabelOffset: CGFloat { current.gaugeRingLabelOffset }
+    package static var gaugeRingLabelHeight: CGFloat? { current.gaugeRingLabelHeight }
+    package static var gaugeRingValueHeight: CGFloat? { current.gaugeRingValueHeight }
+    package static var gaugeRingLabelWeight: Font.Weight { current.gaugeRingLabelWeight }
+    package static var gaugeTrackColor: RGBA? { current.gaugeTrackColor }
+    package static var gaugeFillsWithAccent: Bool { current.gaugeFillsWithAccent }
+    package static var gaugeAccessoryCapacityBarHeight: CGFloat { current.gaugeAccessoryCapacityBarHeight }
+    package static var gaugeAccessoryCapacityValueStyle: Font.TextStyle? { current.gaugeAccessoryCapacityValueStyle }
+    package static var gaugeAccessoryValueDesign: Font.Design { current.gaugeAccessoryValueDesign }
+    package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
+    package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
+    package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
+    package static var linkRowChevronReserve: CGFloat { current.linkRowChevronReserve }
     package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
     package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }
@@ -558,6 +577,9 @@ extension PlatformMetrics {
     package static var tableOutlineChevronAlpha: Double { current.tableOutlineChevronAlpha }
     package static var scrollCullMargin: CGFloat { current.scrollCullMargin }
     package static var colorWellSize: CGSize { current.colorWellSize }
+    package static var colorWellIsRing: Bool { current.colorWellIsRing }
+    package static var colorWellRingWidth: CGFloat { current.colorWellRingWidth }
+    package static var colorWellRingGap: CGFloat { current.colorWellRingGap }
     package static var colorWellCornerRadius: CGFloat { current.colorWellCornerRadius }
     package static var colorWellAlpha: Double { current.colorWellAlpha }
     package static var colorWellActiveColor: Color { current.colorWellActiveColor }
@@ -600,6 +622,7 @@ extension PlatformMetrics {
     package static var disclosureChevronRise: CGFloat { current.disclosureChevronRise }
     package static var disclosureChevronStroke: CGFloat { current.disclosureChevronStroke }
     package static var disclosureChevronAlpha: Double { current.disclosureChevronAlpha }
+    package static var disclosureChevronTrailing: Bool { current.disclosureChevronTrailing }
     package static var linkDisabledOpacity: Double { current.linkDisabledOpacity }
     package static var groupBoxPadding: CGFloat { current.groupBoxPadding }
     package static var groupBoxCornerRadius: CGFloat { current.groupBoxCornerRadius }

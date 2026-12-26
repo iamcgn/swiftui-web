@@ -1077,6 +1077,18 @@ extension OutlineGroup where Content: TableRowContent, Data.Element: Identifiabl
     }
 }
 
+/// The children of an outline's subgroup, type-erased: the content of the disclosure groups an
+/// outline makes for its rows with children.
+public struct OutlineSubgroupChildren: View {
+    let content: AnyView
+
+    package init<V: View>(_ children: V) {
+        content = AnyView(children)
+    }
+
+    public var body: AnyView { content }
+}
+
 /// One element of an outline: its row, then its children while expanded, a level deeper.
 struct _OutlineItem<Data: RandomAccessCollection, ID: Hashable, Content: View>: View {
     let element: Data.Element

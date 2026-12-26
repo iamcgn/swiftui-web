@@ -14,7 +14,35 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | `Spacer` default `minLength` | 8 pt | `layout/spacer-min-length` |
 | Spacing between a `Spacer` and its neighbours | 0 (no categories in common) | `layout/spacer` |
 | `Divider` thickness | 1 pt; fills the cross axis | `layout/divider` |
+| `Divider` colour (macOS 27.0.1) | black at 25/255, white at 25/255 in dark; it fills its frame | `layout/divider`, `dark/divider` |
+| `Divider` on iOS 27.2 | 0.5 pt of (60, 60, 67) at 74/255, (84, 84, 88) at 153/255 in dark: UIKit's separator, not a list's line | `ios/divider/basic`, `ios/dark/divider` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
+
+## What a stack and a frame ask of their neighbours (macOS 27.0.1 and iOS 27.2, 2026-12-25)
+
+Measured between dividers in `layout/spacing-frames` and `ios/layout/spacing-frames` (two captures
+each, identical). A text stands 4.74 under a divider and 8.15 over one on macOS, 8.43 and 14.81 on
+iOS; a plain view 8 on both.
+
+| Between dividers | Above it | Below it |
+|---|---|---|
+| `HStack`, `VStack` or `ZStack` of texts | a text's (4.74 / 8.43) | a text's (8.15 / 14.81) |
+| `HStack` of texts and a plain view | not measured under a divider | a text's (8.15 / 14.81) |
+| `HStack { Spacer(); Color }` | 8 | 8 |
+| `VStack { Color; Text }` | 8: the first child's | a text's: the last child's |
+| `VStack { Text; Color }` | a text's: the first child's | 8: the last child's |
+| a text in `.frame(height: 40)` | 8 | 8 |
+| a row of texts in `.frame(height: 40)` | 8 | 8 |
+| a text in `.frame(width: 100)` | a text's | a text's |
+
+So a stack adds no preference of its own: along its axis it asks what its first child asks before
+it and what its last child asks after it; across its axis it asks what all its children ask,
+merged (`StackLayoutEngine.spacing(of:axis:)`). Before this a stack merged every child on every
+edge and added a zero default, which put a row of texts 8 under a divider on macOS and a column
+ending in a plain view a text's distance above what followed. A frame of a set height replaces
+the distances above and below with the default; a frame of a set width leaves them. Whether a set
+width resets the distances at the sides is not measured (a text's are the default there anyway),
+nor is a flexible frame's minimum or maximum height.
 
 ## Confirmed behaviours
 
@@ -31,8 +59,28 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 - Flexible frame: with a proposal, the result is the clamped proposal when a `max` is given,
   otherwise the child size clamped by `min`; with no proposal, `ideal` wins (`layout/frame-flex`).
 - Modifiers applied to a `Group` apply to every element (`layout/group-modifier`).
-- Alignment guides: a stack's cross extent is the union of children aligned on the guide; the
-  stack reports that guide as explicit (`layout/alignment-guide`).
+- Alignment guides: a stack's cross extent is the union of children aligned on the guide
+  (`layout/alignment-guide`), and it reaches back to the guide's line when every child sits
+  past it (`layout/guide-crossing` `b`: guides of −6 and −10 make a 36 pt column, not 30).
+- Which explicit guides cross a stack (`layout/guide-crossing`, macOS 27.0.1, two identical
+  captures, 2026-12-26; cells `a` and `d` are agent 2b's findings, re-measured here):
+  - An **edge or centre guide** (`.leading`, `.center`, `.trailing`, `.top`, `.bottom`) stops
+    at the stack. A child's explicit value, set with `alignmentGuide` or answered by a custom
+    layout's `explicitAlignment`, moves that child inside the stack that aligns on the guide
+    and tells whoever aligns the stack nothing: an overlay (`a`, `b`, `k`, `l`), a frame
+    (`c`, `d`, `e`) or an outer stack (`f`). In `d` a row aligned on `.top` whose second
+    child answers a top of 10 is 40 tall with that child 10 above the others, and
+    `frame(alignment: .top)` still puts the row's top edge at the frame's.
+  - A **guide with an `AlignmentID` of the app's own** crosses: a column, a row, a `ZStack`
+    and a `GroupBox` each hand an outer stack aligned on that guide their child's value,
+    where the child sits (`g`, `h`, `j`, `i`: the marker lines up 10 pt into the blue box).
+    Several children merge by the guide's rule, the mean by default: guides of 10 and 4 in
+    one column give 7 (`m`), 4 and 10 on a row's first two children give 13 (`n`). The form's
+    control column crosses a `GroupBox` this way (`groupbox/form`).
+  - Text baselines cross as before (the topmost first and bottommost last baseline in a row,
+    the first child's first and last child's last in a column).
+  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack,
+    right-to-left.
 
 ## Right-to-left layout (sw-rtl, measured 2026-10-09 on macOS 26.6, `layout/rtl-*`)
 

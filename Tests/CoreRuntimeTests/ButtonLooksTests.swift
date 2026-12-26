@@ -146,13 +146,13 @@ private struct PrimitiveStyled<S: PrimitiveButtonStyle>: View {
         // No red anywhere: the bordered label is the label colour, the prominent fill the accent.
         #expect(!commands.contains { $0.contains("#FF393B") }, "\(commands)")
         #expect(texts[1].hasSuffix("#FFFFFF)"))
-        #expect(commands.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#0088FF") }, "\(commands)")
+        #expect(commands.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#007BFF") }, "\(commands)")   // paint/accent: the prominent fill
         // Disabled: the bordered label at a third of the 85 % label, the plain one at 50 %, the
         // prominent one white at 50 % over the accent at 69 %.
         #expect(texts[2].contains("#000000@0.2833"), "\(texts[2])")
         #expect(commands.contains("beginGroup(opacity: 0.5)"))
         #expect(texts[4].hasSuffix("#FFFFFF@0.5)"), "\(texts[4])")
-        #expect(commands.contains { $0.hasPrefix("fill") && $0.contains("#0088FF@0.69") }, "\(commands.filter { $0.hasPrefix("fill") })")
+        #expect(commands.contains { $0.hasPrefix("fill") && $0.contains("#007BFF@0.69") }, "\(commands.filter { $0.hasPrefix("fill") })")
         // Borderless: the ink at half strength.
         #expect(texts[5].contains("#000000@0.5019"), "\(texts[5])")
     }
