@@ -294,6 +294,8 @@ public final class CairoPainter {
     /// Filters a group's surface in place, inside `deviceBox` (grown by a soft blur's reach).
     /// The surface is read through an image mapping, so any cairo backend works.
     private static func apply(_ filter: DisplayFilter, to surface: OpaquePointer?, deviceBox: CGRect, scale: CGFloat) {
+        // A shader runs only in the WebGL painter: the group draws as it is.
+        if case .shader = filter { return }
         guard let surface, !deviceBox.isNull else { return }
         cairo_surface_flush(surface)
         guard let image = cairo_surface_map_to_image(surface, nil) else { return }
@@ -364,6 +366,8 @@ public final class CairoPainter {
                     }
                 }
             }
+        case .shader:
+            return
         }
         cairo_surface_mark_dirty(image)
     }

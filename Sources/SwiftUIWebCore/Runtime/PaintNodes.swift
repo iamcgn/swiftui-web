@@ -307,6 +307,40 @@ package final class BlurNode<Content: View>: UnaryLayoutModifierNode<Content, _B
     }
 }
 
+/// `colorEffect`, `distortionEffect` and `layerEffect`: the target paints into one group, as in
+/// a compositing group, that the WebGL painter runs the shader over.
+@MainActor
+package final class ShaderEffectNode<Content: View>: UnaryLayoutModifierNode<Content, _ShaderEffect> {
+    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
+        guard modifier.isEnabled,
+              let shader = modifier.shader._display(as: modifier.usage, maxSampleOffset: modifier.maxSampleOffset,
+                                                    size: target.presentedFrame.size, environment: environment)
+        else {
+            super.paintTarget(target, in: node, into: &list, context: context)
+            return
+        }
+        context.withShader(shader, frame: context.absoluteRect(target.presentedFrame), into: &list) { list, inner in
+            super.paintTarget(target, in: node, into: &list, context: inner)
+        }
+    }
+}
+
+extension PaintContext {
+    /// Paints `body` into one group the painters run `shader` over, inside the pending effects:
+    /// the effects outside act on the shaded composite, as SwiftUI's do on a shaded layer.
+    func withShader(_ shader: DisplayShader, frame: CGRect, into list: inout DisplayList, _ body: (inout DisplayList, PaintContext) -> Void) {
+        var inner = self
+        inner.effects = []
+        withEffects(frame, into: &list, composite: true) { list in
+            let mark = list.commands.count
+            body(&list, inner)
+            guard list.commands.count > mark else { return }
+            list.commands.insert(.beginFilter(.shader(shader), bounds: frame), at: mark)
+            list.append(.endGroup)
+        }
+    }
+}
+
 /// `blendMode`: the target paints into a group composited with the mode.
 @MainActor
 package final class BlendModeNode<Content: View>: UnaryLayoutModifierNode<Content, _BlendModeEffect> {
