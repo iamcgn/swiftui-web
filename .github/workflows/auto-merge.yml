@@ -2,13 +2,16 @@ name: Auto-merge
 # Turns on GitHub auto-merge for pull requests opened by iamcgn into main, so each one
 # squash-merges itself once the checks the main ruleset requires (CI's macos, linux and browser)
 # pass. Anyone else's pull request, one into any other branch (which has no required checks to
-# wait for), and a draft until it is marked ready, is left alone. pull_request_target with no
-# checkout: the pull request's code never runs with this token.
+# wait for), and a draft until it is marked ready, is left alone. A pull_request trigger with no
+# checkout: the pull request's code never runs with this token, and only a branch of this
+# repository gets the secret (GitHub gives none to a fork's pull request), which the head-repo
+# condition below also requires. It was pull_request_target until Dec 2, 2026, when GitHub began
+# blocking that trigger by default in public repositories: every run after failed at startup.
 # The merge is made with AUTOMERGE_TOKEN (a fine-grained token for this repository, Contents and
 # Pull requests read and write) because a merge made with the default GITHUB_TOKEN does not start
 # the push workflows on main (CI, Coverage, Landing page, the size checks).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review]
     branches: [main]
 permissions: {}
