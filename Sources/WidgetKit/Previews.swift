@@ -113,6 +113,12 @@ extension _ConditionalWidgetConfiguration: _EntryViewConfiguration {
     }
 }
 
+extension LimitedAvailabilityConfiguration: _EntryViewConfiguration {
+    @MainActor public func _entryView(for entry: any TimelineEntry) -> AnyView? {
+        (base as? any _EntryViewConfiguration)?._entryView(for: entry)
+    }
+}
+
 /// A widget preview's content: the widget's view for each entry, at the family's size, in the
 /// family's environment.
 public struct _WidgetPreview: View {

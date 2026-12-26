@@ -1,0 +1,325 @@
+{
+  "fixture" : "list\/scroll-to",
+  "frames" : {
+    "list" : {
+      "height" : 200,
+      "width" : 300,
+      "x" : 0,
+      "y" : 0
+    },
+    "row0" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 14
+    },
+    "row1" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 38
+    },
+    "row2" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 62
+    },
+    "row3" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 86
+    },
+    "row4" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 110
+    },
+    "row5" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 134
+    },
+    "row6" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 158
+    },
+    "row7" : {
+      "height" : 16,
+      "width" : 26,
+      "x" : 16,
+      "y" : 182
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 300
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "list" : {
+          "height" : 200,
+          "width" : 300,
+          "x" : 0,
+          "y" : 0
+        },
+        "row12" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : -12
+        },
+        "row13" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 12
+        },
+        "row14" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 36
+        },
+        "row15" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 60
+        },
+        "row16" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 84
+        },
+        "row17" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 108
+        },
+        "row18" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 132
+        },
+        "row19" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 156
+        },
+        "row20" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 180
+        }
+      },
+      "name" : "row20"
+    },
+    {
+      "frames" : {
+        "list" : {
+          "height" : 200,
+          "width" : 300,
+          "x" : 0,
+          "y" : 0
+        },
+        "row5" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 4
+        },
+        "row6" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 28
+        },
+        "row7" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 52
+        },
+        "row8" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 76
+        },
+        "row9" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 100
+        },
+        "row10" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 124
+        },
+        "row11" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 148
+        },
+        "row12" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 172
+        },
+        "row13" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 196
+        }
+      },
+      "name" : "row5-top"
+    },
+    {
+      "frames" : {
+        "list" : {
+          "height" : 200,
+          "width" : 300,
+          "x" : 0,
+          "y" : 0
+        },
+        "row8" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : -4
+        },
+        "row9" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 20
+        },
+        "row10" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 44
+        },
+        "row11" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 68
+        },
+        "row12" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 92
+        },
+        "row13" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 116
+        },
+        "row14" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 140
+        },
+        "row15" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 164
+        },
+        "row16" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 188
+        }
+      },
+      "name" : "row12-center"
+    },
+    {
+      "frames" : {
+        "list" : {
+          "height" : 200,
+          "width" : 300,
+          "x" : 0,
+          "y" : 0
+        },
+        "row0" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 4
+        },
+        "row1" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 28
+        },
+        "row2" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 52
+        },
+        "row3" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 76
+        },
+        "row4" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 100
+        },
+        "row5" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 124
+        },
+        "row6" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 148
+        },
+        "row7" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 172
+        },
+        "row8" : {
+          "height" : 16,
+          "width" : 26,
+          "x" : 16,
+          "y" : 196
+        }
+      },
+      "name" : "row0"
+    }
+  ]
+}

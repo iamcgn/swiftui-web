@@ -606,6 +606,21 @@ open class CALayer: CALayerBase {
         return t
     }
 
+    /// The transform to the superlayer as the layer shows now: its presented position, bounds
+    /// and transform (a property animator's views are hit-tested where they show).
+    var presentedTransformToSuperlayer: CGAffineTransform {
+        let shownPosition = presented(.position, model: .point(position)).point
+        let shownBounds = presented(.bounds, model: .rect(bounds)).rect
+        let shownTransform = presented(.transform, model: .transform(transform.affine)).transform
+        let origin = CGPoint(x: shownPosition.x - shownBounds.width * anchorPoint.x - shownBounds.minX,
+                             y: shownPosition.y - shownBounds.height * anchorPoint.y - shownBounds.minY)
+        let translate = CGAffineTransform(translationX: origin.x, y: origin.y)
+        guard !shownTransform.isIdentity else { return translate }
+        return translate.concatenating(CGAffineTransform(translationX: -shownPosition.x, y: -shownPosition.y)
+            .concatenating(shownTransform)
+            .concatenating(CGAffineTransform(translationX: shownPosition.x, y: shownPosition.y)))
+    }
+
     func convertToRoot(_ point: CGPoint) -> CGPoint { point.applying(transformToRoot) }
     func convertFromRoot(_ point: CGPoint) -> CGPoint { point.applying(transformToRoot.inverted()) }
 

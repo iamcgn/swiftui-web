@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/groupbox\/form",
+  "frames" : {
+    "form" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "inside" : {
+      "height" : 24.5,
+      "width" : 45.5,
+      "x" : 137.25,
+      "y" : 102
+    },
+    "label" : {
+      "height" : 24.5,
+      "width" : 66.5,
+      "x" : 52,
+      "y" : 75.5
+    },
+    "plain" : {
+      "height" : 56.5,
+      "width" : 131.5,
+      "x" : 36,
+      "y" : 290.5
+    },
+    "plainContent" : {
+      "height" : 24.5,
+      "width" : 99.5,
+      "x" : 52,
+      "y" : 306.5
+    },
+    "row" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 173.25
+    },
+    "titled" : {
+      "height" : 83,
+      "width" : 248,
+      "x" : 36,
+      "y" : 59.5
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}
