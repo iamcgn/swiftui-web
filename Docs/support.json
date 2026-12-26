@@ -1184,8 +1184,8 @@
         },
         {
           "api": "autocorrectionDisabled(_:)",
-          "status": "stub",
-          "notes": "Stored only",
+          "status": "partial",
+          "notes": "The environment value reaches the host's text input element, which turns the browser's autocorrect and spellcheck off for the field; the canvas draws no correction suggestions of its own.",
           "fixtures": [
             "textfield/basic"
           ]
@@ -1529,8 +1529,9 @@
         },
         {
           "api": "onDrag / onDrop (NSItemProvider) / DropDelegate",
-          "status": "missing",
-          "notes": "Not portable: onDrag and onDrop are not wired to drags; use draggable/dropDestination. NSItemProvider itself exists on wasm (strings, items by type identifier, and a file URL through init(contentsOf:), 2026-12-06, IceCubes) itemProvider(_:) makes the view a drag source carrying the provider's text, like onDrag(_:) (2026-12-20)."
+          "status": "partial",
+          "notes": "onDrop takes item providers or a DropDelegate (validate, enter, update with a proposal, exit, perform) and shares the runtime's drag sessions with dropDestination: the app's own drags and drags from outside the page, one provider per outside item. onDrag and itemProvider(_:) drag the provider they vend when the drag starts, carrying every item it registered: text, URLs (a file URL's bytes and file), and bytes, so a dropDestination for String, URL, Data or a type importing those reads them, onDrop gets the same provider, and a drag out of the page carries each item under its type (2026-12-26). NSItemProvider on wasm holds strings, items by type identifier, and a file URL through init(contentsOf:) (2026-12-06, IceCubes). Gap: the native host's Foundation providers load asynchronously, so a drag there carries only the provider's text.",
+          "noFixture": "OnDragProviderTests and OnDropTests drive drags through the headless runtime; a drag is a gesture, not a still screen."
         },
         {
           "api": "redacted(reason:) / RedactionReasons / privacySensitive / unredacted",

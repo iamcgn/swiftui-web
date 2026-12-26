@@ -168,15 +168,53 @@ extension View {
     }
 
     /// Makes this view a drag source (iOS 13-16): `data` gives the item provider when a drag
-    /// starts, and the drag carries the provider's text (a drop destination for text gets it).
+    /// starts, and the drag carries every item the provider registered (text, URLs, bytes,
+    /// files), so a destination for any of their types takes it.
     nonisolated public func onDrag(_ data: @escaping () -> NSItemProvider) -> some View {
-        draggable(_itemProviderText(data()))
+        modifier(_ItemProviderDragModifier<EmptyView>(provider: { data() }, preview: nil))
     }
 
     /// Makes this view a drag source that drags `preview`.
     nonisolated public func onDrag<V: View>(_ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V) -> some View {
-        draggable(_itemProviderText(data()), preview: preview)
+        let view = preview()
+        return modifier(_ItemProviderDragModifier(provider: { data() }, preview: { view }))
     }
+}
+
+/// A drag source whose payload is an item provider, asked for when a drag starts (`onDrag`,
+/// `itemProvider`). A provider of nil starts no drag.
+public struct _ItemProviderDragModifier<Preview: View> {
+    package let provider: () -> NSItemProvider?
+    package let preview: (() -> Preview)?
+}
+
+extension _ItemProviderDragModifier: ViewModifier {
+    public typealias Body = Never
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        ItemProviderDragNode(context)
+    }
+}
+
+@MainActor
+package final class ItemProviderDragNode<Content: View, Preview: View>: UnaryLayoutModifierNode<Content, _ItemProviderDragModifier<Preview>>, _DragSource {
+    private var preview: TypedNode<Preview>?
+
+    package func makeDragItem() -> _TransferItem? { modifier.provider().map { _TransferItem(provider: $0) } }
+
+    package var previewNode: ViewNode {
+        if let make = modifier.preview {
+            if preview == nil {
+                preview = Preview._makeNode(_NodeContext(view: make(), parent: self, environment: environment))
+            }
+            let node = preview!
+            let size = node.sizeThatFits(.unspecified)
+            node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(size), by: self)
+            return node
+        }
+        return self
+    }
+
+    override package var nodeDescription: String { "OnDrag" }
 }
 
 /// The text an item provider carries, for a drag started by `onDrag` (Foundation's providers
@@ -190,6 +228,46 @@ func _itemProviderText(_ provider: NSItemProvider) -> String {
 }
 
 // MARK: - Item providers
+
+extension _TransferItem {
+    /// A drag of an item provider (`onDrag`). On the web each registered item exports itself
+    /// under its type: text as `String` and UTF-8 bytes, a URL as `URL` (and a file URL's bytes
+    /// and file), bytes as `Data`; drop destinations read them like any payload's, and `onDrop`
+    /// gets the provider itself. Foundation's providers load asynchronously, so the native host
+    /// drags the provider's text.
+    package init(provider: NSItemProvider) {
+        #if canImport(Darwin)
+        self.init(_itemProviderText(provider))
+        #else
+        var exporters: [_TransferExporter<Any>] = []
+        for identifier in provider.registeredTypeIdentifiers {
+            let type = UTType(_declared: identifier)
+            var item: Any?
+            provider.loadItem(forTypeIdentifier: identifier) { loaded, _ in item = loaded }
+            func add<E>(_ exported: E, as exportedType: E.Type) {
+                exporters.append(_TransferExporter(contentType: type, exportedType: exportedType, export: { _ in exported }, importer: nil))
+            }
+            if let text = item as? String {
+                add(text, as: String.self)
+                add(Data(text.utf8), as: Data.self)
+            } else if let url = item as? URL {
+                add(url, as: URL.self)
+                if url.isFileURL || url.scheme == "memory" {
+                    if let data = try? Data(contentsOf: url) { add(data, as: Data.self) }
+                    add(SentTransferredFile(url), as: SentTransferredFile.self)
+                } else {
+                    add(Data(url.absoluteString.utf8), as: Data.self)
+                }
+            } else if let data = item as? Data {
+                add(data, as: Data.self)
+            }
+        }
+        self.value = provider
+        self.external = []
+        self.exporters = exporters
+        #endif
+    }
+}
 
 extension _TransferItem {
     /// The content types the item offers: an outside drag's announced types, else its exports.
@@ -228,6 +306,12 @@ extension _TransferItem {
                 return provider
             }
         }
+        #if !canImport(Darwin)
+        // An `onDrag` drag hands over the provider it started with.
+        if let provider = value as? NSItemProvider {
+            return provider.registeredTypeIdentifiers.contains { wanted(UTType(_declared: $0)) } ? [provider] : []
+        }
+        #endif
         let provider = NSItemProvider()
         var registered: Set<String> = []
         if let text = value as? String, wanted(.plainText) {
@@ -473,8 +557,8 @@ package final class OnDropNode<Content: View>: UnaryLayoutModifierNode<Content, 
 
 extension View {
     /// Provides a closure that vends the drag representation of this view's data: the view
-    /// becomes a drag source carrying the provider's text, as `onDrag(_:)` does. A nil closure,
-    /// or one that returns nil, makes no drag source.
+    /// becomes a drag source carrying the provider's items, as `onDrag(_:)` does. A nil closure
+    /// makes no drag source, and one that returns nil starts no drag.
     nonisolated public func itemProvider(_ action: Optional<() -> NSItemProvider?>) -> some View {
         modifier(_ItemProviderModifier(action: action))
     }
@@ -486,8 +570,8 @@ public struct _ItemProviderModifier {
 
 extension _ItemProviderModifier: ViewModifier {
     public func body(content: Content) -> some View {
-        if let provider = action?() {
-            content.draggable(_itemProviderText(provider))
+        if let action {
+            content.modifier(_ItemProviderDragModifier<EmptyView>(provider: action, preview: nil))
         } else {
             content
         }
