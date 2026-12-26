@@ -114,7 +114,7 @@ open class UITabGroup: UITab {
     }
     private weak var _selectedChild: UITab?
     /// The child selected until another is, by identifier.
-    open var defaultChildIdentifier: String?
+    open var defaultChildIdentifier: String? { didSet { if _selectedChild == nil { showSelectedChild() } } }
     /// The children's order by identifier (the rest follow in their own order), and that order.
     open var displayOrderIdentifiers: [String] = []
     open var displayOrder: [UITab] {
@@ -152,6 +152,7 @@ open class UITabGroup: UITab {
     override var resolvedViewController: UIViewController {
         let controller: UIViewController
         if let managingNavigationController {
+            syncNavigation()
             controller = managingNavigationController
         } else if provider != nil {
             controller = providedViewController
@@ -177,11 +178,15 @@ open class UITabGroup: UITab {
     /// The managing navigation controller shows the shown child, and the bar the group's
     /// controller, if the group is selected.
     private func showSelectedChild() {
-        if let navigation = managingNavigationController, let child = shownChild {
-            let controller = child.resolvedViewController
-            if navigation.viewControllers.first !== controller { navigation.setViewControllers([controller], animated: false) }
-        }
+        syncNavigation()
         tabBarController?.tabsDidChange()
+    }
+
+    /// The managing navigation controller's root is the shown child's controller.
+    private func syncNavigation() {
+        guard let navigation = managingNavigationController, let child = shownChild else { return }
+        let controller = child.resolvedViewController
+        if navigation.viewControllers.first !== controller { navigation.setViewControllers([controller], animated: false) }
     }
 
     /// Whether `controller` is the controller made for the group or one of its descendants.
