@@ -148,17 +148,36 @@ public struct PersistentIdentifier: Hashable, Sendable, Codable, CustomStringCon
     public let entityName: String
     public let storeIdentifier: String?
     let number: Int
-    /// Identity is the entity and the number: a row read back from the store is the model it was.
-    public static func == (lhs: PersistentIdentifier, rhs: PersistentIdentifier) -> Bool { lhs.entityName == rhs.entityName && lhs.number == rhs.number }
-    public func hash(into hasher: inout Hasher) { hasher.combine(entityName); hasher.combine(number) }
-    init(entityName: String, number: Int, store: String?) {
+    /// The primary key a custom data store made this identifier from
+    /// (`identifier(for:entityName:primaryKey:)`), as text; `nil` for the built-in store's.
+    let primaryKey: String?
+    /// Identity is the entity and the number (or a custom store's primary key): a row read back
+    /// from the store is the model it was.
+    public static func == (lhs: PersistentIdentifier, rhs: PersistentIdentifier) -> Bool {
+        lhs.entityName == rhs.entityName && lhs.primaryKey == rhs.primaryKey && (lhs.primaryKey != nil || lhs.number == rhs.number)
+    }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(entityName)
+        if let primaryKey { hasher.combine(primaryKey) } else { hasher.combine(number) }
+    }
+    init(entityName: String, number: Int, store: String?, primaryKey: String? = nil) {
         self.entityName = entityName
         self.number = number
         storeIdentifier = store
+        self.primaryKey = primaryKey
+    }
+    /// An identifier a custom data store makes for a model it saves, from the store's
+    /// identifier, the model's entity name and a primary key of the store's choosing.
+    public static func identifier<PrimaryKey: Codable & Hashable & Sendable>(for storeIdentifier: String, entityName: String,
+                                                                            primaryKey: PrimaryKey) throws -> PersistentIdentifier {
+        let data = try JSONEncoder().encode(primaryKey)
+        return PersistentIdentifier(entityName: entityName, number: 0, store: storeIdentifier, primaryKey: String(decoding: data, as: UTF8.self))
     }
     /// A model not yet inserted anywhere has a temporary identity.
     public var isTemporary: Bool { storeIdentifier == nil }
-    public var description: String { "\(entityName)#\(number)\(storeIdentifier.map { "@" + $0 } ?? "")" }
+    public var description: String {
+        "\(entityName)#\(primaryKey ?? String(number))\(storeIdentifier.map { "@" + $0 } ?? "")"
+    }
 }
 
 // MARK: - The persisted value of a property
@@ -1130,6 +1149,18 @@ public final class _ModelStore: @unchecked Sendable {
             return
         }
     }
+    /// A custom data store the rows are read from and saved through (`DataStore`).
+    var backing: _DataStoreBacking?
+    /// A store over a custom data store: its rows are what the data store fetches.
+    init(name: String, schema: Schema, backing: _DataStoreBacking) throws {
+        self.name = name
+        self.schema = schema
+        inMemory = true
+        self.backing = backing
+        let loaded = try backing.read(self)
+        rows = loaded.rows
+        counters = loaded.counters
+    }
     /// A migration's didMigrate closures, run once the container is open on the new schema.
     var pendingDidMigrate: [(ModelContext) throws -> Void] = []
     /// Replaces the rows and counters (a migration stage's result).
@@ -1187,6 +1218,10 @@ public final class _ModelStore: @unchecked Sendable {
     /// Writes the rows through the host; a refused write (no storage left, a browser that
     /// blocks it) is the save's error.
     func flush() throws {
+        if let backing {
+            try backing.write(self)
+            return
+        }
         guard !inMemory, let host = Host.store else { return }
         do { try host.save(name, _StoreCodec.encode(rows: rows, counters: counters, version: schema.version.description)) }
         catch { throw SwiftDataError.saveFailed(name, reason: "\(error)") }
@@ -1247,7 +1282,7 @@ struct _StoreRow: Codable {
 }
 
 extension _StoredValue: Codable {
-    private enum Keys: String, CodingKey { case t, v, e, n }
+    private enum Keys: String, CodingKey { case t, v, e, n, k, s }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         switch self {
@@ -1260,7 +1295,10 @@ extension _StoredValue: Codable {
         case .date(let t): try c.encode("date", forKey: .t); try c.encode(t, forKey: .v)
         case .array(let items): try c.encode("a", forKey: .t); try c.encode(items, forKey: .v)
         case .dictionary(let items): try c.encode("m", forKey: .t); try c.encode(items, forKey: .v)
-        case .reference(let id): try c.encode("r", forKey: .t); try c.encode(id.entityName, forKey: .e); try c.encode(id.number, forKey: .n)
+        case .reference(let id):
+            try c.encode("r", forKey: .t); try c.encode(id.entityName, forKey: .e); try c.encode(id.number, forKey: .n)
+            // A custom store's identifier keeps its key and store.
+            if let key = id.primaryKey { try c.encode(key, forKey: .k); try c.encodeIfPresent(id.storeIdentifier, forKey: .s) }
         case .references(let ids): try c.encode("rs", forKey: .t); try c.encode(ids.map { _StoredValue.reference($0) }, forKey: .v)
         }
     }
@@ -1275,7 +1313,10 @@ extension _StoredValue: Codable {
         case "date": self = .date(try c.decode(Double.self, forKey: .v))
         case "a": self = .array(try c.decode([_StoredValue].self, forKey: .v))
         case "m": self = .dictionary(try c.decode([String: _StoredValue].self, forKey: .v))
-        case "r": self = .reference(PersistentIdentifier(entityName: try c.decode(String.self, forKey: .e), number: try c.decode(Int.self, forKey: .n), store: nil))
+        case "r":
+            let key = try c.decodeIfPresent(String.self, forKey: .k)
+            self = .reference(PersistentIdentifier(entityName: try c.decode(String.self, forKey: .e), number: try c.decode(Int.self, forKey: .n),
+                                                   store: key == nil ? nil : try c.decodeIfPresent(String.self, forKey: .s), primaryKey: key))
         case "rs":
             let items = try c.decode([_StoredValue].self, forKey: .v)
             self = .references(items.compactMap { if case .reference(let id) = $0 { return id }; return nil })
