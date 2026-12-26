@@ -15,11 +15,18 @@ package final class FocusedValueNode<Content: View>: TypedNode<ModifiedContent<C
     }
 
     override package func update(view: ModifiedContent<Content, _FocusedValueModifier>, environment: EnvironmentValues, force: Bool) {
+        var before = FocusedValues()
+        write(into: &before)
+        let wasScene = isScene
         self.view = view
         self.environment = environment
         clearNeedsUpdate()
         child.update(view: view.content, environment: environment, force: force)
-        runtime.focusedValuesDidChange()
+        var after = FocusedValues()
+        write(into: &after)
+        // Observers rebuild only when what this view publishes changed: an observer that is an
+        // ancestor re-publishes the same value each time it updates, which must not loop.
+        if wasScene != isScene || !before._hasSameValues(as: after) { runtime.focusedValuesDidChange() }
     }
 
     package var isScene: Bool { view.modifier.scene }
@@ -68,4 +75,26 @@ extension Runtime {
         focusedValueObservers.removeAll { $0.node == nil }
         for entry in focusedValueObservers { entry.node?.invalidate() }
     }
+}
+
+extension FocusedValues {
+    /// Whether both hold the same keys with equal values: Equatable values by `==`, objects by
+    /// identity. Any other value counts as changed.
+    package func _hasSameValues(as other: FocusedValues) -> Bool {
+        guard values.count == other.values.count else { return false }
+        for (key, value) in values {
+            guard let otherValue = other.values[key], _focusedValueEqual(value, otherValue) else { return false }
+        }
+        return true
+    }
+}
+
+private func _focusedValueEqual(_ lhs: Any, _ rhs: Any) -> Bool {
+    if let lhs = lhs as? any Equatable { return lhs._focusedValueIsEqual(to: rhs) }
+    if type(of: lhs) is AnyClass, type(of: rhs) is AnyClass { return (lhs as AnyObject) === (rhs as AnyObject) }
+    return false
+}
+
+private extension Equatable {
+    func _focusedValueIsEqual(to other: Any) -> Bool { (other as? Self).map { $0 == self } ?? false }
 }
