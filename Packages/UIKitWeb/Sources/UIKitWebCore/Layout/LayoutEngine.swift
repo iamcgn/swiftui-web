@@ -379,6 +379,24 @@ final class LayoutEngine {
         return CGSize(width: round(solver.value(of: v.width)), height: round(solver.value(of: v.height)))
     }
 
+    /// How hard an ambiguity probe pulls: far below priority 1's weight, so the pull moves a
+    /// number only where every constraint (optional ones included) leaves it free.
+    static let probeStrength = 1e-3
+
+    /// The four numbers this solve gives `view` (origin and size in its superview's space, off
+    /// the pixel grid), after a probe pulls one of them (0 to 3 in that order) toward `target`;
+    /// nil when the solve doesn't place the view (it translates its mask, or a stack places it).
+    func solution(for view: UIView, pulling part: Int? = nil, toward target: Double = 0) -> [Double]? {
+        guard placed.contains(where: { $0 === view }) else { return nil }
+        let v = variables(for: view)
+        let numbers = [v.x, v.y, v.width, v.height]
+        if let part {
+            solver.add(LayoutConstraintRow(expression: LinearExpression(numbers[part], constant: -target), relation: .equal, strength: Self.probeStrength))
+        }
+        solver.solve()
+        return numbers.map { solver.value(of: $0) }
+    }
+
     private func round(_ value: Double) -> CGFloat {
         (CGFloat(value) * scale).rounded() / scale
     }
@@ -413,6 +431,8 @@ final class ViewLayoutState {
     var contentGuide: UILayoutGuide?
     var frameGuide: UILayoutGuide?
     var needsUpdateConstraints = true
+    /// Which way `exerciseAmbiguityInLayout` moved the view last.
+    var exercisedForward = false
 }
 
 extension UIView {
@@ -424,6 +444,28 @@ extension UIView {
         let engine = LayoutEngine(root: self, fixRoot: true)
         engine.apply()
         if engine.wrapLabelsForSecondPass() { LayoutEngine(root: self, fixRoot: true).apply() }
+    }
+
+    /// Another frame the constraints allow this view, besides the one they solve to: a probe
+    /// weaker than every constraint pulls each of its four numbers `pull` points from the
+    /// solution in turn, and the first pull that moves the view gives the frame (on the pixel
+    /// grid). Nil when the view's layout is fully specified, it translates its autoresizing
+    /// mask, a stack places it, or it has no superview.
+    func ambiguousFrame(pull: Double) -> CGRect? {
+        guard !translatesAutoresizingMaskIntoConstraints, superview != nil else { return nil }
+        var root: UIView = self
+        while let parent = root.superview { root = parent }
+        guard let solved = LayoutEngine(root: root, fixRoot: true).solution(for: self) else { return nil }
+        for part in 0..<4 {
+            guard let moved = LayoutEngine(root: root, fixRoot: true).solution(for: self, pulling: part, toward: solved[part] + pull),
+                  zip(moved, solved).contains(where: { abs($0 - $1) > 0.25 }) else { continue }
+            let scale = UIScreen.main.scale
+            func grid(_ value: Double) -> CGFloat { (CGFloat(value) * scale).rounded() / scale }
+            let x = grid(moved[0]), y = grid(moved[1])
+            let right = grid(moved[0] + moved[2]), bottom = grid(moved[1] + moved[3])
+            return CGRect(x: x, y: y, width: max(0, right - x), height: max(0, bottom - y))
+        }
+        return nil
     }
 
     /// The size the subtree's constraints give this view for `targetSize`, or nil when nothing

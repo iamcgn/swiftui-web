@@ -26,7 +26,7 @@ in `UIKitGoldenFrameTests`; `AutoLayoutTests` holds the mechanics.
 - `UIView`: `translatesAutoresizingMaskIntoConstraints`, `constraints`, `addConstraint(s)`,
   `removeConstraint(s)`, `constraintsAffectingLayout(for:)`, `setNeedsUpdateConstraints`,
   `needsUpdateConstraints`, `updateConstraintsIfNeeded`, `updateConstraints` (overridable),
-  `hasAmbiguousLayout` (false), `systemLayoutSizeFitting(_:)` and the fitting-priority form;
+  `hasAmbiguousLayout` and `exerciseAmbiguityInLayout` (see Ambiguity below), `systemLayoutSizeFitting(_:)` and the fitting-priority form;
   `UIViewController.systemMinimumLayoutMargins`, `viewRespectsSystemMinimumLayoutMargins`.
 
 ## How it works
@@ -46,6 +46,19 @@ The solution is written back to the constrained views as frames rounded to the p
 tableau per pass keeps the solver simple (no constraint removal); `systemLayoutSizeFitting`
 solves the subtree alone with the target proposed at the fitting priorities.
 `UIStackView` keeps its own arithmetic (it is not built on constraints here).
+
+## Ambiguity
+
+`hasAmbiguousLayout` asks whether the constraints leave a view's frame open. It solves the
+view's tree once, then again with a probe that pulls one of the view's four numbers (origin and
+size) a thousand points away, for each number and each direction. The probe is weaker than any
+constraint, priority 1 included (its weight is a thousandth of priority 1's), so it moves a
+number only where every constraint, optional ones and intrinsic sizes included, is met as well
+there as at the solution. If any pull moves the view, its layout is ambiguous: a missing
+constraint, a range of inequalities with nothing to pick inside it, or two equal wishes that
+disagree. A view that translates its autoresizing mask, one a stack view places, and one with
+no superview are never ambiguous. `exerciseAmbiguityInLayout` moves an ambiguous view to the
+frame a pull found, the other way each call; the next layout pass puts it back.
 
 ## Measured (iOS 26, iPhone SE simulator)
 
