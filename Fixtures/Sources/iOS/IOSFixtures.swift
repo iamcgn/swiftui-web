@@ -927,7 +927,142 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// The gauge styles on iOS: the default linear capacity bar with its labels, and the
+    /// accessory styles.
+    public static let gaugeBasic = Fixture("ios/gauge/basic", size: CGSize(width: 320, height: 620)) {
+        VStack(spacing: 14) {
+            Gauge(value: 0.4) { Text("Battery").probe("bareLabel") }.probe("bare")
+            Gauge(value: 0.6) { Text("Level") } currentValueLabel: { Text("60%").probe("valueLabel") }.probe("value")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0").probe("min") } maximumValueLabel: { Text("100").probe("max") }
+                .probe("bounds")
+            Gauge(value: 0.5) { Text("Narrow") }.frame(width: 120).probe("narrow")
+            Gauge(value: 0.7) { Text("Tinted") }.tint(.red).probe("tinted")
+            Gauge(value: 0.4) { Text("Cap") }.gaugeStyle(.linearCapacity).probe("capacity")
+            Gauge(value: 0.8) { Text("Hidden") }.labelsHidden().probe("hidden")
+        }
+        .padding(20)
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The texts inside the rings carry no probes: Apple reports frames taller than their glyphs'
+    /// font (31 for the value, 16 for the end labels), which reads as larger text scaled to fit.
+    public static let gaugeAccessory = Fixture("ios/gauge/accessory", size: CGSize(width: 320, height: 440)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 14) {
+                Gauge(value: 0.4) { Text("A") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircular).probe("circular")
+                Gauge(value: 0.4) { Text("B") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircularCapacity).probe("circularCapacity")
+                Gauge(value: 0.3) { Text("C") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("100") }
+                    .gaugeStyle(.accessoryCircular).probe("circularBounds")
+                Gauge(value: 0.4) { Text("D") }.gaugeStyle(.accessoryCircular).probe("circularBare")
+            }
+            .probe("circulars")
+            Gauge(value: 0.4) { Text("Level") } currentValueLabel: { Text("40").probe("linearValue") }.gaugeStyle(.accessoryLinear).probe("linear")
+            Gauge(value: 0.4) { Text("Level").probe("capacityLabel") } currentValueLabel: { Text("40").probe("capacityValue") }.gaugeStyle(.accessoryLinearCapacity).probe("linearCapacity")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0").probe("linearMin") } maximumValueLabel: { Text("100").probe("linearMax") }
+                .gaugeStyle(.accessoryLinear).probe("linearBounds")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("100") }
+                .gaugeStyle(.accessoryLinearCapacity).probe("linearCapacityBounds")
+            Gauge(value: 0.6) { Text("Bare") }.gaugeStyle(.accessoryLinear).probe("linearBare")
+        }
+        .padding(20)
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// Pickers as rows of an iOS form: the inline style lists its options as rows with a
+    /// checkmark on the selected one (its label the section's header when it is a section of
+    /// its own), the navigation link style is a row showing the selection and a chevron.
+    public static let pickerForm = Fixture("ios/picker/form", size: CGSize(width: 320, height: 620)) {
+        Form {
+            Picker("Flavour", selection: .constant("Mint")) {
+                Text("Vanilla").probe("vanilla").tag("Vanilla")
+                Text("Mint").probe("mint").tag("Mint")
+                Text("Cocoa").probe("cocoa").tag("Cocoa")
+            }
+            .pickerStyle(.inline)
+            Section {
+                Text("Above").probe("above")
+                Picker("Size", selection: .constant(2)) {
+                    Text("Small").probe("small").tag(1)
+                    Text("Large").probe("large").tag(2)
+                }
+                .pickerStyle(.inline)
+            }
+            Section {
+                Picker("Linked", selection: .constant(2)) {
+                    Text("One").tag(1)
+                    Text("Two").tag(2)
+                }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
+                .pickerStyle(.navigationLink)
+                #endif
+                .probe("link")
+            }
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    /// The navigation link picker in a stack, where it is enabled: the label, the selected
+    /// option in the secondary colour and the row's chevron.
+    public static let pickerLink = Fixture("ios/picker/link", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Form {
+                Picker("Linked", selection: .constant(2)) {
+                    Text("One").tag(1)
+                    Text("Two").tag(2)
+                }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
+                .pickerStyle(.navigationLink)
+                #endif
+                .probe("link")
+                Picker(selection: .constant("Mint")) {
+                    Text("Vanilla").tag("Vanilla")
+                    Text("Mint").tag("Mint")
+                } label: {
+                    Text("Flavour").probe("label")
+                } currentValueLabel: {
+                    Text("Cocoa").probe("value")
+                }
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
+                .pickerStyle(.navigationLink)
+                #endif
+            }
+        }
+    }.platform(.iOS)
+
+    /// iOS's colour well: a 28 pt disc of the colour inside a rainbow ring, after the label;
+    /// alone with its label hidden, at half opacity and disabled.
+    public static let colorPickerBasic = Fixture("ios/colorpicker/basic", size: CGSize(width: 320, height: 220)) {
+        VStack(alignment: .leading, spacing: 20) {
+            ColorPicker("Tint", selection: .constant(Color(red: 1, green: 0, blue: 0))).probe("labelled")
+            ColorPicker("Hidden", selection: .constant(Color(red: 0, green: 0, blue: 1))).labelsHidden().probe("hidden")
+            ColorPicker("Clear", selection: .constant(Color(red: 0, green: 1, blue: 0, opacity: 0.5))).probe("half")
+            ColorPicker("Off", selection: .constant(Color(red: 1, green: 1, blue: 0))).disabled(true).probe("disabled")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// The colour picker as a row of a form, beside a text row.
+    public static let colorPickerForm = Fixture("ios/colorpicker/form", size: CGSize(width: 320, height: 240)) {
+        Form {
+            ColorPicker("Row", selection: .constant(Color(red: 1, green: 0, blue: 1))).probe("row")
+            Text("Text").probe("text")
+        }
+    }.platform(.iOS)
+
+    /// Forms set in from the screen's edges: the cards' margin shrinks as the form itself
+    /// moves in (4, 12 and 40 pt paddings, then 30 pt on the leading side only), and a plain
+    /// list's rows under the same 12 pt.
+    public static let listInsetMargins = Fixture("ios/list/inset-margins", size: CGSize(width: 320, height: 640)) {
+        VStack(spacing: 0) {
+            Form { Text("Four").probe("four") }.padding(.horizontal, 4)
+            Form { Text("Twelve").probe("twelve") }.padding(.horizontal, 12)
+            Form { Text("Forty").probe("forty") }.padding(.horizontal, 40)
+            Form { Text("Leading").probe("leading") }.padding(.leading, 30)
+            List { Text("Plain").probe("plain") }.listStyle(.plain).padding(.horizontal, 12)
+        }
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

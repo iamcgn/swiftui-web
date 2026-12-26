@@ -256,10 +256,21 @@ extension _LinearCapacityGauge: View {
     package var body: some View {
         VStack {
             configuration.label
-            HStack(spacing: PlatformMetrics.gaugeBoundsSpacing) {
-                if let minimum = configuration.minimumValueLabel { minimum }
-                _GaugeBar(kind: .capacity, fraction: configuration.value)
-                if let maximum = configuration.maximumValueLabel { maximum }
+            if PlatformMetrics.gaugeRowSpacesAsAView {
+                // iOS: the row stands a view's distance from the label and the value (14.81
+                // and 8.43) with bounds labels in it as without.
+                HStack(spacing: PlatformMetrics.gaugeBoundsSpacing) {
+                    if let minimum = configuration.minimumValueLabel { minimum }
+                    _GaugeBar(kind: .capacity, fraction: configuration.value)
+                    if let maximum = configuration.maximumValueLabel { maximum }
+                }
+                .modifier(_GroupBoxSpacing())
+            } else {
+                HStack(spacing: PlatformMetrics.gaugeBoundsSpacing) {
+                    if let minimum = configuration.minimumValueLabel { minimum }
+                    _GaugeBar(kind: .capacity, fraction: configuration.value)
+                    if let maximum = configuration.maximumValueLabel { maximum }
+                }
             }
             if let current = configuration.currentValueLabel { current }
         }
@@ -282,7 +293,8 @@ extension _AccessoryLinearCapacityGauge: View {
                 _GaugeBar(kind: .accessoryCapacity, fraction: configuration.value)
                 if let current = configuration.currentValueLabel {
                     // 12 pt glyphs a point further down than the 6 pt spacing (the golden's 52 pt height).
-                    current.font(.system(size: PlatformMetrics.gaugeAccessoryCapacityValueSize)).foregroundColor(.secondary)
+                    current.font(PlatformMetrics.gaugeAccessoryCapacityValueStyle.map { Font.system($0) } ?? .system(size: PlatformMetrics.gaugeAccessoryCapacityValueSize))
+                        .foregroundColor(.secondary)
                         .padding(.top, PlatformMetrics.gaugeAccessoryValueExtraGap)
                 }
             }
@@ -304,9 +316,10 @@ extension _AccessoryLinearGauge: View {
         let leading: AnyView? = configuration.minimumValueLabel.map { AnyView($0) } ?? configuration.currentValueLabel.map { AnyView($0) }
         let trailing: AnyView? = configuration.maximumValueLabel.map { AnyView($0) }
         _AccessoryLinearLayout(hasLeading: leading != nil, hasTrailing: trailing != nil) {
-            if let leading { leading.font(.system(size: PlatformMetrics.gaugeAccessoryValueSize, weight: .semibold)) }
+            let font = Font.system(size: PlatformMetrics.gaugeAccessoryValueSize, weight: .semibold, design: PlatformMetrics.gaugeAccessoryValueDesign)
+            if let leading { leading.font(font) }
             _GaugeBar(kind: .accessoryLinear, fraction: configuration.value)
-            if let trailing { trailing.font(.system(size: PlatformMetrics.gaugeAccessoryValueSize, weight: .semibold)) }
+            if let trailing { trailing.font(font) }
         }
     }
 }
@@ -366,7 +379,9 @@ extension _AccessoryCircularGauge: View {
         ZStack {
             _GaugeRing(fraction: configuration.value, capacity: capacity, trimmed: !capacity && bounded)
             if let current = configuration.currentValueLabel {
-                current.font(.system(size: PlatformMetrics.gaugeRingValueSize, weight: .medium)).offset(y: -PlatformMetrics.gaugeRingValueLift)
+                current.font(.system(size: PlatformMetrics.gaugeRingValueSize, weight: .medium))
+                    .frame(height: PlatformMetrics.gaugeRingValueHeight)
+                    .offset(y: -PlatformMetrics.gaugeRingValueLift)
             }
             if !capacity {
                 if bounded {
@@ -379,12 +394,14 @@ extension _AccessoryCircularGauge: View {
                             maximum.frame(width: 2 * PlatformMetrics.gaugeRingEndOffset, alignment: .trailing)
                         }
                     }
-                    .font(.system(size: PlatformMetrics.gaugeRingLabelSize))
-                    .offset(y: PlatformMetrics.gaugeRingEndOffset)
+                    .font(.system(size: PlatformMetrics.gaugeRingLabelSize, weight: PlatformMetrics.gaugeRingLabelWeight))
+                    .frame(height: PlatformMetrics.gaugeRingLabelHeight)
+                    .offset(y: PlatformMetrics.gaugeRingLabelOffset)
                 } else {
                     configuration.label
-                        .font(.system(size: PlatformMetrics.gaugeRingLabelSize))
-                        .offset(y: PlatformMetrics.gaugeRingEndOffset)
+                        .font(.system(size: PlatformMetrics.gaugeRingLabelSize, weight: PlatformMetrics.gaugeRingLabelWeight))
+                        .frame(height: PlatformMetrics.gaugeRingLabelHeight)
+                        .offset(y: PlatformMetrics.gaugeRingLabelOffset)
                 }
             }
         }

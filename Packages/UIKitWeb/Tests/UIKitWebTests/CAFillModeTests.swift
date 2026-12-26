@@ -61,18 +61,15 @@ import UIKit
     }
 
     @Test func aPassedBeginTimeStartsPartWay() {
-        let before = layerMediaTime()
         let (_, layer) = setUp()
-        // Half the time since `before` has gone by in an animation twice that long, as an app
-        // staggering animations by subtracting from the current time has it.
-        let now = layerMediaTime()
-        let gone = min(0.5, (now - before) / 2)
-        #expect(gone > 0)
-        let started = slide(duration: 2 * gone)
-        started.beginTime = now - gone
+        // A quarter of a second gone in a one-second animation, as an app staggering
+        // animations by subtracting from the current time has it. (The run is long enough that
+        // the time the add itself takes can't carry it to the end.)
+        let started = slide(duration: 1)
+        started.beginTime = layerMediaTime() - 0.25
         layer.add(started, forKey: "started")
         // Wall-clock time passes between the reading and the add; it only adds to the offset.
-        #expect(x(layer) >= 149.9 && x(layer) < 200, "\(x(layer))")
+        #expect(x(layer) >= 124.9 && x(layer) < 200, "\(x(layer))")
     }
 
     @Test func speedScalesTheClock() {

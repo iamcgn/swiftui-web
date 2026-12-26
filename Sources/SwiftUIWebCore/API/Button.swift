@@ -441,6 +441,10 @@ struct _MacBorderedButtonBody: View {
 struct _MacProminentButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\._accentColor) private var ownAccent
+    @Environment(\.assetCatalog) private var catalog
+    @Environment(\.assetIdiom) private var assetIdiom
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlSize) private var controlSize
     @Environment(\.platformProfile) private var profile
 
@@ -448,8 +452,12 @@ struct _MacProminentButtonBody: View {
         let size = _ButtonSizeMetrics(controlSize, metrics: profile.metrics, isIOS: false)
         let metrics = profile.metrics
         let red = metrics.destructiveColor
+        // The platform's fill, (0, 123, 255) on macOS 27 beside an accent of (0, 122, 255)
+        // (paint/accent), unless the app has an accent of its own.
+        let own = ownAccent != nil || catalog.color(named: "AccentColor", scheme: colorScheme, idiom: assetIdiom) != nil
+        let accent: Color = own ? Color.accentColor : metrics.buttonProminentFill.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? Color.accentColor
         let tint: Color = configuration.role == .destructive && metrics.buttonDestructiveTintsLabel
-            ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+            ? Color(red: red.red, green: red.green, blue: red.blue) : accent
         // Disabled (button/looks): the accent at 69 % under a white label at half strength.
         let disabledFill = metrics.buttonProminentDisabledKeepsTint
             ? tint.opacity(metrics.buttonProminentDisabledFillAlpha) : metrics.buttonFill.opacity(metrics.buttonDisabledFillAlpha)

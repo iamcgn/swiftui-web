@@ -330,3 +330,9 @@ extension DynamicIsland {
         }
     }
 }
+
+extension LimitedAvailabilityConfiguration: _ActivityPreviewConfiguration {
+    @MainActor public func _previewView(attributes: Any, state: Any, isStale: Bool, kind: ActivityPreviewViewKind) -> AnyView? {
+        (base as? any _ActivityPreviewConfiguration)?._previewView(attributes: attributes, state: state, isStale: isStale, kind: kind)
+    }
+}
