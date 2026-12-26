@@ -1695,6 +1695,58 @@ def xcode_language_mode(root: Path):
     return "v6" if versions.most_common(1)[0][0].startswith("6") else "v5"
 
 
+# What an app draws on the GPU itself, for scoping Metal on the web: the Swift files that import
+# Metal or MetalKit, or make Core Image kernels, SpriteKit shaders or SceneKit shader modifiers or
+# programs, and its Metal shader files (by name, so the log says what they're for). Read from the
+# app's own tree, not its packages.
+GPU_MARKERS = {
+    "Metal": re.compile(r"^\s*(@_exported\s+)?import\s+(class\s+|struct\s+|protocol\s+|func\s+)?Metal\b(?!Kit)", re.M),
+    "MetalKit": re.compile(r"^\s*(@_exported\s+)?import\s+MetalKit\b", re.M),
+    "CIKernel": re.compile(r"\bCI(Color|Warp|Blend)?Kernel\b"),
+    "SKShader": re.compile(r"\bSKShader\b"),
+    "SCNShader": re.compile(r"\bshaderModifiers\b|\bSCNProgram\b"),
+}
+
+
+def gpu_census(root):
+    found = {k: [] for k in GPU_MARKERS}
+    shaders = []
+    for f in sorted(root.rglob("*")):
+        if any(part.startswith(".") or part in ("Pods", "Carthage") for part in f.relative_to(root).parts):
+            continue
+        if f.suffix == ".metal":
+            # What kind of shader functions the file holds: SwiftUI's [[stitchable]] effects,
+            # vertex and fragment stages, or compute kernels.
+            text = f.read_text(errors="replace")
+            kinds = [f"{n} {k}" for k, n in (("stitchable", len(re.findall(r"\[\[\s*stitchable\s*\]\]", text))),
+                                              ("vertex", len(re.findall(r"\bvertex\s+\w", text))),
+                                              ("fragment", len(re.findall(r"\bfragment\s+\w", text))),
+                                              ("kernel", len(re.findall(r"\bkernel\s+void\b", text)))) if n]
+            shaders.append(f"{f.name} [{', '.join(kinds) or 'no entry points'}]")
+        elif f.suffix == ".swift":
+            text = f.read_text(errors="replace")
+            for key, pattern in GPU_MARKERS.items():
+                if pattern.search(text):
+                    found[key].append(f.name)
+    # The Metal API the Swift files reach for, by how many files name each piece.
+    api = {}
+    for f in sorted(root.rglob("*.swift")):
+        if any(part.startswith(".") or part in ("Pods", "Carthage") for part in f.relative_to(root).parts):
+            continue
+        text = f.read_text(errors="replace")
+        for name in ("MTKView", "MTLComputeCommandEncoder", "makeComputeCommandEncoder", "MTLRenderCommandEncoder", "MTLRenderPipelineState",
+                     "MTLComputePipelineState", "MTLTexture", "MTLBuffer", "makeDefaultLibrary", "CIContext(mtlDevice", "MTLCreateSystemDefaultDevice",
+                     "ShaderLibrary", "colorEffect", "layerEffect", "distortionEffect", "MLNCustomStyleLayer"):
+            if name in text:
+                api[name] = api.get(name, 0) + 1
+    parts = [f"{k} in {len(v)} files ({', '.join(v[:6])}{', …' if len(v) > 6 else ''})" for k, v in found.items() if v]
+    if shaders:
+        parts.append(f"{len(shaders)} .metal files ({', '.join(shaders[:8])}{', …' if len(shaders) > 8 else ''})")
+    if parts and api:
+        parts.append("API " + ", ".join(f"{k} {v}" for k, v in sorted(api.items())))
+    return "; ".join(parts)
+
+
 def cmd_plan(args):
     corpus = json.loads(Path(args.corpus).read_text())["apps"]
     work = Path(args.work)
@@ -1715,6 +1767,9 @@ def cmd_plan(args):
             info["notes"].append(f"its packages could not be described ({type(e).__name__}); built without them")
         apps.append({**entry, "sha": sha, **info})
         print(f"{entry['name']}: {sha[:10]} {info['files']} files, {len(info['targets'])} targets, missing imports {info['missing_imports']}")
+        gpu = gpu_census(dest)
+        if gpu:
+            print(f"  gpu: {gpu}")
         for note in info["notes"]:
             if note.startswith("package"):
                 print(f"  {note}")
