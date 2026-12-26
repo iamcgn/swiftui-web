@@ -3,6 +3,11 @@
 // the scene's animation groups without touching the model (removed on completion unless the
 // fill mode keeps them); `CATransaction` groups a standalone layer's implicit property
 // animations (0.25 s by default), disables them, and runs a completion block.
+#if os(WASI)
+import WebFoundation   // NSNumber (the spline's tension, continuity and bias values)
+#else
+import Foundation
+#endif
 
 /// A timing function: the named curves or a cubic bezier's control points.
 public final class CAMediaTimingFunction: @unchecked Sendable {
@@ -76,12 +81,18 @@ open class CAAnimation {
 
     public init() {}
 
-    /// The group that plays this animation on `layer` (nil when nothing animates).
+    /// The group that plays this animation on `layer` (nil when nothing animates). A beginTime
+    /// is in the layer's time, CACurrentMediaTime()'s: one ahead delays the start, one passed
+    /// starts part way through, and 0 starts now. A speed above 0 plays it that many times as
+    /// fast.
     func makeGroup(for layer: CALayer) -> UIViewAnimationGroup? {
         let entries = self.entries(for: layer, window: 0...1)
         guard !entries.isEmpty else { return nil }
-        let group = UIViewAnimationGroup(duration: duration, delay: max(0, beginTime), curve: curve)
+        let rate = speed > 0 ? Double(speed) : 1
+        let begin = beginTime > 0 ? beginTime - layerMediaTime() : 0
+        let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
+        if begin < 0 { group.start(after: -begin) }
         for entry in entries { group.add(entry) }
         return group
     }
@@ -97,6 +108,7 @@ open class CAAnimation {
         if repeatDuration > 0, duration > 0 { group.repeatCount = repeatDuration / duration }
         group.autoreverses = autoreverses
         group.retainsFinalValue = !isRemovedOnCompletion && (fillMode == .forwards || fillMode == .both)
+        group.fillsBackwards = fillMode == .backwards || fillMode == .both
     }
 }
 
@@ -232,8 +244,13 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     open var path: Path?
     open var calculationMode: CAAnimationCalculationMode = .linear
     open var rotationMode: CAAnimationRotationMode?
-    /// Stored; each span uses the animation's own curve.
+    /// Each span's timing function, from one keyframe to the next (ignored when paced, as in
+    /// Core Animation); the animation's own timingFunction maps the whole track's time.
     open var timingFunctions: [CAMediaTimingFunction]?
+    /// The cubic modes' spline: each keyframe's tension, continuity and bias (none: zero).
+    open var tensionValues: [NSNumber]?
+    open var continuityValues: [NSNumber]?
+    open var biasValues: [NSNumber]?
 
     var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
@@ -268,7 +285,16 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         } else {
             times = converted.indices.map { converted.count > 1 ? Double($0) / Double(converted.count - 1) : 0 }
         }
-        return [entry(layer: layer, property: property.property, window: window, keyframes: Array(zip(times, converted)))]
+        var keyed = entry(layer: layer, property: property.property, window: window, keyframes: Array(zip(times, converted)))
+        // The spans and the spline run from one given value to the next, which a path's
+        // samples are not.
+        if !paced { keyed.spanCurves = timingFunctions?.map(\.curve.curve) }
+        if calculationMode == .cubic || calculationMode == .cubicPaced {
+            keyed.spline = KeyframeSpline(tension: tensionValues?.map { $0.doubleValue } ?? [],
+                                          continuity: continuityValues?.map { $0.doubleValue } ?? [],
+                                          bias: biasValues?.map { $0.doubleValue } ?? [])
+        }
+        return [keyed]
     }
 
     private func entry(layer: CALayer, property: AnimatableProperty, window: ClosedRange<Double>, keyframes: [(Double, AnimatableValue)]) -> UIViewAnimationGroup.Entry {
@@ -279,6 +305,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         entry.keyframes = keyframes
         entry.discrete = calculationMode == .discrete
         entry.additive = isAdditive
+        entry.keyframeCurve = timingFunction?.curve.curve
         return entry
     }
 
@@ -535,7 +562,9 @@ extension CALayer {
         anim.delegate?.animationDidStart(anim)
         group.completion = { [weak self, weak anim, weak group] finished in
             guard let anim else { return }
-            if let self, let group, self.explicitAnimations[name]?.group === group, !group.retainsFinalValue { self.explicitAnimations.removeValue(forKey: name) }
+            // Removed on completion unless told not to: then it stays listed (its key, its
+            // animation), showing its final value only when it fills forwards.
+            if let self, let group, self.explicitAnimations[name]?.group === group, anim.isRemovedOnCompletion { self.explicitAnimations.removeValue(forKey: name) }
             anim.delegate?.animationDidStop(anim, finished: finished)
         }
         UIKitScene.shared.add(group)
@@ -546,7 +575,8 @@ extension CALayer {
         entry.group.removeFromLayers()
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
-        entry.animation.delegate?.animationDidStop(entry.animation, finished: false)
+        // One that already finished told its delegate then.
+        if !entry.group.isFinished { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
         setNeedsDisplay()
     }
 
