@@ -31,6 +31,16 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
 - `UITabBarController`: `viewControllers`, `selectedIndex`, `selectedViewController`, `tabBar`,
   `delegate` (`shouldSelect`, `didSelect`). `UITabBar`: `items`, `selectedItem`, `delegate`.
   `UITabBarItem`: title, image, `selectedImage`, system items, `badgeValue` (stored).
+- Tabs (iOS 18, `Containers/UITab.swift`): `UITabBarController(tabs:)`, `tabs`, `selectedTab`,
+  `tab(forIdentifier:)`. A `UITabGroup` is one tab of the bar holding child tabs (`parent`,
+  `children`, `selectedChild`, `defaultChildIdentifier`, `displayOrderIdentifiers`,
+  `displayOrder`): selecting a child selects the group with that child and `selectedTab` reads
+  the child; the bar shows the group's `managingNavigationController` (the selected child's
+  controller as its root), else its provider's controller, else the selected child's, under
+  the group's title. `UISearchTab` is titled Search with the magnifying glass. The delegate
+  hears `shouldSelectTab` and `didSelectTab:previousTab:` (2026-12-26, `TabGroupTests`). The
+  sidebar and tab customisation are not here (`preferredPlacement`, `allowsHiding` and
+  `isHiddenByDefault` are accepted).
 
 ## Measured (iOS 26, iPhone SE simulator, no status bar)
 

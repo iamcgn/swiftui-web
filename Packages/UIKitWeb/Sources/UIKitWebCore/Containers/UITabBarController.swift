@@ -46,6 +46,8 @@ open class UITabBarController: UIViewController {
     open var customizableViewControllers: [UIViewController]?
     /// The tabs set with `tabs` (Containers/UITab.swift).
     var storedTabs: [UITab] = []
+    /// The tab last reported selected to the delegate.
+    weak var lastSelectedTab: UITab?
 
     open var selectedIndex: Int = 0 {
         didSet { if selectedIndex != oldValue { showSelected(previous: oldValue) } }
@@ -156,6 +158,9 @@ open class UITabBarController: UIViewController {
 @objc public protocol UITabBarControllerDelegate: NSObjectProtocol {
     @objc optional func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool
     @objc optional func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController)
+    /// The same for a controller set up with tabs, by tab (iOS 18).
+    @objc optional func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool
+    @objc optional func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?)
     /// An animator for a tab switch (accepted: tabs switch without a transition here).
     @objc optional func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
                                          to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)?
@@ -163,10 +168,16 @@ open class UITabBarController: UIViewController {
 
 extension UITabBarController {
     func delegateShouldSelect(_ viewController: UIViewController) -> Bool {
-        delegate?.tabBarController?(self, shouldSelect: viewController) ?? true
+        if let tab = tab(for: viewController), delegate?.tabBarController?(self, shouldSelectTab: tab) == false { return false }
+        return delegate?.tabBarController?(self, shouldSelect: viewController) ?? true
     }
     func delegateDidSelect(_ viewController: UIViewController) {
         delegate?.tabBarController?(self, didSelect: viewController)
+        if let tab = selectedTab, tab !== lastSelectedTab {
+            let previous = lastSelectedTab
+            lastSelectedTab = tab
+            delegate?.tabBarController?(self, didSelectTab: tab, previousTab: previous)
+        }
     }
 }
 #else
@@ -175,6 +186,9 @@ extension UITabBarController {
 public protocol UITabBarControllerDelegate: AnyObject {
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController)
+    /// The same for a controller set up with tabs, by tab (iOS 18).
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool
+    func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?)
     /// An animator for a tab switch (accepted: tabs switch without a transition here).
     func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
                           to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)?
@@ -183,16 +197,24 @@ public protocol UITabBarControllerDelegate: AnyObject {
 extension UITabBarControllerDelegate {
     public func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool { true }
     public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {}
+    public func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool { true }
+    public func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {}
     public func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController,
                                  to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? { nil }
 }
 
 extension UITabBarController {
     func delegateShouldSelect(_ viewController: UIViewController) -> Bool {
-        delegate?.tabBarController(self, shouldSelect: viewController) ?? true
+        if let tab = tab(for: viewController), delegate?.tabBarController(self, shouldSelectTab: tab) == false { return false }
+        return delegate?.tabBarController(self, shouldSelect: viewController) ?? true
     }
     func delegateDidSelect(_ viewController: UIViewController) {
         delegate?.tabBarController(self, didSelect: viewController)
+        if let tab = selectedTab, tab !== lastSelectedTab {
+            let previous = lastSelectedTab
+            lastSelectedTab = tab
+            delegate?.tabBarController(self, didSelectTab: tab, previousTab: previous)
+        }
     }
 }
 #endif
