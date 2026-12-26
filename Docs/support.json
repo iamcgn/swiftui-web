@@ -2428,7 +2428,7 @@
         {
           "api": "UIPasteboard (general and named, strings / URLs / images / colours, items by type, change counts, item providers) and the responder edit actions (copy / cut / paste / delete / selectAll)",
           "status": "partial",
-          "notes": "The general pasteboard over the scene's store writes its text to the host's clipboard and shares it with a hosting SwiftUI runtime's pasteboard (a UIKit copy enables PasteButton, a copyable copy reads back); text views edit their selection through it, text fields their whole text; changedNotification with the added and removed types (2026-12-22); open: reading the system clipboard (the browser hands it only to paste events), detectPatterns, UIPasteControl",
+          "notes": "The general pasteboard over the scene's store writes its text to the host's clipboard and shares it with a hosting SwiftUI runtime's pasteboard (a UIKit copy enables PasteButton, a copyable copy reads back); text views edit their selection through it, text fields their whole text; changedNotification with the added and removed types (2026-12-22); pattern detection (2026-12-26): detectPatterns and detectValues (with item sets, and their async forms) find probable web URLs and searches, numbers, links, email addresses and phone numbers in each item's text by our own rules; open: reading the system clipboard (the browser hands it only to paste events), UIPasteControl, data-detector patterns (postal addresses, calendar events, tracking and flight numbers, money amounts)",
           "noFixture": "A pasteboard is not pixels: PasteboardTests in both packages hold the behaviour."
         },
         {
