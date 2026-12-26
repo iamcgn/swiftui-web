@@ -9,6 +9,9 @@ import Foundation
 #endif
 @_exported import CoreLocation
 @_exported import UIKit
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum MLNOrnamentPosition: Int, Sendable { case topLeft = 0, topRight, bottomLeft, bottomRight }
 public enum MLNOrnamentVisibility: Int, Sendable { case adaptive = 0, hidden, visible }
