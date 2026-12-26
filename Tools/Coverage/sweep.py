@@ -1706,15 +1706,35 @@ def gpu_census(root):
         if any(part.startswith(".") or part in ("Pods", "Carthage") for part in f.relative_to(root).parts):
             continue
         if f.suffix == ".metal":
-            shaders.append(f.name)
+            # What kind of shader functions the file holds: SwiftUI's [[stitchable]] effects,
+            # vertex and fragment stages, or compute kernels.
+            text = f.read_text(errors="replace")
+            kinds = [f"{n} {k}" for k, n in (("stitchable", len(re.findall(r"\[\[\s*stitchable\s*\]\]", text))),
+                                              ("vertex", len(re.findall(r"\bvertex\s+\w", text))),
+                                              ("fragment", len(re.findall(r"\bfragment\s+\w", text))),
+                                              ("kernel", len(re.findall(r"\bkernel\s+void\b", text)))) if n]
+            shaders.append(f"{f.name} [{', '.join(kinds) or 'no entry points'}]")
         elif f.suffix == ".swift":
             text = f.read_text(errors="replace")
             for key, pattern in GPU_MARKERS.items():
                 if pattern.search(text):
                     found[key].append(f.name)
+    # The Metal API the Swift files reach for, by how many files name each piece.
+    api = {}
+    for f in sorted(root.rglob("*.swift")):
+        if any(part.startswith(".") or part in ("Pods", "Carthage") for part in f.relative_to(root).parts):
+            continue
+        text = f.read_text(errors="replace")
+        for name in ("MTKView", "MTLComputeCommandEncoder", "makeComputeCommandEncoder", "MTLRenderCommandEncoder", "MTLRenderPipelineState",
+                     "MTLComputePipelineState", "MTLTexture", "MTLBuffer", "makeDefaultLibrary", "CIContext(mtlDevice", "MTLCreateSystemDefaultDevice",
+                     "ShaderLibrary", "colorEffect", "layerEffect", "distortionEffect", "MLNCustomStyleLayer"):
+            if name in text:
+                api[name] = api.get(name, 0) + 1
     parts = [f"{k} in {len(v)} files ({', '.join(v[:6])}{', …' if len(v) > 6 else ''})" for k, v in found.items() if v]
     if shaders:
-        parts.append(f"{len(shaders)} .metal files ({', '.join(shaders[:6])}{', …' if len(shaders) > 6 else ''})")
+        parts.append(f"{len(shaders)} .metal files ({', '.join(shaders[:8])}{', …' if len(shaders) > 8 else ''})")
+    if parts and api:
+        parts.append("API " + ", ".join(f"{k} {v}" for k, v in sorted(api.items())))
     return "; ".join(parts)
 
 
