@@ -31,6 +31,23 @@ under the row (no spacing), so a text over a checkbox keeps their own 6.
 | Expanded | the content directly under the row, centred; a text then a toggle 6 apart: 24 + 16 + 6 + 18.5 = 64.5 | step `expand` (`group`, `inside`, `toggle`) |
 | Nesting | the inner group's row and content at the outer group's full width (no indent) | `inner`, `outer`, `nested` |
 
+## iOS (iOS 27.2, `ios/disclosure/basic` and `ios/disclosure/form`, 2026-12-25)
+
+Two captures each, identical.
+
+| Property | Value | Probe |
+|---|---|---|
+| Row in a stack | full width, 32.5 tall for a body label (4 above and below) | `closed`, `open`, `custom` |
+| Label | at the leading edge, in the accent colour (0, 136, 255), a custom label too | `customLabel`, pixels |
+| Chevron | black, 2 pt, at the trailing edge: pointing right its ink is 7 × 12, 1 in from the edge and 0.25 below the row's middle; pointing down 11.5 × 7.5 at the edge, 1 below | pixels |
+| Expanded | the content directly under the row, centred, at the column's own distances (two texts 2 apart) | `shown`, `second`, `inside` |
+| Distances | 8 between two groups whose first is closed; after an open group what its last child asks (14.81 after a text before a group, 2 before a text) | `open`, `custom`, `below` |
+| In a form | the label is a row as wide as the card's content (248 of 320) in the label colour, the same chevron against the content's trailing edge; each child is a row of its own 20 further in, and the separators start at each row's own leading edge | `closed`, `shown`, `second`, `row`, pixels |
+
+The row is a button and keeps the default distances whatever its label is. In a list the whole
+label row toggles the group here; that is not measured on a device. The chevron is drawn as two
+strokes, not Apple's glyph.
+
 ## Verification (2026-09-04)
 
 Tier A: `disclosure/basic` exact, expand step included. Tier B: Chromium ≤ 0.28 %, WebKit 0.04 %, Firefox ≤ 0.35 %

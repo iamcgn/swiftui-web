@@ -5,7 +5,11 @@
 // uikit/page/scroll, uikit/page/curl): the scroll style's queuing scroll view spans the view
 // widened by the inter-page spacing (−10 … 330 for 20), its slots 320 apart plus the spacing,
 // 374 tall under a 26 pt page control centred at the bottom; the page-curl style shows its page
-// edge to edge and scrolls like the scroll style (the curl itself is not drawn).
+// edge to edge and a finger drags it like the scroll style. An animated setViewControllers on a
+// page-curl controller turns the page about its spine (`turnPage`): forward, the old page folds
+// away to the spine and uncovers the new one; in reverse, the new page unfolds from the spine
+// over the old. The turn is drawn flat, the page narrowing towards the spine, with no curl of
+// the paper or shadow, over half a second (not measured).
 import WebFoundation   // NSCoder, for init?(coder:)
 #if canImport(ObjectiveC)
 // `UIInterfaceOrientationMask` as C declares it, which `@objc` delegate methods can return.
@@ -138,8 +142,13 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     /// gesture-driven transitions (a drag, a tap on the page control) report `didFinishAnimating`.
     open func setViewControllers(_ viewControllers: [UIViewController]?, direction: NavigationDirection, animated: Bool, completion: ((Bool) -> Void)? = nil) {
         finishSlide()
+        finishTurn()
         if animated, let target = viewControllers?.first, canSlide(to: target) {
             slide(to: viewControllers ?? [], forward: direction == .forward, notifiesDelegate: false, completion: completion)
+            return
+        }
+        if animated, let target = viewControllers?.first, canTurn(to: target) {
+            turnPage(to: viewControllers ?? [], forward: direction == .forward, completion: completion)
             return
         }
         showPages(viewControllers, notifiesDelegate: false)
@@ -207,6 +216,80 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         }
         updatePageControl()
         if notifiesDelegate, previous.first !== viewControllers?.first { delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: previous, transitionCompleted: true) }
+    }
+
+    // MARK: Turning the page (an animated setViewControllers on a page-curl controller)
+
+    /// Seconds a page takes to turn.
+    static let turnDuration = 0.5
+    /// A turn in flight: the pictures laid over the page, and what to call when it ends.
+    private struct Turn {
+        var id: Int
+        var pictures: [UIView]
+        var completion: ((Bool) -> Void)?
+    }
+    private var activeTurn: Turn?
+    private var turns = 0
+
+    private func canTurn(to target: UIViewController) -> Bool {
+        transitionStyle == .pageCurl && viewIfLoaded?.window != nil && pitch > 0 && UIView.areAnimationsEnabled && !UIViewAnimationContext.disabled
+            && viewControllers?.first.map { $0 !== target } == true && !scrollView.isDragging
+    }
+
+    /// The page turned to the spine: a sliver at the spine's edge (the leading one, or the
+    /// trailing one for a spine at the end), full height across a horizontal book.
+    func turnedToSpine(_ size: CGSize) -> CGAffineTransform {
+        let sliver: CGFloat = 0.001
+        let sign: CGFloat = spineLocation == .max ? 1 : -1
+        if horizontal {
+            return CGAffineTransform(translationX: sign * size.width * (1 - sliver) / 2, y: 0).scaledBy(x: sliver, y: 1)
+        }
+        return CGAffineTransform(translationX: 0, y: sign * size.height * (1 - sliver) / 2).scaledBy(x: 1, y: sliver)
+    }
+
+    /// Shows `pages` at once and turns pictures of the old and new pages over them.
+    private func turnPage(to pages: [UIViewController], forward: Bool, completion: ((Bool) -> Void)?) {
+        guard let view = viewIfLoaded else { return }
+        let page = slots[1]
+        let before = UIView.picture(of: page)
+        showPages(pages, notifiesDelegate: false)
+        view.layoutIfNeeded()
+        let after = UIView.picture(of: page)
+        let frame = page.convert(page.bounds, to: view)
+        func picture(_ image: UIImage) -> UIImageView {
+            let picture = UIImageView(image: image)
+            picture.frame = frame
+            picture.isUserInteractionEnabled = false
+            return picture
+        }
+        let turning = picture(forward ? before : after)
+        var pictures = [turning]
+        if !forward {
+            // The old page stays under the new one as it unfolds.
+            let under = picture(before)
+            view.insertSubview(under, aboveSubview: scrollView)
+            pictures.insert(under, at: 0)
+        }
+        view.insertSubview(turning, aboveSubview: pictures.count > 1 ? pictures[0] : scrollView)
+        let folded = turnedToSpine(frame.size)
+        if !forward { turning.transform = folded }
+        turns += 1
+        let id = turns
+        activeTurn = Turn(id: id, pictures: pictures, completion: completion)
+        UIView.animate(withDuration: Self.turnDuration, delay: 0, options: [.curveEaseInOut], animations: {
+            turning.transform = forward ? folded : .identity
+        }, completion: { [weak self] _ in
+            guard let self, self.activeTurn?.id == id else { return }
+            self.finishTurn()
+        })
+    }
+
+    /// Ends a turn in flight (as it finishes, or at once when the pages change again).
+    private func finishTurn() {
+        guard let turn = activeTurn else { return }
+        activeTurn = nil
+        for picture in turn.pictures { picture.removeFromSuperview() }
+        turn.completion?(true)
     }
 
     // MARK: Slots
@@ -290,6 +373,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
 
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         finishSlide()
+        finishTurn()
         guard let current = viewControllers?.first, let dataSource else { return }
         neighbours = (dataSource.pageViewController(self, viewControllerBefore: current), dataSource.pageViewController(self, viewControllerAfter: current))
         if let before = neighbours.before { install(before, in: 0) }

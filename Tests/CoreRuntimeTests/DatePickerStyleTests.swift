@@ -64,7 +64,7 @@ private struct FramedDateStyle: DatePickerStyle {
         let made = WindowGroup(makeContent: { Text("Fresh") })
         #expect(WindowGroup<Text>._windows(of: made).first?.kind == .windowGroup)
         let valued = WindowGroup("Note", id: "note", for: Int.self) { value in Text(verbatim: "Note \(value.wrappedValue)") } defaultValue: { 7 }
-        let descriptor = WindowGroup<Text>._windows(of: valued)[0]
+        let descriptor = WindowGroup<PresentedWindowContent<Int, Text>>._windows(of: valued)[0]
         #expect(descriptor.id == "note" && descriptor.title == "Note" && descriptor.valueType.map(ObjectIdentifier.init) == ObjectIdentifier(Int.self))
         let box = _WindowValueBox(nil)
         let opened = mount(descriptor.make(box))
@@ -80,7 +80,7 @@ private struct FramedDateStyle: DatePickerStyle {
         let group = WindowGroup(for: Int.self) { value in
             Text(verbatim: "First \(value.wrappedValue) second \(value.wrappedValue)")
         } defaultValue: { counter.made += 1; return counter.made }
-        let descriptor = WindowGroup<Text>._windows(of: group)[0]
+        let descriptor = type(of: group)._windows(of: group)[0]
         let first = _WindowValueBox(nil)
         #expect(mount(descriptor.make(first)).semanticsTree().contains { $0.label == "First 1 second 1" })
         #expect(counter.made == 1 && first.value as? Int == 1)

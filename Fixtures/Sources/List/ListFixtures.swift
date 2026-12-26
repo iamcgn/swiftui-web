@@ -134,5 +134,29 @@ public enum ListFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible]
+    /// Behaviour: `ScrollViewReader.scrollTo` on a list's rows, with and without an anchor.
+    public static let scrollTo = Fixture(
+        "list/scroll-to", size: CGSize(width: 300, height: 200),
+        model: { ScrollTargetModel() },
+        steps: [
+            FixtureStep("row20") { $0.target = 20 },
+            FixtureStep("row5-top") { $0.anchor = .top; $0.target = 5 },
+            FixtureStep("row12-center") { $0.anchor = .center; $0.target = 12 },
+            FixtureStep("row0") { $0.anchor = nil; $0.target = 0 },
+        ]
+    ) { model in
+        ScrollViewReader { proxy in
+            List {
+                ForEach(0..<30, id: \.self) { index in
+                    Text("Row").probe("row\(index)").id(index)
+                }
+            }
+            .probe("list")
+            .onChange(of: model.target) { _, target in
+                if let target { proxy.scrollTo(target, anchor: model.anchor) }
+            }
+        }
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo]
 }
