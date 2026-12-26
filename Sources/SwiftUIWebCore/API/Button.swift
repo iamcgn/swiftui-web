@@ -95,7 +95,7 @@ extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
 
 /// The label a button with a role and no label of its own shows (iOS 26): the close mark, the
 /// confirm checkmark, or the role's word.
-public struct _ButtonRoleLabel: View {
+public struct DefaultButtonLabel: View {
     let role: ButtonRole
     public var body: some View {
         switch role.name {
@@ -107,10 +107,10 @@ public struct _ButtonRoleLabel: View {
     }
 }
 
-extension Button where Label == _ButtonRoleLabel {
+extension Button where Label == DefaultButtonLabel {
     /// Creates a button with a role that shows the role's system label (iOS 26).
     @preconcurrency nonisolated public init(role: ButtonRole, action: @escaping @MainActor () -> Void) {
-        self.init(role: role, action: action) { _ButtonRoleLabel(role: role) }
+        self.init(role: role, action: action) { DefaultButtonLabel(role: role) }
     }
 }
 
