@@ -273,8 +273,13 @@ open class Event: NSObject, @unchecked Sendable {
         self.error = error
         // The web's Foundation doesn't bridge every error to NSError, so an error that isn't one is
         // named by its type, as Swift's own bridging would name its domain.
+        #if os(WASI)
         let domain: String, code: Int
-        if let ns = error as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: type(of: error)), 1) }
+        if let ns = error as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: Swift.type(of: error)), 1) }
+        #else
+        let ns = error as NSError
+        let (domain, code) = (ns.domain, ns.code)
+        #endif
         let exception = Exception(value: "Code: \(code)", type: domain)
         exception.mechanism = Mechanism(type: "NSError")
         exceptions = [exception]
