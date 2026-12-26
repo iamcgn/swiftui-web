@@ -1,0 +1,27 @@
+{
+  "fixture" : "ios\/picker\/link",
+  "frames" : {
+    "label" : {
+      "height" : 24.5,
+      "width" : 55.5,
+      "x" : 36,
+      "y" : 106.75
+    },
+    "link" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 50.75
+    },
+    "value" : {
+      "height" : 24.5,
+      "width" : 49,
+      "x" : 213,
+      "y" : 106.75
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

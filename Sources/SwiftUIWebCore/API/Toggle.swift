@@ -348,9 +348,13 @@ struct _SwitchToggleBody: View {
 struct _ButtonToggleBody: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.self) private var environment
 
     var body: some View {
         let on = configuration.isOn
+        // toggle/styles `buttonOn`: the control accent, (0, 120, 249) on macOS 27.
+        let fill = environment._controlAccent
+        let accent = Color(red: fill.red, green: fill.green, blue: fill.blue, opacity: fill.alpha)
         configuration.label
             .font(.system(size: PlatformMetrics.buttonLabelSize))
             .foregroundColor(on ? Color.white : (isEnabled ? nil : Color.primary.opacity(PlatformMetrics.disabledLabelOpacity)))
@@ -359,7 +363,7 @@ struct _ButtonToggleBody: View {
             .frame(minHeight: PlatformMetrics.buttonHeight)
             .background(
                 RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular)
-                    .fill(on ? Color.accentColor : PlatformMetrics.buttonFill))
+                    .fill(on ? accent : PlatformMetrics.buttonFill))
     }
 }
 

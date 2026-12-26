@@ -1,0 +1,21 @@
+{
+  "fixture" : "ios\/colorpicker\/form",
+  "frames" : {
+    "row" : {
+      "height" : 28,
+      "width" : 248,
+      "x" : 36,
+      "y" : 50
+    },
+    "text" : {
+      "height" : 24.5,
+      "width" : 32,
+      "x" : 36,
+      "y" : 108.75
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 320
+  }
+}
