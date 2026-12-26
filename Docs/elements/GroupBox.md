@@ -19,6 +19,11 @@ side over a `RoundedRectangle` of radius 12 filled black at 8/255. The box is as
 wider of the label plus its inset and the card, so a wide label sticks out to the right of a
 narrow card and a wide card centres nothing.
 
+On iOS it is one card around both (the iOS section below): a centred `VStack` of the label, in
+the headline font at the leading edge of a full-width row, and the content, padded 16 over a
+continuous rounded rectangle of radius 8 in the secondary system background, the fill
+alternating with the depth of boxes in boxes.
+
 A checkbox directly under a text inside the box sits 6 under it: the checkbox's spacing
 replaces the text's 8.15 (declared in the text-to-text category, where the lower neighbour's
 value applies, `Docs/elements/Toggle.md`); text fields keep the text's distance (form fixtures).
@@ -60,8 +65,34 @@ of its own, and the control-column guide of a labelled row inside reaches the fo
 box. That last part is SwiftUI's rule for any guide crossing a vertical stack, which we had
 not implemented: the stack's value is the mean of its children's explicit values, and it has
 none when no child has one. `VStack` now does that for every guide (no other golden moved).
-All ten frames exact; Tier C 0.02 %. Not measured: iOS, where the box keeps its edges'
-distances as before, and an untitled box holding a labelled row.
+All ten frames exact; Tier C 0.02 %. Not measured: an untitled box holding a labelled row.
+
+## iOS (`ios/groupbox/stack`, `ios/dark/groupbox`, iOS 27.2, 2026-12-25)
+
+Two identical captures each. On iOS the box is a different thing from macOS's: one card around
+the label and the content. We drew the macOS one there (a subheadline label above a 5 pt
+padded card at black 8/255).
+
+| | Apple (iOS 27.2) | Ours before |
+|---|---|---|
+| Card | around the label and the content, padded 16 on every side, continuous corners of radius 8 | around the content only, padded 5, radius 12 |
+| Fill | the secondary system background: (242, 242, 247) light, (28, 28, 30) dark | black or white at 8/255 |
+| A box in a box | white, then (242, 242, 247) again a level deeper; dark (44, 44, 46), then (58, 58, 60) | the same translucent ink, compounding |
+| Label | the headline font (17 pt semibold, 24.5 tall) at the card's leading edge, in a row as wide as the box is offered | subheadline, 10 in, above the card |
+| Width | a labelled box fills the offered width (288 of 320 under 16 pt of padding); an unlabelled one hugs its content (99.5 + 32) | both hugged |
+| Content | a centred column under the label, at the stack's own distances: 2 from the label to a text and between texts, 14.81 from the label to a toggle or to another box, 8.43 from a toggle to a text | 3 under the label |
+| Box to its neighbours | 8 to another box, 14.81 under a text, 8.43 above one: the plain distances, not those of the texts at its edges | the edge texts' distances (2 between two boxes) |
+
+All frames exact in both fixtures (eighteen and eleven probes); Tier C 0.68 % and 0.55 %. The
+fills past three levels are not measured (light repeats the two, dark stays at the third).
+
+As a row of a form or a list (`ios/groupbox/form`, `ios/groupbox/list`, two identical captures
+each) the box is the same card: (242, 242, 247) on the row's white, padded 16, the row's own
+15 pt above and below it. A labelled box is as wide as the row's content (248 in a form's card,
+288 in a plain list) and an unlabelled one hugs its content at the row's leading edge. We drew
+the content bare under a subheadline label in a form and the macOS card in a list. All frames
+exact in both. Not measured: the row in dark, and a box in a macOS grouped form's row on iOS
+terms (macOS keeps the bare content measured in `form/grouped`).
 
 ## Not yet covered
 

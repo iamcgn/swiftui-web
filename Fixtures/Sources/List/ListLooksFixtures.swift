@@ -163,6 +163,25 @@ public enum ListLooksFixtures {
         .probe("list")
     }
 
+    /// `listSectionSeparator` with `.visible`, by edge, and its tint by edge, on macOS.
+    public static let sectionSeparatorVisible = Fixture("list/section-separator-visible", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Rows") { Text("Apple").probe("a1"); Text("Banana").probe("a2") }
+                .listSectionSeparator(.visible)
+            Section("Tinted") { Text("Apple").probe("b1"); Text("Banana").probe("b2") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red)
+            Section("Hidden") { Text("Apple").probe("c1"); Text("Banana").probe("c2") }
+                .listSectionSeparator(.hidden, edges: .top)
+            Section("Hidden") { Text("Apple").probe("d1"); Text("Banana").probe("d2") }
+                .listSectionSeparator(.hidden, edges: .bottom)
+            Section("Tinted") { Text("Apple").probe("e1"); Text("Banana").probe("e2") }
+                .listSectionSeparatorTint(Color.red, edges: .bottom)
+            Section("Rows") { Text("Apple").probe("f1"); Text("Banana").probe("f2") }
+        }
+        .probe("list")
+    }
+
     public static let background = Fixture("list/background", size: CGSize(width: 320, height: 200)) {
         List {
             Text("Apple").probe("row1")
@@ -194,5 +213,5 @@ public enum ListLooksFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [spacing, compactSections, customSections, alternating, prominence, outline, tint, separators, background, pinning]
+    public static let all: [Fixture] = [spacing, compactSections, customSections, alternating, prominence, outline, tint, separators, sectionSeparatorVisible, background, pinning]
 }

@@ -997,6 +997,22 @@ extension TextMetricsRequests {
                 requests.append(TextMetricRequest(string, .system(size: size, weight: "medium", design: "default")))
             }
         }
+        // ios/groupbox/stack, ios/dark/groupbox: the headline labels and the content in the
+        // widths the cards offer it.
+        for string in ["Rows", "Outer", "Inner"] { requests.append(TextMetricRequest(string, .style("headline"))) }
+        for string in ["Inside", "Plain content"] { requests.append(TextMetricRequest(string, .style("body"), width: 256)) }
+        requests.append(TextMetricRequest("Deep", .style("body"), width: 192))
+        // ios/groupbox/form: an unlabelled box in a form row (248 wide, 216 inside the card).
+        requests.append(TextMetricRequest("Plain content", .style("body"), width: 216))
+        // ios/disclosure/basic, ios/disclosure/form
+        for string in ["Closed", "Open", "Custom"] { requests.append(TextMetricRequest(string, .style("body"))) }
+        requests.append(TextMetricRequest("Shown", .style("body"), width: 288))
+        for string in ["Closed", "Open"] { requests.append(TextMetricRequest(string, .style("body"), width: 248)) }
+        requests.append(TextMetricRequest("Shown", .style("body"), width: 228))
+        // ios/labeled/stack, ios/labeled/form, ios/link/basic
+        for string in ["Version", "1.0", "Subtitle", "Switch", "Site"] { requests.append(TextMetricRequest(string, .style("body"))) }
+        requests.append(TextMetricRequest("Subtitle", .style("subheadline")))
+        requests.append(TextMetricRequest("In a form", .style("body"), width: 248))
         return requests
     }()
 }

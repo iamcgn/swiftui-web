@@ -15,6 +15,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var defaultSpacing: CGFloat = 8           // macOS 26.2: fixtures layout/spacing-default, layout/spacer-min-length
     /// `Divider` thickness.
     package var dividerThickness: CGFloat = 1         // macOS 26.2: fixture layout/divider
+    /// `Divider`'s colour where it is not the ink at `dividerAlpha` (iOS), in light and in dark.
+    package var dividerColor: RGBA?
+    package var dividerColorDark: RGBA?
+    package var dividerAlpha = 25.0 / 255             // macOS 27.0.1: layout/divider, dark/divider (white in dark)
 
     // Bordered buttons (macOS 26.2: fixtures button/basic, button/styles; pixels sampled from goldens)
     package var buttonHeight: CGFloat = 24
@@ -787,6 +791,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var disclosureChevronRise: CGFloat = 3
     package var disclosureChevronStroke: CGFloat = 1.5
     package var disclosureChevronAlpha = 64.0 / 255                // 191 over white
+    /// iOS: the chevron stands at the row's trailing edge in the label colour, and the label
+    /// takes the accent (ios/disclosure/basic).
+    package var disclosureChevronTrailing = false
 
     // Link (macOS 26.2: fixture link/basic, Docs/elements/Link.md)
     package var linkDisabledOpacity = 0.5                            // a disabled link: the plain button style's 50 % (`buttonPlainDisabledAlpha`)
