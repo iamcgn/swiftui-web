@@ -1093,7 +1093,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         }
     }
 
-    private class func picture(of view: UIView) -> UIImage {
+    class func picture(of view: UIView) -> UIImage {
         UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
         }

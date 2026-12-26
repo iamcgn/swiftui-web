@@ -112,13 +112,17 @@ view's pan).
 - With a data source giving `presentationCount` the indicator is a `UIPageControl` 26 tall
   centred at the bottom (74 wide for three pages at (123, 374) in 320 × 400) and the pages are
   374 tall above it; a tap on it pages. Without counts the pages fill the view.
-- The page-curl style shows its page edge to edge with no indicator and scrolls like the
-  scroll style between pages (the curl itself is not drawn); the vertical orientation
-  stacks the slots vertically.
+- The page-curl style shows its page edge to edge with no indicator and a finger drags it
+  like the scroll style between pages; the vertical orientation stacks the slots vertically.
+  An animated `setViewControllers` (2026-12-26) turns the page about its spine over half a
+  second (not measured): forward, a picture of the old page folds to the spine over the new
+  one; in reverse, a picture of the new page unfolds from the spine over the old. The spine
+  is the leading edge (the top for a vertical book), or the trailing edge for
+  `spineLocation.max`. The turn is drawn flat, the page narrowing towards the spine.
 - Pixels: `scroll` 0.2 %, its `forward` step 0.2 %, `curl` 0.2 %.
 
-Open: the curl animation, two-page spreads (`spineLocation.mid`, `isDoubleSided`), the
-animated `setViewControllers` (immediate).
+Open: the curl of the paper and its shadow, a finger curling the page, two-page spreads
+(`spineLocation.mid`, `isDoubleSided`).
 
 ## Tab bar badges and the More tab (uk-tabbar, `uikit/tabs/more` on the iOS 27 simulator, 2026-10-12)
 
