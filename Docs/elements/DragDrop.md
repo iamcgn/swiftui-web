@@ -104,6 +104,15 @@ and item providers (synchronous over the wasm stand-in; Foundation's load asynch
 Apple platforms, so providers set there land once their strings arrive). Named pasteboards
 (`UIPasteboard(name:create:)`, `withUniqueName()`, `remove(withName:)`) are separate stores.
 
+Pattern detection (2026-12-26, `App/PasteboardDetection.swift`, `PasteboardDetectionTests`):
+`detectPatterns(for:)` and `detectValues(for:)`, with item sets and in their `async` forms,
+read each item's text (its string, else its URL's address) by our own rules: a probable web URL
+is one address (an http(s) URL or a host with a top-level domain of two letters or more), a
+probable web search any other text, a number text that reads as one (an `NSNumber`), a link the
+first address in the text (a `URL`), an email address a `name@host.domain` word, and a phone
+number a run of 7 to 15 digits with spaces, dots, dashes and brackets (as written). Postal
+addresses, calendar events, tracking and flight numbers and money amounts are never found.
+
 Every write to the general pasteboard hands its first string to the host's clipboard writer
 (`navigator.clipboard.writeText` in the browser; reading the system clipboard back is
 asynchronous and permission-gated there, so what `string` returns is the app's own) and to a
@@ -172,5 +181,5 @@ under the point when nothing of the runtime's takes it). `uikit/events/dragdrop`
 - The AppKit drag session by hand; the insertion line's geometry; snap-back animation on
   cancel; `importsItemProviders`; `async` file representation closures.
 - `UIPasteboard`: reading the system clipboard (the browser hands it only to paste events),
-  `UIPasteboard.changedNotification`, `detectPatterns`, `UIPasteControl`, `canPerformAction`
+  `UIPasteboard.changedNotification`, data-detector patterns, `UIPasteControl`, `canPerformAction`
   with selectors, a text field's own selection for its edit actions.
