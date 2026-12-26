@@ -164,7 +164,10 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 if style == .menu { font = .system(size: popUp.fontSize) }
             }
         }
-        return AnyView(Text(title).font(font).foregroundColor(color))
+        // Redacted (redacted/controls, ios/redacted/controls): a segment's bar is its title's
+        // ink undimmed, and so is an iOS menu picker's value; a macOS pop-up's is the plain ink.
+        let ownInk: Color? = style == .segmented || (isIOS && style == .menu) ? color : nil
+        return AnyView(Text(title).font(font).foregroundColor(color).environment(\._placeholderInk, ownInk))
     }
 
     private func mountChildren(force: Bool) {
@@ -478,6 +481,13 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         chevrons.move(to: CGPoint(x: x0, y: midY + popUp.downFeet))
         chevrons.addLine(to: CGPoint(x: midX, y: midY + popUp.downFeet + popUp.chevronRise))
         chevrons.addLine(to: CGPoint(x: x1, y: midY + popUp.downFeet))
+        if environment._drawsPlaceholders {
+            // Redacted (redacted/controls): a square of the ink where the chevrons were.
+            let side = PlatformMetrics.popUpPlaceholderSquare
+            let square = CGRect(x: ((midX - side / 2) * 2).rounded() / 2, y: ((midY - side / 2) * 2).rounded() / 2, width: side, height: side)
+            list.append(.fillRect(square, environment._ink(PlatformMetrics.placeholderInkAlpha)))
+            return
+        }
         let style = StrokeStyle(lineWidth: popUp.stroke, lineCap: .round, lineJoin: .round)
         list.append(.strokePath(chevrons, style: style, tint ?? black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
     }
@@ -905,6 +915,15 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             let half = PlatformMetrics.stepperGlyphSize / 2, midY = bounds.midY
             var glyphs = Path()
             let minusX = bounds.minX + PlatformMetrics.stepperMinusCenterX, plusX = bounds.minX + PlatformMetrics.stepperPlusCenterX
+            if environment._drawsPlaceholders {
+                // Redacted (ios/redacted/controls): a 16.5 pt square of the ink for each glyph.
+                let side = PlatformMetrics.stepperPlaceholderSquare
+                for x in [minusX, plusX] {
+                    let square = CGRect(x: ((x - side / 2) * 2).rounded() / 2, y: ((midY - side / 2) * 2).rounded() / 2, width: side, height: side)
+                    list.append(.fillRect(square, black(PlatformMetrics.placeholderInkAlpha)))
+                }
+                return
+            }
             glyphs.move(to: CGPoint(x: minusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: minusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
             glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))

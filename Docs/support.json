@@ -1585,13 +1585,17 @@
         {
           "api": "redacted(reason:) / RedactionReasons / privacySensitive / unredacted",
           "status": "partial",
-          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame, square on macOS 27 (a point taller than macOS 26's from 17 pt up; goldens recaptured on macOS 27.0.1, 2026-12-25), with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. The advance follows the font (the rounded design wider, every other design and family narrower than the default) on the font's own line, and privacy hides sensitive images, symbols, labels and the texts of buttons and stacks (redacted/views, redacted/fonts, 2026-12-23). Not done: a redacted checkbox's square and a redacted switch's grey track (Docs/elements/Redaction.md)",
+          "notes": "Measured placeholders: text lays out one placeholder advance per character (spaces included, per-size advances, character wrapping) under cap-height bars on the baseline; symbols take the measured placeholder frame, square on macOS 27 (a point taller than macOS 26's from 17 pt up; goldens recaptured on macOS 27.0.1, 2026-12-25), with a point-size square; privacy bars sit on the plain layout of privacySensitive content; invalidated draws as is. The advance follows the font (the rounded design wider, every other design and family narrower than the default) on the font's own line, and privacy hides sensitive images, symbols, labels and the texts of buttons and stacks (redacted/views, redacted/fonts, 2026-12-23). Controls under a redaction (redacted/controls, ios/redacted/controls and their privacy twins, macOS 27.0.1 and iOS 27.2, 2026-12-26): a checked checkbox's white square, bars in a label's own colour on prominent and iOS tinted buttons, segment titles and the iOS menu value in their own ink, a square for a pop-up's chevrons and for an iOS stepper's glyphs, an iOS field's text as a bar; switches, sliders and progress bars unchanged. Privacy-sensitive content inside a marked stack takes the placeholder layout. Not done: the privacySensitive modifier keeping the unredacted size around its centred content (Docs/elements/Redaction.md)",
           "fixtures": [
             "redacted/placeholder",
             "redacted/widths",
             "redacted/privacy",
             "redacted/views",
-            "redacted/fonts"
+            "redacted/fonts",
+            "redacted/controls",
+            "redacted/controls-privacy",
+            "ios/redacted/controls",
+            "ios/redacted/controls-privacy"
           ]
         },
         {

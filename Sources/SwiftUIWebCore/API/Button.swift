@@ -378,6 +378,7 @@ struct _IOSBorderlessButtonBody: View {
         configuration.label
             .font(_ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true).font)
             .foregroundColor(_iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint).opacity(configuration.isPressed ? 0.5 : 1))
+            .environment(\._placeholderInk, _iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint).opacity(metrics.placeholderTintedInkAlpha))
     }
 }
 
@@ -401,6 +402,8 @@ struct _IOSBorderedButtonBody: View {
         configuration.label
             .font(size.font)
             .foregroundColor(label)
+            // Redacted (ios/redacted/controls): the bar is the label's colour at 41/255.
+            .environment(\._placeholderInk, label.opacity(metrics.placeholderTintedInkAlpha))
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
@@ -481,6 +484,8 @@ struct _MacProminentButtonBody: View {
         configuration.label
             .font(size.font)
             .foregroundStyle(isEnabled ? Color.white : disabledLabel)
+            // Redacted (redacted/controls): the bar is white at 41/255 over the fill.
+            .environment(\._placeholderInk, Color.white.opacity(metrics.placeholderTintedInkAlpha))
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)

@@ -195,6 +195,9 @@ extension PlatformMetricsTable {
         // ios/color/tint, ios/dark/tint (iOS 27.2): controls fill with the tint itself; a
         // bordered button under a tint is the tint at 46/255 (51/255 in dark) under its label.
         t.controlTintShade = 0
+        // ios/redacted/controls (iOS 27.2): bars are the ink at 41/255; a field's text is a bar.
+        t.placeholderInkAlpha = 41.0 / 255
+        t.textFieldRedactsText = true
         t.buttonTintedFillAlpha = 46.0 / 255
         t.buttonTintedFillAlphaDark = 51.0 / 255
         t.buttonProminentFill = nil

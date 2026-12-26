@@ -13,6 +13,11 @@ extension PlatformMetrics {
     package static var buttonCornerRadius: CGFloat { current.buttonCornerRadius }
     package static var buttonFill: Color { current.buttonFill }
     package static var controlTintShade: Double { current.controlTintShade }
+    package static var placeholderInkAlpha: Double { current.placeholderInkAlpha }
+    package static var placeholderTintedInkAlpha: Double { current.placeholderTintedInkAlpha }
+    package static var popUpPlaceholderSquare: CGFloat { current.popUpPlaceholderSquare }
+    package static var stepperPlaceholderSquare: CGFloat { current.stepperPlaceholderSquare }
+    package static var textFieldRedactsText: Bool { current.textFieldRedactsText }
     package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
     package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
     package static var buttonPressedFill: Color { current.buttonPressedFill }

@@ -323,6 +323,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // `Color.accentColor`'s (0, 122, 255). nil: the accent colour itself (iOS).
     package var controlAccentColor: RGBA? = RGBA(r: 0, g: 120, b: 249)
     package var controlAccentColorDark: RGBA? = RGBA(r: 6, g: 126, b: 255)
+    package var placeholderInkAlpha = 0.137                          // a redaction bar: the ink at this alpha (redacted/placeholder)
+    package var placeholderTintedInkAlpha = 41.0 / 255               // a bar on a coloured label (white on a prominent button, iOS's accent on a bordered one): that colour at this alpha; also the white square on a redacted checked checkbox (redacted/controls)
+    package var popUpPlaceholderSquare: CGFloat = 10.5                // a redacted pop-up's chevrons: a square of the ink (redacted/controls)
+    package var stepperPlaceholderSquare: CGFloat = 16.5              // iOS: a redacted stepper's glyphs (ios/redacted/controls)
+    package var textFieldRedactsText = false                          // iOS: a redacted field's text is a bar; macOS keeps the text
     package var controlTintShade = 0.024                             // a tint in a checkbox, radio button or slider: this far towards black (white in dark); paint/tint, dark/tint
     package var buttonTintedFillAlpha = 13.0 / 255                   // a bordered button or pop-up under a tint: the tint at this alpha under a label in the tint (paint/tint)
     package var buttonTintedFillAlphaDark = 13.0 / 255
