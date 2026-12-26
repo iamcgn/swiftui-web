@@ -90,8 +90,10 @@ screen is opaque: the list's ground, else the window's colour (`ios/nav/push-nob
 white, the switch's off track (118, 118, 128) at 82/255 ((38, 38, 41) on black; the light one
 (118, 118, 124) at 41/255) and its on track (48, 209, 88), the stepper's pill (230, 230, 242) at
 20/255 with opaque white glyphs, a disabled rounded field (5, 5, 5) with its text undimmed
-(re-measured 2026-12-23), the placeholder white at 25 %, the selected segment (191, 191, 204)
-at 47 % over a (117, 117, 130) 24 % fill.
+(re-measured 2026-12-23), the placeholder white at 25 %, the selected segment
+(235, 235, 245) at 30 % over a (117, 117, 130) 24 % fill (the capture's pixel there is
+(193, 193, 204) at 119/255, the two together; until 2026-12-26 ours painted that pixel over the
+fill again, (105, 105, 112) on black where Apple's is (90, 90, 95)).
 
 The form controls in the dark appearance (`ios/dark/form-controls`, iOS 27.2, two identical
 simulator captures, 2026-12-26): an inline picker's rows and its accent checkmark

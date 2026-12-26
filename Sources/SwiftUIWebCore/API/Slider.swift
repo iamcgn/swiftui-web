@@ -37,7 +37,7 @@ public struct Slider<Label: View, ValueLabel: View>: View {
         // A label that is not drawn (iOS outside a form, `labelsHidden`) still names the slider.
         let unlabelled = labelsHidden || (formStyle == nil && profile.isIOS)
         let name = unlabelled ? (label as? Text)?.resolvedString : nil
-        let track = HStack(alignment: .center, spacing: PlatformMetrics.controlLabelSpacing) {
+        let track = HStack(alignment: .center, spacing: PlatformMetrics.sliderValueLabelSpacing ?? PlatformMetrics.controlLabelSpacing) {
             minimumValueLabel.font(.footnote).foregroundStyle(Color.secondary)._pixelAligned()
             _SliderTrack(value: value, current: current, range: range, step: step, onEditingChanged: onEditingChanged, accessibilityName: name,
                          neutralValue: neutralValue, enabledBounds: enabledBounds, ticks: ticks)._pixelAligned()

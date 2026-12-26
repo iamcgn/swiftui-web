@@ -393,6 +393,12 @@ extension PlatformMetrics {
     package static var progressTrackAlpha: Double { current.progressTrackAlpha }
     package static var progressFillAlpha: Double { current.progressFillAlpha }
     package static var progressFillDark: RGBA { current.progressFillDark }
+    package static var progressFillLight: RGBA? { current.progressFillLight }
+    package static var progressTrackEdgeAlpha: Double { current.progressTrackEdgeAlpha }
+    package static var progressTrackEdgeAlphaDark: Double { current.progressTrackEdgeAlphaDark }
+    package static var progressRingFillLight: RGBA? { current.progressRingFillLight }
+    package static var sliderDisabledKnobKeepsShadow: Bool { current.sliderDisabledKnobKeepsShadow }
+    package static var sliderValueLabelSpacing: CGFloat? { current.sliderValueLabelSpacing }
     package static var progressIndeterminateSegment: CGFloat { current.progressIndeterminateSegment }
     package static var progressRingStroke: CGFloat { current.progressRingStroke }
     package static var progressRingTrackAlpha: Double { current.progressRingTrackAlpha }

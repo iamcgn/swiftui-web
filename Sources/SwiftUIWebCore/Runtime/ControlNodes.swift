@@ -748,7 +748,10 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         if enabled, runtime.controlsShowAccent {
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, environment._controlAccent))
         } else {
-            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
+            // A disabled fill reads 37/255 where it lies, the track's 25 included (slider/basic).
+            let trackAlpha = PlatformMetrics.sliderTrackAlpha
+            let disabled = max(0, 1 - (1 - PlatformMetrics.sliderDisabledFilledAlpha) / (1 - trackAlpha))
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : disabled)))
         }
         if let ticks = view.ticks {
             appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
@@ -769,7 +772,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         guard environment._sliderThumbVisibility != .hidden else { return }
         let knobSize = PlatformMetrics.sliderKnobSize
         let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.minY + (bounds.height - knobSize.height) / 2, width: knobSize.width, height: knobSize.height)
-        if enabled {
+        if enabled || PlatformMetrics.sliderDisabledKnobKeepsShadow {
             // The knob's blurred shadow (slider/basic pixels: 17/255 at the bottom edge fading
             // over 4.5 pt, 6/255 at the top: black at a tenth, sigma 2, a point down).
             list.append(.beginShadow(black(PlatformMetrics.sliderKnobShadowAlpha), radius: PlatformMetrics.sliderKnobShadowRadius,

@@ -176,6 +176,9 @@ extension PlatformMetricsTable {
         t.colorWellSize = CGSize(width: 28, height: 28)
         t.colorWellIsRing = true
         t.progressFillsWithAccent = true
+        t.progressTrackEdgeAlpha = 0
+        t.progressTrackEdgeAlphaDark = 0
+        t.sliderValueLabelSpacing = nil   // not measured on iOS
         t.progressIndeterminateSegment = 0
         t.progressLabelSpacing = 4
         t.progressCircularIsSpinner = true

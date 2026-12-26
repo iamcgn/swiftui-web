@@ -59,6 +59,20 @@ system fill's dark value, (120, 120, 128) at 92/255 (`progressTrackColorDark`; t
 is (120, 120, 125) at 51/255). The fill is the dark accent, (0, 145, 255); Apple's has a faint
 vertical gradient from (0, 142, 249), ours is flat.
 
+## macOS 27.0.1 details read from the goldens' pixels (2026-12-26)
+
+Read from the committed `progress/basic` and `dark/controls` goldens (macOS 27.0.1):
+
+- The bar's fill is an opaque (170, 170, 170) in the light appearance as in the dark one;
+  ours was the ink at 85/255 over the track, 160 on white (`progressFillLight`).
+- The track has a half-point line just inside its edge reading 32/255 where the track is
+  15/255 (dark: white 29/255 on 20/255): the ink at 18/255, in dark 10/255, stroked over the
+  track (`progressTrackEdgeAlpha`).
+- The ring's arc is an opaque (185, 185, 185) in light; ours was the ink at 70/255 over the
+  track, 176 (`progressRingFillLight`). The ring in dark is not measured.
+
+Probe differences over 8/255: `bare` 18.8 to 0.2 %, `ring` 9.2 to 0.7 %, `ringFull` 19.2 to 0 %.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their

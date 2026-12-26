@@ -77,3 +77,35 @@ import SwiftUIWebHeadless
     }
 }
 #endif
+
+#if !os(WASI)
+/// macOS 27's slider details (slider/basic): the value labels' distance and the disabled look.
+@Suite @MainActor struct MacSliderDetailTests {
+    private func runtime<V: View>(_ view: V) -> Runtime {
+        let runtime = Runtime(environment: EnvironmentValues())
+        runtime.textEngine = MonospaceTextEngine()
+        runtime.mount(view.frame(width: 300))
+        runtime.layout(in: CGSize(width: 320, height: 200))
+        return runtime
+    }
+
+    /// A minimum and maximum value label stand 4 pt from the track.
+    @Test func valueLabelsStandFourFromTheTrack() throws {
+        let r = runtime(Slider(value: .constant(0.5), in: 0...1) { Text("V") } minimumValueLabel: { Text("Min")._probe("min") } maximumValueLabel: { Text("Max")._probe("max") }.labelsHidden())
+        let minimum = try #require(r.probeFrames["min"]), maximum = try #require(r.probeFrames["max"])
+        let track = try #require(r.render(scale: 2).commands.map(\.description).first { $0.hasPrefix("fillRRect(") })
+        let numbers = track.dropFirst("fillRRect(".count).prefix { $0 != ")" }.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        #expect(abs(numbers[0] - Double(minimum.maxX) - 4) < 0.51, "\(track) \(minimum)")
+        #expect(abs(Double(maximum.minX) - (numbers[0] + numbers[2]) - 4) < 0.51, "\(track) \(maximum)")
+    }
+
+    /// Disabled: the fill reads black at 37/255 with the track under it, and the knob keeps
+    /// its shadow.
+    @Test func theDisabledSliderKeepsItsKnob() {
+        let commands = runtime(Slider(value: .constant(0.5)).disabled(true)).render(scale: 2).commands.map(\.description)
+        let track = 25.0 / 255, fill = 1 - (1 - 37.0 / 255) / (1 - track)
+        #expect(commands.contains { $0.hasPrefix("fillRRect(") && $0.hasSuffix("#000000@\(fill)") }, "\(commands)")
+        #expect(commands.contains { $0.hasPrefix("beginShadow") }, "\(commands)")
+    }
+}
+#endif
