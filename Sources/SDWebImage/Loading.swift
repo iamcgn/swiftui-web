@@ -1,6 +1,9 @@
 // SDWebImage's loading: the manager that downloads an image, decodes it with the coders and keeps
 // it in the memory cache, and the `sd_setImage` calls image views and buttons load through.
 @_exported import UIKit
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// How a load behaves.
 public struct SDWebImageOptions: OptionSet, Sendable {
