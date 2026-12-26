@@ -1,6 +1,6 @@
 // A scroll view's content and frame layout guides (Controls/UIScrollView.swift,
 // Layout/LayoutEngine.swift), a text view's typing attributes and range scrolling
-// (Controls/UITextView.swift), and the emitter layer's particles (Layers/CAEmitterLayer.swift).
+// (Controls/UITextView.swift), and the emitter layer's particles, cell timing and nested cells (Layers/CAEmitterLayer.swift).
 import Testing
 import UIKit
 import WebGraphics
@@ -222,5 +222,91 @@ import WebGraphics
         #expect(blends(CGColor(red: 1, green: 1, blue: 1, alpha: 1)) == 0)
         #expect(blends(CGColor(red: 1, green: 0, blue: 0, alpha: 1)) == 4)
         #endif
+    }
+
+    /// A cell emits only in its active time: from its begin time for its duration, on the
+    /// layer's clock; once that is over and its particles are gone the layer stops.
+    @Test func cellsEmitOnlyInTheirActiveTime() {
+        let layer = CAEmitterLayer()
+        layer.emitterPosition = CGPoint(x: 50, y: 50)
+        let cell = CAEmitterCell()
+        cell.birthRate = 10
+        cell.lifetime = 3
+        cell.beginTime = 1
+        cell.duration = 2
+        layer.emitterCells = [cell]
+        layer.step(1)
+        #expect(layer.particles.isEmpty)
+        #expect(layer.isAnimating)
+        layer.step(1)
+        #expect(layer.particles.count == 10)
+        layer.step(2)   // active until 3 of these 4 seconds
+        #expect(layer.particles.count == 20)
+        layer.step(3)
+        #expect(layer.particles.isEmpty)
+        #expect(!layer.isAnimating)
+    }
+
+    /// The active window follows CAMediaTiming: repeats, autoreverse, repeatDuration, the
+    /// offset into it and the speed of its clock.
+    @Test func aCellsActiveWindowFollowsItsTiming() {
+        let cell = CAEmitterCell()
+        #expect(cell.activeWindow?.start == 0 && cell.activeWindow?.end == .infinity)
+        cell.duration = 1
+        cell.repeatCount = 3
+        #expect(cell.activeWindow?.end == 3)
+        cell.speed = 2
+        #expect(cell.activeWindow?.end == 1.5)
+        cell.timeOffset = 1
+        #expect(cell.activeWindow?.end == 1)
+        cell.autoreverses = true
+        #expect(cell.activeWindow?.end == 2.5)
+        cell.repeatDuration = 4
+        #expect(cell.activeWindow?.end == 1.5)
+        cell.beginTime = 0.5
+        #expect(cell.activeWindow?.start == 0.5 && cell.activeWindow?.end == 2)
+        cell.speed = -1
+        #expect(cell.activeWindow == nil)
+        cell.speed = 0
+        #expect(cell.activeWindow?.end == .infinity)
+        cell.timeOffset = 5
+        #expect(cell.activeWindow == nil)
+    }
+
+    /// A cell's own cells run on each particle's age: a rocket bursts into sparks a second
+    /// after it is born, from where it has climbed to.
+    @Test func particlesEmitTheirOwnCells() {
+        let layer = CAEmitterLayer()
+        layer.emitterPosition = CGPoint(x: 100, y: 200)
+        let rocket = CAEmitterCell()
+        rocket.birthRate = 2
+        rocket.lifetime = 2
+        rocket.velocity = 100
+        rocket.emissionLongitude = -.pi / 2   // up the screen
+        let spark = CAEmitterCell()
+        spark.birthRate = 50
+        spark.lifetime = 1
+        spark.velocity = 20
+        spark.emissionRange = .pi
+        spark.beginTime = 1
+        spark.duration = 0.1
+        rocket.emitterCells = [spark]
+        layer.emitterCells = [rocket]
+        func count(_ cell: CAEmitterCell) -> Int { layer.particles.filter { $0.cell === cell }.count }
+        layer.step(0.5)
+        #expect(count(rocket) == 1 && count(spark) == 0)
+        layer.step(1)
+        // The first rocket, now 1.25 seconds old, burst between 1 and 1.1: five sparks, born
+        // 100 to 110 points above the emitter and drifting at 20 points a second since.
+        #expect(count(rocket) == 3)
+        #expect(count(spark) == 5)
+        for particle in layer.particles where particle.cell === spark {
+            #expect(abs(particle.position.x - 100) <= 5.01)
+            #expect(particle.position.y >= 84.99 && particle.position.y <= 105.01)
+        }
+        layer.step(1)
+        // The first rocket and its sparks are gone; the next two rockets burst.
+        #expect(count(rocket) == 4)
+        #expect(count(spark) == 10)
     }
 }
