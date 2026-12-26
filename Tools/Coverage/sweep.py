@@ -43,6 +43,11 @@ OURS = {
     "FoundationModels", "CoreTransferable",
     "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal", "MetalKit",
 } | SDK_ONLY
+# Libraries apps pin that SwiftUIWeb has its own web version of (decision 0029), under the
+# library's module name: the package's own target (a binary framework, or Objective-C) is not
+# built, and what depends on it builds against SwiftUIWeb's.
+PORTS = {"MapLibre"}
+OURS |= PORTS
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
 # SwiftUIWeb's Foundation, and packages import it on wasm where Apple's platforms look it up at
@@ -974,6 +979,10 @@ def describe_remote_packages(work: Path, keys, notes):
         traits = default_traits(dump)
         for t in dump["targets"]:
             kind = t["type"]
+            if t["name"] in PORTS:
+                notes.append(f"package {identity}: target {t['name']} is SwiftUIWeb's web version (decision 0029)")
+                from_sdk.add(t["name"])
+                continue
             # A system library package from before targets (tools 4.0, as CSQLite 0.0.3) keeps its
             # module map at its root.
             system_path = t.get("path") or (target_folder(root, t["name"])
@@ -1823,6 +1832,7 @@ WEB_PRODUCTS = [
     ("QuickLook", "SwiftUIWeb"),
     ("LinkPresentation", "SwiftUIWeb"),
     ("WeatherKit", "SwiftUIWeb"),
+    ("MapLibre", "SwiftUIWeb"),
     ("MediaPlayer", "SwiftUIWeb"),
     ("CoreTelephony", "SwiftUIWeb"),
     ("WatchConnectivity", "SwiftUIWeb"),
