@@ -80,6 +80,24 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     private var profile: _ListProfile { view.profile }
 
+    /// iOS (ios/list/inset-margins, iOS 27.2): a list set in from the window's edge gives up
+    /// as much of its side margin, down to `listMinimumEdgeMargin` (a form 12 pt in has its
+    /// cards 8 from its edge, not 16; a plain list's rows start 8 in). The rows are laid out
+    /// in a frame that reaches this far past the list's own on each side.
+    private var edgeOutset: (left: CGFloat, right: CGFloat) = (0, 0)
+    /// The laid-out frame's edges in the list's coordinates.
+    private var layoutMinX: CGFloat { -edgeOutset.left }
+    private var layoutMaxX: CGFloat { frame.width + edgeOutset.right }
+
+    private func measuredEdgeOutset() -> (left: CGFloat, right: CGFloat) {
+        let metrics = environment.platformProfile.metrics
+        let most = metrics.listEdgeMarginGiven
+        guard most > 0, iOSLayout else { return (0, 0) }
+        let window = runtime.layoutSize.width, placed = frameInRoot
+        guard window > 0, placed.width > 0 else { return (0, 0) }
+        return (min(most, max(0, placed.minX)), min(most, max(0, window - placed.maxX)))
+    }
+
     // MARK: Elements
 
     /// Walks the content: sections contribute header, rows and footer; `ForEach` rows carry their
@@ -235,9 +253,13 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 element.contentFrame = CGRect(x: profile.margin, y: y + pad, width: contentWidth, height: size.height)
                 element.frame = CGRect(x: 0, y: y, width: width, height: size.height + 2 * pad)
                 element.separator = profile.showsSeparators && index != last && !element.isHidden
-                // `listSectionSeparator(.hidden)` on the section hides its header's line (list/separators).
+                // `listSectionSeparator(.hidden)` on the section hides its header's line
+                // (list/separators). On macOS only with both edges: hidden on the top or the bottom
+                // edge alone, the line stays (list/section-separator-visible).
                 let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
-                if element.kind == .header, sectionVisibility == .hidden, sectionEdges.contains(.top) { element.separator = false }
+                if element.kind == .header, sectionVisibility == .hidden, sectionEdges.contains(.top), iOSLayout || sectionEdges.contains(.bottom) {
+                    element.separator = false
+                }
                 // The pinned first header's slot sits where the pinned title is drawn, so its
                 // probe reads the title's place (list/prominence).
                 if element.isHidden { element.contentFrame.origin.y = PlatformMetrics.listPinnedHeaderTextTop }
@@ -282,42 +304,48 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 // has a tint; a section tint on the bottom edge draws it in that tint, also over
                 // a row that hides its own; otherwise it follows the row (hidden with the row's
                 // bottom edge, in the row's tint).
-                if iOSLayout, !profile.cards, profile.showsSeparators, environment._listRowSpacing == nil {
+                //
+                // The section's top separator, at the top of its first row's cell, is drawn only
+                // when asked for: `.visible` with the top edge on the section (also over a row
+                // hiding its top edge) or on the row itself, unless the section says something
+                // about its top edge (a tint there, without `.visible`, takes the row's line
+                // away; ios/list/section-separator-top-tint, -tint-edges).
+                //
+                // Both lines have one colour, the bottom edge's tint, as a UIKit cell has one
+                // separator colour: a tint on the top edge alone colours neither, and one on the
+                // bottom edge alone colours both.
+                //
+                // An inset grouped card has neither line unless the section or a row asks for it
+                // with `.visible`: its last row then gets the usual line, its first row one
+                // across the card's whole width at its top (ios/list/separator-visible-grouped,
+                // section-visible-grouped, section-tint-edges-grouped).
+                if iOSLayout, profile.showsSeparators, environment._listRowSpacing == nil {
                     let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
                     let (sectionTint, sectionTintEdges) = element.node.layoutValue(for: ListSectionSeparatorTintKey.self)
+                    let sectionSetsBottom = sectionVisibility != .automatic && sectionEdges.contains(.bottom)
+                    let sectionSetsTop = sectionVisibility != .automatic && sectionEdges.contains(.top)
+                    let sectionBottomTint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
+                    let sectionTopTint = sectionTintEdges.contains(.top) ? sectionTint : nil
+                    let rowBottomTint = tintEdges.contains(.bottom) ? tint : nil
+                    let rowAsksBottom = visibility == .visible && edges.contains(.bottom)
+                    let rowAsksTop = visibility == .visible && edges.contains(.top)
                     if !followedByRow {
-                        let tint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
-                        if sectionEdges.contains(.bottom), sectionVisibility != .automatic {
+                        if sectionSetsBottom {
                             element.separator = sectionVisibility == .visible
-                            element.separatorTint = tint
-                        } else if let tint {
+                            element.separatorTint = sectionBottomTint
+                        } else if profile.cards {
+                            element.separator = rowAsksBottom
+                        } else if let sectionBottomTint {
                             element.separator = true
-                            element.separatorTint = tint
+                            element.separatorTint = sectionBottomTint
                         } else {
                             element.separator = !(visibility == .hidden && edges.contains(.bottom))
                         }
                     }
-                    // The section's top separator, at the top of its first row's cell, is drawn
-                    // only when asked for: `.visible` with the top edge on the section (also
-                    // over a row hiding its top edge) or on the row itself.
                     let startsSection = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
                     if startsSection {
-                        let sectionAsks = sectionVisibility == .visible && sectionEdges.contains(.top)
-                        let rowAsks = visibility == .visible && edges.contains(.top)
-                        element.topSeparator = sectionAsks || rowAsks
-                        if sectionTintEdges.contains(.top), let sectionTint { element.topSeparatorTint = sectionTint }
-                        else if !sectionAsks, tintEdges.contains(.top) { element.topSeparatorTint = tint }
-                    }
-                }
-                // An inset grouped card has no line at its top or bottom unless a row asks for
-                // one with `.visible`: its last row then gets the usual line, its first row one
-                // across the card's whole width at its top (ios/list/separator-visible-grouped).
-                if iOSLayout, profile.cards, profile.showsSeparators, environment._listRowSpacing == nil, visibility == .visible {
-                    if !followedByRow, edges.contains(.bottom) { element.separator = true }
-                    let startsCard = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
-                    if startsCard, edges.contains(.top) {
-                        element.topSeparator = true
-                        if tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                        element.topSeparator = sectionSetsTop ? sectionVisibility == .visible : (rowAsksTop && sectionTopTint == nil)
+                        element.topSeparatorTint = sectionSetsBottom ? sectionBottomTint : (sectionBottomTint ?? rowBottomTint)
                     }
                 }
             }
@@ -335,8 +363,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     override package func layoutContents(proposal: ProposedViewSize) {
-        let width = frame.width
-        let plan = plan(width: width)
+        edgeOutset = measuredEdgeOutset()
+        let width = frame.width + edgeOutset.left + edgeOutset.right
+        var plan = plan(width: width)
+        if edgeOutset.left != 0 {
+            for index in plan.elements.indices {
+                plan.elements[index].frame.origin.x -= edgeOutset.left
+                plan.elements[index].contentFrame.origin.x -= edgeOutset.left
+            }
+        }
         elements = plan.elements
         var live = Set<ObjectIdentifier>()
         for element in elements {
@@ -373,9 +408,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     /// Scrolls the entry's section to the top of the viewport: by its place when it has been
     /// made, else by its `ForEach` identity, which a lazy list makes it from.
-    /// `_ScrollTargetCellProviding`: the row cell holding `node`, on iOS (UIKit's cells).
+    /// `_ScrollTargetCellProviding`: the row cell holding `node` (UIKit's cells on iOS; AppKit's
+    /// 24 pt rows on macOS, where `scrollTo` lands the row and not its text: list/scroll-to).
     package func cellFrameInRoot(containing node: ViewNode) -> CGRect? {
-        guard iOSLayout else { return nil }
         // The identifier sits around the row (id(_:) on a row is looked through to its content)
         // or somewhere inside it.
         let inside = Set(node.descendants(where: { _ in true }).map { ObjectIdentifier($0) })
@@ -477,15 +512,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
             let x = element.contentFrame.minX
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
-                              width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+                              width: max(0, layoutMaxX - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
             // A card's top line spans the card; a plain list's is a row line.
-            let x = profile.cards ? profile.margin : element.contentFrame.minX
+            let x = profile.cards ? layoutMinX + profile.margin : element.contentFrame.minX
             let trailing = profile.cards ? profile.margin : profile.separatorTrailing
-            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - trailing - x), height: PlatformMetrics.listSeparatorThickness)
+            let line = CGRect(x: x, y: element.frame.minY, width: max(0, layoutMaxX - trailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
@@ -508,6 +543,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
             defer { if let shift = liftedShift[index], shift != 0 { list.append(.restore) } }
             if outline, element.kind == .row, let row = outlineRow(element), row.hasChildren {
+                // iOS: the chevron stands at the row's trailing edge, in the label colour (ios/disclosure/form).
+                if PlatformMetrics.disclosureChevronTrailing {
+                    let path = _DisclosureChevronShape.trailingPath(maxX: context.origin.x + element.contentFrame.maxX, midY: context.origin.y + element.frame.midY,
+                                                                    isExpanded: row.isExpanded)
+                    list.append(.strokePath(path, style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round), environment._ink(1)))
+                }
                 // The disclosure chevron: 1 pt grey, pointing right, or down while expanded.
                 let centre = CGPoint(x: context.origin.x + PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent,
                                      y: context.origin.y + element.frame.midY)
@@ -522,7 +563,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     chevron.addLine(to: CGPoint(x: centre.x + size.width / 2, y: centre.y))
                     chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y + size.height / 2))
                 }
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
+                if !PlatformMetrics.disclosureChevronTrailing {
+                    list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
+                }
             }
             if element.kind == .row, let background = backgrounds[ObjectIdentifier(element.node)] {
                 for layer in background.layoutChildren { layer.paint(into: &list, context: context.child(at: layer.presentedFrame)) }
@@ -554,7 +597,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 // The revealed strip, clipped to the card.
                 let edge: HorizontalEdge = state.offset < 0 ? .trailing : .leading
                 if let strip = strips[ObjectIdentifier(element.node)]?[edge], let target = stripNode(strip) {
-                    let card = CGRect(x: profile.margin, y: element.frame.minY, width: frame.width - 2 * profile.margin, height: element.frame.height)
+                    let card = CGRect(x: layoutMinX + profile.margin, y: element.frame.minY, width: layoutMaxX - layoutMinX - 2 * profile.margin, height: element.frame.height)
                     list.append(.save)
                     list.append(.clipRect(context.absoluteRect(card)))
                     target.paint(into: &list, context: context.child(at: target.presentedFrame))
@@ -599,7 +642,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         if let insertion = dropInsertion, let row = elements.first(where: { $0.kind == .row && $0.owner === insertion.owner }) {
             let accent = Color.accentColor.resolve(in: environment)
             let x = row.contentFrame.minX
-            let width = max(0, frame.width - profile.separatorTrailing - x)
+            let width = max(0, layoutMaxX - profile.separatorTrailing - x)
             let y = context.origin.y + insertion.y
             list.append(.fillRect(CGRect(x: context.origin.x + x + 3, y: y - 1, width: width - 3, height: 2), accent))
             list.append(.strokePath(Path(ellipseIn: CGRect(x: context.origin.x + x - 3, y: y - 3, width: 6, height: 6)), style: StrokeStyle(lineWidth: 2), accent))
@@ -676,7 +719,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         let midY = element.frame.midY
         if selectionCircles, let id = selectionValue(of: element), let selection = view.selection {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = context.absoluteRect(CGRect(x: profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
+            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
             if selection.isSelected(id) {
                 list.append(.fillPath(Path(ellipseIn: disc), PlatformMetrics.listSelectionCircleFill))
                 var check = Path()
@@ -690,7 +733,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         } else if canDelete(element) {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = CGRect(x: profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
+            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
             list.append(.fillPath(Path(ellipseIn: context.absoluteRect(disc)), PlatformMetrics.listEditCircleFill))
             let minus = PlatformMetrics.listEditMinusSize
             // The minus turns a quarter turn into a bar while the row's Delete is revealed.
@@ -701,7 +744,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         }
         if canMove(element) {
             let line = PlatformMetrics.listEditGripLineSize
-            let right = frame.width - profile.margin - PlatformMetrics.listEditGripTrailingInset
+            let right = layoutMaxX - profile.margin - PlatformMetrics.listEditGripTrailingInset
             for index in -1...1 {
                 let y = midY + CGFloat(index) * PlatformMetrics.listEditGripPitch - line.height / 2
                 list.append(.fillRect(context.absoluteRect(CGRect(x: right - line.width, y: y, width: line.width, height: line.height)), PlatformMetrics.listEditGripFill))
@@ -808,7 +851,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             for edge in [HorizontalEdge.leading, .trailing] {
                 guard let strip = strip(for: element, edge: edge), let target = stripNode(strip) else { continue }
                 let size = target.sizeThatFits(ProposedViewSize(width: nil, height: element.frame.height))
-                let cardLeft = profile.margin, cardRight = frame.width - profile.margin
+                let cardLeft = layoutMinX + profile.margin, cardRight = layoutMaxX - profile.margin
                 let x = edge == .trailing ? cardRight + shift : cardLeft + shift - size.width
                 target.place(at: CGPoint(x: x, y: element.frame.minY), anchor: .topLeading, proposal: ProposedViewSize(width: size.width, height: element.frame.height), by: self)
                 // The first declared action is the outermost: a trailing strip's cells run from
@@ -1101,8 +1144,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         guard inside, let element = elements.first(where: { $0.kind == .row && $0.frame.contains(point) }) else { return }
         // An outline row's chevron discloses or hides its children: a press within the chevron's
         // slot (its centre ± the slot's half width); the rest of the row selects as any row.
+        // On iOS the whole row does (not verified by a press on a device: the chevron has no slot of its own there).
         if let row = outlineRow(element), row.hasChildren,
-           abs(point.x - (PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent)) <= PlatformMetrics.listOutlineChevronHitRadius {
+           PlatformMetrics.disclosureChevronTrailing || abs(point.x - (PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent)) <= PlatformMetrics.listOutlineChevronHitRadius {
             row.toggle.run()
             runtime.setNeedsDisplay()
             return

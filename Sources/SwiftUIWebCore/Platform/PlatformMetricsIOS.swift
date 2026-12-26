@@ -43,6 +43,9 @@ extension PlatformMetricsTable {
         t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
+        // ios/divider/basic, ios/dark/divider (iOS 27.2): UIKit's separator colour, not a list's line.
+        t.dividerColor = RGBA(r: 60, g: 60, b: 67, a: 74.0 / 255)
+        t.dividerColorDark = RGBA(r: 84, g: 84, b: 88, a: 0.6)
         // Toggle (ios/toggle/basic, ios/controls/settings): iOS 27.2's switch has a 61 × 28 frame
         // at the row's trailing edge and a 63 × 27 capsule from the frame's leading edge (2 past
         // its trailing one), a 37 × 24 white pill knob 2 in from either end, green (52, 199, 89)
@@ -164,16 +167,61 @@ extension PlatformMetricsTable {
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)
+        // ios/list/inset-margins (iOS 27.2): forms 4, 12, 16 and 40 pt in have cards 12, 8, 8 and 8
+        // from their edge; a plain list 12 in starts its rows 8 in. Each side on its own.
+        t.listEdgeMarginGiven = 8
+        // ios/colorpicker/basic (iOS 27.2): a 28 pt well, a disc inside a rainbow ring.
+        t.colorWellSize = CGSize(width: 28, height: 28)
+        t.colorWellIsRing = true
         t.progressFillsWithAccent = true
         t.progressIndeterminateSegment = 0
         t.progressLabelSpacing = 4
         t.progressCircularIsSpinner = true
         t.progressRingRegularDiameter = 20
+        // Gauge (ios/gauge/basic, ios/gauge/accessory; iOS 27.2): a 16 pt capsule in the accent
+        // on a (115, 115, 123) 31/255 track; the accessory capacity bar is the progress bar's
+        // (4 pt, its label 4 over it and a caption value 4 under); the accessory track, knob
+        // and rings are the label colour itself, a capacity ring's track 89/255 of it; the
+        // accessory labels are 17 pt semibold rounded; a ring's value sits on its centre in a
+        // 31 pt frame, its end labels are 11 pt medium in 16 pt frames 20.3 under the centre.
+        t.gaugeBarCornerRadius = 8
+        t.controlAccentColor = nil
+        t.controlAccentColorDark = nil
+        t.buttonProminentFill = nil
+        t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
+        t.gaugeFillsWithAccent = true
+        t.gaugeRowSpacesAsAView = true
+        t.gaugeAccessoryCapacityBarHeight = 4
+        t.gaugeAccessorySpacing = 4
+        t.gaugeAccessoryValueExtraGap = 0
+        t.gaugeAccessoryCapacityValueStyle = .caption
+        t.gaugeAccessoryValueDesign = .rounded
+        t.gaugePrimaryAlpha = 1
+        t.gaugeRingTrackAlpha = 89.0 / 255
+        t.gaugeRingValueLift = 0
+        t.gaugeRingValueHeight = 31
+        t.gaugeRingLabelWeight = .medium
+        t.gaugeRingLabelHeight = 16
+        t.gaugeRingLabelOffset = 20.3
+        t.gaugeRingEndOffset = 17.98
         t.spinnerMaxAlpha = 98.0 / 255
         t.spinnerMinAlpha = 30.0 / 255
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over
         // black and 56, 56, 59 over a (28, 28, 30) card (ios/dark/list-plain, ios/dark/list).
         t.listSeparatorAlpha = 23.0 / 255
+        // DisclosureGroup (ios/disclosure/basic, ios/disclosure/form; iOS 27.2): a 2 pt black
+        // chevron at the trailing edge, 7 × 12 pointing right and 11.5 × 7 pointing down; in a
+        // list the children are rows 20 further in and the label keeps the row's own inset.
+        t.disclosureChevronTrailing = true
+        t.disclosureChevronWidth = 11.5
+        t.disclosureChevronHeight = 12
+        t.disclosureChevronStroke = 2
+        t.disclosureChevronAlpha = 1
+        t.listOutlineIndent = 0
+        t.listOutlineLevelIndent = 20
+        // GroupBox (ios/groupbox/stack, iOS 27.2): the card pads 16 and rounds 8.
+        t.groupBoxPadding = 16
+        t.groupBoxCornerRadius = 8
         t.listSeparatorDark = RGBA(r: 84, g: 84, b: 88, a: 0.5)
         // Navigation bars (ios/nav/basic, ios/nav/inline): 116.5 with the large title, 64 inline.
         t.navigationBarLargeHeight = 116.5

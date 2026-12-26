@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/list\/section-visible-grouped",
+  "frames" : {
+    "a1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 60.25
+    },
+    "a2" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 116.25
+    },
+    "b1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 234.25
+    },
+    "c1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 352.25
+    },
+    "list" : {
+      "height" : 600,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 600,
+    "width" : 320
+  }
+}

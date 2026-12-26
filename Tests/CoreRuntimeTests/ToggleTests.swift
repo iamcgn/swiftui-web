@@ -61,7 +61,7 @@ import SwiftUIWebHeadless
         #expect(offKnob == CGRect(x: 75, y: 40, width: 32, height: 20))
         let button = runtime(Toggle("Enabled", isOn: .constant(true)).toggleStyle(.button)._probe("button"))
         #expect(button.probeFrames["button"] == CGRect(x: 63.5, y: 38, width: 73, height: 24))
-        #expect(button.render(scale: 2).commands.map(\.description).first == "fillRRect(63.5, 38, 73, 24) r=6 #0088FF")
+        #expect(button.render(scale: 2).commands.map(\.description).first == "fillRRect(63.5, 38, 73, 24) r=6 #0078F9")   // toggle/styles `buttonOn`: the control accent
     }
 
     @Test func pressFlipsTheBindingUnlessDisabled() {

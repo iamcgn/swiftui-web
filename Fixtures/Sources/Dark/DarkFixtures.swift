@@ -112,6 +112,21 @@ public enum DarkFixtures {
         .probe("stack")
     }.colorScheme(.dark)
 
+    /// Dividers in dark, across a column and in a row (`layout/divider`).
+    public static let divider = Fixture("dark/divider", size: CGSize(width: 200, height: 120)) {
+        VStack(spacing: 0) {
+            Color.red.frame(width: 100, height: 20).probe("a")
+            Divider().probe("hdivider")
+            HStack(spacing: 0) {
+                Color.blue.frame(width: 20, height: 60).probe("b")
+                Divider().probe("vdivider")
+                Color.green.frame(width: 20, height: 60).probe("c")
+            }
+            .probe("hstack")
+        }
+        .probe("vstack")
+    }.colorScheme(.dark)
+
     /// Group boxes in dark: a titled box, a plain one and a nested pair (the boxes of
     /// `groupbox/basic`).
     public static let groupBox = Fixture("dark/groupbox", size: CGSize(width: 320, height: 260)) {
@@ -140,5 +155,9 @@ public enum DarkFixtures {
         .probe("form")
     }.colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome, groupBox, formGrouped]
+    public static let accent = Fixture("dark/accent", size: CGSize(width: 320, height: 380)) { PaintFixtures.accentSamples(radio: true) }.colorScheme(.dark)
+    public static let accentKey = Fixture("dark/accent-key", size: CGSize(width: 320, height: 380)) { PaintFixtures.accentSamples(radio: true) }
+        .colorScheme(.dark).capturesWindow()
+
+    public static let all: [Fixture] = [accent, accentKey, systemColors, text, controls, list, images, chrome, divider, groupBox, formGrouped]
 }

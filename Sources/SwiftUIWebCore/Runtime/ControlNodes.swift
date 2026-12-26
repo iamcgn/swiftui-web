@@ -553,7 +553,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             path.addEllipse(in: circle)
             // macOS 27's selected radio button: the accent with a white dot (picker/basic).
             let accent = selected && enabled && runtime.controlsShowAccent
-            list.append(.fillPath(path, accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(fill)))
+            list.append(.fillPath(path, accent ? environment._controlAccent : black(fill)))
             // Keyboard focus: the accent ring around the selected circle (approximate, as for
             // the segmented control).
             if selected, runtime.focusedIdentifier == identifier, runtime.focusVisible {
@@ -742,7 +742,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         // macOS 27's slider fills with the accent (slider/basic); a disabled one, and 26.2's in an
         // inactive window, is grey.
         if enabled, runtime.controlsShowAccent {
-            list.append(.fillRRect(filled, cornerRadius: track.height / 2, (environment._tint ?? Color.accentColor).resolve(in: environment)))
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, environment._controlAccent))
         } else {
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
         }

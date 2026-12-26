@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/picker\/form",
+  "frames" : {
+    "above" : {
+      "height" : 24.5,
+      "width" : 48.5,
+      "x" : 36,
+      "y" : 263.25
+    },
+    "cocoa" : {
+      "height" : 24.5,
+      "width" : 49,
+      "x" : 36,
+      "y" : 172.25
+    },
+    "form" : {
+      "height" : 620,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "large" : {
+      "height" : 24.5,
+      "width" : 43.5,
+      "x" : 36,
+      "y" : 431.25
+    },
+    "link" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 522.25
+    },
+    "mint" : {
+      "height" : 24.5,
+      "width" : 33.5,
+      "x" : 36,
+      "y" : 116.25
+    },
+    "small" : {
+      "height" : 24.5,
+      "width" : 41.5,
+      "x" : 36,
+      "y" : 375.25
+    },
+    "vanilla" : {
+      "height" : 24.5,
+      "width" : 49.5,
+      "x" : 36,
+      "y" : 60.25
+    }
+  },
+  "size" : {
+    "height" : 620,
+    "width" : 320
+  }
+}

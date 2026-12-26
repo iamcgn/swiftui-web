@@ -1,0 +1,105 @@
+{
+  "fixture" : "ios\/gauge\/accessory",
+  "frames" : {
+    "capacityLabel" : {
+      "height" : 24.5,
+      "width" : 40,
+      "x" : 20,
+      "y" : 181
+    },
+    "capacityValue" : {
+      "height" : 17.5,
+      "width" : 15.5,
+      "x" : 20,
+      "y" : 217.5
+    },
+    "circular" : {
+      "height" : 58,
+      "width" : 58,
+      "x" : 23,
+      "y" : 75
+    },
+    "circularBare" : {
+      "height" : 58,
+      "width" : 58,
+      "x" : 239,
+      "y" : 75
+    },
+    "circularBounds" : {
+      "height" : 58,
+      "width" : 58,
+      "x" : 167,
+      "y" : 75
+    },
+    "circularCapacity" : {
+      "height" : 58,
+      "width" : 58,
+      "x" : 95,
+      "y" : 75
+    },
+    "circulars" : {
+      "height" : 58,
+      "width" : 274,
+      "x" : 23,
+      "y" : 75
+    },
+    "linear" : {
+      "height" : 8,
+      "width" : 280,
+      "x" : 20,
+      "y" : 153
+    },
+    "linearBare" : {
+      "height" : 8,
+      "width" : 280,
+      "x" : 20,
+      "y" : 357
+    },
+    "linearBounds" : {
+      "height" : 8,
+      "width" : 280,
+      "x" : 20,
+      "y" : 255
+    },
+    "linearCapacity" : {
+      "height" : 54,
+      "width" : 280,
+      "x" : 20,
+      "y" : 181
+    },
+    "linearCapacityBounds" : {
+      "height" : 54,
+      "width" : 280,
+      "x" : 20,
+      "y" : 283
+    },
+    "linearMax" : {
+      "height" : 20.5,
+      "width" : 31,
+      "x" : 269,
+      "y" : 248.75
+    },
+    "linearMin" : {
+      "height" : 20.5,
+      "width" : 11.5,
+      "x" : 20,
+      "y" : 248.75
+    },
+    "linearValue" : {
+      "height" : 20.5,
+      "width" : 22.5,
+      "x" : 20,
+      "y" : 146.75
+    },
+    "stack" : {
+      "height" : 330,
+      "width" : 320,
+      "x" : 0,
+      "y" : 55
+    }
+  },
+  "size" : {
+    "height" : 440,
+    "width" : 320
+  }
+}
