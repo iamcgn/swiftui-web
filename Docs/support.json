@@ -2647,6 +2647,12 @@
           "noFixture": "Not a screen; checked by compiling Harbour's debug log screen in the coverage sweep."
         },
         {
+          "api": "Logger.disabled / Logger.isEnabled(type:) / OSAllocatedUnfairLock withLock(flags:), withLockUnchecked(flags:), lock(flags:), withLockIfAvailableUnchecked / OSAllocatedUnfairLockFlags",
+          "status": "full",
+          "notes": "2026-12-25, on wasm's os module: a disabled logger writes nothing and says no level is enabled, any other logger says every level is; a lock's flags and its if-available forms run the body at once, as every lock does on the page's one thread.",
+          "noFixture": "Not a screen; the os module builds only for wasm, where the coverage sweep compiles the apps that use it."
+        },
+        {
           "api": "observe(_:options:changeHandler:) / NSKeyValueObservation / NSKeyValueObservedChange / willChangeValue / didChangeValue",
           "status": "partial",
           "notes": "On wasm there is no runtime to swap setters, so a change reports when an observable object (wasm's Progress, any @Observable class) sets the property, on the next main-actor turn, or when the object calls willChangeValue/didChangeValue (for: a key path, or forKey:, which reaches all of its observations); .initial, .prior, .old and .new fill the change; observations stop when invalidated or released; a plain `@objc dynamic` property reports nothing (2026-11-03; Combine's `publisher(for:options:)` publishes what the observation reports, 2026-11-21; an observation is an NSObject, as Foundation's is, so it sits in a `[NSObjectProtocol]` with other tokens, 2026-11-24)",
