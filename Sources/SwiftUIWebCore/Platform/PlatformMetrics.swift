@@ -289,7 +289,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGeometries: [ControlSize: StepperGeometry] = [
         .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 2.5, chevronTrailing: 10, chevronRise: 2.5, upBase: 4.75, downBase: 12.25),
         .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4, chevronTrailing: 12.5, chevronRise: 3.5, upBase: 7.25, downBase: 13.75),
-        .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4.5, chevronTrailing: 15.5, chevronRise: 5, upBase: 8.75, downBase: 15.75),
+        // Regular, from the pixel rows of stepper/basic `hidden` (2026-12-26): 45° arms meeting in a
+        // mitre 3.65 down, a quarter point right of centre, feet 4.85 either side at 8.5 and 15.5.
+        .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3.1, chevronLeading: 5.3, chevronTrailing: 15, chevronRise: 4.85, upBase: 8.5, downBase: 15.5),
         .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 6, chevronTrailing: 17, chevronRise: 5, upBase: 9.75, downBase: 18.75),
         .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 9.5, chevronTrailing: 20.5, chevronRise: 5, upBase: 11.75, downBase: 24.75),
     ]
@@ -300,14 +302,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperCornerRadius: CGFloat = 5
     package var stepperFill = 20.0 / 255
     package var stepperDisabledFill = 10.0 / 255
-    package var stepperChevronAlpha = 137.0 / 255
+    package var stepperChevronAlpha = 127.0 / 255                        // (118) on the (235) bezel (stepper/basic, macOS 27.0.1)
     package var stepperDisabledChevronAlpha = 132.0 / 255
     package var stepperChevronInset: CGFloat = 4.5                       // x, each side
     package var stepperChevronRise: CGFloat = 5                          // chevron height
     package var stepperChevronStroke: CGFloat = 1.5
     package var stepperUpChevronBase: CGFloat = 9.25                     // y of the up chevron's feet
     package var stepperDownChevronBase: CGFloat = 17.25                  // y of the down chevron's feet
-    package var stepperDividerAlpha = 52.0 / 255                         // macOS 27 (26.2: 43)
+    package var stepperDividerAlpha = 35.0 / 255                         // (203) on the (235) bezel (macOS 27.0.1; 26.2: 43)
     package var stepperDividerInset: CGFloat = 3
 
     // Default stack spacing of controls (macOS 26.2: form/basic, form/sections row gaps; the 13 pt

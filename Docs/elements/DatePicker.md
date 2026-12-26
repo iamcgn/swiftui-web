@@ -129,7 +129,7 @@ spans the offered width, the label leading and the value trailing (288 × 38.5 i
 | Capsule edge | 0 ... W − 17, from a point above the frame's top to its bottom (21 tall) | 1 ... W − 22, 22 tall |
 | Stepper | W − 9.5 ... W + 3.5 (13 wide, 3.5 past the frame), 7.5 after the capsule | W − 12.5 ... W |
 | Digits | ink 3.5 ... 15.5 below the frame's top | a point lower |
-| Stepper divider | 2 tall, 2.1 in, black at 35/255 | 2.5 in, 52/255 |
+| Stepper divider | 1 pt tall, 2.1 in, black at 35/255 | 2.5 in, 52/255 |
 | Stepper chevrons | mitred, 45°, a 1.05 pt stroke of black at 127/255, apex a quarter point left of centre, feet 6.5 and 13 below the stepper's top, 3.2 either side | round joins, 1.5 pt at 137/255, feet at 5.5 and 13.5 |
 
 Tier C after the change: `datepicker/basic` 0.91 % (2.46), `datepicker/styles` 0.96 % (1.74),

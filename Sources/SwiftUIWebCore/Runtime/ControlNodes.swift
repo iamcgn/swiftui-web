@@ -953,7 +953,8 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         chevrons.move(to: CGPoint(x: x0, y: bounds.minY + geometry.downBase))
         chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + geometry.downBase + geometry.chevronRise))
         chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + geometry.downBase))
-        let style = StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .round)
+        // The chevrons meet in a point (stepper/basic: one pixel at the apex, then three, then five).
+        let style = StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .miter)
         list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.stepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
     }
 
