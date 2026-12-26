@@ -77,5 +77,8 @@ captures are unaffected, and light fixtures hide it under Tier C's per-channel t
 
 Both simulator harnesses (`GoldenGenIOS`, `UIKitGoldenGen`) now set
 `format.preferredRange = .standard`, which gives 8-bit sRGB PNGs with straight alpha, as the
-iOS 26.0 goldens are. Goldens captured in 16-bit before this (find them with
-`file Fixtures/Goldens/**/*.png | grep 16-bit`) are recaptured as their families move.
+iOS 26.0 goldens are. The goldens captured in 16-bit before this (the iOS navigation, list,
+sheet, alert, dialog, search, text, label, button and other fixtures captured on the 27.0 and
+27.2 simulators, and 15 `uikit/` ones) have all been recaptured with the fixed harness, each
+with frames unchanged; `GoldenBaselineTests.everyGoldenImageIs8BitSRGB` fails on a golden PNG
+that is 16-bit or carries a profile.

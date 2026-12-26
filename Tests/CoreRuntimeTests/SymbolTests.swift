@@ -4,6 +4,7 @@
 import Testing
 import SwiftUI
 import SwiftUIWebCore
+import WebGraphics
 import SwiftUIWebHeadless
 
 #if !os(WASI)
@@ -84,12 +85,39 @@ import SwiftUIWebHeadless
         ios.mount(Image(systemName: "star").font(.system(size: 10))._probe("s"))
         ios.layout(in: CGSize(width: 100, height: 100))
         #expect(ios.probeFrames["s"]?.size == CGSize(width: 13, height: 11.5))
-        // A variable value dims the stand-in to 30 % and lights its leading fraction.
-        let variable = Runtime()
-        variable.mount(Image(systemName: "star", variableValue: 0.5))
-        variable.layout(in: CGSize(width: 100, height: 100))
-        let commands = variable.render(scale: 2).commands.map(\.description)
-        #expect(commands.first == "beginGroup(opacity: 0.3)" && commands.contains { $0.hasPrefix("clipRect(") }, "\(commands)")
+    }
+
+    private func drawn(_ image: Image) -> [String] {
+        let runtime = Runtime()
+        runtime.mount(image)
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        return runtime.render(scale: 1).commands.map(\.description)
+    }
+
+    @Test func variableValuesLightTheVariableLayers() throws {
+        // A symbol without variable layers draws the same at any value (measured: 1,460 of the
+        // 1,510 names with a stand-in).
+        #expect(SystemSymbolVariable.layers(named: "star") == nil)
+        #expect(drawn(Image(systemName: "star", variableValue: 0.5)) == drawn(Image(systemName: "star")))
+        #expect(drawn(Image(systemName: "star", variableValue: 0)) == drawn(Image(systemName: "star")))
+        // wifi has three: nothing lit at 0, the dot from just above 0, the next arc from just
+        // above 1/3, everything from just above 2/3.
+        let wifi = try #require(SystemSymbolVariable.layers(named: "wifi"))
+        #expect(wifi.count == 3 && wifi.levels[0] == nil)
+        #expect([0, 0.01, 1.0 / 3, 0.34, 2.0 / 3, 0.68, 1].map(wifi.level(for:)) == [0, 1, 1, 2, 2, 3, 3])
+        let four = try #require(SystemSymbolVariable.layers(named: "cellularbars"))
+        #expect([0, 0.01, 0.25, 0.26, 0.5, 0.51, 0.75, 0.76, 1].map(four.level(for:)) == [0, 1, 1, 2, 2, 3, 3, 4, 4])
+        // At 0 the whole glyph is faint; between, the part in the lit layers' box is drawn over it.
+        let plain = drawn(Image(systemName: "wifi"))
+        let none = drawn(Image(systemName: "wifi", variableValue: 0))
+        #expect(none == ["beginGroup(opacity: 0.302)"] + plain + ["endGroup"], "\(none)")
+        let half = drawn(Image(systemName: "wifi", variableValue: 0.5))
+        #expect(half.count == none.count + plain.count + 3 && half[none.count] == "save" && half[none.count + 1].hasPrefix("clipRect(") && half.last == "restore", "\(half)")
+        #expect(drawn(Image(systemName: "wifi", variableValue: 0.9)) == plain)
+        #expect(drawn(Image(systemName: "wifi", variableValue: 1)) == plain)
+        // A speaker's body is lit at every value.
+        #expect(try #require(SystemSymbolVariable.layers(named: "speaker.wave.3")).levels[0] != nil)
+        #expect(abs(SystemSymbolVariable.unlitOpacity - 77.0 / 255) < 0.001 && SystemSymbolVariable.count == 45)
     }
 
     @Test func glyphPainting() {

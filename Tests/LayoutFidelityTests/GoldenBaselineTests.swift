@@ -39,33 +39,11 @@ import Foundation
         return previous
     }
 
-    /// The iOS goldens still captured as 16-bit Display P3 on the iOS 27.0 and 27.2 simulators,
-    /// before the harness asked for the standard range (#1215): their recapture belongs to the
-    /// PR that next recaptures their family. The list only shrinks; delete it with its last entry.
-    static let sixteenBitGoldens: Set<String> = [
-        "ios/alert/basic", "ios/alert/stacked",
-        "ios/button/basic", "ios/button/looks",
-        "ios/color/system",
-        "ios/datepicker/compact", "ios/datepicker/wheel",
-        "ios/dialog/basic", "ios/dialog/bottom-leading", "ios/dialog/source", "ios/dialog/top-trailing",
-        "ios/form/basic",
-        "ios/label/basic", "ios/label/list",
-        "ios/layout/basics",
-        "ios/list/basic", "ios/list/compact", "ios/list/editing", "ios/list/footer", "ios/list/footer-header", "ios/list/multiselect", "ios/list/plain", "ios/list/sectionspacing", "ios/list/selection", "ios/list/spacing",
-        "ios/nav/subtitle", "ios/nav/subtitle-inline", "ios/nav/subtitle-scroll",
-        "ios/progress/basic",
-        "ios/scroll/geometry", "ios/scroll/position",
-        "ios/sheet/basic", "ios/sheet/fullscreen", "ios/sheet/medium", "ios/sheet/nav", "ios/sheet/nav-titled",
-        "ios/text/bold-trait", "ios/text/dynamic-ax4", "ios/text/dynamic-clamped", "ios/text/dynamic-xsmall", "ios/text/dynamic-xxxlarge", "ios/text/styles",
-        "ios/unavailable/basic", "ios/unavailable/sizes",
-    ]
-
     /// Every golden image is an 8-bit PNG tagged sRGB with no embedded profile. On the Xcode 27
     /// simulators `UIGraphicsImageRenderer` defaults to 16-bit Display P3 and `pngData()` then
     /// writes premultiplied values as straight alpha, darkening every translucent pixel; the
     /// harnesses ask for the standard range (decision 0028, addendum), and this fails on a
-    /// capture that did not. A listed golden that has since been recaptured is not a failure:
-    /// the PR that recaptures it can merge beside this list.
+    /// capture that did not.
     @Test func everyGoldenImageIs8BitSRGB() throws {
         var wrong: [String] = []
         let root = Goldens.root
@@ -73,7 +51,6 @@ import Foundation
         while let url = enumerator?.nextObject() as? URL {
             guard url.pathExtension == "png" else { continue }
             let file = String(url.path.dropFirst(root.path.count + 1))
-            let fixture = String(url.deletingLastPathComponent().path.dropFirst(root.path.count + 1))
             let bytes = [UInt8](try Data(contentsOf: url))
             guard bytes.count > 33 else { wrong.append(file); continue }
             // IHDR's bit depth is the 25th byte; the chunks before the first IDAT say how the
@@ -87,9 +64,7 @@ import Foundation
                 chunks.insert(type)
                 index += 12 + length
             }
-            if bytes[24] != 8 || chunks.contains("iCCP") || !chunks.contains("sRGB") {
-                if !Self.sixteenBitGoldens.contains(fixture) { wrong.append(file) }
-            }
+            if bytes[24] != 8 || chunks.contains("iCCP") || !chunks.contains("sRGB") { wrong.append(file) }
         }
         #expect(wrong.isEmpty, "not 8-bit sRGB (recapture with the current harness): \(wrong.sorted().prefix(20))")
     }

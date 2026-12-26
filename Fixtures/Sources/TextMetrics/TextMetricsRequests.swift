@@ -343,6 +343,12 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, defaultFont))
             requests.append(TextMetricRequest(word, .style("body")))
         }
+        // toggle/spacing: the labels the other fixtures do not have.
+        for word in ["Above", "Between", "Below", "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Switch", "Field", "Button"] {
+            requests.append(TextMetricRequest(word, defaultFont))
+            requests.append(TextMetricRequest(word, .style("body")))
+            requests.append(TextMetricRequest(word, defaultFont, width: 320))
+        }
         // Sidebar list rows use the body font.
         for word in ["Apple", "Banana", "Cherry"] { requests.append(TextMetricRequest(word, .style("body"))) }
         // List section headers and footers: candidate styles and weights.
@@ -395,6 +401,13 @@ public enum TextMetricsRequests {
                 for weight in ["medium", "semibold", "bold"] { requests.append(TextMetricRequest(word, .style(style, weight: weight))) }
             }
         }
+        // form/grouped-controls: the header, the labelled content and the prompt.
+        for width: CGFloat? in [nil, 300] { requests.append(TextMetricRequest("Controls", .style("body", weight: "semibold"), width: width)) }
+        for word in ["Version", "More", "Inside"] { requests.append(TextMetricRequest(word, defaultFont)); requests.append(TextMetricRequest(word, .style("body"))) }
+        for word in ["1.0", "Required"] { for width: CGFloat? in [nil, 292, 300] { requests.append(TextMetricRequest(word, defaultFont, width: width)) } }
+        // groupbox/form: a box's title and a labelled row.
+        for width: CGFloat? in [nil, 264.5] { requests.append(TextMetricRequest("Rows", .style("subheadline"), width: width)) }
+        for width: CGFloat? in [nil, 0] { requests.append(TextMetricRequest("Build", defaultFont, width: width)) }
         // Lifecycle fixtures.
         for word in ["A0 D0", "A1 D0", "A1 D1", "A2 D1", "A2 D2", "Child", "Waiting", "Done"] { requests.append(TextMetricRequest(word, defaultFont)) }
         for word in ["Above", "Below"] { requests.append(TextMetricRequest(word, defaultFont)) }
@@ -656,6 +669,22 @@ public enum TextMetricsRequests {
         for word in ["Plain text stays", "Redacted text", "Button", "Toggle", "Unredacted inside", "Secret", "Visible under privacy", "Hidden secret", "Balance:", "$1,234", "Invalidated"] {
             requests.append(TextMetricRequest(word, defaultFont))
         }
+        // redacted/fonts and redacted/views: a placeholder's line is its font's own, so the
+        // text is laid out unconstrained in every font that is not the default design.
+        for size in [11, 13, 17, 22, 26] as [CGFloat] {
+            for design in ["monospaced", "serif", "rounded"] {
+                requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: size, weight: "regular", design: design)))
+            }
+            requests.append(TextMetricRequest("MMMMMMMMMM", .custom("Abel-Regular", size: size)))
+        }
+        requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: 17, weight: "bold", design: "rounded")))
+        requests.append(TextMetricRequest("MMMMMMMMMM", .system(size: 17, weight: "regular", design: "monospaced", italic: true)))
+        for design in ["monospaced", "serif", "rounded"] {
+            requests.append(TextMetricRequest("Redacted text", .system(size: 17, weight: "regular", design: design)))
+        }
+        requests.append(TextMetricRequest("Redacted text", .custom("Abel-Regular", size: 17)))
+        requests.append(TextMetricRequest("Two lines of redacted text that wrap", .system(size: 17, weight: "regular", design: "serif")))
+        for word in ["Label", "In", "stack", "Placeholder"] { requests.append(TextMetricRequest(word, defaultFont)) }
         requests.append(TextMetricRequest("Title", .style("title")))
         requests.append(TextMetricRequest("Two lines of redacted text that wrap around inside a narrow frame", defaultFont, width: 200))
         requests.append(TextMetricRequest("Two lines of redacted text that wrap around inside a narrow frame", defaultFont))

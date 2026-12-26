@@ -76,6 +76,54 @@ import SwiftUIWebHeadless
         #expect(commands.contains { $0.hasPrefix("fillRRect(294, ") && $0.contains("36, 16") })
     }
 
+    // The grouped content is as tall as its rows rounded up to the half point, the rows centred in
+    // it (label/corners; Docs/elements/Form.md, 2026-12-25).
+    @Test func groupedContentCentresInItsRoundedHeight() {
+        func top(_ height: CGFloat) -> CGFloat? {
+            runtime(Form { Color.red.frame(height: height)._probe("row") }.formStyle(.grouped)._probe("form")).probeFrames["row"]?.minY
+        }
+        #expect(top(16) == 30 && top(16.5) == 30)
+        #expect(top(16.25) == 30.125 && top(16.75) == 30.125)
+        // To the nearest half point, not up (form/grouped-disclosure: 0.075 higher).
+        #expect(abs((top(16.125) ?? 0) - 29.9375) < 0.0001)
+    }
+
+    // A labelled slider's row is the label's line with the track over 55 % of it at the trailing
+    // edge (form/grouped-controls `slider`).
+    @Test func groupedSliderRowIsTheLabelsLine() {
+        let r = runtime(Form { Slider(value: .constant(0.5)) { Text("Name") }._probe("slider") }.formStyle(.grouped))
+        #expect(r.probeFrames["slider"] == CGRect(x: 30, y: 30, width: 300, height: 18.5))
+    }
+
+    // dark/form-grouped: segment titles are white in dark, and the grouped prompt is white at 0.8.
+    @Test func groupedRowsInDark() {
+        let r = runtime(Form {
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.segmented)
+            TextField("Name", text: .constant(""), prompt: Text("Hello"))
+        }.formStyle(.grouped).environment(\.colorScheme, .dark))
+        let commands = r.render(scale: 2).commands.map(\.description)
+        #expect(commands.contains { $0.hasPrefix("drawText(\"Apple\"") && $0.contains("#FFFFFF@") })
+        #expect(!commands.contains { $0.hasPrefix("drawText(\"Apple\"") && $0.contains("#000000") })
+        #expect(commands.contains { $0.contains("\"Hello\"") && $0.contains("#FFFFFF@0.8") })
+    }
+
+    // groupbox/form: a box in a columns form lines the control column of a labelled row inside
+    // it up with the form's (the mean of the explicit guides in its column, here the one), and
+    // keeps the plain distances from its neighbours.
+    @Test func aGroupBoxInAColumnsFormCarriesItsRowsGuide() throws {
+        func x<V: View>(_ v: V) -> CGFloat? {
+            runtime(Form { LabeledContent("Version", value: "1.0"); v }.padding()).probeFrames["p"]?.minX
+        }
+        let plain = try #require(x(LabeledContent("Name", value: "Value")._probe("p")))
+        // A column around the row carries its guide; the box adds its 5 pt padding.
+        #expect(x(VStack { LabeledContent("Name", value: "Value") }._probe("p")) == plain)
+        #expect(x(GroupBox("Rows") { LabeledContent("Name", value: "Value") }._probe("p")) == plain - 5)
+        #expect(x(GroupBox { LabeledContent("Name", value: "Value") }._probe("p")) == plain - 5)
+        // 8 between two boxes, whatever their edges hold.
+        let boxes = runtime(VStack { GroupBox("A") { Text("Hi") }._probe("a"); GroupBox("B") { Text("Hi") }._probe("b") }).probeFrames
+        #expect((boxes["b"]?.minY ?? 0) - (boxes["a"]?.maxY ?? 0) == 8)
+    }
+
     struct CardFormStyle: FormStyle {
         func makeBody(configuration: Configuration) -> some View {
             VStack(alignment: .leading, spacing: 4) {

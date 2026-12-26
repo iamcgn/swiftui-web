@@ -409,6 +409,29 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// A list's scrollTo from the expanded large title: the row's cell lands under the collapsed bar.
+    public static let navigationListScrollFar = Fixture(
+        "ios/nav/list-scroll-far", size: CGSize(width: 320, height: 400),
+        model: { IOSScrollModel() },
+        steps: [FixtureStep("row3") { $0.target = 3 }]
+    ) { model in
+        NavigationStack {
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(0..<20, id: \.self) { index in
+                        Text("Row").probe("row\(index)").id(index)
+                    }
+                }
+                .navigationTitle("Settings")
+                .probe("list")
+                .onChange(of: model.target) { _, target in
+                    if let target { withAnimation { proxy.scrollTo(target, anchor: .top) } }
+                }
+            }
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
     /// Behaviour: a scroll view ignoring the top safe area under a large title fills the whole
     /// stack, its content starting under the bar.
     public static let navigationIgnores = Fixture(
@@ -495,7 +518,132 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [unavailable, unavailableSizes, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Section separators in the plain style: default, hidden, tinted, tinted on the bottom edge.
+    public static let listSectionSeparators = Fixture("ios/list/section-separators", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1") }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("c1") }
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("d1") }
+                .listSectionSeparatorTint(Color.blue, edges: .bottom)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Hidden on one edge, and a tint on the top edge.
+    public static let listSectionSeparatorEdges = Fixture("ios/list/section-separator-edges", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("e1") }
+                .listSectionSeparator(.hidden, edges: .top)
+            Section("Fruit") { Text("Apple").probe("f1") }
+                .listSectionSeparator(.hidden, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("g1") }
+                .listSectionSeparatorTint(Color.green, edges: .top)
+            Section("Fruit") { Text("Apple").probe("h1") }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// A section's last row with its own separator settings against the section's (plain style).
+    public static let listSectionSeparatorRows = Fixture("ios/list/section-separator-rows", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparatorTint(Color.blue)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparatorTint(Color.red) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.hidden) }
+                .listSectionSeparatorTint(Color.green)
+            Section("Fruit") { Text("Apple").probe("d1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.hidden, edges: .top) }
+                .listSectionSeparator(.visible)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Separators asked for outright: `.visible` on a section or on its first row draws the line
+    /// above the first row too, and a section's `.visible` overrides its rows' settings.
+    public static let listSectionSeparatorVisible = Fixture("ios/list/section-separator-visible", size: CGSize(width: 320, height: 680)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparatorTint(Color.red) }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("c1") }
+                .listSectionSeparator(.visible, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("d1").listRowSeparator(.hidden) }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.visible) }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// `.visible` asked of a card's first and last rows, where the inset grouped style draws no line.
+    public static let listSeparatorVisibleGrouped = Fixture("ios/list/separator-visible-grouped", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1").listRowSeparator(.visible); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1"); Text("Apple").probe("b2").listRowSeparator(.visible) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible) }
+                .listSectionSeparator(.visible)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same modifiers in the inset grouped style, whose cards have no section separators.
+    public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+            Section("Fruit") { Text("Apple").probe("b1"); Text("Apple").probe("b2") }
+                .listSectionSeparator(.hidden)
+            Section("Fruit") { Text("Apple").probe("c1"); Text("Apple").probe("c2") }
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("d1"); Text("Apple").probe("d2") }
+                .listSectionSeparatorTint(Color.blue, edges: .bottom)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Separator tints by edge in the inset grouped list (the rows of `list/separator-edges`).
+    public static let listSeparatorEdges = Fixture("ios/list/separator-edges", size: CGSize(width: 320, height: 560)) {
+        List {
+            Text("Apple").probe("r0")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r1")
+            Text("Apple").probe("r2")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r3")
+            Text("Apple").probe("r4")
+            Text("Apple").listRowSeparatorTint(Color.green).probe("r5")
+            Text("Apple").probe("r6")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("r7")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("r8")
+            Text("Apple").probe("r9")
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same in the plain list style.
+    public static let listSeparatorEdgesPlain = Fixture("ios/list/separator-edges-plain", size: CGSize(width: 320, height: 560)) {
+        List {
+            Text("Apple").probe("p0")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("p1")
+            Text("Apple").probe("p2")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("p3")
+            Text("Apple").probe("p4")
+            Text("Apple").listRowSeparatorTint(Color.green).probe("p5")
+            Text("Apple").probe("p6")
+            Text("Apple").listRowSeparatorTint(Color.blue, edges: .bottom).probe("p7")
+            Text("Apple").listRowSeparatorTint(Color.red, edges: .top).probe("p8")
+            Text("Apple").probe("p9")
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

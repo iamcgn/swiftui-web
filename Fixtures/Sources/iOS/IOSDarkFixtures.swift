@@ -134,5 +134,35 @@ public enum IOSDarkFixtures {
         .probe("nav")
     }.platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation]
+    /// The dark bar over scrolled content: a large title sliding away (`row1`), then the
+    /// collapsed bar's material over plain rows (`row8`).
+    public static let darkNavigationScroll = Fixture(
+        "ios/dark/nav-scroll", size: CGSize(width: 320, height: 400),
+        model: { IOSScrollModel() },
+        steps: [
+            FixtureStep("row1") { $0.target = 1 },
+            FixtureStep("row8") { $0.target = 8 },
+        ]
+    ) { model in
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(0..<20, id: \.self) { index in
+                            Text("Row").frame(maxWidth: .infinity, alignment: .leading).frame(height: 40).probe("row\(index)").id(index)
+                        }
+                    }
+                    .probe("content")
+                }
+                .navigationTitle("Settings")
+                .probe("scroll")
+                .onChange(of: model.target) { _, target in
+                    if let target { withAnimation { proxy.scrollTo(target, anchor: .top) } }
+                }
+            }
+        }
+        .probe("nav")
+    }.platform(.iOS).colorScheme(.dark)
+
+    public static let all: [Fixture] = [systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }

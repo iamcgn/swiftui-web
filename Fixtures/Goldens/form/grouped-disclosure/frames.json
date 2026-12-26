@@ -1,0 +1,45 @@
+{
+  "fixture" : "form\/grouped-disclosure",
+  "frames" : {
+    "after" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 157.075439453125
+    },
+    "before" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 29.924560546875
+    },
+    "disclosure" : {
+      "height" : 66.65087890625,
+      "width" : 300,
+      "x" : 30,
+      "y" : 69.424560546875
+    },
+    "form" : {
+      "height" : 300,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    },
+    "inside" : {
+      "height" : 16,
+      "width" : 36.5,
+      "x" : 161.75,
+      "y" : 93.424560546875
+    },
+    "toggle" : {
+      "height" : 18.5,
+      "width" : 300,
+      "x" : 30,
+      "y" : 117.575439453125
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 360
+  }
+}

@@ -6,8 +6,9 @@
 package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     override package var layoutSpacing: ViewSpacing {
         if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing() }
+        // macOS 27 (toggle/spacing `lastField`): a text under the field keeps its own 4.74.
         return .control(top: PlatformMetrics.textFieldSpacing, bottom: PlatformMetrics.textFieldSpacing,
-                 belowText: PlatformMetrics.textFieldSpacing, aboveText: PlatformMetrics.textFieldSpacing)
+                 belowText: PlatformMetrics.textFieldSpacing, aboveText: PlatformMetrics.controlsKeepSixFromText ? PlatformMetrics.textFieldSpacing : 0)
     }
 
     private static var nextIdentifier = 3_000_000
@@ -210,7 +211,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         if focused { paintSelection(into: &list, rect: rect, text: text) }
         if text.isEmpty {
             if !view.placeholder.isEmpty {
-                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
             }
         } else if view.isSecure {
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)

@@ -1,0 +1,117 @@
+{
+  "fixture" : "symbol\/ink",
+  "frames" : {
+    "body0" : {
+      "height" : 26,
+      "width" : 400,
+      "x" : 10,
+      "y" : 162
+    },
+    "body1" : {
+      "height" : 26,
+      "width" : 400,
+      "x" : 10,
+      "y" : 188
+    },
+    "body2" : {
+      "height" : 26,
+      "width" : 400,
+      "x" : 10,
+      "y" : 214
+    },
+    "enclosed" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 280,
+      "y" : 240
+    },
+    "filled" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 210,
+      "y" : 240
+    },
+    "filling" : {
+      "height" : 53.076923076923094,
+      "width" : 30,
+      "x" : 230,
+      "y" : 303.46153846153845
+    },
+    "fitted" : {
+      "height" : 40,
+      "width" : 22.608695652173907,
+      "x" : 163.69565217391303,
+      "y" : 250
+    },
+    "fittedFlat" : {
+      "height" : 12.5,
+      "width" : 60,
+      "x" : 145,
+      "y" : 323.75
+    },
+    "fittedStar" : {
+      "height" : 50,
+      "width" : 51.785714285714278,
+      "x" : 359.10714285714283,
+      "y" : 305
+    },
+    "flat" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 350,
+      "y" : 240
+    },
+    "large0" : {
+      "height" : 44,
+      "width" : 400,
+      "x" : 10,
+      "y" : 30
+    },
+    "large1" : {
+      "height" : 44,
+      "width" : 400,
+      "x" : 10,
+      "y" : 74
+    },
+    "large2" : {
+      "height" : 44,
+      "width" : 400,
+      "x" : 10,
+      "y" : 118
+    },
+    "ownFlat" : {
+      "height" : 2.5,
+      "width" : 12,
+      "x" : 99,
+      "y" : 328.75
+    },
+    "ownLarge" : {
+      "height" : 27.5,
+      "width" : 28.5,
+      "x" : 300.75,
+      "y" : 316.25
+    },
+    "ownSize" : {
+      "height" : 11.5,
+      "width" : 6.5,
+      "x" : 31.75,
+      "y" : 324.25
+    },
+    "resized" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 0,
+      "y" : 240
+    },
+    "stretched" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 70,
+      "y" : 240
+    }
+  },
+  "size" : {
+    "height" : 390,
+    "width" : 420
+  }
+}
