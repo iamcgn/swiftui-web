@@ -189,6 +189,11 @@ extension PlatformMetricsTable {
         t.gaugeBarCornerRadius = 8
         t.controlAccentColor = nil
         t.controlAccentColorDark = nil
+        // ios/color/tint, ios/dark/tint (iOS 27.2): controls fill with the tint itself; a
+        // bordered button under a tint is the tint at 46/255 (51/255 in dark) under its label.
+        t.controlTintShade = 0
+        t.buttonTintedFillAlpha = 46.0 / 255
+        t.buttonTintedFillAlphaDark = 51.0 / 255
         t.buttonProminentFill = nil
         t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
         t.gaugeFillsWithAccent = true

@@ -164,6 +164,9 @@ public enum IOSDarkFixtures {
         .probe("nav")
     }.platform(.iOS).colorScheme(.dark)
 
+    public static let tint = Fixture("ios/color/tint", size: CGSize(width: 320, height: 420)) { PaintFixtures.tintSamples(radio: false) }.platform(.iOS)
+    public static let darkTint = Fixture("ios/dark/tint", size: CGSize(width: 320, height: 420)) { PaintFixtures.tintSamples(radio: false) }
+        .platform(.iOS).colorScheme(.dark)
     public static let accent = Fixture("ios/color/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }.platform(.iOS)
     public static let darkAccent = Fixture("ios/dark/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }
         .colorScheme(.dark).platform(.iOS)
@@ -195,5 +198,5 @@ public enum IOSDarkFixtures {
         }
     }.platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [darkFormControls, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
+    public static let all: [Fixture] = [darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }

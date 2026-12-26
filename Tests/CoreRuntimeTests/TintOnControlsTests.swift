@@ -1,0 +1,79 @@
+// What `tint(_:)` does to each control (paint/tint, dark/tint on macOS 27.0.1; ios/color/tint,
+// ios/dark/tint on iOS 27.2).
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import SwiftUIWebHeadless
+
+#if !os(WASI)
+@Suite @MainActor struct TintOnControlsTests {
+    private func commands<V: View>(_ view: V, iOS: Bool = false, dark: Bool = false) -> [String] {
+        var environment = EnvironmentValues()
+        if iOS { environment.platformProfile = .iOS }
+        if dark { environment.colorScheme = .dark }
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MonospaceTextEngine()
+        runtime.mount(view.frame(width: 200))
+        runtime.layout(in: CGSize(width: 320, height: 200))
+        return runtime.render(scale: 2).commands.map(\.description)
+    }
+
+    private func has(_ commands: [String], _ color: String) -> Bool { commands.contains { $0.contains(color) } }
+
+    /// macOS: a bordered button and a pop-up are the tint at 13/255 under a label in the tint;
+    /// a prominent button fills with the tint itself. Without a tint, none of it.
+    @Test func macButtonsAndPopUpsTakeTheTint() {
+        let bordered = Button("A") {}.buttonStyle(.bordered)
+        let tinted = commands(bordered.tint(.red))
+        #expect(has(tinted, "#FF383C@\(13.0 / 255)"), "\(tinted)")
+        #expect(tinted.contains { $0.contains("#FF383C") && !$0.contains("#FF383C@") }, "\(tinted)")
+        #expect(!has(commands(bordered), "#FF383C"))
+        // The same alpha in dark, on the dark red.
+        #expect(has(commands(bordered.tint(.red), dark: true), "#FF4245@\(13.0 / 255)"))
+        // A disabled button keeps its grey look.
+        #expect(!has(commands(bordered.disabled(true).tint(.red)), "#FF383C"))
+        let prominent = commands(Button("A") {}.buttonStyle(.borderedProminent).tint(.red))
+        #expect(prominent.contains { $0.hasSuffix("#FF383C") } && !has(prominent, "#007BFF"), "\(prominent)")
+        let popUp = commands(Picker("P", selection: .constant(1)) { Text("One").tag(1) }.labelsHidden().tint(.red))
+        #expect(has(popUp, "#FF383C@\(13.0 / 255)") && popUp.contains { $0.contains("#FF383C") && !$0.contains("#FF383C@") }, "\(popUp)")
+    }
+
+    /// macOS: a checkbox and a slider fill with the tint 2.4 % towards black, towards white in
+    /// dark: red (255, 56, 60) is (249, 55, 59), the dark (255, 66, 69) is (255, 71, 73).
+    @Test func macControlsShadeTheTint() {
+        var environment = EnvironmentValues()
+        environment._tint = .red
+        let light = environment._controlAccent
+        #expect((light.red * 255).rounded() == 249 && (light.green * 255).rounded() == 55 && (light.blue * 255).rounded() == 59, "\(light)")
+        environment.colorScheme = .dark
+        let dark = environment._controlAccent
+        #expect((dark.red * 255).rounded() == 255 && (dark.green * 255).rounded() == 71 && abs(dark.blue * 255 - 73.5) < 1, "\(dark)")
+        environment.platformProfile = .iOS
+        let iOS = environment._controlAccent
+        #expect((iOS.green * 255).rounded() == 66 && (iOS.blue * 255).rounded() == 69, "\(iOS)")
+    }
+
+    /// iOS: a plain button's label, a bordered button's label over the tint at 46/255 (51/255
+    /// in dark), a prominent button's fill, a slider's fill and a menu picker's value.
+    @Test func iOSControlsTakeTheTint() {
+        let plain = commands(Button("A") {}.tint(.red), iOS: true)
+        #expect(has(plain, "#FF383C") && !has(plain, "#0088FF"), "\(plain)")
+        let bordered = Button("A") {}.buttonStyle(.bordered)
+        #expect(has(commands(bordered.tint(.red), iOS: true), "#FF383C@\(46.0 / 255)"))
+        #expect(has(commands(bordered.tint(.red), iOS: true, dark: true), "#FF4245@\(51.0 / 255)"))
+        #expect(!has(commands(bordered, iOS: true), "#FF383C"))
+        let prominent = commands(Button("A") {}.buttonStyle(.borderedProminent).tint(.red), iOS: true)
+        #expect(has(prominent, "#FF383C") && !has(prominent, "#0088FF"), "\(prominent)")
+        let slider = commands(Slider(value: .constant(0.5)).tint(.red), iOS: true)
+        #expect(has(slider, "#FF383C") && !has(slider, "#0088FF"), "\(slider)")
+        let menu = commands(Picker("P", selection: .constant(1)) { Text("One").tag(1) }.tint(.red), iOS: true)
+        #expect(has(menu, "#FF383C") && !has(menu, "#0088FF"), "\(menu)")
+    }
+
+    /// `Color.accentColor` stays the accent under a tint; the `.tint` style follows it.
+    @Test func theAccentColourIsNotTheTint() {
+        let both = commands(HStack { Color.accentColor; Rectangle().fill(.tint) }.frame(height: 10).tint(.red))
+        #expect(has(both, "#007AFF") && has(both, "#FF383C"), "\(both)")
+    }
+}
+#endif

@@ -84,9 +84,38 @@ public enum PaintFixtures {
         .padding(16)
     }
 
+    /// The controls under `tint(.red)`: which of them take a tint on each platform.
+    @MainActor @ViewBuilder public static func tintSamples(radio: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                Color.accentColor.probe("accentColor")
+                Rectangle().fill(.tint).probe("tint")
+            }
+            .frame(height: 30)
+            HStack(spacing: 8) {
+                Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominent")
+                Button("Bordered") {}.buttonStyle(.bordered).probe("bordered")
+                Button("Plain") {}.probe("plain")
+            }
+            Toggle("Toggle", isOn: .constant(true)).probe("toggle")
+            Toggle("Switch", isOn: .constant(true)).toggleStyle(.switch).probe("switch")
+            Slider(value: .constant(0.5)).probe("slider")
+            Picker("Pick", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented).labelsHidden().probe("segmented")
+            if radio {
+                Picker("Radio", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.inline).labelsHidden().probe("radio")
+            }
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.labelsHidden().probe("menu")
+            ProgressView(value: 0.5).probe("progress")
+        }
+        .padding(16)
+        .tint(.red)
+    }
+
+    public static let tint = Fixture("paint/tint", size: CGSize(width: 320, height: 400)) { tintSamples(radio: true) }
+
     public static let accent = Fixture("paint/accent", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }
     /// The same in a window that is on screen and key (`capturesWindow`).
     public static let accentKey = Fixture("paint/accent-key", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }.capturesWindow()
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey]
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint]
 }

@@ -156,10 +156,11 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu, .radioGroup:
             if isIOS && style == .menu {
                 // iOS: the value in the accent colour (secondary inside a row), body font.
-                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : Color.accentColor
+                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : environment._tintOrAccent
                 font = .body
             } else {
-                color = enabled ? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
+                // macOS under a tint (paint/tint): a pop-up's value in the tint.
+                color = enabled ? (style == .menu ? environment._tint : nil) ?? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
                 if style == .menu { font = .system(size: popUp.fontSize) }
             }
         }
@@ -453,13 +454,16 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             chevrons.move(to: CGPoint(x: x0, y: midY + feet))
             chevrons.addLine(to: CGPoint(x: midX, y: midY + feet + rise))
             chevrons.addLine(to: CGPoint(x: x1, y: midY + feet))
-            let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : Color.accentColor.resolve(in: environment)
+            let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : environment._tintOrAccent.resolve(in: environment)
             list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round), tint))
             return
         }
         let popUp = popUp
+        // Under a tint (paint/tint, macOS 27): the tint at 13/255 under a value and chevrons in it.
+        let tint = enabled ? environment._tint?.resolve(in: environment) : nil
+        let tintAlpha = environment._isDark ? PlatformMetrics.buttonTintedFillAlphaDark : PlatformMetrics.buttonTintedFillAlpha
         list.append(.fillRRect(control, cornerRadius: popUp.cornerRadius ?? control.height / 2,
-                               black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
+                               tint?.multiplyingAlpha(by: tintAlpha) ?? black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
         if let shown = options.first(where: isSelected)?.shown {
             shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
         }
@@ -475,7 +479,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         chevrons.addLine(to: CGPoint(x: midX, y: midY + popUp.downFeet + popUp.chevronRise))
         chevrons.addLine(to: CGPoint(x: x1, y: midY + popUp.downFeet))
         let style = StrokeStyle(lineWidth: popUp.stroke, lineCap: .round, lineJoin: .round)
-        list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
+        list.append(.strokePath(chevrons, style: style, tint ?? black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
     }
 
     private func paintSegmented(into list: inout DisplayList, context: PaintContext) {
@@ -709,7 +713,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             // shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
             // disabled slider is the same drawing at half opacity as one layer (the thumb hides
             // the track under it).
-            let accent = Color.accentColor.resolve(in: environment)
+            let accent = environment._controlAccent
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent))
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)

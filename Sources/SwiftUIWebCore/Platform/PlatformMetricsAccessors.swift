@@ -12,6 +12,9 @@ extension PlatformMetrics {
     package static var buttonLabelSize: CGFloat { current.buttonLabelSize }
     package static var buttonCornerRadius: CGFloat { current.buttonCornerRadius }
     package static var buttonFill: Color { current.buttonFill }
+    package static var controlTintShade: Double { current.controlTintShade }
+    package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
+    package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
     package static var buttonPressedFill: Color { current.buttonPressedFill }
     package static var buttonVerticalPadding: CGFloat { current.buttonVerticalPadding }
     package static var buttonMiniHeight: CGFloat { current.buttonMiniHeight }

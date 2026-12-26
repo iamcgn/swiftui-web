@@ -115,6 +115,40 @@ fills with `buttonProminentFill` unless the app has an accent of its own. Not me
 the controls paint for a custom accent or tint (ours paint that colour unchanged), and the
 other macOS accent settings (graphite and the colours).
 
+## A tint on the controls (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`paint/tint`, `dark/tint`, `ios/color/tint` and `ios/dark/tint`: the accent column again with
+bordered, default and menu-picker controls added, all under `tint(.red)`. Two captures each,
+identical. Red is (255, 56, 60), in dark (255, 66, 69).
+
+| | macOS | iOS |
+|---|---|---|
+| `Color.accentColor` | stays the accent | stays the accent |
+| `.tint` style | the tint | the tint |
+| Prominent button | fills with the tint | fills with the tint |
+| Bordered and default button | label in the tint over the tint at 13/255, both appearances (untinted: the ink at 19/255 under a label-colour title) | label in the tint over the tint at 46/255, 51/255 in dark (untinted: the grey fill); the default borderless label in the tint |
+| Menu picker | value and chevrons in the tint over the tint at 13/255 | value and chevrons in the tint |
+| Checkbox, radio button, slider fill | the tint 2.4 % towards black: (249, 55, 59); in dark 2.4 % towards white: (255, 71, 74) | (no checkbox) the slider fills with the tint itself |
+| Switch | no tint in the harness's window (grey) | the tint |
+| Segmented picker | no tint | no tint |
+| Progress bar | no tint in the harness's window (grey) | the tint |
+
+The shade is the same step the accent takes on macOS ((0, 122, 255) fills (0, 120, 249), in
+dark (6, 126, 255)); the accent's measured constants stay, a tint goes through
+`EnvironmentValues._controlShaded`. Ours drew every button and pop-up as if untinted on both
+platforms, the iOS slider and menu picker in the accent, and the macOS checkbox, radio button
+and slider in the unshaded tint. Tier C before and after: `paint/tint` 2.08 to 0.25 %,
+`dark/tint` 2.06 to 0.25 %, `ios/color/tint` 4.24 to 0.86 %, `ios/dark/tint` 4.36 to 1.01 %.
+
+Not measured: a tinted button pressed or disabled (ours keeps the untinted disabled look), a
+destructive role under a tint, a tint on a key window's switch and progress bar, tints other
+than red (the 2.4 % step is fitted to red and the accent).
+
+Seen in these captures and not part of this row: macOS's slider fill is about 25 pt longer
+than ours and its knob a wider opaque capsule; the macOS light progress fill is an opaque
+(170, 170, 170) where ours is the ink at an alpha that reads 160; iOS's dark selected segment
+has no fill under it ((193, 193, 204) at 119/255 alone), ours paints it over the fill.
+
 ## Not yet covered
 
 Gradients, materials, `shadow`, dark appearance, `blendMode`, `mask`. Shapes, strokes, `border`
