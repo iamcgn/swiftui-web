@@ -114,12 +114,19 @@ struct WeakDisplayLink {
 /// The clock `CACurrentMediaTime()` counts on, started the first time it is read.
 private let mediaTimeOrigin = ContinuousClock.now
 
+/// Where the clock starts, in seconds. Apple's counts the system's uptime, so its readings are
+/// never small, and apps count on that: an animation's `beginTime = CACurrentMediaTime() - 0.25`
+/// starts a quarter of a second in, where a clock starting at 0 gave a beginTime of 0 or less,
+/// which Core Animation reads as "start now" (CAFillModeTests on Linux, Dec 26).
+private let mediaTimeStart: Double = 1000
+
 /// The current absolute time, in seconds, on a monotonic clock. As on Apple's platforms, only
-/// differences between two readings mean anything (here the clock starts at the first reading).
+/// differences between two readings mean anything (here the clock reads `mediaTimeStart` at its
+/// first reading).
 public func CACurrentMediaTime() -> Double {
     let elapsed = ContinuousClock.now - mediaTimeOrigin
     let (seconds, attoseconds) = elapsed.components
-    return Double(seconds) + Double(attoseconds) / 1e18
+    return mediaTimeStart + Double(seconds) + Double(attoseconds) / 1e18
 }
 #endif
 
