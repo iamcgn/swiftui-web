@@ -141,10 +141,22 @@ public struct NSDiffableDataSourceSnapshot<SectionIdentifierType: Hashable & Sen
     }
 }
 
-/// A reorder as the handlers see it: the snapshots before and after and the items' difference.
+/// A reorder as the handlers see it: the snapshots before and after, the items' difference
+/// (applied to the initial items it gives the final ones) and one section transaction for
+/// each section the move touched.
 public struct NSDiffableDataSourceTransaction<SectionIdentifierType: Hashable & Sendable, ItemIdentifierType: Hashable & Sendable>: Sendable {
     public let initialSnapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>
     public let finalSnapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>
+    public let difference: CollectionDifference<ItemIdentifierType>
+    public let sectionTransactions: [NSDiffableDataSourceSectionTransaction<SectionIdentifierType, ItemIdentifierType>]
+}
+
+/// One section's part of a reorder: its outline before and after, and the difference of its
+/// items in outline order.
+public struct NSDiffableDataSourceSectionTransaction<SectionIdentifierType: Hashable & Sendable, ItemIdentifierType: Hashable & Sendable>: Sendable {
+    public let sectionIdentifier: SectionIdentifierType
+    public let initialSnapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>
+    public let finalSnapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>
     public let difference: CollectionDifference<ItemIdentifierType>
 }
 
@@ -194,11 +206,23 @@ public struct NSDiffableDataSourceSectionSnapshot<ItemIdentifierType: Hashable &
     }
 
     /// Inserts another snapshot's tree beside `item` (an outline item moved with its children).
+    /// Adds another snapshot's tree at the end of `parent`'s children, or at the end of the
+    /// roots.
+    public mutating func append(_ snapshot: NSDiffableDataSourceSectionSnapshot, to parent: ItemIdentifierType? = nil) {
+        append(snapshot.rootItems, to: parent)
+        graft(snapshot)
+    }
+
     public mutating func insert(_ snapshot: NSDiffableDataSourceSectionSnapshot, before item: ItemIdentifierType) { insert(snapshot, relativeTo: item, after: false) }
     public mutating func insert(_ snapshot: NSDiffableDataSourceSectionSnapshot, after item: ItemIdentifierType) { insert(snapshot, relativeTo: item, after: true) }
 
     private mutating func insert(_ snapshot: NSDiffableDataSourceSectionSnapshot, relativeTo anchor: ItemIdentifierType, after: Bool) {
         insert(snapshot.rootItems, relativeTo: anchor, after: after)
+        graft(snapshot)
+    }
+
+    /// Copies the children and expansion under `snapshot`'s roots, already placed here.
+    private mutating func graft(_ snapshot: NSDiffableDataSourceSectionSnapshot) {
         func graft(_ parent: ItemIdentifierType) {
             let kids = snapshot.children[parent] ?? []
             if !kids.isEmpty { append(kids, to: parent) }
@@ -206,6 +230,21 @@ public struct NSDiffableDataSourceSectionSnapshot<ItemIdentifierType: Hashable &
         }
         for root in snapshot.rootItems { graft(root) }
         expanded.formUnion(snapshot.expanded)
+    }
+
+    /// Puts a dragged tree where it was dropped in the shown rows: after `previous` (the row
+    /// above the drop) as its first child when that row is an expanded parent, otherwise as
+    /// its sibling; with no row above, first among the roots.
+    mutating func place(_ snapshot: NSDiffableDataSourceSectionSnapshot, below previous: ItemIdentifierType?) {
+        if let previous, expanded.contains(previous), let first = children[previous]?.first {
+            insert(snapshot, before: first)
+        } else if let previous, contains(previous) {
+            insert(snapshot, after: previous)
+        } else if let first = rootItems.first {
+            insert(snapshot, before: first)
+        } else {
+            append(snapshot)
+        }
     }
 
     public mutating func delete(_ items: [ItemIdentifierType]) {
@@ -358,20 +397,61 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable & 
         return can(item)
     }
 
-    /// A dropped item moves in the snapshot (and its outline, when the section has one); the
-    /// handlers see the transaction and the view lays out without animating.
+    /// A dropped item moves in the snapshot. In a section with an outline it takes its
+    /// subtree along and lands by the row above the drop: as the first child of an expanded
+    /// parent, otherwise beside that row under the same parent, so a row can move between
+    /// parents and levels; a drop inside its own subtree changes nothing. The handlers see the
+    /// transaction and the view lays out without animating.
     public func collectionView(_ collectionView: UICollectionView, moveItemAt sourceIndexPath: IndexPath, to destinationIndexPath: IndexPath) {
-        guard let item = state.itemIdentifier(for: sourceIndexPath), let target = state.itemIdentifier(for: destinationIndexPath), item != target else { return }
+        guard let item = state.itemIdentifier(for: sourceIndexPath), let target = state.itemIdentifier(for: destinationIndexPath), item != target,
+              let source = state.sectionIdentifier(for: sourceIndexPath.section), let destination = state.sectionIdentifier(for: destinationIndexPath.section) else { return }
         let initial = state.snapshot
         var snapshot = initial
-        if destinationIndexPath > sourceIndexPath { snapshot.moveItem(item, afterItem: target) } else { snapshot.moveItem(item, beforeItem: target) }
-        if let section = state.sectionIdentifier(for: sourceIndexPath.section), var outline = sectionSnapshots[section], state.sectionIdentifier(for: destinationIndexPath.section) == section {
-            let moved = outline.snapshot(of: item, includingParent: true)
-            outline.delete([item])
-            if destinationIndexPath > sourceIndexPath { outline.insert(moved, after: target) } else { outline.insert(moved, before: target) }
-            sectionSnapshots[section] = outline
+        let initialOutlines = [source, destination].map { (section: $0, outline: self.snapshot(for: $0)) }
+        if sectionSnapshots[source] == nil && sectionSnapshots[destination] == nil {
+            if destinationIndexPath > sourceIndexPath { snapshot.moveItem(item, afterItem: target) } else { snapshot.moveItem(item, beforeItem: target) }
+        } else {
+            // The rows of the destination as the view shows them once the dragged cell left.
+            let rows = initial.itemIdentifiers(inSection: destination).filter { $0 != item }
+            let previous = destinationIndexPath.item > 0 ? rows[min(destinationIndexPath.item, rows.count) - 1] : nil
+            var moved = NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>()
+            if var outline = sectionSnapshots[source] {
+                moved = outline.snapshot(of: item, includingParent: true)
+                if let previous, source == destination, moved.contains(previous) {
+                    collectionView.reloadData()
+                    return
+                }
+                outline.delete([item])
+                sectionSnapshots[source] = outline
+            } else {
+                moved.append([item])
+            }
+            snapshot.deleteItems(moved.visibleItems)
+            if var outline = sectionSnapshots[destination] {
+                outline.place(moved, below: previous)
+                sectionSnapshots[destination] = outline
+            } else if let previous {
+                snapshot.insertItems(moved.visibleItems, afterItem: previous)
+            } else if let first = snapshot.itemIdentifiers(inSection: destination).first {
+                snapshot.insertItems(moved.visibleItems, beforeItem: first)
+            } else {
+                snapshot.appendItems(moved.visibleItems, toSection: destination)
+            }
+            for section in Set([source, destination]) {
+                guard let outline = sectionSnapshots[section] else { continue }
+                snapshot.deleteItems(snapshot.itemIdentifiers(inSection: section))
+                snapshot.appendItems(outline.visibleItems, toSection: section)
+            }
         }
-        let transaction = NSDiffableDataSourceTransaction(initialSnapshot: initial, finalSnapshot: snapshot, difference: initial.itemIdentifiers.difference(from: snapshot.itemIdentifiers))
+        state.snapshot = snapshot
+        var seen = Set<SectionIdentifierType>()
+        let sectionTransactions = initialOutlines.compactMap { entry -> NSDiffableDataSourceSectionTransaction<SectionIdentifierType, ItemIdentifierType>? in
+            guard seen.insert(entry.section).inserted else { return nil }
+            let final = self.snapshot(for: entry.section)
+            return NSDiffableDataSourceSectionTransaction(sectionIdentifier: entry.section, initialSnapshot: entry.outline, finalSnapshot: final, difference: final.items.difference(from: entry.outline.items))
+        }
+        let transaction = NSDiffableDataSourceTransaction(initialSnapshot: initial, finalSnapshot: snapshot, difference: snapshot.itemIdentifiers.difference(from: initial.itemIdentifiers), sectionTransactions: sectionTransactions)
+        state.snapshot = initial
         reorderingHandlers.willReorder?(transaction)
         state.snapshot = snapshot
         collectionView.reloadData()

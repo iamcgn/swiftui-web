@@ -260,15 +260,25 @@ open class UIScrollView: UIView {
 
     private var zoomView: UIView? { delegate?._webViewForZooming(self) }
 
+    /// Whether a pinch that went past the limits is springing back to them.
+    public private(set) var isZoomBouncing = false
+
     /// Scales the zoom view to `scale` (within the limits) and sizes the content to it; the
-    /// offset stays where it is, clamped to the new content.
+    /// offset stays where it is, clamped to the new content. Animated, the scale and the offset
+    /// move there over `zoomAnimationDuration`, the delegate hearing `scrollViewDidZoom(_:)`
+    /// each frame.
     open func setZoomScale(_ scale: CGFloat, animated: Bool) {
         let clamped = min(max(scale, minimumZoomScale), maximumZoomScale)
+        zoomAnimation = nil
         guard let view = zoomView else { _zoomScale = clamped; return }
         guard clamped != _zoomScale || view.transform.isIdentity != (clamped == 1) else { return }
-        _zoomScale = clamped
-        applyZoom(to: view)
-        delegate?._webDidZoom(self)
+        guard animated, clamped != _zoomScale else {
+            _zoomScale = clamped
+            applyZoom(to: view)
+            delegate?._webDidZoom(self)
+            return
+        }
+        animateZoom(to: clamped, offset: offset(contentOffset, clampedAtScale: clamped, of: view))
     }
 
     private func applyZoom(to view: UIView) {
@@ -281,27 +291,99 @@ open class UIScrollView: UIView {
     }
 
     /// Zooms so `rect` (in the zoom view's unscaled coordinates) fills the visible area, the
-    /// offset at the rectangle's scaled origin.
+    /// offset at the rectangle's scaled origin; animated, both move there together.
     open func zoom(to rect: CGRect, animated: Bool) {
         guard rect.width > 0, rect.height > 0 else { return }
-        let scale = min(bounds.width / rect.width, bounds.height / rect.height)
-        setZoomScale(scale, animated: animated)
-        setContentOffset(clamped(CGPoint(x: rect.minX * _zoomScale, y: rect.minY * _zoomScale)), animated: animated)
+        let scale = min(max(min(bounds.width / rect.width, bounds.height / rect.height), minimumZoomScale), maximumZoomScale)
+        guard animated, let view = zoomView else {
+            setZoomScale(scale, animated: false)
+            setContentOffset(clamped(CGPoint(x: rect.minX * _zoomScale, y: rect.minY * _zoomScale)), animated: false)
+            return
+        }
+        zoomAnimation = nil
+        animateZoom(to: scale, offset: offset(CGPoint(x: rect.minX * scale, y: rect.minY * scale), clampedAtScale: scale, of: view))
+    }
+
+    /// How long an animated zoom or a zoom bounce takes (approximate: UIKit's is about 0.3 s).
+    static let zoomAnimationDuration = 0.3
+
+    /// An animated zoom in flight: the scale and offset it goes between, and whether it ends
+    /// a pinch's bounce (the delegate hears the zoom end when it lands).
+    private struct ZoomAnimation {
+        var fromScale: CGFloat
+        var toScale: CGFloat
+        var fromOffset: CGPoint
+        var toOffset: CGPoint
+        var bounce: Bool
+        var elapsed: Double = 0
+    }
+    private var zoomAnimation: ZoomAnimation?
+
+    private func animateZoom(to scale: CGFloat, offset: CGPoint, bounce: Bool = false) {
+        stopMomentum()
+        scrollAnimation = nil
+        zoomAnimation = ZoomAnimation(fromScale: _zoomScale, toScale: scale, fromOffset: contentOffset, toOffset: offset, bounce: bounce)
+        UIKitScene.shared.beginDecelerating(self)
+    }
+
+    /// `offset` within the range the content will have at `scale`.
+    private func offset(_ offset: CGPoint, clampedAtScale scale: CGFloat, of view: UIView) -> CGPoint {
+        let inset = adjustedContentInset
+        let maxX = max(-inset.left, view.bounds.width * scale + inset.right - bounds.width)
+        let maxY = max(-inset.top, view.bounds.height * scale + inset.bottom - bounds.height)
+        return CGPoint(x: min(max(offset.x, -inset.left), maxX), y: min(max(offset.y, -inset.top), maxY))
+    }
+
+    /// Moves an animated zoom on by `elapsed` seconds; false once it has landed.
+    private func advanceZoomAnimation(elapsed: Double) -> Bool {
+        guard var animation = zoomAnimation, let view = zoomView else {
+            zoomAnimation = nil
+            return false
+        }
+        animation.elapsed += elapsed
+        let done = animation.elapsed >= Self.zoomAnimationDuration
+        let t = done ? 1 : CGFloat(UIKitWebCore.AnimationCurve.easeOut.value(at: animation.elapsed / Self.zoomAnimationDuration))
+        zoomAnimation = done ? nil : animation
+        _zoomScale = done ? animation.toScale : animation.fromScale + (animation.toScale - animation.fromScale) * t
+        applyZoom(to: view)
+        contentOffset = clamped(done ? animation.toOffset : CGPoint(x: animation.fromOffset.x + (animation.toOffset.x - animation.fromOffset.x) * t,
+                                                                   y: animation.fromOffset.y + (animation.toOffset.y - animation.fromOffset.y) * t))
+        delegate?._webDidZoom(self)
+        guard done else { return true }
+        if animation.bounce {
+            isZoomBouncing = false
+            delegate?._webDidEndZooming(self, view, _zoomScale)
+        }
+        return false
+    }
+
+    /// A pinch's scale past the limits, held back (with `bouncesZoom`): the overshoot grows as
+    /// the square root of the pinch's, so the content stretches and resists (approximate).
+    private func resisted(_ scale: CGFloat) -> CGFloat {
+        if scale > maximumZoomScale { return maximumZoomScale * CGFloat(_pow(Double(scale / maximumZoomScale), 0.5)) }
+        if scale < minimumZoomScale { return minimumZoomScale * CGFloat(_pow(Double(scale / minimumZoomScale), 0.5)) }
+        return scale
     }
 
     private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
         guard let view = zoomView, maximumZoomScale > minimumZoomScale else { return }
-        let centre = pinch.location(in: self)
+        // The fingers' centre in the visible area: the recognizer's location is in the scroll
+        // view's own coordinates, which the content offset shifts.
+        let location = pinch.location(in: self)
+        let centre = CGPoint(x: location.x - contentOffset.x, y: location.y - contentOffset.y)
         switch pinch.state {
         case .began, .changed:
             if pinch.state == .began {
                 // The recognizer begins once the fingers have moved: its scale already counts.
                 isZooming = true
+                if zoomAnimation != nil { zoomAnimation = nil; isZoomBouncing = false }
                 pinchStartScale = _zoomScale
                 pinchAnchor = CGPoint(x: (contentOffset.x + centre.x) / _zoomScale, y: (contentOffset.y + centre.y) / _zoomScale)
                 delegate?._webWillBeginZooming(self, view)
             }
-            let scale = min(max(pinchStartScale * pinch.scale, minimumZoomScale), maximumZoomScale)
+            let pinched = pinchStartScale * pinch.scale
+            // Past the limits the content stretches on with resistance when it bounces.
+            let scale = bouncesZoom ? resisted(pinched) : min(max(pinched, minimumZoomScale), maximumZoomScale)
             guard scale != _zoomScale else { return }
             _zoomScale = scale
             applyZoom(to: view)
@@ -310,7 +392,16 @@ open class UIScrollView: UIView {
             delegate?._webDidZoom(self)
         case .ended, .cancelled, .failed:
             isZooming = false
-            delegate?._webDidEndZooming(self, view, _zoomScale)
+            let limit = min(max(_zoomScale, minimumZoomScale), maximumZoomScale)
+            guard limit != _zoomScale else {
+                delegate?._webDidEndZooming(self, view, _zoomScale)
+                return
+            }
+            // Released past a limit: the content springs back to it about the fingers' last
+            // place, and the zoom ends when it lands.
+            isZoomBouncing = true
+            let target = offset(CGPoint(x: pinchAnchor.x * limit - centre.x, y: pinchAnchor.y * limit - centre.y), clampedAtScale: limit, of: view)
+            animateZoom(to: limit, offset: target, bounce: true)
         default: break
         }
     }
@@ -740,6 +831,7 @@ open class UIScrollView: UIView {
 
     /// Carries the content by `elapsed` seconds of momentum; false when it has stopped.
     func advanceMomentum(elapsed: Double) -> Bool {
+        if zoomAnimation != nil { return advanceZoomAnimation(elapsed: elapsed) }
         if scrollAnimation != nil { return advanceScrollAnimation(elapsed: elapsed) }
         guard var velocity = momentum else { return false }
         let target = clamped(CGPoint(x: contentOffset.x + velocity.x * elapsed, y: contentOffset.y + velocity.y * elapsed))

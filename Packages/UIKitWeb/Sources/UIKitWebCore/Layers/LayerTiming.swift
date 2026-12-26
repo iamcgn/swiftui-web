@@ -1,0 +1,75 @@
+// A layer's clock (CAMediaTiming on CALayer): local time is the superlayer's local time minus
+// `beginTime`, times `speed`, plus `timeOffset`, with CACurrentMediaTime() at the root. The
+// animations on a layer run at the product of the speeds from the root down to it, so a speed
+// of 0 pauses them (and `UIWindow.layer.speed` speeds a whole window up or down). Changing the
+// clock jumps the layer's local time by the difference, and its animations (and its
+// sublayers', scaled by their speeds) jump with it; the usual pause and resume leave the local
+// time continuous, so the animations hold and carry on where they stood:
+//
+//     let paused = layer.convertTime(CACurrentMediaTime(), from: nil)
+//     layer.speed = 0; layer.timeOffset = paused
+//     ...
+//     layer.speed = 1; layer.timeOffset = 0; layer.beginTime = 0
+//     layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - paused
+
+extension CALayer {
+    /// The layer's local time at `time` on the root clock (CACurrentMediaTime()'s).
+    func localTime(atMediaTime time: Double) -> Double {
+        let parent = superlayer?.localTime(atMediaTime: time) ?? time
+        return (parent - beginTime) * Double(speed) + timeOffset
+    }
+
+    /// The root clock's time at the layer's local `time` (a paused layer maps to its begin).
+    func mediaTime(atLocalTime time: Double) -> Double {
+        let parent = speed != 0 ? (time - timeOffset) / Double(speed) + beginTime : beginTime
+        return superlayer?.mediaTime(atLocalTime: parent) ?? parent
+    }
+
+    /// A time in `layer`'s local time (the root clock's, for nil) as this layer's local time.
+    public func convertTime(_ time: Double, from layer: CALayer?) -> Double {
+        localTime(atMediaTime: layer?.mediaTime(atLocalTime: time) ?? time)
+    }
+
+    /// A time in this layer's local time as `layer`'s (the root clock's, for nil).
+    public func convertTime(_ time: Double, to layer: CALayer?) -> Double {
+        let media = mediaTime(atLocalTime: time)
+        return layer?.localTime(atMediaTime: media) ?? media
+    }
+
+    /// How fast the layer's animations run against the root clock: the speeds from the root down.
+    var effectiveSpeed: Double { Double(speed) * (superlayer?.effectiveSpeed ?? 1) }
+
+    /// The clock changed from the old speed, offset and begin: the local time jumps by the
+    /// difference at this moment, and so do the animations here and below.
+    func clockDidChange(speed oldSpeed: Float, timeOffset oldOffset: Double, beginTime oldBegin: Double) {
+        let parent = superlayer?.localTime(atMediaTime: layerMediaTime()) ?? layerMediaTime()
+        let old = (parent - oldBegin) * Double(oldSpeed) + oldOffset
+        let new = (parent - beginTime) * Double(speed) + timeOffset
+        var moved = Set<ObjectIdentifier>()
+        shiftAnimations(by: new - old, moved: &moved)
+        // Emitters run on by a jump of the offset or the begin time; a new speed carries their
+        // particles on from where they are.
+        if oldSpeed == speed { jumpEmitters(by: new - old) }
+        resumeEmitters()
+        UIKitScene.shared.setNeedsFrame()
+        setNeedsDisplay()
+    }
+
+    private func jumpEmitters(by delta: Double) {
+        guard delta != 0 else { return }
+        (self as? CAEmitterLayer)?.clockJumped(by: delta)
+        for sublayer in sublayers ?? [] { sublayer.jumpEmitters(by: delta * Double(sublayer.speed)) }
+    }
+
+    /// Emitters here and below whose clock may run again join the scene's frames.
+    private func resumeEmitters() {
+        (self as? CAEmitterLayer)?.startEmitting()
+        for sublayer in sublayers ?? [] { sublayer.resumeEmitters() }
+    }
+
+    private func shiftAnimations(by delta: Double, moved: inout Set<ObjectIdentifier>) {
+        guard delta != 0 else { return }
+        for group in animatingGroups where group.clockLayer === self && moved.insert(ObjectIdentifier(group)).inserted { group.shift(by: delta) }
+        for sublayer in sublayers ?? [] { sublayer.shiftAnimations(by: delta * Double(sublayer.speed), moved: &moved) }
+    }
+}
