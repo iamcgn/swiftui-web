@@ -43,6 +43,9 @@ extension PlatformMetricsTable {
         t.buttonDestructiveTintsLabel = true
         t.destructiveColor = RGBA(r: 255, g: 57, b: 59)
         t.dividerThickness = 0.5                                        // ios/layout/basics `divider`: a hairline
+        // ios/divider/basic, ios/dark/divider (iOS 27.2): UIKit's separator colour, not a list's line.
+        t.dividerColor = RGBA(r: 60, g: 60, b: 67, a: 74.0 / 255)
+        t.dividerColorDark = RGBA(r: 84, g: 84, b: 88, a: 0.6)
         // Toggle (ios/toggle/basic, ios/controls/settings): iOS 27.2's switch has a 61 × 28 frame
         // at the row's trailing edge and a 63 × 27 capsule from the frame's leading edge (2 past
         // its trailing one), a 37 × 24 white pill knob 2 in from either end, green (52, 199, 89)
@@ -174,6 +177,19 @@ extension PlatformMetricsTable {
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over
         // black and 56, 56, 59 over a (28, 28, 30) card (ios/dark/list-plain, ios/dark/list).
         t.listSeparatorAlpha = 23.0 / 255
+        // DisclosureGroup (ios/disclosure/basic, ios/disclosure/form; iOS 27.2): a 2 pt black
+        // chevron at the trailing edge, 7 × 12 pointing right and 11.5 × 7 pointing down; in a
+        // list the children are rows 20 further in and the label keeps the row's own inset.
+        t.disclosureChevronTrailing = true
+        t.disclosureChevronWidth = 11.5
+        t.disclosureChevronHeight = 12
+        t.disclosureChevronStroke = 2
+        t.disclosureChevronAlpha = 1
+        t.listOutlineIndent = 0
+        t.listOutlineLevelIndent = 20
+        // GroupBox (ios/groupbox/stack, iOS 27.2): the card pads 16 and rounds 8.
+        t.groupBoxPadding = 16
+        t.groupBoxCornerRadius = 8
         t.listSeparatorDark = RGBA(r: 84, g: 84, b: 88, a: 0.5)
         // Navigation bars (ios/nav/basic, ios/nav/inline): 116.5 with the large title, 64 inline.
         t.navigationBarLargeHeight = 116.5

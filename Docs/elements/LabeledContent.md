@@ -48,6 +48,20 @@ not offset (`form/grouped-controls` `labeled`: 233.5). The 2026-10-11 measuremen
 first came from a harness drawn with macOS's pre-26 controls (decision 0019); the golden was
 regenerated and the model corrected the same day.
 
+## iOS (iOS 27.2, `ios/labeled/stack` and `ios/labeled/form`, 2026-12-25)
+
+Two captures each, identical.
+
+| Property | Value | Probe |
+|---|---|---|
+| Row | as wide as it is offered (288 of 320 in a padded stack, 248 in a form), 8 from the next row in a stack | `string`, `view` |
+| Label | at the leading edge in the label colour; later views are a column under the first, subheadlines (15 pt, 21 line) in the secondary colour, 2.5 under the title in a stack and 4 in a form | `title`, `subtitle` |
+| Value | at the trailing edge in the secondary colour, (60, 60, 67) at 153/255, centred on the label's height | `valueText`, `customValue` |
+| A control as the value | itself: a switch with its label hidden is 61 × 28 at the trailing edge, in a form row too | `toggle`, `control` |
+
+Not matched: in a form Apple draws the subtitle in (127, 127, 127) where the value is
+(138, 138, 142); ours is the secondary colour for both.
+
 ## Not yet covered
 
 Nothing known.

@@ -94,6 +94,36 @@ import SwiftUIWebHeadless
         #expect(dark.count == 1 && dark.allSatisfy { $0.hasSuffix("#545458@0.5") }, "\(dark)")
     }
 
+    // ios/list/section-separator-top-tint, -tint-edges, section-visible-grouped,
+    // section-tint-edges-grouped: a section's two lines share one colour, the bottom edge's
+    // tint; a section tint on the top edge takes away the line a row asked for; cards draw the
+    // section's lines when it says `.visible`.
+    @Test func aSectionsLinesShareTheBottomEdgesTint() {
+        let red = Color(red: 1, green: 0, blue: 0), blue = Color(red: 0, green: 0, blue: 1)
+        let grey = "#000000@\(23.0 / 255)"
+        func tints<V: View>(_ list: V, plain: Bool = true) -> [String] {
+            let all = plain ? commands(list.listStyle(.plain), scheme: .light) : commands(list, scheme: .light)
+            return all.filter { $0.hasPrefix("fillRect(16, ") || $0.hasPrefix("fillRect(36, ") }.map { $0.hasSuffix(grey) ? "grey" : String($0.suffix(7)) }
+        }
+        // A tint on the top edge alone colours neither line; on the bottom edge alone, both.
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparator(.visible).listSectionSeparatorTint(red, edges: .top) }) == ["grey", "grey"])
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparator(.visible).listSectionSeparatorTint(red, edges: .bottom) }) == ["#FF0000", "#FF0000"])
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible).listRowSeparatorTint(blue, edges: .top) } }) == ["grey", "grey"])
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible).listRowSeparatorTint(blue, edges: .bottom) } }) == ["#0000FF", "#0000FF"])
+        // The row asks for the top line; the section's bottom tint colours both.
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible) }.listSectionSeparatorTint(red, edges: .bottom) }) == ["#FF0000", "#FF0000"])
+        // A section tint on the top edge takes the row's top line away.
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible) }.listSectionSeparatorTint(red, edges: .top) }) == ["grey"])
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible).listRowSeparatorTint(blue) }.listSectionSeparatorTint(red) }) == ["#FF0000"])
+        // Cards: no section lines by default or with a tint alone; `.visible` on the section
+        // draws both, in the bottom edge's tint.
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparatorTint(red) }, plain: false).isEmpty)
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparator(.visible) }, plain: false) == ["grey", "grey"])
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparator(.visible).listSectionSeparatorTint(red, edges: .top) }, plain: false) == ["grey", "grey"])
+        #expect(tints(List { Section { Text("Hi") }.listSectionSeparator(.visible).listSectionSeparatorTint(red, edges: .bottom) }, plain: false) == ["#FF0000", "#FF0000"])
+        #expect(tints(List { Section { Text("Hi").listRowSeparator(.visible).listRowSeparatorTint(blue, edges: .top) } }, plain: false) == ["grey", "grey"])
+    }
+
     @Test func controlsTakeTheirDarkLooks() {
         // The switch's off track is (235, 235, 245) at 76/255 (iOS 27.2) and its on track the dark green
         // (48, 209, 88), as ios/dark/controls draws them.
