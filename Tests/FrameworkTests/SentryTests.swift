@@ -3,6 +3,9 @@
 // DSNs use the `.invalid` domain, which never resolves, should one ever leave the process.
 import Testing
 import Sentry
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 private final class KeptRequests: _SentryTransport, @unchecked Sendable {
     private let lock = NSLock()

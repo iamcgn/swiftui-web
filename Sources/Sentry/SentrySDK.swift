@@ -5,6 +5,9 @@
 // ingestion answers pages). What a page can't watch, crash signals and app hangs, isn't watched:
 // `pauseAppHangTracking` and its pair only keep their state.
 @_exported import WebFoundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Hands an envelope request to the network. Tests put one in its place; nothing they run reaches
 /// a real Sentry project.
