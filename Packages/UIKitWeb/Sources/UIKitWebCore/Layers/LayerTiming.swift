@@ -47,8 +47,24 @@ extension CALayer {
         let new = (parent - beginTime) * Double(speed) + timeOffset
         var moved = Set<ObjectIdentifier>()
         shiftAnimations(by: new - old, moved: &moved)
+        // Emitters run on by a jump of the offset or the begin time; a new speed carries their
+        // particles on from where they are.
+        if oldSpeed == speed { jumpEmitters(by: new - old) }
+        resumeEmitters()
         UIKitScene.shared.setNeedsFrame()
         setNeedsDisplay()
+    }
+
+    private func jumpEmitters(by delta: Double) {
+        guard delta != 0 else { return }
+        (self as? CAEmitterLayer)?.clockJumped(by: delta)
+        for sublayer in sublayers ?? [] { sublayer.jumpEmitters(by: delta * Double(sublayer.speed)) }
+    }
+
+    /// Emitters here and below whose clock may run again join the scene's frames.
+    private func resumeEmitters() {
+        (self as? CAEmitterLayer)?.startEmitting()
+        for sublayer in sublayers ?? [] { sublayer.resumeEmitters() }
     }
 
     private func shiftAnimations(by delta: Double, moved: inout Set<ObjectIdentifier>) {

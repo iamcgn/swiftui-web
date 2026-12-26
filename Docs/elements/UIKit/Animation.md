@@ -84,7 +84,11 @@ animations on a layer run at the product of the speeds above it, a new animation
 `beginTime` is in its layer's time, and a change to a layer's clock jumps its animations (and
 its sublayers') by the change in its local time, so the usual pause (speed 0, `timeOffset` the
 current local time) and resume (`beginTime` the time since the pause) hold an animation and
-carry it on. Open: negative speeds, the layer clock on an emitter's particles.
+carry it on. An emitter's particles run on its clock too: at the product of the speeds, frozen
+while one above it is 0, carried on from where they are by a new speed, and run on at once by a
+`timeOffset` or `beginTime` change that moves the layer's time forward (only the last longest
+lifetime of a long jump is simulated, since nothing older would still be alive). Open:
+negative speeds.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
