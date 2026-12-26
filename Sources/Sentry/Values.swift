@@ -271,8 +271,11 @@ open class Event: NSObject, @unchecked Sendable {
     public convenience init(error: Error) {
         self.init(level: .error)
         self.error = error
-        let ns = error as NSError
-        let exception = Exception(value: "Code: \(ns.code)", type: ns.domain)
+        // The web's Foundation doesn't bridge every error to NSError, so an error that isn't one is
+        // named by its type, as Swift's own bridging would name its domain.
+        let domain: String, code: Int
+        if let ns = error as? NSError { (domain, code) = (ns.domain, ns.code) } else { (domain, code) = (String(reflecting: type(of: error)), 1) }
+        let exception = Exception(value: "Code: \(code)", type: domain)
         exception.mechanism = Mechanism(type: "NSError")
         exceptions = [exception]
         message = SentryMessage(formatted: String(describing: error))
