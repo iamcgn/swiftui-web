@@ -77,6 +77,8 @@ let package = Package(
         .library(name: "QuickLook", targets: ["QuickLook"]),
         .library(name: "LinkPresentation", targets: ["LinkPresentation"]),
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
+        // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
+        .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "MediaPlayer", targets: ["MediaPlayer"]),
         .library(name: "CoreTelephony", targets: ["CoreTelephony"]),
         .library(name: "WatchConnectivity", targets: ["WatchConnectivity"]),
@@ -310,6 +312,9 @@ let package = Package(
         // Weather: the service's queries and values; requests fail, as a page can't reach Apple's service.
         .target(name: "WeatherKit", dependencies: ["CoreLocation", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Sentry (decision 0029): sentry-cocoa's API, sending events to the DSN with fetch.
+        .target(name: "Sentry", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // The media library and music players: the library is empty, as a page has none.
         // The Media Session behind the Now Playing and remote command centres (NowPlayingHost.swift).
         .target(name: "MediaPlayerHost", swiftSettings: [.treatAllWarnings(as: .error)]),
@@ -503,7 +508,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
