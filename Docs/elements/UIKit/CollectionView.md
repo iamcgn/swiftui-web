@@ -212,6 +212,13 @@ where it ends, boundary items and content insets included (128 tall for two 44 p
 in 16 pt insets), and its own content insets shrink it (8 sideways gives 304 wide at 8). Pixels
 0.1 % off the simulator. Open: decorations in orthogonal sections.
 
+Any layout's decorations (2026-12-26): a flow layout subclass (or any custom layout) that
+registers a decoration class, or a nib, with `register(_:forDecorationViewOfKind:)` and returns
+decoration attributes from `layoutAttributesForElements(in:)` gets those views at the attributes'
+frames. A zIndex of 0 or less puts the view behind the cells; a higher one puts it in front,
+higher values nearer the front, the dragged item's cell still on top. A decoration the layout
+stops returning is removed.
+
 ## Pinned headers (2026-09-11, `uikit/collection/pinned`)
 
 A top boundary item with `pinToVisibleBounds` holds at the visible top (the content offset plus

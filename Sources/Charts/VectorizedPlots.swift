@@ -453,7 +453,7 @@ public struct FunctionLinePlotContent: VectorizedChartContent {
 public typealias FunctionAreaPlotContent = FunctionLinePlotContent
 
 /// A resource's string, as `Text(_:)` shows it.
-private func _label(_ resource: LocalizedStringResource) -> String {
+func _label(_ resource: LocalizedStringResource) -> String {
     #if os(WASI) || os(Linux)
     resource.description
     #else

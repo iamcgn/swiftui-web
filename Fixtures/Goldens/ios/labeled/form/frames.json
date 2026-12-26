@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/labeled\/form",
+  "frames" : {
+    "control" : {
+      "height" : 28,
+      "width" : 248,
+      "x" : 36,
+      "y" : 241.5
+    },
+    "customValue" : {
+      "height" : 24.5,
+      "width" : 59.5,
+      "x" : 224.5,
+      "y" : 174.5
+    },
+    "form" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "string" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 50.75
+    },
+    "subtitle" : {
+      "height" : 21,
+      "width" : 53,
+      "x" : 36,
+      "y" : 190.5
+    },
+    "subtitled" : {
+      "height" : 49.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 162
+    },
+    "title" : {
+      "height" : 24.5,
+      "width" : 33,
+      "x" : 36,
+      "y" : 162
+    },
+    "toggle" : {
+      "height" : 28,
+      "width" : 61,
+      "x" : 223,
+      "y" : 241.5
+    },
+    "valueText" : {
+      "height" : 24.5,
+      "width" : 42,
+      "x" : 242,
+      "y" : 106.75
+    },
+    "view" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 106.75
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}

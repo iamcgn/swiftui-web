@@ -6,7 +6,7 @@ import WebFoundation   // Foundation itself off wasm, the stand-ins on it (decis
 // (uikit/imageview/tints); animated images step on the scene's clock.
 
 /// An object that manages image data in your app.
-public final class UIImage: UIObjectBase, @unchecked Sendable {
+open class UIImage: UIObjectBase, @unchecked Sendable {
     public enum RenderingMode: Int, Sendable { case automatic = 0, alwaysOriginal, alwaysTemplate }
     /// How an image's pixels are turned to show it upright (an image from a CGImage made with
     /// one; files decode upright on the web, so images from data are `.up`).
@@ -88,11 +88,26 @@ public final class UIImage: UIObjectBase, @unchecked Sendable {
     /// is 40 points wide); nil for bytes of another kind. The painters load it as a data URL,
     /// upright (a JPEG's EXIF orientation applied, so its size is the turned one). An animated
     /// file shows as the browser shows it.
-    public convenience init?(data: Data, scale: CGFloat) {
+    /// Designated, as Objective-C makes UIKit's: a subclass (SDWebImage's `SDAnimatedImage`)
+    /// makes itself from image bytes through it.
+    public init?(data: Data, scale: CGFloat) {
         guard let info = _ImageFileInfo(data) else { return nil }
-        let file = "data:\(info.kind.mimeType);base64," + data.base64EncodedString()
         let pixels = CGSize(width: info.uprightPixelSize.width, height: info.uprightPixelSize.height)
-        self.init(name: file, isSystemSymbol: false, scale: scale, size: CGSize(width: pixels.width / scale, height: pixels.height / scale), data: data, pixelSize: pixels)
+        name = "data:\(info.kind.mimeType);base64," + data.base64EncodedString()
+        isSystemSymbol = false
+        renderingMode = .automatic
+        self.scale = scale
+        size = CGSize(width: pixels.width / scale, height: pixels.height / scale)
+        tint = nil
+        symbolConfiguration = nil
+        drawing = nil
+        self.data = data
+        pixelSize = pixels
+        images = nil
+        duration = 0
+        imageOrientation = .up
+        madeFromCGImage = nil
+        super.init()
     }
 
     /// An image from PNG, JPEG, GIF or WebP bytes at scale 1, as `init?(data:scale:)` makes it.

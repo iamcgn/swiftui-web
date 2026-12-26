@@ -112,7 +112,36 @@ public enum WidgetConfigurationBuilder {
     public static func buildOptional<C: WidgetConfiguration>(_ content: C?) -> _ConditionalWidgetConfiguration<C, EmptyWidgetConfiguration> {
         .init(content: content.map { .first($0) } ?? .second(EmptyWidgetConfiguration()))
     }
-    public static func buildLimitedAvailability<C: WidgetConfiguration>(_ content: C) -> C { content }
+    /// A configuration under `if #available`, erased so the body's type doesn't name a type an
+    /// older system lacks.
+    public static func buildLimitedAvailability(_ content: some WidgetConfiguration) -> LimitedAvailabilityConfiguration {
+        LimitedAvailabilityConfiguration(content)
+    }
+}
+
+/// A type-erased configuration: what a widget's body holds for a configuration it makes only on
+/// newer systems (`if #available`). It draws and describes the widget as the configuration it
+/// holds.
+// Not on the main actor (nor its stored configuration), since the builder makes it outside it.
+nonisolated public struct LimitedAvailabilityConfiguration: WidgetConfiguration {
+    var base: any WidgetConfiguration
+
+    init(_ base: some WidgetConfiguration) {
+        self.base = base
+    }
+
+    public var body: Never { fatalError("LimitedAvailabilityConfiguration has no body") }
+}
+
+extension LimitedAvailabilityConfiguration: _WidgetConfigurationValues {
+    @MainActor public var _info: _WidgetInfo {
+        get { base._widgetInfo ?? _WidgetInfo() }
+        set {
+            guard var values = base as? any _WidgetConfigurationValues else { return }
+            values._info = newValue
+            base = values
+        }
+    }
 }
 
 /// One of two configurations, as an `if` in a widget's body chose.
