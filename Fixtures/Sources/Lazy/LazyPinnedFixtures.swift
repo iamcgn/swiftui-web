@@ -110,6 +110,34 @@ public enum LazyPinnedFixtures {
         PinnedStack(model: model, pinned: [.sectionHeaders, .sectionFooters])
     }
 
+    /// The push (`lazy/pinned-push`), headers and footers both pinned: first section b's header
+    /// comes in near the visible end, where its pinned footer would sit (`meet`: row a7's
+    /// three-quarter point at the view's), then it reaches the top and meets section a's
+    /// pinned header (`push`: row b0's fifth at the view's fifth, so the header lies at 12).
+    public static let pinnedPush = Fixture(
+        "lazy/pinned-push", size: CGSize(width: 300, height: 200),
+        model: { LazyScrollModel() },
+        steps: [
+            FixtureStep("meet") { $0.anchor = UnitPoint(x: 0.5, y: 0.75); $0.target = "a7" },
+            FixtureStep("near") { $0.anchor = UnitPoint(x: 0.5, y: 0.3); $0.target = "b0" },   // section a ends at 30
+            FixtureStep("push") { $0.anchor = UnitPoint(x: 0.5, y: 56.0 / 180); $0.target = "b1" },   // and at 12
+        ]
+    ) { model in
+        PinnedStack(model: model, pinned: [.sectionHeaders, .sectionFooters])
+    }
+
+    /// The same two positions with the headers alone pinned.
+    public static let pinnedPushHeaders = Fixture(
+        "lazy/pinned-push-headers", size: CGSize(width: 300, height: 200),
+        model: { LazyScrollModel() },
+        steps: [
+            FixtureStep("near") { $0.anchor = UnitPoint(x: 0.5, y: 0.3); $0.target = "b0" },
+            FixtureStep("push") { $0.anchor = UnitPoint(x: 0.5, y: 56.0 / 180); $0.target = "b1" },
+        ]
+    ) { model in
+        PinnedStack(model: model, pinned: .sectionHeaders)
+    }
+
     /// 200 rows: which rows exist (probes report only created rows), at rest and scrolled.
     public static let laziness = Fixture(
         "lazy/laziness", size: CGSize(width: 300, height: 200),
@@ -303,5 +331,5 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers]
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers]
 }

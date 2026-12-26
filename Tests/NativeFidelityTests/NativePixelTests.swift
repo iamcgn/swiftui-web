@@ -59,6 +59,10 @@ enum NativeGoldens {
         // content back at the top): the pixels hold the step, the probes are not compared.
         "lazy/pinned-headers/a7": ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "aH"],
         "lazy/pinned-footers/b0-bottom": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "b0", "bF", "bH"],
+        // A pinned header pushed wholly out of view: Apple reports it a header's length above
+        // its own place (-212 for a header whose place is -188); it is not drawn either way.
+        "lazy/pinned-push/push": ["aH"],
+        "lazy/pinned-push-headers/push": ["aH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "ios/list/footer": ["footer", "footer2"],

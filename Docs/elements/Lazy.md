@@ -86,7 +86,7 @@ Three sections of a 24 pt header, eight 20 pt rows and a 16 pt footer (200 pt ea
 
 | Behaviour | Value | Fixture |
 |---|---|---|
-| Pinned header | `bH` at y 0 with its natural place at −84; `cH` at its natural 116; the push by the next header is unmeasured | `lazy/pinned-headers/b3` |
+| Pinned header | `bH` at y 0 with its natural place at −84; `cH` at its natural 116; the push is measured below (`lazy/pinned-push`) | `lazy/pinned-headers/b3` |
 | Pinned footer | `cF` at y 184 (natural 300) while section c starts at 116; `bF` at its natural 100 | `lazy/pinned-footers/b3` |
 | Pinned footer of a section entering from below | `bF` at 184 (natural 340) with `bH` at 156, `aF` natural at 140 | `lazy/pinned-footers/b0-bottom` |
 | Both | the same positions at once | `lazy/pinned-both/b3` |
@@ -139,10 +139,27 @@ cross-axis filling; `LazyTests` cover rows created a viewport ahead, the scroll 
 placeholders, `scrollTo` creating a row, pinned header and footer positions and paint order,
 and a grid section's lines.
 
+## The push (macOS 27.0.1, `lazy/pinned-push`, `lazy/pinned-push-headers`, 2026-12-25)
+
+Three sections of a 24 pt header, eight 20 pt rows and a 16 pt footer in a 200 pt scroll view,
+scrolled downwards in steps; captured twice with identical frames and pixels.
+
+| Case | SwiftUI |
+|---|---|
+| A pinned footer whose header has just come in (header at 171 to 195) | the footer sits at the header's bottom, 195, past the visible end's 184 |
+| The section's footer at 14, headers and footers pinned, or headers alone | the pinned header lies at -10: it stays above its own section's footer, which pushes it off |
+| The footer at -4 | the header is gone, the footer still shows; the next header is at 12 and has not reached the top |
+
+Ours let the header sit until the section's end or the next header reached it (at -12 in the
+last case, over the footer: 4.00 % of pixels off). The footer's own place is now the limit, and
+every picture matches (0.00 %). A header pushed wholly out of view is reported by Apple a
+header's length above its own place (-212); that probe is not compared. Not measured: a
+section without a footer (ours: the section's end, or the next header), lazy grids, and a
+sideways stack.
+
 ## Not yet covered
 
-Releasing elements scrolled far away (Apple keeps only the rows in view); the push of a pinned
-header by the next and a pinned footer meeting its header (implemented, unmeasured); hit testing
+Releasing elements scrolled far away (Apple keeps only the rows in view); hit testing
 under a pinned header reaches the rows it covers; `ForEach` elements with several layout
 children estimate as their sum; grids inside `ScrollView` with unbounded proposals (flexible
 tracks fall back to their minimum); duplicate ids across sections (Apple drops the cells, ours
