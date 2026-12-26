@@ -2082,6 +2082,12 @@
       "lastBaseline" : 18.5,
       "width" : 7.5
     },
+    "style:body||1.0" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 21.5
+    },
     "style:body||2" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -2970,6 +2976,12 @@
       "lastBaseline" : 18.5,
       "width" : 89
     },
+    "style:body||Site" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 29.5
+    },
     "style:body||Size" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -3005,6 +3017,18 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 61
+    },
+    "style:body||Subtitle" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 58.5
+    },
+    "style:body||Switch" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 51.5
     },
     "style:body||Sym" : {
       "firstBaseline" : 18.5,
@@ -3084,6 +3108,12 @@
       "lastBaseline" : 18.5,
       "width" : 49.5
     },
+    "style:body||Version" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 57
+    },
     "style:body||Volume" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -3148,6 +3178,12 @@
       "firstBaseline" : 18.5,
       "height" : 24.5,
       "lastBaseline" : 18.5,
+      "width" : 0
+    },
+    "style:body|0.0|1.0" : {
+      "firstBaseline" : 18.5,
+      "height" : 76.5,
+      "lastBaseline" : 70.5,
       "width" : 0
     },
     "style:body|0.0|2" : {
@@ -4038,6 +4074,12 @@
       "lastBaseline" : 225,
       "width" : 0
     },
+    "style:body|0.0|Site" : {
+      "firstBaseline" : 18.5,
+      "height" : 102.5,
+      "lastBaseline" : 96.5,
+      "width" : 0
+    },
     "style:body|0.0|Size" : {
       "firstBaseline" : 18.5,
       "height" : 101,
@@ -4072,6 +4114,18 @@
       "firstBaseline" : 18.5,
       "height" : 179,
       "lastBaseline" : 173,
+      "width" : 0
+    },
+    "style:body|0.0|Subtitle" : {
+      "firstBaseline" : 18.5,
+      "height" : 206.5,
+      "lastBaseline" : 200.5,
+      "width" : 0
+    },
+    "style:body|0.0|Switch" : {
+      "firstBaseline" : 18.5,
+      "height" : 154.5,
+      "lastBaseline" : 148.5,
       "width" : 0
     },
     "style:body|0.0|Sym" : {
@@ -4150,6 +4204,12 @@
       "firstBaseline" : 18.5,
       "height" : 179,
       "lastBaseline" : 173,
+      "width" : 0
+    },
+    "style:body|0.0|Version" : {
+      "firstBaseline" : 18.5,
+      "height" : 180.5,
+      "lastBaseline" : 174.5,
       "width" : 0
     },
     "style:body|0.0|Volume" : {
@@ -4253,6 +4313,12 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 53
+    },
+    "style:body|248.0|In a form" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 67
     },
     "style:body|248.0|Open" : {
       "firstBaseline" : 18.5,
@@ -10902,6 +10968,12 @@
       "lastBaseline" : 16,
       "width" : 85
     },
+    "style:subheadline||Subtitle" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 53
+    },
     "style:subheadline||The quick brown fox" : {
       "firstBaseline" : 16,
       "height" : 21,
@@ -11116,6 +11188,12 @@
       "firstBaseline" : 16,
       "height" : 249,
       "lastBaseline" : 244,
+      "width" : 0
+    },
+    "style:subheadline|0.0|Subtitle" : {
+      "firstBaseline" : 16,
+      "height" : 182,
+      "lastBaseline" : 177,
       "width" : 0
     },
     "style:subheadline|0.0|The quick brown fox" : {
@@ -15366,6 +15444,12 @@
       "lastBaseline" : 12.5,
       "width" : 33.5
     },
+    "system:13:400:default||1.0" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 17.5
+    },
     "system:13:400:default||2" : {
       "firstBaseline" : 12.5,
       "height" : 16,
@@ -17250,6 +17334,12 @@
       "lastBaseline" : 12.5,
       "width" : 112
     },
+    "system:13:400:default||Switch" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 41
+    },
     "system:13:400:default||System" : {
       "firstBaseline" : 12.5,
       "height" : 16,
@@ -17417,6 +17507,12 @@
       "height" : 16,
       "lastBaseline" : 12.5,
       "width" : 68
+    },
+    "system:13:400:default||Version" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 45.5
     },
     "system:13:400:default||Visible under privacy" : {
       "firstBaseline" : 12.5,
@@ -17836,6 +17932,12 @@
       "firstBaseline" : 12.5,
       "height" : 78,
       "lastBaseline" : 75,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|1.0" : {
+      "firstBaseline" : 12.5,
+      "height" : 47,
+      "lastBaseline" : 44,
       "width" : 0
     },
     "system:13:400:default|0.0|2" : {
@@ -19722,6 +19824,12 @@
       "lastBaseline" : 307.5,
       "width" : 0
     },
+    "system:13:400:default|0.0|Switch" : {
+      "firstBaseline" : 12.5,
+      "height" : 93.5,
+      "lastBaseline" : 90.5,
+      "width" : 0
+    },
     "system:13:400:default|0.0|System" : {
       "firstBaseline" : 12.5,
       "height" : 93.5,
@@ -19888,6 +19996,12 @@
       "firstBaseline" : 12.5,
       "height" : 155.5,
       "lastBaseline" : 152.5,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|Version" : {
+      "firstBaseline" : 12.5,
+      "height" : 109,
+      "lastBaseline" : 106,
       "width" : 0
     },
     "system:13:400:default|0.0|Visible under privacy" : {
@@ -20856,6 +20970,18 @@
       "lastBaseline" : 59.5,
       "width" : 35.5
     },
+    "system:13:400:default|292.0|1.0" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 17.5
+    },
+    "system:13:400:default|300.0|1.0" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 17.5
+    },
     "system:13:400:default|300.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 12.5,
       "height" : 31.5,
@@ -20891,6 +21017,12 @@
       "height" : 16,
       "lastBaseline" : 12.5,
       "width" : 177
+    },
+    "system:13:400:default|320.0|Switch" : {
+      "firstBaseline" : 12.5,
+      "height" : 16,
+      "lastBaseline" : 12.5,
+      "width" : 41
     },
     "system:13:400:default|360.0|A line of content." : {
       "firstBaseline" : 12.5,

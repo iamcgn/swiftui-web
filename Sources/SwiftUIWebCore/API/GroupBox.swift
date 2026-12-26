@@ -208,6 +208,27 @@ package final class GroupBoxSpacingNode<Content: View>: UnaryLayoutModifierNode<
     override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
 }
 
+/// A view that asks nothing of the views above and below it, so in a row its neighbours'
+/// preferences stand alone there (a label's icon beside its title on iOS: a label stands a
+/// text's 2 from the texts around it, ios/link/basic).
+package struct _NoVerticalSpacing: ViewModifier {
+    nonisolated package init() {}
+    package typealias Body = Never
+
+    package static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        NoVerticalSpacingNode(context)
+    }
+}
+
+@MainActor
+package final class NoVerticalSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _NoVerticalSpacing> {
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        var spacing = target.layoutSpacing
+        spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        return spacing
+    }
+}
+
 extension GroupBoxStyle where Self == DefaultGroupBoxStyle {
     public static var automatic: DefaultGroupBoxStyle { DefaultGroupBoxStyle() }
 }

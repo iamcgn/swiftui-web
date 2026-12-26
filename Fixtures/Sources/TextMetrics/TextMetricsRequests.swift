@@ -1009,6 +1009,10 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("Shown", .style("body"), width: 288))
         for string in ["Closed", "Open"] { requests.append(TextMetricRequest(string, .style("body"), width: 248)) }
         requests.append(TextMetricRequest("Shown", .style("body"), width: 228))
+        // ios/labeled/stack, ios/labeled/form, ios/link/basic
+        for string in ["Version", "1.0", "Subtitle", "Switch", "Site"] { requests.append(TextMetricRequest(string, .style("body"))) }
+        requests.append(TextMetricRequest("Subtitle", .style("subheadline")))
+        requests.append(TextMetricRequest("In a form", .style("body"), width: 248))
         return requests
     }()
 }

@@ -549,19 +549,22 @@
         {
           "api": "LabeledContent (content:label:, title, value:) / LabeledContentStyle (automatic) / labeledContentStyle(_:)",
           "status": "full",
-          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11; its rows' 0.125 comes from the form's content height, Docs/elements/Form.md, 2026-12-25)",
+          "notes": "Label (body font) + 8 + content centred, the form's label column inside a Form; LabeledContent(_:value:format:) through Text(_:format:); in a grouped form the value draws in the secondary colour at the trailing edge, a control inside stays itself (a checkbox, a pop-up) and the row is as tall as the taller of the two, on the window's half-point grid (label/corners, 2026-10-11; its rows' 0.125 comes from the form's content height, Docs/elements/Form.md, 2026-12-25). iOS 27.2 (2026-12-25): a full-width row with the value trailing in the secondary colour, a subtitle column under the label, a control as itself; in a form Apple's subtitle grey (127) is not matched",
           "fixtures": [
             "labeledcontent/basic",
             "labeledcontent/form",
-            "label/corners"
+            "label/corners",
+            "ios/labeled/stack",
+            "ios/labeled/form"
           ]
         },
         {
           "api": "Link / OpenURLAction / EnvironmentValues.openURL / onOpenURL(prefersInApp:) / OpenURLAction.Result.systemAction(_:prefersInApp:)",
           "status": "partial",
-          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests)",
+          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests). iOS 27.2 (2026-12-25): the accent colour, (60, 60, 67) at 76/255 disabled, 2 between links in a column; the dark disabled colour is not measured",
           "fixtures": [
-            "link/basic"
+            "link/basic",
+            "ios/link/basic"
           ]
         },
         {

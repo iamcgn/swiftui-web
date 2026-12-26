@@ -788,6 +788,55 @@ public enum IOSFixtures {
         .probe("form")
     }.platform(.iOS)
 
+    /// LabeledContent on iOS in a stack: a value string, a value view, and a label with a subtitle.
+    public static let labeledStack = Fixture("ios/labeled/stack", size: CGSize(width: 320, height: 320)) {
+        VStack {
+            LabeledContent("Version", value: "1.0").probe("string")
+            LabeledContent("Name") { Text("Value").probe("valueText") }.probe("view")
+            LabeledContent { Text("Custom").probe("customValue") } label: {
+                Text("Title").probe("title")
+                Text("Subtitle").probe("subtitle")
+            }
+            .probe("subtitled")
+            LabeledContent("Switch") { Toggle("", isOn: .constant(true)).labelsHidden().probe("toggle") }.probe("control")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The same rows in a form.
+    public static let labeledForm = Fixture("ios/labeled/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            LabeledContent("Version", value: "1.0").probe("string")
+            LabeledContent("Name") { Text("Value").probe("valueText") }.probe("view")
+            LabeledContent { Text("Custom").probe("customValue") } label: {
+                Text("Title").probe("title")
+                Text("Subtitle").probe("subtitle")
+            }
+            .probe("subtitled")
+            LabeledContent("Switch") { Toggle("", isOn: .constant(true)).labelsHidden().probe("toggle") }.probe("control")
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    /// Links on iOS: a title, a label with a symbol, a disabled one, and one in a form.
+    public static let linkBasic = Fixture("ios/link/basic", size: CGSize(width: 320, height: 420)) {
+        VStack(spacing: 0) {
+            VStack {
+                Link("Hello", destination: URL(string: "https://example.com")!).probe("title")
+                Link(destination: URL(string: "https://example.com")!) { Label("Site", systemImage: "globe") }.probe("label")
+                Link("Disabled", destination: URL(string: "https://example.com")!).disabled(true).probe("disabled")
+            }
+            .padding()
+            .probe("stack")
+            Form {
+                Link("In a form", destination: URL(string: "https://example.com")!).probe("row")
+                Text("Apple").probe("text")
+            }
+            .probe("form")
+        }
+    }.platform(.iOS)
+
     /// Group boxes as rows of an iOS form and of a plain list.
     public static let groupBoxForm = Fixture("ios/groupbox/form", size: CGSize(width: 320, height: 480)) {
         Form {
@@ -878,7 +927,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
