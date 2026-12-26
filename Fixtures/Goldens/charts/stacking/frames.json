@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/stacking",
+  "frames" : {
+    "areaCenter" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 556
+    },
+    "areaNormalized" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 448
+    },
+    "center" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 232
+    },
+    "normalized" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 124
+    },
+    "standard" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "unstacked" : {
+      "height" : 96,
+      "width" : 288,
+      "x" : 16,
+      "y" : 340
+    }
+  },
+  "size" : {
+    "height" : 668,
+    "width" : 320
+  }
+}

@@ -77,7 +77,7 @@ extension PlatformProfile {
         .primary: .white,
         .secondary: RGBA(r: 235, g: 235, b: 245, a: 0.6),
         .gray: RGBA(r: 142, g: 142, b: 147),                  // ios/dark/system-colors
-        .indigo: RGBA(r: 107, g: 93, b: 255),
+        .indigo: RGBA(r: 107, g: 93, b: 255),                 // iOS 26.0; 27.2 resolves macOS's (resolve below)
         .accentColor: RGBA(r: 0, g: 145, b: 255),
         .windowBackground: .black,
         .controlBackground: .black,
@@ -86,6 +86,9 @@ extension PlatformProfile {
     ]) { $1 }
 
     package func resolve(_ system: Color.SystemColor, scheme: ColorScheme = .light) -> RGBA {
+        // iOS 27.2's dark indigo is macOS's (109, 124, 255); 26.0 drew (107, 93, 255)
+        // (ios/dark/system-colors).
+        if isIOS, scheme == .dark, system == .indigo, !isPreviousBaseline { return Self.macOSDarkColors[.indigo] ?? .black }
         let table = isIOS ? (scheme == .dark ? Self.iOSDarkColors : Self.iOSLightColors)
                           : (scheme == .dark ? Self.macOSDarkColors : Self.macOSLightColors)
         return table[system] ?? .black

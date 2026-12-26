@@ -45,7 +45,7 @@ Tier A exact; Tier B frames exact, pixels ≤ 0.08 % in all three browsers.
 | A `Text` icon ("→", 12 × 16) sits at the same top as its title (its own baseline less half a cap aligns with the title's), 8 pt before the title: 56 × 16 | `textIcon`, `textIconTitle`, `textIconLabel` |
 | `LabeledContent("Price", value: 12.5, format: .number)` in a grouped form: an 18.5 row, "12.5" in the secondary colour at the trailing edge; `.percent` gives "25%" | `number`, `percent` |
 | A `Toggle` or `Picker` as the content stays a bare control at the trailing edge on the label's first text baseline: the 16 pt checkbox 1 below the row's top, the 24 pt pop-up 2.75 above it (the row 21.25 tall, from the label's top to the pop-up's bottom) | `toggle`, `toggleContent`, `picker`, `pickerContent` |
-| The grouped form's content sits on the window's half-point grid and every `LabeledContent` row 0.125 lower in its cell (a form at y 106.04 has its first row at 136.125; probed at twelve offsets: round to the half point, then + 0.125) | `form`, `number`, `percent` |
+| The grouped form's content sits on the window's half-point grid, and is as tall as its rows rounded to the nearest half point with the rows centred in that: this form's rows add up to 239.25 (one 21.25 pop-up row), so every row is 0.125 lower (a form at y 106.04 has its first row at 136.125). Remeasured 2026-12-25 on macOS 27.0.1 (Docs/elements/Form.md); the earlier reading, that each `LabeledContent` row sits 0.125 lower, was wrong | `form`, `number`, `percent` |
 
 Tier A exact (the control sizes aside), Tier B 1.0 %, Tier C within tolerance; `ToolbarTests`
 check the toolbar's icon-only label.

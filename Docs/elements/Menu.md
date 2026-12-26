@@ -64,6 +64,13 @@ Apple's capture shows the split button in the inactive look (grey label, thin ch
 the other buttons are active; the painter uses the active look, which costs a few hundred
 pixels in Tier B.
 
+## macOS 27.0.1 (`menu/basic`, 2026-12-24)
+
+Two identical captures. Only the split button (`primaryAction`) moved: 94.5 wide (91.5 on
+26.2), the divider 12.25 after the label (8) at black 75/255 (0.12), 22.75 from the divider to
+the trailing edge (24), the chevron's centre 11.875 from that edge (11.25) with a 1.5 pt stroke
+(1). Tier A exact; Tier C 0.12 %.
+
 ## Verification (2026-09-04)
 
 Tier A: `menu/basic` exact. Tier B 1/1 in Chromium (0.74 %), WebKit (0.41 %) and Firefox

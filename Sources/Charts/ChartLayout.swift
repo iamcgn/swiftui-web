@@ -203,31 +203,61 @@ package struct _ChartModel {
     }
 
     /// Bars and areas sharing a position stack by their series (positive values up, negative
-    /// down) unless dodged.
+    /// down) unless dodged, the way their stacking method says (measured, `charts/stacking`):
+    /// `normalized` plots each value as its share of the position's total out of 100,
+    /// `center` starts the stack half its total below zero, `unstacked` leaves every mark
+    /// starting at zero. A stack's outer ends are the ones a bar rounds: the last bar's end,
+    /// and the first bar's start in a centred stack.
     private mutating func stack() {
+        func stacks(_ r: _MarkRecord) -> Bool {
+            (r.kind == .bar || r.kind == .area) && r.series != nil && r.dodge == nil && r.stacking != .unstacked
+        }
+        /// The position a record stacks at and its value, up y or (bars only) along x.
+        func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
+            guard stacks(r) else { return nil }
+            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + x.label, y, true) }
+            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + y.label, x, false) }
+            return nil
+        }
+        var totals: [String: Double] = [:]
+        for r in records {
+            guard let e = entry(r), r.stacking != .standard else { continue }
+            totals[e.key, default: 0] += abs(e.value)
+        }
         var positive: [String: Double] = [:]
         var negative: [String: Double] = [:]
+        // The last record of each stack, whose end is the stack's outer end.
+        var last: [String: Int] = [:]
         for i in records.indices {
             let r = records[i]
-            guard r.kind == .bar || r.kind == .area, r.series != nil, r.dodge == nil else { continue }
-            if let y = r.y?.number, r.yStart == nil, r.x != nil {
-                let key = "x:" + r.x!.label
-                if y >= 0 {
-                    let start = positive[key] ?? 0
-                    records[i].yStart = .number(start); records[i].yEnd = .number(start + y); positive[key] = start + y
-                } else {
-                    let start = negative[key] ?? 0
-                    records[i].yStart = .number(start); records[i].yEnd = .number(start + y); negative[key] = start + y
-                }
-            } else if let x = r.x?.number, r.xStart == nil, r.y != nil, r.kind == .bar {
-                let key = "y:" + r.y!.label
-                if x >= 0 {
-                    let start = positive[key] ?? 0
-                    records[i].xStart = .number(start); records[i].xEnd = .number(start + x); positive[key] = start + x
-                } else {
-                    let start = negative[key] ?? 0
-                    records[i].xStart = .number(start); records[i].xEnd = .number(start + x); negative[key] = start + x
-                }
+            guard let e = entry(r) else { continue }
+            let up = e.value >= 0 || r.stacking == .center
+            let stackKey = (up ? "+" : "-") + e.key
+            records[i].roundsStart = r.stacking == .center && last[stackKey] == nil
+            if let previous = last[stackKey] { records[previous].roundsEnd = false }
+            last[stackKey] = i
+            // Running sums stay in the data's units, and a normalized value is its sum's share:
+            // the last end is then total / total, exactly 100, where adding shares can pass it
+            // and push the domain a step further.
+            let total = totals[e.key] ?? 0
+            let base = r.stacking == .center ? -total / 2 : 0
+            func plotted(_ sum: Double) -> Double {
+                r.stacking == .normalized ? (total > 0 ? sum / total * 100 : 0) : sum
+            }
+            let rawStart: Double
+            if up {
+                rawStart = positive[e.key] ?? base
+                positive[e.key] = rawStart + e.value
+            } else {
+                rawStart = negative[e.key] ?? base
+                negative[e.key] = rawStart + e.value
+            }
+            let start = plotted(rawStart)
+            let end = plotted(rawStart + e.value)
+            if e.vertical {
+                records[i].yStart = .number(start); records[i].yEnd = .number(end)
+            } else {
+                records[i].xStart = .number(start); records[i].xEnd = .number(end)
             }
         }
     }
@@ -373,7 +403,13 @@ package struct _ChartModel {
     /// least the raw value.
     package static func niceStep(_ raw: Double) -> Double {
         guard raw > 0, raw.isFinite else { return 1 }
-        let power = _pow(10, (_log(raw) / _log(10)).rounded(.down))
+        // The power of ten by whole multiplications: a `pow` that lands a hair under 10 makes
+        // the step a hair under 25, and a domain ending on an exact multiple (a normalized
+        // stack's 100) then rounds up a whole step further (seen in the browser, `charts/stacking`).
+        let exponent = Int((_log(raw) / _log(10)).rounded(.down))
+        var power = 1.0
+        for _ in 0..<min(abs(exponent), 400) { power *= 10 }
+        if exponent < 0 { power = 1 / power }
         let fraction = raw / power
         for candidate in [1.0, 2.0, 2.5, 5.0, 10.0] where candidate >= fraction - 1e-9 {
             return candidate * power
@@ -396,6 +432,8 @@ package struct _ChartGeometry {
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// An automatic tick's length beside the plot (`charts/ticks`).
+    package static let automaticTick: CGFloat = 4
 
     /// A record's x coordinate for a value.
     package func x(_ model: _ChartModel, _ value: _PlotValue) -> CGFloat? {

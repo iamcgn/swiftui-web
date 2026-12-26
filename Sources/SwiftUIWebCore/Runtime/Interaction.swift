@@ -64,24 +64,31 @@ extension ViewNode {
     package func hitTest(_ point: CGPoint, where predicate: (ViewNode) -> Bool) -> ViewNode? {
         if capturesHit(at: point), predicate(self), contains(point) { return self }
         for child in paintOrderedChildren.reversed() {
-            let shift = child.hitTestOffset
-            var local = CGPoint(x: point.x - child.frame.minX - shift.x, y: point.y - child.frame.minY - shift.y)
-            // A transformed child is hit where it paints: the point goes back through its transform.
-            if let projection = child.hitTestProjection {
-                // Through a projection: no hit where it cannot be inverted (a view seen edge
-                // on) or where the point comes from behind the eye.
-                var inverse = projection
-                guard inverse.invert() else { continue }
-                local = local.applying(inverse)
-                guard projection.w(at: local) > 0 else { continue }
-            } else {
-                let transform = child.hitTestTransform
-                if transform != .identity, transform.a * transform.d - transform.b * transform.c != 0 { local = local.applying(transform.inverted()) }
-            }
+            guard let local = child.hitTestPoint(fromParent: point) else { continue }
             if child.clipsHitTesting, !child.contains(local) { continue }
             if let hit = child.hitTest(local, where: predicate) { return hit }
         }
         return predicate(self) && contains(point) ? self : nil
+    }
+
+    /// `point`, given in the space this node's frame is in (its parent's, or the window's for a
+    /// root view), in this node's own space: less its frame's origin and its offset, then back
+    /// through its transform, so that the node is hit where it paints.
+    package func hitTestPoint(fromParent point: CGPoint) -> CGPoint? {
+        let shift = hitTestOffset
+        var local = CGPoint(x: point.x - frame.minX - shift.x, y: point.y - frame.minY - shift.y)
+        if let projection = hitTestProjection {
+            // Through a projection: no hit where it cannot be inverted (a view seen edge on) or
+            // where the point comes from behind the eye.
+            var inverse = projection
+            guard inverse.invert() else { return nil }
+            local = local.applying(inverse)
+            guard projection.w(at: local) > 0 else { return nil }
+        } else {
+            let transform = hitTestTransform
+            if transform != .identity, transform.a * transform.d - transform.b * transform.c != 0 { local = local.applying(transform.inverted()) }
+        }
+        return local
     }
 
     /// All nodes in paint order that satisfy `predicate` (an accessibility representation's
@@ -112,8 +119,7 @@ extension Runtime {
         if presented.handled { return presented.node }
         if let toolbar, toolbar.frame.contains(point) { return toolbar.interactiveNode(at: point) }
         for node in root.layoutChildren.reversed() {
-            let shift = node.hitTestOffset
-            let local = CGPoint(x: point.x - node.frame.minX - shift.x, y: point.y - node.frame.minY - shift.y)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if node.clipsHitTesting, !node.contains(local) { continue }
             if let hit = node.hitTest(local, where: { $0.isInteractiveNode }) { return hit as? (ViewNode & _Interactive) }
         }
@@ -267,8 +273,7 @@ extension Runtime {
         for presentation in presentations { roots += presentation.semanticsRoots }
         var deepest: ViewNode?
         for node in roots.reversed() {
-            let shift = node.hitTestOffset
-            let local = CGPoint(x: point.x - node.frame.minX - shift.x, y: point.y - node.frame.minY - shift.y)
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if node.clipsHitTesting, !node.contains(local) { continue }
             if let hit = node.hitTest(local, where: accepts) { deepest = hit; break }
         }
@@ -408,9 +413,11 @@ package final class ButtonHostNode: LayoutNode<_ButtonHost>, _Interactive {
     /// macOS: a control's plain spacing. iOS: the label's above (a borderless button sits 8.43
     /// under a toggle, its text's distance from a control) and the plain 8 below (8 to the
     /// bordered button under it; ios/layout/controls); a bordered one declares plain spacing
-    /// itself (`_PlainSpacingModifier`).
+    /// itself (`_PlainSpacingModifier`). iOS 27.2 keeps the label's spacing below as well (14.81
+    /// to that bordered button).
     override package var layoutSpacing: ViewSpacing {
         guard PlatformMetrics.controlsUsePlainSpacing, var spacing = target?.layoutSpacing else { return ViewSpacing() }
+        if PlatformMetrics.buttonLabelSpacesBelow { return spacing }
         for category in [ViewSpacing.Category.textToText, .textBaseline, .edgeBelowText, .edgeAboveText] { spacing[category, .bottom] = nil }
         spacing[nil, .bottom] = ViewSpacing.defaultDistance
         spacing[.edgeAboveText, .bottom] = 0

@@ -450,7 +450,7 @@
       "framework": "SwiftUI",
       "area": "Navigation",
       "title": "Scroll content under the iOS 26 bar",
-      "detail": "Done 2026-10-04 (approximate): measured on the simulator with ios/nav/list-scroll and ios/nav/ignores. A scroll view ignoring the top safe area keeps its safe probe frame while its content starts at the window's top and a scrollTo lands at y 0; the collapse then shifts no offset (fixed). A List under the large title scrolls under the glass and collapses the bar like a scroll view, but UIKit re-anchors the targeted row after the collapse (row 1 at 9.25, row 8 at 15.75 under the inline bar) by a rule not pinned down: those rows are compared only before the steps.",
+      "detail": "Done 2026-10-04 (approximate): measured on the simulator with ios/nav/list-scroll and ios/nav/ignores. A scroll view ignoring the top safe area keeps its safe probe frame while its content starts at the window's top and a scrollTo lands at y 0; the collapse then shifts no offset (fixed). A List under the large title scrolls under the glass and collapses the bar like a scroll view, but UIKit re-anchors the targeted row after the collapse (row 1 at 9.25, row 8 at 15.75 under the inline bar) by a rule not pinned down: those rows are compared only before the steps. 2026-12-25 (iOS 27.2, targets 1 to 5 measured): the rule is the row's cell, whose top lands under the bar (15.75 above its text); an identified view in an iOS list row now scrolls as its cell, so row8 is exact and compared by pixels, and it lands under the bar even when the scroll collapses the title (ios/nav/list-scroll-far). Target 1 alone lands 6.5 further on Apple's side, which is not reproduced (row1 stays frames-only).",
       "kind": "approximate",
       "priority": "soon",
       "status": "done",
@@ -1343,6 +1343,20 @@
       "done": "2026-10-11"
     },
     {
+      "id": "sw-symbol-variable",
+      "framework": "SwiftUI",
+      "area": "Image",
+      "title": "Variable values light a symbol's variable layers",
+      "detail": "Every symbol given a variable value below 1 was drawn faint with the leading share of its width lit. Measured (scripts/symbol-variable.swift): 1,460 of the 1,510 names with a stand-in have no variable layers and draw whole; the others light layer k of n from just above (k - 1) / n and draw the rest at 30.2 %. The stand-in is lit inside the measured box of each level (symbol/variable-value).",
+      "kind": "approximate",
+      "priority": "later",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Image.md"
+      ],
+      "done": "2026-12-24"
+    },
+    {
       "id": "sw-symbols",
       "framework": "SwiftUI",
       "area": "Image",
@@ -1356,6 +1370,20 @@
         "Docs/elements/SymbolEffect.md"
       ],
       "done": "2026-10-11"
+    },
+    {
+      "id": "sw-symbol-ink",
+      "framework": "SwiftUI",
+      "area": "Image",
+      "title": "Symbol stand-ins at the SF Symbol's size and weight",
+      "detail": "The stand-in glyph filled its symbol's frame and its stroke followed the icon's scale: a 13 pt star was 16.5 x 16 against SF's 14 x 13.5. Measured the ink's place in the frame for the 1,510 names with a stand-in (scripts/symbol-ink.swift, Fixtures/Goldens/symbol/ink.txt) and the stroke at three weights; the painter fits the outline to the ink and strokes at 8.5 % of the point size (symbol/ink).",
+      "kind": "approximate",
+      "priority": "later",
+      "status": "done",
+      "refs": [
+        "Docs/elements/Image.md"
+      ],
+      "done": "2026-12-24"
     },
     {
       "id": "sw-asyncimage",

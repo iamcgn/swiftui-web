@@ -218,16 +218,6 @@ extension HorizontalAlignment {
     package static let _formControlColumn = HorizontalAlignment(_FormControlColumn.self)
 }
 
-extension VerticalAlignment {
-    package enum _FormRowTop: AlignmentID {
-        package static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }
-    }
-
-    /// Where a grouped form's cell puts a row's top: a `LabeledContent` row reports −0.125, so
-    /// the card places it that much lower (`FormGroupedNode`).
-    package static let _formRowTop = VerticalAlignment(_FormRowTop.self)
-}
-
 /// The columns form: every row's `_formControlColumn` guide meets at the widest label + gap; a
 /// row is proposed its own guide plus the control column's width and placed so the guides align.
 public struct _FormColumnsLayout: Layout {
@@ -304,6 +294,9 @@ public enum _FormRowMode: Sendable {
     case sliderColumns
     /// A grouped form row: the label at the leading edge, the control at the trailing edge.
     case grouped
+    /// The macOS grouped slider row (`form/grouped-controls`): as tall as the label, the track
+    /// over the trailing 55 % of the row from the row's top.
+    case groupedSlider
 }
 
 /// A control's label and the control itself, laid out as a form row (`FormLabeledRowNode`); its

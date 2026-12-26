@@ -32,6 +32,8 @@ import SwiftUIWebHeadless
         // baseline 14 − 9.16 / 2 − 8 = 1.42 from the top, pixel-rounded to 1.5 at 2×.
         let r = runtime(Toggle("Enabled", isOn: .constant(true))._probe("toggle"))
         #expect(r.probeFrames["toggle"] == CGRect(x: 65, y: 40.75, width: 70, height: 18.5))
+        // An inactive window's grey box (macOS 27 keeps the accent unless the host says so).
+        r.windowIsActive = false
         let commands = r.render(scale: 2).commands
         guard commands.count == 3, case .fillPath(let box, let fill, _) = commands[0], case .strokePath(let mark, let style, _) = commands[1],
               case .drawText(let text, _, let origin, _) = commands[2] else { Issue.record("unexpected \(commands)"); return }

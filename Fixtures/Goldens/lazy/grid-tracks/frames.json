@@ -1,0 +1,309 @@
+{
+  "fixture" : "lazy\/grid-tracks",
+  "frames" : {
+    "adaptiveFixed" : {
+      "height" : 24,
+      "width" : 280,
+      "x" : 20,
+      "y" : 212
+    },
+    "adaptiveFixed0" : {
+      "height" : 10,
+      "width" : 100,
+      "x" : 20,
+      "y" : 212
+    },
+    "adaptiveFixed1" : {
+      "height" : 10,
+      "width" : 41.5,
+      "x" : 128,
+      "y" : 212
+    },
+    "adaptiveFixed2" : {
+      "height" : 10,
+      "width" : 41.5,
+      "x" : 171.5,
+      "y" : 212
+    },
+    "adaptiveFixed3" : {
+      "height" : 10,
+      "width" : 41.5,
+      "x" : 215,
+      "y" : 212
+    },
+    "adaptiveFixed4" : {
+      "height" : 10,
+      "width" : 41.5,
+      "x" : 258.5,
+      "y" : 212
+    },
+    "adaptiveFixed5" : {
+      "height" : 10,
+      "width" : 100,
+      "x" : 20,
+      "y" : 226
+    },
+    "adaptiveMax" : {
+      "height" : 24,
+      "width" : 280,
+      "x" : 20,
+      "y" : 148
+    },
+    "adaptiveMax0" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 28,
+      "y" : 148
+    },
+    "adaptiveMax1" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 96,
+      "y" : 148
+    },
+    "adaptiveMax2" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 164,
+      "y" : 148
+    },
+    "adaptiveMax3" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 232,
+      "y" : 148
+    },
+    "adaptiveMax4" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 28,
+      "y" : 162
+    },
+    "adaptiveMax5" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 96,
+      "y" : 162
+    },
+    "adaptiveMixed" : {
+      "height" : 24,
+      "width" : 280,
+      "x" : 20,
+      "y" : 180
+    },
+    "adaptiveMixed0" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 20,
+      "y" : 180
+    },
+    "adaptiveMixed1" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 68,
+      "y" : 180
+    },
+    "adaptiveMixed2" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 116,
+      "y" : 180
+    },
+    "adaptiveMixed3" : {
+      "height" : 10,
+      "width" : 136,
+      "x" : 164,
+      "y" : 180
+    },
+    "adaptiveMixed4" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 20,
+      "y" : 194
+    },
+    "adaptiveMixed5" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 68,
+      "y" : 194
+    },
+    "bounded" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 112
+    },
+    "bounded0" : {
+      "height" : 10,
+      "width" : 100,
+      "x" : 20,
+      "y" : 112
+    },
+    "bounded1" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 128,
+      "y" : 112
+    },
+    "bounded2" : {
+      "height" : 10,
+      "width" : 134,
+      "x" : 166,
+      "y" : 112
+    },
+    "cappedFirst" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 4
+    },
+    "cappedFirst0" : {
+      "height" : 10,
+      "width" : 80,
+      "x" : 20,
+      "y" : 4
+    },
+    "cappedFirst1" : {
+      "height" : 10,
+      "width" : 124,
+      "x" : 108,
+      "y" : 4
+    },
+    "cappedFirst2" : {
+      "height" : 10,
+      "width" : 60,
+      "x" : 240,
+      "y" : 4
+    },
+    "cappedLast" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 22
+    },
+    "cappedLast0" : {
+      "height" : 10,
+      "width" : 136,
+      "x" : 68,
+      "y" : 22
+    },
+    "cappedLast1" : {
+      "height" : 10,
+      "width" : 40,
+      "x" : 212,
+      "y" : 22
+    },
+    "cascade" : {
+      "height" : 10,
+      "width" : 280,
+      "x" : 20,
+      "y" : 40
+    },
+    "cascade0" : {
+      "height" : 10,
+      "width" : 50,
+      "x" : 20,
+      "y" : 40
+    },
+    "cascade1" : {
+      "height" : 10,
+      "width" : 70,
+      "x" : 78,
+      "y" : 40
+    },
+    "cascade2" : {
+      "height" : 10,
+      "width" : 144,
+      "x" : 156,
+      "y" : 40
+    },
+    "minBoth" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 94
+    },
+    "minBoth0" : {
+      "height" : 10,
+      "width" : 120,
+      "x" : 27,
+      "y" : 94
+    },
+    "minBoth1" : {
+      "height" : 10,
+      "width" : 120,
+      "x" : 155,
+      "y" : 94
+    },
+    "minBoth2" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 283,
+      "y" : 94
+    },
+    "minFirst" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 58
+    },
+    "minFirst0" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 60,
+      "y" : 58
+    },
+    "minFirst1" : {
+      "height" : 10,
+      "width" : 42,
+      "x" : 218,
+      "y" : 58
+    },
+    "minLast" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 76
+    },
+    "minLast0" : {
+      "height" : 10,
+      "width" : 123,
+      "x" : 33,
+      "y" : 76
+    },
+    "minLast1" : {
+      "height" : 10,
+      "width" : 150,
+      "x" : 164,
+      "y" : 76
+    },
+    "thirds" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 60,
+      "y" : 130
+    },
+    "thirds0" : {
+      "height" : 10,
+      "width" : 61.333333333333343,
+      "x" : 60,
+      "y" : 130
+    },
+    "thirds1" : {
+      "height" : 10,
+      "width" : 61.333333333333343,
+      "x" : 129.33333333333334,
+      "y" : 130
+    },
+    "thirds2" : {
+      "height" : 10,
+      "width" : 61.333333333333314,
+      "x" : 198.66666666666669,
+      "y" : 130
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 320
+  }
+}

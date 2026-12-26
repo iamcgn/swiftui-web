@@ -68,6 +68,11 @@ open class UINavigationController: UIViewController {
     }
 
     open var topViewController: UIViewController? { viewControllers.last }
+
+    // The navigation controller starts its screens' appearance transitions as they slide in
+    // and out (showTop); its own transitions reach only the screen on top.
+    override var managesChildAppearance: Bool { true }
+    override var appearanceChildren: [UIViewController] { topViewController.map { [$0] } ?? [] }
     open var visibleViewController: UIViewController? { presentedViewController ?? topViewController }
 
     open override func loadView() {
@@ -286,6 +291,8 @@ open class UINavigationController: UIViewController {
                    let animator = delegateAnimator(for: sliding.push ? .push : .pop, from: previous, to: top) {
                     // The delegate's animator moves the screens itself.
                     view.insertSubview(content, belowSubview: navigationBar)
+                    // The screen is in the hierarchy as its transition starts.
+                    if hasAppeared { top.deliverViewIsAppearing() }
                     let context = TransitionContext(containerView: view, from: previous, to: top,
                                                     initialFrames: [ObjectIdentifier(previous): leavingView.frame],
                                                     finalFrames: [ObjectIdentifier(top): view.bounds, ObjectIdentifier(previous): leavingView.frame],
@@ -309,6 +316,7 @@ open class UINavigationController: UIViewController {
                     veil.backgroundColor = UIColor(white: 0, alpha: sliding.push ? 0 : 0.1)
                     veil.isUserInteractionEnabled = false
                     view.insertSubview(veil, aboveSubview: sliding.push ? leavingView : content)
+                    if hasAppeared { top.deliverViewIsAppearing() }
                     let previousController = previous
                     UIView.animate(withDuration: Self.slideDuration, delay: 0, options: .curveEaseInOut, animations: {
                         content.frame.origin.x = 0

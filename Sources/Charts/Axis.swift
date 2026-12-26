@@ -69,6 +69,9 @@ public struct _AxisPart {
     package var stroke: StrokeStyle?
     package var color: Color?
     package var length: CGFloat?
+    /// An `AxisTick`'s length as written; nil for the tick of the default marks, which Swift
+    /// Charts does not draw (`charts/bar`).
+    package var tickLength: AxisTick.Length.Kind?
     package var anchor: UnitPoint?
     package var centered = false
     package var collisionResolution: AxisValueLabelCollisionResolution = .automatic
@@ -98,6 +101,7 @@ public struct AxisTick: AxisMark {
     public let _part: _AxisPart
     public init(centered: Bool? = nil, length: Length = .automatic, stroke: StrokeStyle? = nil) {
         var part = _AxisPart(kind: .tick); part.stroke = stroke; part.centered = centered ?? false
+        part.tickLength = length.kind
         if case .fixed(let l) = length.kind { part.length = l }
         _part = part
     }
@@ -319,6 +323,13 @@ public struct AxisMarks: AxisContent {
     }
 
     func resolvedParts(for value: AxisValue) -> [_AxisPart] { partsForValue?(value) ?? parts }
+
+    /// The length of the marks' tick, if they have one of their own (the first value's for
+    /// marks whose parts depend on the value): what the axis reserves room by.
+    var tickLength: AxisTick.Length.Kind? {
+        let parts = partsForValue?(AxisValue(index: 0, count: 1, value: .number(0))) ?? parts
+        return parts.first { $0.kind == .tick }?.tickLength
+    }
 }
 
 extension _AxisPart {

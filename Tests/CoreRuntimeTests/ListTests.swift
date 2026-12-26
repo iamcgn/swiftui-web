@@ -33,6 +33,23 @@ import SwiftUIWebHeadless
     struct Item: Identifiable, Hashable { let id: Int; let name: String }
     static let items = [Item(id: 1, name: "Apple"), Item(id: 2, name: "Banana"), Item(id: 3, name: "Cherry")]
 
+    // list/separator-edges: the line under a row takes the row's bottom tint, else the next
+    // row's top tint.
+    @Test func separatorTintsFollowTheirEdges() {
+        let r = runtime(List {
+            Text("Apple")
+            Text("Apple").listRowSeparatorTint(Color(red: 1, green: 0, blue: 0), edges: .top)
+            Text("Apple")
+            Text("Apple").listRowSeparatorTint(Color(red: 0, green: 0, blue: 1), edges: .bottom)
+            Text("Apple").listRowSeparatorTint(Color(red: 1, green: 0, blue: 0), edges: .top)
+            Text("Apple")
+        })
+        let lines = r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("fillRect(16, ") && $0.contains(", 288, 1) ") }
+        let colours = lines.map { String($0.split(separator: " ").last ?? "") }
+        let grey = "#000000@\(25.0 / 255)"
+        #expect(colours == ["#FF0000", grey, grey, "#0000FF", grey])
+    }
+
     @Test func rowsInsetsAndSeparators() {
         let r = runtime(List {
             Text("Apple")._probe("a")
