@@ -90,6 +90,23 @@ import SwiftUIWebHeadless
         #expect(plain.minY == titled.maxY + 8)
     }
 
+    /// ios/groupbox/form, ios/groupbox/list: as a row of a form or a list the box is the same
+    /// card, a labelled one as wide as the row's content and an unlabelled one hugging at the
+    /// leading edge.
+    @Test func onIOSABoxInAFormRowIsTheSameCard() throws {
+        let r = iOSRuntime(Form {
+            GroupBox { Text("Inside")._probe("inside") } label: { Text("Settings")._probe("label") }._probe("titled")
+            GroupBox { Text("Plain")._probe("plainContent") }._probe("plain")
+        })
+        let titled = try #require(r.probeFrames["titled"]), label = try #require(r.probeFrames["label"])
+        let plain = try #require(r.probeFrames["plain"]), plainContent = try #require(r.probeFrames["plainContent"])
+        #expect(titled.minX == 36 && titled.width == 248)
+        #expect(label.minX == titled.minX + 16 && label.minY == titled.minY + 16)
+        #expect(plain.minX == 36 && plain.width == plainContent.width + 32 && plain.height == plainContent.height + 32)
+        let fills = r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("fillPath(") && $0.contains("#F2F2F7") }
+        #expect(fills.count >= 2)
+    }
+
     /// The cards' fills by depth: (242, 242, 247), white, (242, 242, 247) in the light
     /// appearance; (28, 28, 30), (44, 44, 46), (58, 58, 60) in the dark one.
     @Test func onIOSNestedCardsAlternateTheirFills() {

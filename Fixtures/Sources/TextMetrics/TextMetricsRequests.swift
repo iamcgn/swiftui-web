@@ -1002,6 +1002,8 @@ extension TextMetricsRequests {
         for string in ["Rows", "Outer", "Inner"] { requests.append(TextMetricRequest(string, .style("headline"))) }
         for string in ["Inside", "Plain content"] { requests.append(TextMetricRequest(string, .style("body"), width: 256)) }
         requests.append(TextMetricRequest("Deep", .style("body"), width: 192))
+        // ios/groupbox/form: an unlabelled box in a form row (248 wide, 216 inside the card).
+        requests.append(TextMetricRequest("Plain content", .style("body"), width: 216))
         return requests
     }()
 }

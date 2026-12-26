@@ -294,6 +294,25 @@ clears the curve about 5 pt later than Apple's at the top and half a point earli
 bottom, the corner's shape as before. Not measured: a section `.hidden` for the top edge over a
 row that asks for it, and these lines in dark.
 
+## Section separators on macOS (`list/section-separator-visible`, macOS 27.0.1, 2026-12-25)
+
+Two identical captures; the lines read from the golden row by row. A macOS list has one line a
+section can speak for, the one under its header, and row lines under every row but the list's
+last.
+
+| Section | Apple | Ours before |
+|---|---|---|
+| `listSectionSeparator(.visible)` | no change: header line, row lines, all (230, 230, 230) | the same |
+| `.visible` with a red tint | no change, grey | the same |
+| `.hidden, edges: .top` | the header's line stays | hidden |
+| `.hidden, edges: .bottom` | the header's line stays | the same |
+| `.hidden` (both edges, `list/separators`) | the header's line goes | the same |
+| a red tint on `.bottom` | grey | the same |
+
+So the header's line goes only when the section hides both edges. Every line of the golden
+below the pinned first header is now at Apple's place and grey (the pinned header's gradient
+is not drawn, as before); Tier C 0.01 %.
+
 ## `scrollTo` on a row (`list/scroll-to`, macOS 27.0.1, 2026-12-25)
 
 Two identical captures. A 300 × 200 list of thirty rows (24 pt cells, the text 16 tall and 4

@@ -132,8 +132,8 @@ package struct _DefaultGroupBox: View {
     @Environment(\._groupBoxDepth) private var depth
 
     package var body: some View {
-        if profile.isIOS && formStyle != .grouped {
-            // iOS (ios/groupbox/stack, ios/dark/groupbox; iOS 27.2): one card around the label
+        if profile.isIOS {
+            // iOS (ios/groupbox/stack, ios/dark/groupbox, and as a row: ios/groupbox/form, -list; iOS 27.2): one card around the label
             // and the content, padded 16, radius 8. The label is a headline at the leading edge
             // of a row as wide as it is offered, so a labelled box fills the width and an
             // unlabelled one hugs its content; the content is a centred column under it, at

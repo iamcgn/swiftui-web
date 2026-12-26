@@ -84,8 +84,15 @@ padded card at black 8/255).
 | Box to its neighbours | 8 to another box, 14.81 under a text, 8.43 above one: the plain distances, not those of the texts at its edges | the edge texts' distances (2 between two boxes) |
 
 All frames exact in both fixtures (eighteen and eleven probes); Tier C 0.68 % and 0.55 %. The
-fills past three levels are not measured (light repeats the two, dark stays at the third), nor
-is a box inside an iOS `Form` or `List` row, which keeps what it drew before.
+fills past three levels are not measured (light repeats the two, dark stays at the third).
+
+As a row of a form or a list (`ios/groupbox/form`, `ios/groupbox/list`, two identical captures
+each) the box is the same card: (242, 242, 247) on the row's white, padded 16, the row's own
+15 pt above and below it. A labelled box is as wide as the row's content (248 in a form's card,
+288 in a plain list) and an unlabelled one hugs its content at the row's leading edge. We drew
+the content bare under a subheadline label in a form and the macOS card in a list. All frames
+exact in both. Not measured: the row in dark, and a box in a macOS grouped form's row on iOS
+terms (macOS keeps the bare content measured in `form/grouped`).
 
 ## Not yet covered
 

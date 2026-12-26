@@ -235,9 +235,13 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 element.contentFrame = CGRect(x: profile.margin, y: y + pad, width: contentWidth, height: size.height)
                 element.frame = CGRect(x: 0, y: y, width: width, height: size.height + 2 * pad)
                 element.separator = profile.showsSeparators && index != last && !element.isHidden
-                // `listSectionSeparator(.hidden)` on the section hides its header's line (list/separators).
+                // `listSectionSeparator(.hidden)` on the section hides its header's line
+                // (list/separators). On macOS only with both edges: hidden on the top or the bottom
+                // edge alone, the line stays (list/section-separator-visible).
                 let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
-                if element.kind == .header, sectionVisibility == .hidden, sectionEdges.contains(.top) { element.separator = false }
+                if element.kind == .header, sectionVisibility == .hidden, sectionEdges.contains(.top), iOSLayout || sectionEdges.contains(.bottom) {
+                    element.separator = false
+                }
                 // The pinned first header's slot sits where the pinned title is drawn, so its
                 // probe reads the title's place (list/prominence).
                 if element.isHidden { element.contentFrame.origin.y = PlatformMetrics.listPinnedHeaderTextTop }

@@ -698,6 +698,30 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// Group boxes as rows of an iOS form and of a plain list.
+    public static let groupBoxForm = Fixture("ios/groupbox/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            Section("Fruit") {
+                GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+                Text("Apple").probe("row")
+            }
+            Section("Fruit") {
+                GroupBox { Text("Plain content").probe("plainContent") }.probe("plain")
+            }
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    public static let groupBoxList = Fixture("ios/groupbox/list", size: CGSize(width: 320, height: 360)) {
+        List {
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            Text("Apple").probe("row")
+            GroupBox { Text("Plain content").probe("plainContent") }.probe("plain")
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
     /// The same cards in the dark style.
     public static let groupBoxDark = Fixture("ios/dark/groupbox", size: CGSize(width: 320, height: 400)) {
         VStack {
@@ -764,7 +788,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, groupBoxForm, groupBoxList, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

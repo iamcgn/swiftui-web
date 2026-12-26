@@ -4176,6 +4176,12 @@
       "lastBaseline" : 18.5,
       "width" : 40.5
     },
+    "style:body|216.0|Plain content" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 99.5
+    },
     "style:body|248.0|Apple" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,

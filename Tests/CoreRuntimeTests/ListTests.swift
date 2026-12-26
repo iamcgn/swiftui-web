@@ -139,6 +139,21 @@ import SwiftUIWebHeadless
         multi.pointerModifiersChanged([])
     }
 
+    /// list/section-separator-visible (macOS): the header's line goes only when the section
+    /// hides both edges; `.visible` and a tint add and colour nothing.
+    @Test func aSectionHidesItsHeaderLineOnlyWithBothEdges() {
+        func lines<V: View>(_ section: V) -> [String] {
+            runtime(List { Section("Fruits") { Text("Apple") }; section }, size: CGSize(width: 320, height: 300))
+                .render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("fillRect(16, ") }
+        }
+        let plain = lines(Section("Fruits") { Text("Apple"); Text("Banana") })
+        #expect(plain.count >= 3)
+        #expect(lines(Section("Fruits") { Text("Apple"); Text("Banana") }.listSectionSeparator(.hidden)).count == plain.count - 1)
+        #expect(lines(Section("Fruits") { Text("Apple"); Text("Banana") }.listSectionSeparator(.hidden, edges: .top)) == plain)
+        #expect(lines(Section("Fruits") { Text("Apple"); Text("Banana") }.listSectionSeparator(.hidden, edges: .bottom)) == plain)
+        #expect(lines(Section("Fruits") { Text("Apple"); Text("Banana") }.listSectionSeparator(.visible).listSectionSeparatorTint(.red)) == plain)
+    }
+
     /// list/scroll-to: `scrollTo` on a row lands its 24 pt cell, not its text: the cell's top at
     /// the list's top with the `.top` anchor (the text 4 lower), its bottom at the list's bottom
     /// for a row below the fold, and row 0 back with its cell at the top (the 10 pt inset above
