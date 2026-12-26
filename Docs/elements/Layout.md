@@ -74,13 +74,13 @@ nor is a flexible frame's minimum or maximum height.
   - A **guide with an `AlignmentID` of the app's own** crosses: a column, a row, a `ZStack`
     and a `GroupBox` each hand an outer stack aligned on that guide their child's value,
     where the child sits (`g`, `h`, `j`, `i`: the marker lines up 10 pt into the blue box).
-    Several children merge by the guide's rule, the mean by default (the form's control
-    column through a `GroupBox`, `groupbox/form`).
+    Several children merge by the guide's rule, the mean by default: guides of 10 and 4 in
+    one column give 7 (`m`), 4 and 10 on a row's first two children give 13 (`n`). The form's
+    control column crosses a `GroupBox` this way (`groupbox/form`).
   - Text baselines cross as before (the topmost first and bottommost last baseline in a row,
     the first child's first and last child's last in a column).
-  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack, two
-    children with different custom values in one stack (the mean is `groupbox/form`'s and the
-    default `AlignmentID` rule), right-to-left.
+  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack,
+    right-to-left.
 
 ## Right-to-left layout (sw-rtl, measured 2026-10-09 on macOS 26.6, `layout/rtl-*`)
 

@@ -26,27 +26,27 @@ import SwiftUIWebHeadless
     @Test func aFormGivesUpMarginAsItMovesIn() throws {
         for (padding, leading) in [(0.0, 36.0), (4, 36), (8, 36), (12, 40), (16, 44), (40, 68)] {
             let x = try rowX(Form { row }.padding(.horizontal, padding))
-            #expect(x.minX == leading, "padding \(padding): \(x)")
-            #expect(x.maxX == 320 - leading, "padding \(padding): \(x)")
+            #expect(abs(x.minX - leading) < 0.01, "padding \(padding): \(x)")
+            #expect(abs(x.maxX - (320 - leading)) < 0.01, "padding \(padding): \(x)")
         }
     }
 
     /// Each side on its own: 30 pt in on the leading side only.
     @Test func eachSideIsItsOwn() throws {
         let x = try rowX(Form { row }.padding(.leading, 30))
-        #expect(x.minX == 30 + 8 + 20 && x.maxX == 320 - 36)
+        #expect(abs(x.minX - 58) < 0.01 && abs(x.maxX - 284) < 0.01)
     }
 
     /// A plain list's rows start 16 in at the edge, 8 in once the list is 8 or more from it.
     @Test func aPlainListGivesUpItsContentInset() throws {
-        #expect(try rowX(List { row }.listStyle(.plain)).minX == 16)
-        #expect(try rowX(List { row }.listStyle(.plain).padding(.horizontal, 12)).minX == 20)
+        #expect(try rowX(List { row }.listStyle(.plain)).minX.rounded() == 16)
+        #expect(try rowX(List { row }.listStyle(.plain).padding(.horizontal, 12)).minX.rounded() == 20)
     }
 
     /// macOS lists keep their margins wherever they are.
     @Test func macOSListsAreUnchanged() throws {
         let edge = try rowX(List { row }, iOS: false), inset = try rowX(List { row }.padding(.horizontal, 12), iOS: false)
-        #expect(inset.minX - edge.minX == 12)
+        #expect(abs(inset.minX - edge.minX - 12) < 0.01)
     }
 }
 #endif

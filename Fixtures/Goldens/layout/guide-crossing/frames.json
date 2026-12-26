@@ -144,10 +144,34 @@
       "width" : 80,
       "x" : 295,
       "y" : 145
+    },
+    "m" : {
+      "height" : 32,
+      "width" : 30,
+      "x" : 140,
+      "y" : 217
+    },
+    "mMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 147,
+      "y" : 211
+    },
+    "n" : {
+      "height" : 20,
+      "width" : 54,
+      "x" : 218,
+      "y" : 223
+    },
+    "nMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 231,
+      "y" : 217
     }
   },
   "size" : {
-    "height" : 220,
+    "height" : 280,
     "width" : 400
   }
 }

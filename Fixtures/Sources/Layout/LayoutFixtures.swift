@@ -323,8 +323,9 @@ public enum LayoutFixtures {
 
     /// Which explicit guides a stack hands on to whoever aligns it: an overlay or a frame asking
     /// for an edge (a to e, k, l), an outer stack asking for an edge (f) or for a guide of its
-    /// own through a VStack, an HStack, a GroupBox and a ZStack (g to j).
-    public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 220)) {
+    /// own through a VStack, an HStack, a GroupBox and a ZStack (g to j), and two children with
+    /// different values for that guide in one stack (m, n).
+    public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Color.clear.frame(width: 80, height: 50).background(Color.orange.opacity(0.3)).overlay(alignment: .leading) {
@@ -413,6 +414,27 @@ public enum LayoutFixtures {
                         guideGreen
                     }.probe("l")
                 }.probe("lCell")
+            }
+            HStack(spacing: 10) {
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("mMark")
+                        VStack(alignment: .leading, spacing: 2) {
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen.alignmentGuide(.guideCrossingColumn) { _ in 4 }
+                        }.probe("m")
+                    }
+                }
+                guideCell {
+                    VStack(alignment: .guideCrossingColumn, spacing: 2) {
+                        box(.red, 4, 4).probe("nMark")
+                        HStack(spacing: 2) {
+                            guideGreen.alignmentGuide(.guideCrossingColumn) { _ in 4 }
+                            guideBlue.alignmentGuide(.guideCrossingColumn) { _ in 10 }
+                            guideGreen
+                        }.probe("n")
+                    }
+                }
             }
         }
     }

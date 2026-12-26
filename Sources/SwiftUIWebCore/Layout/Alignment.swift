@@ -3,14 +3,15 @@ public protocol AlignmentID {
     /// Calculates a default value for a custom alignment guide.
     static func defaultValue(in context: ViewDimensions) -> CGFloat
 
-    /// Updates `value` with the next value in a merge of explicit guides. The default keeps the
-    /// first value.
+    /// Updates `value` with the next value in a merge of explicit guides. The default is the
+    /// mean of the values (layout/guide-crossing `m`, `n`, macOS 27.0.1: guides of 10 and 4 in
+    /// one column give 7).
     static func _combineExplicit(childValue: CGFloat, _ n: Int, into parentValue: inout CGFloat?)
 }
 
 extension AlignmentID {
     public static func _combineExplicit(childValue: CGFloat, _ n: Int, into parentValue: inout CGFloat?) {
-        if parentValue == nil { parentValue = childValue }
+        parentValue = parentValue.map { ($0 * CGFloat(n) + childValue) / CGFloat(n + 1) } ?? childValue
     }
 }
 

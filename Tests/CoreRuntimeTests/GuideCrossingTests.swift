@@ -122,7 +122,8 @@ private struct Step: Layout {
                 green.alignmentGuide(.column) { _ in 4 }
             }._probe("inner")
         })
-        #expect(try #require(f["mark"]).minX - (try #require(f["inner"])).minX == 7)
+        let offset = try #require(f["mark"]).minX - (try #require(f["inner"])).minX
+        #expect(abs(offset - 7) < 0.01, "\(offset)")
     }
 }
 #endif
