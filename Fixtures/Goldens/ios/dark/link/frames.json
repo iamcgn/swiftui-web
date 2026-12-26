@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/dark\/link",
+  "frames" : {
+    "disabled" : {
+      "height" : 24.5,
+      "width" : 66.5,
+      "x" : 126.75,
+      "y" : 111
+    },
+    "disabledLabel" : {
+      "height" : 24.5,
+      "width" : 57.5,
+      "x" : 131.25,
+      "y" : 147.5
+    },
+    "disabledLarge" : {
+      "height" : 41.5,
+      "width" : 62.5,
+      "x" : 128.75,
+      "y" : 184
+    },
+    "label" : {
+      "height" : 24.5,
+      "width" : 57.5,
+      "x" : 131.25,
+      "y" : 74.5
+    },
+    "secondary" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 137.75,
+      "y" : 237.5
+    },
+    "stack" : {
+      "height" : 256,
+      "width" : 98.5,
+      "x" : 110.75,
+      "y" : 22
+    },
+    "title" : {
+      "height" : 24.5,
+      "width" : 39,
+      "x" : 140.5,
+      "y" : 38
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

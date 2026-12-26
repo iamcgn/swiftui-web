@@ -1,0 +1,51 @@
+{
+  "fixture" : "dark\/link",
+  "frames" : {
+    "disabled" : {
+      "height" : 16,
+      "width" : 53,
+      "x" : 133.5,
+      "y" : 99.5
+    },
+    "disabledLabel" : {
+      "height" : 16,
+      "width" : 81.5,
+      "x" : 119.25,
+      "y" : 127.5
+    },
+    "disabledLarge" : {
+      "height" : 33,
+      "width" : 49,
+      "x" : 135.5,
+      "y" : 155.5
+    },
+    "label" : {
+      "height" : 16,
+      "width" : 81.5,
+      "x" : 119.25,
+      "y" : 71.5
+    },
+    "secondary" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 142.5,
+      "y" : 200.5
+    },
+    "stack" : {
+      "height" : 205,
+      "width" : 113.5,
+      "x" : 103.25,
+      "y" : 27.5
+    },
+    "title" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 144.5,
+      "y" : 43.5
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 320
+  }
+}
