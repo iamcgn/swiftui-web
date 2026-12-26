@@ -382,6 +382,87 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
+    /// A stack offered no size across its axis (under `fixedSize`, in a scroll view): what its
+    /// flexible children are offered across once the stack knows its own cross size.
+    public static let fixedStackCross = Fixture("layout/fixed-stack-cross", size: CGSize(width: 460, height: 360)) { fixedStackCrossBody() }
+
+    @MainActor static func fixedStackCrossBody() -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20, idealHeight: 10).probe("s1")
+                    Color.blue.frame(width: 10, height: 30).probe("s2")
+                    Color.green.probe("s3")
+                }
+                .fixedSize().probe("hstack")
+                VStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20, idealHeight: 10).probe("v1")
+                    Color.blue.frame(width: 30, height: 10)
+                    Color.green.probe("v3")
+                }
+                .fixedSize().probe("vstack")
+                ZStack {
+                    Color.red.probe("zs1")
+                    Color.blue.frame(width: 30, height: 20)
+                }
+                .fixedSize().probe("zstackFixed")
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20).probe("h1")
+                    Color.blue.frame(width: 10, height: 30)
+                }
+                .fixedSize(horizontal: true, vertical: false).frame(height: 40).probe("hstackHorizontal")
+                HStack(spacing: 4) {
+                    Color.red.frame(idealWidth: 20).probe("hv1")
+                    Color.blue.frame(width: 10, height: 30)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(width: 60).probe("hstackVertical")
+            }
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    Divider().probe("divider")
+                    Color.red.frame(minHeight: 5, maxHeight: 25).probe("capped")
+                    Color.green.frame(width: 12).probe("wide")
+                    Color.orange.aspectRatio(2, contentMode: .fit).probe("ratio")
+                }
+                .fixedSize().probe("mixed")
+                VStack(spacing: 4) {
+                    Color.blue.frame(width: 60, height: 10)
+                    Divider().probe("vDivider")
+                    Color.red.frame(height: 8).probe("vWide")
+                    Color.orange.aspectRatio(2, contentMode: .fit).probe("vRatio")
+                }
+                .fixedSize().probe("vMixed")
+                ZStack(alignment: .topLeading) {
+                    Color.blue.frame(width: 40, height: 30)
+                    Color.red.frame(maxWidth: 20, maxHeight: 50).probe("zCapped")
+                    Color.green.frame(width: 60, height: 6).probe("zWide")
+                }
+                .fixedSize().probe("zMixed")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 30)
+                    VStack(spacing: 2) {
+                        Color.red.probe("nested1")
+                        Color.green.frame(width: 16, height: 6)
+                    }
+                    .probe("nested")
+                }
+                .fixedSize().probe("outer")
+            }
+            ScrollView {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 24)
+                    Color.red.probe("scrolled")
+                    Divider().probe("scrolledDivider")
+                    Color.green.frame(width: 10)
+                }
+                .probe("scrollRow")
+            }
+            .frame(width: 200, height: 60).probe("scroll")
+        }
+        .probe("stack")
+    }
+
     public static let guideCrossing = Fixture("layout/guide-crossing", size: CGSize(width: 400, height: 280)) {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -496,7 +577,7 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [stackOffer, guideCrossing, viewThatFits, 
+    public static let all: [Fixture] = [fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

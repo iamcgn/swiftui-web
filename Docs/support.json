@@ -200,11 +200,12 @@
         {
           "api": "VStack / HStack / ZStack",
           "status": "partial",
-          "notes": "Layout exact against the goldens: alignment, spacing (default and explicit), priorities, ideal sizes, nesting; painted as their children Right-to-left (2026-10-09, layout/rtl-*): every container mirrors its placements under layoutDirection == .rightToLeft (leading alignment, leading padding, Spacer, ZStack, frame alignment, alignment guides, a left-to-right island inside stays as written). A child is placed with the share it was offered in the sizing pass, not with its answer (layout/stack-offer, ios/layout/stack-offer, macOS 27.0.1 and iOS 27.2, 2026-12-26): a grid of flexible cells or a custom layout whose answer is not a fixed point keeps the layout the stack sized it for.",
+          "notes": "Layout exact against the goldens: alignment, spacing (default and explicit), priorities, ideal sizes, nesting; painted as their children Right-to-left (2026-10-09, layout/rtl-*): every container mirrors its placements under layoutDirection == .rightToLeft (leading alignment, leading padding, Spacer, ZStack, frame alignment, alignment guides, a left-to-right island inside stays as written). A child is placed with the share it was offered in the sizing pass, not with its answer (layout/stack-offer, ios/layout/stack-offer, macOS 27.0.1 and iOS 27.2, 2026-12-26): a grid of flexible cells or a custom layout whose answer is not a fixed point keeps the layout the stack sized it for. Offered nothing across its axis (fixedSize, a row in a vertical scroll view), a stack offers its children its own cross size, so a colour or a divider beside a 30 pt box is 30 high (layout/fixed-stack-cross, ios/layout/fixed-stack-cross).",
           "fixtures": [
             "layout/*",
             "layout/rtl-stacks",
-            "ios/layout/stack-offer"
+            "ios/layout/stack-offer",
+            "ios/layout/fixed-stack-cross"
           ]
         },
         {
@@ -580,10 +581,13 @@
         {
           "api": "Link / OpenURLAction / EnvironmentValues.openURL / onOpenURL(prefersInApp:) / OpenURLAction.Result.systemAction(_:prefersInApp:)",
           "status": "partial",
-          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests). iOS 27.2 (2026-12-25): the accent colour, (60, 60, 67) at 76/255 disabled, 2 between links in a column; the dark disabled colour is not measured",
+          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests). iOS 27.2 (2026-12-25): the accent colour, (60, 60, 67) at 76/255 disabled, 2 between links in a column; dark (2026-12-26, dark/link, ios/dark/link, ios/link/disabled): macOS (65, 156, 255) and half of it disabled, iOS the accent and (235, 235, 245) at 76/255 disabled",
           "fixtures": [
             "link/basic",
-            "ios/link/basic"
+            "ios/link/basic",
+            "dark/link",
+            "ios/dark/link",
+            "ios/link/disabled"
           ]
         },
         {

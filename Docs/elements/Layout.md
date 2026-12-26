@@ -67,6 +67,34 @@ time for a smaller offer (95 for 130 in the first row) while the stack still cou
 children that were not offered a share (rigid ones, and bounded ones given their maximum) are
 placed with their size as before.
 
+## A stack offered nothing across its axis (macOS 27.0.1 and iOS 27.2, 2026-12-26)
+
+`layout/fixed-stack-cross` and `ios/layout/fixed-stack-cross` (two identical captures each; iOS
+differs only in its half-point dividers). Found by agent 2b under `fixedSize()`.
+
+Offered no size across its axis (under `fixedSize`, or a row in a vertical scroll view), a
+stack is as large across as its largest child, and then offers every child that size across.
+Along the axis the stack's size counts the children's first answers.
+
+| Case | Apple |
+|---|---|
+| Fixed `HStack`: a colour with ideal 20 x 10, a 10 x 30 box, a plain colour | 48 x 30; the colours 20 x 30 and 10 x 30 |
+| Fixed `VStack`: the same turned | 30 x 38; the colours 30 x 10 |
+| Fixed `ZStack`: a colour behind a 30 x 20 box | the colour 30 x 20 |
+| Fixed `HStack` with a 10 x 40 box | a `Divider` 40 high; `frame(maxHeight: 25)` 25, centred; `frame(width: 12)` 12 x 40 |
+| ... and `Color.aspectRatio(2, .fit)` | counted 10 wide in the stack's 59, placed 80 x 40: offered nothing along the axis and 40 across |
+| Fixed `VStack` 60 wide | a `Divider` 60 wide; the ratio colour counted 10 high, placed 60 x 30 |
+| Fixed `ZStack(alignment: .topLeading)` of 40 x 30, `frame(maxWidth: 20, maxHeight: 50)`, 60 x 6 | 60 x 30; the capped colour 20 x 30 |
+| A `VStack` of a colour and a 16 x 6 box inside a fixed `HStack` with a 30 pt box | the column 16 x 30, its colour 16 x 22 |
+| A row in a vertical `ScrollView` 200 wide: a 10 x 24 box, a colour, a divider, a 10 pt wide colour | the row 200 x 24; the colour 167 x 24, the divider 24 high |
+| Fixed across only (`fixedSize(horizontal: false, vertical: true)`, 60 wide) | 60 x 30, the colour 46 x 30 |
+
+Ours offered nothing across at placement too, so the flexible children kept their ideal 10
+(the colour 20 x 10 beside the 30 pt box, the divider 10 high). `_StackAxisLayout.makePlan`
+now measures the children a second time with the stack's cross size when none was offered and
+`ZStackLayout` places with its own size on the axes nothing was offered on; a stack offered
+nothing along its axis offers its children nothing along it at placement.
+
 ## Confirmed behaviours
 
 - Frames reported by `GeometryReader` are **not** pixel-rounded (`text/hello` has y = 40.75).

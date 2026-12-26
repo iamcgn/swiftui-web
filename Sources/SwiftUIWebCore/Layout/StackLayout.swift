@@ -317,11 +317,24 @@ extension ZStackLayout: Layout {
         return CGSize(width: horizontal.size, height: vertical.size)
     }
 
+    /// The offer the children are placed with: where the stack was offered nothing, the size it
+    /// came out at, so a colour behind a 30 x 20 box in a fixed stack is 30 x 20, not its ideal
+    /// 10 x 10 (layout/fixed-stack-cross).
+    @MainActor private func placementProposal(_ proposal: ProposedViewSize, subviews: Subviews) -> ProposedViewSize {
+        guard proposal.width == nil || proposal.height == nil else { return proposal }
+        let own = size(proposal: proposal, subviews: subviews)
+        var result = proposal
+        if result.width == nil, own.width > 0, own.width.isFinite { result.width = own.width }
+        if result.height == nil, own.height > 0, own.height.isFinite { result.height = own.height }
+        return result
+    }
+
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
         onMain { place(in: bounds, proposal: proposal, subviews: subviews) }
     }
 
     @MainActor private func place(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews) {
+        let proposal = placementProposal(proposal, subviews: subviews)
         let dimensions = subviews.map { $0.dimensions(in: proposal) }
         let horizontal = StackLayoutEngine.crossExtent(dimensions, guide: alignment.horizontal.key, axis: .vertical)
         let vertical = StackLayoutEngine.crossExtent(dimensions, guide: alignment.vertical.key, axis: .horizontal)
@@ -402,16 +415,27 @@ package enum _StackAxisLayout {
             sizes = StackLayoutEngine.idealSizes(subviews, axis: axis, crossProposal: cross)
         }
         var proposals: [ProposedViewSize] = []
-        let dimensions = zip(subviews.indices, sizes).map { index, size -> ViewDimensions in
+        var dimensions = zip(subviews.indices, sizes).map { index, size -> ViewDimensions in
             let subview = subviews[index]
             var p = ProposedViewSize.unspecified
-            // The share the child was offered, where it was offered one; else its size.
-            p[axis] = offers[index] ?? size[axis]
+            // The share the child was offered, where it was offered one; else its size, and
+            // nothing along the axis when the stack itself was offered nothing along it.
+            p[axis] = proposal[axis] == nil ? nil : offers[index] ?? size[axis]
             p[axis.perpendicular] = cross
             proposals.append(p)
             return subview.dimensions(in: p)
         }
-        let extent = StackLayoutEngine.crossExtent(dimensions, guide: guide, axis: axis)
+        var extent = StackLayoutEngine.crossExtent(dimensions, guide: guide, axis: axis)
+        // Offered nothing across its axis (under `fixedSize`, a row in a vertical scroll view),
+        // a stack is as large across as its largest child, and then offers every child that
+        // size across: a colour or a divider beside a 30 pt box in a row is 30 high, not its
+        // ideal 10 (layout/fixed-stack-cross). The lengths along the axis stay those of the
+        // first pass, which is what the stack's own size counts.
+        if cross == nil, extent.size > 0, extent.size.isFinite {
+            for index in proposals.indices { proposals[index][axis.perpendicular] = extent.size }
+            dimensions = zip(subviews, proposals).map { $0.dimensions(in: $1) }
+            extent = StackLayoutEngine.crossExtent(dimensions, guide: guide, axis: axis)
+        }
         return Plan(sizes: sizes, proposals: proposals, dimensions: dimensions, gaps: gaps, extent: extent)
     }
 
