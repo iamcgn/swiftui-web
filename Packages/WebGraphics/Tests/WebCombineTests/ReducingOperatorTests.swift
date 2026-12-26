@@ -29,6 +29,48 @@ private struct Boom: Error, Equatable {}
 
 private struct Point { var x: Int; var y: Int; var z: Int }
 
+/// A point on the tick scheduler's clock.
+private struct Tick: Strideable, Hashable {
+    typealias Stride = ImmediateScheduler.SchedulerTimeType.Stride
+    var count: Int
+    func distance(to other: Tick) -> Stride { Stride(other.count - count) }
+    func advanced(by n: Stride) -> Tick { Tick(count: count + n.magnitude) }
+    static func < (lhs: Tick, rhs: Tick) -> Bool { lhs.count < rhs.count }
+}
+
+/// A scheduler whose clock moves only when the test advances it; due actions run in time order.
+private final class TickScheduler: Scheduler, @unchecked Sendable {
+    typealias SchedulerTimeType = Tick
+    typealias SchedulerOptions = Never
+    private(set) var now = Tick(count: 0)
+    var minimumTolerance: Tick.Stride { .zero }
+    private var queued: [(at: Tick, order: Int, action: () -> Void)] = []
+    private var made = 0
+
+    func schedule(options: Never?, _ action: @escaping () -> Void) { enqueue(now, action) }
+    func schedule(after date: Tick, tolerance: Tick.Stride, options: Never?, _ action: @escaping () -> Void) {
+        enqueue(date, action)
+    }
+    func schedule(after date: Tick, interval: Tick.Stride, tolerance: Tick.Stride, options: Never?,
+                  _ action: @escaping () -> Void) -> any Cancellable {
+        enqueue(date, action)
+        return AnyCancellable {}
+    }
+    private func enqueue(_ date: Tick, _ action: @escaping () -> Void) {
+        made += 1
+        queued.append((date, made, action))
+    }
+    func advance(by steps: Int) {
+        let end = Tick(count: now.count + steps)
+        while let next = queued.filter({ $0.at <= end }).min(by: { ($0.at, $0.order) < ($1.at, $1.order) }) {
+            queued.removeAll { $0.order == next.order }
+            if now < next.at { now = next.at }
+            next.action()
+        }
+        now = end
+    }
+}
+
 @MainActor @Suite struct ReducingOperatorTests {
     @Test func reducingOperatorsAnswerWhenTheUpstreamFinishes() {
         let numbers = [3, 1, 4, 1, 5].publisher
@@ -127,5 +169,45 @@ private struct Point { var x: Int; var y: Int; var z: Int }
         let _: Publishers.TryFilter<Just<Int>> = Just(1).tryFilter { _ in true }
         let _: Publishers.MapKeyPath2<Just<Point>, Int, Int> = point.map(\.x, \.y)
         let _: Publishers.ReceiveOn<Just<Int>, ImmediateScheduler> = Just(1).receive(on: ImmediateScheduler.shared)
+    }
+
+    @Test func collectByTimeGroupsWhatEachIntervalCollected() {
+        let scheduler = TickScheduler()
+        let subject = PassthroughSubject<Int, Never>()
+        let grouped = collect(subject.collect(.byTime(scheduler, .seconds(2))))
+        subject.send(1)
+        subject.send(2)
+        scheduler.advance(by: 1)
+        #expect(grouped.values.isEmpty)
+        scheduler.advance(by: 1)
+        #expect(grouped.values == [[1, 2]])
+        // An interval with nothing in it sends nothing.
+        scheduler.advance(by: 2)
+        #expect(grouped.values == [[1, 2]])
+        subject.send(3)
+        subject.send(completion: .finished)
+        #expect(grouped.values == [[1, 2], [3]] && grouped.finished == 1)
+        // By time or count: a full group goes out at once.
+        let other = PassthroughSubject<Int, Never>()
+        let counted = collect(other.collect(.byTimeOrCount(scheduler, .seconds(5), 2)))
+        other.send(4)
+        other.send(5)
+        other.send(6)
+        #expect(counted.values == [[4, 5]])
+        scheduler.advance(by: 5)
+        #expect(counted.values == [[4, 5], [6]])
+        let _: Publishers.CollectByTime<PassthroughSubject<Int, Never>, TickScheduler> = other.collect(.byTime(scheduler, .seconds(1)))
+    }
+
+    @Test func measureIntervalSendsTheTimeBetweenValues() {
+        let scheduler = TickScheduler()
+        let subject = PassthroughSubject<String, Never>()
+        let measured = collect(subject.measureInterval(using: scheduler))
+        scheduler.advance(by: 3)
+        subject.send("a")
+        scheduler.advance(by: 2)
+        subject.send("b")
+        let start = Tick(count: 0)
+        #expect(measured.values == [start.distance(to: Tick(count: 3)), start.distance(to: Tick(count: 2))])
     }
 }
