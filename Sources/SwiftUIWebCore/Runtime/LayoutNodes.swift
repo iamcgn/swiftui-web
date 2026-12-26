@@ -374,6 +374,17 @@ package final class FrameNode<Content: View>: UnaryLayoutModifierNode<Content, _
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         _alignedOrigin(child, in: size, alignment: modifier.alignment)
     }
+
+    /// A frame of a set height keeps the default distances above and below, whatever its content
+    /// asks for: a text in one stands 8 from a divider, not its font's distance, while a frame of
+    /// a set width leaves them alone (layout/spacing-frames, ios/layout/spacing-frames).
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        var spacing = target.layoutSpacing
+        guard modifier.height != nil else { return spacing }
+        spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        for (key, value) in ViewSpacing().minima where key.edge == .top || key.edge == .bottom { spacing.minima[key] = value }
+        return spacing
+    }
 }
 
 @MainActor

@@ -16,6 +16,32 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | `Divider` thickness | 1 pt; fills the cross axis | `layout/divider` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
 
+## What a stack and a frame ask of their neighbours (macOS 27.0.1 and iOS 27.2, 2026-12-25)
+
+Measured between dividers in `layout/spacing-frames` and `ios/layout/spacing-frames` (two captures
+each, identical). A text stands 4.74 under a divider and 8.15 over one on macOS, 8.43 and 14.81 on
+iOS; a plain view 8 on both.
+
+| Between dividers | Above it | Below it |
+|---|---|---|
+| `HStack`, `VStack` or `ZStack` of texts | a text's (4.74 / 8.43) | a text's (8.15 / 14.81) |
+| `HStack` of texts and a plain view | not measured under a divider | a text's (8.15 / 14.81) |
+| `HStack { Spacer(); Color }` | 8 | 8 |
+| `VStack { Color; Text }` | 8: the first child's | a text's: the last child's |
+| `VStack { Text; Color }` | a text's: the first child's | 8: the last child's |
+| a text in `.frame(height: 40)` | 8 | 8 |
+| a row of texts in `.frame(height: 40)` | 8 | 8 |
+| a text in `.frame(width: 100)` | a text's | a text's |
+
+So a stack adds no preference of its own: along its axis it asks what its first child asks before
+it and what its last child asks after it; across its axis it asks what all its children ask,
+merged (`StackLayoutEngine.spacing(of:axis:)`). Before this a stack merged every child on every
+edge and added a zero default, which put a row of texts 8 under a divider on macOS and a column
+ending in a plain view a text's distance above what followed. A frame of a set height replaces
+the distances above and below with the default; a frame of a set width leaves them. Whether a set
+width resets the distances at the sides is not measured (a text's are the default there anyway),
+nor is a flexible frame's minimum or maximum height.
+
 ## Confirmed behaviours
 
 - Frames reported by `GeometryReader` are **not** pixel-rounded (`text/hello` has y = 40.75).
