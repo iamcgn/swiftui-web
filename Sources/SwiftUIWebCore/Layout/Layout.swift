@@ -80,6 +80,12 @@ extension Layout where Cache == Void {
 extension Layout {
     /// Combines the specified views into a single composite view using the layout algorithms of
     /// the custom layout container.
+    ///
+    /// Disfavored, so that a type that is a view as well as a layout (SwiftUI-Flow's `HFlow` and
+    /// `VFlow`) reads `Self(arguments) { content }` as its own initializer taking the content, not
+    /// as a layout made without it and then called. Swift 6.4.4 takes the second reading inside a
+    /// delegating `self.init(...) { ... }` and crashes lowering it.
+    @_disfavoredOverload
     nonisolated public func callAsFunction<V: View>(@ViewBuilder _ content: () -> V) -> some View {
         _LayoutView(layout: self, content: content())
     }

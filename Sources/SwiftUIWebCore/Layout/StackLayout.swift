@@ -379,9 +379,17 @@ package enum _StackAxisLayout {
             return plan.dimensions.contains { $0.explicitValue(guide) != nil } ? plan.extent.guide : nil
         }
         let first = VerticalAlignment.firstTextBaseline.key, last = VerticalAlignment.lastTextBaseline.key
-        guard axis == .horizontal, guide == first || guide == last else { return nil }
-        let values = plan.dimensions.map { dims in plan.extent.guide - dims[stackGuide] + dims[guide] }
-        return guide == first ? values.min() : values.max()
+        if axis == .horizontal, guide == first || guide == last {
+            let values = plan.dimensions.map { dims in plan.extent.guide - dims[stackGuide] + dims[guide] }
+            return guide == first ? values.min() : values.max()
+        }
+        // Any other guide across a vertical stack: the mean of the children's explicit values,
+        // where they sit in the stack, and none when no child has one (SwiftUI's default merge;
+        // groupbox/form: a box holding a labelled row lines its control column up with the
+        // form's, a toggle beside it having no say).
+        guard axis == .vertical else { return nil }
+        let values = plan.dimensions.compactMap { dims in dims.explicitValue(guide).map { plan.extent.guide - dims[stackGuide] + $0 } }
+        return values.isEmpty ? nil : values.reduce(0, +) / CGFloat(values.count)
     }
 
     /// A `VStack`'s text baselines run along its axis: the first child's first baseline and the

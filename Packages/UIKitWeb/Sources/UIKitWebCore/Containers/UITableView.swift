@@ -273,6 +273,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
 
     public init(frame: CGRect, style: Style) {
         self.style = style
+        cardMargin = style == .insetGrouped && !UIKitScene.shared._usesIOS26Metrics ? 4 : 0
         super.init(frame: frame)
         // The grouped ground is (242, 242, 247) on the iPhone (uikit/table/grouped).
         backgroundColor = style == .plain ? .systemBackground : UIColor(_light: RGBA(r: 242, g: 242, b: 247), _dark: .black)
@@ -808,6 +809,11 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     var isGrouped: Bool { style != .plain }
     /// The inset grouped style's cards sit 16 in.
     var cardInset: CGFloat { style == .insetGrouped ? 16 : 0 }
+    /// How much further in than 16 an inset grouped card's content, headers and footers sit:
+    /// 4 on iOS 27.2, where everything starts 20 inside the card's edge and ends 20 before the
+    /// other (measured, uikit/table/grouped), none on the iOS 26 baseline. Read when the table
+    /// is made, as the switch reads its metrics.
+    let cardMargin: CGFloat
     static let cardCornerRadius: CGFloat = 26
 
     open override func layoutSubviews() {
@@ -872,7 +878,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
                 view.style = style
                 let height: CGFloat = headerTitle == nil ? (section == 0 ? 35 : 35) : (section == 0 ? 55.5 : 38)
                 view.frame = CGRect(x: 0, y: y, width: width, height: height)
-                view.inset = cardInset
+                view.inset = cardInset + cardMargin
                 addSubview(view)
                 headerViews[section] = view
                 y += height
@@ -924,9 +930,9 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
                 view.textLabel?.text = footerTitle
                 view.isHeader = false
                 view.style = style
-                view.inset = cardInset
+                view.inset = cardInset + cardMargin
                 // 4.5 above and below the label, which is 21 tall for one 13 pt line (uikit/table/grouped).
-                let text = view.textLabel?.sizeThatFits(CGSize(width: rowWidth - 32, height: .greatestFiniteMagnitude)).height ?? 0
+                let text = view.textLabel?.sizeThatFits(CGSize(width: rowWidth - 32 - 2 * cardMargin, height: .greatestFiniteMagnitude)).height ?? 0
                 let height = max(21, text) + 9
                 view.frame = CGRect(x: 0, y: y, width: width, height: height)
                 addSubview(view)
@@ -1021,6 +1027,7 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
         guard let dataSource else { return UITableViewCell(style: .default, reuseIdentifier: nil) }
         let cell = retainedCells.removeValue(forKey: path) ?? dataSource.tableView(self, cellForRowAt: path)
         cell.tableStyle = style
+        cell.cardMargin = cardMargin
         cell.isFirstInSection = path.row == 0
         cell.isLastInSection = path.row == rows - 1
         return cell
@@ -1220,6 +1227,8 @@ open class UITableViewCell: UIView {
     open var indentationLevel = 0
     open var separatorInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 0)
     var tableStyle: UITableView.Style = .plain
+    /// The table's `cardMargin`: the row's content is laid out this much inside each side.
+    var cardMargin: CGFloat = 0 { didSet { if cardMargin != oldValue { setNeedsLayout() } } }
     var isFirstInSection = false
     var isLastInSection = false
 
@@ -1541,7 +1550,8 @@ open class UITableViewCell: UIView {
     open override func layoutSubviews() {
         super.layoutSubviews()
         updateConfigurationIfNeeded()
-        let width = bounds.width
+        // Laid out in the row less the card's margin on each side, then moved in by it.
+        let width = bounds.width - 2 * cardMargin
         // The content view ends where the accessory starts (16 from the right for a chevron,
         // 18.5 for a checkmark), else spans the row. Editing hides the accessory: the content
         // starts 40 in and ends before the reorder grip (43 from the right) or at the edge.
@@ -1602,14 +1612,17 @@ open class UITableViewCell: UIView {
                 detail.textAlignment = .right
             }
         }
-        mirrorForRightToLeft(contentWidth: contentWidth, accessoryWidth: accessory.width)
+        mirrorForRightToLeft(contentWidth: contentWidth, accessoryWidth: accessory.width, width: width)
+        if cardMargin != 0 {
+            contentView.frame.origin.x += cardMargin
+            accessoryView?.frame.origin.x += cardMargin
+        }
     }
 
     /// Right-to-left (uikit/table/rtl, approximate: the mirror of the left-to-right layout):
     /// the content view and accessory swap sides, the labels right-align within the content.
-    private func mirrorForRightToLeft(contentWidth: CGFloat, accessoryWidth: CGFloat) {
+    private func mirrorForRightToLeft(contentWidth: CGFloat, accessoryWidth: CGFloat, width: CGFloat) {
         guard effectiveUserInterfaceLayoutDirection == .rightToLeft else { return }
-        let width = bounds.width
         contentView.frame = CGRect(x: width - contentView.frame.maxX, y: 0, width: contentView.frame.width, height: contentView.frame.height)
         if let accessoryView { accessoryView.frame.origin.x = width - accessoryView.frame.maxX }
         for label in [textLabel, detailTextLabel].compactMap({ $0 }) {
@@ -1631,7 +1644,8 @@ open class UITableViewCell: UIView {
             }
         }
         let ink = UIColor.tertiaryLabel.rgba(for: userStyle)
-        let contentWidth = contentView.bounds.width
+        // The accessory starts where the content view ends, a card's margin in.
+        let contentWidth = contentView.bounds.width + cardMargin
         if isEditing {
             // The editing control: a 22 pt red (delete) or green (insert) circle centred at
             // (28, 22) with a white minus or plus, and the grip: three grey lines 23 wide.
@@ -1684,6 +1698,8 @@ open class UITableViewCell: UIView {
             // The separator starts where the content's text does (56 after a list content symbol).
             var left = max(separatorInset.left, (configuredContent?.view as? UIListContentView)?.textLeading ?? 0)
             var right: CGFloat = tableStyle == .plain ? 16 : (accessorySize.width > 0 ? 16 : 0)
+            left += cardMargin
+            if right > 0 { right += cardMargin }
             if rightToLeft { swap(&left, &right) }
             let line = context.absoluteRect(CGRect(x: left, y: bounds.height - 1, width: bounds.width - left - right, height: 1))
             list.append(.fillRect(line, separatorColor))

@@ -55,7 +55,8 @@ public struct Slider<Label: View, ValueLabel: View>: View {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label).font(.system(size: PlatformMetrics.buttonLabelSize))),
                             content: AnyView(track), mode: .sliderColumns)
         case .grouped:
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(track), mode: .grouped)
+            // macOS (form/grouped-controls): the track takes the trailing 55 % of the row.
+            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(track), mode: profile.isIOS ? .grouped : .groupedSlider)
         }
     }
 }

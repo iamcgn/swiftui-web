@@ -91,7 +91,7 @@ at 47 % over a (117, 117, 130) 24 % fill.
 | Behaviour | Value | Fixture |
 |---|---|---|
 | `ScrollView` ignoring the top safe area | its probe frame is the safe one (116.5 down, 283.5 tall; 64 and 336 once collapsed) while its content starts at the window's top (row 0 at y 0) and `scrollTo(8, anchor: .top)` lands row 8 at y 0: the collapse grows nothing and shifts no offset | `ios/nav/ignores` |
-| `List` under the large title | rows 56 apart from 132.25 (the list 116.5 down with its 15.75 inset); `scrollTo(1, anchor: .top)` collapses the bar (56 ≥ 53) and UIKit re-anchors the row: row 1 at 73.25, 9.25 under the inline bar; `scrollTo(8)` lands row 8 at 79.75, 15.75 under it (the plain scroll view's row 8 lands 52.5 under it). Ours collapses the bar and keeps the content put, so the rows sit elsewhere after a programmatic scroll; the rows in view are compared only before the steps | `ios/nav/list-scroll` |
+| `List` under the large title | rows 56 apart from 132.25 (the list 116.5 down with its 15.75 inset); `scrollTo(1, anchor: .top)` collapses the bar (56 ≥ 53) and UIKit re-anchors the row: row 1 at 73.25, 9.25 under the inline bar; `scrollTo(8)` lands row 8 at 79.75, 15.75 under it (the plain scroll view's row 8 lands 52.5 under it). Measured again on iOS 27.2 for targets 1 to 5, grouped and plain alike (throwaway captures, 2026-12-25): targets 2 to 5 all land at 79.75, which is the row's 56 pt cell with its top under the bar (the text sits 15.75 into its cell), and only target 1 lands 6.5 further (73.25). Since 2026-12-25 an identified view in an iOS list row scrolls as its cell, so `row8` is exact in frames and compared by pixels (Tier C 0.50 %, the resting image 0.59 %). The cell lands under the collapsed bar even when the scroll itself collapses it, where a scroll view's content stays put 52.5 lower (`ios/nav/scroll`): `ios/nav/list-scroll-far` scrolls to row 3 from the expanded title (two identical captures; frames exact, Tier C 0.50 %; we landed it 52.5 low before); target 1's extra 6.5 is not reproduced and `row1` stays frames-only with its rows exempt | `ios/nav/list-scroll`, `ios/nav/list-scroll-far` |
 
 ## The navigation bar's glass (iOS 26)
 
@@ -133,8 +133,9 @@ Tier B in Chromium: `row1` 0.83 %, `row8` 0.62 %.
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint
 sits at the top, and the collapsed bar is the plain ground over a 0.5 pt hairline (230) at 64.
-The frames are the same on both. The runtime still paints iOS 26's glass, so the scrolled steps of
-`ios/nav/subtitle-scroll` are compared by frames only; the iOS 27 look is open.
+The frames are the same on both. The runtime paints iOS 27.2's bar since 2026-12-24 (above), and
+since 2026-12-25 the scrolled steps of `ios/nav/subtitle-scroll` are compared by pixels too:
+Tier C `row1` 0.78 %, `row2` 0.65 %, `row8` 0.63 %.
 
 The large title's line starts 64 down (`ios/nav/basic` pixels: the S of "Settings" spans 76 to
 101; it was drawn 1.5 lower until 2026-12-23).

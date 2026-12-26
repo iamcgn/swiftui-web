@@ -1,0 +1,39 @@
+{
+  "fixture" : "symbol\/variable-value",
+  "frames" : {
+    "cellularbars" : {
+      "height" : 44,
+      "width" : 250,
+      "x" : 5,
+      "y" : 98
+    },
+    "chart.bar.fill" : {
+      "height" : 44,
+      "width" : 250,
+      "x" : 5,
+      "y" : 142
+    },
+    "plain" : {
+      "height" : 44,
+      "width" : 250,
+      "x" : 5,
+      "y" : 186
+    },
+    "speaker.wave.3" : {
+      "height" : 44,
+      "width" : 250,
+      "x" : 5,
+      "y" : 54
+    },
+    "wifi" : {
+      "height" : 44,
+      "width" : 250,
+      "x" : 5,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 260
+  }
+}

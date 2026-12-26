@@ -116,5 +116,23 @@ public enum ListFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges]
+    /// `.visible` asked of rows where the style draws no line: the last row, the first row, the
+    /// rows around a section header.
+    public static let separatorVisible = Fixture("list/separator-visible", size: CGSize(width: 320, height: 320)) {
+        List {
+            Text("Apple").listRowSeparator(.visible).probe("r0")
+            Text("Apple").probe("r1")
+            Section("Fruit") {
+                Text("Apple").listRowSeparator(.visible).probe("r2")
+                Text("Apple").listRowSeparator(.visible).probe("r3")
+            }
+            Section("Fruit") {
+                Text("Apple").probe("r4")
+                Text("Apple").listRowSeparator(.visible).probe("r5")
+            }
+        }
+        .probe("list")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible]
 }

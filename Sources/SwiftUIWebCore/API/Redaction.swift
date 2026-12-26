@@ -74,30 +74,41 @@ extension View {
 package enum _Placeholder {
     /// The advance every character takes in a placeholder layout, spaces included, measured
     /// per point size (`redacted/widths`, 2026-09-04; SF's optical sizes make it no fixed
-    /// fraction of the size); sizes in between interpolate, beyond the ends scale.
-    private static let advances: [(size: CGFloat, glyph: CGFloat, space: CGFloat)] = [
-        (11, 5.45, 5.45), (13, 6.30, 6.30), (17, 7.90, 7.90), (22, 10.50, 10.50), (26, 12.95, 12.95),
+    /// fraction of the size); sizes in between interpolate, beyond the ends scale. 6.293 at
+    /// 13 pt: six characters are 38 wide, eleven 69 and thirteen 82 (`redacted/placeholder`,
+    /// `redacted/views`, 2026-12-23), which leaves 6.292 to 6.295.
+    private static let advances: [Advance] = [
+        (11, 5.45), (13, 6.293), (17, 7.90), (22, 10.50), (26, 12.95),
+    ]
+    /// The rounded design's advance is wider (`redacted/fonts`, 2026-12-23: ten characters
+    /// 59.5, 69, 87, 111 and 131 wide).
+    private static let roundedAdvances: [Advance] = [
+        (11, 5.95), (13, 6.90), (17, 8.70), (22, 11.10), (26, 13.10),
+    ]
+    /// Every other font — the monospaced and serif designs and any named family (Menlo,
+    /// Georgia, Helvetica) — takes one narrower advance, whatever its own glyphs measure
+    /// (`redacted/fonts`: 53.5, 62.5, 78, 101 and 117.5). Weight and italic change none of them.
+    private static let otherAdvances: [Advance] = [
+        (11, 5.35), (13, 6.25), (17, 7.80), (22, 10.10), (26, 11.75),
     ]
 
     /// The character a placeholder layout is made of: one per character of the text, with no
     /// break opportunities, so lines wrap by character as SwiftUI's do.
     package static let character: Character = "\u{2588}"
 
-    private typealias Advance = (size: CGFloat, glyph: CGFloat, space: CGFloat)
+    private typealias Advance = (size: CGFloat, glyph: CGFloat)
 
-    private static func interpolate(_ size: CGFloat, _ value: (Advance) -> CGFloat) -> CGFloat {
-        if size <= advances[0].size { return value(advances[0]) * size / advances[0].size }
-        for i in 1..<advances.count where size <= advances[i].size {
-            let a = advances[i - 1], b = advances[i]
-            let t = (size - a.size) / (b.size - a.size)
-            return value(a) + (value(b) - value(a)) * t
+    package static func advance(for font: ResolvedFont) -> CGFloat {
+        let table = font.family == "system" ? advances : font.family == "system-rounded" ? roundedAdvances : otherAdvances
+        let size = font.size
+        if size <= table[0].size { return table[0].glyph * size / table[0].size }
+        for i in 1..<table.count where size <= table[i].size {
+            let a = table[i - 1], b = table[i]
+            return a.glyph + (b.glyph - a.glyph) * (size - a.size) / (b.size - a.size)
         }
-        let last = advances[advances.count - 1]
-        return value(last) * size / last.size
+        let last = table[table.count - 1]
+        return last.glyph * size / last.size
     }
-
-    package static func advance(for font: ResolvedFont) -> CGFloat { interpolate(font.size) { $0.glyph } }
-    package static func spaceAdvance(for font: ResolvedFont) -> CGFloat { interpolate(font.size) { $0.space } }
 
     /// The width a string takes in a placeholder layout: one advance per character, rounded to
     /// the nearest half point (nine characters at 6.3 make 56.5, not the 57 the layouter's
@@ -106,9 +117,20 @@ package enum _Placeholder {
         ((CGFloat(text.count) * advance(for: font)) * 2).rounded() / 2
     }
 
+    /// The bar's height: the default design's cap height; 0.7036 of the size in the rounded
+    /// design (15.5 at 22 pt where the default's is 16) and two thirds of it in every other font,
+    /// whatever its own capitals measure (7.5, 9, 11.5, 15 and 17.5 at 11, 13, 17, 22 and 26 pt
+    /// for the monospaced and serif designs and for Abel; `redacted/fonts`, 2026-12-23), each
+    /// rounded up to the half point.
     package static func barHeight(for font: ResolvedFont, profile: PlatformProfile) -> CGFloat {
-        let measured = profile.systemFontMetrics(for: font).capHeight
-        let capHeight = measured > 0 ? measured : font.size * 0.7046
+        let capHeight: CGFloat
+        switch font.family {
+        case "system":
+            let measured = profile.systemFontMetrics(for: font).capHeight
+            capHeight = measured > 0 ? measured : font.size * 0.7046
+        case "system-rounded": capHeight = font.size * 0.7036
+        default: capHeight = font.size * 0.666
+        }
         return (capHeight * 2).rounded(.up) / 2
     }
 
