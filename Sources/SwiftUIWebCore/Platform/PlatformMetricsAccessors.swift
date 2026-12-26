@@ -22,6 +22,10 @@ extension PlatformMetrics {
     package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
     package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
     package static var buttonTintedFillRedAlphaDark: Double? { current.buttonTintedFillRedAlphaDark }
+    package static var toggleButtonOnFillAlpha: Double { current.toggleButtonOnFillAlpha }
+    package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
+    package static var segmentedDisabledTextAlpha: Double { current.segmentedDisabledTextAlpha }
+    package static var gaugeAccessoryCapacityKeepsValueGap: Bool { current.gaugeAccessoryCapacityKeepsValueGap }
     package static var buttonTintedFillYellowAlpha: Double? { current.buttonTintedFillYellowAlpha }
     package static var buttonTintedDisabledFillAlpha: Double? { current.buttonTintedDisabledFillAlpha }
     package static var buttonTintedDisabledLabelAlpha: Double { current.buttonTintedDisabledLabelAlpha }

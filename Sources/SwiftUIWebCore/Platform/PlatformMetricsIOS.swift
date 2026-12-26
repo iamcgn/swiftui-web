@@ -202,6 +202,7 @@ extension PlatformMetricsTable {
         t.buttonTintedFillAlpha = 46.0 / 255
         t.buttonTintedFillAlphaDark = 64.0 / 255
         t.buttonTintedFillRedAlphaDark = 51.0 / 255
+        t.gaugeAccessoryCapacityKeepsValueGap = false
         t.buttonTintedFillYellowAlpha = 51.0 / 255
         t.buttonTintedDisabledFillAlpha = nil
         t.buttonProminentFill = nil

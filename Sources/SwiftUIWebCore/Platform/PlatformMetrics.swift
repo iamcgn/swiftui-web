@@ -240,6 +240,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var segmentedHeight: CGFloat = 24
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
+    package var segmentedDisabledSelectedFill = 35.0 / 255           // macOS, disabled: the selected segment reads this over the unchanged 20/255 track (button/disabled-more)
+    package var segmentedDisabledTextAlpha = 66.0 / 255              // ... and both titles are the ink at this alpha
     package var segmentedCornerRadius: CGFloat = 6
     // macOS 27 (picker/basic): the titles in the label colour, a 75/255 divider (26.2: 137,
     // 152 and 43)
@@ -332,6 +334,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var controlTintShade = 0.024                             // a tint in a checkbox, radio button or slider: this far towards black (white in dark); paint/tint, dark/tint
     package var buttonTintedFillAlpha = 13.0 / 255                   // a bordered button or pop-up under a tint: the tint at this alpha under a label in the tint (paint/tint)
     package var buttonTintedFillAlphaDark = 13.0 / 255
+    package var gaugeAccessoryCapacityKeepsValueGap = true            // macOS: an accessory capacity gauge with no current value label keeps the 6 pt under its bar (button/disabled-more); iOS does not
+    package var toggleButtonOnFillAlpha = 46.0 / 255                  // iOS: a button-style toggle that is on, the tint at this alpha in light and dark (ios/toggle/button-style)
     package var buttonTintedFillRedAlphaDark: Double? = nil          // iOS dark: a red tint's fill is fainter than the others' (ios/dark/tint-states)
     package var buttonTintedFillYellowAlpha: Double? = nil           // iOS light: a yellow tint's fill is stronger than the others' (ios/color/tint-states)
     package var buttonTintedDisabledFillAlpha: Double? = 7.0 / 255   // macOS: a disabled bordered button under a tint keeps the tint, the fill at this alpha (paint/tint-states); nil: the plain disabled look (iOS)

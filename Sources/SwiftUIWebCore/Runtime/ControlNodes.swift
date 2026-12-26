@@ -144,7 +144,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
             // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
             // macOS: the ink at the segment alpha, white in dark (dark/form-grouped: 228 over the 80 pill).
-            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : alpha / 2)
+            // Disabled on macOS (button/disabled-more): both titles at 66/255.
+            let disabledAlpha = isIOS ? alpha / 2 : PlatformMetrics.segmentedDisabledTextAlpha
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : disabledAlpha)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
@@ -517,8 +519,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let alpha = environment._isDark ? PlatformMetrics.segmentedTintAlphaDark : PlatformMetrics.segmentedFill
             list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: enabled ? alpha : alpha / 2)))
         } else {
-            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
-                                   black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+            // A disabled control keeps its track (button/disabled-more: 20/255 either way).
+            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius, black(PlatformMetrics.segmentedFill)))
         }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
@@ -526,8 +528,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
-                : black(Self.over(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill,
-                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2))
+                : black(Self.over(PlatformMetrics.segmentedFill,
+                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedDisabledSelectedFill))
             list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens

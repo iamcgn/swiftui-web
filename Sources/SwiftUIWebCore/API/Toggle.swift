@@ -348,22 +348,56 @@ struct _SwitchToggleBody: View {
 struct _ButtonToggleBody: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.self) private var environment
 
     var body: some View {
+        if environment.platformProfile.isIOS { iOSBody } else { macBody }
+    }
+
+    /// macOS: off, a bordered button; on, filled with the control accent under a white label.
+    /// Disabled (button/disabled-more): the off one a disabled bordered button (the fill at
+    /// half, the label at a third), the on one the accent at 176/255 under a white label at
+    /// half, as a disabled prominent button.
+    private var macBody: some View {
         let on = configuration.isOn
+        let metrics = environment.platformProfile.metrics
         // toggle/styles `buttonOn`: the control accent, (0, 120, 249) on macOS 27.
         let fill = environment._controlAccent
         let accent = Color(red: fill.red, green: fill.green, blue: fill.blue, opacity: fill.alpha)
-        configuration.label
+        let label: Color? = on
+            ? Color.white.opacity(isEnabled ? 1 : metrics.buttonProminentDisabledLabelAlpha)
+            : (isEnabled ? nil : Color.primary.opacity(metrics.buttonDisabledLabelAlpha))
+        let background: Color = on
+            ? accent.opacity(isEnabled ? 1 : metrics.buttonProminentDisabledFillAlpha)
+            : PlatformMetrics.buttonFill.opacity(isEnabled ? 1 : metrics.buttonDisabledFillAlpha)
+        return configuration.label
             .font(.system(size: PlatformMetrics.buttonLabelSize))
-            .foregroundColor(on ? Color.white : (isEnabled ? nil : Color.primary.opacity(PlatformMetrics.disabledLabelOpacity)))
+            .foregroundColor(label)
             .padding(.horizontal, PlatformMetrics.buttonHorizontalPadding)
             .padding(.vertical, PlatformMetrics.buttonVerticalPadding)
             .frame(minHeight: PlatformMetrics.buttonHeight)
-            .background(
-                RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular)
-                    .fill(on ? accent : PlatformMetrics.buttonFill))
+            .background(RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular).fill(background))
+    }
+
+    /// iOS 27.2 (ios/toggle/button-style): a bordered button's capsule and sizes; on, the tint
+    /// at 46/255 (in dark too) under a label in the tint; off, the label alone. Disabled, the
+    /// label is the disabled ink and the on fill stays.
+    private var iOSBody: some View {
+        let metrics = environment.platformProfile.metrics
+        let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true)
+        let tint = environment._tint ?? Color.accentColor
+        let label = isEnabled ? tint : Color.primary.opacity(metrics.disabledLabelOpacity)
+        return configuration.label
+            .font(size.font)
+            .foregroundColor(label)
+            .environment(\._placeholderInk, label.opacity(metrics.placeholderTintedInkAlpha))
+            .padding(.horizontal, size.horizontal)
+            .padding(.vertical, size.vertical)
+            .frame(minHeight: size.height)
+            .background(Capsule().fill(configuration.isOn ? tint.opacity(metrics.toggleButtonOnFillAlpha) : Color.clear))
+            .modifier(_PlainSpacingModifier())
     }
 }
 

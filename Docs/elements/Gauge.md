@@ -86,3 +86,7 @@ knob track are not measured in dark.
 
 Marked value labels, the watchOS tinted accessory looks, the exact marker halo radius and the
 sub-pixel snapping of the ring labels.
+
+2026-12-26 (`button/disabled-more` `gauge`; macOS 27.0.1): an accessory linear capacity gauge with
+a label and no current value label is 36 tall on macOS, the gap for the value row kept under the
+bar (`gaugeAccessoryCapacityKeepsValueGap`); on iOS it is not kept (`ios/controls/disabled-more`).
