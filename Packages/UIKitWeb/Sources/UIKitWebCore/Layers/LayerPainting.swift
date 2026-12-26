@@ -146,6 +146,13 @@ extension CALayer {
         let paintedContents = false
         #endif
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
+        // What a page script draws beneath the canvas for this view (a MapLibre map) shows
+        // through its frame, cleared here, under its subviews and what is painted after it.
+        if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind {
+            list.append(.beginBlend(.destinationOut, bounds: rect))
+            list.append(.fillRect(rect, .black))
+            list.append(.endGroup)
+        }
         for layer in (sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
             layer.paint(into: &list, context: child, style: effective)
         }

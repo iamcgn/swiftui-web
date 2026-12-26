@@ -39,3 +39,10 @@ Objective-C targets for 2 errors in the corpus).
   Sweeps only compile.
 - A web version has to follow the library's API as apps call it, so it grows as the sweep shows
   new calls, like the framework modules do.
+- MapLibre's map is a page element beneath the canvas (`HostElement.Kind.script`), not painted
+  into it. The map view clears its frame on the canvas, so annotation views, ornaments and app
+  overlays still paint above the map. The app's own gestures move the camera, and the page's
+  map follows; the map element takes no input itself.
+- MapLibre GL JS 5.24.1 loads from jsDelivr with its integrity hash, only when a map first
+  shows: about 275 KB compressed for a page with a map, nothing for one without. Tiles,
+  glyphs and sprites come from wherever the app's style points; we name no tile service.

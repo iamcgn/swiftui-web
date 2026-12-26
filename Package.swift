@@ -78,6 +78,7 @@ let package = Package(
         .library(name: "LinkPresentation", targets: ["LinkPresentation"]),
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
         // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
+        .library(name: "MapLibre", targets: ["MapLibre"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
         .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
         .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
@@ -212,17 +213,17 @@ let package = Package(
         // Its event queries take an `NSPredicate`, which Apple's Foundation declares and WebCoreData holds here.
         .target(name: "EventKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), "CoreLocation",
                                                  .product(name: "WebGraphics", package: "WebGraphics", condition: .when(platforms: [.wasi, .linux])),
-                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // The system's event viewer, editor and calendar chooser as UIKit controllers.
         .target(name: "EventKitUI", dependencies: ["EventKit", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The address book is out of a page's reach: access is declined, the contact types are values.
         .target(name: "Contacts", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
-                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // The system's contact picker and contact card as UIKit controllers.
         .target(name: "ContactsUI", dependencies: ["Contacts", .product(name: "UIKit", package: "UIKitWeb"),
-                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Transferable and its representations, below SwiftUI as on Apple's platforms (SwiftUIWebCore
         // re-exports it), so a model file can import it on its own.
@@ -314,6 +315,10 @@ let package = Package(
         // Weather: the service's queries and values; requests fail, as a page can't reach Apple's service.
         .target(name: "WeatherKit", dependencies: ["CoreLocation", .product(name: "WebFoundation", package: "WebGraphics")],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // MapLibre (decision 0029): its map view, style, sources, layers, shapes and expressions.
+        .target(name: "MapLibre", dependencies: ["CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"),
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
         // browser's image decoders, with its WebP coder and SwiftUI views.
         .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
@@ -345,7 +350,7 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Health data: none, as a page has no health store. Its queries take an `NSPredicate`.
         .target(name: "HealthKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
-                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Game Center: no one is signed in, as a page has no Game Center account.
         .target(name: "GameKit", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],
@@ -437,7 +442,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "MapLibre", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
             // SwiftUICore, and under Swift 6.4's build system its extension members reached these

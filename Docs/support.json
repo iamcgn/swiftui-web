@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23",
+  "generated": "2026-12-26",
   "sections": [
     {
       "title": "App lifecycle",
@@ -3492,6 +3492,12 @@
           "status": "partial",
           "notes": "pf-everyday (2026-11-29, Thunderbird's mail setup): a page has no DNS-SD daemon and cannot send a DNS query, so every operation that needs one answers kDNSServiceErr_ServiceNotRunning and leaves its reference empty, as on a system where mDNSResponder is not running. TXT records are built, read and walked, and full names are constructed with their escapes, as on Apple's platforms.",
           "noFixture": "Nothing to draw: no lookup can run in a browser; the sweep builds the packages that use it."
+        },
+        {
+          "api": "MapLibre: MLNMapView, MLNStyle, sources, layers, shapes and features (decision 0029)",
+          "status": "partial",
+          "notes": "MapLibre Native's iOS API over MapLibre GL JS 5.24.1, the web build of the same renderer, drawn beneath the canvas at the map view's frame (loaded from jsDelivr with its integrity hash when a map first shows); the map view clears its frame so annotation views, ornaments and overlays paint above it; panning, pinching, rotating and double tapping move the camera; the style the app loads or builds (sources, layers, expressions, its images) is what the page draws. Custom style layers (MLNCustomStyleLayer, which apps draw with Metal) are left out of the map: the web has no Metal device, so their draw(in:with:) is never called and the map shows without them (OscarWeather's radar and wind layers, 2026-12-26). visibleFeatures and rendered-feature queries are not answered from the page yet.",
+          "noFixture": "MapLibreTests (the page's state, its messages, gestures) and FrameworksTests.aScriptDrawnViewIsAnElementBeneathItsClearedFrameAndHearsThePage; the map itself is the page's, drawn from tiles the app's style names."
         }
       ]
     }
