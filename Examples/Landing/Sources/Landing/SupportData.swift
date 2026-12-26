@@ -34,6 +34,7 @@ struct SupportFramework: Identifiable {
 
 enum SupportData {
     static let generated = "2026-12-26"
+    static let generated = "2026-12-23"
     static let counts: [SupportStatus: Int] = [.full: 91, .partial: 279, .approximate: 17, .stub: 23, .missing: 1]
     static var total: Int { counts.values.reduce(0, +) }
     static let frameworks: [SupportFramework] = [

@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/list\/section-separator-tint-edges",
+  "frames" : {
+    "e1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 82.25
+    },
+    "f1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 204.75
+    },
+    "g1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 327.25
+    },
+    "h1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 449.75
+    },
+    "list" : {
+      "height" : 520,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 320
+  }
+}

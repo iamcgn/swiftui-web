@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/labeled\/stack",
+  "frames" : {
+    "control" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 206.5
+    },
+    "customValue" : {
+      "height" : 24.5,
+      "width" : 59.5,
+      "x" : 244.5,
+      "y" : 162.25
+    },
+    "stack" : {
+      "height" : 181,
+      "width" : 320,
+      "x" : 0,
+      "y" : 69.5
+    },
+    "string" : {
+      "height" : 24.5,
+      "width" : 288,
+      "x" : 16,
+      "y" : 85.5
+    },
+    "subtitle" : {
+      "height" : 21,
+      "width" : 53,
+      "x" : 16,
+      "y" : 177.5
+    },
+    "subtitled" : {
+      "height" : 48,
+      "width" : 288,
+      "x" : 16,
+      "y" : 150.5
+    },
+    "title" : {
+      "height" : 24.5,
+      "width" : 33,
+      "x" : 16,
+      "y" : 150.5
+    },
+    "toggle" : {
+      "height" : 28,
+      "width" : 61,
+      "x" : 243,
+      "y" : 206.5
+    },
+    "valueText" : {
+      "height" : 24.5,
+      "width" : 42,
+      "x" : 262,
+      "y" : 118
+    },
+    "view" : {
+      "height" : 24.5,
+      "width" : 288,
+      "x" : 16,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 320
+  }
+}

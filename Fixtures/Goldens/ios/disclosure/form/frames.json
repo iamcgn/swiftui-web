@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/disclosure\/form",
+  "frames" : {
+    "closed" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 50.75
+    },
+    "form" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "open" : {
+      "height" : 24.5,
+      "width" : 58,
+      "x" : 56,
+      "y" : 218.75
+    },
+    "row" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 274.75
+    },
+    "second" : {
+      "height" : 24.5,
+      "width" : 58,
+      "x" : 56,
+      "y" : 218.75
+    },
+    "shown" : {
+      "height" : 24.5,
+      "width" : 51.5,
+      "x" : 56,
+      "y" : 162.75
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}

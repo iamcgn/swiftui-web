@@ -594,6 +594,290 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
+    /// `.visible` on the first and last rows of a plain list without sections.
+    public static let listSeparatorVisiblePlain = Fixture("ios/list/separator-visible-plain", size: CGSize(width: 320, height: 300)) {
+        List {
+            Text("Apple").probe("r0").listRowSeparator(.visible)
+            Text("Apple").probe("r1")
+            Text("Apple").probe("r2").listRowSeparator(.visible)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The tint of a section's top line: from the section, from the row, and both.
+    public static let listSectionSeparatorTopTint = Fixture("ios/list/section-separator-top-tint", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .top)
+            Section("Fruit") { Text("Apple").probe("b1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .top) }
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue) }
+                .listSectionSeparatorTint(Color.green)
+            Section("Fruit") { Text("Apple").probe("d1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.green)
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Which edge's tint colours which line: a tint on one edge only, from the section and
+    /// from the row.
+    public static let listSectionSeparatorTintEdges = Fixture("ios/list/section-separator-tint-edges", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("e1").listRowSeparator(.visible) }
+                .listSectionSeparatorTint(Color.green, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("f1").listRowSeparator(.visible) }
+                .listSectionSeparatorTint(Color.green, edges: .top)
+            Section("Fruit") { Text("Apple").probe("g1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("h1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .bottom) }
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same questions on inset grouped cards, and a section tint without `.visible`.
+    public static let listSectionTintEdgesGrouped = Fixture("ios/list/section-tint-edges-grouped", size: CGSize(width: 320, height: 520)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("i1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .top)
+            Section("Fruit") { Text("Apple").probe("j1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red, edges: .bottom)
+            Section("Fruit") { Text("Apple").probe("k1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue, edges: .top) }
+            Section("Fruit") { Text("Apple").probe("l1"); Text("Apple").probe("l2") }
+                .listSectionSeparatorTint(Color.green)
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// `listSectionSeparator(.visible)` and tints on inset grouped cards.
+    public static let listSectionVisibleGrouped = Fixture("ios/list/section-visible-grouped", size: CGSize(width: 320, height: 600)) {
+        List {
+            Section("Fruit") { Text("Apple").probe("a1"); Text("Apple").probe("a2") }
+                .listSectionSeparator(.visible)
+            Section("Fruit") { Text("Apple").probe("b1") }
+                .listSectionSeparator(.visible)
+                .listSectionSeparatorTint(Color.red)
+            Section("Fruit") { Text("Apple").probe("c1").listRowSeparator(.visible).listRowSeparatorTint(Color.blue) }
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Group boxes in a stack on iOS: the card around the label and the content, the label's
+    /// font, the content's column, a box in a box, and the distances to their neighbours.
+    public static let groupBoxStack = Fixture("ios/groupbox/stack", size: CGSize(width: 320, height: 720)) {
+        VStack {
+            Text("Above").probe("above")
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            GroupBox {
+                Text("Plain content").probe("plainContent")
+                Text("Two").probe("two")
+            }
+            .probe("plain")
+            GroupBox {
+                Toggle("Enabled", isOn: .constant(true)).probe("toggle")
+                Text("Second").probe("second")
+            } label: { Text("Rows").probe("rowsLabel") }
+            .probe("rows")
+            GroupBox {
+                GroupBox {
+                    Text("Nested").probe("nested")
+                    GroupBox { Text("Deep").probe("deep") }.probe("third")
+                } label: { Text("Inner").probe("innerLabel") }
+                .probe("inner")
+            } label: { Text("Outer").probe("outerLabel") }
+            .probe("outer")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// Dividers on iOS: in a column, in a row, and at a set width.
+    public static let dividerBasic = Fixture("ios/divider/basic", size: CGSize(width: 320, height: 240)) {
+        VStack {
+            Text("Above").probe("above")
+            Divider().probe("h")
+            Text("Below").probe("below")
+            HStack {
+                Text("Left").probe("left")
+                Divider().probe("v")
+                Text("Right").probe("right")
+            }
+            .frame(height: 40)
+            .probe("row")
+            Divider().frame(width: 100).probe("short")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    public static let dividerDark = Fixture("ios/dark/divider", size: CGSize(width: 320, height: 120)) {
+        VStack {
+            Text("Above").probe("above")
+            Divider().probe("h")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
+    /// `layout/spacing-frames` on iOS, whose texts keep larger distances.
+    public static let spacingFrames = Fixture("ios/layout/spacing-frames", size: CGSize(width: 320, height: 720)) {
+        VStack {
+            Text("Above").probe("t1")
+            HStack { Text("Left"); Color.red.frame(width: 10, height: 10); Text("Right") }.probe("mixed")
+            Divider().probe("d1")
+            Text("Below").frame(height: 40).probe("tall")
+            Divider().probe("d2")
+            HStack { Text("Left"); Text("Right") }.probe("texts")
+            Divider().probe("d3")
+            Text("Above").frame(width: 100).probe("wide")
+            Divider().probe("d4")
+            HStack { Text("Left"); Color.red.frame(width: 10, height: 10); Text("Right") }.frame(height: 40).probe("mixedTall")
+            Divider().probe("d5")
+            VStack { Text("Left"); Text("Right") }.probe("column")
+            Divider().probe("d6")
+            ZStack { Text("Left"); Text("Right") }.probe("layers")
+            Divider().probe("d7")
+            HStack { Spacer(); Color.red.frame(width: 10, height: 10) }.probe("plain")
+            Divider().probe("d8")
+            VStack { Color.red.frame(width: 10, height: 10); Text("Right") }.probe("colorFirst")
+            Divider().probe("d9")
+            VStack { Text("Left"); Color.red.frame(width: 10, height: 10) }.probe("textFirst")
+            Divider().probe("d10")
+            Text("Below").probe("t2")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// Disclosure groups on iOS: closed, open, and with a custom label.
+    public static let disclosureBasic = Fixture("ios/disclosure/basic", size: CGSize(width: 320, height: 400)) {
+        VStack(alignment: .leading) {
+            DisclosureGroup("Closed") { Text("Hidden").probe("hidden") }.probe("closed")
+            DisclosureGroup("Open", isExpanded: .constant(true)) {
+                Text("Shown").probe("shown")
+                Text("Second").probe("second")
+            }
+            .probe("open")
+            DisclosureGroup(isExpanded: .constant(true)) { Text("Inside").probe("inside") } label: { Text("Custom").probe("customLabel") }
+                .probe("custom")
+            Text("Below").probe("below")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The same groups as rows of a form.
+    public static let disclosureForm = Fixture("ios/disclosure/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            DisclosureGroup("Closed") { Text("Hidden").probe("hidden") }.probe("closed")
+            DisclosureGroup("Open", isExpanded: .constant(true)) {
+                Text("Shown").probe("shown")
+                Text("Second").probe("second")
+            }
+            .probe("open")
+            Text("Apple").probe("row")
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    /// LabeledContent on iOS in a stack: a value string, a value view, and a label with a subtitle.
+    public static let labeledStack = Fixture("ios/labeled/stack", size: CGSize(width: 320, height: 320)) {
+        VStack {
+            LabeledContent("Version", value: "1.0").probe("string")
+            LabeledContent("Name") { Text("Value").probe("valueText") }.probe("view")
+            LabeledContent { Text("Custom").probe("customValue") } label: {
+                Text("Title").probe("title")
+                Text("Subtitle").probe("subtitle")
+            }
+            .probe("subtitled")
+            LabeledContent("Switch") { Toggle("", isOn: .constant(true)).labelsHidden().probe("toggle") }.probe("control")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The same rows in a form.
+    public static let labeledForm = Fixture("ios/labeled/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            LabeledContent("Version", value: "1.0").probe("string")
+            LabeledContent("Name") { Text("Value").probe("valueText") }.probe("view")
+            LabeledContent { Text("Custom").probe("customValue") } label: {
+                Text("Title").probe("title")
+                Text("Subtitle").probe("subtitle")
+            }
+            .probe("subtitled")
+            LabeledContent("Switch") { Toggle("", isOn: .constant(true)).labelsHidden().probe("toggle") }.probe("control")
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    /// Links on iOS: a title, a label with a symbol, a disabled one, and one in a form.
+    public static let linkBasic = Fixture("ios/link/basic", size: CGSize(width: 320, height: 420)) {
+        VStack(spacing: 0) {
+            VStack {
+                Link("Hello", destination: URL(string: "https://example.com")!).probe("title")
+                Link(destination: URL(string: "https://example.com")!) { Label("Site", systemImage: "globe") }.probe("label")
+                Link("Disabled", destination: URL(string: "https://example.com")!).disabled(true).probe("disabled")
+            }
+            .padding()
+            .probe("stack")
+            Form {
+                Link("In a form", destination: URL(string: "https://example.com")!).probe("row")
+                Text("Apple").probe("text")
+            }
+            .probe("form")
+        }
+    }.platform(.iOS)
+
+    /// Group boxes as rows of an iOS form and of a plain list.
+    public static let groupBoxForm = Fixture("ios/groupbox/form", size: CGSize(width: 320, height: 480)) {
+        Form {
+            Section("Fruit") {
+                GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+                Text("Apple").probe("row")
+            }
+            Section("Fruit") {
+                GroupBox { Text("Plain content").probe("plainContent") }.probe("plain")
+            }
+        }
+        .probe("form")
+    }.platform(.iOS)
+
+    public static let groupBoxList = Fixture("ios/groupbox/list", size: CGSize(width: 320, height: 360)) {
+        List {
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            Text("Apple").probe("row")
+            GroupBox { Text("Plain content").probe("plainContent") }.probe("plain")
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// The same cards in the dark style.
+    public static let groupBoxDark = Fixture("ios/dark/groupbox", size: CGSize(width: 320, height: 400)) {
+        VStack {
+            GroupBox { Text("Inside").probe("inside") } label: { Text("Settings").probe("label") }.probe("titled")
+            GroupBox {
+                GroupBox {
+                    Text("Nested").probe("nested")
+                    GroupBox { Text("Deep").probe("deep") }.probe("third")
+                } label: { Text("Inner").probe("innerLabel") }
+                .probe("inner")
+            } label: { Text("Outer").probe("outerLabel") }
+            .probe("outer")
+        }
+        .padding()
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
     /// The same modifiers in the inset grouped style, whose cards have no section separators.
     public static let listSectionSeparatorsGrouped = Fixture("ios/list/section-separators-grouped", size: CGSize(width: 320, height: 640)) {
         List {
@@ -643,7 +927,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
