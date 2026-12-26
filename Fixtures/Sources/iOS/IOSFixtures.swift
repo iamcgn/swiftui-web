@@ -927,7 +927,48 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// The gauge styles on iOS: the default linear capacity bar with its labels, and the
+    /// accessory styles.
+    public static let gaugeBasic = Fixture("ios/gauge/basic", size: CGSize(width: 320, height: 620)) {
+        VStack(spacing: 14) {
+            Gauge(value: 0.4) { Text("Battery").probe("bareLabel") }.probe("bare")
+            Gauge(value: 0.6) { Text("Level") } currentValueLabel: { Text("60%").probe("valueLabel") }.probe("value")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0").probe("min") } maximumValueLabel: { Text("100").probe("max") }
+                .probe("bounds")
+            Gauge(value: 0.5) { Text("Narrow") }.frame(width: 120).probe("narrow")
+            Gauge(value: 0.7) { Text("Tinted") }.tint(.red).probe("tinted")
+            Gauge(value: 0.4) { Text("Cap") }.gaugeStyle(.linearCapacity).probe("capacity")
+            Gauge(value: 0.8) { Text("Hidden") }.labelsHidden().probe("hidden")
+        }
+        .padding(20)
+        .probe("stack")
+    }.platform(.iOS)
+
+    /// The texts inside the rings carry no probes: Apple reports frames taller than their glyphs'
+    /// font (31 for the value, 16 for the end labels), which reads as larger text scaled to fit.
+    public static let gaugeAccessory = Fixture("ios/gauge/accessory", size: CGSize(width: 320, height: 440)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 14) {
+                Gauge(value: 0.4) { Text("A") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircular).probe("circular")
+                Gauge(value: 0.4) { Text("B") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircularCapacity).probe("circularCapacity")
+                Gauge(value: 0.3) { Text("C") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("100") }
+                    .gaugeStyle(.accessoryCircular).probe("circularBounds")
+                Gauge(value: 0.4) { Text("D") }.gaugeStyle(.accessoryCircular).probe("circularBare")
+            }
+            .probe("circulars")
+            Gauge(value: 0.4) { Text("Level") } currentValueLabel: { Text("40").probe("linearValue") }.gaugeStyle(.accessoryLinear).probe("linear")
+            Gauge(value: 0.4) { Text("Level").probe("capacityLabel") } currentValueLabel: { Text("40").probe("capacityValue") }.gaugeStyle(.accessoryLinearCapacity).probe("linearCapacity")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0").probe("linearMin") } maximumValueLabel: { Text("100").probe("linearMax") }
+                .gaugeStyle(.accessoryLinear).probe("linearBounds")
+            Gauge(value: 0.3) { Text("Range") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("100") }
+                .gaugeStyle(.accessoryLinearCapacity).probe("linearCapacityBounds")
+            Gauge(value: 0.6) { Text("Bare") }.gaugeStyle(.accessoryLinear).probe("linearBare")
+        }
+        .padding(20)
+        .probe("stack")
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

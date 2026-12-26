@@ -589,6 +589,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRingLabelSize: CGFloat = 11
     package var gaugeRingValueLift: CGFloat = 1                      // the centre value sits 1 pt above the centre
     package var gaugeRingEndOffset: CGFloat = 18.385                 // 26 / √2: the arc ends' x and y from the centre
+    package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
+    package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
+    package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
+    package var gaugeRingLabelWeight: Font.Weight = .regular
+    package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
+    package var gaugeFillsWithAccent = false                         // else green, or the tint
+    package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
+    package var gaugeAccessoryCapacityValueStyle: Font.TextStyle? = nil  // nil: gaugeAccessoryCapacityValueSize
+    package var gaugeAccessoryValueDesign: Font.Design = .default
+    package var gaugeRowSpacesAsAView = false                        // the bar's row keeps the default distances beside bounds labels
 
     // DatePicker (macOS 26.2: fixtures datepicker/*, Docs/elements/DatePicker.md; the compact height from 27)
     package var dateFieldHeight: CGFloat = 21                        // the field style

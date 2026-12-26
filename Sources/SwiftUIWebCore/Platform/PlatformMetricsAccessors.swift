@@ -432,6 +432,16 @@ extension PlatformMetrics {
     package static var gaugeRingLabelSize: CGFloat { current.gaugeRingLabelSize }
     package static var gaugeRingValueLift: CGFloat { current.gaugeRingValueLift }
     package static var gaugeRingEndOffset: CGFloat { current.gaugeRingEndOffset }
+    package static var gaugeRingLabelOffset: CGFloat { current.gaugeRingLabelOffset }
+    package static var gaugeRingLabelHeight: CGFloat? { current.gaugeRingLabelHeight }
+    package static var gaugeRingValueHeight: CGFloat? { current.gaugeRingValueHeight }
+    package static var gaugeRingLabelWeight: Font.Weight { current.gaugeRingLabelWeight }
+    package static var gaugeTrackColor: RGBA? { current.gaugeTrackColor }
+    package static var gaugeFillsWithAccent: Bool { current.gaugeFillsWithAccent }
+    package static var gaugeAccessoryCapacityBarHeight: CGFloat { current.gaugeAccessoryCapacityBarHeight }
+    package static var gaugeAccessoryCapacityValueStyle: Font.TextStyle? { current.gaugeAccessoryCapacityValueStyle }
+    package static var gaugeAccessoryValueDesign: Font.Design { current.gaugeAccessoryValueDesign }
+    package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
     package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
     package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }

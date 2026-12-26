@@ -172,6 +172,29 @@ extension PlatformMetricsTable {
         t.progressLabelSpacing = 4
         t.progressCircularIsSpinner = true
         t.progressRingRegularDiameter = 20
+        // Gauge (ios/gauge/basic, ios/gauge/accessory; iOS 27.2): a 16 pt capsule in the accent
+        // on a (115, 115, 123) 31/255 track; the accessory capacity bar is the progress bar's
+        // (4 pt, its label 4 over it and a caption value 4 under); the accessory track, knob
+        // and rings are the label colour itself, a capacity ring's track 89/255 of it; the
+        // accessory labels are 17 pt semibold rounded; a ring's value sits on its centre in a
+        // 31 pt frame, its end labels are 11 pt medium in 16 pt frames 20.3 under the centre.
+        t.gaugeBarCornerRadius = 8
+        t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
+        t.gaugeFillsWithAccent = true
+        t.gaugeRowSpacesAsAView = true
+        t.gaugeAccessoryCapacityBarHeight = 4
+        t.gaugeAccessorySpacing = 4
+        t.gaugeAccessoryValueExtraGap = 0
+        t.gaugeAccessoryCapacityValueStyle = .caption
+        t.gaugeAccessoryValueDesign = .rounded
+        t.gaugePrimaryAlpha = 1
+        t.gaugeRingTrackAlpha = 89.0 / 255
+        t.gaugeRingValueLift = 0
+        t.gaugeRingValueHeight = 31
+        t.gaugeRingLabelWeight = .medium
+        t.gaugeRingLabelHeight = 16
+        t.gaugeRingLabelOffset = 20.3
+        t.gaugeRingEndOffset = 17.98
         t.spinnerMaxAlpha = 98.0 / 255
         t.spinnerMinAlpha = 30.0 / 255
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over

@@ -1013,6 +1013,12 @@ extension TextMetricsRequests {
         for string in ["Version", "1.0", "Subtitle", "Switch", "Site"] { requests.append(TextMetricRequest(string, .style("body"))) }
         requests.append(TextMetricRequest("Subtitle", .style("subheadline")))
         requests.append(TextMetricRequest("In a form", .style("body"), width: 248))
+        // ios/gauge/basic, ios/gauge/accessory
+        for string in ["Battery", "Level", "60%", "Range", "30", "0", "100", "Narrow", "Tinted", "Cap", "Bare", "Hidden"] { requests.append(TextMetricRequest(string, .style("body"))) }
+        for string in ["40", "30"] { requests.append(TextMetricRequest(string, .style("caption"))) }
+        for string in ["40", "0", "100"] { requests.append(TextMetricRequest(string, .system(size: 17, weight: "semibold", design: "rounded"))) }
+        for string in ["40", "30"] { requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"))) }
+        for string in ["0", "100", "A", "D"] { requests.append(TextMetricRequest(string, .system(size: 11, weight: "medium", design: "default"))) }
         return requests
     }()
 }
