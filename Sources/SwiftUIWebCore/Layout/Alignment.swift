@@ -27,6 +27,24 @@ package struct AlignmentKey: Hashable, @unchecked Sendable {
     }
 
     package static func == (lhs: AlignmentKey, rhs: AlignmentKey) -> Bool { lhs.id == rhs.id && lhs.axis == rhs.axis }
+
+    /// Whether this is one of SwiftUI's own edge or centre guides. An explicit value for one of
+    /// those reaches only the container that aligns the view; it does not cross a stack to
+    /// whatever aligns the stack. A guide with an `AlignmentID` of the app's own does
+    /// (layout/guide-crossing, macOS 27.0.1).
+    package var isEdgeOrCentre: Bool {
+        id == ObjectIdentifier(HorizontalAlignment._Leading.self) || id == ObjectIdentifier(HorizontalAlignment._HCenter.self)
+            || id == ObjectIdentifier(HorizontalAlignment._Trailing.self) || id == ObjectIdentifier(VerticalAlignment._Top.self)
+            || id == ObjectIdentifier(VerticalAlignment._VCenter.self) || id == ObjectIdentifier(VerticalAlignment._Bottom.self)
+    }
+
+    /// Merges children's explicit values by the alignment's own rule (the mean unless its
+    /// `AlignmentID` says otherwise); nil when there are none.
+    package func merged(_ values: [CGFloat]) -> CGFloat? {
+        var result: CGFloat?
+        for (n, value) in values.enumerated() { type._combineExplicit(childValue: value, n, into: &result) }
+        return result
+    }
     package func hash(into hasher: inout Hasher) { hasher.combine(id); hasher.combine(axis) }
 }
 

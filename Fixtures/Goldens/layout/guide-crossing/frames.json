@@ -1,0 +1,153 @@
+{
+  "fixture" : "layout\/guide-crossing",
+  "frames" : {
+    "a" : {
+      "height" : 32,
+      "width" : 30,
+      "x" : 25,
+      "y" : 34
+    },
+    "aCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 25,
+      "y" : 25
+    },
+    "b" : {
+      "height" : 32,
+      "width" : 36,
+      "x" : 115,
+      "y" : 34
+    },
+    "bCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 115,
+      "y" : 25
+    },
+    "c" : {
+      "height" : 32,
+      "width" : 36,
+      "x" : 205,
+      "y" : 34
+    },
+    "cCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 205,
+      "y" : 25
+    },
+    "d" : {
+      "height" : 40,
+      "width" : 68,
+      "x" : 301,
+      "y" : 25
+    },
+    "dCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 295,
+      "y" : 25
+    },
+    "e" : {
+      "height" : 20,
+      "width" : 44,
+      "x" : 43,
+      "y" : 85
+    },
+    "eCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 25,
+      "y" : 85
+    },
+    "f" : {
+      "height" : 32,
+      "width" : 30,
+      "x" : 140,
+      "y" : 97
+    },
+    "fMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 140,
+      "y" : 91
+    },
+    "g" : {
+      "height" : 32,
+      "width" : 30,
+      "x" : 230,
+      "y" : 97
+    },
+    "gMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 240,
+      "y" : 91
+    },
+    "h" : {
+      "height" : 20,
+      "width" : 42,
+      "x" : 314,
+      "y" : 103
+    },
+    "hMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 324,
+      "y" : 97
+    },
+    "i" : {
+      "height" : 48,
+      "width" : 40,
+      "x" : 45,
+      "y" : 149
+    },
+    "iMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 60,
+      "y" : 143
+    },
+    "j" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 140,
+      "y" : 163
+    },
+    "jMark" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 150,
+      "y" : 157
+    },
+    "k" : {
+      "height" : 20,
+      "width" : 42,
+      "x" : 205,
+      "y" : 160
+    },
+    "kCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 205,
+      "y" : 145
+    },
+    "l" : {
+      "height" : 32,
+      "width" : 30,
+      "x" : 320,
+      "y" : 145
+    },
+    "lCell" : {
+      "height" : 50,
+      "width" : 80,
+      "x" : 295,
+      "y" : 145
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 400
+  }
+}

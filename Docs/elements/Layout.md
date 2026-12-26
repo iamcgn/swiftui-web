@@ -59,8 +59,28 @@ nor is a flexible frame's minimum or maximum height.
 - Flexible frame: with a proposal, the result is the clamped proposal when a `max` is given,
   otherwise the child size clamped by `min`; with no proposal, `ideal` wins (`layout/frame-flex`).
 - Modifiers applied to a `Group` apply to every element (`layout/group-modifier`).
-- Alignment guides: a stack's cross extent is the union of children aligned on the guide; the
-  stack reports that guide as explicit (`layout/alignment-guide`).
+- Alignment guides: a stack's cross extent is the union of children aligned on the guide
+  (`layout/alignment-guide`), and it reaches back to the guide's line when every child sits
+  past it (`layout/guide-crossing` `b`: guides of −6 and −10 make a 36 pt column, not 30).
+- Which explicit guides cross a stack (`layout/guide-crossing`, macOS 27.0.1, two identical
+  captures, 2026-12-26; cells `a` and `d` are agent 2b's findings, re-measured here):
+  - An **edge or centre guide** (`.leading`, `.center`, `.trailing`, `.top`, `.bottom`) stops
+    at the stack. A child's explicit value, set with `alignmentGuide` or answered by a custom
+    layout's `explicitAlignment`, moves that child inside the stack that aligns on the guide
+    and tells whoever aligns the stack nothing: an overlay (`a`, `b`, `k`, `l`), a frame
+    (`c`, `d`, `e`) or an outer stack (`f`). In `d` a row aligned on `.top` whose second
+    child answers a top of 10 is 40 tall with that child 10 above the others, and
+    `frame(alignment: .top)` still puts the row's top edge at the frame's.
+  - A **guide with an `AlignmentID` of the app's own** crosses: a column, a row, a `ZStack`
+    and a `GroupBox` each hand an outer stack aligned on that guide their child's value,
+    where the child sits (`g`, `h`, `j`, `i`: the marker lines up 10 pt into the blue box).
+    Several children merge by the guide's rule, the mean by default (the form's control
+    column through a `GroupBox`, `groupbox/form`).
+  - Text baselines cross as before (the topmost first and bottommost last baseline in a row,
+    the first child's first and last child's last in a column).
+  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack, two
+    children with different custom values in one stack (the mean is `groupbox/form`'s and the
+    default `AlignmentID` rule), right-to-left.
 
 ## Right-to-left layout (sw-rtl, measured 2026-10-09 on macOS 26.6, `layout/rtl-*`)
 
