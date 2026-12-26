@@ -151,7 +151,8 @@ import SwiftUIWebHeadless
         if case .fillGradient(_, let gradient, _) = faded[0] {
             #expect(gradient.stops.allSatisfy { $0.color.alpha == 0.5 })
         } else { Issue.record("\(faded)") }
-        for (style, alpha) in [(linear.secondary, 0.5), (linear.tertiary, 0.25), (linear.quaternary, 0.18), (linear.quinary, 0.18), (linear.secondary.opacity(0.5), 0.25)] {
+        for (style, alpha) in [(AnyShapeStyle(linear.secondary), 0.5), (AnyShapeStyle(linear.tertiary), 0.25), (AnyShapeStyle(linear.quaternary), 0.18),
+                               (AnyShapeStyle(linear.quinary), 0.18), (AnyShapeStyle(linear.secondary.opacity(0.5)), 0.25)] {
             if case .fillGradient(_, let gradient, _) = commands(Rectangle().fill(style).frame(width: 100, height: 50))[0] {
                 #expect(gradient.stops.allSatisfy { abs($0.color.alpha - alpha) < 1e-9 }, "\(alpha)")
             } else { Issue.record("no gradient at \(alpha)") }

@@ -112,10 +112,51 @@ extension ShapeStyle {
         _ModifiedGradientStyle(base: self, rect: rect)
     }
 
-    nonisolated public var secondary: _ModifiedGradientStyle<Self> { _ModifiedGradientStyle(base: self, alpha: 0.5) }
-    nonisolated public var tertiary: _ModifiedGradientStyle<Self> { _ModifiedGradientStyle(base: self, alpha: 0.25) }
-    nonisolated public var quaternary: _ModifiedGradientStyle<Self> { _ModifiedGradientStyle(base: self, alpha: 0.18) }
-    nonisolated public var quinary: _ModifiedGradientStyle<Self> { _ModifiedGradientStyle(base: self, alpha: 0.18) }
+    nonisolated public var secondary: HierarchicalShapeStyleModifier<Self> { HierarchicalShapeStyleModifier(base: self, level: 1) }
+    nonisolated public var tertiary: HierarchicalShapeStyleModifier<Self> { HierarchicalShapeStyleModifier(base: self, level: 2) }
+    nonisolated public var quaternary: HierarchicalShapeStyleModifier<Self> { HierarchicalShapeStyleModifier(base: self, level: 3) }
+    nonisolated public var quinary: HierarchicalShapeStyleModifier<Self> { HierarchicalShapeStyleModifier(base: self, level: 4) }
+}
+
+/// A style at one of the hierarchy's lower levels: `.secondary`, `.tertiary`, `.quaternary`
+/// or `.quinary` of another style, which draws it at that level's opacity.
+public struct HierarchicalShapeStyleModifier<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
+    package var base: Base
+    /// 1 for secondary through 4 for quinary.
+    package var level: Int
+
+    nonisolated package init(base: Base, level: Int) {
+        self.base = base
+        self.level = level
+    }
+
+    /// The opacity each level draws its base at.
+    nonisolated package var _alpha: Double {
+        switch level {
+        case 1: 0.5
+        case 2: 0.25
+        default: 0.18
+        }
+    }
+
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { base.resolveColor(in: environment) }
+
+    /// The same drawing as the base at this level's opacity.
+    nonisolated var _faded: _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: _alpha) }
+}
+
+extension HierarchicalShapeStyleModifier: _GradientStyle {
+    package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
+        _faded._resolveGradient(in: bounds, environment: environment)
+    }
+
+    package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        _faded._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
+    }
+
+    package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        _faded._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
+    }
 }
 
 extension _ModifiedGradientStyle {
