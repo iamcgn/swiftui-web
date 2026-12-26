@@ -74,9 +74,11 @@ private let pngHeader = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x
         #expect(player.currentFrameIndex == 1 && player.totalFrameCount == 2)
     }
 
-    @Test @MainActor func theImageViewPlaysTheFileAsItsAnimation() throws {
+    @Test @MainActor func theImageViewPlaysTheFileAsItsAnimation() {
         let view = SDAnimatedImageView()
-        view.image = try #require(SDAnimatedImage(data: twoFrameGIF))
+        let animated: SDAnimatedImage? = SDAnimatedImage(data: twoFrameGIF)
+        #expect(animated != nil)
+        view.image = animated
         #expect(view.animationImages?.count == 2 && view.animationRepeatCount == 3)
         #expect(abs(view.animationDuration - 0.3) < 0.001 && view.isAnimating && view.player != nil)
         view.stopAnimating()
