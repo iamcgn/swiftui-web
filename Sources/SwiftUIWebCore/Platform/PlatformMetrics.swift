@@ -137,7 +137,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
     package var textFieldBorderAlpha = 23.0 / 255
     package var textFieldDisabledFillAlpha = 192.0 / 255
-    package var textFieldPlainDisabledTextAlpha = 112.0 / 216         // button/disabled-inputs `plainField`: black at 112/255
+    package var textFieldPlainTextAlpha: Double? = 249.0 / 255        // macOS 27.0.1 (textfield/styles `plain`): black at 249/255; nil where the label colour stands
+    package var textFieldPlainPlaceholderAlpha: Double? = 191.0 / 255 // `plainEmpty`: black at 191/255
+    package var textFieldPlainDisabledTextAlpha = 112.0 / 249         // button/disabled-inputs `plainField`: black at 112/255
     package var secureBulletDiameter: CGFloat = 5.5
     package var secureBulletPitch: CGFloat = 8
     package var secureBulletInset: CGFloat = 1.5                  // first bullet's ink starts 7.5 pt in

@@ -95,6 +95,8 @@ extension PlatformMetrics {
     package static var disabledLabelOpacity: Double { current.disabledLabelOpacity }
     package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
     package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
+    package static var textFieldPlainTextAlpha: Double? { current.textFieldPlainTextAlpha }
+    package static var textFieldPlainPlaceholderAlpha: Double? { current.textFieldPlainPlaceholderAlpha }
     package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
     package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
     package static var calendarCardLine: CGFloat { current.calendarCardLine }

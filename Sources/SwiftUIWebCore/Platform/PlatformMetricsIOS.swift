@@ -86,6 +86,8 @@ extension PlatformMetricsTable {
         t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
+        t.textFieldPlainTextAlpha = nil
+        t.textFieldPlainPlaceholderAlpha = nil
         t.textFieldDisabledFillAlpha = 230.0 / 255                      // ios/controls/disabled-inputs `field`: (250, 250, 250) over the border
         t.stepperDisabledFill = 17.0 / 255
         t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill

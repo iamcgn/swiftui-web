@@ -133,7 +133,11 @@ import SwiftUIWebHeadless
         let plain = texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.plain).disabled(true)), "Abc")
         let rounded = texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.roundedBorder).disabled(true)), "Abc")
         #expect(plain.count == 1 && rounded.count == 1 && plain != rounded, "\(plain) \(rounded)")
-        #expect(plain.first?.hasPrefix("#000000@0.44") == true, "\(plain)")
+        #expect(plain.first?.hasPrefix("#000000@\(112.0 / 255)".prefix(13)) == true, "\(plain)")
+        // Enabled, a plain field's text is black at 249/255 and its prompt black at 191/255.
+        #expect(texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.plain)), "Abc") == ["#000000@\(249.0 / 255))"])
+        #expect(texts(commands(TextField("Abc", text: .constant("")).textFieldStyle(.plain)), "Abc") == ["#000000@\(191.0 / 255))"])
+        #expect(texts(commands(TextField("P", text: .constant("Abc")).textFieldStyle(.plain), iOS: true), "Abc") == ["#000000)"])
     }
 
     /// The editor's ground and text follow the appearance; iOS starts the text 14.5 lower.

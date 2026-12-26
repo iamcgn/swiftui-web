@@ -214,7 +214,11 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         if focused { paintSelection(into: &list, rect: rect, text: text) }
         if text.isEmpty {
             if !view.placeholder.isEmpty {
-                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                // macOS: a plain field's prompt is the ink at 191/255 in the light appearance
+                // (textfield/styles `plainEmpty`, textfield/vertical `reserved`).
+                let plainPrompt = bezel == .plain && !view.fitsText && !environment._isDark && view.searchSubmit == nil
+                    ? PlatformMetrics.textFieldPlainPlaceholderAlpha.map { environment._ink($0) } : nil
+                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, plainPrompt ?? ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
             }
         } else if view.isSecure {
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
@@ -233,6 +237,11 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             list.append(.fillRRect(bar.rect, cornerRadius: bar.radius, environment._placeholderColor))
         } else {
             var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
+            // macOS: a plain field's own text is the ink at 249/255, stronger than the label
+            // colour (textfield/styles `plain`, textfield/vertical).
+            if bezel == .plain, environment.foregroundColor == nil, let alpha = PlatformMetrics.textFieldPlainTextAlpha {
+                color = environment._ink(alpha)
+            }
             if !enabled && PlatformMetrics.textFieldDisabledDimsText {
                 // A plain field's text is half strength, a bezelled one's fainter (button/disabled-inputs).
                 color = color.multiplyingAlpha(by: bezel == .plain ? PlatformMetrics.textFieldPlainDisabledTextAlpha : PlatformMetrics.disabledLabelOpacity)
