@@ -2154,7 +2154,7 @@
         {
           "api": "UITab / UITabBarController(tabs:), tabs, selectedTab, tab(forIdentifier:)",
           "status": "partial",
-          "notes": "iOS 18 tabs: each tab's provider makes its controller once, the bar shows the tabs that are not hidden with their titles, images and badges, and selectedTab reads and sets the selection by tab (swift-navigation's bind(selectedTab:) in EhPanda); open: UITabGroup, UISearchTab, the sidebar and tab customization",
+          "notes": "iOS 18 tabs: each tab's provider makes its controller once, the bar shows the tabs that are not hidden with their titles, images and badges, and selectedTab reads and sets the selection by tab (swift-navigation's bind(selectedTab:) in EhPanda); tab groups and the search tab (2026-12-26): a UITabGroup is one tab of the bar holding child tabs (parent, children, selectedChild, defaultChildIdentifier, displayOrderIdentifiers and displayOrder), selecting a child selects the group with that child and selectedTab reads the child, the group's managingNavigationController (else its provider's controller, else the selected child's) shows in the bar under the group's title, tab(forIdentifier:) searches the groups, UISearchTab is titled Search with the magnifying glass, and the delegate hears tabBarController(_:shouldSelectTab:) and didSelectTab:previousTab:; open: the sidebar, tab customization (preferredPlacement, allowsHiding and isHiddenByDefault are accepted)",
           "noFixture": "The bar draws as UITabBarController's does (uikit/tabs/basic): NavigationBindingsTests holds the tabs, the provider and the selection."
         },
         {
