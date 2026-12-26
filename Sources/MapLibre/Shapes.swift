@@ -127,10 +127,11 @@ open class MLNShape: NSObject, MLNAnnotation, @unchecked Sendable {
 
 /// Lets `MLNShape(data:encoding:)` answer with the shape the GeoJSON describes (a feature
 /// collection, a polygon feature), as MapLibre's Objective-C factory does.
-public protocol _MLNGeoJSONDecodable: AnyObject {}
+/// (Not class-bound: only a protocol that isn't may assign `self` in an initializer.)
+public protocol _MLNGeoJSONDecodable {}
 extension MLNShape: _MLNGeoJSONDecodable {}
 
-extension _MLNGeoJSONDecodable where Self: MLNShape {
+extension _MLNGeoJSONDecodable {
     /// The shape GeoJSON bytes describe: a geometry, a feature or a feature collection.
     public init(data: Data, encoding: UInt) throws {
         guard let shape = try MLNShape.parse(data) as? Self else {

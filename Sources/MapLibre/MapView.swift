@@ -267,9 +267,8 @@ open class MLNMapView: UIView {
             return
         }
         styleTask = URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
-            nonisolated(unsafe) let failure = error
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.finishLoading(url: url, data: data, error: failure) }
+                MainActor.assumeIsolated { self?.finishLoading(url: url, data: data, error: error) }
             }
         }
         styleTask?.resume()
