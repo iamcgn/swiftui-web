@@ -198,4 +198,22 @@ private let collection = Data("""
         #expect(abs(still.x - point.x) < 1e-6 && abs(still.y - point.y) < 1e-6)
         #expect(recorder.events.allSatisfy { $0 == "will" || $0 == "did" } && !recorder.events.isEmpty)
     }
+
+    /// A layer the app draws itself, as OscarWeather's radar and wind layers do with Metal.
+    final class CountingLayer: MLNCustomStyleLayer, @unchecked Sendable {
+        var draws = 0
+        override func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) { draws += 1 }
+    }
+
+    @Test @MainActor func aCustomLayerIsLeftOutAndTheMapStillDraws() throws {
+        let map = try mapOnFileStyle()
+        let radar = CountingLayer(identifier: "radar")
+        map.style?.addLayer(radar)
+        radar.setNeedsDisplay()
+        guard case .script(_, _, let state)? = map._hostElementKind else { Issue.record("no element"); return }
+        let payload = String(try #require(state.split(separator: "\n", maxSplits: 1).last))
+        let style = try #require((try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])?["style"] as? [String: Any])
+        #expect((style["layers"] as? [[String: Any]])?.compactMap { $0["id"] as? String } == ["background"])
+        #expect(radar.draws == 0 && map.style?.layer(withIdentifier: "radar") === radar)
+    }
 }

@@ -1,6 +1,6 @@
 # Support matrix
 
-Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-progress.py`; edit the JSON, not this file. Anything not listed is not implemented. Every row that does something names the fixtures that prove it (`Fixtures/Goldens/<name>`; `demo/` and `probe/` fixtures have no golden and are checked by a probe or a test), or says why none can exist.
+Generated from `Docs/support.json` (last edited 2026-12-26) by `scripts/gen-progress.py`; edit the JSON, not this file. Anything not listed is not implemented. Every row that does something names the fixtures that prove it (`Fixtures/Goldens/<name>`; `demo/` and `probe/` fixtures have no golden and are checked by a probe or a test), or says why none can exist.
 
 | Status | Meaning |
 |---|---|
@@ -12,10 +12,10 @@ Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-prog
 
 | Framework | Rows | full | partial | approximate | stub | missing |
 |---|---|---|---|---|---|---|
-| SwiftUI | 259 | 49 | 173 | 13 | 23 | 1 |
+| SwiftUI | 260 | 49 | 174 | 13 | 23 | 1 |
 | UIKit | 73 | 28 | 41 | 4 | 0 | 0 |
 | Interop | 78 | 14 | 64 | 0 | 0 | 0 |
-| **All** | **410** | 91 | 278 | 17 | 23 | 1 |
+| **All** | **411** | 91 | 279 | 17 | 23 | 1 |
 
 ## App lifecycle
 
@@ -310,6 +310,7 @@ Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-prog
 | `NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)` | 🟢 partial | pf-everyday (2026-11-29, Thunderbird's NIOTransportServices and Lil Wallet's Starscream): the path monitor follows navigator.onLine and its online and offline events. A page has no sockets, so connections and listeners behave as on a device with no route: a started connection prepares and then waits with ENETDOWN until it is cancelled, when its pending sends and receives complete with ECANCELED; a started listener fails with ENETDOWN. Endpoints, addresses (parsed from text in both versions), ports, parameters, protocol options and TLS options (ALPN, server name, versions, verify block) are kept as set. Darwin's TCP and socket option names, and the length fields of socket addresses, come through Foundation and Network as on Apple platforms. Dispatch's DispatchSource is a class, so it can be imported by kind. | — Nothing to draw: no connection can open in a browser; the sweep builds the packages that use it. |
 | `CFHTTPMessage / CFStreamCreatePairWithSocketToHost / CFReadStream / CFWriteStream / kCFStream properties (CFNetwork), SSLContext (Security), CFErrorCreate, NSData.bytes, Data.advanced(by:)` | 🟢 partial | pf-everyday (2026-11-29, Lil Wallet's Starscream): an HTTP message is real. It is built from a method, URL and headers or a status line, parsed from bytes as they arrive (the header is complete at its blank line), and serialized as HTTP/1.1. A page has no sockets, so a socket stream pair opens into ENETDOWN and tells its delegate on the queue it was given. Stream properties are kept as set; a Secure Transport context only keeps its peer name. A copied value's autorelease(), retain() and release() return it unchanged, as Unmanaged's do (2026-12-04, EhPanda's CFHTTPMessageCopyRequestURL(_:)?.autorelease()). URLProtocol.setProperty(_:forKey:in:) and removeProperty(forKey:in:) keep a protocol's properties on the request, where property(forKey:in:) reads them (2026-12-04, EhPanda's domain fronting). | — Nothing to draw: no socket stream can open in a browser; the sweep builds the packages that use it. |
 | `DNSServiceQueryRecord / DNSServiceBrowse / DNSServiceResolve / DNSServiceRegister / DNSServiceGetAddrInfo / TXTRecord functions / DNSServiceConstructFullName (dnssd)` | 🟢 partial | pf-everyday (2026-11-29, Thunderbird's mail setup): a page has no DNS-SD daemon and cannot send a DNS query, so every operation that needs one answers kDNSServiceErr_ServiceNotRunning and leaves its reference empty, as on a system where mDNSResponder is not running. TXT records are built, read and walked, and full names are constructed with their escapes, as on Apple's platforms. | — Nothing to draw: no lookup can run in a browser; the sweep builds the packages that use it. |
+| `MapLibre: MLNMapView, MLNStyle, sources, layers, shapes and features (decision 0029)` | 🟢 partial | MapLibre Native's iOS API over MapLibre GL JS 5.24.1, the web build of the same renderer, drawn beneath the canvas at the map view's frame (loaded from jsDelivr with its integrity hash when a map first shows); the map view clears its frame so annotation views, ornaments and overlays paint above it; panning, pinching, rotating and double tapping move the camera; the style the app loads or builds (sources, layers, expressions, its images) is what the page draws. Custom style layers (MLNCustomStyleLayer, which apps draw with Metal) are left out of the map: the web has no Metal device, so their draw(in:with:) is never called and the map shows without them (OscarWeather's radar and wind layers, 2026-12-26). visibleFeatures and rendered-feature queries are not answered from the page yet. | — MapLibreTests (the page's state, its messages, gestures) and FrameworksTests.aScriptDrawnViewIsAnElementBeneathItsClearedFrameAndHearsThePage; the map itself is the page's, drawn from tiles the app's style names. |
 
 ## UIKit: views and layers
 
