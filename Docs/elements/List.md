@@ -335,3 +335,25 @@ Hover highlight, the pinned header's gradient shadow, the focused selection in d
 the lifted reorder row's exact look. Rows are lazy since 2026-10-12 (pf-perf): a `ForEach` in
 a list creates rows a viewport ahead of the visible region, as a lazy stack's does
 (`Docs/elements/Performance.md`).
+
+## iOS: a list set in from the window's edge (iOS 27.2, `ios/list/inset-margins`, 2026-12-26)
+
+Two identical simulator captures. A grouped list's cards are 16 pt from the list's edges
+only while the list reaches the window's edge. Forms padded 4, 12, 16 and 40 pt have their
+cards 12, 8, 8 and 8 pt from their own edge; a form padded 30 pt on the leading side only
+has its card 8 from the leading edge and 16 from the trailing one. A plain list padded
+12 pt starts its row content 8 in instead of 16. So each side keeps
+
+    max(8, 16 − the list's distance from the window's edge on that side)
+
+which is UIKit's layout margin: 16 from the window, never under 8 from the view itself.
+Row content stays 20 inside the card.
+
+Ours: `ListContentNode` reads its place in the window when it lays out and lays its rows
+out in a frame that reaches up to 8 pt (`listEdgeMarginGiven`) past its own on each side.
+A row is first measured at the unreduced margins, so a row whose text wraps within those
+last 16 pt may be measured one line taller than it is laid out.
+
+Not measured: a list in a split view column or a sheet (where the container, not the
+window, may set the margin), landscape safe-area insets, `contentMargins`, macOS (unchanged).
+

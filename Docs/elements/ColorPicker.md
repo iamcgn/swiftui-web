@@ -79,3 +79,23 @@ press with the well's colour (`#ff383c`) under the well, an `input` event recolo
 The exact corner curve (continuous radius 11 fits the profile within the pixel tolerance),
 `controlSize`, `tint`; the dark appearance's active frame colour (the focus ring's dark blue is
 used, unverified); the panel's own look is the host's.
+
+## iOS (iOS 27.2, `ios/colorpicker/basic`, 2026-12-26)
+
+Two identical simulator captures.
+
+- The picker is as wide as it is offered and 28 pt tall: the label (body) at the leading
+  edge, the well at the trailing edge; with `labelsHidden` it is the 28 × 28 well alone. In
+  a form it is the row's content (`ios/colorpicker/form`: 248 wide in a 320 pt form, a 58 pt row).
+- The well is a ring and a disc on one centre: the ring between radii 14 and 11, a 2 pt
+  gap, and a disc of the selected colour of radius 9. The disc is the colour as it is:
+  green at half opacity reads (0, 255, 0) at alpha 128, with nothing under it.
+- The ring is a rainbow, lighter toward the inside. At radius 12.5, every 30°
+  counter-clockwise from the trailing side: (232, 78, 77), (232, 140, 74), (232, 188, 74),
+  (228, 227, 71), (168, 228, 74), (120, 231, 92), (70, 231, 139), (73, 209, 199),
+  (85, 161, 232), (115, 78, 232), (163, 74, 217), (202, 74, 164).
+- A disabled picker is drawn exactly like an enabled one, label included.
+
+Ours paints the ring as 72 flat sectors between those twelve colours, without the radial
+lightening. Not measured: the pressed look, the sheet the well opens (ours opens the preset
+popover), dark mode, the least gap between a long label and the well.

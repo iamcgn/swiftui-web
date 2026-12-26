@@ -155,5 +155,9 @@ public enum DarkFixtures {
         .probe("form")
     }.colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome, divider, groupBox, formGrouped]
+    public static let accent = Fixture("dark/accent", size: CGSize(width: 320, height: 380)) { PaintFixtures.accentSamples(radio: true) }.colorScheme(.dark)
+    public static let accentKey = Fixture("dark/accent-key", size: CGSize(width: 320, height: 380)) { PaintFixtures.accentSamples(radio: true) }
+        .colorScheme(.dark).capturesWindow()
+
+    public static let all: [Fixture] = [accent, accentKey, systemColors, text, controls, list, images, chrome, divider, groupBox, formGrouped]
 }

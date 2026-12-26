@@ -58,6 +58,12 @@ package enum _Gregorian {
     package static func weekday(days z: Int) -> Int { (((z + 4) % 7) + 7) % 7 + 1 }
 
     package static func floorDiv(_ a: Int, _ b: Int) -> Int { a >= 0 ? a / b : -((-a + b - 1) / b) }
+    // Seconds since 1970 stay in `Double`: `Int` is 32 bits on wasm, where they pass its range
+    // in 2038 (and before 1901), and a day count times 86 400 passes it too.
+    /// The day number of a count of seconds since 1970.
+    package static func dayNumber(seconds: Double) -> Int { Int((seconds / 86400).rounded(.down)) }
+    /// The seconds since 1970 at the start of a day number.
+    package static func seconds(days: Int) -> Double { Double(days) * 86400 }
     package static func floorMod(_ a: Int, _ b: Int) -> Int { a - floorDiv(a, b) * b }
 }
 
@@ -86,9 +92,9 @@ package struct _CalendarMath: Hashable, Sendable {
     package func split(_ time: Double) -> (days: Int, secondOfDay: Int, nanosecond: Int) {
         let whole = time.rounded(.down)
         let nanosecond = Int(((time - whole) * 1e9).rounded())
-        let local = Int(whole) + zone.offset(at: time)
-        let days = _Gregorian.floorDiv(local, 86400)
-        return (days, local - days * 86400, nanosecond)
+        let local = whole + Double(zone.offset(at: time))
+        let days = _Gregorian.dayNumber(seconds: local)
+        return (days, Int(local - _Gregorian.seconds(days: days)), nanosecond)
     }
 
     package func fields(_ time: Double) -> _DateFields {
@@ -107,18 +113,18 @@ package struct _CalendarMath: Hashable, Sendable {
     /// The instant of civil fields; months, days and times past their range carry over.
     package func time(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0, nanosecond: Int = 0, era: Int? = nil) -> Double {
         let days = system.days(year: year, month: month, day: day, era: era)
-        let local = days * 86400 + hour * 3600 + minute * 60 + second
-        return zone.utc(forLocal: Double(local)) + Double(nanosecond) / 1e9
+        let local = _Gregorian.seconds(days: days) + Double(hour) * 3600 + Double(minute) * 60 + Double(second)
+        return zone.utc(forLocal: local) + Double(nanosecond) / 1e9
     }
 
     /// The instant at the start of the day holding `time`.
-    package func startOfDay(_ time: Double) -> Double { zone.utc(forLocal: Double(split(time).days * 86400)) }
+    package func startOfDay(_ time: Double) -> Double { zone.utc(forLocal: _Gregorian.seconds(days: split(time).days)) }
 
     /// The instant with the same wall clock as `time` on local day `days`.
     private func sameClock(_ time: Double, onDay days: Int) -> Double {
         let (_, secondOfDay, _) = split(time)
         let fraction = time - time.rounded(.down)
-        return zone.utc(forLocal: Double(days * 86400 + secondOfDay)) + fraction
+        return zone.utc(forLocal: _Gregorian.seconds(days: days) + Double(secondOfDay)) + fraction
     }
 
     /// `time` plus `value` units; months and years clamp the day to the target month's
@@ -134,7 +140,7 @@ package struct _CalendarMath: Hashable, Sendable {
                 // Civil years, so a step across an era boundary counts on.
                 let civil = _CalendarSystem.gregorian.monthsAfter(year: system.civilYear(year: f.year, era: f.era) + (unit == .year ? value : 0), month: f.month, count: months)
                 let day = min(f.day, _Gregorian.daysInMonth(year: civil.year, month: civil.month))
-                let local = Double((_Gregorian.days(year: civil.year, month: civil.month, day: day)) * 86400 + f.hour * 3600 + f.minute * 60 + f.second)
+                let local = _Gregorian.seconds(days: _Gregorian.days(year: civil.year, month: civil.month, day: day)) + Double(f.hour * 3600 + f.minute * 60 + f.second)
                 return zone.utc(forLocal: local) + fraction
             }
             let (year, month) = unit == .year ? (f.year + value, f.month) : system.monthsAfter(year: f.year, month: f.month, count: months)
@@ -142,8 +148,8 @@ package struct _CalendarMath: Hashable, Sendable {
             return self.time(year: year, month: month, day: day, hour: f.hour, minute: f.minute, second: f.second, era: f.era) + fraction
         case .day, .weekday, .dayOfYear: return sameClock(time, onDay: split(time).days + value)
         case .weekOfYear, .weekOfMonth, .weekdayOrdinal, .yearForWeekOfYear: return sameClock(time, onDay: split(time).days + value * 7)
-        case .hour: return time + Double(value * 3600)
-        case .minute: return time + Double(value * 60)
+        case .hour: return time + Double(value) * 3600
+        case .minute: return time + Double(value) * 60
         case .second: return time + Double(value)
         case .nanosecond: return time + Double(value) / 1e9
         }
@@ -157,7 +163,7 @@ package struct _CalendarMath: Hashable, Sendable {
         let (days, secondOfDay, _) = split(time)
         let fraction = time - time.rounded(.down)
         func clock(hour: Int, minute: Int, second: Int) -> Double {
-            zone.utc(forLocal: Double(days * 86400 + hour * 3600 + minute * 60 + second)) + fraction
+            zone.utc(forLocal: _Gregorian.seconds(days: days) + Double(hour * 3600 + minute * 60 + second)) + fraction
         }
         switch unit {
         case .era, .year, .yearForWeekOfYear: return adding(unit, value, to: time)
@@ -302,7 +308,8 @@ package struct _CalendarMath: Hashable, Sendable {
         var remaining = end - cursor
         for (unit, length) in [(_CalendarUnit.weekOfYear, 604800.0), (.weekOfMonth, 604800.0), (.day, 86400.0), (.hour, 3600.0), (.minute, 60.0), (.second, 1.0)] where units.contains(unit) {
             let count = (remaining / length).rounded(.towardZero)
-            result[unit] = Int(count)
+            // A count past what `Int` holds (seconds across 70 years on wasm) stops at its end.
+            result[unit] = Int(max(Double(Int.min), min(Double(Int.max), count)))
             remaining -= count * length
         }
         if units.contains(.nanosecond) { result[.nanosecond] = Int((remaining * 1e9).rounded()) }

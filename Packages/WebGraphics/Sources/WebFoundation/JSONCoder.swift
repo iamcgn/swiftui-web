@@ -448,9 +448,10 @@ enum _JSONWriter {
 /// A date as `JSONEncoder.DateEncodingStrategy.iso8601` writes it: UTC to the whole second,
 /// `2023-11-14T22:13:20Z`.
 func _formatISO8601(_ date: Date) -> String {
-    let seconds = Int(date.timeIntervalSince1970.rounded(.down))
-    let days = seconds >= 0 ? seconds / 86400 : (seconds - 86399) / 86400
-    let time = seconds - days * 86400
+    // In `Double` to the day: `Int` is 32 bits on wasm and seconds pass it in 2038.
+    let seconds = date.timeIntervalSince1970.rounded(.down)
+    let days = Int((seconds / 86400).rounded(.down))
+    let time = Int(seconds - Double(days) * 86400)
     // A civil date from days since 1970-01-01 (Howard Hinnant's, proleptic Gregorian).
     let z = days + 719468
     let era = (z >= 0 ? z : z - 146096) / 146097
@@ -504,7 +505,7 @@ func _parseISO8601(_ text: String) -> Date? {
     let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
     let days = era * 146097 + doe - 719468
-    return Date(timeIntervalSince1970: Double(days * 86400 + hour * 3600 + minute * 60 + second - offset) + fraction)
+    return Date(timeIntervalSince1970: Double(days) * 86400 + Double(hour * 3600 + minute * 60 + second - offset) + fraction)
 }
 
 /// What a `JSONDecoder`'s strategies ask of the decoding (the transfer coders use the defaults:
