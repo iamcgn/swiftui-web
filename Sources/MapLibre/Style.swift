@@ -10,6 +10,12 @@ import Foundation
 @_exported import UIKit
 #if os(WASI)
 @_exported import WebCoreData
+#elseif !canImport(Darwin)
+// Linux's Foundation leaves NSExpression and NSPredicate unimplemented (and deprecated), so the
+// module uses WebCoreData's, as wasm does.
+import WebCoreData
+public typealias NSExpression = WebCoreData.NSExpression
+public typealias NSPredicate = WebCoreData.NSPredicate
 #endif
 
 /// How long a property change takes to show, and after what delay.

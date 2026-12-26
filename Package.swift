@@ -210,17 +210,17 @@ let package = Package(
         // Its event queries take an `NSPredicate`, which Apple's Foundation declares and WebCoreData holds here.
         .target(name: "EventKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"), "CoreLocation",
                                                  .product(name: "WebGraphics", package: "WebGraphics", condition: .when(platforms: [.wasi, .linux])),
-                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // The system's event viewer, editor and calendar chooser as UIKit controllers.
         .target(name: "EventKitUI", dependencies: ["EventKit", .product(name: "UIKit", package: "UIKitWeb")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // The address book is out of a page's reach: access is declined, the contact types are values.
         .target(name: "Contacts", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
-                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // The system's contact picker and contact card as UIKit controllers.
         .target(name: "ContactsUI", dependencies: ["Contacts", .product(name: "UIKit", package: "UIKitWeb"),
-                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Transferable and its representations, below SwiftUI as on Apple's platforms (SwiftUIWebCore
         // re-exports it), so a model file can import it on its own.
@@ -314,7 +314,7 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // MapLibre (decision 0029): its map view, style, sources, layers, shapes and expressions.
         .target(name: "MapLibre", dependencies: ["CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"),
-                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                 .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // The media library and music players: the library is empty, as a page has none.
         // The Media Session behind the Now Playing and remote command centres (NowPlayingHost.swift).
@@ -340,7 +340,7 @@ let package = Package(
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Health data: none, as a page has no health store. Its queries take an `NSPredicate`.
         .target(name: "HealthKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
-                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Game Center: no one is signed in, as a page has no Game Center account.
         .target(name: "GameKit", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics")],

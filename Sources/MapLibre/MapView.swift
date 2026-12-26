@@ -198,7 +198,7 @@ open class MLNMapView: UIView {
     open var styleURL: URL? { didSet { if styleURL != oldValue { loadStyle() } } }
     public private(set) var style: MLNStyle?
 
-    private var center = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+    private var cameraCenter = CLLocationCoordinate2D(latitude: 0, longitude: 0)
     private var zoom = 0.0
     private var heading = 0.0
     private var tilt: CGFloat = 0
@@ -285,8 +285,8 @@ open class MLNMapView: UIView {
         let style = MLNStyle(url: url, json: json)
         style.mapView = self
         self.style = style
-        if let center = json["center"] as? [Double], center.count == 2, zoom == 0, self.center.latitude == 0, self.center.longitude == 0 {
-            self.center = CLLocationCoordinate2D(latitude: center[1], longitude: center[0])
+        if let start = json["center"] as? [Double], start.count == 2, zoom == 0, self.cameraCenter.latitude == 0, self.cameraCenter.longitude == 0 {
+            self.cameraCenter = CLLocationCoordinate2D(latitude: start[1], longitude: start[0])
             zoom = json["zoom"] as? Double ?? zoom
         }
         delegate?.mapView(self, didFinishLoading: style)
@@ -303,19 +303,19 @@ open class MLNMapView: UIView {
     // MARK: Camera
 
     open var centerCoordinate: CLLocationCoordinate2D {
-        get { center }
+        get { cameraCenter }
         set { setCenter(newValue, zoomLevel: zoom, direction: heading, animated: false) }
     }
     open var zoomLevel: Double {
         get { zoom }
-        set { setCenter(center, zoomLevel: newValue, direction: heading, animated: false) }
+        set { setCenter(cameraCenter, zoomLevel: newValue, direction: heading, animated: false) }
     }
     open var direction: CLLocationDirection {
         get { heading }
-        set { setCenter(center, zoomLevel: zoom, direction: newValue, animated: false) }
+        set { setCenter(cameraCenter, zoomLevel: zoom, direction: newValue, animated: false) }
     }
     open var camera: MLNMapCamera {
-        get { MLNMapCamera(lookingAtCenter: center, altitude: altitude(forZoom: zoom), pitch: tilt, heading: heading) }
+        get { MLNMapCamera(lookingAtCenter: cameraCenter, altitude: altitude(forZoom: zoom), pitch: tilt, heading: heading) }
         set { setCamera(newValue, animated: false) }
     }
 
@@ -330,21 +330,21 @@ open class MLNMapView: UIView {
     }
     open func setCenter(_ coordinate: CLLocationCoordinate2D, zoomLevel: Double, direction: CLLocationDirection, animated: Bool,
                         completionHandler: (() -> Void)?) {
-        move(center: coordinate, zoom: zoomLevel, heading: direction, pitch: tilt, animated: animated)
+        move(cameraCenter: coordinate, zoom: zoomLevel, heading: direction, pitch: tilt, animated: animated)
         completionHandler?()
     }
     open func setZoomLevel(_ zoomLevel: Double, animated: Bool) {
-        setCenter(center, zoomLevel: zoomLevel, direction: heading, animated: animated)
+        setCenter(cameraCenter, zoomLevel: zoomLevel, direction: heading, animated: animated)
     }
     open func setDirection(_ direction: CLLocationDirection, animated: Bool) {
-        setCenter(center, zoomLevel: zoom, direction: direction, animated: animated)
+        setCenter(cameraCenter, zoomLevel: zoom, direction: direction, animated: animated)
     }
     open func resetNorth() { setDirection(0, animated: true) }
     open func setCamera(_ camera: MLNMapCamera, animated: Bool) { setCamera(camera, withDuration: animated ? 0.3 : 0, animationTimingFunction: nil) }
     open func setCamera(_ camera: MLNMapCamera, withDuration duration: TimeInterval, animationTimingFunction function: CAMediaTimingFunction?,
                         completionHandler: (() -> Void)? = nil) {
         let target = zoom(forAltitude: camera.altitude)
-        move(center: camera.centerCoordinate, zoom: target, heading: camera.heading, pitch: camera.pitch, animated: duration > 0)
+        move(cameraCenter: camera.centerCoordinate, zoom: target, heading: camera.heading, pitch: camera.pitch, animated: duration > 0)
         completionHandler?()
     }
     open func fly(to camera: MLNMapCamera, completionHandler: (() -> Void)? = nil) {
@@ -355,7 +355,7 @@ open class MLNMapView: UIView {
     }
 
     /// Moves the camera, telling the delegate before and after, as MapLibre does for each move.
-    private func move(center newCenter: CLLocationCoordinate2D, zoom newZoom: Double, heading newHeading: Double, pitch newPitch: CGFloat, animated: Bool) {
+    private func move(cameraCenter newCenter: CLLocationCoordinate2D, zoom newZoom: Double, heading newHeading: Double, pitch newPitch: CGFloat, animated: Bool) {
         let clampedZoom = min(max(newZoom, minimumZoomLevel), maximumZoomLevel)
         let latitude = min(max(newCenter.latitude, -85.051128), 85.051128)
         var longitude = newCenter.longitude.truncatingRemainder(dividingBy: 360)
@@ -366,7 +366,7 @@ open class MLNMapView: UIView {
         if let delegate, !delegate.mapView(self, shouldChangeFrom: camera, to: newCamera) { return }
         delegate?.mapView(self, regionWillChangeAnimated: animated)
         delegate?.mapView(self, regionWillChangeWith: .programmatic, animated: animated)
-        center = newCamera.centerCoordinate
+        cameraCenter = newCamera.centerCoordinate
         zoom = clampedZoom
         heading = newCamera.heading
         tilt = newCamera.pitch
@@ -382,7 +382,7 @@ open class MLNMapView: UIView {
 
     /// Meters above the ground that show `zoom` in this view, as MapLibre relates them.
     private func altitude(forZoom zoom: Double) -> CLLocationDistance {
-        let metersPerPoint = 40_075_016.686 * cos(center.latitude * .pi / 180) / (Self.tileSize * pow(2, zoom))
+        let metersPerPoint = 40_075_016.686 * cos(cameraCenter.latitude * .pi / 180) / (Self.tileSize * pow(2, zoom))
         let height = max(1, Double(bounds.height))
         return metersPerPoint * height / 2 / tan(18.0 * .pi / 180)
     }
@@ -390,7 +390,7 @@ open class MLNMapView: UIView {
         guard altitude > 0 else { return zoom }
         let height = max(1, Double(bounds.height))
         let metersPerPoint = altitude * 2 * tan(18.0 * .pi / 180) / height
-        return log2(40_075_016.686 * cos(center.latitude * .pi / 180) / (Self.tileSize * metersPerPoint))
+        return log2(40_075_016.686 * cos(cameraCenter.latitude * .pi / 180) / (Self.tileSize * metersPerPoint))
     }
 
     // MARK: Projection
@@ -414,7 +414,7 @@ open class MLNMapView: UIView {
 
     /// Where a coordinate is in `view`'s coordinates.
     open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint {
-        let world = worldPoint(coordinate), mid = worldPoint(center)
+        let world = worldPoint(coordinate), mid = worldPoint(cameraCenter)
         var dx = Double(world.x - mid.x), dy = Double(world.y - mid.y)
         let angle = -heading * .pi / 180
         (dx, dy) = (dx * cos(angle) - dy * sin(angle), dx * sin(angle) + dy * cos(angle))
@@ -427,7 +427,7 @@ open class MLNMapView: UIView {
         var dx = Double(local.x - viewCenter.x), dy = Double(local.y - viewCenter.y)
         let angle = heading * .pi / 180
         (dx, dy) = (dx * cos(angle) - dy * sin(angle), dx * sin(angle) + dy * cos(angle))
-        let mid = worldPoint(center)
+        let mid = worldPoint(cameraCenter)
         return coordinate(atWorldPoint: CGPoint(x: Double(mid.x) + dx, y: Double(mid.y) + dy))
     }
     /// The area the view shows.
