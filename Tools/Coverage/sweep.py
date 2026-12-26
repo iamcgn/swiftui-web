@@ -46,7 +46,7 @@ OURS = {
 # Libraries apps pin that SwiftUIWeb has its own web version of (decision 0029), under the
 # library's module name: the package's own target (a binary framework, or Objective-C) is not
 # built, and what depends on it builds against SwiftUIWeb's.
-PORTS = {"SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI"}
+PORTS = {"Sentry", "SDWebImage", "SDWebImageWebPCoder", "SDWebImageSwiftUI"}
 OURS |= PORTS
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -1832,6 +1832,7 @@ WEB_PRODUCTS = [
     ("QuickLook", "SwiftUIWeb"),
     ("LinkPresentation", "SwiftUIWeb"),
     ("WeatherKit", "SwiftUIWeb"),
+    ("Sentry", "SwiftUIWeb"),
     ("SDWebImage", "SwiftUIWeb"),
     ("SDWebImageWebPCoder", "SwiftUIWeb"),
     ("SDWebImageSwiftUI", "SwiftUIWeb"),
