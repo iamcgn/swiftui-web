@@ -43,7 +43,10 @@ extension UIImage {
     /// The format of the bytes the image was made from.
     public var sd_imageFormat: SDImageFormat { .format(forImageData: data) }
     /// Whether the image is a file of more than one frame.
-    public var sd_isAnimated: Bool { (images?.count ?? 0) > 1 || (data.flatMap(_ImageFileInfo.init)?.frameCount ?? 1) > 1 }
+    public var sd_isAnimated: Bool {
+        if let animated = self as? SDAnimatedImage { return animated.animatedImageFrameCount > 1 }
+        return (images?.count ?? 0) > 1 || (data.flatMap(_ImageFileInfo.init)?.frameCount ?? 1) > 1
+    }
 }
 
 /// A coder option's name.

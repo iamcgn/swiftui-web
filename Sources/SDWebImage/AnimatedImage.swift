@@ -45,7 +45,6 @@ open class SDAnimatedImage: UIImage, SDAnimatedImageProvider, @unchecked Sendabl
     }
     public func unloadAllFrames() { framesLock.withLock { loadedFrames = [:] } }
     public var isAllFramesLoaded: Bool { framesLock.withLock { UInt(loadedFrames.count) } == animatedImageFrameCount }
-    public var sd_isAnimated: Bool { animatedImageFrameCount > 1 }
 }
 
 /// How a player goes through the frames.
