@@ -116,6 +116,8 @@ public struct DocumentGroup<Document, Content: View>: Scene {
     public typealias Body = Never
     public var body: Never { fatalError("DocumentGroup has no body") }
     public static func _windows(of scene: DocumentGroup<Document, Content>) -> [_WindowDescriptor] { [scene.descriptor] }
+    /// A document group over a window another module describes (SwiftData's model documents).
+    package init(_descriptor descriptor: _WindowDescriptor) { self.descriptor = descriptor }
 }
 
 extension DocumentGroup where Document: FileDocument {
