@@ -3,14 +3,14 @@
   "frames" : {
     "field" : {
       "height" : 34,
-      "width" : 256,
-      "x" : 32,
-      "y" : 282
+      "width" : 248,
+      "x" : 36,
+      "y" : 280
     },
     "label" : {
       "height" : 20.5,
       "width" : 39,
-      "x" : 32,
+      "x" : 36,
       "y" : 52.75
     },
     "list" : {
@@ -21,21 +21,21 @@
     },
     "plain" : {
       "height" : 30,
-      "width" : 256,
-      "x" : 32,
-      "y" : 166
+      "width" : 248,
+      "x" : 36,
+      "y" : 164
     },
     "switch" : {
-      "height" : 30,
-      "width" : 66,
-      "x" : 32,
+      "height" : 28,
+      "width" : 61,
+      "x" : 36,
       "y" : 106
     },
     "text" : {
       "height" : 24.5,
       "width" : 32.5,
-      "x" : 32,
-      "y" : 226.75
+      "x" : 36,
+      "y" : 224.75
     }
   },
   "size" : {

@@ -49,16 +49,24 @@ public final class NSLayoutConstraint {
     public let multiplier: CGFloat
     /// The constant; changing it re-solves the layout (an animation block animates the move).
     public var constant: CGFloat {
-        didSet { if constant != oldValue { holder?.setNeedsLayout() } }
+        didSet { if constant != oldValue { reportedUnsatisfiable = false; holder?.setNeedsLayout() } }
     }
     public var priority: UILayoutPriority = .required {
-        didSet { if priority != oldValue { holder?.setNeedsLayout() } }
+        didSet { if priority != oldValue { reportedUnsatisfiable = false; holder?.setNeedsLayout() } }
     }
     public var identifier: String?
     public var shouldBeArchived = false
 
     /// The view whose `constraints` hold this one while it is active.
-    weak var holder: UIView?
+    weak var holder: UIView? {
+        didSet { if holder == nil { reportedUnsatisfiable = false } }
+    }
+    /// Whether a layout pass has already logged this constraint as the one broken to recover
+    /// from unsatisfiable constraints: UIKit logs a conflict once, when the engine meets it,
+    /// and again only after the constraint changes or is activated anew.
+    var reportedUnsatisfiable = false
+    /// Where the unsatisfiable-constraints report goes: the console, as UIKit logs it.
+    static var unsatisfiableConstraintsLog: @MainActor (String) -> Void = { print($0) }
 
     public init(item view1: Any, attribute attr1: Attribute, relatedBy relation: Relation, toItem view2: Any?, attribute attr2: Attribute,
                 multiplier: CGFloat, constant: CGFloat) {
@@ -594,20 +602,21 @@ extension UIView {
     /// The layout guide representing the portion of the view that is unobscured by bars and
     /// other content.
     public var safeAreaLayoutGuide: UILayoutGuide {
-        systemGuide(&layoutState.safeAreaGuide, insets: { $0.safeAreaInsets })
+        systemGuide(&layoutState.safeAreaGuide, identifier: "UIViewSafeAreaLayoutGuide", insets: { $0.safeAreaInsets })
     }
 
     /// A layout guide representing the view's margins.
     public var layoutMarginsGuide: UILayoutGuide {
-        systemGuide(&layoutState.marginsGuide, insets: { $0.effectiveLayoutMargins })
+        systemGuide(&layoutState.marginsGuide, identifier: "UIViewLayoutMarginsGuide", insets: { $0.effectiveLayoutMargins })
     }
 
     /// A layout guide representing an area with a readable width within the view.
     public var readableContentGuide: UILayoutGuide { layoutMarginsGuide }
 
-    func systemGuide(_ slot: inout UILayoutGuide?, insets: @escaping @MainActor (UIView) -> UIEdgeInsets) -> UILayoutGuide {
+    func systemGuide(_ slot: inout UILayoutGuide?, identifier: String = "", insets: @escaping @MainActor (UIView) -> UIEdgeInsets) -> UILayoutGuide {
         if let guide = slot { return guide }
         let guide = UILayoutGuide()
+        guide.identifier = identifier
         guide.systemInsets = insets
         guide.attach(to: self)
         slot = guide
@@ -641,4 +650,85 @@ extension NSLayoutConstraint.Attribute {
         default: return .vertical
         }
     }
+}
+
+extension NSLayoutConstraint: CustomStringConvertible, CustomDebugStringConvertible {
+    /// The form UIKit logs a constraint in: its address and identifier, then the relation
+    /// between the items' attributes, `@priority` below required, and whether it is active.
+    public nonisolated var description: String {
+        MainActor.assumeIsolated {
+            var text = "<NSLayoutConstraint:\(layoutAddress(self))"
+            if let identifier, !identifier.isEmpty { text += " '\(identifier)'" }
+            text += " \(layoutItemName(firstItem)).\(firstAttribute.name) \(relation.symbol) "
+            if let secondItem, secondAttribute != .notAnAttribute {
+                if multiplier != 1 { text += "\(layoutNumber(Double(multiplier)))*" }
+                text += "\(layoutItemName(secondItem)).\(secondAttribute.name)"
+                if constant != 0 { text += constant < 0 ? " - \(layoutNumber(Double(-constant)))" : " + \(layoutNumber(Double(constant)))" }
+            } else {
+                text += layoutNumber(Double(constant))
+            }
+            if priority.rawValue < 1000 { text += " @\(layoutNumber(Double(priority.rawValue)))" }
+            return text + "   (\(isActive ? "active" : "inactive"))>"
+        }
+    }
+
+    public nonisolated var debugDescription: String { description }
+}
+
+extension NSLayoutConstraint.Attribute {
+    /// The attribute's name as UIKit writes it in a constraint's description.
+    var name: String {
+        switch self {
+        case .left: return "left"
+        case .right: return "right"
+        case .top: return "top"
+        case .bottom: return "bottom"
+        case .leading: return "leading"
+        case .trailing: return "trailing"
+        case .width: return "width"
+        case .height: return "height"
+        case .centerX: return "centerX"
+        case .centerY: return "centerY"
+        case .lastBaseline: return "lastBaseline"
+        case .firstBaseline: return "firstBaseline"
+        case .leftMargin: return "leftMargin"
+        case .rightMargin: return "rightMargin"
+        case .topMargin: return "topMargin"
+        case .bottomMargin: return "bottomMargin"
+        case .leadingMargin: return "leadingMargin"
+        case .trailingMargin: return "trailingMargin"
+        case .centerXWithinMargins: return "centerXWithinMargins"
+        case .centerYWithinMargins: return "centerYWithinMargins"
+        case .notAnAttribute: return "notAnAttribute"
+        }
+    }
+}
+
+extension NSLayoutConstraint.Relation {
+    var symbol: String {
+        switch self {
+        case .lessThanOrEqual: return "<="
+        case .equal: return "=="
+        case .greaterThanOrEqual: return ">="
+        }
+    }
+}
+
+/// An object's address as a log line shows it.
+func layoutAddress(_ object: AnyObject) -> String {
+    "0x" + String(UInt(bitPattern: ObjectIdentifier(object).hashValue), radix: 16)
+}
+
+/// A constraint item as a log line names it: its class and address, a guide's identifier after.
+@MainActor func layoutItemName(_ item: AnyObject?) -> String {
+    guard let item else { return "nil" }
+    var name = "\(type(of: item)):\(layoutAddress(item))"
+    if let guide = item as? UILayoutGuide, !guide.identifier.isEmpty { name += "'\(guide.identifier)'" }
+    return name
+}
+
+/// A number as a constraint's description writes it: whole numbers without a fraction.
+func layoutNumber(_ value: Double) -> String {
+    if value == value.rounded(), abs(value) < 1e15 { return String(Int(value)) }
+    return String(value)
 }

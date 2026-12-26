@@ -1,7 +1,9 @@
 {
-  "generated" : "2026-10-12T06:52:45Z",
-  "host" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0",
-  "macOS" : "27.0.0",
+  "generated" : "2026-12-25T13:34:46Z",
+  "host" : "iPhoneSimulator 27.2 SwiftUIWeb SE iOS-27-2",
+  "macOS" : "27.2.0",
+  "os" : "iOS 27.2",
+  "osBuild" : "24B8117",
   "platformProfile" : "iOS",
   "scale" : 2,
   "uiKit" : "1.0"

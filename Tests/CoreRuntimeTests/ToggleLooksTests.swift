@@ -123,8 +123,9 @@ private struct Item {
         })
         // The switch: the track, two shadow rings, the knob.
         #expect(commands(runtime).filter { $0.hasPrefix("fillRRect") }.count == 4)
-        // The checkbox in an inactive window is grey; an active window fills it with the accent
-        // and draws a white mark.
+        // The checkbox of a window the host calls inactive is grey; an active window fills it
+        // with the accent and draws a white mark.
+        runtime.windowIsActive = false
         #expect(!commands(runtime).contains { $0.hasPrefix("fillPath") && $0.hasSuffix("#0088FF") })
         runtime.windowIsActive = true
         let active = commands(runtime)

@@ -98,18 +98,25 @@ public struct _LazyGridLayout: Sendable {
     }
 
     /// The resolved tracks for the space across the minor axis (nil: the tracks' own sizes).
+    /// Fixed tracks take their size first. The flexible and adaptive items then share the rest
+    /// one after another, as SwiftUI does (`lazy/grid-tracks`): each is offered what is left
+    /// divided by the items still to come, and what it does not take (a maximum below its
+    /// share) or takes beyond it (a minimum above) changes what the later ones are offered.
+    /// So `[.flexible(maximum: 80), .flexible()]` beside a fixed 60 in 280 is 80 and 124, while
+    /// `[.flexible(), .flexible(maximum: 80)]` is 102 and 80.
     package func resolvedTracks(in available: CGFloat?) -> [Track] {
         let defaultSpacing = PlatformMetrics.gridItemSpacing
         var fixed: CGFloat = 0
         var spacingTotal: CGFloat = 0
-        var flexible = 0
+        var sharing = 0
         for (index, item) in tracks.enumerated() {
             if index < tracks.count - 1 { spacingTotal += item.spacing ?? defaultSpacing }
             switch item.size {
             case .fixed(let size): fixed += size
-            case .flexible, .adaptive: flexible += 1
+            case .flexible, .adaptive: sharing += 1
             }
         }
+        var remaining = available.map { $0 - fixed - spacingTotal }
         var result: [Track] = []
         for (index, item) in tracks.enumerated() {
             let spacingAfter = index < tracks.count - 1 ? item.spacing ?? defaultSpacing : 0
@@ -117,16 +124,21 @@ public struct _LazyGridLayout: Sendable {
             case .fixed(let size):
                 result.append(Track(size: size, spacingAfter: spacingAfter, alignment: item.alignment))
             case .flexible(let minimum, let maximum):
-                let share = available.map { max(0, ($0 - fixed - spacingTotal) / CGFloat(flexible)) } ?? minimum
-                result.append(Track(size: min(max(share, minimum), maximum), spacingAfter: spacingAfter, alignment: item.alignment))
+                let share = remaining.map { max(0, $0 / CGFloat(sharing)) } ?? minimum
+                let size = min(max(share, minimum), maximum)
+                result.append(Track(size: size, spacingAfter: spacingAfter, alignment: item.alignment))
+                remaining = remaining.map { $0 - size }
+                sharing -= 1
             case .adaptive(let minimum, let maximum):
                 let gap = item.spacing ?? defaultSpacing
-                let room = available.map { max(0, ($0 - fixed - spacingTotal) / CGFloat(flexible)) } ?? minimum
+                let room = remaining.map { max(0, $0 / CGFloat(sharing)) } ?? minimum
                 let count = max(1, Int(((room + gap) / (minimum + gap)).rounded(.down)))
                 let size = min(max((room - gap * CGFloat(count - 1)) / CGFloat(count), minimum), maximum)
                 for slot in 0..<count {
                     result.append(Track(size: size, spacingAfter: slot < count - 1 ? gap : spacingAfter, alignment: item.alignment))
                 }
+                remaining = remaining.map { $0 - size * CGFloat(count) - gap * CGFloat(count - 1) }
+                sharing -= 1
             }
         }
         return result
@@ -196,18 +208,26 @@ extension _LazyGridLayout: Layout {
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let plan = plan(proposal: proposal, subviews: subviews)
         if axis == .vertical {
-            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? plan.minor
+            // The proposal, or the tracks when their minimums do not fit in it (`lazy/grid-tracks`:
+            // a 150 pt minimum beside a flexible track makes a grid proposed 200 254 wide).
+            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
             return CGSize(width: width, height: plan.major)
         } else {
-            let height = proposal.height.flatMap { $0.isFinite ? $0 : nil } ?? plan.minor
+            let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
             return CGSize(width: plan.major, height: height)
         }
     }
 
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        let plan = plan(proposal: proposal, subviews: subviews)
-        // The tracks sit in the minor extent by the grid's alignment.
+        // The tracks are resolved again in the size the grid was given, as SwiftUI resolves them:
+        // a grid that grew past its proposal shares the larger width (`lazy/grid-tracks`
+        // `minLast`: 96 and 150 measured in 200 make the grid 254, where the tracks are 123 and 150).
         let minorExtent = axis == .vertical ? bounds.width : bounds.height
+        let placed = axis == .vertical ? ProposedViewSize(width: minorExtent, height: proposal.height)
+            : ProposedViewSize(width: proposal.width, height: minorExtent)
+        let plan = plan(proposal: placed, subviews: subviews)
+        // The tracks sit in the minor extent by the grid's alignment; tracks wider than it start
+        // at its leading edge (measured for the default, centred alignment).
         let minorStart: CGFloat
         let minorAlignment = axis == .vertical ? alignment.horizontal : .center
         if axis == .vertical {
@@ -224,7 +244,7 @@ extension _LazyGridLayout: Layout {
             }
         }
         var trackOffsets: [CGFloat] = []
-        var offset = minorStart
+        var offset = plan.minor > minorExtent ? 0 : minorStart
         for track in plan.tracks {
             trackOffsets.append(offset)
             offset += track.size + track.spacingAfter

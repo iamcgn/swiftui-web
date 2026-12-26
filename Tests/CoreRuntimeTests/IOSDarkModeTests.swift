@@ -52,10 +52,52 @@ import SwiftUIWebHeadless
         #expect(plain.contains { $0.hasPrefix("fillRect(0, 0, 320, 56) #000000") })
     }
 
+    // ios/list/section-separators (light): a plain list draws a line under each section's last
+    // row; `listSectionSeparator(.hidden)` hides it and `listSectionSeparatorTint` colours it.
+    @Test func plainListsDrawTheSectionsBottomLine() {
+        let lines = commands(List {
+            Section { Text("Hi") }
+            Section { Text("Hi") }.listSectionSeparator(.hidden)
+            Section { Text("Hi") }.listSectionSeparatorTint(Color(red: 1, green: 0, blue: 0))
+            Section { Text("Hi") }.listSectionSeparatorTint(Color(red: 0, green: 0, blue: 1), edges: .top)
+        }.listStyle(.plain), scheme: .light).filter { $0.hasPrefix("fillRect(16, ") }
+        #expect(lines.count == 3)
+        #expect(lines.filter { $0.hasSuffix("#FF0000") }.count == 1)
+        #expect(!lines.contains { $0.hasSuffix("#0000FF") })
+    }
+
+    // ios/list/section-separator-rows, -visible: the section's bottom line against its last
+    // row's own settings, and the top line that is drawn only when asked for.
+    @Test func sectionLinesAgainstTheirRows() {
+        let red = Color(red: 1, green: 0, blue: 0), blue = Color(red: 0, green: 0, blue: 1)
+        func lines<V: View>(_ list: V) -> [String] {
+            commands(list.listStyle(.plain), scheme: .light).filter { $0.hasPrefix("fillRect(16, ") }
+        }
+        // The section's tint wins over the row's, and shows the line over a row hiding its own.
+        #expect(lines(List { Section { Text("Hi").listRowSeparatorTint(red) }.listSectionSeparatorTint(blue) }).map { String($0.suffix(7)) } == ["#0000FF"])
+        #expect(lines(List { Section { Text("Hi").listRowSeparator(.hidden) }.listSectionSeparatorTint(blue) }).map { String($0.suffix(7)) } == ["#0000FF"])
+        // Without one the line follows the row.
+        #expect(lines(List { Section { Text("Hi").listRowSeparatorTint(red) } }).map { String($0.suffix(7)) } == ["#FF0000"])
+        #expect(lines(List { Section { Text("Hi").listRowSeparator(.hidden) } }).isEmpty)
+        // `.visible` on the section draws both of its lines in the separator grey, whatever
+        // the row says; on the bottom edge alone, only that one.
+        let grey = "#000000@\(23.0 / 255)"
+        let both = lines(List { Section { Text("Hi").listRowSeparator(.hidden).listRowSeparatorTint(red) }.listSectionSeparator(.visible) })
+        #expect(both.count == 2 && both.allSatisfy { $0.hasSuffix(grey) }, "\(both)")
+        #expect(lines(List { Section { Text("Hi") }.listSectionSeparator(.visible, edges: .bottom) }).count == 1)
+        // `.visible` on the first row draws the line above it too; a second row gets none.
+        #expect(lines(List { Section { Text("Hi").listRowSeparator(.visible) } }).count == 2)
+        #expect(lines(List { Section { Text("Hi"); Text("Hi").listRowSeparator(.visible) } }).count == 2)
+        // The greys: 232 over white, and (84, 84, 88) at a half in dark.
+        #expect(lines(List { Section { Text("Hi") } }) .allSatisfy { $0.hasSuffix(grey) })
+        let dark = commands(List { Section { Text("Hi") } }.listStyle(.plain)).filter { $0.hasPrefix("fillRect(16, ") }
+        #expect(dark.count == 1 && dark.allSatisfy { $0.hasSuffix("#545458@0.5") }, "\(dark)")
+    }
+
     @Test func controlsTakeTheirDarkLooks() {
-        // The switch's off track is (118, 118, 128) at 82/255 and its on track the dark green
+        // The switch's off track is (235, 235, 245) at 76/255 (iOS 27.2) and its on track the dark green
         // (48, 209, 88), as ios/dark/controls draws them.
-        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#767680@0.32") })
+        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#EBEBF5@0.298") })
         #expect(commands(Toggle("Hi", isOn: .constant(true))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#30D158") })
         // The selected segment is the measured translucent grey, not white.
         let segmented = commands(Picker("Hi", selection: .constant(1)) { Text("Hi").tag(1); Text("Hi").tag(2) }.pickerStyle(.segmented))
@@ -66,8 +108,9 @@ import SwiftUIWebHeadless
         #expect(field.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#000000") })
     }
 
-    @Test func aPlainFieldIs26TallEmptyOrNot() {
-        #expect(runtime(TextField("Hi", text: .constant(""))._probe("f")).probeFrames["f"]?.height == 26)
+    /// iOS 27.2: 25 with only the placeholder (26 on iOS 26.0), 26 with text.
+    @Test func aPlainFieldIs25TallEmptyAnd26WithText() {
+        #expect(runtime(TextField("Hi", text: .constant(""))._probe("f")).probeFrames["f"]?.height == 25)
         #expect(runtime(TextField("Hi", text: .constant("Hi"))._probe("f")).probeFrames["f"]?.height == 26)
     }
 }

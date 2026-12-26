@@ -215,10 +215,13 @@ public final class Runtime {
     package var toolbarCustomization: [String: [AnyHashable: Bool]] = [:]
     package var toolbar: ToolbarChromeNode?
     package var searchSources: [SearchSource] = []
-    /// Whether controls paint as in an active window: the accent-coloured checkbox and switch
-    /// track. Off by default, as the goldens come from inactive windows; a host may turn it on
-    /// (Docs/elements/Toggle.md).
-    public var windowIsActive = false
+    /// Whether controls paint as in an active window. Unset, the baseline decides what an
+    /// inactive window shows: macOS 27 keeps the accent on a slider, a checked box and a selected
+    /// radio button, 26.2 drew them grey; a host may set it either way
+    /// (Docs/elements/Toggle.md). A switch and a progress bar take the tint only when this is true.
+    public var windowIsActive: Bool?
+    /// `windowIsActive`, or the baseline's default.
+    package var controlsShowAccent: Bool { windowIsActive ?? PlatformMetrics.inactiveControlsKeepAccent }
     package var searchSuggestionSources: [SearchSuggestionSource] = []
     package var searchScopeSources: [SearchScopeSource] = []
     package var _imageLoader: (any _ImageLoading)?
@@ -290,6 +293,8 @@ public final class Runtime {
     /// Drag and drop (Runtime/DragDropNodes.swift): the drag in progress and the source a press may lift.
     package var dragSession: _ActiveDrag?
     package var pendingDrag: (source: ViewNode & _DragSource, start: CGPoint)?
+    /// The operation the last drop's destination took (`dropConfiguration`), read as the drag ends.
+    package var lastDropOperation: DropOperation?
     /// A press on a reorderable row outside a List that may become a reorder (Runtime/ReorderNodes.swift).
     package var reorderDrag: _ReorderDrag?
     /// Frames recorded by `matchedGeometryEffect` sources (Runtime/MatchedGeometryNodes.swift).

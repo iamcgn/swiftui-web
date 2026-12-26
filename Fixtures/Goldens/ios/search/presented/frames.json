@@ -1,0 +1,123 @@
+{
+  "fixture" : "ios\/search\/presented",
+  "frames" : {
+    "list" : {
+      "height" : 277.5,
+      "width" : 320,
+      "x" : 0,
+      "y" : 116.5
+    },
+    "nav" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "row-Apple" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 36,
+      "y" : 132.25
+    },
+    "row-Banana" : {
+      "height" : 24.5,
+      "width" : 57,
+      "x" : 36,
+      "y" : 188.25
+    },
+    "row-Cherry" : {
+      "height" : 24.5,
+      "width" : 52,
+      "x" : 36,
+      "y" : 244.25
+    },
+    "row-Date" : {
+      "height" : 24.5,
+      "width" : 36,
+      "x" : 36,
+      "y" : 300.25
+    },
+    "row-Elderberry" : {
+      "height" : 24.5,
+      "width" : 79.5,
+      "x" : 36,
+      "y" : 356.25
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "list" : {
+          "height" : 384,
+          "width" : 320,
+          "x" : 0,
+          "y" : 10
+        },
+        "nav" : {
+          "height" : 480,
+          "width" : 320,
+          "x" : 0,
+          "y" : 0
+        },
+        "row-Apple" : {
+          "height" : 24.5,
+          "width" : 44.5,
+          "x" : 36,
+          "y" : 60.75
+        },
+        "row-Banana" : {
+          "height" : 24.5,
+          "width" : 57,
+          "x" : 36,
+          "y" : 116.75
+        },
+        "row-Cherry" : {
+          "height" : 24.5,
+          "width" : 52,
+          "x" : 36,
+          "y" : 172.75
+        },
+        "row-Date" : {
+          "height" : 24.5,
+          "width" : 36,
+          "x" : 36,
+          "y" : 228.75
+        },
+        "row-Elderberry" : {
+          "height" : 24.5,
+          "width" : 79.5,
+          "x" : 36,
+          "y" : 284.75
+        }
+      },
+      "name" : "present"
+    },
+    {
+      "frames" : {
+        "list" : {
+          "height" : 384,
+          "width" : 320,
+          "x" : 0,
+          "y" : 10
+        },
+        "nav" : {
+          "height" : 480,
+          "width" : 320,
+          "x" : 0,
+          "y" : 0
+        },
+        "row-Banana" : {
+          "height" : 24.5,
+          "width" : 57,
+          "x" : 36,
+          "y" : 60.75
+        }
+      },
+      "name" : "typed"
+    }
+  ]
+}

@@ -157,6 +157,12 @@ Values a golden cannot show as pixels are encoded in 1 pt tall probes `value + 1
 | `defaultScrollAnchor(.bottom, for: .sizeChanges)` | content at the top stays put as 5 rows are added; content at the bottom (`defaultScrollAnchor(.bottom)`) stays at the bottom (offset 200 → 300) | `scroll/anchor-roles/grow` |
 | `scrollIndicatorsFlash(onAppear: true)` | nothing in the capture: the flash had faded | `scroll/flash` |
 
+### Recaptured on macOS 27.0.1 (SwiftUI 8.0.84, 2026-12-24)
+
+Every `scroll/` frame is the same as on macOS 26. The pictures differ in one thing: the
+captures of scrolled steps (`scroll/geometry`, `scroll/position`, `scroll/position-center`) no
+longer show the scroll indicator that macOS 26 flashed after a programmatic scroll.
+
 ## Fidelity
 
 Tier A: all 22 fixtures exact (the `scroll/scroll-to`, `scroll/position` and `scroll/geometry`

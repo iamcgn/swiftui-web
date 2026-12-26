@@ -48,8 +48,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     open var frame: CGRect {
         get { layer.frame }
         set {
+            let oldFrame = layer.frame
             let oldBounds = bounds
             layer.frame = newValue
+            if oldFrame != layer.frame { setNeedsSafeAreaCheck() }
             if oldBounds.size != newValue.size { sizeDidChange(from: oldBounds.size) }
         }
     }
@@ -65,7 +67,11 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     open var center: CGPoint {
         get { layer.position }
-        set { layer.position = newValue }
+        set {
+            let old = layer.position
+            layer.position = newValue
+            if old != newValue { setNeedsSafeAreaCheck() }
+        }
     }
 
     open var transform: CGAffineTransform {
@@ -81,6 +87,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// Autoresizing to the subviews, then a layout pass.
     private func sizeDidChange(from old: CGSize) {
         drawingCache = nil
+        setNeedsSafeAreaCheck()
         if storedCornerConfiguration != nil { applyCornerConfiguration() }
         if autoresizesSubviews {
             for subview in subviews where !subview.autoresizingMask.isEmpty && subview.translatesAutoresizingMaskIntoConstraints {
@@ -181,19 +188,58 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         set { layoutMargins = UIEdgeInsets(top: newValue.top, left: newValue.leading, bottom: newValue.bottom, right: newValue.trailing) }
     }
     /// The safe area: the window's insets shrink through the tree (a browser page has none),
-    /// plus what a container controller's bars cover of this view (`containerSafeAreaInsets`).
+    /// plus what a container controller's bars cover of this view (`containerSafeAreaInsets`),
+    /// plus the owning controller's `additionalSafeAreaInsets` on top, as UIKit adds them.
     open var safeAreaInsets: UIEdgeInsets {
-        guard let superview else { return containerSafeAreaInsets }
-        let outer = superview.safeAreaInsets
-        let f = frame
-        let s = superview.bounds
-        let own = containerSafeAreaInsets
-        return UIEdgeInsets(top: max(own.top, outer.top - f.minY), left: max(own.left, outer.left - f.minX),
-                            bottom: max(own.bottom, outer.bottom - (s.maxY - f.maxY)), right: max(own.right, outer.right - (s.maxX - f.maxX)))
+        var insets = containerSafeAreaInsets
+        if let superview {
+            let outer = superview.safeAreaInsets
+            let f = frame
+            let s = superview.bounds
+            insets = UIEdgeInsets(top: max(insets.top, outer.top - f.minY), left: max(insets.left, outer.left - f.minX),
+                                  bottom: max(insets.bottom, outer.bottom - (s.maxY - f.maxY)), right: max(insets.right, outer.right - (s.maxX - f.maxX)))
+        }
+        if let extra = owningViewController?.additionalSafeAreaInsets, extra != .zero {
+            insets = UIEdgeInsets(top: insets.top + extra.top, left: insets.left + extra.left,
+                                  bottom: insets.bottom + extra.bottom, right: insets.right + extra.right)
+        }
+        return insets
     }
     /// The insets a navigation or tab bar controller's bars cover of this (a child's) view.
-    var containerSafeAreaInsets = UIEdgeInsets.zero { didSet { if containerSafeAreaInsets != oldValue { setNeedsLayout() } } }
+    var containerSafeAreaInsets = UIEdgeInsets.zero {
+        didSet { if containerSafeAreaInsets != oldValue { setNeedsSafeAreaCheck(); setNeedsLayout() } }
+    }
+    /// Called when the view's safe area changes, during the layout pass that sees the change
+    /// (the view moved, its superview's safe area or size changed, a bar or the controller's
+    /// `additionalSafeAreaInsets` changed). The view lays out again after it.
     open func safeAreaInsetsDidChange() {}
+
+    /// The safe area the view last reported through `safeAreaInsetsDidChange()`.
+    private var reportedSafeAreaInsets = UIEdgeInsets.zero
+    /// Whether something the safe area depends on changed since the last layout pass.
+    private var safeAreaNeedsCheck = false
+
+    /// Something this view's safe area depends on changed: the next layout pass compares it.
+    func setNeedsSafeAreaCheck() {
+        guard !safeAreaNeedsCheck else { return }
+        safeAreaNeedsCheck = true
+        UIKitScene.shared.setNeedsFrame()
+    }
+
+    /// Compares the safe area with the one last reported, and reports a change to the view and
+    /// its controller. The subviews are checked too whenever this view has a safe area (theirs
+    /// derive from it and from where they sit); with none here, theirs cannot have moved.
+    private func checkSafeArea() {
+        safeAreaNeedsCheck = false
+        let insets = safeAreaInsets
+        let changed = insets != reportedSafeAreaInsets
+        if changed || insets != .zero { for subview in subviews { subview.setNeedsSafeAreaCheck() } }
+        guard changed else { return }
+        reportedSafeAreaInsets = insets
+        needsLayout = true
+        safeAreaInsetsDidChange()
+        owningViewController?.viewSafeAreaInsetsDidChange()
+    }
 
     // MARK: Tree
 
@@ -245,6 +291,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
             layer.insertSublayer(view.layer, at: UInt32(position))
         }
         didAddSubview(view)
+        view.setNeedsSafeAreaCheck()
         view.didMoveToSuperview()
         if oldWindow !== newWindow { view.didMoveTree(toWindow: newWindow) }
         view.setNeedsLayout()
@@ -490,6 +537,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     private var subtreeNeedsLayout: Bool { needsLayout || subviews.contains { $0.subtreeNeedsLayout } }
 
     private func layoutSubtreeIfNeeded() {
+        if safeAreaNeedsCheck { checkSafeArea() }
         if needsLayout {
             needsLayout = false
             owningViewController?.viewWillLayoutSubviews()
@@ -961,9 +1009,20 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     }
 
     /// A transition. A cross dissolve fades a picture of the view as it was out over the view as
-    /// the changes leave it; the flips and curls apply their changes at once. `completion` runs
-    /// when the duration has passed.
+    /// the changes leave it. A flip turns a picture of the view as it was edge on over the first
+    /// half, then one of the view as the changes leave it back over the second; a curl up rolls
+    /// the old picture up off the new one, a curl down unrolls the new one down over the old.
+    /// Both are drawn flat (a page has no perspective here). `completion` runs when the duration
+    /// has passed.
     open class func transition(with view: UIView, duration: Double, options: AnimationOptions = [], animations: (() -> Void)?, completion: ((Bool) -> Void)? = nil) {
+        if let turn = pageTurn(options), duration > 0, areAnimationsEnabled, !UIViewAnimationContext.disabled,
+           view.bounds.width > 0, view.bounds.height > 0, let parent = view.superview, view.transform.isIdentity {
+            let before = picture(of: view)
+            animations?()
+            view.layoutIfNeeded()
+            turnPage(turn, of: view, in: parent, from: before, to: picture(of: view), duration: duration, options: options, completion: completion)
+            return
+        }
         let dissolve = crossDissolve(over: view, duration: duration, options: options)
         animations?()
         if let dissolve {
@@ -998,6 +1057,87 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     /// The transition kind `options` names (bits 20 to 22).
     static func transitionKind(_ options: AnimationOptions) -> UInt { (options.rawValue >> 20) & 7 }
+
+    /// The page turns: a flip edge on about the vertical axis (from the left or right) or the
+    /// horizontal one (from the top or bottom), or a curl up or down.
+    enum PageTurn: Equatable { case flip(horizontal: Bool), curlUp, curlDown }
+
+    static func pageTurn(_ options: AnimationOptions) -> PageTurn? {
+        switch transitionKind(options) {
+        case transitionKind(.transitionFlipFromLeft), transitionKind(.transitionFlipFromRight): return .flip(horizontal: true)
+        case transitionKind(.transitionFlipFromTop), transitionKind(.transitionFlipFromBottom): return .flip(horizontal: false)
+        case transitionKind(.transitionCurlUp): return .curlUp
+        case transitionKind(.transitionCurlDown): return .curlDown
+        default: return nil
+        }
+    }
+
+    /// How far a page goes: edge on for a flip, rolled up to its top edge for a curl (a scale of
+    /// zero would leave nothing to invert, so a sliver stays).
+    static func turnedAway(_ turn: PageTurn, height: CGFloat) -> CGAffineTransform {
+        let sliver: CGFloat = 0.001
+        switch turn {
+        case .flip(horizontal: true): return CGAffineTransform(scaleX: sliver, y: 1)
+        case .flip(horizontal: false): return CGAffineTransform(scaleX: 1, y: sliver)
+        case .curlUp, .curlDown: return CGAffineTransform(translationX: 0, y: -height * (1 - sliver) / 2).scaledBy(x: 1, y: sliver)
+        }
+    }
+
+    private class func picture(of view: UIView) -> UIImage {
+        UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+    }
+
+    /// Lays the two pictures over the view, which hides for the turn, and turns them.
+    private class func turnPage(_ turn: PageTurn, of view: UIView, in parent: UIView, from before: UIImage, to after: UIImage,
+                                duration: Double, options: AnimationOptions, completion: ((Bool) -> Void)?) {
+        func page(_ image: UIImage) -> UIImageView {
+            let page = UIImageView(image: image)
+            page.frame = view.frame
+            page.isUserInteractionEnabled = false
+            return page
+        }
+        let old = page(before), new = page(after)
+        let wasHidden = view.isHidden
+        view.isHidden = true
+        let away = turnedAway(turn, height: view.bounds.height)
+        let finish: (Bool) -> Void = { finished in
+            old.removeFromSuperview()
+            new.removeFromSuperview()
+            view.isHidden = wasHidden
+            completion?(finished)
+        }
+        let linear: Bool
+        if case .linear = options.curve { linear = true } else { linear = false }
+        switch turn {
+        case .flip:
+            // Edge on half way: the old page turns away, then the new one turns in.
+            parent.insertSubview(old, aboveSubview: view)
+            new.transform = away
+            new.isHidden = true
+            parent.insertSubview(new, aboveSubview: old)
+            let half = duration / 2
+            animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseIn, animations: { old.transform = away }) { finished in
+                old.isHidden = true
+                new.isHidden = false
+                animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseOut, animations: { new.transform = .identity }) { done in
+                    finish(finished && done)
+                }
+            }
+        case .curlUp:
+            parent.insertSubview(new, aboveSubview: view)
+            parent.insertSubview(old, aboveSubview: new)
+            animate(withDuration: duration, delay: 0, options: AnimationOptions(rawValue: options.rawValue & (3 << 16)),
+                    animations: { old.transform = away }, completion: finish)
+        case .curlDown:
+            parent.insertSubview(old, aboveSubview: view)
+            new.transform = away
+            parent.insertSubview(new, aboveSubview: old)
+            animate(withDuration: duration, delay: 0, options: AnimationOptions(rawValue: options.rawValue & (3 << 16)),
+                    animations: { new.transform = .identity }, completion: finish)
+        }
+    }
 
     /// The picture a cross dissolve fades out: the view as it shows now, laid over it (above it in
     /// its superview, so the changes' new subviews stay below), or nil when nothing dissolves.

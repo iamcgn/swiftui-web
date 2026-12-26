@@ -1168,8 +1168,29 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// SwiftUI's; letter spacing does not apply.
     package func placeholderLayout(width: CGFloat?) -> TextLayout {
         let profile = environment.platformProfile
+        // The line is the font's own: the system font's from the profile's table, any other
+        // design's or family's as the text engine lays the text out (a 17 pt serif line is 21,
+        // Helvetica's 17; `redacted/fonts`, 2026-12-23).
+        var ownLine: (height: CGFloat, baseline: CGFloat, pitch: CGFloat)?
+        if styledRuns.runs.contains(where: { $0.font.family != "system" }) {
+            let natural = runtime.layoutText(styledRuns.runs, options: layoutOptions, width: nil)
+            if let first = natural.lines.first, natural.size.height > 0 {
+                let pitch = natural.lines.count > 1 ? natural.lines[1].baseline - first.baseline : 0
+                let height = natural.size.height - CGFloat(natural.lines.count - 1) * pitch
+                if height > 0 { ownLine = (height, first.baseline, pitch > 0 ? pitch : height.rounded(.up)) }
+            }
+        }
         let layouter = TextLayouter(measure: { text, font in _Placeholder.width(of: text, font: font) },
-                                    metrics: { profile.systemFontMetrics(for: $0) })
+                                    metrics: { font in
+            var metrics = profile.systemFontMetrics(for: font)
+            if font.family != "system", let ownLine {
+                metrics.lineHeight = ownLine.height
+                metrics.baseline = ownLine.baseline
+                metrics.linePitch = ownLine.pitch
+                metrics.unroundedLineHeight = ownLine.height
+            }
+            return metrics
+        })
         let runs = styledRuns.runs.map { StyledRun(String(repeating: _Placeholder.character, count: $0.string.count), font: $0.font) }
         var layout = layouter.layout(runs, options: layoutOptions.withoutLetterSpacing, width: width)
         // A wrapped placeholder spans its proposal: every bar but the last runs the full width.

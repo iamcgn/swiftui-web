@@ -43,9 +43,9 @@ import SwiftUIWebHeadless
             Picker("Fruit", selection: binding) { Text("Apple").tag(1)._probe("apple"); Text("Banana").tag(2)._probe("banana") }
                 .pickerStyle(.radioGroup)._probe("radio")
         }._probe("stack"))
-        // Pop-up: label + 8 + (12 + widest 45 + 35.5) = 128.5 × 24; segmented: 3 × 66; radio rows 18.5 apart by 6.
+        // Pop-up: label + 8 + (12 + widest 45 + 35.5) = 128.5 × 24; segmented: 3 × 69 (macOS 27: the widest title + 24); radio rows 18.5 apart by 6.
         #expect(menu.probeFrames["menu"]?.size == CGSize(width: 128.5, height: 24))
-        #expect(menu.probeFrames["segmented"]?.size == CGSize(width: 234, height: 24))
+        #expect(menu.probeFrames["segmented"]?.size == CGSize(width: 243, height: 24))
         #expect(menu.probeFrames["radio"]?.size == CGSize(width: 102, height: 43))
         let radio = menu.probeFrames["radio"]!
         #expect(menu.probeFrames["apple"] == CGRect(x: radio.minX + 57, y: radio.minY, width: 35, height: 18.5))
@@ -75,10 +75,10 @@ import SwiftUIWebHeadless
             .frame(width: 222)._probe("slider"), size: CGSize(width: 320, height: 100))
         #expect(r.probeFrames["slider"]?.size == CGSize(width: 222, height: 16))
         let slider = r.probeFrames["slider"]!
-        // Knob travel is 11 in from each end: pressing at 11 + 200 × 0.75 lands on 80 (stepped by 10).
-        r.pointerDown(at: CGPoint(x: slider.minX + 11 + 150, y: slider.midY))
+        // Knob travel is 10 in from each end: pressing at 10 + 202 × 0.75 lands on 80 (stepped by 10).
+        r.pointerDown(at: CGPoint(x: slider.minX + 10 + 151.5, y: slider.midY))
         #expect(box.value == 80)
-        r.pointerMoved(to: CGPoint(x: slider.minX + 11 + 200, y: slider.midY))
+        r.pointerMoved(to: CGPoint(x: slider.minX + 10 + 202, y: slider.midY))
         #expect(box.value == 100)
         r.pointerMoved(to: CGPoint(x: slider.minX - 50, y: slider.midY))
         #expect(box.value == 0)
@@ -87,7 +87,7 @@ import SwiftUIWebHeadless
         let painted = commands(r)
         // Track, filled part, 11 ticks and the knob (inside its shadow group).
         #expect(painted.filter { $0.hasPrefix("fillRRect") }.count == 2 + 11 + 1)
-        #expect(painted.contains { $0.hasPrefix("beginShadow(#000000@0.098") && $0.contains("r=2 dx=0 dy=1") }, "\(painted.filter { $0.hasPrefix("beginShadow") })")
+        #expect(painted.contains { $0.hasPrefix("beginShadow(#000000@0.098") && $0.contains("r=2 dx=0 dy=-1") }, "\(painted.filter { $0.hasPrefix("beginShadow") })")
         // Labels: body label, footnote value labels, pixel-aligned in an 18.5 pt row.
         let labelled = runtime(Slider(value: .constant(0.5)) { Text("Volume") } minimumValueLabel: { Text("Min")._probe("min") } maximumValueLabel: { Text("Max")._probe("max") }
             ._probe("row"), size: CGSize(width: 320, height: 118.5))

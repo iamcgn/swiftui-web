@@ -48,15 +48,15 @@ import SwiftUIWebHeadless
         })
         // The pop-up button's box: 12 inset, the label, 18 to a 7 pt chevron, 10.5 trailing; 24 tall.
         #expect(r.probeFrames["plain"]?.size == CGSize(width: 95, height: 24))
-        // Split: 8 to a 1 pt divider, 24 to the trailing edge.
-        #expect(r.probeFrames["split"]?.size == CGSize(width: 91.5, height: 24))
+        // Split (macOS 27): 12.25 to a 1 pt divider, 22.75 to the trailing edge.
+        #expect(r.probeFrames["split"]?.size == CGSize(width: 94.5, height: 24))
         // No indicator: the inset on both sides.
         #expect(r.probeFrames["noIndicator"]?.size == CGSize(width: 67.5, height: 24))
         let commands = r.render(scale: 2).commands.map(\.description)
         #expect(commands.contains { $0.hasPrefix("fillRRect(112.5, ") && $0.contains("r=6 #000000@\(20.0 / 255)") })
         #expect(commands.contains { $0.hasPrefix("drawText(\"Options\" system 13 w400 at 124.5,") })
         // The split button's divider, 5 pt in from the top and bottom.
-        #expect(commands.contains { $0.hasPrefix("fillRect(180.75, ") && $0.contains("1, 14) #000000@0.12") } || commands.contains { $0.contains(", 1, 14) #000000@0.12") })
+        #expect(commands.contains { $0.contains(", 1, 14) #000000@\(75.0 / 255)") }, "\(commands.filter { $0.hasPrefix("fillRect(") })")
     }
 
     @Test func pressPresentsRowsAndSeparators() {

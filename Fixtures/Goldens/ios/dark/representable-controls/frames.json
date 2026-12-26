@@ -5,37 +5,37 @@
       "height" : 60,
       "width" : 200,
       "x" : 60,
-      "y" : 198
+      "y" : 197
     },
     "buttonIdeal" : {
       "height" : 30,
       "width" : 30,
       "x" : 60,
-      "y" : 266
+      "y" : 265
     },
     "field" : {
       "height" : 60,
       "width" : 200,
       "x" : 60,
-      "y" : 130
+      "y" : 129
     },
     "stack" : {
-      "height" : 272,
+      "height" : 270,
       "width" : 200,
       "x" : 60,
-      "y" : 24
+      "y" : 25
     },
     "switchIdeal" : {
-      "height" : 30,
-      "width" : 66,
+      "height" : 28,
+      "width" : 61,
       "x" : 60,
-      "y" : 92
+      "y" : 93
     },
     "switchLarge" : {
-      "height" : 30,
-      "width" : 66,
-      "x" : 127,
-      "y" : 39
+      "height" : 28,
+      "width" : 61,
+      "x" : 129.5,
+      "y" : 41
     }
   },
   "size" : {

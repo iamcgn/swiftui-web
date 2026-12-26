@@ -198,11 +198,15 @@ public final class DispatchQueue: Hashable, @unchecked Sendable {
         return try work()
     }
 
-    /// Runs the work on the main actor after the current turn.
-    public func async(group: DispatchGroup? = nil, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], execute work: @escaping @Sendable () -> Void) {
+    /// Runs the work on the main actor after the current turn. The closure is main-actor
+    /// isolated, as Apple's compiler makes the one given to `DispatchQueue.main.async`: that rule
+    /// looks for a `DispatchQueue` declared in module Dispatch, and this one is WebFoundation's,
+    /// so it says so in the type. Every queue's work runs on the main actor here, so this holds
+    /// for any queue.
+    public func async(group: DispatchGroup? = nil, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], execute work: @escaping @MainActor @Sendable () -> Void) {
         group?.enter()
         Task { @MainActor in
-            self.run(work)
+            self.run { work() }
             group?.leave()
         }
     }
@@ -240,16 +244,16 @@ public final class DispatchQueue: Hashable, @unchecked Sendable {
     public func activate() {}
     public func suspend() {}
     public func resume() {}
-    public func asyncAfter(deadline: DispatchTime, qos: DispatchQoS = .unspecified, execute work: @escaping @Sendable () -> Void) {
+    public func asyncAfter(deadline: DispatchTime, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], execute work: @escaping @MainActor @Sendable () -> Void) {
         schedule(after: deadline._delay, work)
     }
     public func asyncAfter(deadline: DispatchTime, execute item: DispatchWorkItem) {
         schedule(after: deadline._delay) { item.perform() }
     }
-    public func asyncAfter(wallDeadline: DispatchWallTime, qos: DispatchQoS = .unspecified, execute work: @escaping @Sendable () -> Void) {
+    public func asyncAfter(wallDeadline: DispatchWallTime, qos: DispatchQoS = .unspecified, flags: DispatchWorkItemFlags = [], execute work: @escaping @MainActor @Sendable () -> Void) {
         schedule(after: wallDeadline._delay, work)
     }
-    private func schedule(after seconds: Double, _ work: @escaping @Sendable () -> Void) {
+    private func schedule(after seconds: Double, _ work: @escaping @MainActor @Sendable () -> Void) {
         Task { @MainActor in
             if seconds > 0 { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
             work()

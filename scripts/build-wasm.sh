@@ -81,8 +81,13 @@ rm -rf "$BUNDLE/assets"
 python3 "$ROOT/scripts/assets.py" "$ASSETS" --js "$BUNDLE/assets/manifest.js" --out "$BUNDLE/assets"
 # A package target's processed resources (`resources: [.process("Resources")]`, SwiftPM lays
 # them out as `<Package>_<Target>.resources`) join the assets, where `Bundle.url(forResource:)`
-# looks (decision 0021); catalogs and string catalogs are the manifest's.
-for RES in "$SCRATCH"/wasm32-unknown-wasip1/*/*.resources; do
+# looks (decision 0021); catalogs and string catalogs are the manifest's. Swift Build (the
+# default from Swift 6.4, the stock SDK) puts them in `out/Products/<Configuration>-webassembly-
+# wasm32/<Package>_<Target>.bundle`; SwiftPM's native build system (the Objective-C runtime SDK)
+# in `wasm32-unknown-wasip1/<configuration>/<Package>_<Target>.resources`. Only this build's
+# configuration is read, so a bundle left by an earlier build of the other one is not copied.
+if [[ $DEBUG == 1 ]]; then CONFIG=debug; CONFIGURATION=Debug; else CONFIG=release; CONFIGURATION=Release; fi
+for RES in "$SCRATCH/out/Products/$CONFIGURATION-webassembly-wasm32"/*.bundle "$SCRATCH/wasm32-unknown-wasip1/$CONFIG"/*.resources; do
   [[ -d "$RES" ]] || continue
   (cd "$RES" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f"; done)

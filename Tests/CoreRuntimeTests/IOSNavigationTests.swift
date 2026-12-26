@@ -175,6 +175,35 @@ import SwiftUIWebHeadless
         #expect(empty.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 363.5))
     }
 
+    /// ios/nav/list-scroll: scrollTo in a list scrolls to the row's cell, as UIKit does, so the
+    /// 56 pt cell's top sits under the collapsed bar and its text 15.75 lower.
+    @Test func scrollToInAListLandsTheRowsCellUnderTheBar() throws {
+        final class Box { var proxy: ScrollViewProxy? }
+        let box = Box()
+        let size = CGSize(width: 320, height: 400)
+        let r = runtime(NavigationStack {
+            ScrollViewReader { proxy in
+                let _ = (box.proxy = proxy)
+                List {
+                    ForEach(0..<20, id: \.self) { index in Text("Row")._probe("row\(index)").id(index) }
+                }
+                .navigationTitle("Settings")
+            }
+        }, size: size)
+        // Row 0's text sits as far into its cell as any row's, and its cell starts the list; the
+        // bar collapses by 52.5, so a row whose cell is under the bar has its text 52.5 higher
+        // than row 0's was.
+        let first = try #require(r.probeFrames["row0"]?.minY)
+        #expect(r.probeFrames["row2"]?.minY == first + 112)
+        box.proxy?.scrollTo(8, anchor: .top)
+        r.layout(in: size)
+        r.layout(in: size)   // the collapse the scroll set off
+        #expect(r.probeFrames["row8"]?.minY == first - 52.5)
+        box.proxy?.scrollTo(3, anchor: .top)
+        r.layout(in: size)
+        #expect(r.probeFrames["row3"]?.minY == first - 52.5)
+    }
+
     /// ios/nav/subtitle-scroll: the subtitle scrolls with the large title, and the bar
     /// collapses once the content has scrolled both lines away (75 pt, not 52.5).
     @Test func scrollingCollapsesTheLargeTitleAndItsSubtitle() throws {
@@ -253,15 +282,16 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
         let titleY = commandY(commands(r), font: "system 34 w700")!
         #expect(!commands(r).contains { $0.hasPrefix("beginFilter(blur") })
-        // 40 pt: the bar stays large; the title slides up in its own colour, blurred, under the
-        // bar's glass (a gradient over the inline zone), and the content shows through it.
+        // 40 pt: the bar stays large; the title slides up sharp in its own colour with nothing
+        // over it (iOS 27.2; 26.0 blurred it under a tint, see the next test).
         r.scrollWheel(by: CGSize(width: 0, height: 40), at: CGPoint(x: 160, y: 200))
         r.layout(in: CGSize(width: 320, height: 400))
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
         let sliding = commands(r)
-        #expect(sliding.contains { $0.hasPrefix("fillGradient") })
+        #expect(!sliding.contains { $0.hasPrefix("fillGradient") })
         #expect(sliding.contains { $0.hasPrefix("drawText(\"Settings\" system 34 w700") && !$0.contains("@") })
-        #expect(sliding.contains { $0.hasPrefix("beginFilter(blur(1.5)") })
+        #expect(!sliding.contains { $0.hasPrefix("beginFilter(blur") })
+        #expect(!sliding.contains { $0.hasPrefix("backdropBlur") })
         #expect(commandY(sliding, font: "system 34 w700") == titleY - 40)
         // Past the title: the inline bar, the content frame grows and its offset is reduced by
         // the difference, so the rows on screen stay where they were.
@@ -271,10 +301,52 @@ import SwiftUIWebHeadless
         let collapsed = commands(r)
         #expect(collapsed.contains { $0.hasPrefix("drawText(\"Settings\" system 17 w600") })
         #expect(!collapsed.contains { $0.contains("system 34") })
+        // The collapsed bar is a material over the top 64 pt with a hairline under it.
+        #expect(collapsed.contains { $0.hasPrefix("backdropBlur") })
+        #expect(collapsed.contains { $0.hasPrefix("fillRect(0.0, 63.5, 320.0, 0.5") || $0.hasPrefix("fillRect(0, 63.5, 320, 0.5") })
+        #expect(!collapsed.contains { $0.hasPrefix("fillGradient") })
         // Back at the top it expands again.
         r.scrollWheel(by: CGSize(width: 0, height: -200), at: CGPoint(x: 160, y: 200))
         r.layout(in: CGSize(width: 320, height: 400))
         #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 116.5, width: 320, height: 283.5))
+    }
+
+    @Test func theDarkCollapsedBarHasItsOwnFillAndHairline() {
+        // ios/dark/nav-scroll `row8` (iOS 27.2): black content reads 8 through the bar, and the
+        // hairline 33.
+        let r = runtime(NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) { ForEach(0..<20, id: \.self) { _ in Text("Root").frame(maxWidth: .infinity).frame(height: 40) } }
+            }
+            .navigationTitle("Settings")
+        }.environment(\.colorScheme, .dark), size: CGSize(width: 320, height: 400))
+        r.scrollWheel(by: CGSize(width: 0, height: 140), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        let collapsed = commands(r)
+        #expect(collapsed.contains { $0.hasPrefix("backdropBlur") })
+        #expect(collapsed.contains { $0.hasPrefix("fillRect(0") && $0.contains("64") && $0.contains("#0C0C0C@0.69") })
+        #expect(collapsed.contains { $0.hasPrefix("fillRect(0") && $0.contains("63.5") && $0.contains("#FFFFFF@\(26.0 / 255)") })
+    }
+
+    @Test func thePreviousBaselineKeepsIOS26sGlass() {
+        // Fixtures still on the iOS 26.0 goldens (decision 0028): the sliding title blurred
+        // under a tint, and the same tint over the collapsed bar.
+        let r = runtime(NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) { ForEach(0..<20, id: \.self) { _ in Text("Root").frame(maxWidth: .infinity).frame(height: 40) } }
+            }
+            .navigationTitle("Settings")
+        }, profile: .iOS26, size: CGSize(width: 320, height: 400))
+        r.scrollWheel(by: CGSize(width: 0, height: 40), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        let sliding = commands(r)
+        #expect(sliding.contains { $0.hasPrefix("fillGradient") })
+        #expect(sliding.contains { $0.hasPrefix("beginFilter(blur(1.5)") })
+        r.scrollWheel(by: CGSize(width: 0, height: 100), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        let collapsed = commands(r)
+        #expect(collapsed.contains { $0.hasPrefix("fillGradient") })
+        #expect(!collapsed.contains { $0.hasPrefix("backdropBlur") })
     }
 
     @Test func macOSPushesStayInstantWithoutABackButton() {

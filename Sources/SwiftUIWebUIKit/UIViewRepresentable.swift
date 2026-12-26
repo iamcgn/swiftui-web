@@ -103,7 +103,9 @@ extension UIViewRepresentable {
         }
         let tree = RepresentableTree()
         tree.prepare(textEngine: context.runtime.textEngine, assetCatalog: context.runtime.assetCatalog)
-        let view = context.view.makeUIView(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+        let view = RepresentableTree.withBaseline(of: context.environment) {
+            context.view.makeUIView(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+        }
         tree.hosted.setRootView(view)
         tree.dismantleContent = { Self.dismantleUIView(view, coordinator: coordinator) }
         return _PlatformViewHostNode(
@@ -113,7 +115,9 @@ extension UIViewRepresentable {
                     ?? RepresentableSizing.size(for: proposal, of: view)
             },
             update: { representable, environment, transaction in
-                representable.updateUIView(view, context: makeContext(environment, transaction))
+                RepresentableTree.withBaseline(of: environment) {
+                    representable.updateUIView(view, context: makeContext(environment, transaction))
+                }
             })
     }
 }

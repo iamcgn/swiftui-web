@@ -621,6 +621,30 @@ package struct ReduceMotionKey: EnvironmentKey { package static let defaultValue
 package struct ReduceTransparencyKey: EnvironmentKey { package static let defaultValue = false }
 package struct DifferentiateWithoutColorKey: EnvironmentKey { package static let defaultValue = false }
 package struct InvertColorsKey: EnvironmentKey { package static let defaultValue = false }
+package struct ReduceHighlightingEffectsKey: EnvironmentKey { package static let defaultValue = false }
+package struct PrefersCrossFadeTransitionsKey: EnvironmentKey { package static let defaultValue = false }
+package struct SystemPrefersReducedResourceUsageKey: EnvironmentKey { package static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Whether Reduce Bright Effects is on (iOS 26.4): controls keep highlights and flashes down.
+    /// The web hosts never report it; a test or host sets it through `_accessibilityReduceHighlightingEffects`.
+    public var accessibilityReduceHighlightingEffects: Bool { self[ReduceHighlightingEffectsKey.self] }
+    package var _accessibilityReduceHighlightingEffects: Bool {
+        get { self[ReduceHighlightingEffectsKey.self] }
+        set { self[ReduceHighlightingEffectsKey.self] = newValue }
+    }
+    /// Whether Reduce Motion with Prefer Cross-Fade Transitions is on (iOS 26.4), so slides give
+    /// way to cross-fades. Not reported by the web hosts.
+    public var accessibilityPrefersCrossFadeTransitions: Bool {
+        get { self[PrefersCrossFadeTransitionsKey.self] }
+        set { self[PrefersCrossFadeTransitionsKey.self] = newValue }
+    }
+    /// Whether the system would like the app to scale back costly work (iOS 27); false here.
+    public var systemPrefersReducedResourceUsage: Bool {
+        get { self[SystemPrefersReducedResourceUsageKey.self] }
+        set { self[SystemPrefersReducedResourceUsageKey.self] = newValue }
+    }
+}
 
 extension EnvironmentValues {
     /// Whether the system prefers reduced motion (`prefers-reduced-motion` on the web, set by the

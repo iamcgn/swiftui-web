@@ -209,3 +209,29 @@ secondary grey; the model keeps iOS 26's label colour with the rest of the table
 
 Open: swipe button widths and fonts, the lifted row's shadow, the tracking background while
 touched, catalog images in list content (the UIKit harness has no asset catalog).
+
+## iOS 27.2 (simulator 24B8117, 2026-12-25)
+
+Captured twice with identical frames and pixels, with the harness window attached to the app's
+scene (see below).
+
+| Fixture | iOS 27.2 against the previous golden |
+|---|---|
+| `plain`, `subtitle`, `configured`, `editing`, `indexed`, `selection`, `selfsizing` | frames identical, pixels identical (0.00 to 0.01 %): moved as they are |
+| `rest` (non-inset grouped) | identical to its iOS 27.0 golden |
+| `grouped` (inset grouped) | frames identical; inside the card everything sits 4 pt further in on both sides: header and footer text start at x 36 (was 32), row text at 36, the detail text and chevron end 20 before the card's edge (was 16), and the separator runs from 36.5 to 20 before the edge. `UITableView.cardMargin` is that 4 pt, read when the table is made; fixtures on the iOS 26 baseline keep 16. Ours against it: 0.82 % of pixels (2.47 % without the margin) |
+| `rtl` | recaptured: its first iOS 27.2 golden was taken outside a scene |
+| `pinned` | left on iOS 26: captured on its own it is identical to the golden, captured in a run of every fixture it differs by 3.6 % with identical frames, the same in both runs; not explained yet |
+
+**The harness and the scene.** `UIKitGoldenGen` used to put its window outside any scene. On
+iOS 26.0 and 27.0 that changes nothing. On iOS 27.2 such a window loses its layout margins: an
+inset grouped table draws edge to edge without cards, grouped headers start at x 0 and row
+content 8 pt further left. With the window attached to the app's connected scene the same
+simulator draws the tables as iOS 26 did, which is what an app's windows get. Phone-sized
+fixtures are attached now; the wide iPad split fixtures are not, because inside the scene a
+split view follows the scene's size and `uikit/split/triple` differed between two captures.
+
+Not measured on iOS 27.2: an inset grouped row without an accessory that is not last in its
+section (where its separator ends), the editing and reordering controls inside a card, and the
+dark appearance of the 20 pt margin (`uikit/dark/table` stays on iOS 26).
+

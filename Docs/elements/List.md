@@ -17,7 +17,7 @@ Apple docs: [List](https://developer.apple.com/documentation/swiftui/list),
 | `List(data, children:)` (outline), `List(Binding<C>)` and `editActions:` forms | missing |
 | `ListStyle`: `.automatic` (= inset on macOS), `.inset`, `.plain`, `.bordered`, `.sidebar`; `listStyle(_:)` | implemented; `.inset(alternatesRowBackgrounds:)` / `.bordered(alternatesRowBackgrounds:)` missing; custom styles are not (Apple's protocol is closed) |
 | `listRowInsets(_:)`, `listRowBackground(_:)` | implemented |
-| `listRowSeparator(_:edges:)`, `listRowSeparatorTint(_:edges:)` | implemented for the bottom edge (macOS draws one separator per row); the top edge is ignored |
+| `listRowSeparator(_:edges:)`, `listRowSeparatorTint(_:edges:)` | implemented: there is one line between two rows; it is hidden by the upper row's bottom edge or by the lower row's top edge alone, and takes the upper row's bottom tint, else the lower row's top tint (`list/separator-edges`) |
 | `listSectionSeparator(_:edges:)`, `listSectionSeparatorTint(_:edges:)`, `listItemTint(_:)` | `listSectionSeparator(.hidden)` hides the header's line (2026-09-19, `list/separators`); the tint is stored (macOS draws the standard grey); `listItemTint` tints a row's label icons (`list/tint`) |
 | `Visibility`, `VerticalEdge`, `VerticalEdge.Set` | implemented |
 | Selection by press: single (press again deselects), multiple (accumulates) | implemented; keyboard navigation with Shift ranges and an accent selection when focused since 2026-09-04 (`Docs/elements/Keyboard.md`); Cmd ranges and the real focused look missing |
@@ -132,6 +132,120 @@ circular spinner until the action returns. The spinner's growth is not measured.
 
 Every row is laid out (no laziness: `pf-perf`). `listRowHoverEffect` and
 `listRowHoverEffectDisabled` are accepted without effect (an iPadOS pointer look).
+
+## Section index (iPhone SE simulator, `ios/list/section-index*`)
+
+Measured on iOS 27.0 (2026-12-23); the goldens recaptured on iOS 27.2 (2026-12-24, decision 0028), where
+only the grouped rows' content inset moved (20 for 16) and the index did not.
+
+`sectionIndexLabel(_:)` on two or more sections puts their labels down the list's trailing edge;
+`listSectionIndexVisibility(.hidden)` removes them, and one labelled section alone shows no index
+(`ios/list/section-index-partial`). The index takes no room: rows keep their frames
+(`ios/list/section-index` and `section-index-hidden` have the same frames).
+
+| Constant | Value | Fixture |
+|---|---|---|
+| Label | 11 pt semibold in the tint (cap height 8), centred in a 15 pt column at the trailing edge (ink centred on x = 312.5 of 320) and clipped to it | `section-index`, `section-index-plain` |
+| Entry | 14 pt a label, the cap 3 down; the entries centred down the list's frame, below a navigation bar (centre 342.5 in a list from 116.5 to 568) | `section-index`, `section-index-nav` |
+| Capacity | a list holds ⌊height / 13.8⌋ entries (26 labels all show from 359 pt and not at 358; 4 from 56, 3 from 42, 2 from 28: between 13.77 and 13.81); the entries are still 14 pt, so a full index can run past the list's ends (26 labels are 364 pt in a 359 pt list) | `section-index-alphabet`, measured at more heights |
+| Thinning | with more labels than entries, an odd number of slots s alternates labels and bullets: the first label, then after each bullet the label one past the whole part of a running sum of (n − 2) / (s − 2), added once a slot in double precision (the sum of 24/7 seven times falls just short of 24, so 26 labels in 9 slots read A • E • L • S • Y), and the last label is added when the slots did not end on it (… Y Z). 26 labels read A • F • P • Z at 100 pt, A • C • E • H • J • M • O • R • T • W • Z at 300 | `section-index-crowded`; `ListSectionIndexTests` holds the twelve measured rows |
+| Bullet | a 6 pt disc in the tint in a 12 pt entry | `section-index-crowded` |
+| No index | a list under 27.6 pt, or one labelled section | `section-index-partial` |
+
+Not modelled: a Q sits 1 pt lower than the other capitals and pushes the labels after it down
+by that point (its tail; `g` and `y` do not). A press or drag on the index cannot be driven in the
+harness, so the scroll it causes follows UITableView's index and is not measured.
+
+## Separator tints by edge (`list/separator-edges`, macOS 27.0.1; `ios/list/separator-edges`, `ios/list/separator-edges-plain`, iOS 27.2; 2026-12-25)
+
+Two identical captures each. Ten rows; the lines between them, top to bottom:
+
+| Line between | Rows' tints | Apple |
+|---|---|---|
+| r0, r1 | r1: red on `.top` | red |
+| r1, r2 | none | the separator grey |
+| r3, r4 | r3: blue on `.bottom` | blue |
+| r4, r5 and r5, r6 | r5: green on every edge | green, both |
+| r7, r8 | r7: blue on `.bottom`, r8: red on `.top` | blue |
+| r8, r9 | none below r8 | grey |
+
+The same on macOS and in both iOS styles: the line under a row takes that row's bottom tint, else
+the next row's top tint. The tints are the system colours at full strength ((255, 56, 60),
+(0, 136, 255), (52, 199, 89)); the lines are 1 pt at 16…304 (36…284 in the iOS cards). Tier A
+exact; Tier C `list/separator-edges` 0.00 %, the iOS two 0.52 % and 0.63 %.
+
+## Section separators on iOS (`ios/list/section-separators`, `ios/list/section-separator-edges`, `ios/list/section-separators-grouped`, iOS 27.2, 2026-12-25)
+
+Two identical captures each. In the plain style a 0.5 pt line (16…304) runs under the last row of
+every section, and under the last row of the list (`ios/list/plain` shows the same at 111 and
+233.5; we drew neither). It is the section's bottom separator:
+
+| Section | Apple |
+|---|---|
+| default | grey line under its last row |
+| `listSectionSeparator(.hidden)` | none |
+| `listSectionSeparator(.hidden, edges: .bottom)` | none |
+| `listSectionSeparator(.hidden, edges: .top)` | grey line (no change) |
+| `listSectionSeparatorTint(.red)` | red |
+| `listSectionSeparatorTint(.blue, edges: .bottom)` | blue |
+| `listSectionSeparatorTint(.green, edges: .top)` | grey (no change) |
+
+The lines between a section's rows stay grey in every case. The headers are transparent in the
+capture, so a line above the first row, inside the header, could not be read. The inset grouped
+style draws no section line and the modifiers change nothing there. Every line of ours is now at
+Apple's place in the five fixtures.
+
+### Rows against their section, and `.visible` (`ios/list/section-separator-rows`, `ios/list/section-separator-visible`, iOS 27.2, 2026-12-25)
+
+Two captures each, identical, and two throwaway ones for the cases in between. Every section has
+one row unless noted; "top" is a line at the top of the first row's cell, which no section has by
+default.
+
+| Last (or first) row | Section | Bottom line | Top line |
+|---|---|---|---|
+| `listRowSeparatorTint(.red)` | `listSectionSeparatorTint(.blue)` | blue | none |
+| `listRowSeparatorTint(.red)` | nothing | red | none |
+| `listRowSeparator(.hidden)` | nothing | none | none |
+| `listRowSeparator(.hidden)` | `listSectionSeparatorTint(.green)` | green | none |
+| `listRowSeparatorTint(.red)` | `listSectionSeparator(.hidden)` | none | none |
+| `listRowSeparator(.hidden, edges: .top)` | `listSectionSeparator(.visible)` | (off screen) | grey |
+| two plain rows | `listSectionSeparator(.visible)` | grey | grey |
+| `listRowSeparatorTint(.red)` | `listSectionSeparator(.visible)` | grey | grey |
+| plain | `listSectionSeparator(.visible, edges: .bottom)` | grey | none |
+| `listRowSeparator(.hidden)` | `listSectionSeparator(.visible)` | grey | grey |
+| `listRowSeparator(.visible)` | nothing | grey | grey |
+
+So the section's bottom line is hidden by the section's `.hidden`; drawn by its `.visible`
+whatever the row says, in the section's tint or grey (the row's tint is dropped); drawn in the
+section's tint when it has one, also over a row that hides its own; and otherwise follows the
+row. The top line is drawn only when `.visible` asks for it, on the section or on the first row.
+We drew no top line, hid the green one and drew the row's red under a `.visible` section. All
+line positions and colours now match in both fixtures (read from the renders; Tier C cannot see
+1 pt lines) and `sectionLinesAgainstTheirRows` holds the rules. Not measured: the top line's
+tint (assumed: the section's top tint, else the row's when the row asked), lists without
+sections, and macOS.
+
+The separator grey itself was 230 where Apple's reads 232 (black at 23/255 over a white row),
+and in dark 25 where Apple's is (42, 42, 44) over black and (56, 56, 59) over a (28, 28, 30)
+card, which is (84, 84, 88) at a half (`listSeparatorDark`; `ios/dark/list-plain`,
+`ios/dark/list`, `ios/list/plain`, `ios/list/basic`): both set, and the lines of those four
+goldens now read exactly as Apple's.
+
+### `.visible` where the style draws no line (`list/separator-visible`, macOS 27.0.1; `ios/list/separator-visible-grouped`, iOS 27.2; 2026-12-25)
+
+Two identical captures each.
+
+- macOS: `listRowSeparator(.visible)` changes nothing. A row before a section header has its
+  line with or without it, and the list's last row has none even when it asks. We already drew
+  that (every line of the golden at Apple's place and grey, Tier C 0.00 %).
+- iOS inset grouped: a card has no line at its top or bottom, and `.visible` adds them. On the
+  card's last row it is the usual row line (20 in from each side of the card, the last point of
+  the card). On its first row it is a line across the card's whole width at the card's top,
+  drawn over the ground where the corners curve away (220 there, 232 over the card). We drew
+  neither. Now both are at Apple's place: the top line within 4 levels everywhere, the bottom
+  one equal except over the last pixel rows of the card's corners, whose curve differs slightly
+  from Apple's as before. Not measured: `listSectionSeparator(.visible)` alone on a card (the
+  fixture's third card has both), and tints on these lines.
 
 ## Not yet covered
 
