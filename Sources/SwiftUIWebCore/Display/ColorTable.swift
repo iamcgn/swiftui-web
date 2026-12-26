@@ -20,7 +20,7 @@ extension PlatformProfile {
         .clear: .clear,
         .primary: RGBA(r: 0, g: 0, b: 0, a: 0.85),      // labelColor (216/255)
         .secondary: RGBA(r: 0, g: 0, b: 0, a: 0.5),     // secondaryLabelColor (127/255)
-        .accentColor: RGBA(r: 0, g: 136, b: 255),       // default accent = blue
+        .accentColor: RGBA(r: 0, g: 122, b: 255),       // paint/accent: not the blue (0, 136, 255); the same in dark
         .link: RGBA(r: 0, g: 104, b: 218),              // link/basic: 0, 104, 218
         .controlInk: .black,
         .windowBackground: .white,                      // NSColor.windowBackgroundColor (macOS 26.2)
@@ -51,7 +51,7 @@ extension PlatformProfile {
         .clear: .clear,
         .primary: RGBA(r: 255, g: 255, b: 255, a: 216.0 / 255),      // labelColor
         .secondary: RGBA(r: 255, g: 255, b: 255, a: 140.0 / 255),    // secondaryLabelColor
-        .accentColor: RGBA(r: 0, g: 122, b: 255),                    // the dark accent is not the dark blue
+        .accentColor: RGBA(r: 0, g: 122, b: 255),                    // dark/accent: the light accent, not the dark blue (0, 145, 255)
         .link: RGBA(r: 65, g: 156, b: 255),
         .controlInk: .white,
         .windowBackground: RGBA(r: 30, g: 30, b: 30),
@@ -69,6 +69,7 @@ extension PlatformProfile {
     package static let iOSLightColors: [Color.SystemColor: RGBA] = macOSLightColors.merging([
         .primary: .black,                                     // label: opaque black (ios/color/system, ios/toggle/basic)
         .secondary: RGBA(r: 60, g: 60, b: 67, a: 0.6),        // secondaryLabel
+        .accentColor: RGBA(r: 0, g: 136, b: 255),             // ios/color/accent: the accent is the blue, in dark too (0, 145, 255)
         .groupedBackground: RGBA(r: 242, g: 242, b: 247),     // systemGroupedBackground (ios/nav/basic)
         .groupedCard: .white,
     ]) { $1 }
@@ -157,6 +158,20 @@ public struct ForegroundStyle: ShapeStyle, Sendable {
 
 extension ShapeStyle where Self == ForegroundStyle {
     public static var foreground: ForegroundStyle { ForegroundStyle() }
+}
+
+extension EnvironmentValues {
+    /// What a control fills with: the tint, else the app's own accent (`accentColor(_:)` or
+    /// its catalog's `AccentColor`), else the platform's control accent. macOS 27 paints a
+    /// checkbox, a radio button and a slider's fill (0, 120, 249), (6, 126, 255) in dark,
+    /// beside an accent colour of (0, 122, 255) (paint/accent, dark/accent); iOS has one blue.
+    package var _controlAccent: RGBA {
+        if let tint = _tint { return tint.resolve(in: self) }
+        let own = _accentColor != nil || assetCatalog.color(named: "AccentColor", scheme: colorScheme, idiom: assetIdiom) != nil
+        let metrics = platformProfile.metrics
+        if !own, let platform = colorScheme == .dark ? metrics.controlAccentColorDark : metrics.controlAccentColor { return platform }
+        return Color.accentColor.resolve(in: self)
+    }
 }
 
 /// The tint of the current environment (`tint(_:)`, the accent colour unless overridden).

@@ -80,6 +80,24 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     private var profile: _ListProfile { view.profile }
 
+    /// iOS (ios/list/inset-margins, iOS 27.2): a list set in from the window's edge gives up
+    /// as much of its side margin, down to `listMinimumEdgeMargin` (a form 12 pt in has its
+    /// cards 8 from its edge, not 16; a plain list's rows start 8 in). The rows are laid out
+    /// in a frame that reaches this far past the list's own on each side.
+    private var edgeOutset: (left: CGFloat, right: CGFloat) = (0, 0)
+    /// The laid-out frame's edges in the list's coordinates.
+    private var layoutMinX: CGFloat { -edgeOutset.left }
+    private var layoutMaxX: CGFloat { frame.width + edgeOutset.right }
+
+    private func measuredEdgeOutset() -> (left: CGFloat, right: CGFloat) {
+        let metrics = environment.platformProfile.metrics
+        let most = metrics.listEdgeMarginGiven
+        guard most > 0, iOSLayout else { return (0, 0) }
+        let window = runtime.layoutSize.width, placed = frameInRoot
+        guard window > 0, placed.width > 0 else { return (0, 0) }
+        return (min(most, max(0, placed.minX)), min(most, max(0, window - placed.maxX)))
+    }
+
     // MARK: Elements
 
     /// Walks the content: sections contribute header, rows and footer; `ForEach` rows carry their
@@ -345,8 +363,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     override package func layoutContents(proposal: ProposedViewSize) {
-        let width = frame.width
-        let plan = plan(width: width)
+        edgeOutset = measuredEdgeOutset()
+        let width = frame.width + edgeOutset.left + edgeOutset.right
+        var plan = plan(width: width)
+        if edgeOutset.left != 0 {
+            for index in plan.elements.indices {
+                plan.elements[index].frame.origin.x -= edgeOutset.left
+                plan.elements[index].contentFrame.origin.x -= edgeOutset.left
+            }
+        }
         elements = plan.elements
         var live = Set<ObjectIdentifier>()
         for element in elements {
@@ -487,15 +512,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
             let x = element.contentFrame.minX
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
-                              width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+                              width: max(0, layoutMaxX - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
             // A card's top line spans the card; a plain list's is a row line.
-            let x = profile.cards ? profile.margin : element.contentFrame.minX
+            let x = profile.cards ? layoutMinX + profile.margin : element.contentFrame.minX
             let trailing = profile.cards ? profile.margin : profile.separatorTrailing
-            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - trailing - x), height: PlatformMetrics.listSeparatorThickness)
+            let line = CGRect(x: x, y: element.frame.minY, width: max(0, layoutMaxX - trailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
@@ -572,7 +597,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 // The revealed strip, clipped to the card.
                 let edge: HorizontalEdge = state.offset < 0 ? .trailing : .leading
                 if let strip = strips[ObjectIdentifier(element.node)]?[edge], let target = stripNode(strip) {
-                    let card = CGRect(x: profile.margin, y: element.frame.minY, width: frame.width - 2 * profile.margin, height: element.frame.height)
+                    let card = CGRect(x: layoutMinX + profile.margin, y: element.frame.minY, width: layoutMaxX - layoutMinX - 2 * profile.margin, height: element.frame.height)
                     list.append(.save)
                     list.append(.clipRect(context.absoluteRect(card)))
                     target.paint(into: &list, context: context.child(at: target.presentedFrame))
@@ -617,7 +642,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         if let insertion = dropInsertion, let row = elements.first(where: { $0.kind == .row && $0.owner === insertion.owner }) {
             let accent = Color.accentColor.resolve(in: environment)
             let x = row.contentFrame.minX
-            let width = max(0, frame.width - profile.separatorTrailing - x)
+            let width = max(0, layoutMaxX - profile.separatorTrailing - x)
             let y = context.origin.y + insertion.y
             list.append(.fillRect(CGRect(x: context.origin.x + x + 3, y: y - 1, width: width - 3, height: 2), accent))
             list.append(.strokePath(Path(ellipseIn: CGRect(x: context.origin.x + x - 3, y: y - 3, width: 6, height: 6)), style: StrokeStyle(lineWidth: 2), accent))
@@ -694,7 +719,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         let midY = element.frame.midY
         if selectionCircles, let id = selectionValue(of: element), let selection = view.selection {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = context.absoluteRect(CGRect(x: profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
+            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
             if selection.isSelected(id) {
                 list.append(.fillPath(Path(ellipseIn: disc), PlatformMetrics.listSelectionCircleFill))
                 var check = Path()
@@ -708,7 +733,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         } else if canDelete(element) {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = CGRect(x: profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
+            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
             list.append(.fillPath(Path(ellipseIn: context.absoluteRect(disc)), PlatformMetrics.listEditCircleFill))
             let minus = PlatformMetrics.listEditMinusSize
             // The minus turns a quarter turn into a bar while the row's Delete is revealed.
@@ -719,7 +744,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         }
         if canMove(element) {
             let line = PlatformMetrics.listEditGripLineSize
-            let right = frame.width - profile.margin - PlatformMetrics.listEditGripTrailingInset
+            let right = layoutMaxX - profile.margin - PlatformMetrics.listEditGripTrailingInset
             for index in -1...1 {
                 let y = midY + CGFloat(index) * PlatformMetrics.listEditGripPitch - line.height / 2
                 list.append(.fillRect(context.absoluteRect(CGRect(x: right - line.width, y: y, width: line.width, height: line.height)), PlatformMetrics.listEditGripFill))
@@ -826,7 +851,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             for edge in [HorizontalEdge.leading, .trailing] {
                 guard let strip = strip(for: element, edge: edge), let target = stripNode(strip) else { continue }
                 let size = target.sizeThatFits(ProposedViewSize(width: nil, height: element.frame.height))
-                let cardLeft = profile.margin, cardRight = frame.width - profile.margin
+                let cardLeft = layoutMinX + profile.margin, cardRight = layoutMaxX - profile.margin
                 let x = edge == .trailing ? cardRight + shift : cardLeft + shift - size.width
                 target.place(at: CGPoint(x: x, y: element.frame.minY), anchor: .topLeading, proposal: ProposedViewSize(width: size.width, height: element.frame.height), by: self)
                 // The first declared action is the outermost: a trailing strip's cells run from

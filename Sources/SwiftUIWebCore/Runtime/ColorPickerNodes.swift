@@ -50,8 +50,46 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
                                                                 VerticalAlignment.lastTextBaseline.key: PlatformMetrics.colorWellBaseline])
     }
 
+    /// iOS's ring at radius 12.5 of the 28 pt well, every 30° counter-clockwise from the
+    /// trailing side (ios/colorpicker/basic, iOS 27.2).
+    private static let ringColors: [RGBA] = [
+        RGBA(r: 232, g: 78, b: 77), RGBA(r: 232, g: 140, b: 74), RGBA(r: 232, g: 188, b: 74), RGBA(r: 228, g: 227, b: 71),
+        RGBA(r: 168, g: 228, b: 74), RGBA(r: 120, g: 231, b: 92), RGBA(r: 70, g: 231, b: 139), RGBA(r: 73, g: 209, b: 199),
+        RGBA(r: 85, g: 161, b: 232), RGBA(r: 115, g: 78, b: 232), RGBA(r: 163, g: 74, b: 217), RGBA(r: 202, g: 74, b: 164),
+    ]
+
+    /// iOS: a disc of the colour inside a rainbow ring, the same enabled or not.
+    private func paintRing(in bounds: CGRect, into list: inout DisplayList) {
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        let outer = min(bounds.width, bounds.height) / 2, inner = outer - PlatformMetrics.colorWellRingWidth
+        let colors = Self.ringColors, steps = 72
+        for step in 0..<steps {
+            // Each sector overlaps the next a little so no seam shows between them.
+            let from = Double(step) / Double(steps) * 2 * Double.pi, to = (Double(step) + 1.15) / Double(steps) * 2 * Double.pi
+            let position = (Double(step) + 0.5) / Double(steps) * Double(colors.count)
+            let lower = colors[Int(position) % colors.count], upper = colors[(Int(position) + 1) % colors.count]
+            let t = position - position.rounded(.down)
+            var sector = Path()
+            // Screen coordinates: counter-clockwise on screen is a negative angle.
+            sector.move(to: CGPoint(x: centre.x + outer * CGFloat(_cos(from)), y: centre.y - outer * CGFloat(_sin(from))))
+            sector.addLine(to: CGPoint(x: centre.x + outer * CGFloat(_cos(to)), y: centre.y - outer * CGFloat(_sin(to))))
+            sector.addLine(to: CGPoint(x: centre.x + inner * CGFloat(_cos(to)), y: centre.y - inner * CGFloat(_sin(to))))
+            sector.addLine(to: CGPoint(x: centre.x + inner * CGFloat(_cos(from)), y: centre.y - inner * CGFloat(_sin(from))))
+            sector.closeSubpath()
+            list.append(.fillPath(sector, RGBA(red: lower.red + (upper.red - lower.red) * t, green: lower.green + (upper.green - lower.green) * t,
+                                               blue: lower.blue + (upper.blue - lower.blue) * t, alpha: 1)))
+        }
+        let radius = inner - PlatformMetrics.colorWellRingGap
+        list.append(.fillPath(Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: 2 * radius, height: 2 * radius)),
+                              view.color.resolve(in: environment)))
+    }
+
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
+        if PlatformMetrics.colorWellIsRing {
+            paintRing(in: bounds, into: &list)
+            return
+        }
         let opacity = environment.isEnabled ? 1 : PlatformMetrics.colorWellDisabledOpacity
         let well = Path(roundedRect: bounds, cornerRadius: PlatformMetrics.colorWellCornerRadius, style: .continuous)
         if active || targeted {

@@ -60,5 +60,33 @@ public enum PaintFixtures {
         }
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors]
+    /// What paints the accent: the colour as a view, the tint style, and the controls that fill
+    /// with it, beside `Color.blue`. `radio` adds macOS's radio group.
+    @MainActor @ViewBuilder public static func accentSamples(radio: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                Color.accentColor.probe("accentColor")
+                Rectangle().fill(.tint).probe("tint")
+                Rectangle().fill(Color.accentColor).probe("accentFill")
+                Color.blue.probe("blue")
+            }
+            .frame(height: 40)
+            Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominent")
+            Toggle("Toggle", isOn: .constant(true)).probe("toggle")
+            Toggle("Switch", isOn: .constant(true)).toggleStyle(.switch).probe("switch")
+            Slider(value: .constant(0.5)).probe("slider")
+            Picker("Pick", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented).labelsHidden().probe("segmented")
+            if radio {
+                Picker("Radio", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.inline).labelsHidden().probe("radio")
+            }
+            ProgressView(value: 0.5).probe("progress")
+        }
+        .padding(16)
+    }
+
+    public static let accent = Fixture("paint/accent", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }
+    /// The same in a window that is on screen and key (`capturesWindow`).
+    public static let accentKey = Fixture("paint/accent-key", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }.capturesWindow()
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey]
 }
