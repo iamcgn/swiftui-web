@@ -68,5 +68,71 @@ public enum RedactedFixtures {
         .probe("stack")
     })
 
-    public static let all: [Fixture] = [placeholder, privacy, widths]
+    /// What the rows above leave open: privacy on views that are not text, and placeholders
+    /// for text in other fonts, labels and catalog images. (Toggles are left out: a checkbox in
+    /// the harness's key window is the accent colour, which this renderer's checkbox is not.)
+    public static let views = Fixture("redacted/views", size: CGSize(width: 420, height: 450), content: {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Image("photo").privacySensitive().probe("pImage")
+                    Image(systemName: "star").font(.title).privacySensitive().probe("pSymbol")
+                    Button("Button") {}.privacySensitive().probe("pButton")
+                }
+                .probe("pRow1")
+                HStack(spacing: 10) {
+                    Color.blue.frame(width: 60, height: 20).privacySensitive().probe("pColor")
+                    Circle().fill(Color.green).frame(width: 30, height: 30).privacySensitive().probe("pShape")
+                    Label("Label", systemImage: "star").privacySensitive().probe("pLabel")
+                    HStack(spacing: 4) { Text("In"); Text("stack") }.privacySensitive().probe("pStack")
+                }
+                .probe("pRow2")
+            }
+            .redacted(reason: .privacy)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Redacted text").font(.system(size: 17)).probe("system")
+                Text("Redacted text").font(.custom("Abel-Regular", size: 17)).probe("abel")
+                Text("Redacted text").font(.system(size: 17, design: .monospaced)).probe("mono")
+                Text("Redacted text").font(.system(size: 17, design: .serif)).probe("serif")
+                Text("Redacted text").font(.system(size: 17, design: .rounded)).probe("rounded")
+                Text("Placeholder").probe("eleven")
+                Text("Two lines of redacted text that wrap").font(.system(size: 17, design: .serif)).frame(width: 150, alignment: .leading).probe("serifWrapped")
+                HStack(spacing: 10) {
+                    Label("Label", systemImage: "star").probe("label")
+                    Image("photo").probe("image")
+                    Image("photo").resizable().frame(width: 50, height: 30).probe("resized")
+                    Image("photo").clipShape(Circle()).probe("clipped")
+                }
+                .probe("row")
+            }
+            .redacted(reason: .placeholder)
+        }
+        .probe("stack")
+    })
+
+    /// The placeholder advance in fonts that are not the system's default design: ten
+    /// characters per text, by design or family and point size. Abel is the bundled fixture
+    /// font, so every engine has it; Menlo, Georgia and Helvetica measured the same widths.
+    public static let fonts = Fixture("redacted/fonts", size: CGSize(width: 780, height: 300), content: {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach([11, 13, 17, 22, 26], id: \.self) { size in
+                HStack(spacing: 12) {
+                    Text("MMMMMMMMMM").font(.system(size: CGFloat(size), design: .monospaced)).probe("mono\(size)")
+                    Text("MMMMMMMMMM").font(.system(size: CGFloat(size), design: .serif)).probe("serif\(size)")
+                    Text("MMMMMMMMMM").font(.system(size: CGFloat(size), design: .rounded)).probe("rounded\(size)")
+                    Text("MMMMMMMMMM").font(.custom("Abel-Regular", size: CGFloat(size))).probe("abel\(size)")
+                }
+                .probe("row\(size)")
+            }
+            HStack(spacing: 12) {
+                Text("MMMMMMMMMM").font(.system(size: 17, weight: .bold, design: .rounded)).probe("roundedBold")
+                Text("MMMMMMMMMM").font(.system(size: 17, design: .monospaced)).italic().probe("monoItalic")
+            }
+            .probe("families")
+        }
+        .redacted(reason: .placeholder)
+        .probe("stack")
+    })
+
+    public static let all: [Fixture] = [placeholder, privacy, widths, views, fonts]
 }

@@ -1,0 +1,57 @@
+{
+  "fixture" : "dark\/groupbox",
+  "frames" : {
+    "inner" : {
+      "height" : 45,
+      "width" : 53.5,
+      "x" : 133.25,
+      "y" : 164.5
+    },
+    "inside" : {
+      "height" : 16,
+      "width" : 36.5,
+      "x" : 138.25,
+      "y" : 69.5
+    },
+    "nested" : {
+      "height" : 16,
+      "width" : 43.5,
+      "x" : 138.25,
+      "y" : 188.5
+    },
+    "outer" : {
+      "height" : 74,
+      "width" : 63.5,
+      "x" : 128.25,
+      "y" : 140.5
+    },
+    "plain" : {
+      "height" : 26,
+      "width" : 89.5,
+      "x" : 115.25,
+      "y" : 102.5
+    },
+    "plainContent" : {
+      "height" : 16,
+      "width" : 79.5,
+      "x" : 120.25,
+      "y" : 107.5
+    },
+    "stack" : {
+      "height" : 169,
+      "width" : 89.5,
+      "x" : 115.25,
+      "y" : 45.5
+    },
+    "titled" : {
+      "height" : 45,
+      "width" : 53.5,
+      "x" : 133.25,
+      "y" : 45.5
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 320
+  }
+}

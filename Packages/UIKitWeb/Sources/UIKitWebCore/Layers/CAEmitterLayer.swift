@@ -11,6 +11,14 @@
 // plane, so a range of π emits in every direction. The layer's coordinates are UIKit's, y
 // down: a positive `yAcceleration` pulls particles down the screen. The random numbers come
 // from the layer's `seed`, so a layer with the same cells and seed emits the same particles.
+//
+// A cell is timed as Core Animation times it (CAMediaTiming): it emits from its `beginTime`
+// for its `duration` (repeated by `repeatCount` or for `repeatDuration`, twice as long when it
+// autoreverses; a duration of 0 emits for ever), `timeOffset` starting it part way through and
+// `speed` running its clock faster or slower. A top-level cell's clock is the layer's, from
+// when it started emitting; a cell in a cell's `emitterCells` runs on each particle's age, so
+// every particle of the outer cell emits the inner cell's particles from where it is, as a
+// firework's rocket bursts into sparks. Particles do not take on their parent's velocity.
 
 #if os(WASI)
 import WebFoundation
@@ -96,7 +104,8 @@ open class CAEmitterCell {
     open var minificationFilter = "linear"
     open var magnificationFilter = "linear"
     open var minificationFilterBias: Float = 0
-    /// Cells emitted by each particle: kept, and not emitted.
+    /// Cells each particle of this cell emits from where it is, on the particle's age as
+    /// their clock.
     open var emitterCells: [CAEmitterCell]?
     open var style: [AnyHashable: Any]?
     open var beginTime: Double = 0
@@ -111,6 +120,32 @@ open class CAEmitterCell {
 
     open class func defaultValue(forKey key: String) -> Any? { nil }
     open func shouldArchiveValue(forKey key: String) -> Bool { true }
+
+    /// When the cell emits, in its parent's time (the layer's, or the emitting particle's
+    /// age): from its begin time until its active duration has run, at its speed.
+    var activeWindow: (start: Double, end: Double)? {
+        let active: Double
+        if duration <= 0 {
+            active = .infinity
+        } else if repeatDuration > 0 {
+            active = repeatDuration
+        } else {
+            active = duration * Double(max(1, repeatCount)) * (autoreverses ? 2 : 1)
+        }
+        let rest = active - max(0, timeOffset)
+        guard rest > 0 else { return nil }
+        if speed > 0 { return (beginTime, rest.isInfinite ? .infinity : beginTime + rest / Double(speed)) }
+        // A stopped clock stays at its offset: inside the active duration, it emits for ever.
+        if speed == 0 { return (beginTime, .infinity) }
+        return nil
+    }
+
+    /// The part of `from..<to`, in its parent's time, when the cell emits.
+    func activeSpan(from: Double, to: Double) -> (lo: Double, hi: Double)? {
+        guard let window = activeWindow else { return nil }
+        let lo = max(from, window.start), hi = min(to, window.end)
+        return hi > lo ? (lo, hi) : nil
+    }
 }
 
 /// A layer that emits, animates and draws particles of its cells.
@@ -151,7 +186,7 @@ open class CAEmitterLayer: CALayer {
 
     /// One living particle, in the layer's coordinates.
     struct Particle {
-        var cell: Int
+        var cell: CAEmitterCell
         var position: CGPoint
         var velocity: CGVector
         var acceleration: CGVector
@@ -163,6 +198,8 @@ open class CAEmitterLayer: CALayer {
         var spin: CGFloat
         var color: (r: Float, g: Float, b: Float, a: Float)
         var colorSpeed: (r: Float, g: Float, b: Float, a: Float)
+        /// The fraction of a particle each of its cell's own cells owes so far.
+        var owed: [Double] = []
     }
 
     /// The living particles, oldest first.
@@ -171,6 +208,10 @@ open class CAEmitterLayer: CALayer {
     private var owed: [ObjectIdentifier: Double] = [:]
     private var random = EmitterRandom(seed: 0)
     private var registered = false
+    /// Seconds since the layer started emitting: its cells' clock.
+    private(set) var emitTime: Double = 0
+    /// Cells nested deeper than this emit nothing.
+    static let nestingLimit = 8
     /// No more than this many particles live at once, whatever the rates.
     static let particleLimit = 4000
 
@@ -182,17 +223,27 @@ open class CAEmitterLayer: CALayer {
         UIKitScene.shared.setNeedsFrame()
     }
 
+    /// A cell still to emit: enabled, with births and a life, its active time not yet over.
     private var isEmitting: Bool {
-        birthRate > 0 && (emitterCells ?? []).contains { $0.isEnabled && $0.birthRate > 0 && $0.lifetime + $0.lifetimeRange > 0 }
+        birthRate > 0 && (emitterCells ?? []).contains { cell in
+            guard cell.isEnabled, cell.birthRate > 0, cell.lifetime + cell.lifetimeRange > 0,
+                  let window = cell.activeWindow else { return false }
+            return window.end > emitTime
+        }
     }
 
-    /// Advances the particles by `elapsed` seconds: the old ones move and age, the dead go,
-    /// and each cell's births for the interval join them, aged by when in it they were born.
+    /// Advances the particles by `elapsed` seconds: the old ones move and age, emitting their
+    /// own cells' particles as they go, the dead go, and each cell's births for the part of the
+    /// interval it is active join them, aged by when in it they were born.
     func step(_ elapsed: Double) {
         guard elapsed > 0 else { return }
+        let from = emitTime, to = emitTime + elapsed
+        emitTime = to
         let dt = CGFloat(elapsed)
+        var newborn: [Particle] = []
         for i in particles.indices {
             var p = particles[i]
+            let previousAge = p.age
             p.age += elapsed
             p.velocity.dx += p.acceleration.dx * dt
             p.velocity.dy += p.acceleration.dy * dt
@@ -204,24 +255,62 @@ open class CAEmitterLayer: CALayer {
             p.color.g += p.colorSpeed.g * Float(elapsed)
             p.color.b += p.colorSpeed.b * Float(elapsed)
             p.color.a += p.colorSpeed.a * Float(elapsed)
+            emitChildren(of: &p, from: previousAge, to: min(p.age, p.lifetime), into: &newborn, depth: 1)
             particles[i] = p
         }
         particles.removeAll { $0.age >= $0.lifetime }
-        for (index, cell) in (emitterCells ?? []).enumerated() where cell.isEnabled {
+        for cell in emitterCells ?? [] where cell.isEnabled {
             let rate = Double(cell.birthRate) * Double(birthRate)
             guard rate > 0 else { owed[ObjectIdentifier(cell)] = 0; continue }
-            let due = (owed[ObjectIdentifier(cell)] ?? 0) + rate * elapsed
+            guard let span = cell.activeSpan(from: from, to: to) else { continue }
+            let due = (owed[ObjectIdentifier(cell)] ?? 0) + rate * (span.hi - span.lo)
             let births = Int(due)
             owed[ObjectIdentifier(cell)] = due - Double(births)
-            for n in 0..<births where particles.count < Self.particleLimit {
-                // Spread over the interval: the first born ages longest.
-                let age = elapsed * (1 - (Double(n) + 0.5) / Double(births))
-                if let particle = born(cell, index: index, age: age) { particles.append(particle) }
+            for n in 0..<births where particles.count + newborn.count < Self.particleLimit {
+                // Spread over the active part: the first born ages longest.
+                let bornAt = span.lo + (span.hi - span.lo) * (Double(n) + 0.5) / Double(births)
+                let age = to - bornAt
+                guard var particle = born(cell, at: birthPoint(), age: age) else { continue }
+                // Oldest first: the particle ahead of what it has emitted already.
+                let slot = newborn.count
+                emitChildren(of: &particle, from: 0, to: min(age, particle.lifetime), into: &newborn, depth: 1)
+                newborn.insert(particle, at: slot)
+            }
+        }
+        particles.append(contentsOf: newborn)
+    }
+
+    /// The particles `parent`'s cell's own cells emitted while it aged from `from` to `to`, born
+    /// where it was then and aged to its present (the parent is `parent.age` old now).
+    private func emitChildren(of parent: inout Particle, from: Double, to: Double, into newborn: inout [Particle], depth: Int) {
+        guard depth <= Self.nestingLimit, to > from, let cells = parent.cell.emitterCells, !cells.isEmpty else { return }
+        if parent.owed.count != cells.count { parent.owed = Array(repeating: 0, count: cells.count) }
+        for (index, cell) in cells.enumerated() where cell.isEnabled {
+            let rate = Double(cell.birthRate) * Double(birthRate)
+            guard rate > 0, let span = cell.activeSpan(from: from, to: to) else { continue }
+            let due = parent.owed[index] + rate * (span.hi - span.lo)
+            let births = Int(due)
+            parent.owed[index] = due - Double(births)
+            for n in 0..<births where particles.count + newborn.count < Self.particleLimit {
+                let bornAt = span.lo + (span.hi - span.lo) * (Double(n) + 0.5) / Double(births)
+                let age = parent.age - bornAt
+                guard var child = born(cell, at: Self.position(of: parent, ago: age), age: age) else { continue }
+                let slot = newborn.count
+                emitChildren(of: &child, from: 0, to: min(age, child.lifetime), into: &newborn, depth: depth + 1)
+                newborn.insert(child, at: slot)
             }
         }
     }
 
-    private func born(_ cell: CAEmitterCell, index: Int, age: Double) -> Particle? {
+    /// Where a particle was `seconds` ago, under its constant acceleration.
+    static func position(of particle: Particle, ago seconds: Double) -> CGPoint {
+        let t = CGFloat(seconds)
+        return CGPoint(
+            x: particle.position.x - particle.velocity.dx * t + particle.acceleration.dx * t * t / 2,
+            y: particle.position.y - particle.velocity.dy * t + particle.acceleration.dy * t * t / 2)
+    }
+
+    private func born(_ cell: CAEmitterCell, at position: CGPoint, age: Double) -> Particle? {
         let life = Double(max(0, (cell.lifetime + cell.lifetimeRange * random.signed()) * lifetime))
         guard life > age else { return nil }
         let direction = cell.emissionLongitude + cell.emissionRange * CGFloat(random.signed())
@@ -229,8 +318,8 @@ open class CAEmitterLayer: CALayer {
         let rgba = cell.color.flatMap { RGBA(cgColor: $0) } ?? RGBA(r: 255, g: 255, b: 255)
         func component(_ value: Double, _ range: Float) -> Float { min(1, max(0, Float(value) + range * random.signed())) }
         var particle = Particle(
-            cell: index,
-            position: birthPoint(),
+            cell: cell,
+            position: position,
             velocity: CGVector(dx: speed * CGFloat(_cos(Double(direction))), dy: speed * CGFloat(_sin(Double(direction)))),
             acceleration: CGVector(dx: cell.xAcceleration, dy: cell.yAcceleration),
             lifetime: life,
@@ -286,12 +375,11 @@ open class CAEmitterLayer: CALayer {
     /// particle at its scale, turned by its angle, at its alpha; oldest last for that order.
     func paintParticles(into list: inout DisplayList, context: PaintContext) {
         startEmitting()
-        let cells = emitterCells ?? []
         let ordered = renderMode == .oldestLast ? Array(particles.reversed()) : particles
         if renderMode == .additive { list.append(.beginGroup(opacity: 1)) }
         for particle in ordered {
-            guard cells.indices.contains(particle.cell), particle.color.a > 0, particle.scale > 0 else { continue }
-            let cell = cells[particle.cell]
+            guard particle.color.a > 0, particle.scale > 0 else { continue }
+            let cell = particle.cell
             #if !canImport(CoreGraphics) || os(WASI)
             guard let image = cell.contents as? CGImage else { continue }
             let pixels = cell.contentsScale > 0 ? cell.contentsScale : 1

@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/list\/section-separator-visible",
+  "frames" : {
+    "a1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 82.25
+    },
+    "a2" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 138.25
+    },
+    "b1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 260.75
+    },
+    "c1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 383.25
+    },
+    "d1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 505.75
+    },
+    "e1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 628.25
+    },
+    "list" : {
+      "height" : 680,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 680,
+    "width" : 320
+  }
+}

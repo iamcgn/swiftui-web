@@ -15,7 +15,8 @@ Apple docs: [Form](https://developer.apple.com/documentation/swiftui/form),
 | `GroupBox` in a grouped form | implemented (2026-10-04): its content sits bare under the subheadline label (no padding, no card: 37.5 × 35 for a 16 pt text, `form/grouped` `box`) |
 | `formStyle` on nested forms | implemented: a nested columns form is a row holding the form at its natural size (`form/grouped` `nested`) |
 | `scrollContentBackground(.hidden)` | the grouped form paints no ground of its own, so what is behind shows (`form/grouped-background`) |
-| `LabeledContent`, `DisclosureGroup`, `Form` scrolling indicators | missing (grouped forms scroll through `ScrollView`) |
+| `LabeledContent`, `DisclosureGroup` rows in a grouped form | implemented (`form/grouped-controls`, 2026-12-25) |
+| `Form` scrolling indicators | missing (grouped forms scroll through `ScrollView`) |
 
 ## Behaviour
 
@@ -82,6 +83,48 @@ Two identical captures each. The columns are the 26.2 ones; the rows moved:
 
 Tier A exact; Tier C `form/basic` 1.33 %, `form/sections` 0.04 %, `form/steps` 0.21 %.
 
+## Grouped control rows (macOS 27.0.1, `form/grouped-controls`, 2026-12-25)
+
+Two identical captures. A 360 × 420 grouped form with two sections; every row is 300 wide at
+x 30.
+
+| Row | Apple | Probe |
+|---|---|---|
+| Slider with a label | 18.5 tall (the label's line): the label leading, the track 55 % of the row (165 wide) at the trailing edge and the row's top (`_FormRowMode.groupedSlider`, `formGroupedSliderFraction`) | `slider` (58.5, 18.5) |
+| Button | the bordered button at the leading edge, 53.5 × 24 for "Save" | `button` (98, 24) |
+| Toggle | 18.5 tall, the small switch at the trailing edge | `toggle` (143, 18.5) |
+| Segmented picker | 21 tall: the label leading, the control at the trailing edge on the label's baseline (`groupedBaseline`; the control's baseline is 17 below its top, `segmentedBaseline`) | `segmented` (182.5, 21) |
+| `LabeledContent` | 18.5 tall, the value in the secondary colour at the trailing edge | `labeled` (233.5, 18.5) |
+| `DisclosureGroup`, collapsed | 24 tall | `disclosure` (273, 24) |
+| Empty text field with a prompt | 18.5 tall; the prompt is black at 0.75 at the trailing edge (`formGroupedPrompt`; light only, dark not measured) | `field` (318, 18.5) |
+
+The selected segment draws black at 50/255 alone over the trough (it used to be painted over the
+trough's own fill).
+
+### Content height (2026-12-25)
+
+Twenty-seven throwaway forms were captured to find why `label/corners` has its rows 0.125 low
+(they are not in the golden set). The form's scroll content snaps to the window's half-point
+grid (a form at 0.2 has its rows at 30, at 0.3 at 30.5, at 106.04 and 105.96 at 136). The
+content is as tall as its rows rounded to the nearest half point, and the rows sit centred in it: a
+form with one or three 21.25 pop-up rows (content x.25 or x.75) has every row 0.125 lower, a
+form with none or two has not, whatever the row kinds, the form's position or whether it
+overflows its frame. `FormGroupedNode` rounds its height up and centres its cards.
+
+`form/grouped-disclosure` (2026-12-25, two identical captures) settles the rounding: its rows add
+up to 205.65, the content is 205.5 tall and every row is 0.075 higher (the first at 29.925), so
+the height goes to the nearest half point, not up. In it an expanded `DisclosureGroup` is one
+66.65 row: its 24 pt header, then its content as a column (a centred 16 pt text, a toggle row),
+all exact with the layout we had.
+
+`dark/form-grouped` (2026-12-25, two identical captures): the frames are the light ones; the
+segment titles are white at 216/255 (228 over the selected pill's 80; we drew them black) and
+the empty field's prompt is white at about 0.8 (211 over the card's 37, where the label's
+0.85 reads 222; `formGroupedPromptDark`). Tier C 0.63 → 0.30 %.
+
+Tier A exact (`form/grouped-controls`, `label/corners`, `form/grouped`, `dark/chrome`,
+`labeledcontent/form`); Tier C `form/grouped-controls` 0.24 %, `label/corners` 0.23 %.
+
 ## Verification (2026-09-02; 2026-10-04 for the grouped constants)
 
 Tier A: 4 fixtures exact (`form/steps` steps included). Tier B, frames exact: Chromium ≤ 0.66 %
@@ -90,6 +133,6 @@ picker rows (the known hinting class), pixels ≤ 0.75 %. wasm js tests pass.
 
 ## Not yet covered
 
-The grouped slider and button rows against a 26.2 golden, the grouped card's 26.2 corner radius
-and the small switch's exact size, `LabeledContent`, `DisclosureGroup`, forms in windows with a
+The grouped card's 26.2 corner radius and the small switch's exact size, the disclosure
+chevron's exact shape, forms in windows with a
 toolbar, keyboard focus order between rows.

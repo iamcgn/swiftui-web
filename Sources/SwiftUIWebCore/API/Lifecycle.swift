@@ -74,7 +74,7 @@ extension View {
     @available(macOS 15.0, *)
     nonisolated public func task<T: Equatable>(id value: T, name: String? = nil, executorPreference taskExecutor: any TaskExecutor,
                                                priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line,
-                                               _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
+                                               @_inheritActorContext _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
         let box = _IsolatedAction(action)
         return modifier(_TaskModifier(id: AnyHashable(_EquatableBox(value)), priority: priority, action: { await box.run() }))
     }
@@ -82,9 +82,11 @@ extension View {
     /// A named task (iOS 26.4): it runs as `task(priority:_:)` does; the name, file and line
     /// label the task for debugging tools, which a page has none of. Disfavored, so a plain
     /// `.task { }` keeps choosing the unnamed form.
+    /// Like Apple's, the named forms take their closure with `@_inheritActorContext`: one
+    /// written in a view's body runs on the main actor, as the unnamed forms' closures do.
     @_disfavoredOverload
     nonisolated public func task(name: String? = nil, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line,
-                                 _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
+                                 @_inheritActorContext _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
         let box = _IsolatedAction(action)
         return modifier(_TaskModifier(id: nil, priority: priority, action: { await box.run() }))
     }
@@ -92,7 +94,7 @@ extension View {
     /// A named task that restarts when `id` changes (iOS 26.4), as `task(id:priority:_:)`.
     @_disfavoredOverload
     nonisolated public func task<T: Equatable>(id value: T, name: String? = nil, priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line,
-                                               _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
+                                               @_inheritActorContext _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
         let box = _IsolatedAction(action)
         return modifier(_TaskModifier(id: AnyHashable(_EquatableBox(value)), priority: priority, action: { await box.run() }))
     }
@@ -101,7 +103,7 @@ extension View {
     /// as `task(priority:_:)` does and the executor is kept by no one.
     @available(macOS 15.0, *)
     nonisolated public func task(name: String? = nil, executorPreference taskExecutor: any TaskExecutor, priority: TaskPriority = .userInitiated,
-                                 file: String = #fileID, line: Int = #line, action: sending @escaping @isolated(any) () async -> Void) -> some View {
+                                 file: String = #fileID, line: Int = #line, @_inheritActorContext action: sending @escaping @isolated(any) () async -> Void) -> some View {
         let box = _IsolatedAction(action)
         return modifier(_TaskModifier(id: nil, priority: priority, action: { await box.run() }))
     }

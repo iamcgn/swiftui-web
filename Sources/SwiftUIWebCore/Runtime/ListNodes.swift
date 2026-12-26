@@ -17,7 +17,7 @@ package protocol _ListGroundProviding: AnyObject {
 }
 
 @MainActor
-package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling {
+package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling, _ScrollTargetCellProviding {
     package var _groundColor: Color? { profile.cards ? profile.background : nil }
     package private(set) var child: TypedNode<Content>!
     private let identifier: Int
@@ -32,6 +32,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         package var contentFrame: CGRect = .zero   // where the node is placed
         package var separator: Bool = true          // a separator below the cell
         package var separatorTint: Color?
+        /// A line at the cell's top: the section's top separator, drawn only when asked for.
+        package var topSeparator: Bool = false
+        package var topSeparatorTint: Color?
         package var isSectionStart = false
         /// The slot of a header shown pinned at the top instead: laid out, not painted.
         package var isHidden = false
@@ -271,6 +274,52 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     let (nextTint, nextEdges) = elements[index + 1].node.layoutValue(for: ListRowSeparatorTintKey.self)
                     if nextEdges.contains(.top) { element.separatorTint = nextTint }
                 }
+                // An iOS plain list draws a line under the last row of a section and of the list
+                // too (ios/list/plain: under the row before a header, and under the last row).
+                // That one is the section's bottom separator (ios/list/section-separators,
+                // -edges, -rows, -visible): `listSectionSeparator(.hidden)` with the bottom edge
+                // hides it; `.visible` draws it whatever the row says, grey unless the section
+                // has a tint; a section tint on the bottom edge draws it in that tint, also over
+                // a row that hides its own; otherwise it follows the row (hidden with the row's
+                // bottom edge, in the row's tint).
+                if iOSLayout, !profile.cards, profile.showsSeparators, environment._listRowSpacing == nil {
+                    let (sectionVisibility, sectionEdges) = element.node.layoutValue(for: ListSectionSeparatorKey.self)
+                    let (sectionTint, sectionTintEdges) = element.node.layoutValue(for: ListSectionSeparatorTintKey.self)
+                    if !followedByRow {
+                        let tint = sectionTintEdges.contains(.bottom) ? sectionTint : nil
+                        if sectionEdges.contains(.bottom), sectionVisibility != .automatic {
+                            element.separator = sectionVisibility == .visible
+                            element.separatorTint = tint
+                        } else if let tint {
+                            element.separator = true
+                            element.separatorTint = tint
+                        } else {
+                            element.separator = !(visibility == .hidden && edges.contains(.bottom))
+                        }
+                    }
+                    // The section's top separator, at the top of its first row's cell, is drawn
+                    // only when asked for: `.visible` with the top edge on the section (also
+                    // over a row hiding its top edge) or on the row itself.
+                    let startsSection = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
+                    if startsSection {
+                        let sectionAsks = sectionVisibility == .visible && sectionEdges.contains(.top)
+                        let rowAsks = visibility == .visible && edges.contains(.top)
+                        element.topSeparator = sectionAsks || rowAsks
+                        if sectionTintEdges.contains(.top), let sectionTint { element.topSeparatorTint = sectionTint }
+                        else if !sectionAsks, tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                    }
+                }
+                // An inset grouped card has no line at its top or bottom unless a row asks for
+                // one with `.visible`: its last row then gets the usual line, its first row one
+                // across the card's whole width at its top (ios/list/separator-visible-grouped).
+                if iOSLayout, profile.cards, profile.showsSeparators, environment._listRowSpacing == nil, visibility == .visible {
+                    if !followedByRow, edges.contains(.bottom) { element.separator = true }
+                    let startsCard = index == 0 || elements[index - 1].kind != .row || element.isSectionStart
+                    if startsCard, edges.contains(.top) {
+                        element.topSeparator = true
+                        if tintEdges.contains(.top) { element.topSeparatorTint = tint }
+                    }
+                }
             }
             y = element.frame.maxY
             elements[index] = element
@@ -324,6 +373,19 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     /// Scrolls the entry's section to the top of the viewport: by its place when it has been
     /// made, else by its `ForEach` identity, which a lazy list makes it from.
+    /// `_ScrollTargetCellProviding`: the row cell holding `node`, on iOS (UIKit's cells).
+    package func cellFrameInRoot(containing node: ViewNode) -> CGRect? {
+        guard iOSLayout else { return nil }
+        // The identifier sits around the row (id(_:) on a row is looked through to its content)
+        // or somewhere inside it.
+        let inside = Set(node.descendants(where: { _ in true }).map { ObjectIdentifier($0) })
+        guard let element = elements.first(where: { element in
+            element.kind == .row && (inside.contains(ObjectIdentifier(element.node)) || element.node.descendants(where: { $0 === node }).first != nil)
+        }) else { return nil }
+        let origin = frameInRoot.origin
+        return element.frame.offsetBy(dx: origin.x, dy: origin.y)
+    }
+
     package func scrollToIndexedSection(_ entry: _SectionIndexEntry) {
         var ancestor = parent
         while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }
@@ -412,11 +474,18 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         // its own (list/modifiers).
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
-            let color = element.separatorTint?.resolve(in: environment)
-                ?? environment._ink(PlatformMetrics.listSeparatorAlpha)
+            let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
             let x = element.contentFrame.minX
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, frame.width - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+            list.append(.fillRect(context.absoluteRect(line), color))
+        }
+        for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
+            let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
+            // A card's top line spans the card; a plain list's is a row line.
+            let x = profile.cards ? profile.margin : element.contentFrame.minX
+            let trailing = profile.cards ? profile.margin : profile.separatorTrailing
+            let line = CGRect(x: x, y: element.frame.minY, width: max(0, frame.width - trailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
@@ -1225,5 +1294,12 @@ extension ListContentNode: _ListRowIdentifying {
         })
         guard let hit = elements.first(where: { $0.kind == .row && $0.frame.contains(point) }), let id = hit.id else { return [] }
         return selected.contains(id) ? selected : [id]
+    }
+}
+
+extension EnvironmentValues {
+    /// The colour of a list's separators: the ink at the platform's alpha, or iOS's own in dark.
+    package var _listSeparator: RGBA {
+        (_isDark ? PlatformMetrics.listSeparatorDark : nil) ?? _ink(PlatformMetrics.listSeparatorAlpha)
     }
 }
