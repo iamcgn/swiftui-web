@@ -380,6 +380,7 @@ extension PlatformMetrics {
     package static var menuSplitChevronStroke: CGFloat { current.menuSplitChevronStroke }
     package static var progressRowHeight: CGFloat { current.progressRowHeight }
     package static var progressTrackColor: RGBA? { current.progressTrackColor }
+    package static var progressTrackColorDark: RGBA? { current.progressTrackColorDark }
     package static var progressFillsWithAccent: Bool { current.progressFillsWithAccent }
     package static var progressLabelSpacing: CGFloat { current.progressLabelSpacing }
     package static var progressCircularIsSpinner: Bool { current.progressCircularIsSpinner }

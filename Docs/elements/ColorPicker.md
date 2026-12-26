@@ -98,4 +98,5 @@ Two identical simulator captures.
 
 Ours paints the ring as 72 flat sectors between those twelve colours, without the radial
 lightening. Not measured: the pressed look, the sheet the well opens (ours opens the preset
-popover), dark mode, the least gap between a long label and the well.
+popover), the least gap between a long label and the well. In the dark appearance the well
+is the same ring and disc (`ios/dark/form-controls`).

@@ -93,6 +93,17 @@ white, the switch's off track (118, 118, 128) at 82/255 ((38, 38, 41) on black; 
 (re-measured 2026-12-23), the placeholder white at 25 %, the selected segment (191, 191, 204)
 at 47 % over a (117, 117, 130) 24 % fill.
 
+The form controls in the dark appearance (`ios/dark/form-controls`, iOS 27.2, two identical
+simulator captures, 2026-12-26): an inline picker's rows and its accent checkmark
+(0, 145, 255), a navigation link picker (its value (142, 142, 143) and chevron (90, 90, 95)
+over the (28, 28, 30) card, which is the secondary and the tertiary label), the colour well,
+the capacity gauge (track (50, 50, 54) over the card, ours (51, 51, 53)) and the accessory
+capacity gauge and the progress bar, which share one bar. Every frame and colour is the light
+one's dark twin except that bar's track: (61, 61, 65) over the card, which is the system
+fill's dark value, (120, 120, 128) at 92/255 (the light one is at 51/255). Ours drew the light
+track, (46, 46, 49); it now takes `PlatformMetrics.progressTrackColorDark`. Apple's fill has a
+faint vertical gradient, (0, 142, 249) at the top to (0, 145, 255) at the bottom; ours is flat.
+
 ## Scroll content under the bar (iPhone SE simulator, iOS 26, `ios/nav/list-scroll`, `ios/nav/ignores`, 2026-10-04)
 
 | Behaviour | Value | Fixture |

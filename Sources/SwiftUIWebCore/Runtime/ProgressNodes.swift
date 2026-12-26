@@ -61,6 +61,13 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
         return environment._isDark ? PlatformMetrics.progressFillDark : environment._ink(PlatformMetrics.progressFillAlpha)
     }
 
+    /// The bar's track: the platform's colour (iOS: its darker one in the dark appearance),
+    /// else the ink at `progressTrackAlpha`.
+    package static func trackColor(_ environment: EnvironmentValues) -> RGBA {
+        (environment._isDark ? PlatformMetrics.progressTrackColorDark : nil) ?? PlatformMetrics.progressTrackColor
+            ?? environment._ink(PlatformMetrics.progressTrackAlpha)
+    }
+
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.progressBarIdealWidth
         return CGSize(width: width, height: PlatformMetrics.progressRowHeight)
@@ -72,7 +79,7 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
         let bounds = absoluteBounds(context)
         let height = PlatformMetrics.progressBarHeight
         let track = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
-        list.append(.fillRRect(track, cornerRadius: height / 2, PlatformMetrics.progressTrackColor ?? environment._ink(PlatformMetrics.progressTrackAlpha)))
+        list.append(.fillRRect(track, cornerRadius: height / 2, Self.trackColor(environment)))
         let fill = fillColor
         // Right to left: the bar fills from the trailing (right) end (sw-rtl, measured on
         // `layout/rtl-controls`).

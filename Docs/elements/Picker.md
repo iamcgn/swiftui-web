@@ -129,7 +129,8 @@ a list of the options as checkable rows.
 
 Not measured: the pushed page (its title, whether choosing pops it), the inline style
 outside a list on iOS, a label with `labelsHidden`, the pressed row's highlight, the
-`.wheel` and `.palette` styles (still a menu here), dark mode.
+`.wheel` and `.palette` styles (still a menu here). The dark appearance is measured in
+`ios/dark/form-controls` (Docs/elements/iOS.md): the same frames, the dark accent and labels.
 
 ## Not yet covered
 

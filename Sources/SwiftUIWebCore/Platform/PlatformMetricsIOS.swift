@@ -167,6 +167,8 @@ extension PlatformMetricsTable {
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)
+        // ios/dark/form-controls (iOS 27.2): (61, 61, 65) over the (28, 28, 30) card.
+        t.progressTrackColorDark = RGBA(r: 120, g: 120, b: 128, a: 92.0 / 255)
         // ios/list/inset-margins (iOS 27.2): forms 4, 12, 16 and 40 pt in have cards 12, 8, 8 and 8
         // from their edge; a plain list 12 in starts its rows 8 in. Each side on its own.
         t.listEdgeMarginGiven = 8

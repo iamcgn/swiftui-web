@@ -52,6 +52,13 @@ Tier A: both fixtures exact. Tier B and Tier C: see the roadmap row (`progress/i
 approximate in both: the spinner's spokes and the bar segment animate). `ProgressViewTests` cover
 the bar and ring commands, labels, `total`, the spinner and control sizes.
 
+## iOS dark track (iOS 27.2, `ios/dark/form-controls`, 2026-12-26)
+
+The bar's track in the dark appearance is (61, 61, 65) over a form's (28, 28, 30) card: the
+system fill's dark value, (120, 120, 128) at 92/255 (`progressTrackColorDark`; the light one
+is (120, 120, 125) at 51/255). The fill is the dark accent, (0, 145, 255); Apple's has a faint
+vertical gradient from (0, 142, 249), ours is flat.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their

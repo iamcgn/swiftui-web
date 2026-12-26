@@ -529,6 +529,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // the inactive golden window)
     package var progressRowHeight: CGFloat = 20
     package var progressTrackColor: RGBA? = nil                        // nil: the ink at progressTrackAlpha
+    package var progressTrackColorDark: RGBA? = nil                    // nil: progressTrackColor in the dark appearance too
     package var progressFillsWithAccent = false
     package var progressLabelSpacing: CGFloat = 0                      // the linear style's label to its bar
     package var progressCircularIsSpinner = false                      // iOS: the circular style is always the spinner
