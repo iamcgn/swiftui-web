@@ -212,6 +212,9 @@ extension PlatformMetrics {
     package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
+    package static var controlAccentColor: RGBA? { current.controlAccentColor }
+    package static var controlAccentColorDark: RGBA? { current.controlAccentColorDark }
+    package static var buttonProminentFill: RGBA? { current.buttonProminentFill }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }

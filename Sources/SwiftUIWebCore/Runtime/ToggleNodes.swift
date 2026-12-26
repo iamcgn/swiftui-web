@@ -109,8 +109,7 @@ package final class CheckboxNode: LeafNode<_CheckboxControl> {
         let accent = marked && enabled && runtime.controlsShowAccent
         let s = box.width / PlatformMetrics.checkboxSize
         if accent {
-            list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s),
-                                  (environment._tint ?? Color.accentColor).resolve(in: environment)))
+            list.append(.fillPath(Path(roundedRect: box, cornerRadius: PlatformMetrics.checkboxCornerRadius * s), environment._controlAccent))
         } else {
             let fill = marked
                 ? (enabled ? PlatformMetrics.checkboxFillOn : PlatformMetrics.checkboxDisabledFillOn)

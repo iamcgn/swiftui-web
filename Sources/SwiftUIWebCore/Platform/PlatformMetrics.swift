@@ -316,6 +316,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // picker/basic, toggle/basic; progress bars and selections stay grey on both).
     // `Runtime.windowIsActive` overrides it.
     package var inactiveControlsKeepAccent = true
+    // paint/accent, dark/accent (macOS 27.0.1; the same in a key window): what a checkbox, a
+    // radio button and a slider's fill paint, and a prominent button's fill, beside
+    // `Color.accentColor`'s (0, 122, 255). nil: the accent colour itself (iOS).
+    package var controlAccentColor: RGBA? = RGBA(r: 0, g: 120, b: 249)
+    package var controlAccentColorDark: RGBA? = RGBA(r: 6, g: 126, b: 255)
+    package var buttonProminentFill: RGBA? = RGBA(r: 0, g: 123, b: 255)
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)

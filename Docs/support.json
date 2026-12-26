@@ -678,9 +678,15 @@
         {
           "api": "Color (as a view)",
           "status": "partial",
-          "notes": "macOS light system colour table; painting via display list; Tier B (Chromium) within tolerance Color.ResolvedHDR (iOS 26) carries the components and an HDR headroom (Codable, a shape style); headroom(_:) and resolveHDR(in:) compile, and a page paints in standard dynamic range, so the colour is unchanged and resolves with no headroom (2026-12-18).",
+          "notes": "macOS light system colour table; painting via display list; Tier B (Chromium) within tolerance Color.ResolvedHDR (iOS 26) carries the components and an HDR headroom (Codable, a shape style); headroom(_:) and resolveHDR(in:) compile, and a page paints in standard dynamic range, so the colour is unchanged and resolves with no headroom (2026-12-18). The accent measured on macOS 27.0.1 and iOS 27.2 (2026-12-26): Color.accentColor and .tint are (0, 122, 255) on macOS in both appearances (the table held blue's 0, 136, 255), a checkbox, radio button, on toggle button and slider fill (0, 120, 249) or (6, 126, 255) in dark, a prominent button (0, 123, 255); iOS has one blue per appearance; a custom accent or tint on controls is not measured",
           "fixtures": [
-            "paint/system-colors"
+            "paint/system-colors",
+            "paint/accent",
+            "paint/accent-key",
+            "dark/accent",
+            "dark/accent-key",
+            "ios/color/accent",
+            "ios/dark/accent"
           ]
         },
         {

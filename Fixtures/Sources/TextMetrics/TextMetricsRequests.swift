@@ -1019,6 +1019,9 @@ extension TextMetricsRequests {
         for string in ["40", "0", "100"] { requests.append(TextMetricRequest(string, .system(size: 17, weight: "semibold", design: "rounded"))) }
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"))) }
         for string in ["0", "100", "A", "D"] { requests.append(TextMetricRequest(string, .system(size: 11, weight: "medium", design: "default"))) }
+        // ios/color/accent, ios/dark/accent: the segmented control's titles
+        requests.append(TextMetricRequest("One", .system(size: 13, weight: "semibold", design: "default")))
+        requests.append(TextMetricRequest("Two", .system(size: 13, weight: "medium", design: "default")))
         return requests
     }()
 }

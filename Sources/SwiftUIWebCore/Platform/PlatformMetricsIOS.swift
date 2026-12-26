@@ -179,6 +179,9 @@ extension PlatformMetricsTable {
         // accessory labels are 17 pt semibold rounded; a ring's value sits on its centre in a
         // 31 pt frame, its end labels are 11 pt medium in 16 pt frames 20.3 under the centre.
         t.gaugeBarCornerRadius = 8
+        t.controlAccentColor = nil
+        t.controlAccentColorDark = nil
+        t.buttonProminentFill = nil
         t.gaugeTrackColor = RGBA(r: 115, g: 115, b: 123, a: 31.0 / 255)
         t.gaugeFillsWithAccent = true
         t.gaugeRowSpacesAsAView = true
