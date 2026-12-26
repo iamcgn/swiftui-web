@@ -36,68 +36,7 @@ public struct ColumnFlowLayout: Layout {
 }
 
 // PROBE (temporary, to find which shape crashes Swift 6.4.4's SILGen): the same type with the
-// content-less initializer marked @MainActor, then with the closure passed by label.
-@frozen
-public struct ColumnFlowMainActorProbe<Content: View>: View {
-    @usableFromInline let layout: ColumnFlowLayout
-    @usableFromInline let content: Content
-
-    @inlinable
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false,
-        @ViewBuilder content contentBuilder: () -> Content
-    ) {
-        content = contentBuilder()
-        layout = ColumnFlowLayout(alignment: alignment, itemSpacing: itemSpacing, columnSpacing: columnSpacing)
-    }
-
-    @inlinable
-    public var body: some View {
-        layout {
-            content
-        }
-    }
-}
-
-extension ColumnFlowMainActorProbe: Animatable where Content == EmptyView {
-    public typealias AnimatableData = EmptyAnimatableData
-}
-
-extension ColumnFlowMainActorProbe: Layout where Content == EmptyView {
-    @inlinable @MainActor
-    public init(
-        alignment: HorizontalAlignment = .center,
-        itemSpacing: CGFloat? = nil,
-        columnSpacing: CGFloat? = nil,
-        justified: Bool = false,
-        distributeItemsEvenly: Bool = false
-    ) {
-        self.init(
-            alignment: alignment,
-            itemSpacing: itemSpacing,
-            columnSpacing: columnSpacing,
-            justified: justified,
-            distributeItemsEvenly: distributeItemsEvenly
-        ) {
-            EmptyView()
-        }
-    }
-
-    @inlinable
-    public func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize {
-        layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
-    }
-
-    @inlinable
-    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
-        layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
-    }
-}
-
+// closure passed by label, then the trailing closure in an extension that adds no Layout.
 @frozen
 public struct ColumnFlowLabelProbe<Content: View>: View {
     @usableFromInline let layout: ColumnFlowLayout
@@ -155,6 +94,57 @@ extension ColumnFlowLabelProbe: Layout where Content == EmptyView {
     @inlinable
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
         layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache)
+    }
+}
+
+@frozen
+public struct ColumnFlowNoLayoutProbe<Content: View>: View {
+    @usableFromInline let layout: ColumnFlowLayout
+    @usableFromInline let content: Content
+
+    @inlinable
+    public init(
+        alignment: HorizontalAlignment = .center,
+        itemSpacing: CGFloat? = nil,
+        columnSpacing: CGFloat? = nil,
+        justified: Bool = false,
+        distributeItemsEvenly: Bool = false,
+        @ViewBuilder content contentBuilder: () -> Content
+    ) {
+        content = contentBuilder()
+        layout = ColumnFlowLayout(alignment: alignment, itemSpacing: itemSpacing, columnSpacing: columnSpacing)
+    }
+
+    @inlinable
+    public var body: some View {
+        layout {
+            content
+        }
+    }
+}
+
+extension ColumnFlowNoLayoutProbe: Animatable where Content == EmptyView {
+    public typealias AnimatableData = EmptyAnimatableData
+}
+
+extension ColumnFlowNoLayoutProbe where Content == EmptyView {
+    @inlinable
+    public init(
+        alignment: HorizontalAlignment = .center,
+        itemSpacing: CGFloat? = nil,
+        columnSpacing: CGFloat? = nil,
+        justified: Bool = false,
+        distributeItemsEvenly: Bool = false
+    ) {
+        self.init(
+            alignment: alignment,
+            itemSpacing: itemSpacing,
+            columnSpacing: columnSpacing,
+            justified: justified,
+            distributeItemsEvenly: distributeItemsEvenly
+        ) {
+            EmptyView()
+        }
     }
 }
 
