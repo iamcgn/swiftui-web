@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/groupbox\/list",
+  "frames" : {
+    "inside" : {
+      "height" : 24.5,
+      "width" : 45.5,
+      "x" : 137.25,
+      "y" : 57.5
+    },
+    "label" : {
+      "height" : 24.5,
+      "width" : 66.5,
+      "x" : 32,
+      "y" : 31
+    },
+    "list" : {
+      "height" : 360,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "plain" : {
+      "height" : 56.5,
+      "width" : 131.5,
+      "x" : 16,
+      "y" : 184
+    },
+    "plainContent" : {
+      "height" : 24.5,
+      "width" : 99.5,
+      "x" : 32,
+      "y" : 200
+    },
+    "row" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 16,
+      "y" : 128.75
+    },
+    "titled" : {
+      "height" : 83,
+      "width" : 288,
+      "x" : 16,
+      "y" : 15
+    }
+  },
+  "size" : {
+    "height" : 360,
+    "width" : 320
+  }
+}
