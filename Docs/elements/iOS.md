@@ -14,7 +14,7 @@ Catalyst route of decision 0013 remains as a comparison tool); the metrics live 
 | Default text font | 13 pt system font | `.body` (17 pt, 24.5 pt line, baseline 18.5) |
 | Text styles | HIG macOS table | HIG iOS table: largeTitle 34 (48.5 line), title 28 (41), title2 22 (32), title3 20 (28), headline 17 semibold, subheadline 15 (21), body 17, callout 16 (24), footnote 13 (18.5), caption 12 (17.5), caption2 11 (16) |
 | Bold trait | per style (`text/bold-trait`) | bold for largeTitle, title and title2; semibold for every other style, headline included (`ios/text/bold-trait`: the widths of the w600 faces) |
-| Default padding, stack spacing | 16, 8 | 16, 8 (text-to-text 2 for body, 8 sideways); controls keep the plain 8 and let a text's own distances win: 14.81 from a body text down to a control, 8.43 from a control up to a text; a borderless button takes its label's distance above and the plain 8 below; a toggle or stepper row spaces like a control, not like its label (`ios/layout/controls`) |
+| Default padding, stack spacing | 16, 8 | 16, 8 (text-to-text 2 for body, 8 sideways); controls keep the plain 8 and let a text's own distances win: 14.81 from a body text down to a control, 8.43 from a control up to a text; a borderless button takes its label's distance above and the plain 8 below on iOS 26.0, and its label's distance below too on iOS 27.2 (14.81 down to a bordered button); a toggle or stepper row spaces like a control, not like its label (`ios/layout/controls`) |
 | Button (automatic) | bordered | borderless: body label in the accent colour, red for a destructive role |
 | Button sizes and states | bezel sizes | `controlSize`: mini and small are 31 pt capsules of a subheadline label 10 in, large and extra large 54.5 pt capsules of a body label 20 in; a destructive prominent button is a red capsule with a white label; a disabled prominent one wears the bordered fill with its label at 17 %, a disabled plain one its label at 50 % (`ios/button/looks`) |
 | Bordered / prominent button | 24 pt rounded rect, 13 pt label | 38.5 pt capsule: body label, 12 pt sideways and 7 pt vertical padding; fill black 41/255 (prominent: the accent, white label) |
@@ -114,9 +114,21 @@ is a material over the top 64 pt: what is behind it blurred under the window col
 text reads 229 to 243 through it and a (242, 242, 247) grouped ground 251, which fits the window
 colour at 0.69; the blur's sigma of 3 pt is fitted, not measured), with a (230, 230, 230)
 hairline along its bottom edge (y 63.5 to 64). Tier C against the 27.2 goldens: `row1` 8.31 →
-0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. The dark appearance is
-not measured (the window colour at the same alpha, no hairline). Fixtures still on the iOS 26.0
+0.76 %, `row8` 6.41 → 0.62 %, `ios/nav/ignores` `row8` 6.48 → 0.63 %. Fixtures still on the iOS 26.0
 goldens keep the tint above (`PlatformMetricsPrevious.swift`).
+
+#### Dark (`ios/dark/nav-scroll`, iOS 27.2, 2026-12-25)
+
+Two identical captures. The sliding large title (`row1`) has nothing over it, as in light. The
+collapsed bar (`row8`) is not the black window colour: black content reads 8 through it (with a
+±1 dither), a (28, 28, 30) list card 18 to 19 (from a list capture that is not in the golden
+set, whose scroll position `scrollTo` does not reproduce), and white 17 pt row text 26 at its
+brightest. The hairline along its bottom (y 63.5 to 64) reads 33 over the bar's 8, 35 over 11
+and 44 over 18: white at about 26/255. Model: the blurred content under (12, 12, 12) at 0.69,
+the hairline white at 26/255, the blur 6 pt. The alpha and the blur are fitted and do not fit
+both readings at once (the card asks for an alpha near 0.63, the text for 0.72 or more), so the
+material is not a plain blend; the mean error over the bar's text is a little over 2 of 255.
+Tier B in Chromium: `row1` 0.83 %, `row8` 0.62 %.
 
 iOS 27 draws this differently (`ios/nav/subtitle-scroll`, and `ios/nav/scroll` rendered again on
 the iOS 27.0 simulator, 2026-12-23): the large title keeps its full ink while it scrolls, no tint

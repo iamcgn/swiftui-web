@@ -92,7 +92,31 @@ public enum ToggleFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [basic, styles, steps, sizes]
+    /// The checkbox's default stack spacing next to text, another checkbox, a text field, a
+    /// pop-up button, a slider, a button and a switch.
+    public static let spacing = Fixture("toggle/spacing", size: CGSize(width: 320, height: 460)) {
+        VStack(alignment: .leading) {
+            Text("Above").probe("textAbove")
+            Toggle("First", isOn: .constant(true)).probe("first")
+            Toggle("Second", isOn: .constant(false)).probe("second")
+            Text("Between").probe("textBetween")
+            TextField("Field", text: .constant("Hello")).probe("field")
+            Toggle("Third", isOn: .constant(false)).probe("third")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.probe("picker")
+            Toggle("Fourth", isOn: .constant(false)).probe("fourth")
+            Slider(value: .constant(0.5)).probe("slider")
+            Toggle("Fifth", isOn: .constant(false)).probe("fifth")
+            Button("Button") {}.probe("button")
+            Toggle("Sixth", isOn: .constant(false)).probe("sixth")
+            Toggle("Switch", isOn: .constant(false)).toggleStyle(.switch).probe("switch")
+            Toggle("Seventh", isOn: .constant(false)).probe("seventh")
+            TextField("Field", text: .constant("Hello")).probe("lastField")
+            Text("Below").probe("textBelow")
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [basic, styles, steps, sizes, spacing]
 }
 
 /// A source for `Toggle(sources:isOn:)`.

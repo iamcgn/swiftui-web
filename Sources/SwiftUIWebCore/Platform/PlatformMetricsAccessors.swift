@@ -202,6 +202,8 @@ extension PlatformMetrics {
     package static var controlSpacingAbove: CGFloat { current.controlSpacingAbove }
     package static var controlSpacingBelow: CGFloat { current.controlSpacingBelow }
     package static var checkboxSpacing: CGFloat { current.checkboxSpacing }
+    package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
+    package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
@@ -643,6 +645,7 @@ extension PlatformMetrics {
     package static var panRestInterval: Double { current.panRestInterval }
     package static var touchHoldInterval: Double { current.touchHoldInterval }
     package static var switchFrameSize: CGSize { current.switchFrameSize }
+    package static var buttonLabelSpacesBelow: Bool { current.buttonLabelSpacesBelow }
     package static var switchOnColor: RGBA { current.switchOnColor }
     package static var switchOnColorDark: RGBA { current.switchOnColorDark }
     package static var switchOffColor: RGBA { current.switchOffColor }
@@ -690,6 +693,9 @@ extension PlatformMetrics {
     package static var navigationBarMaterialAlpha: Double { current.navigationBarMaterialAlpha }
     package static var navigationBarMaterialBlur: CGFloat { current.navigationBarMaterialBlur }
     package static var navigationBarHairline: RGBA? { current.navigationBarHairline }
+    package static var navigationBarMaterialDark: RGBA? { current.navigationBarMaterialDark }
+    package static var navigationBarMaterialBlurDark: CGFloat { current.navigationBarMaterialBlurDark }
+    package static var navigationBarHairlineDark: RGBA? { current.navigationBarHairlineDark }
     package static var listGroupedMargin: CGFloat { current.listGroupedMargin }
     package static var listGroupedContentInset: CGFloat { current.listGroupedContentInset }
     package static var listGroupedCornerRadius: CGFloat { current.listGroupedCornerRadius }

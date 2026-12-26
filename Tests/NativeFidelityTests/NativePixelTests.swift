@@ -35,6 +35,7 @@ enum NativeGoldens {
     static let approximate: Set<String> = ["datepicker/looks", "ios/datepicker/wheel", "ios/representable/hostingsafearea-tabs", "text/system-fonts", "text/fit", "button/styles", "progress/indeterminate",
                                            "texteditor/basic",   // NSTextView's tighter letters and wider spaces wrap one more word onto the first line
                                            "symboleffect/basic",   // four 26 pt stand-in glyphs against SF Symbols (3.2 %)
+                                           "symbol/ink",   // 66 stand-in glyphs against SF Symbols: other drawings at the same size and weight
                                            "unavailable/basic", "unavailable/corners", "ios/unavailable/basic",   // 36 pt stand-in symbols above the titles
                                            "charts/bar", "charts/line", "charts/area", "charts/scales"]   // Swift Charts modelled from measurements (Docs/elements/Charts.md)
     /// Probes allowed two points (symbol sizes the metrics table scales to), as in Tier A.
@@ -53,6 +54,11 @@ enum NativeGoldens {
     static let pixelTolerance = 0.03
     /// Probes Apple reports but nothing reproduces (a hidden tab's stale frame), as in Tier A.
     static let ignoredProbes: [String: Set<String>] = [
+        // SwiftUI 8 (macOS 27) draws these steps where SwiftUI 7 did (the pictures are equal), but
+        // its GeometryReader probes keep the frames of the scroll before (a0 at -260 with the
+        // content back at the top): the pixels hold the step, the probes are not compared.
+        "lazy/pinned-headers/a7": ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "aH"],
+        "lazy/pinned-footers/b0-bottom": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "b0", "bF", "bH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "ios/list/footer": ["footer", "footer2"],
@@ -184,7 +190,7 @@ struct Bitmap {
         runner.runtime.symbolMetricsDidLoad(NativeGoldens.symbolMetrics)
         // scroll/flash: the capture missed Apple's flash; ours paints the knob at rest.
         // frameworks/: Apple's Map, VideoPlayer and WebView against painted stand-ins and OpenStreetMap tiles.
-        let framesOnly = name.hasPrefix("symbol/") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash" || name == "ios/nav/list-scroll"
+        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash" || name == "ios/nav/list-scroll"
         compare(runner.layoutFrames(), to: golden.frames, label: name)
         try comparePixels(runner, fixture: fixture, png: "image@2x.png", label: name, framesOnly: framesOnly, painter: painter)
         for (index, step) in (golden.steps ?? []).enumerated() where index < fixture.stepNames.count {

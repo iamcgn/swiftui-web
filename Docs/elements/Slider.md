@@ -67,6 +67,21 @@ Tier C `slider/basic` 1.25 %, `slider/steps` ≤ 0.90 %; Tier B Chromium ≤ 1.3
 (there is no `SliderStyle` protocol; ticks and vertical orientation are `NSSlider`/`UISlider`
 features reached through representables), so the row is closed as not applicable.
 
+## macOS 27.0.1 (`slider/basic`, `slider/steps`, `form/basic`, 2026-12-24)
+
+Two identical captures each. Frames are the 26.2 ones outside a form.
+
+| What | macOS 27.0.1 | macOS 26.2 |
+|---|---|---|
+| Fill of an enabled slider in the harness window | the accent, (0, 120, 249) | black at 58/255 |
+| Fill of a disabled slider | black at 37/255 | 42/255 |
+| Knob | 20 × 16, its centre travelling from 10 to width − 10 | the same (the runtime drew 22 and 11 until now) |
+| Step ticks | first and last 10 in | the same |
+| Knob shadow | above the knob (17/255 at the top edge, 6/255 at the bottom) | below it |
+| A form's slider row | 17 tall, the track at the top, the label about 1.5 down (from pixels, ± 0.25) | 23 tall, track 1 down, label 7 down |
+
+Tier C: `slider/basic` 1.19 % (6.06 % before), `slider/steps` at most 0.85 % (4.98 %).
+
 ## Not yet covered
 
 The focused (accent) fill, keyboard control and `onEditingChanged` for keyboard changes, ideal
