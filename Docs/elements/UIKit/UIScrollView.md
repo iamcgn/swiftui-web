@@ -83,7 +83,12 @@ either, so the fixture moves the content down by the control's height as an app 
   200 × 150 scroll view: scale 2, offset (100, 100)). A pinch (`pinchGestureRecognizer`) zooms
   about its centre, the content point under the fingers staying under them; `isZooming`,
   `scrollViewWillBeginZooming`, `scrollViewDidZoom`, `scrollViewDidEndZooming(_:with:atScale:)`.
-  `bouncesZoom` is stored (no bounce past the limits). Pixels: `zoom` 0.2 %, `zoomOut` 0.1 %.
+  With `bouncesZoom` a pinch past the limits stretches on with resistance (the overshoot grows
+  as the square root of the pinch's, approximate) and, released, springs back to the limit
+  about the fingers over 0.3 s (`isZoomBouncing` meanwhile), the zoom ending when it lands;
+  without it the pinch stops at the limit. Animated `setZoomScale` and `zoom(to:)` move the
+  scale and the offset over 0.3 s, `scrollViewDidZoom` each frame (2026-12-26,
+  `ScrollRestTests`). Pixels: `zoom` 0.2 %, `zoomOut` 0.1 %.
 - `.automatic` inset adjustment: besides the scrollable-axes rule, a view controller's first
   scroll view takes the safe area even when its content is shorter than the view (the label
   of a 120 pt content under a 54 pt bar sits at 80: `uikit/nav/scroll-inset`, 0.6 %); `.never`
@@ -110,5 +115,5 @@ frame guide scrolls only vertically.
 
 ## Open
 
-Zoom bouncing past the limits, the interactive keyboard dismissal, the inset bar's 3 pt
+The interactive keyboard dismissal, the inset bar's 3 pt
 offset, the pull's exact threshold and the spokes' growth and rate.
