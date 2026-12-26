@@ -2352,6 +2352,12 @@
       "lastBaseline" : 18.5,
       "width" : 77.5
     },
+    "style:body||Clear" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 40
+    },
     "style:body||Clock" : {
       "firstBaseline" : 18.5,
       "height" : 24.5,
@@ -3510,6 +3516,12 @@
       "lastBaseline" : 225,
       "width" : 0
     },
+    "style:body|0.0|Clear" : {
+      "firstBaseline" : 18.5,
+      "height" : 128.5,
+      "lastBaseline" : 122.5,
+      "width" : 0
+    },
     "style:body|0.0|Clock" : {
       "firstBaseline" : 18.5,
       "height" : 127,
@@ -4457,6 +4469,12 @@
       "height" : 24.5,
       "lastBaseline" : 18.5,
       "width" : 41.5
+    },
+    "style:body|248.0|Text" : {
+      "firstBaseline" : 18.5,
+      "height" : 24.5,
+      "lastBaseline" : 18.5,
+      "width" : 32
     },
     "style:body|256.0|Apple" : {
       "firstBaseline" : 18.5,

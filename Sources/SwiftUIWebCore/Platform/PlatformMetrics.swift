@@ -751,6 +751,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // ColorPicker (macOS 26.2: fixtures colorpicker/*, Docs/elements/ColorPicker.md)
     package var colorWellSize = CGSize(width: 48, height: 24)
+    package var colorWellIsRing = false                              // iOS: a disc inside a rainbow ring
+    package var colorWellRingWidth: CGFloat = 3                      // ios/colorpicker/basic: radii 14 to 11
+    package var colorWellRingGap: CGFloat = 2                        // then the disc, radius 9
     package var colorWellCornerRadius: CGFloat = 11
     package var colorWellAlpha = 25.0 / 255                          // the well's grey (230)
     package var colorWellActiveColor = Color(storage: .dynamic(light: RGBA(r: 71, g: 145, b: 248, a: 1), dark: RGBA(r: 26, g: 169, b: 255, a: 1)))   // the 3 pt frame while the colour panel targets the well (macOS 27, probed 2026-10-11; dark unverified)

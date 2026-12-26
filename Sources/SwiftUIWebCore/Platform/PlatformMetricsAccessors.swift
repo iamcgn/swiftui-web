@@ -577,6 +577,9 @@ extension PlatformMetrics {
     package static var tableOutlineChevronAlpha: Double { current.tableOutlineChevronAlpha }
     package static var scrollCullMargin: CGFloat { current.scrollCullMargin }
     package static var colorWellSize: CGSize { current.colorWellSize }
+    package static var colorWellIsRing: Bool { current.colorWellIsRing }
+    package static var colorWellRingWidth: CGFloat { current.colorWellRingWidth }
+    package static var colorWellRingGap: CGFloat { current.colorWellRingGap }
     package static var colorWellCornerRadius: CGFloat { current.colorWellCornerRadius }
     package static var colorWellAlpha: Double { current.colorWellAlpha }
     package static var colorWellActiveColor: Color { current.colorWellActiveColor }

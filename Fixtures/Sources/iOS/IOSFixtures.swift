@@ -1023,7 +1023,27 @@ public enum IOSFixtures {
         }
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// iOS's colour well: a 28 pt disc of the colour inside a rainbow ring, after the label;
+    /// alone with its label hidden, at half opacity and disabled.
+    public static let colorPickerBasic = Fixture("ios/colorpicker/basic", size: CGSize(width: 320, height: 220)) {
+        VStack(alignment: .leading, spacing: 20) {
+            ColorPicker("Tint", selection: .constant(Color(red: 1, green: 0, blue: 0))).probe("labelled")
+            ColorPicker("Hidden", selection: .constant(Color(red: 0, green: 0, blue: 1))).labelsHidden().probe("hidden")
+            ColorPicker("Clear", selection: .constant(Color(red: 0, green: 1, blue: 0, opacity: 0.5))).probe("half")
+            ColorPicker("Off", selection: .constant(Color(red: 1, green: 1, blue: 0))).disabled(true).probe("disabled")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// The colour picker as a row of a form, beside a text row.
+    public static let colorPickerForm = Fixture("ios/colorpicker/form", size: CGSize(width: 320, height: 240)) {
+        Form {
+            ColorPicker("Row", selection: .constant(Color(red: 1, green: 0, blue: 1))).probe("row")
+            Text("Text").probe("text")
+        }
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

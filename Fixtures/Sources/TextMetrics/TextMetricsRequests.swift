@@ -1015,7 +1015,8 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("In a form", .style("body"), width: 248))
         // ios/picker/form: the inline picker's header and options, the link row's label.
         requests.append(TextMetricRequest("Flavour", .style("body", weight: "medium")))
-        for word in ["Mint", "Cocoa", "Linked"] { requests.append(TextMetricRequest(word, .style("body"))) }
+        for word in ["Mint", "Cocoa", "Linked", "Clear"] { requests.append(TextMetricRequest(word, .style("body"))) }
+        requests.append(TextMetricRequest("Text", .style("body"), width: 248))   // ios/colorpicker/form
         // ios/gauge/basic, ios/gauge/accessory
         for string in ["Battery", "Level", "60%", "Range", "30", "0", "100", "Narrow", "Tinted", "Cap", "Bare", "Hidden"] { requests.append(TextMetricRequest(string, .style("body"))) }
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .style("caption"))) }

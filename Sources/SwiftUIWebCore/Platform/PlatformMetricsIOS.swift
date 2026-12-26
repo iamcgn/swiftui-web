@@ -167,6 +167,9 @@ extension PlatformMetricsTable {
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)
+        // ios/colorpicker/basic (iOS 27.2): a 28 pt well, a disc inside a rainbow ring.
+        t.colorWellSize = CGSize(width: 28, height: 28)
+        t.colorWellIsRing = true
         t.progressFillsWithAccent = true
         t.progressIndeterminateSegment = 0
         t.progressLabelSpacing = 4
