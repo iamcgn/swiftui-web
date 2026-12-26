@@ -164,5 +164,9 @@ public enum IOSDarkFixtures {
         .probe("nav")
     }.platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
+    public static let accent = Fixture("ios/color/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }.platform(.iOS)
+    public static let darkAccent = Fixture("ios/dark/accent", size: CGSize(width: 320, height: 420)) { PaintFixtures.accentSamples(radio: false) }
+        .colorScheme(.dark).platform(.iOS)
+
+    public static let all: [Fixture] = [accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }
