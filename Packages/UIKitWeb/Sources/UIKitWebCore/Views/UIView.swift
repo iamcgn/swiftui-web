@@ -755,7 +755,16 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     }
 
     open func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.contains(point)
+        hitTestBounds.contains(point)
+    }
+
+    /// The bounds a touch has to land in: a property animator's view is found within the size it
+    /// shows at mid-animation, as well as where it shows (a box growing from 40 to 240 wide takes
+    /// a touch 180 in only once it has grown past it); otherwise, and with
+    /// isManualHitTestingEnabled, the model's bounds.
+    var hitTestBounds: CGRect {
+        guard layer.animatingGroups.contains(where: { $0.hitTestsPresentation }) else { return bounds }
+        return layer.presented(.bounds, model: .rect(bounds)).rect
     }
 
     private var storedGestureRecognizers: [UIGestureRecognizer]?
