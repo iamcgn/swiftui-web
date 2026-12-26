@@ -3,6 +3,7 @@
 // `ShaderLibrary` members the MetalShaders plugin writes for Effects.metal beside this file.
 import Testing
 import SwiftUI
+import SwiftUIWebHeadless
 import MetalShaderTranslator
 
 @Suite struct MetalShadersTests {
@@ -107,3 +108,71 @@ import MetalShaderTranslator
         await #expect(throws: _ShaderUnavailable.self) { try await ShaderLibrary.tint(.float(1)).compile(as: .colorEffect) }
     }
 }
+
+#if !os(WASI)
+/// The effects: a view under one paints into a group the WebGL painter runs the function over.
+@Suite @MainActor struct ShaderEffectTests {
+    private func list<V: View>(_ view: V) -> DisplayList {
+        let runtime = Runtime()
+        runtime.mount(view)
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        return runtime.render(scale: 2)
+    }
+    private func render<V: View>(_ view: V) -> [String] { list(view).commands.map(\.description) }
+    private let box = Color.red.frame(width: 20, height: 10)
+    private let halfBlue = Color(red: 0, green: 0, blue: 1, opacity: 0.5)
+
+    @Test func eachEffectPaintsTheViewIntoAShaderGroup() {
+        #expect(render(box.colorEffect(ShaderLibrary.tint(.float(2), .color(halfBlue)))) == [
+            "beginFilter(shader(color _swiftui_fn_tint 2 0,0,0.5,0.5)(90, 45, 20, 10))", "fillRect(90, 45, 20, 10) #FF383C", "endGroup",
+        ])
+        #expect(render(box.distortionEffect(ShaderLibrary.ripple(.float2(20, 10), .float(1)), maxSampleOffset: CGSize(width: 3, height: 3))).first
+                == "beginFilter(shader(distortion _swiftui_fn_ripple 20,10 1)(90, 45, 20, 10))")
+        // The bounding rect is the view's own: its corner at 0, 0.
+        #expect(render(box.colorEffect(ShaderLibrary.tint(.float(1), .boundingRect))).first
+                == "beginFilter(shader(color _swiftui_fn_tint 1 0,0,20,10)(90, 45, 20, 10))")
+        #expect(render(box.layerEffect(ShaderLibrary.blur(.float(2)), maxSampleOffset: CGSize(width: 4, height: 0))).first
+                == "beginFilter(shader(layer _swiftui_fn_blur 2)(90, 45, 20, 10))")
+        #expect(render(box.colorEffect(ShaderLibrary.bars(.floatArray([3, 4.5]), .float(5)))).first
+                == "beginFilter(shader(color _swiftui_fn_bars [3,4.5] 5)(90, 45, 20, 10))")
+    }
+
+    @Test func theShaderGroupCarriesTheFunctionAndTheEffectsOutsideItWrapIt() throws {
+        let commands = list(box.layerEffect(ShaderLibrary.blur(.float(2)), maxSampleOffset: CGSize(width: 4, height: 1)).opacity(0.5)).commands
+        #expect(commands.map(\.description) == [
+            "beginGroup(opacity: 0.5)", "beginFilter(shader(layer _swiftui_fn_blur 2)(90, 45, 20, 10))", "fillRect(90, 45, 20, 10) #FF383C", "endGroup", "endGroup",
+        ])
+        guard case .beginFilter(.shader(let shader), _) = commands[1] else { Issue.record("no shader group"); return }
+        #expect(shader.glsl == ShaderLibrary.blur._source?.glsl && shader.maxSampleOffset == CGSize(width: 4, height: 1))
+        // A view of several elements is shaded once, as one layer.
+        let stack = render(HStack(spacing: 0) { Color.red; Color.green }.frame(width: 40, height: 10).colorEffect(ShaderLibrary.tint(.float(0), .color(.red))))
+        #expect(stack.filter { $0.hasPrefix("beginFilter") }.count == 1 && stack.count == 4, "\(stack)")
+    }
+
+    @Test func aShaderThatCantRunLeavesTheViewAsItIs() {
+        let plain = ["fillRect(90, 45, 20, 10) #FF383C"]
+        // Untranslated (it samples an image), the wrong use for its signature, the wrong arguments, or turned off.
+        #expect(render(box.colorEffect(ShaderLibrary.sticker(.image(Image(systemName: "star"))))) == plain)
+        #expect(render(box.layerEffect(ShaderLibrary.tint(.float(1), .color(.red)), maxSampleOffset: .zero)) == plain)
+        #expect(render(box.colorEffect(ShaderLibrary.tint(.float(1)))) == plain)
+        #expect(render(box.colorEffect(ShaderLibrary.tint(.float(1), .color(.red)), isEnabled: false)) == plain)
+    }
+
+    @Test func visualEffectsRunShadersToo() {
+        let commands = render(box.visualEffect { content, proxy in
+            content.colorEffect(ShaderLibrary.tint(.float(proxy.size.width), .color(.clear)))
+        })
+        #expect(commands == ["beginFilter(shader(color _swiftui_fn_tint 20 0,0,0,0)(90, 45, 20, 10))", "fillRect(90, 45, 20, 10) #FF383C", "endGroup"])
+        #expect(render(box.visualEffect { content, _ in content.colorEffect(ShaderLibrary.tint(.float(1), .color(.red)), isEnabled: false) })
+                == ["fillRect(90, 45, 20, 10) #FF383C"])
+    }
+
+    @Test func theEncodingCarriesTheShaderForThePainters() {
+        let encoded = DisplayListEncoder.encode(list(box.colorEffect(ShaderLibrary.bars(.floatArray([3]), .float(5)))), font: DisplayListEncoder.cssFont)
+        let decoded = DisplayListDecoder.decode(encoded)
+        #expect(decoded.first == "beginFilter 90.0,45.0,20.0,10.0 shader 0 _swiftui_fn_bars glsl 0.0,0.0 fa[3.0] f[5.0]", "\(decoded)")
+        // The GLSL is marked, so the WebGL painter can tell a frame with a shader from its strings.
+        #expect(encoded.strings.filter { $0.hasPrefix(DisplayShader.glslMark) }.count == 1)
+    }
+}
+#endif

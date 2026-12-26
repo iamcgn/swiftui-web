@@ -174,7 +174,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787
       - name: Install toolchain, wasm SDK and Xcode's macOS SDK
         run: |
           scripts/ci-mac-setup.sh binaryen brotli
@@ -335,7 +335,7 @@ jobs:
       # Servers outside CI on the runner (a local checkout's own) can hold the usual ports too:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
-        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786
+        run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786 8787
       - name: Swift, the wasm SDK, binaryen and brotli (and Inter as the system font for the apps)
         run: |
           scripts/ci-linux-browser-setup.sh ${{ matrix.part == 'apps' && '--inter' || '' }}
@@ -411,6 +411,14 @@ jobs:
           python3 -m http.server ${PORT_8786} --bind 127.0.0.1 --directory Examples/SceneDemo >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8786}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node scenekit-webgl-probe.mjs http://127.0.0.1:${PORT_8786}/index.html --out ../.build/apps/scenekit-webgl)
+      - name: Shader effects (Examples/ShaderDemo) — Metal functions translated to GLSL, run by the WebGL painter, left out by Canvas2D (decision 0030)
+        if: matrix.part == 'examples'
+        run: |
+          . ~/.swiftly/env.sh
+          scripts/build-wasm.sh Examples/ShaderDemo
+          python3 -m http.server ${PORT_8787} --bind 127.0.0.1 --directory Examples/ShaderDemo >/dev/null 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8787}/index.html >/dev/null && break; sleep 1; done
+          (cd Playwright && node shader-probe.mjs http://127.0.0.1:${PORT_8787}/index.html --out ../.build/apps/shader-probe)
       - name: Core Data through SwiftUI's trait (decision 0024) — a view importing only SwiftUI, a predicate importing only Foundation, saves and a reload
         if: matrix.part == 'examples'
         run: |

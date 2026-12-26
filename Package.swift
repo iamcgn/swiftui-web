@@ -510,7 +510,7 @@ let package = Package(
         // Tests/MetalShadersTests/Effects.metal.
         .testTarget(
             name: "MetalShadersTests",
-            dependencies: ["SwiftUI", "MetalShaderTranslator", .product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["SwiftUI", "SwiftUIWebHeadless", "MetalShaderTranslator", .product(name: "WebFoundation", package: "WebGraphics")],
             exclude: ["Effects.metal"],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             plugins: ["MetalShaders"]

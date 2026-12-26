@@ -38,6 +38,9 @@ enum PainterGLScript {
 //   - Gradients: in the fragment shader, with the stops in a ramp texture.
 //   - Groups (opacity, shadow, filter, blend, mask): a multisampled offscreen target each,
 //     resolved and composited back; blurs are separable Gaussians, blend modes the W3C formulas.
+//   - Shader effects (SwiftUI's colour, distortion and layer effects): the app's function,
+//     translated to GLSL at build time (decision 0030), compiled once into a pass over the
+//     group's bounds; a frame that holds one is always drawn here, even in auto mode.
 //   - SceneKit's mesh op: drawn by SceneKit's own renderer (`__swiftuiwebMesh`), shown as a texture.
 (function () {
   'use strict';
@@ -111,7 +114,11 @@ enum PainterGLScript {
       }
       if (main && config.bench) last = { ctx, buf: Float64Array.from(buf), strings: strings.slice(), dpr, w, h, bitmaps };
       let gl = main && painter;
-      if (gl && auto) {
+      // A frame with a shader effect goes to WebGL: only it runs shaders.
+      let shaded = false;
+      if (gl && auto) for (let k = 0; k < strings.length; k++) { const s = strings[k]; if (s.length && s.charCodeAt(0) === 1) { shaded = true; break; } }
+      if (gl && auto && shaded) { usingGL = true; sinceMeasure = 0; }
+      else if (gl && auto) {
         // Canvas2D's cost for a frame of this size, from the Canvas2D frames measured so far
         // (ms per op, smoothed); WebGL above switchMs, Canvas2D again below backMs. Every 240th
         // WebGL frame is a Canvas2D one, so the estimate follows the screen.
@@ -1499,6 +1506,93 @@ enum PainterGLScript {
       runPass(a);
       return { tex: a.tex, x0: dstView.x0, y1: dstView.y1, k, w: a.W, h: a.H };
     }
+    // Shader effects: one program per function and argument types, built around the app's
+    // GLSL (from the MetalShaders plugin) and kept across frames; one that fails to build is
+    // remembered, and its view draws without the effect.
+    const shaderPrograms = new Map();
+    const SHADER_TYPES = ['float', 'vec2', 'vec3', 'vec4'];
+    function shaderProgram(s) {
+      const scalars = s.values.filter(v => v.type < 2).map(v => v.type === 1 ? 'int' : SHADER_TYPES[v.n - 1]);
+      const key = s.kind + '|' + s.entry + '|' + scalars.join(',') + '|' + s.glsl;
+      if (shaderPrograms.has(key)) return shaderPrograms.get(key);
+      const decls = scalars.map((t, k) => 'uniform ' + t + ' _swiftui_u' + k + ';').join('\n');
+      const args = scalars.map((t, k) => ', _swiftui_u' + k).join('');
+      const call = s.kind === 0 ? s.entry + '(p, _swiftui_sample(p)' + args + ')'
+        : s.kind === 1 ? '_swiftui_sample(' + s.entry + '(p' + args + '))'
+        : s.entry + '(p' + args + ')';
+      const fs = `#version 300 es
+  precision highp float;
+  precision highp int;
+  uniform sampler2D _swiftui_src; uniform vec3 _swiftui_srcView; uniform vec2 _swiftui_srcSize; uniform vec4 _swiftui_clamp;
+  uniform vec3 _swiftui_dstView; uniform mat3 _swiftui_toDevice; uniform mat3 _swiftui_toLocal;
+  vec4 _swiftui_sample(vec2 p) {
+    vec2 d = (_swiftui_toDevice * vec3(p, 1.0)).xy;
+    if (d.x < _swiftui_clamp.x || d.y < _swiftui_clamp.y || d.x > _swiftui_clamp.z || d.y > _swiftui_clamp.w) return vec4(0.0);
+    vec2 texel = vec2((d.x - _swiftui_srcView.x) / _swiftui_srcView.z, (_swiftui_srcView.y - d.y) / _swiftui_srcView.z);
+    return texture(_swiftui_src, texel / _swiftui_srcSize);
+  }
+  ` + s.glsl.slice(1) + `
+  ` + decls + `
+  out vec4 _swiftui_out;
+  void main() {
+    vec2 d = vec2(_swiftui_dstView.x + gl_FragCoord.x * _swiftui_dstView.z, _swiftui_dstView.y - gl_FragCoord.y * _swiftui_dstView.z);
+    vec2 p = (_swiftui_toLocal * vec3(d, 1.0)).xy;
+    _swiftui_out = clamp(vec4(` + call + `), 0.0, 1.0);
+  }`;
+      let made = null;
+      try { made = program(VS_PASS, fs, ['a_pos']); }
+      catch (e) {
+        const message = 'SwiftUIWeb shader ' + s.entry + ' did not build: ' + ((e && e.message) || e);
+        console.warn(message);
+        if (info.errors.length < 20) info.errors.push(message);
+      }
+      shaderPrograms.set(key, made);
+      stats.shaders = (stats.shaders || 0) + (made ? 1 : 0);
+      return made;
+    }
+    // Runs shader s over device box r, sampling view src within `sampled`: returns a view of
+    // the result, or null when the shader can't run.
+    function runShader(s, src, r, sampled) {
+      const prog = shaderProgram(s);
+      if (!prog) return null;
+      const w = r.x1 - r.x0, h = r.y1 - r.y0;
+      const t = takeTemp(w, h);
+      const dstView = { x0: r.x0, y1: r.y0 + t.H, k: 1 };
+      gl.useProgram(prog.p);
+      const u = prog.u;
+      bindTex(0, src.tex, false);
+      gl.uniform1i(u._swiftui_src, 0);
+      gl.uniform3f(u._swiftui_srcView, src.x0, src.y1, src.k);
+      gl.uniform2f(u._swiftui_srcSize, src.w, src.h);
+      gl.uniform4f(u._swiftui_clamp, sampled.x0, sampled.y0, sampled.x1, sampled.y1);
+      gl.uniform3f(u._swiftui_dstView, dstView.x0, dstView.y1, 1);
+      const a = s.toDevice, b = s.toLocal;
+      if (u._swiftui_toDevice) gl.uniformMatrix3fv(u._swiftui_toDevice, false, new Float32Array([a[0], a[1], 0, a[2], a[3], 0, a[4], a[5], 1]));
+      if (u._swiftui_toLocal) gl.uniformMatrix3fv(u._swiftui_toLocal, false, new Float32Array([b[0], b[1], 0, b[2], b[3], 0, b[4], b[5], 1]));
+      let scalar = 0, array = 0;
+      for (const v of s.values) {
+        if (v.type < 2) {
+          const loc = u['_swiftui_u' + scalar++];
+          if (!loc) continue;
+          if (v.type === 1) gl.uniform1i(loc, v.v[0] | 0);
+          else if (v.n === 1) gl.uniform1f(loc, v.v[0]);
+          else if (v.n === 2) gl.uniform2f(loc, v.v[0], v.v[1]);
+          else if (v.n === 3) gl.uniform3f(loc, v.v[0], v.v[1], v.v[2]);
+          else gl.uniform4f(loc, v.v[0], v.v[1], v.v[2], v.v[3]);
+        } else {
+          const k = array++;
+          const loc = u['_swiftui_a' + k], countLoc = u['_swiftui_n' + k];
+          const per = v.type === 3 ? 4 : 1, n = Math.min(v.n, 64);
+          if (loc && n > 0) {
+            const data = new Float32Array(v.v.slice(0, n * per));
+            if (per === 4) gl.uniform4fv(loc, data); else gl.uniform1fv(loc, data);
+          }
+          if (countLoc) gl.uniform1i(countLoc, n);
+        }
+      }
+      runPass(t);
+      return { tex: t.tex, x0: dstView.x0, y1: dstView.y1, k: 1, w: t.W, h: t.H };
+    }
     // Draws a composite quad over device box r into the current layer's target.
     function composite(r, opts) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.target.fb);
@@ -1629,7 +1723,9 @@ enum PainterGLScript {
         return;
       }
       let region = g.box;
-      if (g.filter && g.bounds) region = { x0: Math.min(region.x0, g.bounds.x0), y0: Math.min(region.y0, g.bounds.y0), x1: Math.max(region.x1, g.bounds.x1), y1: Math.max(region.y1, g.bounds.y1) };
+      // A shader effect draws its bounds, the layer it was given.
+      if (g.filter && g.filter.shader && g.bounds) region = g.bounds;
+      else if (g.filter && g.bounds) region = { x0: Math.min(region.x0, g.bounds.x0), y0: Math.min(region.y0, g.bounds.y0), x1: Math.max(region.x1, g.bounds.x1), y1: Math.max(region.y1, g.bounds.y1) };
       // Copy, source in and out, destination in and atop change the destination where the group
       // is clear: the whole of its bounds is composited.
       if (g.blend >= 21 && g.blend <= 25 && g.bounds) region = g.bounds;
@@ -1639,7 +1735,10 @@ enum PainterGLScript {
         let src = fullView(g.target);
         const opts = { src, opacity: g.opacity === undefined ? 1 : g.opacity };
         if (g.maskTarget) { resolve(g.maskTarget, r); opts.aux = fullView(g.maskTarget); opts.auxMode = 1; }
-        if (g.filter) {
+        if (g.filter && g.filter.shader) {
+          const shaded = runShader(g.filter.shader, src, r, g.filter.sampled);
+          if (shaded) { opts.src = shaded; opts.srcClamp = r; }
+        } else if (g.filter) {
           if (g.filter.matrix) { opts.matrix = g.filter.matrix; opts.matrixRect = g.bounds; }
           else if (g.filter.sigma > 0 && g.bounds) {
             const br = clampInts(g.bounds, W, H, 0);
@@ -1816,11 +1915,29 @@ enum PainterGLScript {
               const fk = buf[i++];
               let filter;
               if (fk === 0) { const mm = []; for (let k = 0; k < 20; k++) mm.push(buf[i++]); filter = { matrix: mm }; }
-              else { filter = { radius: buf[i++], opaque: buf[i++] === 1 }; }
+              else if (fk === 1) { filter = { radius: buf[i++], opaque: buf[i++] === 1 }; }
+              else {
+                // A shader: its program, the values it is called with, and the maps between the
+                // group's own points (its bounds' corner at 0, 0) and device pixels.
+                const glsl = strings[buf[i++]], entry = strings[buf[i++]], kind = buf[i++];
+                const offW = buf[i++], offH = buf[i++];
+                const values = [];
+                const nv = buf[i++];
+                for (let k = 0; k < nv; k++) {
+                  const type = buf[i++], n = buf[i++], len = type === 3 ? n * 4 : n;
+                  const v = []; for (let q = 0; q < len; q++) v.push(buf[i++]);
+                  values.push({ type, n, v });
+                }
+                const toDevice = [m[0], m[1], m[2], m[3], m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+                const toLocal = inverse(toDevice);
+                const reach = Math.ceil(Math.max(Math.abs(offW), Math.abs(offH)) * scaleOf(m));
+                filter = toLocal ? { shader: { glsl, entry, kind, values, toDevice, toLocal }, reach } : null;
+              }
               const scale = Math.hypot(m[0], m[1]);
               let pad = 0;
-              if (filter.radius !== undefined) { filter.sigma = filter.radius * scale; pad = filter.opaque ? 0 : Math.ceil(filter.sigma * 3); }
+              if (filter && filter.radius !== undefined) { filter.sigma = filter.radius * scale; pad = filter.opaque ? 0 : Math.ceil(filter.sigma * 3); }
               const bounds = clampInts(deviceRectBox(m, x, y, rw, rh), W, H, pad) || { x0: 0, y0: 0, x1: 0, y1: 0 };
+              if (filter && filter.shader) filter.sampled = clampInts(deviceRectBox(m, x, y, rw, rh), W, H, filter.reach) || bounds;
               pushLayer({ opacity: 1, filter, bounds });
               break;
             }

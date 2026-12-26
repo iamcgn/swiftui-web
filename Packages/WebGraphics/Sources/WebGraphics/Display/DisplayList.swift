@@ -298,6 +298,70 @@ public enum DisplayFilter: Equatable, Sendable {
     /// A Gaussian blur whose sigma is `radius` points. `opaque` keeps the content's own alpha
     /// (hard edges) and blurs only the colours inside it.
     case blur(radius: CGFloat, opaque: Bool)
+    /// One of an app's shader functions, translated to GLSL, run over the group's composite
+    /// (SwiftUI's colour, distortion and layer effects). Only the WebGL painter runs it; the
+    /// others draw the group as it is.
+    case shader(DisplayShader)
+}
+
+/// A shader effect for `DisplayFilter.shader`: a GLSL function (from the MetalShaders build
+/// plugin) and the values it is called with. Positions are in the group's own points, with
+/// (0, 0) at the corner of its bounds; colours are premultiplied sRGB.
+public struct DisplayShader: Equatable, Sendable {
+    /// What the function does with a pixel.
+    public enum Kind: Int, Sendable {
+        /// Takes the pixel's position and colour, returns its new colour (`colorEffect`).
+        case color = 0
+        /// Takes the pixel's position, returns where to take its colour from (`distortionEffect`).
+        case distortion = 1
+        /// Takes the pixel's position and samples the layer itself (`layerEffect`).
+        case layer = 2
+    }
+    /// One value the function receives after its position (and colour), or an array it reads.
+    public enum Value: Equatable, Sendable {
+        /// A float, float2, float3 or float4, by its count.
+        case float([Double])
+        case int(Int)
+        /// A float array: the function reads it as a uniform array and its count.
+        case floatArray([Double])
+        /// A colour array, four premultiplied components each.
+        case colorArray([Double])
+    }
+    public var kind: Kind
+    /// The GLSL name of the function.
+    public var entry: String
+    /// The function with its helpers and the uniforms its arrays read.
+    public var glsl: String
+    public var values: [Value]
+    /// How far a distortion or layer effect samples outside the group's bounds, in points.
+    public var maxSampleOffset: CGSize
+
+    /// What an encoded shader's GLSL string starts with, so a painter can tell a frame that
+    /// holds a shader from its string table alone.
+    public static let glslMark = "\u{1}"
+
+    public init(kind: Kind, entry: String, glsl: String, values: [Value], maxSampleOffset: CGSize = .zero) {
+        self.kind = kind
+        self.entry = entry
+        self.glsl = glsl
+        self.values = values
+        self.maxSampleOffset = maxSampleOffset
+    }
+}
+
+extension DisplayShader: CustomStringConvertible {
+    public var description: String {
+        let kindText = ["color", "distortion", "layer"][kind.rawValue]
+        let valuesText = values.map { value -> String in
+            switch value {
+            case .float(let v): return v.map { _displayFormat(CGFloat($0)) }.joined(separator: ",")
+            case .int(let v): return "\(v)"
+            case .floatArray(let v): return "[\(v.map { _displayFormat(CGFloat($0)) }.joined(separator: ","))]"
+            case .colorArray(let v): return "colors(\(v.count / 4))"
+            }
+        }.joined(separator: " ")
+        return "shader(\(kindText) \(entry)\(valuesText.isEmpty ? "" : " " + valuesText))"
+    }
 }
 
 extension DisplayFilter: CustomStringConvertible {
@@ -305,6 +369,7 @@ extension DisplayFilter: CustomStringConvertible {
         switch self {
         case .colorMatrix(let matrix): return matrix.description
         case .blur(let radius, let opaque): return "blur(\(_displayFormat(radius))\(opaque ? " opaque" : ""))"
+        case .shader(let shader): return shader.description
         }
     }
 }

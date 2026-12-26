@@ -32,7 +32,13 @@ paints with WebGL2 (decision 0026). In the 32 apps of the sweep, 2 use such func
 
 - `compile(as:)` succeeds for a translated function whose signature fits the use and whose
   arguments match its parameters, and throws otherwise.
-- The painter is to run a translated function over the view's offscreen group in WebGL2 (the
-  change after this one). The Canvas2D painter can't run shaders, so there the view will draw
-  without the effect, as it does now.
+- The effects paint the view into one group, `DisplayFilter.shader`, carrying the GLSL and the
+  arguments; effects outside it act on the shaded composite. The WebGL painter builds one program
+  per function and argument types around the GLSL (the pixel's position in the view's points,
+  `_swiftui_sample` reading the group, the arguments as uniforms), keeps it across frames, and
+  runs it over the group's bounds. A frame holding a shader always goes to WebGL, even in auto
+  mode; with software WebGL only, auto still makes no painter, so the view draws without the
+  effect. A program that fails to build is logged once and its view draws without the effect.
+- The Canvas2D, Core Graphics and Cairo painters can't run shaders: there the view draws
+  without the effect.
 - Metal's own drawing API (MapLibre's custom layers, an `MTKView`) is not covered: it stays a gap.

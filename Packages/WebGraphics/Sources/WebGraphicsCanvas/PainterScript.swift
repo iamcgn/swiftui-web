@@ -645,13 +645,19 @@ enum PainterScript {
                 const m = [];
                 for (let k = 0; k < 20; k++) m.push(buf[i++]);
                 filter = { matrix: m };
-              } else {
+              } else if (kind === 1) {
                 const radius = buf[i++], opaque = buf[i++] === 1;
                 filter = { radius: radius, opaque: opaque };
+              } else {
+                // A shader (kind 2) runs only in the WebGL painter: here the group draws as it is.
+                i += 5;
+                const nv = buf[i++];
+                for (let k = 0; k < nv; k++) { const type = buf[i++], n = buf[i++]; i += type === 3 ? n * 4 : n; }
+                filter = null;
               }
               const o = beginOffscreen(ctx, dpr, w, h);
               const probe = deviceBounds(ctx, x, y, rw, rh, 0, o.off.width, o.off.height);
-              if (filter.radius !== undefined) { filter.sigma = filter.radius * probe.scale; pad = filter.opaque ? 0 : Math.ceil(filter.sigma * 3); }
+              if (filter && filter.radius !== undefined) { filter.sigma = filter.radius * probe.scale; pad = filter.opaque ? 0 : Math.ceil(filter.sigma * 3); }
               const bounds = pad > 0 ? deviceBounds(ctx, x, y, rw, rh, pad, o.off.width, o.off.height) : probe;
               groups.push({ ctx: ctx, off: o.off, opacity: 1, filter: filter, bounds: bounds, box: emptyBox() });
               ctx = o.octx; box = groups[groups.length - 1].box;

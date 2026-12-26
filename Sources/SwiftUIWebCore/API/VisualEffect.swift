@@ -22,6 +22,7 @@ public enum _VisualEffectStep: Sendable {
     case blur(CGFloat, opaque: Bool)
     case color(_ColorMatrixEffect.Kind)
     case blend(BlendMode)
+    case shader(Shader, usage: Shader.UsageType, maxSampleOffset: CGSize)
 }
 
 /// The effect a `visualEffect` or `scrollTransition` closure starts from: none.

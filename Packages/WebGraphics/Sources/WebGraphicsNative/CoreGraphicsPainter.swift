@@ -328,6 +328,9 @@ public final class CoreGraphicsPainter {
                 packed.withUnsafeMutableBufferPointer { PixelFilters.gaussianBlur($0, width: width, height: height, sigma: Double(sigma), keepAlpha: opaque) }
                 for y in 0..<height { for i in 0..<(width * 4) { pixels[y * bitmap.bytesPerRow + i] = packed[y * width * 4 + i] } }
             }
+        case .shader:
+            // A shader runs only in the WebGL painter: the group draws as it is.
+            return
         }
     }
 
