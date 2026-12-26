@@ -34,7 +34,6 @@ public struct SDImageFormat: RawRepresentable, Hashable, Sendable {
         case .jpeg: return .JPEG
         case .gif: return .GIF
         case .webp: return .webP
-        default: return .undefined
         }
     }
 }

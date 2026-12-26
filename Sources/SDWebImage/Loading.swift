@@ -173,7 +173,7 @@ public final class SDWebImageManager: NSObject, @unchecked Sendable {
             } else {
                 image = nil; failure = error ?? SDWebImageError.badImageData
             }
-            nonisolated(unsafe) let result = (image, data, failure)
+            let result = (image, data, failure)
             DispatchQueue.main.async { done(result.0, result.1, result.2, .none, true, url) }
         }
         operation.attach(task)
