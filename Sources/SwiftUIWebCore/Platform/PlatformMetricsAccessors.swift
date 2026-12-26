@@ -119,6 +119,7 @@ extension PlatformMetrics {
     package static var listSectionSpacing: CGFloat { current.listSectionSpacing }
     package static var listSeparatorThickness: CGFloat { current.listSeparatorThickness }
     package static var listSeparatorAlpha: Double { current.listSeparatorAlpha }
+    package static var listSeparatorDark: RGBA? { current.listSeparatorDark }
     package static var listSelectionInset: CGFloat { current.listSelectionInset }
     package static var listSelectionCornerRadius: CGFloat { current.listSelectionCornerRadius }
     package static var listSelectionAlpha: Double { current.listSelectionAlpha }
@@ -202,6 +203,12 @@ extension PlatformMetrics {
     package static var controlSpacingAbove: CGFloat { current.controlSpacingAbove }
     package static var controlSpacingBelow: CGFloat { current.controlSpacingBelow }
     package static var checkboxSpacing: CGFloat { current.checkboxSpacing }
+    package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
+    package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
+    package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }
+    package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
+    package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
+    package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
@@ -214,7 +221,6 @@ extension PlatformMetrics {
     package static var formGroupedSeparatorAlpha: Double { current.formGroupedSeparatorAlpha }
     package static var formGroupedSeparatorAlphaDark: Double { current.formGroupedSeparatorAlphaDark }
     package static var formGroupedSeparatorHeight: CGFloat { current.formGroupedSeparatorHeight }
-    package static var formLabeledContentRowOffset: CGFloat { current.formLabeledContentRowOffset }
     package static var formGroupedSwitchSize: CGSize { current.formGroupedSwitchSize }
     package static var formGroupedSwitchKnobSize: CGSize { current.formGroupedSwitchKnobSize }
     package static var formGroupedSectionSpacing: CGFloat { current.formGroupedSectionSpacing }
@@ -643,6 +649,7 @@ extension PlatformMetrics {
     package static var panRestInterval: Double { current.panRestInterval }
     package static var touchHoldInterval: Double { current.touchHoldInterval }
     package static var switchFrameSize: CGSize { current.switchFrameSize }
+    package static var buttonLabelSpacesBelow: Bool { current.buttonLabelSpacesBelow }
     package static var switchOnColor: RGBA { current.switchOnColor }
     package static var switchOnColorDark: RGBA { current.switchOnColorDark }
     package static var switchOffColor: RGBA { current.switchOffColor }
@@ -686,6 +693,13 @@ extension PlatformMetrics {
     package static var popUpChevronRise: CGFloat { current.popUpChevronRise }
     package static var destructiveColor: RGBA { current.destructiveColor }
     package static var segmentedSelectedDark: RGBA { current.segmentedSelectedDark }
+    package static var navigationLayersCentreInFrame: Bool { current.navigationLayersCentreInFrame }
+    package static var navigationBarMaterialAlpha: Double { current.navigationBarMaterialAlpha }
+    package static var navigationBarMaterialBlur: CGFloat { current.navigationBarMaterialBlur }
+    package static var navigationBarHairline: RGBA? { current.navigationBarHairline }
+    package static var navigationBarMaterialDark: RGBA? { current.navigationBarMaterialDark }
+    package static var navigationBarMaterialBlurDark: CGFloat { current.navigationBarMaterialBlurDark }
+    package static var navigationBarHairlineDark: RGBA? { current.navigationBarHairlineDark }
     package static var listGroupedMargin: CGFloat { current.listGroupedMargin }
     package static var listGroupedContentInset: CGFloat { current.listGroupedContentInset }
     package static var listGroupedCornerRadius: CGFloat { current.listGroupedCornerRadius }
@@ -743,6 +757,14 @@ extension PlatformMetrics {
     package static var navigationPushParallax: CGFloat { current.navigationPushParallax }
     package static var navigationPushDim: Double { current.navigationPushDim }
     package static var searchBandHeight: CGFloat { current.searchBandHeight }
+    package static var searchCancelTop: CGFloat { current.searchCancelTop }
+    package static var searchTokenLeading: CGFloat { current.searchTokenLeading }
+    package static var searchFieldEdgeAlpha: Double { current.searchFieldEdgeAlpha }
+    package static var searchFieldEdgeEndAlpha: Double { current.searchFieldEdgeEndAlpha }
+    package static var searchFieldRimAlpha: Double { current.searchFieldRimAlpha }
+    package static var searchMagnifierWeight: Font.Weight { current.searchMagnifierWeight }
+    package static var searchGlyphsArePrimary: Bool { current.searchGlyphsArePrimary }
+    package static var searchPlaceholder: RGBA? { current.searchPlaceholder }
     package static var searchPresentedBandHeight: CGFloat { current.searchPresentedBandHeight }
     package static var searchPresentedTopInset: CGFloat { current.searchPresentedTopInset }
     package static var searchFieldHeight: CGFloat { current.searchFieldHeight }

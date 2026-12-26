@@ -29,7 +29,8 @@ struct UIKitFixtureHost: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIViewController {
         UIKitProbes.reset()
-        let instance = fixture.instantiate()
+        // A fixture whose golden is still from iOS 26 gets that system's controls (decision 0028).
+        let instance = fixture.withGoldenBaseline { fixture.instantiate() }
         box.instance = instance
         currentHostedInstance = instance
         currentHostedCapturesWindow = fixture.capturesWindow
@@ -43,7 +44,7 @@ struct UIKitFixtureHost: UIViewControllerRepresentable {
 /// A UIKit fixture as a gallery fixture: hosted, with its steps as steps.
 @MainActor func hostedFixture(_ uikit: UIKitFixture) -> Fixture {
     let steps = uikit.stepNames.enumerated().map { index, name in
-        FixtureStep<UIKitFixtureBox>(name) { box in box.instance?.steps[index].run() }
+        FixtureStep<UIKitFixtureBox>(name) { box in uikit.withGoldenBaseline { box.instance?.steps[index].run() } }
     }
     // The width class follows the fixture's width as the simulator harness's window does
     // (500 and up is regular: the iPad's split views, uikit/split/*).
@@ -290,7 +291,9 @@ final class Gallery {
                 // An iPhone draws a black window behind a dark fixture; the page stays light.
                 .background(fixture.platform == .iOS && fixture.colorScheme == .dark ? Color.black : Color.clear)
                 .environment(\.colorScheme, fixture.colorScheme)
-                .environment(\.platformProfile, fixture.platform == .iOS ? .iOS : .macOS)
+                // The previous baseline's profile while the fixture's golden is still from it
+                // (decision 0028), as FixtureRunner does natively.
+                .environment(\.platformProfile, fixture.baselineProfile)
                 .coordinateSpace(name: fixtureRootSpace)
                 .onPreferenceChange(ProbeKey.self) { [weak self] frames in
                     // Same probe path as the Apple harness; published for Playwright/tier-b.mjs.

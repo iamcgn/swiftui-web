@@ -114,6 +114,34 @@ finds the `searchable` in its top screen and takes the bands from the content; t
 UIKit scrolls the hidden content list while the search presents (its rows report 54 higher in
 `present`, their normal place in `typed`), so those probes are ignored in every tier.
 
+### iOS 27.2 (`ios/search/*` recaptured 2026-12-24, iPhone simulator 24B8117)
+
+The table above is iOS 26.0's and stays in force for fixtures on the previous baseline
+(`PlatformMetricsPrevious.swift`). iOS 27.2 changed the field:
+
+| Property | iOS 27.2 | 26.0 |
+|---|---|---|
+| Band at rest | 86 pt (the list 277.5 tall under the large title in 480) | 76 |
+| Field | a 48 pt capsule at 404–452, 28 in from both sides | 46 pt at 405–451 |
+| Glass | fill (247, 247, 252) over the grey ground and 253 over white (253, 253, 254 at 0.5); a 0.5 pt dark edge just outside the capsule, (176, 177, 182) at its ends and (221, 222, 226) at its top and bottom over the grey ground (black at 0.25 and 0.08); a 1 pt white rim inside the top and bottom; the shadow below is barely there (239 for 241, black at 0.02) | white at 0.8, a soft shadow at 0.08 |
+| Magnifier | black, heavier (a 1.85 pt stroke: the stand-in at 15.5 pt semibold), its ink from 42 to 58 (13 in) | secondary grey, regular, 20 in |
+| Prompt | (146, 145, 150) over the field ((60, 60, 67) at 0.54), its text 40.5 in | (189, 189, 190), 48 in |
+| Presented | the field stays 28 in at 404–452 and ends 12 before a 48 pt cancel circle at (244, 404); the band stays 86 pt | 12 in, 420.5–466.5, the circle at (260, 420), a 60 pt band |
+| Presented, no scopes (`presented`) | the bar hides, the list starts 10 down and gets a grouped list's own 35 pt top inset (first row text at 60.75); the grouped ground fills the window | not measured |
+| Scope band (`active`) | the list starts 36 lower (at 46) and has no top inset; the capture draws nothing in the band | a 44 pt band with the segmented control |
+| Clear button (`typed`) | a black 17 pt circle ending 15 before the capsule's right edge | grey (142, 142, 147), 21 before |
+| Tokens | the first tag starts 42 in, 1.5 after the text's start | at the text's start |
+
+The scope band is the one place ours and the capture differ on purpose: iOS 27.2's capture
+reserves the 36 pt and shows no control in it (three captures agree; whether a device with the
+keyboard up shows the scopes there is not measured), and ours keeps drawing the segmented
+control in that band so the scopes stay reachable. Tier C still passes (`active` `present`
+0.94 %). The glass's inner shading (a slightly darker zone 7 to 15 pt down and at the ends) is
+not drawn, and the dark appearance is not measured.
+
+Verification (2026-12-24): the four `ios/search/` fixtures on the 27.2 goldens, Tier A exact
+(the hidden rows of `active` `present` ignored as before), Tier C 0.35–1.22 %; Tier B not run.
+
 ## Verification (2026-10-04)
 
 `ios/search/basic`, `ios/search/active` (`present`, `typed`) and `ios/search/tokens`: Tier A

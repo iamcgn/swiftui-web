@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/sectors",
+  "frames" : {
+    "donut" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 170
+    },
+    "fixed" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 170
+    },
+    "inset" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 22
+    },
+    "pie" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 22
+    },
+    "rounded" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 318
+    },
+    "roundedPie" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 318
+    }
+  },
+  "size" : {
+    "height" : 476,
+    "width" : 320
+  }
+}

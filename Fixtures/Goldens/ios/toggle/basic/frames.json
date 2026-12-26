@@ -2,7 +2,7 @@
   "fixture" : "ios\/toggle\/basic",
   "frames" : {
     "baselineRow" : {
-      "height" : 48.5,
+      "height" : 46.5,
       "width" : 320,
       "x" : 0,
       "y" : 146.75
@@ -14,52 +14,52 @@
       "y" : 146.75
     },
     "baselineToggle" : {
-      "height" : 30,
+      "height" : 28,
       "width" : 289.5,
       "x" : 0,
       "y" : 165.25
     },
     "custom" : {
-      "height" : 30,
+      "height" : 28,
       "width" : 320,
       "x" : 0,
-      "y" : 104.75
+      "y" : 106.75
     },
     "customText" : {
       "height" : 24.5,
       "width" : 22.5,
       "x" : 0,
-      "y" : 107.5
+      "y" : 108.5
     },
     "disabled" : {
-      "height" : 30,
+      "height" : 28,
       "width" : 320,
       "x" : 0,
-      "y" : 249.25
+      "y" : 245.25
     },
     "hidden" : {
-      "height" : 30,
-      "width" : 66,
+      "height" : 28,
+      "width" : 61,
       "x" : 0,
-      "y" : 207.25
+      "y" : 205.25
     },
     "off" : {
-      "height" : 30,
+      "height" : 28,
       "width" : 320,
       "x" : 0,
-      "y" : 62.75
+      "y" : 66.75
     },
     "on" : {
-      "height" : 30,
+      "height" : 28,
       "width" : 320,
       "x" : 0,
-      "y" : 20.75
+      "y" : 26.75
     },
     "stack" : {
-      "height" : 258.5,
+      "height" : 246.5,
       "width" : 320,
       "x" : 0,
-      "y" : 20.75
+      "y" : 26.75
     }
   },
   "size" : {

@@ -19,6 +19,12 @@
 public struct SymbolGlyph: Sendable {
     public let icon: String
     public let mode: Int
+    /// Where the symbol's ink sits in its frame (`SystemSymbolInk`), nil when not measured.
+    public var ink: SymbolInk? = nil
+
+    public init(icon: String, mode: Int, ink: SymbolInk? = nil) {
+        self.icon = icon; self.mode = mode; self.ink = ink
+    }
 }
 
 /// An icon's outline on the 24 × 24 grid.
@@ -33,7 +39,8 @@ public enum SystemSymbolGlyphs {
     public static let count = 1565
 
     public static func glyph(named name: String) -> (SymbolGlyph, SymbolGlyphOutline)? {
-        guard let glyph = table[name], let outline = outline(for: glyph.icon) else { return nil }
+        guard var glyph = table[name], let outline = outline(for: glyph.icon) else { return nil }
+        glyph.ink = SystemSymbolInk.ink(named: name)
         return (glyph, outline)
     }
 

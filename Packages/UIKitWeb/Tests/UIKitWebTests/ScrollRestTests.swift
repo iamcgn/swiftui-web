@@ -1,9 +1,16 @@
 // uk-scroll-rest (Controls/UIScrollView.swift): zooming with setZoomScale, zoom(to:) and a
 // pinch about its centre with the delegate's callbacks, keyboardDismissMode on a drag,
-// scroll-to-top as a status bar tap, and the indicator insets.
+// scroll-to-top as a status bar tap, the indicator insets, and animated setContentOffset.
 import Testing
 import UIKit
 @testable import UIKitWebCore
+
+@MainActor private final class ScrollLog: NSObject, UIScrollViewDelegate {
+    var offsets: [CGFloat] = []
+    var ended = 0
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { offsets.append(scrollView.contentOffset.y) }
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { ended += 1 }
+}
 
 @MainActor private final class Zoomer: NSObject, UIScrollViewDelegate {
     let view: UIView
@@ -61,6 +68,53 @@ import UIKit
         #expect(!scroll.isZooming && zoomer.ended == [1])
         scroll.setZoomScale(0.5, animated: false)
         #expect(content.frame == CGRect(x: 0, y: 0, width: 100, height: 75) && scroll.contentSize == CGSize(width: 100, height: 75))
+    }
+
+    @Test func animatedSetContentOffsetGlidesThere() {
+        let (scene, root) = scene()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        scroll.contentSize = CGSize(width: 320, height: 2000)
+        let log = ScrollLog()
+        scroll.delegate = log
+        root.view.addSubview(scroll)
+        scene.layout(in: CGSize(width: 320, height: 400))
+
+        scroll.setContentOffset(CGPoint(x: 0, y: 600), animated: true)
+        // Nothing moves until frames run; then the content glides and lands once.
+        #expect(scroll.contentOffset == .zero && log.ended == 0)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        let early = scroll.contentOffset.y
+        _ = scene.advanceFrame(elapsed: 0.1)
+        let later = scroll.contentOffset.y
+        #expect(early > 0 && later > early && later < 600)
+        #expect(log.ended == 0)
+        _ = scene.advanceFrame(elapsed: 0.2)
+        #expect(scroll.contentOffset.y == 600 && log.ended == 1)
+        #expect(log.offsets.count >= 3 && log.offsets.last == 600)
+        // Already there: nothing animates and nothing is reported.
+        scroll.setContentOffset(CGPoint(x: 0, y: 600), animated: true)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(log.ended == 1)
+        // The target is clamped to the content.
+        scroll.setContentOffset(CGPoint(x: 0, y: 5000), animated: true)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(scroll.contentOffset.y == 1600 && log.ended == 2)
+
+        // An unanimated change stops a glide where it is told to go.
+        scroll.setContentOffset(.zero, animated: true)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        scroll.setContentOffset(CGPoint(x: 0, y: 300), animated: false)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(scroll.contentOffset.y == 300 && log.ended == 2)
+
+        // A finger on the content stops a glide short, with no landing reported.
+        scroll.setContentOffset(CGPoint(x: 0, y: 1000), animated: true)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        scene.pointerDown(at: CGPoint(x: 160, y: 200), type: .touch, time: 10)
+        let stopped = scroll.contentOffset.y
+        _ = scene.advanceFrame(elapsed: 0.5)
+        scene.pointerUp(at: CGPoint(x: 160, y: 200), time: 10.05)
+        #expect(stopped > 300 && stopped < 1000 && scroll.contentOffset.y == stopped && log.ended == 2)
     }
 
     @Test func dragsDismissTheKeyboardAndTapsScrollToTop() {

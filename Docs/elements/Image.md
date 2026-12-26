@@ -33,7 +33,7 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `symbolRenderingMode(_:)` on views and images, `SymbolRenderingMode`, `foregroundStyle(_:_:)` and `(_:_:_:)` | implemented for the stand-ins' two parts (a container and the glyph in it), as measured: see "Rendering modes" below. Symbols with other layers draw whole in the first colour |
 | `symbolEffect` | missing |
 | `View.aspectRatio(_ ratio: CGFloat?, contentMode:)`, `aspectRatio(_ size: CGSize, contentMode:)`, `scaledToFit()`, `scaledToFill()`, `ContentMode` | implemented |
-| `Color(_ name: String, bundle: Bundle? = nil)` | implemented from colour sets (sRGB and extended sRGB; Display P3 components are used as sRGB and flagged approximate) |
+| `Color(_ name: String, bundle: Bundle? = nil)` | implemented from colour sets in every colour space Xcode offers, converted to sRGB (see below) |
 | `ColorScheme`, `EnvironmentValues.colorScheme` | added (default `.light`); selects dark image and colour variants, nothing else reads it yet |
 
 ## Catalog rules (from Apple's format reference; consistent on both sides, not verified against actool)
@@ -145,6 +145,30 @@ drawn white, not transparent, in every mode; a gradient foreground ignores the m
 are not colours leave the palette empty; symbols inside `Text` keep one colour. Other platforms'
 profiles use the same table (iOS not measured).
 
+### Shadings on a resolved symbol in a canvas (macOS 27.0.1, `symbol/canvas-shadings`, 2026-12-23)
+
+`context.resolve(Image(systemName:))`, its `shading` set, drawn at a point; the canvas's
+foreground is purple.
+
+| Image's mode | Shading | SwiftUI draws |
+|---|---|---|
+| none | none | the foreground colour, as a view |
+| none | a colour | that colour, one layer (the glyph cut out of a filled container) |
+| none, or palette | `.palette([blue, green])` | palette mode: the glyph blue, its container green; a one-layer symbol blue |
+| hierarchical | a colour | the hierarchical levels of that colour |
+| hierarchical | `.palette([blue, green])` | the hierarchical levels of blue, the first |
+| multicolor | a colour | the symbol's own colours; the shading is not used |
+| none | a linear gradient | the gradient, in the canvas's coordinates, through the whole symbol |
+| palette | none | the hierarchical levels of the foreground colour (a view with palette mode and one style draws every layer in that colour: probes `single…`, `plainPalette`) |
+
+A path filled with a palette, and a catalog image whose shading is a palette, draw with the
+palette's first shading (the image as a template of it).
+
+Here a shading puts its colour, the palette's further colours or its gradient in the
+environment of the node that draws the image, so the layers are those of the rendering modes
+above. Compared by frames, and by the colours of each cell (`SymbolLayerColourTests`), since
+the glyphs are stand-ins.
+
 ## Symbols (`Image(systemName:)`, macOS 26.2, `symbol/*` fixtures, 2026-09-04)
 
 SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
@@ -172,9 +196,9 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
   Lucide set (ISC licence, notice in the generated `SystemSymbolGlyphs.swift`) and converts
   their SVG (paths with arcs, circles, rects, lines, polygons) into cubic path commands on the
   24 × 24 grid; 1551 names over 609 icons, stored as string blobs parsed on first use (array
-  literals of that size compiled into 80 MB of wasm). The outline is scaled uniformly to fit the
-  frame and stroked with round caps and joins in the foreground colour, 2 grid units × 0.8 for
-  regular weights (1.0 semibold, 1.2 bold and up, 0.6 light); `.fill` names fill and stroke,
+  literals of that size compiled into 80 MB of wasm). The outline is fitted to the part of the
+  frame the SF Symbol's ink covers and stroked with round caps and joins in the foreground
+  colour, as heavily as SF Symbols are (see "Ink and stroke weight" below); `.fill` names fill and stroke,
   `.circle.fill`-style names fill their first element and stroke the rest in white. A catalog
   symbol without a stand-in of its own draws the dashed square (`square.dashed`) at its measured
   size, so every one of the 9388 names lays out right and shows something; a name outside the
@@ -192,6 +216,52 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
 | `resizable()` symbols take the frame (50 × 50; `scaledToFit` in 50 × 30) | `resizable`, `fit` |
 | Unknown name: 0 × 0 | `unknown` |
 
+### Ink and stroke weight (macOS 27.0.1, `symbol/ink`, 2026-12-24)
+
+A symbol's frame is larger than its drawing. `scripts/symbol-ink.swift` renders every name with a
+stand-in (1,510 of the 1,565 exist in SF Symbols 7) through `ImageRenderer` at 52 pt and 2×, at
+the regular, semibold and bold weights, and writes the frame, the edges of the ink (pixels half
+covered or more) and the inked share of the frame to `Fixtures/Goldens/symbol/ink.txt`.
+
+| Measured at 52 pt | Value |
+|---|---|
+| `star` | frame 67 × 63.5, ink from (5.5, 4.5) to (61.5, 58.5): 56 × 54 |
+| `chevron.right` | frame 37.5 × 53.5, ink 25 × 44 |
+| `minus` | frame 55 × 14, ink 42 × 4.5 |
+| Margins over all names | top 4.5 for 1,286 of them, left 6.5 for 907 and 4.5 for 331; the ink is 82 % of the frame's width and 84 % of its height at the median |
+| Stroke, regular | 4.5 (`minus`, `plus`, from the inked area less the round caps), 4.3 (`circle`'s ring): 8.5 % of the point size |
+| Stroke, semibold and bold | `minus` 6.4 and 7.5: 1.45 and 1.7 times the regular |
+| `resizable()`, own size | the ink's size up to the next half point, not the layout frame: at 13 pt `chevron.right` is 6.5 × 11.5 (frame 10 × 13.5, ink 6.25 × 11), `ellipsis` 12 × 2.5, a star 14.5 × 14; at 26 pt a star is 28.5 × 27.5 (`ownSize`, `ownFlat`, `ownLarge`) |
+| `resizable()`, fitted | `scaledToFit` and `scaledToFill` keep that shape: the chevron in 50 × 40 is 22.61 × 40, filling 30 × 30 it is 30 × 53.08; the ellipsis in 60 × 40 is 60 × 12.5; the star in 60 × 50 is 51.79 × 50 (`fitted`, `filling`, `fittedFlat`, `fittedStar`) |
+| `resizable()`, drawing | the ink fills the frame it is given, stretched with it: a star in 40 × 40 is inked 39 × 38.5, in 60 × 30 it is 59 × 29 (`resized`, `stretched`) |
+
+Before, the stand-in was scaled to touch the frame and stroked at 0.8 of Lucide's own weight
+times that scale: a 13 pt star was drawn 16.5 × 16 where SF's is 14 × 13.5, with a stroke that
+changed from icon to icon (1.25 pt for a chevron, 1.0 for a star, where SF has 1.1 for both).
+
+Here `SystemSymbolInk` (generated by `scripts/symbol-ink-table.py`, 60 KB) keeps each name's
+regular frame and ink edges, and `SystemSymbolGlyphs.glyph(named:)` hands them on with the
+glyph. `_SymbolPainter.placement` puts the outline's centre lines half a stroke inside the ink:
+the ink's share of the frame, each way; a stroke of 4.4 pt at 52 pt, times 1.45 semibold, 1.7
+bold and up, 0.75 for the light weights (not measured), scaled with the frame. A stand-in whose
+proportions differ from its symbol's is stretched to fill the ink up to 15 % one way (Lucide's
+star is 7 % narrower for its height); past that it keeps its shape, centred (the check mark is
+16 × 11 on Lucide's grid and square in SF). A name not measured takes the commonest margins.
+A resizable symbol's own size is `SymbolInk.resizableSize` (the ink scaled to the font's size,
+up to the half point), and its ink is centred in that with no other margin.
+
+`symbol/ink` (ten plain symbols at 26 and 13 pt in three weights, resized and fitted ones): Tier C 3.28 %
+of the pixels differ (8.18 % before, without the fitted row); its 18 probes are exact; the inked area per symbol is within 2 to 6 % of SF's at the
+median of each row. Tier B in Chromium 3.39 % with the Canvas2D painter and with the
+WebGL painter. The pixels of this one `symbol/` fixture are compared, at the
+looser bound of the approximate fixtures: the drawings are not SF's.
+
+Not covered: the ink at the semibold and bold weights (measured in `ink.txt`, the table keeps
+the regular one: a bold symbol's ink is about 2 pt wider at 52 pt); a resizable symbol's own
+size at the small and large image scales and the heavier weights (taken as the frames' 0.81 and
+1.28, and the regular ink); a resizable symbol's stroke stretching with its frame (ours stays
+even).
+
 ### Variants (macOS 26.2, `symbol/variants`, 2026-09-05)
 
 `symbolVariant` changes only which symbol is drawn: `star` + `.fill` takes `star.fill`'s frame
@@ -201,6 +271,41 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
 keeps the base. Rendering modes change no frame. The stand-in table lacks a measurement for
 some variant names that have a glyph (`bell.slash.fill`, `checkmark.square.fill`): they resolve to
 the next candidate with both, which is what SwiftUI's frames show.
+
+### Variable values (macOS 27.0.1, `symbol/variable-value`, 2026-12-24)
+
+`scripts/symbol-variable.swift` renders every name with a stand-in through `ImageRenderer` at
+52 pt, plain and at the values 0, 0.02 … 1, and writes what changes to
+`Fixtures/Goldens/symbol/variable.txt`.
+
+| Measured | Value |
+|---|---|
+| Symbols without variable layers | 1,460 of the 1,510 draw the same at any value, 0 and nil included (`star`, `heart.fill`, `gearshape`) |
+| Symbols with them | 50: `wifi`, `cellularbars`, the `speaker.wave`s, `chart.bar`s, `ellipsis` forms, `waveform`s, the layer stacks, `rainbow`, `target` and others; 3 layers for 31 of them, from 1 to 7 |
+| Levels | layer k of n is lit from just above (k − 1) / n: a three-layer symbol changes at 0.01, 0.34 and 0.68, a four-layer one at 0.01, 0.26, 0.51 and 0.76; at 0 none is lit |
+| Unlit layers | drawn at 30.2 % (alpha 77 of 255), in the foreground style |
+| Parts that are no variable layer | lit at every value (a speaker's body) |
+| `wifi` | the dot, then the arcs outwards: the lit box grows from the bottom centre |
+| `speaker.wave.3`, `cellularbars`, `chart.bar.fill` | left to right |
+
+Before, every symbol given a value below 1 was drawn at 30 % with the leading `value` of its
+width lit, whether it had variable layers or not, so `Image(systemName: "star", variableValue: 0.5)`
+was half faint.
+
+Here `SystemSymbolVariable` (generated by `scripts/symbol-variable-table.py`) keeps, for 45 of
+the 50, the box of the lit layers at each level, in shares of the symbol's ink box. The image
+node draws any other symbol whole. For those 45 it draws the stand-in at 30.2 %, then again
+inside that level's box. The stand-in has no layers of its own, so this is a cut through
+another drawing: Lucide's speaker has two waves where SF's has three.
+
+Left out, so drawn whole: the four whose unlit layers are cut out of a filled shape
+(`ellipsis.circle.fill`, `ellipsis.rectangle.fill`, `iphone.radiowaves.left.and.right`,
+`shareplay`) and `wand.and.rays`, whose seven levels are unevenly spaced. Not measured:
+`symbolVariableValueMode(.draw)`, a value on a catalog image, and the iOS profile.
+
+`symbol/variable-value`: Tier A exact. Its pixels are not compared (as for the other `symbol/`
+fixtures): measured once on CoreGraphics, 15.9 % differed before and 15.2 % after, nearly all
+of it the drawings themselves at this size.
 
 ## Verification (2026-09-02, symbols 2026-09-04, variants 2026-09-05)
 
@@ -241,7 +346,18 @@ ignores an undeclared `.xcassets` and copies a declared one verbatim, so either 
   through SwiftUI's rasteriser).
 - A redacted catalog image is its frame in the placeholder ink: black at 13.7 % (`image/corners`
   `placeholder`, the same ink as text's; measured).
-- Display P3 components stay used as sRGB (`display-gamut` is recorded, nothing reads it).
+- A colour set's `color-space`, measured with a catalog compiled by `actool` and read through
+  `Color(_:bundle:)` (macOS 27.0.1, 2026-12-23; the fixtures' sets `Lagoon`, `Neon` and `Haze` in
+  `color/spaces`): `display-p3` components are converted to sRGB (0.3, 0.6, 0.8 resolves to
+  0.1434, 0.6087, 0.8190 and paints 37, 155, 209) and a colour outside sRGB's gamut paints
+  with each component cut to it (P3 red is 255, 0, 0); `extended-linear-srgb` components go
+  through the sRGB transfer function (0.3, 0.6, 0.8 paints 149, 203, 231); `srgb` and
+  `extended-srgb` are used as written (1.2, -0.1, 0.5 paints 255, 0, 128); `gray-gamma-22`
+  and `extended-gray` use their `white` for all three components (0.4 paints 102). A name
+  the catalog lacks resolves to clear (0, 0, 0, 0). Here the sets are converted the same
+  way when read (`RGBA(catalogColorSpace:)`); `display-gamut` is recorded and nothing reads
+  it, and a resolved colour is kept inside sRGB (SwiftUI's `resolve(in:)` reports the
+  extended components).
 
 ## Not yet covered
 

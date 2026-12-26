@@ -1,0 +1,75 @@
+{
+  "fixture" : "list\/separator-edges",
+  "frames" : {
+    "list" : {
+      "height" : 320,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "r0" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 14
+    },
+    "r1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 38
+    },
+    "r2" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 62
+    },
+    "r3" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 86
+    },
+    "r4" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 110
+    },
+    "r5" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 134
+    },
+    "r6" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 158
+    },
+    "r7" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 182
+    },
+    "r8" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 206
+    },
+    "r9" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 16,
+      "y" : 230
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 320
+  }
+}

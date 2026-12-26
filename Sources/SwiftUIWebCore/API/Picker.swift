@@ -45,6 +45,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @Environment(\.pickerStyle) private var style
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\._formStyle) private var formStyle
+    @Environment(\.platformProfile) private var profile
     @Environment(\._inMenu) private var inMenu
 
     public var body: some View {
@@ -57,7 +58,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         } else if formStyle == .grouped {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
                             content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
-                            mode: .grouped)
+                            // macOS (form/grouped-controls): a segmented control sits on the label's baseline.
+                            mode: style._kind == .segmented && !profile.isIOS ? .groupedBaseline : .grouped)
         } else {
             _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)
         }

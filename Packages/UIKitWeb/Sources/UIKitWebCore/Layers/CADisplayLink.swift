@@ -122,3 +122,13 @@ public func CACurrentMediaTime() -> Double {
     return Double(seconds) + Double(attoseconds) / 1e18
 }
 #endif
+
+/// The layer time a Core Animation's beginTime is given in: CACurrentMediaTime()'s (on Apple's
+/// platforms Core Animation's own, which counts the system's uptime).
+func layerMediaTime() -> Double {
+    #if canImport(QuartzCore) && canImport(Darwin)
+    return ProcessInfo.processInfo.systemUptime
+    #else
+    return CACurrentMediaTime()
+    #endif
+}

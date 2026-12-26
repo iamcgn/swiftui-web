@@ -167,5 +167,49 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment]
+    /// One line of probed cells in a lazy vertical grid of a given width (`lazy/grid-tracks`).
+    struct TrackGrid: View {
+        let name: String
+        let width: CGFloat
+        let columns: [GridItem]
+        let cells: Int
+
+        init(_ name: String, width: CGFloat = 280, _ columns: [GridItem], cells: Int? = nil) {
+            self.name = name
+            self.width = width
+            self.columns = columns
+            self.cells = cells ?? columns.count
+        }
+
+        var body: some View {
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(0..<cells, id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(height: 10).probe("\(name)\(index)")
+                }
+            }
+            .frame(width: width)
+            .probe(name)
+        }
+    }
+
+    /// How a lazy grid shares its width among its tracks: flexible tracks with a maximum or a
+    /// minimum in every position, minimums that do not fit, adaptive tracks with a maximum and
+    /// beside a flexible one, and a width that does not divide evenly. One line of cells each.
+    public static let gridTracks = Fixture("lazy/grid-tracks", size: CGSize(width: 320, height: 240)) {
+        VStack(spacing: 8) {
+            TrackGrid("cappedFirst", [GridItem(.flexible(maximum: 80)), GridItem(.flexible()), GridItem(.fixed(60))])
+            TrackGrid("cappedLast", [GridItem(.flexible()), GridItem(.flexible(maximum: 40))])
+            TrackGrid("cascade", [GridItem(.flexible(maximum: 50)), GridItem(.flexible(maximum: 70)), GridItem(.flexible())])
+            TrackGrid("minFirst", width: 200, [GridItem(.flexible(minimum: 150)), GridItem(.flexible())])
+            TrackGrid("minLast", width: 200, [GridItem(.flexible()), GridItem(.flexible(minimum: 150))])
+            TrackGrid("minBoth", width: 200, [GridItem(.flexible(minimum: 120)), GridItem(.flexible(minimum: 120)), GridItem(.flexible())])
+            TrackGrid("bounded", [GridItem(.flexible(minimum: 100, maximum: 110)), GridItem(.flexible(maximum: 30)), GridItem(.flexible())])
+            TrackGrid("thirds", width: 200, [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())])
+            TrackGrid("adaptiveMax", [GridItem(.adaptive(minimum: 50, maximum: 60))], cells: 6)
+            TrackGrid("adaptiveMixed", [GridItem(.adaptive(minimum: 40)), GridItem(.flexible())], cells: 6)
+            TrackGrid("adaptiveFixed", [GridItem(.fixed(100)), GridItem(.adaptive(minimum: 40, maximum: 45), spacing: 2)], cells: 6)
+        }
+    }
+
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks]
 }

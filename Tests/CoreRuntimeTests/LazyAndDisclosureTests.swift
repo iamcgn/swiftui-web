@@ -17,7 +17,7 @@ import SwiftUIWebHeadless
     @Test func gridTracks() {
         let layout = _LazyGridLayout(axis: .vertical, tracks: [GridItem(.fixed(60)), GridItem(.flexible()), GridItem(.flexible(minimum: 20, maximum: 80))],
                                      alignment: .center, spacing: nil)
-        // Fixed first, the rest shared equally, each clamped (the remainder is not redistributed).
+        // Fixed first, the rest shared in order, each clamped: a later track's cap leaves room unused.
         #expect(layout.resolvedTracks(in: 280).map(\.size) == [60, 102, 80])
         #expect(layout.resolvedTracks(in: 280).map(\.spacingAfter) == [8, 8, 0])
         // Adaptive: as many tracks of the shared width as fit.
@@ -26,6 +26,34 @@ import SwiftUIWebHeadless
         #expect(adaptive.resolvedTracks(in: 240).map(\.spacingAfter) == [10, 10, 10, 0])
         // Without a proposal flexible tracks take their minimum.
         #expect(layout.resolvedTracks(in: nil).map(\.size) == [60, 10, 20])
+    }
+
+    /// Tracks share the width one after another (measured on macOS 27, lazy/grid-tracks).
+    @Test func gridTracksShareInOrder() {
+        func sizes(_ items: [GridItem], in width: CGFloat) -> [CGFloat] {
+            _LazyGridLayout(axis: .vertical, tracks: items, alignment: .center, spacing: nil).resolvedTracks(in: width).map(\.size)
+        }
+        // An earlier track's unused share goes to the later ones.
+        #expect(sizes([GridItem(.flexible(maximum: 80)), GridItem(.flexible()), GridItem(.fixed(60))], in: 280) == [80, 124, 60])
+        #expect(sizes([GridItem(.flexible()), GridItem(.flexible(maximum: 40))], in: 280) == [136, 40])
+        #expect(sizes([GridItem(.flexible(maximum: 50)), GridItem(.flexible(maximum: 70)), GridItem(.flexible())], in: 280) == [50, 70, 144])
+        #expect(sizes([GridItem(.flexible(minimum: 100, maximum: 110)), GridItem(.flexible(maximum: 30)), GridItem(.flexible())], in: 280) == [100, 30, 134])
+        // A minimum above the share takes from the later tracks, down to their own minimum.
+        #expect(sizes([GridItem(.flexible(minimum: 150)), GridItem(.flexible())], in: 200) == [150, 42])
+        #expect(sizes([GridItem(.flexible()), GridItem(.flexible(minimum: 150))], in: 200) == [96, 150])
+        #expect(sizes([GridItem(.flexible(minimum: 120)), GridItem(.flexible(minimum: 120)), GridItem(.flexible())], in: 200) == [120, 120, 10])
+        // Adaptive items: capped slots, slots beside a flexible track, and after a fixed one.
+        #expect(sizes([GridItem(.adaptive(minimum: 50, maximum: 60))], in: 280) == [60, 60, 60, 60])
+        #expect(sizes([GridItem(.adaptive(minimum: 40)), GridItem(.flexible())], in: 280) == [40, 40, 40, 136])
+        #expect(sizes([GridItem(.fixed(100)), GridItem(.adaptive(minimum: 40, maximum: 45), spacing: 2)], in: 280) == [100, 41.5, 41.5, 41.5, 41.5])
+    }
+
+    /// Minimums that do not fit make the grid wider than its proposal, and the tracks are
+    /// shared again in that width (lazy/grid-tracks `minLast`).
+    @Test func gridGrowsPastItsProposal() {
+        let layout = _LazyGridLayout(axis: .vertical, tracks: [GridItem(.flexible()), GridItem(.flexible(minimum: 150))], alignment: .center, spacing: nil)
+        #expect(layout.resolvedTracks(in: 200).map(\.size) == [96, 150])
+        #expect(layout.resolvedTracks(in: 254).map(\.size) == [123, 150])
     }
 
     @Test func gridsFlowAndStacksFill() {

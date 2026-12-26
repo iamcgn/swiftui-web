@@ -352,5 +352,56 @@ public enum EffectsFixtures {
         }
     }
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup]
+    /// A two-coloured 48 × 32 tile in a 70 × 56 cell with a grey outline where it lies before
+    /// any effect (`effects/visual-effect`).
+    struct VisualEffectCell<Tile: View>: View {
+        let name: String
+        let tile: (AnyView) -> Tile
+
+        init(_ name: String, @ViewBuilder tile: @escaping (AnyView) -> Tile) {
+            self.name = name
+            self.tile = tile
+        }
+
+        var body: some View {
+            tile(AnyView(HStack(spacing: 0) { Color.blue; Color.orange }.frame(width: 48, height: 32)))
+                .probe(name)
+                .background(Rectangle().stroke(Color.gray, lineWidth: 1))
+                .frame(width: 70, height: 56)
+        }
+    }
+
+    /// `visualEffect`: each effect a closure returns, applied to the picture and not the layout
+    /// (the probes keep the tile's frame): moves, scales and turns about anchors, effects in
+    /// both orders, a move by the proxy's size, colour effects, blur and a turn in space.
+    public static let visualEffect = Fixture("effects/visual-effect", size: CGSize(width: 320, height: 264)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                VisualEffectCell("offset") { $0.visualEffect { content, _ in content.offset(x: 10, y: 6) } }
+                VisualEffectCell("scale") { $0.visualEffect { content, _ in content.scaleEffect(0.5) } }
+                VisualEffectCell("scaleAnchor") { $0.visualEffect { content, _ in content.scaleEffect(x: 1.25, y: 0.5, anchor: .topLeading) } }
+                VisualEffectCell("rotate") { $0.visualEffect { content, _ in content.rotationEffect(.degrees(20)) } }
+            }
+            HStack(spacing: 8) {
+                VisualEffectCell("rotateAnchor") { $0.visualEffect { content, _ in content.rotationEffect(.degrees(30), anchor: .bottomTrailing) } }
+                VisualEffectCell("scaleThenOffset") { $0.visualEffect { content, _ in content.scaleEffect(0.5).offset(x: 12, y: 0) } }
+                VisualEffectCell("offsetThenScale") { $0.visualEffect { content, _ in content.offset(x: 12, y: 0).scaleEffect(0.5) } }
+                VisualEffectCell("proxy") { $0.visualEffect { content, proxy in content.offset(x: proxy.size.width / 4, y: -proxy.size.height / 4) } }
+            }
+            HStack(spacing: 8) {
+                VisualEffectCell("opacity") { $0.visualEffect { content, _ in content.opacity(0.4) } }
+                VisualEffectCell("brightness") { $0.visualEffect { content, _ in content.brightness(0.3) } }
+                VisualEffectCell("contrast") { $0.visualEffect { content, _ in content.contrast(0.5) } }
+                VisualEffectCell("saturation") { $0.visualEffect { content, _ in content.saturation(0.3) } }
+            }
+            HStack(spacing: 8) {
+                VisualEffectCell("grayscale") { $0.visualEffect { content, _ in content.grayscale(0.8) } }
+                VisualEffectCell("hue") { $0.visualEffect { content, _ in content.hueRotation(.degrees(90)) } }
+                VisualEffectCell("blur") { $0.visualEffect { content, _ in content.blur(radius: 3) } }
+                VisualEffectCell("turn") { $0.visualEffect { content, _ in content.rotation3DEffect(.degrees(50), axis: (x: 0, y: 1, z: 0)) } }
+            }
+        }
+    }.rendersOffscreen()
+
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect]
 }

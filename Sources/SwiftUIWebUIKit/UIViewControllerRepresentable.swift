@@ -88,7 +88,9 @@ extension UIViewControllerRepresentable {
         // labels in viewDidLoad would otherwise measure them with the placeholder engine.
         let tree = RepresentableTree()
         tree.prepare(textEngine: context.runtime.textEngine, assetCatalog: context.runtime.assetCatalog)
-        let controller = context.view.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+        let controller = RepresentableTree.withBaseline(of: context.environment) {
+            context.view.makeUIViewController(context: makeContext(context.environment, Transaction._current ?? Transaction()))
+        }
         tree.hosted.setRootViewController(controller)
         tree.dismantleContent = { Self.dismantleUIViewController(controller, coordinator: coordinator) }
         return _PlatformViewHostNode(
@@ -98,7 +100,9 @@ extension UIViewControllerRepresentable {
                     ?? RepresentableSizing.size(for: proposal, of: controller)
             },
             update: { representable, environment, transaction in
-                representable.updateUIViewController(controller, context: makeContext(environment, transaction))
+                RepresentableTree.withBaseline(of: environment) {
+                    representable.updateUIViewController(controller, context: makeContext(environment, transaction))
+                }
             })
     }
 }

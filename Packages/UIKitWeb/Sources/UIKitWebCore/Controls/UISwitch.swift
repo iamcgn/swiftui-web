@@ -1,6 +1,6 @@
-// UISwitch (Docs/elements/UIKit/UISwitch.md): the 51 × 31 switch with a 27 pt white knob 2 pt
-// in, green (or the tint) when on, the system fill when off (the geometry SwiftUIWeb's iOS
-// toggle paints).
+// UISwitch (Docs/elements/UIKit/UISwitch.md): the iOS 27 switch, 63 × 28 with a 37 × 24 white
+// knob 2 pt in, green (or the tint) when on, the tertiary label colour when off; a fixture whose
+// golden is from iOS 26 gets that system's 68 × 30 switch (decision 0028).
 import WebFoundation   // NSCoder, for init?(coder:)
 
 /// A control that offers a binary choice, such as on/off.
@@ -18,8 +18,25 @@ open class UISwitch: UIControl {
     open var style: Style { .sliding }
     open var title: String?
 
+    /// The switch's fixed geometry on one iOS baseline.
+    struct Metrics {
+        var size: CGSize
+        var knob: CGSize
+        var knobInset: CGFloat
+        /// iOS 27.2 (uikit/controls/basic, ios/representable/controls): a 63 × 28 track, a
+        /// 37 × 24 knob 2 pt in.
+        static let iOS27 = Metrics(size: CGSize(width: 63, height: 28), knob: CGSize(width: 37, height: 24), knobInset: 2)
+        /// iOS 26.0: a 68 × 30 track, a 38 × 25 knob 2.5 pt in.
+        static let iOS26 = Metrics(size: CGSize(width: 68, height: 30), knob: CGSize(width: 38, height: 25), knobInset: 2.5)
+        var isIOS26: Bool { size.width == 68 }
+    }
+
+    /// The baseline the switch was made on: the scene's when it was created.
+    let metrics: Metrics
+
     public override init(frame: CGRect) {
-        super.init(frame: CGRect(origin: frame.origin, size: CGSize(width: 68, height: 30)))
+        metrics = UIKitScene.shared._usesIOS26Metrics ? .iOS26 : .iOS27
+        super.init(frame: CGRect(origin: frame.origin, size: metrics.size))
         isAccessibilityElement = true
         // A switch hugs its content on both axes (uikit/controls/intrinsic, ios/representable/controls).
         setContentHuggingPriority(.defaultHigh, for: .horizontal)
@@ -28,18 +45,18 @@ open class UISwitch: UIControl {
 
     open func setOn(_ on: Bool, animated: Bool) { isOn = on }
 
-    /// The iOS 26 switch is 68 × 30 whatever frame it is given (`sizeToFit`, the fitting size
-    /// and the frame under constraints alike: uikit/controls/basic, uikit/controls/intrinsic,
-    /// uikit/autolayout/hugging): a 66 × 30 alignment rect, the intrinsic size, under a 2 pt
+    /// The switch is 63 × 28 whatever frame it is given (`sizeToFit`, the fitting size and the
+    /// frame under constraints alike: uikit/controls/basic, uikit/controls/intrinsic,
+    /// uikit/autolayout/hugging): a 61 × 28 alignment rect, the intrinsic size, under a 2 pt
     /// inset on the right (SwiftUI aligns a representable switch on it: ios/representable/controls).
-    override open func sizeThatFits(_ size: CGSize) -> CGSize { Self.size }
-    override open var intrinsicContentSize: CGSize { CGSize(width: Self.size.width - 2, height: Self.size.height) }
+    /// On iOS 26 it was 68 × 30 around a 66 × 30 alignment rect.
+    override open func sizeThatFits(_ size: CGSize) -> CGSize { metrics.size }
+    override open var intrinsicContentSize: CGSize { CGSize(width: metrics.size.width - 2, height: metrics.size.height) }
     override open var alignmentRectInsets: UIEdgeInsets { UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 2) }
-    static let size = CGSize(width: 68, height: 30)
 
     override open var frame: CGRect {
         get { super.frame }
-        set { super.frame = CGRect(origin: newValue.origin, size: Self.size) }
+        set { super.frame = CGRect(origin: newValue.origin, size: metrics.size) }
     }
 
     override open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -51,23 +68,32 @@ open class UISwitch: UIControl {
         }
     }
 
-    /// The iOS 26 switch drawn to the bounds: a capsule track, a white pill knob 2.5 in whose
-    /// proportions are the 68 × 30 switch's (a 38 × 25 knob; the track scales the knob with its
-    /// height), green (or the tint) when on, the system fill when off, at half strength when
-    /// disabled.
+    /// The switch drawn to the bounds: a capsule track and a white pill knob in the baseline's
+    /// proportions (the track scales the knob with its height), green (or the tint) when on, at
+    /// half strength when disabled. Off, the iOS 27 track is the tertiary label colour (measured
+    /// in light mode: 60, 60, 67 at 30 %), the iOS 26 one the secondary system fill; the iOS 26
+    /// knob casts a soft shadow, the iOS 27 one none.
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         let track = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         let dim = isEnabled ? 1.0 : 0.5
-        let fill = isOn ? (onTintColor ?? .systemGreen).rgba(for: style).multiplyingAlpha(by: dim)
-            : (style == .dark ? RGBA(r: 120, g: 120, b: 128, a: 0.32) : RGBA(r: 120, g: 120, b: 128, a: 0.16)).multiplyingAlpha(by: dim)
+        let offFill: RGBA = metrics.isIOS26
+            ? (style == .dark ? RGBA(r: 120, g: 120, b: 128, a: 0.32) : RGBA(r: 120, g: 120, b: 128, a: 0.16))
+            : (style == .dark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3))
+        let fill = (isOn ? (onTintColor ?? .systemGreen).rgba(for: style) : offFill).multiplyingAlpha(by: dim)
         list.append(.fillRRect(track, cornerRadius: track.height / 2, fill))
-        let inset: CGFloat = 2.5
+        let scale = track.height / metrics.size.height
+        let inset = metrics.knobInset * scale
         let knobHeight = track.height - 2 * inset
-        let knobWidth = min(track.width - 2 * inset, knobHeight * 38 / 25)
+        let knobWidth = min(track.width - 2 * inset, knobHeight * metrics.knob.width / metrics.knob.height)
         let knob = CGRect(x: isOn ? track.maxX - inset - knobWidth : track.minX + inset, y: track.minY + inset, width: knobWidth, height: knobHeight)
-        list.append(.beginShadow(RGBA(red: 0, green: 0, blue: 0, alpha: 0.15 * dim), radius: 4, offset: CGSize(width: 0, height: 3)))
-        list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, (thumbTintColor ?? .white).rgba(for: style)))
-        list.append(.endGroup)
+        let knobFill = (thumbTintColor ?? .white).rgba(for: style)
+        if metrics.isIOS26 {
+            list.append(.beginShadow(RGBA(red: 0, green: 0, blue: 0, alpha: 0.15 * dim), radius: 4, offset: CGSize(width: 0, height: 3)))
+            list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, knobFill))
+            list.append(.endGroup)
+        } else {
+            list.append(.fillRRect(knob, cornerRadius: knobHeight / 2, knobFill.multiplyingAlpha(by: dim)))
+        }
     }
 
     override func decorateSemantics(_ node: inout SemanticsNode) {

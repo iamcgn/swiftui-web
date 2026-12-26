@@ -34,8 +34,15 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
     /// Rows of wells sit 8.15 apart and so does a checkbox row below one (`colorpicker/form` on
     /// macOS 27; 26.2 put the checkbox 6 below): the well asks 8.15 on every side.
     override package var layoutSpacing: ViewSpacing {
-        .control(top: PlatformMetrics.controlSpacingBelow, bottom: PlatformMetrics.controlSpacingBelow,
-                 belowText: PlatformMetrics.controlSpacingBelow, aboveText: PlatformMetrics.controlSpacingBelow)
+        var spacing = ViewSpacing.control(top: PlatformMetrics.controlSpacingBelow, bottom: PlatformMetrics.controlSpacingBelow,
+                                          belowText: PlatformMetrics.controlSpacingBelow, aboveText: PlatformMetrics.controlSpacingBelow)
+        // macOS 27 (colorpicker/form): a checkbox under the well keeps the well's 8.15, not
+        // its own 6.
+        if !PlatformMetrics.controlsKeepSixFromText {
+            spacing[.fixed, .top] = PlatformMetrics.controlSpacingBelow
+            spacing[.fixed, .bottom] = PlatformMetrics.controlSpacingBelow
+        }
+        return spacing
     }
 
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {

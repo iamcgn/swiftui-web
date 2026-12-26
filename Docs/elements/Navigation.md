@@ -99,6 +99,7 @@ wasm js tests pass.
 | `navigationDestination(item:)` | setting the item pushes its screen (probes `itemA`, `detail`), a new item swaps it (`itemB`), nil pops back to the root | `nav/item` steps |
 | Stack size | the top screen's: 58 × 72 for the pushed three-row screen, 62 × 16 for the presented text, 28.5 × 44 for the root | `nav/path-change` |
 | Lower screens | centred in the largest screen's box at the frame's top-left: the root at y 78 under the 72 pt screen, at the frame's y 92 under the 16 pt one (which sits at 106) | `nav/path-change` |
+| Lower screens, macOS 27.0.1 (2026-12-24) | every layer centred in the stack's frame: the root at y 78 under the 72 pt screen and still at 78 under the 16 pt one, which sits at the frame's 92 | `nav/path-change` |
 | Path cleared under a presented screen | the presented screen stays (its probe reports, the value screen's does not) | `nav/path-change/clearPath` |
 
 ## Not yet covered
