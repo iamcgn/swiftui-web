@@ -155,6 +155,12 @@ public struct Logger: @unchecked Sendable {
     public init(subsystem: String, category: String) { osLog = OSLog(subsystem: subsystem, category: category) }
     public init(_ logObj: OSLog) { osLog = logObj }
 
+    /// A logger that writes nothing.
+    public static let disabled = Logger(OSLog.disabled)
+
+    /// Whether messages of `type` are written: all of them, unless the logger is disabled.
+    public func isEnabled(type: OSLogType) -> Bool { osLog.isEnabled(type: type) }
+
     public func log(_ message: OSLogMessage) { osLog.write(message.text, type: .default) }
     public func log(level: OSLogType, _ message: OSLogMessage) { osLog.write(message.text, type: level) }
 
@@ -407,7 +413,21 @@ public struct OSAllocatedUnfairLock<State>: @unchecked Sendable {
         try body(&box.state)
     }
 
+    public func withLockIfAvailableUnchecked<R>(_ body: (inout State) throws -> R) rethrows -> R? {
+        try body(&box.state)
+    }
+
+    /// The flags tune how a waiting thread spins; the page's one thread never waits.
+    public func withLock<R>(flags: OSAllocatedUnfairLockFlags, _ body: @Sendable (inout State) throws -> R) rethrows -> R where R: Sendable {
+        try body(&box.state)
+    }
+
+    public func withLockUnchecked<R>(flags: OSAllocatedUnfairLockFlags, _ body: (inout State) throws -> R) rethrows -> R {
+        try body(&box.state)
+    }
+
     public func lock() {}
+    public func lock(flags: OSAllocatedUnfairLockFlags) {}
     public func unlock() {}
     public func lockIfAvailable() -> Bool { true }
 
@@ -420,6 +440,18 @@ extension OSAllocatedUnfairLock where State == Void {
 
     public func withLock<R>(_ body: @Sendable () throws -> R) rethrows -> R where R: Sendable { try body() }
     public func withLockUnchecked<R>(_ body: () throws -> R) rethrows -> R { try body() }
+    public func withLockIfAvailable<R>(_ body: @Sendable () throws -> R) rethrows -> R? where R: Sendable { try body() }
+    public func withLockIfAvailableUnchecked<R>(_ body: () throws -> R) rethrows -> R? { try body() }
+    public func withLock<R>(flags: OSAllocatedUnfairLockFlags, _ body: @Sendable () throws -> R) rethrows -> R where R: Sendable { try body() }
+    public func withLockUnchecked<R>(flags: OSAllocatedUnfairLockFlags, _ body: () throws -> R) rethrows -> R { try body() }
+}
+
+/// How an unfair lock's waiters wait; nothing waits on the page's one thread.
+public struct OSAllocatedUnfairLockFlags: OptionSet, Hashable, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+    /// Spin while the owner runs before blocking.
+    public static let adaptiveSpin = OSAllocatedUnfairLockFlags(rawValue: 0x0004_0000)
 }
 
 // MARK: Signposts
