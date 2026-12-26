@@ -153,11 +153,19 @@ open class UICollectionViewLayout {
         collectionView?.indexPathForItem(at: position) ?? previousIndexPath
     }
 
-    /// Decoration views the layout makes itself (a section background), by element kind.
+    /// Decoration views the layout makes itself (a section background, a flow layout
+    /// subclass's own decorations), by element kind.
     var registeredDecorations: [String: () -> UICollectionReusableView] = [:]
     open func register(_ viewClass: AnyClass?, forDecorationViewOfKind kind: String) {
         guard let type = viewClass as? UICollectionReusableView.Type else { registeredDecorations[kind] = nil; return }
         registeredDecorations[kind] = { _makeRegisteredView(type) }
+    }
+    /// Registers a nib whose one top-level object is the decoration view for `kind`; nil
+    /// unregisters it. A nib here holds no objects (App/UIStoryboard.swift), so placing a
+    /// decoration registered this way stops the app with UIKit's message for such a nib.
+    open func register(_ nib: UINib?, forDecorationViewOfKind kind: String) {
+        guard let nib else { registeredDecorations[kind] = nil; return }
+        registeredDecorations[kind] = { _registeredView(fromNib: nib, identifier: kind, as: UICollectionReusableView.self) }
     }
 }
 
@@ -593,6 +601,8 @@ open class UICollectionView: UIScrollView {
     private var visibleSupplementaries: [String: UICollectionReusableView] = [:]
     /// Decoration views by kind and section, made by the layout's registered classes.
     private var visibleDecorations: [String: UICollectionReusableView] = [:]
+    /// How many decoration views sit behind the cells (the first subviews).
+    private var decorationsBehind = 0
     private var needsReload = true
     private var selected: Set<IndexPath> = []
 
@@ -992,6 +1002,7 @@ open class UICollectionView: UIScrollView {
             visibleSupplementaries.removeAll()
             for view in visibleDecorations.values { view.removeFromSuperview() }
             visibleDecorations.removeAll()
+            decorationsBehind = 0
             collectionViewLayout.prepare()
             contentSize = collectionViewLayout.collectionViewContentSize
             if let dataSource {
@@ -1134,15 +1145,16 @@ open class UICollectionView: UIScrollView {
             guard let view = visibleSupplementaries[key(attribute)], let host = view.superview else { continue }
             if attribute.zIndex > 0 {
                 if host.subviews.last !== view { host.bringSubviewToFront(view) }
-            } else if let index = host.subviews.firstIndex(where: { $0 === view }), index != visibleDecorations.count {
-                host.insertSubview(view, at: visibleDecorations.count)
+            } else if let index = host.subviews.firstIndex(where: { $0 === view }), index != decorationsBehind {
+                host.insertSubview(view, at: decorationsBehind)
             }
         }
         // The dragged item's cell rides above everything at the finger.
         if let moving = movingItem, let cell = moving.cell {
             if subviews.last !== cell { bringSubviewToFront(cell) }
         }
-        // Decoration views (section backgrounds) in view, behind the cells.
+        // Decoration views in view: behind the cells at a zIndex of 0 or less (section
+        // backgrounds), above them for a higher one, the higher the nearer the front.
         let wantedDecorations = Set(elements.filter { $0.representedElementCategory == .decorationView }.map(key))
         for (key, view) in visibleDecorations where !wantedDecorations.contains(key) {
             view.removeFromSuperview()
@@ -1159,6 +1171,14 @@ open class UICollectionView: UIScrollView {
             insertSubview(view, at: 0)
             visibleDecorations[key(attribute)] = view
         }
+        let decorations = elements.filter { $0.representedElementCategory == .decorationView && visibleDecorations[key($0)] != nil }
+        decorationsBehind = decorations.filter { $0.zIndex <= 0 }.count
+        for attribute in decorations.filter({ $0.zIndex > 0 }).sorted(by: { $0.zIndex < $1.zIndex }) {
+            guard let view = visibleDecorations[key(attribute)] else { continue }
+            bringSubviewToFront(view)
+        }
+        // The dragged item's cell still rides above them all.
+        if let cell = movingItem?.cell, subviews.last !== cell { bringSubviewToFront(cell) }
     }
 
     open override var contentOffset: CGPoint {

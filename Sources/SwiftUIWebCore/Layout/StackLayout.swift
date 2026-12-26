@@ -21,6 +21,25 @@ package struct StackChildMeasurement {
 @MainActor
 package enum StackLayoutEngine {
     /// Distances between adjacent children (count - 1 entries).
+    /// What a stack asks of its neighbours: along its own axis the first child's preference
+    /// before it and the last child's after it, across it every child's merged (a pile, with no
+    /// axis, merges all four edges). An edge no child speaks for keeps the zero distance in
+    /// the default category (a stack of spacers, an empty stack).
+    package static func spacing(of subviews: LayoutSubviews, axis: Axis? = nil) -> ViewSpacing {
+        var spacing = ViewSpacing(minima: [:])
+        let (before, after): (Edge.Set, Edge.Set) = axis == .vertical ? (.top, .bottom) : (.leading, .trailing)
+        for (index, subview) in subviews.enumerated() {
+            var edges: Edge.Set = .all
+            if axis != nil {
+                if index != 0 { edges.subtract(before) }
+                if index != subviews.count - 1 { edges.subtract(after) }
+            }
+            spacing.formUnion(subview.spacing, edges: edges)
+        }
+        for edge in Edge.allCases where !spacing.minima.keys.contains(where: { $0.edge == edge }) { spacing[nil, edge] = 0 }
+        return spacing
+    }
+
     package static func spacings(_ subviews: LayoutSubviews, axis: Axis, explicit: CGFloat?) -> [CGFloat] {
         guard subviews.count > 1 else { return [] }
         if let explicit { return Array(repeating: explicit, count: subviews.count - 1) }
@@ -174,6 +193,12 @@ extension HStackLayout: Layout {
         return properties
     }
 
+    /// A stack asks for what its children ask for and adds nothing of its own, so a row, a column
+    /// or a pile of texts keeps a text's distance from a plain view (4.74 below a divider on
+    /// macOS, not 8), and a column whose last child is a plain view stands 8 above what follows
+    /// whatever texts it holds (layout/spacing-frames, ios/layout/spacing-frames).
+    public func spacing(subviews: Subviews, cache: inout Void) -> ViewSpacing { onMain { StackLayoutEngine.spacing(of: subviews, axis: .horizontal) } }
+
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         onMain { _StackAxisLayout.sizeThatFits(axis: .horizontal, guide: alignment.key, spacing: spacing,
                                       proposal: proposal, subviews: subviews) }
@@ -213,6 +238,12 @@ extension VStackLayout: Layout {
         return properties
     }
 
+    /// A stack asks for what its children ask for and adds nothing of its own, so a row, a column
+    /// or a pile of texts keeps a text's distance from a plain view (4.74 below a divider on
+    /// macOS, not 8), and a column whose last child is a plain view stands 8 above what follows
+    /// whatever texts it holds (layout/spacing-frames, ios/layout/spacing-frames).
+    public func spacing(subviews: Subviews, cache: inout Void) -> ViewSpacing { onMain { StackLayoutEngine.spacing(of: subviews, axis: .vertical) } }
+
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         onMain { _StackAxisLayout.sizeThatFits(axis: .vertical, guide: alignment.key, spacing: spacing,
                                       proposal: proposal, subviews: subviews) }
@@ -249,6 +280,12 @@ public struct ZStackLayout: Sendable {
 }
 
 extension ZStackLayout: Layout {
+
+    /// A stack asks for what its children ask for and adds nothing of its own, so a row, a column
+    /// or a pile of texts keeps a text's distance from a plain view (4.74 below a divider on
+    /// macOS, not 8), and a column whose last child is a plain view stands 8 above what follows
+    /// whatever texts it holds (layout/spacing-frames, ios/layout/spacing-frames).
+    public func spacing(subviews: Subviews, cache: inout Void) -> ViewSpacing { onMain { StackLayoutEngine.spacing(of: subviews) } }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         onMain { size(proposal: proposal, subviews: subviews) }

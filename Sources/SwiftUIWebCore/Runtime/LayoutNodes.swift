@@ -374,6 +374,17 @@ package final class FrameNode<Content: View>: UnaryLayoutModifierNode<Content, _
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         _alignedOrigin(child, in: size, alignment: modifier.alignment)
     }
+
+    /// A frame of a set height keeps the default distances above and below, whatever its content
+    /// asks for: a text in one stands 8 from a divider, not its font's distance, while a frame of
+    /// a set width leaves them alone (layout/spacing-frames, ios/layout/spacing-frames).
+    override package func spacing(of target: ViewNode) -> ViewSpacing {
+        var spacing = target.layoutSpacing
+        guard modifier.height != nil else { return spacing }
+        spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        for (key, value) in ViewSpacing().minima where key.edge == .top || key.edge == .bottom { spacing.minima[key] = value }
+        return spacing
+    }
 }
 
 @MainActor
@@ -559,8 +570,13 @@ package final class DividerNode: LeafNode<Divider> {
     }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
-        guard environment._inMenu else { return }
         let bounds = absoluteBounds(context)
+        guard environment._inMenu else {
+            // The line fills the divider's frame (layout/divider, dark/divider, ios/divider/basic).
+            let color = (environment._isDark ? PlatformMetrics.dividerColorDark : PlatformMetrics.dividerColor) ?? environment._ink(PlatformMetrics.dividerAlpha)
+            list.append(.fillRect(bounds, color))
+            return
+        }
         let line = CGRect(x: bounds.minX + PlatformMetrics.menuSeparatorInset, y: context.round(bounds.midY - PlatformMetrics.dividerThickness / 2),
                           width: max(0, bounds.width - 2 * PlatformMetrics.menuSeparatorInset), height: PlatformMetrics.dividerThickness)
         list.append(.fillRect(line, environment._ink(PlatformMetrics.menuSeparatorAlpha)))
