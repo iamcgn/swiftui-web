@@ -136,7 +136,8 @@ view's pan).
   second (not measured): forward, a picture of the old page folds to the spine over the new
   one; in reverse, a picture of the new page unfolds from the spine over the old. The spine
   is the leading edge (the top for a vertical book), or the trailing edge for
-  `spineLocation.max`. The turn is drawn flat, the page narrowing towards the spine.
+  `spineLocation.max`. The turn is drawn flat, the page narrowing towards the spine. A new
+  change ends the turn in flight, and any turn its completion starts, first.
 - Pixels: `scroll` 0.2 %, its `forward` step 0.2 %, `curl` 0.2 %.
 
 Open: the curl of the paper and its shadow, a finger curling the page, two-page spreads
