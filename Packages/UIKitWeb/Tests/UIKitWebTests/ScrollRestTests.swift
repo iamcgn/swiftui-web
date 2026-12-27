@@ -70,6 +70,71 @@ import UIKit
         #expect(content.frame == CGRect(x: 0, y: 0, width: 100, height: 75) && scroll.contentSize == CGSize(width: 100, height: 75))
     }
 
+    @Test func pinchesPastTheLimitsBounceBack() {
+        let (scene, root) = scene()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let content = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let zoomer = Zoomer(view: content)
+        scroll.delegate = zoomer
+        scroll.minimumZoomScale = 0.5
+        scroll.maximumZoomScale = 3
+        scroll.addSubview(content)
+        scroll.contentSize = content.bounds.size
+        root.view.addSubview(scroll)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        scroll.setZoomScale(2, animated: false)
+        // Pinched to twice 2, the content stretches past 3 with resistance: 3 × √(4 / 3).
+        scene.pinch(.began, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 0)
+        scene.pinch(.changed, scale: 2, rotation: 0, at: CGPoint(x: 100, y: 75), time: 0.1)
+        #expect(abs(scroll.zoomScale - 3 * (4.0 / 3).squareRoot()) < 0.001, "\(scroll.zoomScale)")
+        scene.pinch(.ended, scale: 2, rotation: 0, at: CGPoint(x: 100, y: 75), time: 0.2)
+        // Released, it springs back to the maximum about the fingers; the zoom ends on landing.
+        #expect(scroll.isZoomBouncing && !scroll.isZooming && zoomer.ended.isEmpty)
+        let before = zoomer.zooms
+        _ = scene.advanceFrame(elapsed: 0.15)
+        #expect(scroll.zoomScale > 3 && scroll.zoomScale < 3.46, "\(scroll.zoomScale)")
+        _ = scene.advanceFrame(elapsed: 0.2)
+        #expect(scroll.zoomScale == 3 && !scroll.isZoomBouncing && zoomer.ended == [3])
+        #expect(zoomer.zooms == before + 2)
+        // The point under the fingers, (50, 37.5) in the content, is back under them.
+        #expect(scroll.contentOffset == CGPoint(x: 50, y: 37.5), "\(scroll.contentOffset)")
+        #expect(content.frame.size == CGSize(width: 600, height: 450))
+        // Without bouncesZoom the pinch stops at the limit and ends at once.
+        scroll.bouncesZoom = false
+        scene.pinch(.began, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 1)
+        scene.pinch(.changed, scale: 0.1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 1.1)
+        #expect(scroll.zoomScale == 0.5)
+        scene.pinch(.ended, scale: 0.1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 1.2)
+        #expect(!scroll.isZoomBouncing && zoomer.ended == [3, 0.5])
+    }
+
+    @Test func animatedZoomsMoveThereOverFrames() {
+        let (scene, root) = scene()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let content = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let zoomer = Zoomer(view: content)
+        scroll.delegate = zoomer
+        scroll.minimumZoomScale = 0.5
+        scroll.maximumZoomScale = 3
+        scroll.addSubview(content)
+        scroll.contentSize = content.bounds.size
+        root.view.addSubview(scroll)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        scroll.setZoomScale(2, animated: true)
+        #expect(scroll.zoomScale == 1 && zoomer.zooms == 0)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(scroll.zoomScale > 1 && scroll.zoomScale < 2 && zoomer.zooms == 1)
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(scroll.zoomScale == 2 && content.frame.size == CGSize(width: 400, height: 300) && zoomer.zooms == 2)
+        #expect(zoomer.ended.isEmpty)   // only a pinch ends a zoom
+        // zoom(to:) moves the scale and the offset together.
+        scroll.zoom(to: CGRect(x: 50, y: 50, width: 100, height: 75), animated: true)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(scroll.contentOffset.x > 0 && scroll.contentOffset.x < 100)
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(scroll.zoomScale == 2 && scroll.contentOffset == CGPoint(x: 100, y: 100))
+    }
+
     @Test func animatedSetContentOffsetGlidesThere() {
         let (scene, root) = scene()
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))

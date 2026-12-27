@@ -19,6 +19,13 @@
 // when it started emitting; a cell in a cell's `emitterCells` runs on each particle's age, so
 // every particle of the outer cell emits the inner cell's particles from where it is, as a
 // firework's rocket bursts into sparks. Particles do not take on their parent's velocity.
+//
+// The layer's own clock (Layers/LayerTiming.swift) drives the particles: they move at the
+// product of the speeds from the root down to the layer, so a speed of 0 on the layer or a
+// superlayer freezes them where they are, and a speed of 2 runs them twice as fast; a new
+// speed carries them on from where they are. A `timeOffset` or `beginTime` change that moves
+// the layer's time forward runs the particles on by the difference at once, so a layer can
+// start with its particles already in flight; moving it back leaves them as they are.
 
 #if os(WASI)
 import WebFoundation
@@ -216,8 +223,8 @@ open class CAEmitterLayer: CALayer {
     static let particleLimit = 4000
 
     /// Joins the scene's clock while there are particles to make or move.
-    private func startEmitting() {
-        guard !registered, isEmitting else { return }
+    func startEmitting() {
+        guard !registered, isEmitting || !particles.isEmpty, effectiveSpeed != 0 else { return }
         registered = true
         UIKitScene.shared.spinners.append(WeakActivityIndicator(view: self))
         UIKitScene.shared.setNeedsFrame()
@@ -230,6 +237,15 @@ open class CAEmitterLayer: CALayer {
                   let window = cell.activeWindow else { return false }
             return window.end > emitTime
         }
+    }
+
+    /// Moves the cells' clock on by `elapsed` seconds with nothing born or kept: every particle
+    /// living now would be dead by then.
+    func skip(_ elapsed: Double) {
+        guard elapsed > 0 else { return }
+        emitTime += elapsed
+        particles.removeAll()
+        owed.removeAll()
     }
 
     /// Advances the particles by `elapsed` seconds: the old ones move and age, emitting their
@@ -429,16 +445,44 @@ extension CAEmitterLayer {
 }
 
 extension CAEmitterLayer: ClockAnimating {
-    /// Particles to make or move: the scene keeps the frames coming.
+    /// Particles to make or move on a running clock: the scene keeps the frames coming. A
+    /// stopped clock lets the frames go until it runs again (`clockDidChange`).
     var isAnimating: Bool {
-        let animating = isEmitting || !particles.isEmpty
+        let animating = (isEmitting || !particles.isEmpty) && effectiveSpeed != 0
         if !animating { registered = false }
         return animating
     }
 
+    /// The scene's clock moved on: the particles move on by as much of the layer's time.
     func advance(elapsed: Double) {
-        step(elapsed)
+        step(elapsed * effectiveSpeed)
         setNeedsDisplay()
+    }
+
+    /// The layer's clock jumped by `delta` of its own time: forward, the particles run on by
+    /// it at once (past the longest life, only its last stretch can leave anything alive).
+    func clockJumped(by delta: Double) {
+        guard delta > 0, delta.isFinite else { return }
+        let longest = longestLife
+        if delta > longest {
+            skip(delta - longest)
+            step(longest)
+        } else {
+            step(delta)
+        }
+        startEmitting()
+        setNeedsDisplay()
+    }
+
+    /// The longest a particle can live, its cells' cells' lives included.
+    private var longestLife: Double {
+        func life(_ cells: [CAEmitterCell]?, depth: Int) -> Double {
+            guard depth <= Self.nestingLimit else { return 0 }
+            return (cells ?? []).map { cell in
+                Double(max(0, (cell.lifetime + abs(cell.lifetimeRange)) * lifetime)) + life(cell.emitterCells, depth: depth + 1)
+            }.max() ?? 0
+        }
+        return life(emitterCells, depth: 1)
     }
 }
 
