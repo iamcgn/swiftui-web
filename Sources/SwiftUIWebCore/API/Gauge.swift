@@ -385,7 +385,7 @@ extension _AccessoryCircularGauge: View {
             if let current = configuration.currentValueLabel {
                 current.font(.system(size: PlatformMetrics.gaugeRingValueSize, weight: .medium))
                     .frame(height: PlatformMetrics.gaugeRingValueHeight)
-                    .offset(y: -PlatformMetrics.gaugeRingValueLift)
+                    .offset(y: -PlatformMetrics.gaugeRingValueLift - (capacity ? 0 : PlatformMetrics.gaugeRingOpenValueLift))
             }
             if !capacity {
                 if bounded {

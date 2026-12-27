@@ -240,7 +240,8 @@ extension PlatformMetricsTable {
         t.gaugeRingValueHeight = 31
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
-        t.gaugeRingLabelOffset = 20.3
+        t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
+        t.gaugeRingOpenValueLift = 0.75                                 // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
         t.gaugeRingEndOffset = 17.98
         t.spinnerMaxAlpha = 98.0 / 255
         t.spinnerMinAlpha = 30.0 / 255

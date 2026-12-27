@@ -642,6 +642,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRingValueSize: CGFloat = 24                     // medium, the centre value
     package var gaugeRingLabelSize: CGFloat = 11
     package var gaugeRingValueLift: CGFloat = 1                      // the centre value sits 1 pt above the centre
+    package var gaugeRingOpenValueLift: CGFloat = 0                  // more lift for the open ring's value (not the capacity ring's)
     package var gaugeRingEndOffset: CGFloat = 18.385                 // 26 / √2: the arc ends' x and y from the centre
     package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
     package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
