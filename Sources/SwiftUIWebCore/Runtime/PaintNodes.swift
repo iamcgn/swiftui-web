@@ -4,11 +4,42 @@
 /// and paints itself.
 @MainActor
 package final class ShapeNode<V: _ShapePainting>: LeafNode<V> {
+    /// The view shown when the running tween started (`presentation.effect` runs 0 to 1).
+    private var origin: V?
+
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         view._shapeSizeThatFits(proposal)
     }
 
+    /// A change of the shape's animatable data, of a stroke's style or from one plain colour
+    /// to another under an animation tweens from what is shown, as SwiftUI's shape views do
+    /// (`Circle().trim(from: 0, to: progress).stroke(...)`, a filled rounded rectangle whose
+    /// radius or colour changes); without one it jumps.
+    override package func update(view: V, environment: EnvironmentValues, force: Bool) {
+        let previous = self.view
+        let shown = presentedView
+        super.update(view: view, environment: environment, force: force)
+        guard view._shapeAnimates(from: previous, in: environment) else { return }
+        if let animation = runtime.effectiveUpdateAnimation(for: self) {
+            origin = shown
+            let presentation = self.presentation ?? NodePresentation()
+            presentation.effect = Tween(from: [0], to: [1], animation: animation, start: runtime.animationClock)
+            self.presentation = presentation
+            runtime.register(animating: self)
+        } else {
+            origin = nil
+            presentation?.effect = nil
+        }
+    }
+
+    /// The view to paint: between the tween's origin and the current view while animating.
+    package var presentedView: V {
+        guard let origin, let amount = presentation?.effect?.value(at: runtime.animationClock).first else { return view }
+        return view._shapeInterpolated(from: origin, amount: amount, in: environment)
+    }
+
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
+        let view = presentedView
         _withContainerShape(for: self) { view._paintShape(in: absoluteBounds(context), environment: environment, scale: context.scale, into: &list) }
     }
 }

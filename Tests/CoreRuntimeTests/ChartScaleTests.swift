@@ -53,8 +53,10 @@ import Charts
         #expect(ranged != labels(bars))
         #expect(labels(bars.chartYScale(domain: 0...1000, range: .plotDimension(padding: 8), type: .linear)) == ranged)
         #expect(labels(bars.chartYScale(domain: [0, 1000], range: .plotDimension(startPadding: 4))) == ranged)
-        // A type, a range alone and an automatic domain leave the data's scale.
-        #expect(labels(bars.chartYScale(type: .log)) == labels(bars))
+        // A linear type, a range alone and an automatic domain leave the data's scale; a log
+        // type marks powers of ten (charts/scale-types).
+        #expect(labels(bars.chartYScale(type: .linear)) == labels(bars))
+        #expect(labels(bars.chartYScale(type: .log)) != labels(bars))
         #expect(labels(bars.chartYScale(range: .plotDimension)) == labels(bars))
         #expect(labels(bars.chartYScale(domain: .automatic)) == labels(bars))
         #expect(labels(bars.chartXScale(domain: ["Mon", "Tue"], type: .category)) == labels(bars))

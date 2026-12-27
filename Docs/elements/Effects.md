@@ -239,10 +239,31 @@ text or symbols inside a drawing group.
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
 
+## Shadows and masks under a transform, a clip or an opacity (macOS 27.0.1, `effects/nested`, 2026-12-25)
+
+Eleven cases in a 420 × 240 window, captured twice with identical frames and pixels. The
+shadows are offset sideways only, since the harness's offscreen window draws a vertical offset
+upwards (`effects/shadow-offset`).
+
+| Case | SwiftUI | Ours before |
+|---|---|---|
+| a shadow under `rotationEffect`, no offset | the blur turns with the square | the same |
+| a shadow offset 6 pt under `scaleEffect(0.6)` | offset and blur scale with the view | the same in the native painter; the browser painters kept the unscaled offset and blur |
+| the same under `scaleEffect(x: -1, y: 1)` | the shadow falls to the left: the offset mirrors with the view | to the right in every painter |
+| `.shadow(…).offset(…).opacity(0.5)` | the square and its shadow are each faded, so the shadow shows through the square | the two were faded as one picture: no shadow under the square |
+| `.shadow(…).compositingGroup().opacity(0.5)` | faded as one picture | the same |
+| a shadow inside `clipped()` and inside `clipShape(Circle())` | cut at the clip | the same |
+| a mask under `rotationEffect` and under an anchored `scaleEffect` | the mask turns and scales with its content | the same |
+
+Now the shadow's offset goes through the transform its group opens under in the CoreGraphics,
+Canvas2D and WebGL painters (the blur by the larger axis scale), and an opacity set outside a
+shadow opens inside it (`PaintContext.layered`), so the faded view casts the shadow. Tier C
+3.60 % of pixels off before (7.90 % with vertical offsets, which the capture cannot show),
+0.00 % now. Not measured: a shadow with a vertical offset under a turn (the capture's offset
+artefact), and the Cairo painter, which is unchanged.
+
 ## Not yet covered
 
 `position` (Docs/elements/Position.md), a Canvas context's `blendMode`, text ink in the filter box
 (text is boxed by its frame), the rest of `drawingGroup`'s rasterisation semantics (text stays
-vector, platform views stay; its bounds clip and its shadows are covered above), masks of content inside a transformed ancestor, and shadows of views
-inside a transformed or clipped ancestor (the group is composited in the ancestor's space, as
-Apple does; the clip then also clips the shadow).
+vector, platform views stay; its bounds clip and its shadows are covered above).
