@@ -112,3 +112,9 @@ the well's bottom edge, 1.5 pt lower than the row's layout puts it (ink rows 140
 the 2x image for "Accent", the well 111 … 159; ours 137 … 156). The label is drawn 1.5 pt
 lower in a columns form; nothing is laid out differently. `colorpicker/form` 0.54 % → 0.12 %.
 
+Read but not adopted (2026-12-27): on macOS 27.0.1 an opaque swatch has a 1 pt rim inside its
+edge, the colour less 32/255 on each channel ((255, 56, 60) → (223, 24, 28); (0, 136, 255) →
+(0, 104, 223)), the same on every side, where ours draws a half-point stroke and a top shade.
+Drawing it as a 1 pt stroke read slightly worse in every colour picker fixture (0.01 to 0.03
+points), so the corners differ from a plain stroke; left as it was.
+
