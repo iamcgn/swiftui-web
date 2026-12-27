@@ -157,3 +157,88 @@ private func withFoundationZones<R>(_ body: () throws -> R) rethrows -> R {
         #expect(_CalendarSystem.gregorian.days(year: 2026, month: 14, day: 35) == _Gregorian.days(year: 2027, month: 3, day: 7))
     }
 }
+
+/// Dates outside 1901–2038, where seconds since 1970 pass a 32-bit `Int` (wasm's): the
+/// arithmetic keeps them in `Double`, and the answers are Foundation's.
+@Suite struct FarDateTests {
+    /// Instants from 1700 to 2200, the two ends of a 32-bit count of seconds among them.
+    static let instants: [Double] = [
+        2_223_462_896, 2_224_713_599, 4_107_542_399, 4_102_444_800, 7_258_118_400.5, 2_147_483_647, 2_147_483_648,
+        -2_208_988_801, -2_147_483_648, -2_147_483_649, -3_786_825_600, -8_520_336_000 + 12_345,
+    ]
+
+    /// A century on from 2012 and back from 1950, the step that trapped in the browser.
+    @Test func aCenturyAwayFromToday() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let math = _CalendarMath(offset: 0)
+        let start = calendar.date(from: DateComponents(year: 2012, month: 1, day: 1))!
+        #expect(math.adding(.year, 100, to: start.timeIntervalSince1970) == calendar.date(byAdding: .year, value: 100, to: start)!.timeIntervalSince1970)
+        #expect(math.adding(.year, 100, to: start.timeIntervalSince1970) == 51_864 * 86_400.0)   // 2112-01-01, 51 864 days on
+        let old = calendar.date(from: DateComponents(year: 1950, month: 3, day: 1))!
+        #expect(math.adding(.year, -100, to: old.timeIntervalSince1970) == calendar.date(byAdding: .year, value: -100, to: old)!.timeIntervalSince1970)
+        // The count of seconds between them is past a 32-bit `Int`; on a 64-bit one it is exact.
+        let seconds = math.difference(from: old.timeIntervalSince1970, to: start.timeIntervalSince1970 + 3_155_760_000, units: [.second])[.second]
+        #expect(seconds == calendar.dateComponents([.second], from: old, to: start.addingTimeInterval(3_155_760_000)).second)
+    }
+
+    @Test func iso8601FarFromToday() {
+        let formatter = ISO8601DateFormatter()
+        for time in Self.instants {
+            let date = Date(timeIntervalSince1970: time.rounded(.down))
+            #expect(_formatISO8601(date) == formatter.string(from: date), "\(time)")
+            #expect(_parseISO8601(formatter.string(from: date)) == date, "parse \(time)")
+        }
+    }
+}
+
+/// The far dates through the zones: in the zone suite, which owns the shared zone cache and
+/// runs its tests one at a time.
+extension ZoneRuleTests {
+    @Test func fieldsCompositionAndAdditionMatchFoundation() {
+        withFoundationZones {
+            for name in ["GMT", "America/New_York", "Asia/Kolkata", "Pacific/Auckland"] {
+                let zone = TimeZone(identifier: name)!
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = zone
+                let math = name == "GMT" ? _CalendarMath(offset: 0) : _CalendarMath(zone: .named(name))
+                for time in FarDateTests.instants {
+                    let date = Date(timeIntervalSince1970: time)
+                    let f = math.fields(time)
+                    let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: date)
+                    let ours: [Int] = [f.year, f.month, f.day, f.hour, f.minute, f.second, f.weekday]
+                    let theirs: [Int] = [c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!, c.weekday!]
+                    #expect(ours == theirs, "\(name) \(time)")
+                    #expect(math.startOfDay(time) == calendar.startOfDay(for: date).timeIntervalSince1970, "start of day \(name) \(time)")
+                    let whole = time.rounded(.down)
+                    let rebuilt = math.time(year: f.year, month: f.month, day: f.day, hour: f.hour, minute: f.minute, second: f.second)
+                    #expect(rebuilt == calendar.date(from: c)!.timeIntervalSince1970, "rebuild \(name) \(time)")
+                    for (unit, component) in [(_CalendarUnit.year, Calendar.Component.year), (.month, .month), (.day, .day), (.weekOfYear, .weekOfYear), (.hour, .hour), (.minute, .minute), (.second, .second)] {
+                        for value in [1, -1, 100, -100, 1000] {
+                            let ours = math.adding(unit, value, to: whole)
+                            let theirs = calendar.date(byAdding: component, value: value, to: Date(timeIntervalSince1970: whole))!.timeIntervalSince1970
+                            #expect(ours == theirs, "\(name) + \(value) \(component) at \(time)")
+                        }
+                    }
+                    for value in [1, -3, 25] {
+                        let ours = math.addingWrapped(.hour, value, to: whole)
+                        let theirs = calendar.date(byAdding: .hour, value: value, to: Date(timeIntervalSince1970: whole), wrappingComponents: true)!.timeIntervalSince1970
+                        #expect(ours == theirs, "\(name) wrapped + \(value) h at \(time)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func zoneRulesFarFromToday() {
+        withFoundationZones {
+            for name in ["America/New_York", "Europe/Berlin", "Asia/Kolkata"] {
+                let zone = TimeZone(identifier: name)!
+                let rule = _ZoneRule.named(name)
+                for time in FarDateTests.instants {
+                    #expect(rule.offset(at: time) == zone.secondsFromGMT(for: Date(timeIntervalSince1970: time)), "\(name) \(time)")
+                }
+            }
+        }
+    }
+}
