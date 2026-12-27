@@ -112,8 +112,17 @@ cut at the eye. `CATransform3DMakeRotation`, `CATransform3DMakeTranslation` and
 does: under a superlayer's perspective of `m34 = -1/500`, a layer at z = 250 draws twice its
 size and one at z = -500 half (issue 1318); without perspective it changes nothing drawn.
 
-Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
-is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
+`CATransformLayer` (2026-12-27) keeps its sublayers in 3D: it draws nothing of its own (its
+background, border and contents are ignored, as Core Animation ignores them, and it takes no hit
+outside its sublayers), passes its whole transform and sublayer transform on to each sublayer so
+each meets the perspective above on its own, and draws them farthest first by the depth their
+position lands at (two faces 50 in front of and behind its middle swap order when it turns half
+round). A plain `CALayer` still flattens its sublayers into its own plane, sorted by
+`zPosition` only, as Core Animation's does.
+
+Open: a transform layer sorts its own sublayers, not the faces of transform layers nested in
+it (each nested one sorts its own), and sorts by each sublayer's position, not per pixel, so
+faces that cross are not cut; animations interpolate the affine part of a
 transform, so a 3D transform shows flat while one animates; hit testing and `convert` use the
 affine part. These are modelled on Core Animation's arithmetic, not measured against pictures.
 

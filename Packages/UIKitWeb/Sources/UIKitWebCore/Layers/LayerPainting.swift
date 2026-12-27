@@ -63,6 +63,13 @@ extension CALayer {
         if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
         var whole = own.about(anchor)
         if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
+        if let transformLayer = self as? CATransformLayer {
+            // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
+            var inner = child
+            inner.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
+            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, style: effective)
+            return
+        }
         let projection = whole.flatProjection
         let perspective = projection.m13 != 0 || projection.m23 != 0
         if perspective {
