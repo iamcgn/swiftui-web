@@ -216,3 +216,15 @@ Tier C `ios/datepicker/compact` 1.75 % → 1.49 %. What remains is the time text
 "11:09 AM" is set about a point wider than ours with a narrower space before AM (text shaping,
 not measured here).
 
+## iOS compact pills: where the text sits (iOS 27.2, `ios/datepicker/compact`, 2026-12-27)
+
+Read once the native comparison stopped smoothing iOS text. The pills matched to the pixel;
+the date's text in a date-only row (a 38.5 pt pill) was half a point low, the texts of a
+40 pt pill right. UIKit places the text as a label of its line's height taken up to the pixel
+grid (20.5 for 20.29) and centres that on the grid: 9 down in 38.5, 10 (not 9.75) in 40. Ours
+centred the unrounded line and let the drawing round it. `ios/datepicker/compact` 1.07 % →
+0.73 %, `ios/controls/disabled-inputs` 0.20 % → 0.05 %, `ios/dark/disabled-inputs` 0.21 % →
+0.06 %.
+
+Open: the time's text is 70 pt wide on Apple against our 68: its digits are tabular and the
+space before "AM" narrower. That needs new iOS text-metrics entries.

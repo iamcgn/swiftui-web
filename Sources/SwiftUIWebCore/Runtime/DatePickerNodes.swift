@@ -310,7 +310,14 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             for (text, rect) in pillRects {
                 let pill = context.absoluteRect(rect)
                 if enabled { list.append(.fillRRect(pill, cornerRadius: min(pill.height / 2, PlatformMetrics.datePillCornerRadius), black(PlatformMetrics.datePillAlpha))) }
-                let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + (pill.height - lineHeight) / 2 + PlatformMetrics.datePillTextDrop)
+                // The text is a label of its line's height taken up to the pixel grid (20.5 for
+                // the 17 pt font's 20.29) and centred in the pill on that grid, as UIKit places
+                // it: 9 down in the date's 38.5 pt pill and 10, not 9.75, in the time's 40 pt
+                // one (ios/datepicker/compact: the date alone reads half a point higher than
+                // plain centring puts it).
+                let labelHeight = (lineHeight * context.scale).rounded(.up) / context.scale
+                let top = context.round((pill.height - labelHeight) / 2) + (labelHeight - lineHeight) / 2 - 0.25
+                let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + top + PlatformMetrics.datePillTextDrop)
                 _drawText(text, font: font, lineTop: origin, color: color, into: &list)
             }
             return
