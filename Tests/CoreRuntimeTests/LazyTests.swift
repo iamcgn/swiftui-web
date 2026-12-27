@@ -99,15 +99,16 @@ private struct Pinned: View {
         #expect(runtime.probeFrames["f1"]?.minY == 100)
         #expect(runtime.probeFrames["h2"]?.minY == 116)
         #expect(runtime.probeFrames["f2"]?.minY == 184)
-        // Approaching section 2's header pushes section 1's header up.
+        // Section 1's footer (its own place now at 0) pushes its header off: the header stays
+        // above the footer (measured, `lazy/pinned-push`).
         runtime.scrollWheel(by: CGSize(width: 0, height: 100), at: CGPoint(x: 150, y: 100))
         runtime.layout(in: size)
         #expect(runtime.probeFrames["h2"]?.minY == 16)
-        #expect(runtime.probeFrames["h1"]?.minY == -8)
-        // The pinned header (at −8) paints after the rows it covers (the last row of its
+        #expect(runtime.probeFrames["h1"]?.minY == -24)
+        // The pinned header (at −24) paints after the rows it covers (the last row of its
         // section sits at −20).
         let commands = runtime.render(scale: 2).commands.map(\.description)
-        let header = commands.lastIndex { $0.hasPrefix("fillRect(100, -8, 100, 24)") }
+        let header = commands.lastIndex { $0.hasPrefix("fillRect(100, -24, 100, 24)") }
         let row = commands.lastIndex { $0.hasPrefix("fillRect(100, -20, 100, 20)") }
         #expect(header != nil && row != nil && header! > row!)
     }
