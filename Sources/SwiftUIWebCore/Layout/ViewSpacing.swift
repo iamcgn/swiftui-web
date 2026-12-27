@@ -14,6 +14,10 @@ public struct ViewSpacing: Sendable, Equatable {
         /// A distance that replaces the other categories next to anything but a text (macOS
         /// 27's checkbox: 6 from a button's 8 and a pop-up button's 8.15 alike).
         case fixed
+        /// Marks an edge of a spacing made with the public `init()` and not merged with a
+        /// view's since: it is the default distance from anything, a text included (measured,
+        /// `customlayout/properties`).
+        case unset
     }
 
     package struct Key: Hashable, Sendable {
@@ -34,13 +38,21 @@ public struct ViewSpacing: Sendable, Equatable {
     /// A view spacing instance that contains zero on all edges.
     public static let zero = ViewSpacing(uniform: 0)
 
-    /// Initializes an instance with default spacing values: the default category on every edge,
-    /// plus zero for the text-edge categories so a text neighbour's font-derived distance wins.
+    /// Initializes an instance with default spacing values: a plain view's, with every edge
+    /// marked as unset until a view's spacing is merged into it.
     public init() {
-        self.init(uniform: Self.defaultDistance)
-        self[.edgeBelowText, .top] = 0
-        self[.edgeAboveText, .bottom] = 0
+        self = Self.plain
+        for edge in Edge.allCases { self[.unset, edge] = Self.defaultDistance }
     }
+
+    /// A plain view's spacing: the default category on every edge, plus zero for the
+    /// text-edge categories so a text neighbour's font-derived distance wins.
+    package static let plain: ViewSpacing = {
+        var spacing = ViewSpacing(uniform: defaultDistance)
+        spacing[.edgeBelowText, .top] = 0
+        spacing[.edgeAboveText, .bottom] = 0
+        return spacing
+    }()
 
     /// Spacing of a text run (see `FontMetrics`).
     package static func text(_ metrics: FontMetrics) -> ViewSpacing {
@@ -75,6 +87,9 @@ public struct ViewSpacing: Sendable, Equatable {
     /// specified spacing preference.
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         let (selfEdge, nextEdge): (Edge, Edge) = axis == .horizontal ? (.trailing, .leading) : (.bottom, .top)
+        if minima[Key(category: .unset, edge: selfEdge)] != nil || next.minima[Key(category: .unset, edge: nextEdge)] != nil {
+            return Self.defaultDistance
+        }
         // A fixed distance on either side wins unless the other side is a text (which declares
         // no default category on that edge and keeps its font's distance).
         let ownFixed = minima[Key(category: .fixed, edge: selfEdge)], nextFixed = next.minima[Key(category: .fixed, edge: nextEdge)]
@@ -92,8 +107,12 @@ public struct ViewSpacing: Sendable, Equatable {
     /// Merges the spacing preferences of another spacing instance with this instance for a
     /// specified set of edges.
     public mutating func formUnion(_ other: ViewSpacing, edges: Edge.Set = .all) {
-        for (key, value) in other.minima where edges.contains(key.edge) {
+        for (key, value) in other.minima where edges.contains(key.edge) && key.category != .unset {
             minima[key] = minima[key].map { max($0, value) } ?? value
+        }
+        // An edge stays unset only while everything merged into it is.
+        for edge in Edge.allCases where edges.contains(edge) && other.minima[Key(category: .unset, edge: edge)] == nil {
+            minima[Key(category: .unset, edge: edge)] = nil
         }
     }
 

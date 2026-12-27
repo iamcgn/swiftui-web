@@ -286,7 +286,7 @@ open class UnaryLayoutModifierNode<Content: View, Modifier: ViewModifier>:
     }
 
     override package var layoutPriority: Double { targets.first.map(priority(of:)) ?? 0 }
-    override package var layoutSpacing: ViewSpacing { targets.first.map(spacing(of:)) ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing { targets.first.map(spacing(of:)) ?? ViewSpacing.plain }
     override package var zIndex: Double { targets.first.map(zIndex(of:)) ?? 0 }
 
     /// Whether this modifier changes its child's size (frames, padding): such a modifier does
@@ -382,7 +382,7 @@ package final class FrameNode<Content: View>: UnaryLayoutModifierNode<Content, _
         var spacing = target.layoutSpacing
         guard modifier.height != nil else { return spacing }
         spacing.minima = spacing.minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
-        for (key, value) in ViewSpacing().minima where key.edge == .top || key.edge == .bottom { spacing.minima[key] = value }
+        for (key, value) in ViewSpacing.plain.minima where key.edge == .top || key.edge == .bottom { spacing.minima[key] = value }
         return spacing
     }
 }

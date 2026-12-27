@@ -176,7 +176,7 @@ open class ViewNode {
     package var zIndex: Double { 0 }
 
     /// The preferred spacing to neighbours.
-    package var layoutSpacing: ViewSpacing { ViewSpacing() }
+    package var layoutSpacing: ViewSpacing { ViewSpacing.plain }
 
     /// The value stored for a `LayoutValueKey`, or its default.
     package func layoutValue<K: LayoutValueKey>(for key: K.Type) -> K.Value { K.defaultValue }

@@ -137,7 +137,7 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
     override package var paintedChildren: [ViewNode] { [labelTarget, contentTarget].compactMap { $0 } }
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } }
     /// The control decides the row's spacing to its neighbours.
-    override package var layoutSpacing: ViewSpacing { contentTarget?.layoutSpacing ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing { contentTarget?.layoutSpacing ?? ViewSpacing.plain }
     override package var nodeDescription: String { "FormRow" }
 
     override package func unmount() {

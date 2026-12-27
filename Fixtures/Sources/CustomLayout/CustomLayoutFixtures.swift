@@ -279,5 +279,110 @@ public enum CustomLayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides]
+    /// A layout's properties and spacing (`customlayout/properties`). Column 0: a divider and
+    /// a spacer in a layout with no orientation, a vertical one and a horizontal one (the
+    /// layout stacks its views downwards in each). Column 1: what a column gives a layout
+    /// whose `spacing` is its views' merged, none, or an empty `ViewSpacing()`; between
+    /// texts.
+    public static let properties = Fixture("customlayout/properties", size: CGSize(width: 300, height: 260)) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { kind in
+                    Oriented(orientation: kind == 0 ? nil : (kind == 1 ? .vertical : .horizontal)) {
+                        Color.red.frame(width: 30, height: 10)
+                        Divider().probe("divider\(kind)")
+                        Spacer().border(Color.blue).probe("spacer\(kind)")
+                        Color.red.frame(width: 30, height: 10)
+                    }
+                    .frame(width: 100, height: 70)
+                    .border(Color.gray)
+                    .probe("oriented\(kind)")
+                }
+            }
+            VStack(spacing: nil) {
+                Text("Above").probe("above")
+                SpacedLayout(mode: 0) { Text("First").probe("merged"); Color.green.frame(width: 40, height: 10) }
+                Text("Between").probe("between1")
+                SpacedLayout(mode: 1) { Text("Second").probe("none"); Color.green.frame(width: 40, height: 10) }
+                Text("Between").probe("between2")
+                SpacedLayout(mode: 2) { Text("Third").probe("empty"); Color.green.frame(width: 40, height: 10) }
+                Text("Below").probe("below")
+            }
+            .probe("spaced")
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides, properties]
+}
+
+/// Stacks its views downwards with no spacing and says which orientation it has
+/// (`customlayout/properties`).
+struct OrientedLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 100, height: 70))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: 20))
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: 20))
+            y += size.height + 2
+        }
+    }
+}
+
+/// The three orientations of `OrientedLayout` as types, since `layoutProperties` is static.
+struct VerticalOrientedLayout: Layout {
+    static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .vertical; return p }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { OrientedLayout().sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) { OrientedLayout().placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache) }
+}
+
+struct HorizontalOrientedLayout: Layout {
+    static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .horizontal; return p }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { OrientedLayout().sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) { OrientedLayout().placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache) }
+}
+
+/// One of the three by its orientation.
+struct Oriented<Content: View>: View {
+    var orientation: Axis?
+    @ViewBuilder var content: Content
+    var body: some View {
+        switch orientation {
+        case .vertical?: VerticalOrientedLayout() { content }
+        case .horizontal?: HorizontalOrientedLayout() { content }
+        default: OrientedLayout() { content }
+        }
+    }
+}
+
+/// A column of its views with no gaps whose own spacing is the default (mode 0), none
+/// (mode 1) or an empty `ViewSpacing()` (mode 2).
+struct SpacedLayout: Layout {
+    var mode: Int
+    func spacing(subviews: Subviews, cache: inout Void) -> ViewSpacing {
+        switch mode {
+        case 1: return ViewSpacing.zero
+        case 2: return ViewSpacing()
+        default:
+            var merged = ViewSpacing()
+            for subview in subviews { merged.formUnion(subview.spacing) }
+            return merged
+        }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(0, +))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            subview.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: .unspecified)
+            y += size.height
+        }
+    }
 }

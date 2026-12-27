@@ -105,7 +105,7 @@ package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<
     }
 
     override package var layoutPriority: Double { target?.layoutPriority ?? 0 }
-    override package var layoutSpacing: ViewSpacing { target?.layoutSpacing ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing { target?.layoutSpacing ?? ViewSpacing.plain }
     /// Pinning depends on the scroll offset: a scroll frame lays the content out again.
     override package var readsGeometry: Bool { !view.pinnedViews.isEmpty }
 

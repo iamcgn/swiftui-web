@@ -19,7 +19,7 @@ extension ViewSpacing {
     /// The default-stack spacing a macOS control declares: `top`/`bottom` towards plain
     /// neighbours, `belowText` under a text, `aboveText` over one (form/basic row gaps).
     package static func control(top: CGFloat, bottom: CGFloat, belowText: CGFloat = 0, aboveText: CGFloat = 0) -> ViewSpacing {
-        var spacing = ViewSpacing()
+        var spacing = ViewSpacing.plain
         spacing[nil, .top] = top
         spacing[nil, .bottom] = bottom
         spacing[.edgeBelowText, .top] = belowText
@@ -409,7 +409,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         (label?.layoutChildren ?? []) + options.compactMap { style == .menu && !isSelected($0) ? nil : $0.shown }
     }
     override package var layoutSpacing: ViewSpacing {
-        PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : style == .segmented ? .plainControl : .textLikeControl
+        PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : style == .segmented ? .plainControl : .textLikeControl
     }
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } + titles }
     override package var nodeDescription: String { "Picker" }
@@ -651,7 +651,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.sliderIdealWidth, height: PlatformMetrics.sliderHeight)
     }
-    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : .plainControl }
+    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .plainControl }
 
     /// Where the knob's centre sits for the current value, in local coordinates; the value runs
     /// from the trailing end in a right-to-left layout (sw-rtl).
@@ -861,7 +861,7 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         if environment.platformProfile.isIOS && environment._inListRow { return CGSize(width: PlatformMetrics.stepperSize.width, height: environment._lineHeight) }
         return macGeometry?.size ?? PlatformMetrics.stepperSize
     }
-    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : .textLikeControl }
+    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .textLikeControl }
 
     /// macOS: the geometry for the environment's control size.
     private var macGeometry: StepperGeometry? {

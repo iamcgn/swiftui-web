@@ -66,7 +66,7 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
         return CGSize(width: width, height: PlatformMetrics.progressRowHeight)
     }
 
-    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : .plainControl }
+    override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .plainControl }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
