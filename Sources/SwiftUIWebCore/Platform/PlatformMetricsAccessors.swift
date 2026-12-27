@@ -349,6 +349,9 @@ extension PlatformMetrics {
     package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillAlpha: Double { current.datePillAlpha }
     package static var datePillGap: CGFloat { current.datePillGap }
+    package static var calendarWeekdayTrailing: CGFloat { current.calendarWeekdayTrailing }
+    package static var clockNumeralSideExtra: CGFloat { current.clockNumeralSideExtra }
+    package static var clockNumeralLift: CGFloat { current.clockNumeralLift }
     package static var gaugeRingOpenValueLift: CGFloat { current.gaugeRingOpenValueLift }
     package static var stepperPlusDrop: CGFloat { current.stepperPlusDrop }
     package static var disabledInk: Color? { current.disabledInk }

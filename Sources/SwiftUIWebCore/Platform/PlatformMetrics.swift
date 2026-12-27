@@ -707,13 +707,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarRuleInset: CGFloat = 2.5
     package var calendarNeighbourAlpha = 25.0 / 255                  // the neighbouring months' days and the rule: (230)
     package var calendarControlDrop: CGFloat = 0.5                   // the arrows and the dot sit half a point below the title's centre
-    package var calendarHeaderLeading: CGFloat = 3
+    package var calendarHeaderLeading: CGFloat = 2.5                 // macOS 27.0.1: the title's ink starts 4.5 in (datepicker/looks, datepicker/graphical)
     package var calendarHeaderCenter: CGFloat = 10                   // the header line's centre below the box's top
-    package var calendarWeekdayCenter: CGFloat = 30
+    package var calendarWeekdayCenter: CGFloat = 29.5                // macOS 27.0.1: the weekdays' ink spans 25.5 … 33
     package var calendarFirstRowCenter: CGFloat = 47
     package var calendarCellMargin: CGFloat = 4
     package var calendarCellSize = CGSize(width: 18.5, height: 18)
     package var calendarDayTrailing: CGFloat = 2
+    package var calendarWeekdayTrailing: CGFloat = 2.5               // macOS 27.0.1: the weekdays end with the days (ink 20 … 21 into each 18.5 pt column; the days' 20.5)
     package var calendarWeekdaySize: CGFloat = 10                    // bold
     package var calendarDaySize: CGFloat = 11
     package var calendarMutedAlpha = 66.0 / 255                      // weekday names and the neighbouring months' days (189)
@@ -765,14 +766,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var clockInnerShadowWidth: CGFloat = 1.5                 // approximate
     package var clockInnerShadowAlpha = 70.0 / 255                   // 185 at the top, fading out at the bottom
     package var clockFaceColor = RGBA(red: 252.0 / 255, green: 253.0 / 255, blue: 254.0 / 255, alpha: 1)
-    package var clockNumeralRadius: CGFloat = 45
+    package var clockNumeralRadius: CGFloat = 43.25                  // macOS 27.0.1 (datepicker/looks): the numerals' ink centres 42.6 … 43.6 from the dial's
+    package var clockNumeralSideExtra: CGFloat = 2.1                 // but 3 and 9 sit 45.4 out
+    package var clockNumeralLift: CGFloat = 0.5                      // and all of them half a point above the hands' pivot
     package var clockPeriodOffset: CGFloat = 17.5
     package var clockPeriodAlpha = 85.0 / 255                        // 170
-    package var clockHourHandLength: CGFloat = 36                    // approximate
-    package var clockMinuteHandLength: CGFloat = 52
-    package var clockHourHandWidth: CGFloat = 3.5                    // approximate
-    package var clockMinuteHandWidth: CGFloat = 2.5                  // approximate
-    package var clockCapRadius: CGFloat = 3.75
+    package var clockHourHandLength: CGFloat = 32                    // macOS 27.0.1: the ink reaches 33.6 from the cap's centre (ours at 36: 37.7)
+    package var clockMinuteHandLength: CGFloat = 50.5                // 51.6 of ink (ours at 52: 53.1)
+    package var clockHourHandWidth: CGFloat = 3.1                    // both hands read 2.95 across where ours at 3.5 read 3.31
+    package var clockMinuteHandWidth: CGFloat = 3.1
+    package var clockCapRadius: CGFloat = 3.4                        // 3.0 of ink at the same threshold (ours at 3.75: 3.35)
 
     // TextEditor (macOS 26.2: fixtures texteditor/*, Docs/elements/TextEditor.md)
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding

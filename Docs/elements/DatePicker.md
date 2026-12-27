@@ -183,6 +183,24 @@ Tier C: `datepicker/looks` 2.69 % (4.05), `datepicker/clock` 1.24 % (1.63), `dat
 are thicker, and the bezel's inner shadow is wider at the top (about 5 pt) than drawn; the dark
 appearance of the card is not re-measured.
 
+Second pass, same day and fixtures (ink edges read off the goldens, positions in points from
+the calendar's or the clock's frame):
+
+| | Apple | Was |
+|---|---|---|
+| Weekday names | right-aligned with the days under them: ink ends 20, 39, 57, 76, 94.5, 113.5, 131 (the days' 20.5 + 18.5 n); ink 25.5 … 33 down | centred in their columns (ends 20, 40, 56.5, 77, 94, 111.5, 131); 26 … 33.5 |
+| Title | ink from 4.5 | from 5 |
+| Clock numerals | ink centres 42.6 … 43.6 from the dial's centre, but 3 and 9 at 45.4; all half a point above the hands' pivot (12 at 30.75, 6 at 117.75 of the 148 pt row) | 45 for all, on the pivot's line |
+| Hands | hour 33.6 long, minute 51.6, both 2.95 across (ink darker than 90/255, from the cap's centre) | 37.7 and 53.1 long, 3.31 and 2.37 across |
+| Cap | 3.0 radius by the same reading | 3.35 |
+
+Drawn with a 43.25 radius (+2.1 for 3 and 9), a 0.5 lift, hands 32 and 50.5 long and 3.1 wide
+with round ends, a 3.4 cap; after it our hands and cap read exactly Apple's figures above.
+Tier C: `datepicker/looks` 1.93 % (2.69), `datepicker/clock` 0.92 % (1.24),
+`datepicker/graphical` 1.20 % (1.61). Still open: the days' ink is 8.5 tall where Apple's is 8
+(61.5 … 69.5 against our 61 … 69.5), Apple's pivot reads half a point right of the numerals'
+centre, the inner shadow, and the dark card.
+
 ## iOS compact pills re-read (iOS 27.2, `ios/datepicker/compact`, 2026-12-26)
 
 From the committed 27.2 golden (the numbers in the code were iOS 26's):

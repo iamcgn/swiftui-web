@@ -638,13 +638,14 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         }
         let today = context.absoluteRect(controls.today)
         list.append(.fillRRect(today, cornerRadius: today.width / 2, secondary))
-        // Weekdays, centred in their columns.
+        // Weekdays, right-aligned with the days under them (macOS 27.0.1, datepicker/looks: their
+        // ink ends 20 … 21 into each 18.5 pt column, where the days' ends 20.5).
         let weekdayFont = _fontFor(size: PlatformMetrics.calendarWeekdaySize, weight: .bold)
         let weekdayLine = environment.platformProfile.systemFontMetrics(for: weekdayFont).lineHeight
         for (column, name) in _DateMath.weekdayAbbreviations.enumerated() {
             let cell = context.absoluteRect(self.cell(row: 0, column: column))
             let width = _textWidth(name, font: weekdayFont)
-            _drawText(name, font: weekdayFont, lineTop: CGPoint(x: cell.midX - width / 2, y: box.minY + PlatformMetrics.calendarWeekdayCenter - weekdayLine / 2),
+            _drawText(name, font: weekdayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarWeekdayTrailing - width, y: box.minY + PlatformMetrics.calendarWeekdayCenter - weekdayLine / 2),
                       color: weekdayColor, into: &list)
         }
         // Days, right-aligned 3 pt before the cell's trailing edge; the selection highlighted.
@@ -850,7 +851,9 @@ package final class ClockNode: LeafNode<_ClockHost>, _Interactive {
             let angle = Double.pi / 2 - Double(hour) * .pi / 6
             let text = "\(hour)"
             let width = _textWidth(text, font: font)
-            let position = CGPoint(x: center.x + PlatformMetrics.clockNumeralRadius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralRadius * CGFloat(_sin(angle)))
+            // 3 and 9 sit a little further out than the circle the others are on.
+            let radius = PlatformMetrics.clockNumeralRadius + (hour % 6 == 3 ? PlatformMetrics.clockNumeralSideExtra : 0)
+            let position = CGPoint(x: center.x + radius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralLift - radius * CGFloat(_sin(angle)))
             _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2, y: position.y - line / 2), color: primary, into: &list)
         }
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
