@@ -218,5 +218,41 @@ import SwiftUIWebHeadless
         #expect(_GridPlanner.spacerShares([1, 2], floors: [8, 8], priorities: [0, 0], leftover: 152, available: 182) == [76, 76])
         #expect(_GridPlanner.spacerShares([1, 2], floors: [8, 8], priorities: [1, 0], leftover: 122, available: 182) == [182, 8])
     }
+
+    /// grid/flexible-rows: columns offered no width, and a row that stops growing.
+    @Test func flexibleColumnsOfferedNoWidthAndCappedRows() {
+        let fixed = runtime(Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            GridRow { Color.red._probe("cell"); Color.orange }
+            GridRow { Color.yellow; Color.green }
+        }.fixedSize()._probe("grid"))
+        #expect(fixed.probeFrames["grid"]?.size == CGSize(width: 22, height: 22))
+        #expect(fixed.probeFrames["cell"]?.size == CGSize(width: 10, height: 10))
+        let capped = runtime(Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            GridRow { Color.red.frame(maxHeight: 15)._probe("capped") }
+            GridRow { Color.orange._probe("free") }
+        }.frame(width: 30, height: 60))
+        #expect(capped.probeFrames["capped"]?.height == 15)
+        #expect(capped.probeFrames["free"]?.height == 43)
+    }
+
+    /// layout/stack-flex-order and fixed-stack-cross-layouts: the stack rules found beside it.
+    @Test func stacksServeTheNeediestEndlessChildFirstAndKeepTheirFirstCrossSize() {
+        let order = runtime(VStack(spacing: 0) {
+            Color.red._probe("a"); Color.blue.frame(minHeight: 28)._probe("b"); Color.green.frame(minHeight: 40)._probe("c")
+        }.frame(width: 30, height: 90))
+        #expect(order.probeFrames["a"]?.height == 22)
+        #expect(order.probeFrames["b"]?.height == 28)
+        #expect(order.probeFrames["c"]?.height == 40)
+        let cross = runtime(HStack(spacing: 4) {
+            Color.blue.frame(width: 10, height: 40)
+            Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                GridRow { Color.red._probe("cell"); Color.orange }
+                GridRow { Color.yellow; Color.green }
+            }._probe("grid")
+        }.fixedSize()._probe("row"))
+        #expect(cross.probeFrames["row"]?.size == CGSize(width: 36, height: 40))
+        #expect(cross.probeFrames["grid"]?.size == CGSize(width: 22, height: 40))
+        #expect(cross.probeFrames["cell"]?.size == CGSize(width: 10, height: 19))
+    }
 }
 #endif

@@ -129,3 +129,16 @@ all exact, 0.00 %.
 
 Not measured: a spacer of a raised priority beside a flexible column of a different raised
 priority, a span sharing a priority with one of the columns it covers, iOS.
+
+## Flexible columns offered no width, rows that stop growing (macOS 27.0.1, `grid/flexible-rows`, two identical captures, 2026-12-27)
+
+| Case (gaps 2) | Apple | Ours before |
+|---|---|---|
+| 2 x 2 colours under `fixedSize()` | 22 x 22, cells 10 x 10 | 2 x 22, cells 0 x 10 |
+| the same under `fixedSize(horizontal: true, vertical: false)` in 50 | 22 x 50, cells 10 x 24 | 2 x 50, cells 0 x 24 |
+| `Color.frame(maxHeight: 15)` over a colour, in 60 | 15 and 43 | 15 in a 29 pt row, and 29 |
+| 2 x 2 colours in 70 x 60; a text row over colours; 12 pt, colour, `minHeight: 30` in 80; a text beside a colour; no height offered; two text rows and a colour in 30 | 29 each; 16 and 42; 12, 32, 32; 42; 10 pt rows; the colour's row 0 | same |
+
+A flexible column offered no width is as wide as its widest cell's ideal. A row whose growing
+cells all stop growing is at most that tall and is served before the rows that do not stop,
+so they take what it leaves.

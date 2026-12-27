@@ -326,3 +326,47 @@ last. The fixture: a three-text `HStack` (101.5 wide) over a `Text("One")` fallb
 `VStack` (32 tall) over a text in frames 60 (the stack) and 20 (the text); `in: .horizontal`
 the stack in a 100 × 8 frame (the height is not consulted). Tier A exact, Tier C 0.00 %;
 `ViewThatFitsTests` cover the choice following a changing frame and the axes.
+
+## A stack offered nothing across: children that answer the re-offer differently (macOS 27.0.1, 2026-12-27)
+
+`layout/fixed-stack-cross-layouts` (two identical captures) puts self-sizing children beside a
+rigid sibling in such a stack: a custom layout that answers half of its offer plus 30, a
+`Grid` of colours, `ViewThatFits`, flexible frames (minimum, maximum, both), lazy stacks, a
+nested stack with a `Spacer`, a text wider than its sibling, and the same in the implicit
+column of a horizontal `ScrollView`.
+
+| Case | Apple | Ours before |
+|---|---|---|
+| `HStack { 10 x 60; half-plus-30 layout }.fixedSize()` | stack 94 x 80; the layout is 80 x 70 (it asked for 80 of nothing, and takes 70 of the 80 it is then offered); the two children are centred on each other from the stack's top | stack 94 x 70 |
+| the same beside 10 x 120 | stack 94 x 120, layout 80 x 90 | same |
+| `VStack { 60 x 10; half-plus-30 layout }.fixedSize()` | stack 80 x 94, layout 70 x 80 at the leading edge | stack 70 x 94 |
+| `HStack { 10 x 40; Grid of 2 x 2 colours, gaps 2 }.fixedSize()` | grid 22 x 40, cells 10 x 19 | grid 2 x 40, cells 0 x 19 |
+| `ViewThatFits(in: .vertical)`, flexible frames, `LazyVStack`/`LazyHStack`, nested `VStack` with a `Spacer`, text | as ours | same |
+
+The stack's own size across is the extent of its first pass: what the children answer to the
+size it then offers them moves them, not the stack. The `Grid` difference is the grid's own
+(Docs/elements/Grid.md: a flexible column offered no width). Lazy grids are measured in `lazygrid/` (their answer to
+a size they asked for is theirs to keep, #1321).
+
+## Children of equal flexibility (macOS 27.0.1, 2026-12-27)
+
+`layout/stack-flex-order` (two identical captures). A stack serves its children from the least
+flexible to the most, flexibility being the size at an infinite offer less the size at zero.
+Found by agent 2b with charts in rows; measured here with colours and a layout of chosen bounds.
+
+| Case (spacing 0) | Apple | Ours before |
+|---|---|---|
+| `VStack { Color; Color; Color.frame(minHeight: 40) }` in 90 | 25, 25, 40 | 30, 30, 40 (10 over) |
+| the same with the 40 first | 40, 25, 25 | same |
+| minimums 40, 28 and none, in either order | 40, 28, 22 | 40, 28, 22 one way; 30, 30, 40 the other |
+| two of 40 at least and a colour | 40, 40, 10 | same |
+| a row of a 40 pt box and a colour under two colours | 25, 25, 40; the row's colour is 30 | 30, 30, 40 |
+| layouts bounded 10...50 then 45...85 (both 40 flexible) in 70 | 35, 45: in order, 10 over | same |
+| 45...85 then 10...50 | 45, 25 | same |
+| a layout bounded 0...1000 and `Color.frame(minHeight: 50)` in 90, either order | 45 and 50, 5 over: the bounded one first | same |
+| `HStack` with minimum widths none, 28, 40 in 90 | 22, 28, 40 | 30, 30, 40 |
+
+Among children that grow without end the one with the larger least size is served first,
+wherever it stands, as though "without end" were one large length the least size is taken from.
+Children of the same bounded flexibility are served in order, whatever their least sizes.
+`StackLayoutEngine.distributeWithOffers` breaks the tie that way.
