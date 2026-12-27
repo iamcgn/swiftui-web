@@ -1,6 +1,7 @@
 // A scroll view's content and frame layout guides (Controls/UIScrollView.swift,
 // Layout/LayoutEngine.swift), a text view's typing attributes and range scrolling
-// (Controls/UITextView.swift), and the emitter layer's particles, cell timing and nested cells (Layers/CAEmitterLayer.swift).
+// (Controls/UITextView.swift), and the emitter layer's particles, cell timing, nested cells and the layer's clock
+// (Layers/CAEmitterLayer.swift).
 import Testing
 import UIKit
 import WebGraphics
@@ -308,5 +309,62 @@ import WebGraphics
         // The first rocket and its sparks are gone; the next two rockets burst.
         #expect(count(rocket) == 4)
         #expect(count(spark) == 10)
+    }
+
+    /// Ten particles a second, each living two seconds, falling from the top edge.
+    private func fountain() -> CAEmitterLayer {
+        let layer = CAEmitterLayer()
+        layer.bounds = CGRect(x: 0, y: 0, width: 200, height: 200)
+        layer.emitterPosition = CGPoint(x: 100, y: 0)
+        let cell = CAEmitterCell()
+        cell.birthRate = 10
+        cell.lifetime = 2
+        cell.velocity = 50
+        cell.emissionLongitude = .pi / 2
+        layer.emitterCells = [cell]
+        return layer
+    }
+
+    @Test func particlesRunOnTheLayersClock() {
+        _ = window()
+        let host = CALayer()
+        let layer = fountain()
+        host.addSublayer(layer)
+        // Twice as fast: half a second of frames is a second of particles.
+        layer.speed = 2
+        layer.advance(elapsed: 0.5)
+        #expect(abs(layer.emitTime - 1) < 1e-9)
+        #expect(layer.particles.count == 10)
+        // A stopped superlayer freezes them and lets the frames go.
+        let before = layer.particles.map(\.position)
+        host.speed = 0
+        #expect(!layer.isAnimating)
+        layer.advance(elapsed: 1)
+        #expect(layer.particles.map(\.position) == before)
+        // Running again, they carry on from where they were.
+        host.speed = 1
+        #expect(layer.isAnimating)
+        layer.advance(elapsed: 0.25)
+        #expect(abs(layer.emitTime - 1.5) < 1e-9)
+        #expect(layer.particles.count == 15)
+    }
+
+    @Test func aLaterTimeOffsetRunsTheParticlesOn() {
+        _ = window()
+        let layer = fountain()
+        // A second ahead: a second's particles already in flight. (The jump is measured on the
+        // real clock, so it can be a hair off the offset's change.)
+        layer.timeOffset = 1.05
+        #expect(abs(layer.emitTime - 1.05) < 1e-6)
+        #expect(layer.particles.count == 10)
+        // Far ahead, only the last two seconds' particles are alive.
+        layer.timeOffset = 101.05
+        #expect(abs(layer.emitTime - 101.05) < 1e-6)
+        #expect(layer.particles.count == 20)
+        #expect(layer.particles.allSatisfy { $0.age < 2 })
+        // Back again leaves them as they are.
+        layer.timeOffset = 0
+        #expect(abs(layer.emitTime - 101.05) < 1e-6)
+        #expect(layer.particles.count == 20)
     }
 }
