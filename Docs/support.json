@@ -1830,8 +1830,8 @@
         {
           "api": "CATransform3DConcat / CATransform3DRotate / CATransform3DTranslate / CATransform3DScale / CATransform3DInvert / CATransform3DIsAffine / CATransform3DEqualToTransform",
           "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-14): Core Animation's full 4x4 arithmetic with row vectors (Concat(a, b) applies a, then b), rotation about any axis, and the inverse (the transform itself when it has none). Layers paint the affine part, so a turn about the x or y axis shows as the flattened view of the turned plane (SwiftUIExperiments' swipe and text-scroll interactions, OldOS's camera preview). Not done: perspective (m34) and depth ordering",
-          "noFixture": "Matrix arithmetic checked in UIKitWebTests; the flattened turn paints through the existing layer transform path."
+          "notes": "pf-everyday-apis (2026-11-14): Core Animation's full 4x4 arithmetic with row vectors (Concat(a, b) applies a, then b), rotation about any axis, and the inverse (the transform itself when it has none). A turn about the x or y axis with no perspective shows as the flattened view of the turned plane (SwiftUIExperiments' swipe and text-scroll interactions, OldOS's camera preview). Perspective (2026-12-27, Docs/elements/UIKit/Animation.md): a layer is drawn through its transform about its position and its superlayer's sublayerTransform about the superlayer's anchor, multiplied in 4x4 and flattened, so m34 on either draws the far side smaller (a projection group, as rotation3DEffect's); isDoubleSided false leaves out a layer seen from behind; a layer wholly behind the eye draws nothing; CATransform3DMakeRotation, MakeTranslation and MakeScale build whole 3D transforms. Open: depth ordering (no CATransformLayer), animated 3D transforms (the affine part animates), hit testing through perspective; modelled, not measured",
+          "noFixture": "Matrix arithmetic and perspective painting checked in UIKitWebTests (LayerPerspectiveTests)."
         },
         {
           "api": "CALayer shouldRasterize / rasterizationScale; ProjectionTransform(_: CATransform3D)",
