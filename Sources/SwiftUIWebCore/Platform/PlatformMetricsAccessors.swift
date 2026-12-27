@@ -2,6 +2,7 @@
 
 extension PlatformMetrics {
     package static var defaultPadding: CGFloat { current.defaultPadding }
+    package static var scenePadding: CGFloat { current.scenePadding }
     package static var defaultSpacing: CGFloat { current.defaultSpacing }
     package static var dividerThickness: CGFloat { current.dividerThickness }
     package static var dividerColor: RGBA? { current.dividerColor }

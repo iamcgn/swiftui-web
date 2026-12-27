@@ -110,6 +110,34 @@ public enum LazyPinnedFixtures {
         PinnedStack(model: model, pinned: [.sectionHeaders, .sectionFooters])
     }
 
+    /// The push (`lazy/pinned-push`), headers and footers both pinned: first section b's header
+    /// comes in near the visible end, where its pinned footer would sit (`meet`: row a7's
+    /// three-quarter point at the view's), then it reaches the top and meets section a's
+    /// pinned header (`push`: row b0's fifth at the view's fifth, so the header lies at 12).
+    public static let pinnedPush = Fixture(
+        "lazy/pinned-push", size: CGSize(width: 300, height: 200),
+        model: { LazyScrollModel() },
+        steps: [
+            FixtureStep("meet") { $0.anchor = UnitPoint(x: 0.5, y: 0.75); $0.target = "a7" },
+            FixtureStep("near") { $0.anchor = UnitPoint(x: 0.5, y: 0.3); $0.target = "b0" },   // section a ends at 30
+            FixtureStep("push") { $0.anchor = UnitPoint(x: 0.5, y: 56.0 / 180); $0.target = "b1" },   // and at 12
+        ]
+    ) { model in
+        PinnedStack(model: model, pinned: [.sectionHeaders, .sectionFooters])
+    }
+
+    /// The same two positions with the headers alone pinned.
+    public static let pinnedPushHeaders = Fixture(
+        "lazy/pinned-push-headers", size: CGSize(width: 300, height: 200),
+        model: { LazyScrollModel() },
+        steps: [
+            FixtureStep("near") { $0.anchor = UnitPoint(x: 0.5, y: 0.3); $0.target = "b0" },
+            FixtureStep("push") { $0.anchor = UnitPoint(x: 0.5, y: 56.0 / 180); $0.target = "b1" },
+        ]
+    ) { model in
+        PinnedStack(model: model, pinned: .sectionHeaders)
+    }
+
     /// 200 rows: which rows exist (probes report only created rows), at rest and scrolled.
     public static let laziness = Fixture(
         "lazy/laziness", size: CGSize(width: 300, height: 200),
@@ -211,5 +239,97 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment, gridTracks]
+    /// One line of probed cells in a lazy horizontal grid of a given height (`lazy/hgrid-tracks`).
+    struct RowTrackGrid: View {
+        let name: String
+        let height: CGFloat
+        let rows: [GridItem]
+        let cells: Int
+
+        init(_ name: String, height: CGFloat = 120, _ rows: [GridItem], cells: Int? = nil) {
+            self.name = name
+            self.height = height
+            self.rows = rows
+            self.cells = cells ?? rows.count
+        }
+
+        var body: some View {
+            LazyHGrid(rows: rows, spacing: 4) {
+                ForEach(0..<cells, id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: 10).probe("\(name)\(index)")
+                }
+            }
+            .frame(height: height)
+            .probe(name)
+        }
+    }
+
+    /// How a lazy horizontal grid shares its height among its row tracks, and how wide it is:
+    /// flexible rows with a maximum or a minimum, minimums that do not fit, adaptive rows with
+    /// a maximum, beside a flexible row and after a fixed one, and a second column of cells.
+    public static let hgridTracks = Fixture("lazy/hgrid-tracks", size: CGSize(width: 320, height: 260)) {
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                RowTrackGrid("cappedFirst", [GridItem(.flexible(maximum: 30)), GridItem(.flexible()), GridItem(.fixed(20))])
+                RowTrackGrid("cappedLast", [GridItem(.flexible()), GridItem(.flexible(maximum: 20))])
+                RowTrackGrid("cascade", [GridItem(.flexible(maximum: 20)), GridItem(.flexible(maximum: 30)), GridItem(.flexible())])
+                RowTrackGrid("minFirst", height: 80, [GridItem(.flexible(minimum: 60)), GridItem(.flexible())])
+                RowTrackGrid("minBoth", height: 80, [GridItem(.flexible(minimum: 50)), GridItem(.flexible(minimum: 50)), GridItem(.flexible())])
+                RowTrackGrid("thirds", height: 100, [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())])
+            }
+            HStack(alignment: .top, spacing: 8) {
+                RowTrackGrid("adaptiveMax", [GridItem(.adaptive(minimum: 20, maximum: 25))], cells: 7)
+                RowTrackGrid("adaptiveMixed", [GridItem(.adaptive(minimum: 20)), GridItem(.flexible())], cells: 6)
+                RowTrackGrid("adaptiveFixed", [GridItem(.fixed(40)), GridItem(.adaptive(minimum: 20, maximum: 24), spacing: 2)], cells: 6)
+                RowTrackGrid("aligned", [GridItem(.fixed(30), alignment: .top), GridItem(.flexible(maximum: 40), alignment: .bottom), GridItem(.flexible())], cells: 5)
+                RowTrackGrid("wrapped", [GridItem(.flexible()), GridItem(.flexible())], cells: 5)
+            }
+        }
+        .padding(8)
+    }
+
+    /// One line of probed cells in a lazy vertical grid with a grid alignment and cells of a
+    /// width of their own (`lazy/grid-leftovers`).
+    struct AlignedTrackGrid: View {
+        let name: String
+        var width: CGFloat = 280
+        var alignment: HorizontalAlignment = .center
+        var cellWidth: CGFloat?
+        let columns: [GridItem]
+        var cells: Int?
+
+        var body: some View {
+            LazyVGrid(columns: columns, alignment: alignment, spacing: 4) {
+                ForEach(0..<(cells ?? columns.count), id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: cellWidth, height: 10).probe("\(name)\(index)")
+                }
+            }
+            .frame(width: width)
+            .probe(name)
+        }
+    }
+
+    /// What the track fixtures left out: an adaptive item capped by its maximum before a
+    /// flexible and before a fixed track, tracks short of the width and past it under a leading
+    /// and a trailing grid alignment, and cells narrower than their track under their item's
+    /// alignment, in a vertical and in a horizontal grid.
+    public static let gridLeftovers = Fixture("lazy/grid-leftovers", size: CGSize(width: 320, height: 280)) {
+        VStack(spacing: 8) {
+            AlignedTrackGrid(name: "adaptiveFlexible", columns: [GridItem(.adaptive(minimum: 40, maximum: 45)), GridItem(.flexible())], cells: 8)
+            AlignedTrackGrid(name: "adaptiveFixed", columns: [GridItem(.adaptive(minimum: 40, maximum: 45)), GridItem(.fixed(60))], cells: 8)
+            AlignedTrackGrid(name: "shortLeading", alignment: .leading, columns: [GridItem(.flexible(maximum: 40)), GridItem(.flexible(maximum: 40))])
+            AlignedTrackGrid(name: "shortTrailing", alignment: .trailing, columns: [GridItem(.flexible(maximum: 40)), GridItem(.flexible(maximum: 40))])
+            AlignedTrackGrid(name: "pastLeading", width: 200, alignment: .leading, columns: [GridItem(.flexible(minimum: 150)), GridItem(.flexible(minimum: 150))])
+            AlignedTrackGrid(name: "pastTrailing", width: 200, alignment: .trailing, columns: [GridItem(.flexible(minimum: 150)), GridItem(.flexible(minimum: 150))])
+            AlignedTrackGrid(name: "narrow", cellWidth: 20, columns: [GridItem(.fixed(80), alignment: .leading), GridItem(.fixed(80), alignment: .trailing), GridItem(.fixed(80))])
+            LazyHGrid(rows: [GridItem(.fixed(30), alignment: .top), GridItem(.fixed(30), alignment: .bottom), GridItem(.fixed(30))], spacing: 4) {
+                ForEach(0..<6, id: \.self) { index in
+                    (index % 2 == 0 ? Color.blue : Color.orange).frame(width: 10, height: 10).probe("short\(index)")
+                }
+            }
+            .probe("short")
+        }
+    }
+
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers]
 }

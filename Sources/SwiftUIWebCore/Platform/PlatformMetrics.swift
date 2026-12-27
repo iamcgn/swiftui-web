@@ -11,6 +11,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     /// `.padding()` with no length.
     package var defaultPadding: CGFloat = 16          // macOS 26.2: fixture layout/padding-default
+    package var scenePadding: CGFloat = 20            // macOS 27.0.1: fixture layout/scene-padding (every edge, .minimum too)
     /// Default stack spacing and `Spacer` minimum length.
     package var defaultSpacing: CGFloat = 8           // macOS 26.2: fixtures layout/spacing-default, layout/spacer-min-length
     /// `Divider` thickness.
