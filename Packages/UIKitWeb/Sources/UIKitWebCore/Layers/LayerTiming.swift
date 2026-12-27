@@ -45,8 +45,7 @@ extension CALayer {
         let parent = superlayer?.localTime(atMediaTime: layerMediaTime()) ?? layerMediaTime()
         let old = (parent - oldBegin) * Double(oldSpeed) + oldOffset
         let new = (parent - beginTime) * Double(speed) + timeOffset
-        var moved = Set<ObjectIdentifier>()
-        shiftAnimations(by: new - old, moved: &moved)
+        shiftAnimations(by: new - old)
         // Emitters run on by a jump of the offset or the begin time; a new speed carries their
         // particles on from where they are.
         if oldSpeed == speed { jumpEmitters(by: new - old) }
@@ -67,9 +66,11 @@ extension CALayer {
         for sublayer in sublayers ?? [] { sublayer.resumeEmitters() }
     }
 
-    private func shiftAnimations(by delta: Double, moved: inout Set<ObjectIdentifier>) {
+    private func shiftAnimations(by delta: Double) {
         guard delta != 0 else { return }
-        for group in animatingGroups where group.clockLayer === self && moved.insert(ObjectIdentifier(group)).inserted { group.shift(by: delta) }
-        for sublayer in sublayers ?? [] { sublayer.shiftAnimations(by: delta * Double(sublayer.speed), moved: &moved) }
+        // A group lists its layer once per property it animates: each layer's clock moves once.
+        var shifted = Set<ObjectIdentifier>()
+        for group in animatingGroups where shifted.insert(ObjectIdentifier(group)).inserted { group.shift(by: delta, for: self) }
+        for sublayer in sublayers ?? [] { sublayer.shiftAnimations(by: delta * Double(sublayer.speed)) }
     }
 }

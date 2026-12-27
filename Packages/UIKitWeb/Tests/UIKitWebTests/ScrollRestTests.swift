@@ -108,6 +108,51 @@ import UIKit
         #expect(!scroll.isZoomBouncing && zoomer.ended == [3, 0.5])
     }
 
+    @Test func aZoomSetDuringABounceEndsTheBounce() {
+        let (scene, root) = scene()
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let content = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
+        let zoomer = Zoomer(view: content)
+        scroll.delegate = zoomer
+        scroll.minimumZoomScale = 0.5
+        scroll.maximumZoomScale = 3
+        scroll.addSubview(content)
+        scroll.contentSize = content.bounds.size
+        root.view.addSubview(scroll)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        scroll.setZoomScale(2, animated: false)
+        func bounce(at time: Double) {
+            scene.pinch(.began, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: time)
+            scene.pinch(.changed, scale: 2, rotation: 0, at: CGPoint(x: 100, y: 75), time: time + 0.1)
+            scene.pinch(.ended, scale: 2, rotation: 0, at: CGPoint(x: 100, y: 75), time: time + 0.2)
+            _ = scene.advanceFrame(elapsed: 0.1)
+        }
+        // A zoom set straight away mid-bounce: the bounce stops, and the pinch's zoom ends
+        // where the bounce had got to.
+        bounce(at: 0)
+        #expect(scroll.isZoomBouncing && zoomer.ended.isEmpty)
+        scroll.setZoomScale(1, animated: false)
+        #expect(!scroll.isZoomBouncing && scroll.zoomScale == 1)
+        #expect(zoomer.ended.count == 1 && zoomer.ended[0] > 3)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(!scroll.isZoomBouncing && scroll.zoomScale == 1 && zoomer.ended.count == 1)
+        // An animated one too: the new zoom runs to its end, and the bounce never comes back.
+        scroll.setZoomScale(2, animated: false)
+        bounce(at: 2)
+        scroll.setZoomScale(1.5, animated: true)
+        #expect(!scroll.isZoomBouncing && zoomer.ended.count == 2)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(!scroll.isZoomBouncing && scroll.zoomScale == 1.5 && zoomer.ended.count == 2)
+        // A pinch begun mid-bounce ends the old zoom before its own begins.
+        scroll.setZoomScale(2, animated: false)
+        bounce(at: 4)
+        // (The recognizer begins once the fingers have moved.)
+        scene.pinch(.began, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.5)
+        scene.pinch(.changed, scale: 0.9, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.55)
+        #expect(!scroll.isZoomBouncing && scroll.isZooming && zoomer.ended.count == 3, "\(scroll.isZoomBouncing) \(scroll.isZooming) \(zoomer.ended)")
+        scene.pinch(.ended, scale: 0.9, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.6)
+    }
+
     @Test func animatedZoomsMoveThereOverFrames() {
         let (scene, root) = scene()
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 150))
