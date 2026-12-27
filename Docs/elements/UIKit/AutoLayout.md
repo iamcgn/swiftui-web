@@ -58,7 +58,9 @@ there as at the solution. If any pull moves the view, its layout is ambiguous: a
 constraint, a range of inequalities with nothing to pick inside it, or two equal wishes that
 disagree. A view that translates its autoresizing mask, one a stack view places, and one with
 no superview are never ambiguous. `exerciseAmbiguityInLayout` moves an ambiguous view to the
-frame a pull found, the other way each call; the next layout pass puts it back.
+frame a pull found, the other way each call, and moves every view its constraints tie to it to
+the same solution, so required constraints between them still hold (#1313); the next layout
+pass puts them back.
 
 ## Measured (iOS 26, iPhone SE simulator)
 

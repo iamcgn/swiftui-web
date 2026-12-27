@@ -568,13 +568,15 @@ extension UIView {
     }
 
     /// Moves an ambiguously laid out view to another frame its constraints allow, alternating
-    /// which way each call (UIKit picks among the valid frames too). The frame stays until the
-    /// next layout pass solves the tree again. A view that isn't ambiguous stays put.
+    /// which way each call (UIKit picks among the valid frames too). The views its constraints
+    /// tie to it move with it, so the whole tree stays one solution of its constraints (#1313).
+    /// The frames stay until the next layout pass solves the tree again. A view that isn't
+    /// ambiguous stays put.
     public func exerciseAmbiguityInLayout() {
         let first: Double = layoutState.exercisedForward ? -1000 : 1000
         layoutState.exercisedForward.toggle()
-        guard let frame = ambiguousFrame(pull: first) ?? ambiguousFrame(pull: -first) else { return }
-        self.frame = frame
+        guard let probe = ambiguityProbe(pull: first) ?? ambiguityProbe(pull: -first) else { return }
+        LayoutEngine(root: probe.root, fixRoot: true).apply(pulling: self, part: probe.part, toward: probe.target)
     }
 
     // MARK: The update-constraints pass

@@ -160,7 +160,7 @@ SwiftUI	full	border(_:width:)
 SwiftUI	full	labelsHidden()
 SwiftUI	partial	disabled(_:) / EnvironmentValues.isEnabled
 SwiftUI	partial	onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)
-SwiftUI	stub	autocorrectionDisabled(_:)
+SwiftUI	partial	autocorrectionDisabled(_:)
 SwiftUI	partial	listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint
 SwiftUI	partial	listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility
 SwiftUI	partial	navigationDestination(for:) / navigationDestination(isPresented:) / navigationTitle / navigationTitle(Binding<String>)
@@ -197,7 +197,7 @@ SwiftUI	full	Spring (duration/bounce, response/dampingRatio, mass/stiffness/damp
 SwiftUI	partial	CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:) / transaction(_:body:)
 SwiftUI	partial	draggable / dropDestination / Transferable (Proxy, Codable, Data, File representations) / ForEach.dropDestination / onInsert / exportableToServices
 SwiftUI	partial	copyable / cuttable / pasteDestination / PasteButton
-SwiftUI	missing	onDrag / onDrop (NSItemProvider) / DropDelegate
+SwiftUI	partial	onDrag / onDrop (NSItemProvider) / DropDelegate
 SwiftUI	partial	redacted(reason:) / RedactionReasons / privacySensitive / unredacted
 SwiftUI	partial	symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode / symbolColorRenderingMode / SymbolColorRenderingMode / symbolVariableValueMode / SymbolVariableValueMode / materialActiveAppearance / MaterialActiveAppearance / allowsWindowActivationEvents / assistiveAccessNavigationIcon
 SwiftUI	partial	symbolEffect (pulse, scale, variableColor, bounce, wiggle, rotate, breathe, appear, disappear; isActive and value forms) / SymbolEffectOptions / symbolEffectsRemoved

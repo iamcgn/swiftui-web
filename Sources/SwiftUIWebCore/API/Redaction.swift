@@ -21,7 +21,29 @@ package struct PrivacySensitiveKey: EnvironmentKey {
     package static let defaultValue = false
 }
 
+package struct PrivacyPlainLayoutKey: EnvironmentKey {
+    package static let defaultValue = true
+}
+
+package struct PlaceholderInkKey: EnvironmentKey {
+    package static let defaultValue: Color? = nil
+}
+
 extension EnvironmentValues {
+    /// Whether privacy-sensitive content keeps its plain layout under the bars: only when
+    /// `privacySensitive` was applied to the text or control itself (redacted/privacy-nesting).
+    package var _privacyKeepsPlainLayout: Bool {
+        get { self[PrivacyPlainLayoutKey.self] }
+        set { self[PrivacyPlainLayoutKey.self] = newValue }
+    }
+
+    /// The colour a control gives its label's placeholder bars, alpha included (a prominent
+    /// button's white, a segment's title ink); nil: the placeholder ink.
+    package var _placeholderInk: Color? {
+        get { self[PlaceholderInkKey.self] }
+        set { self[PlaceholderInkKey.self] = newValue }
+    }
+
     /// The reasons to apply redaction to content.
     public var redactionReasons: RedactionReasons {
         get { self[RedactionReasonsKey.self] }
@@ -36,8 +58,14 @@ extension EnvironmentValues {
     /// Whether text lays out as a placeholder (every character at the placeholder advance,
     /// spaces at their own): the placeholder reason on content that is not privacy-sensitive
     /// (measured: a `privacySensitive` text under `.placeholder` alone draws as itself).
+    ///
+    /// Under the privacy reason, sensitive content takes the placeholder layout too unless
+    /// `privacySensitive` sits on the text or control itself (redacted/privacy-nesting, macOS
+    /// 27.0.1: "Bordered" is 56 wide marked itself and 50.5 inside a marked stack, group or
+    /// padding; a button 80 and 74.5).
     package var _usesPlaceholderLayout: Bool {
-        redactionReasons.contains(.placeholder) && !_isPrivacySensitive
+        if redactionReasons.contains(.placeholder) && !_isPrivacySensitive { return true }
+        return redactionReasons.contains(.privacy) && _isPrivacySensitive && !_privacyKeepsPlainLayout
     }
 
     /// Whether text and images draw as placeholder bars: the placeholder layout, or the privacy
@@ -46,9 +74,10 @@ extension EnvironmentValues {
         _usesPlaceholderLayout || (redactionReasons.contains(.privacy) && _isPrivacySensitive)
     }
 
-    /// The placeholder's ink: 13.7 % black (light) or white (dark), measured on
-    /// `redacted/placeholder`.
-    package var _placeholderColor: RGBA { _ink(0.137) }
+    /// The placeholder's ink: 13.7 % black (light) or white (dark) on macOS, measured on
+    /// `redacted/placeholder`; 41/255 on iOS (ios/redacted/controls). A control's own colour
+    /// for its label's bars comes first (`_placeholderInk`).
+    package var _placeholderColor: RGBA { _placeholderInk?.resolve(in: self) ?? _ink(platformProfile.metrics.placeholderInkAlpha) }
 }
 
 extension View {
@@ -64,7 +93,11 @@ extension View {
 
     /// Marks the view as containing sensitive data, redacted under the privacy reason.
     nonisolated public func privacySensitive(_ sensitive: Bool = true) -> some View {
-        environment(\._isPrivacySensitive, sensitive)
+        // A text, an image or a view with a body of its own (a button, a toggle, a label)
+        // marked directly, or through environment modifiers such as `font`, keeps its plain
+        // layout; inside a marked stack, group or padding it takes the placeholder layout.
+        let direct = _privacyMarkKeepsPlainLayout(Self.self)
+        return environment(\._isPrivacySensitive, sensitive).environment(\._privacyKeepsPlainLayout, direct)
     }
 }
 
@@ -138,4 +171,26 @@ package enum _Placeholder {
         let height = barHeight(for: font, profile: profile)
         return (CGRect(x: lineX, y: baseline - height, width: width, height: height), height / 5)
     }
+}
+
+/// Whether a view marked `privacySensitive` keeps its plain layout under the privacy reason
+/// (Docs/elements/Redaction.md, "Where privacySensitive sits").
+package protocol _PrivacyLayoutDeciding {
+    static var _privacyKeepsPlainLayout: Bool { get }
+}
+
+package protocol _EnvironmentWritingModifier {}
+extension _EnvironmentKeyWritingModifier: _EnvironmentWritingModifier {}
+extension _EnvironmentKeyTransformModifier: _EnvironmentWritingModifier {}
+
+extension ModifiedContent: _PrivacyLayoutDeciding {
+    package static var _privacyKeepsPlainLayout: Bool {
+        guard Modifier.self is any _EnvironmentWritingModifier.Type, let content = Content.self as? any View.Type else { return false }
+        return _privacyMarkKeepsPlainLayout(content)
+    }
+}
+
+package func _privacyMarkKeepsPlainLayout<V: View>(_ type: V.Type) -> Bool {
+    if let deciding = type as? any _PrivacyLayoutDeciding.Type { return deciding._privacyKeepsPlainLayout }
+    return V.self == Text.self || V.self == Image.self || V.Body.self != Never.self
 }

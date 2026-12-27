@@ -7,7 +7,20 @@
 public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     /// The app's defaults.
     public static let standard = UserDefaults(suite: nil)
+    /// Posted, with the defaults as its object, after a value of this process's changes.
     public static let didChangeNotification = Notification.Name("NSUserDefaultsDidChangeNotification")
+    /// The iCloud and size notifications exist for code that observes them; a page posts none.
+    public static let sizeLimitExceededNotification = Notification.Name("NSUserDefaultsSizeLimitExceededNotification")
+    public static let completedInitialCloudSyncNotification = Notification.Name("NSUserDefaultsCompletedInitialCloudSyncNotification")
+    public static let didChangeCloudAccountsNotification = Notification.Name("NSUserDefaultsDidChangeCloudAccountsNotification")
+    public static let noCloudAccountNotification = Notification.Name("NSUserDefaultsNoCloudAccountNotification")
+
+    /// The domain of values from the command line (a page has none).
+    public static let argumentDomain = "NSArgumentDomain"
+    /// The domain every app reads (a page keeps it as a suite of its own).
+    public static let globalDomain = "NSGlobalDomain"
+    /// The volatile domain of registered defaults (`register(defaults:)`).
+    public static let registrationDomain = "NSRegistrationDomain"
 
     /// Where a suite's values live between loads: the host installs one before the app runs.
     nonisolated(unsafe) public static var _hostStore: (load: (String) -> String?, save: (String, String) -> Void)?
@@ -16,6 +29,10 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     private var values: [String: _Value] = [:]
     private var registered: [String: _Value] = [:]
     private var loaded = false
+    /// Suites added to the search list (`addSuite(named:)`), read after this suite's own values.
+    private var suites: [UserDefaults] = []
+    /// Volatile domains other than the registration domain, kept in memory and never searched.
+    private var volatileDomains: [String: [String: _Value]] = [:]
 
     private init(suite: String?) { _suiteName = suite ?? "standard" }
     public convenience init?(suiteName: String?) {
@@ -81,7 +98,12 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     public func dictionary(forKey key: String) -> [String: Any]? { if case .dictionary(let d)? = _stored(forKey: key) { return d.mapValues(\.any) } else { return nil } }
     public func dictionaryRepresentation() -> [String: Any] {
         load()
-        return registered.merging(values) { $1 }.mapValues(\.any)
+        var all = registered
+        for suite in suites.reversed() {
+            suite.load()
+            all.merge(suite.values) { $1 }
+        }
+        return all.merging(values) { $1 }.mapValues(\.any)
     }
 
     // MARK: Writing
@@ -95,6 +117,7 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
         if let value, let stored = _Value(value) { values[key] = stored } else { values[key] = nil }
         save()
         if observed { _KeyPathObservers.report(self, key: key, prior: false) }
+        didChange()
     }
     public func set(_ value: Int, forKey key: String) { set(value as Any, forKey: key) }
     public func set(_ value: Double, forKey key: String) { set(value as Any, forKey: key) }
@@ -112,13 +135,90 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
         for (key, value) in defaults { if let stored = _Value(value) { registered[key] = stored } }
     }
     @discardableResult public func synchronize() -> Bool { true }
-    public func removePersistentDomain(forName name: String) { values.removeAll(); save() }
+
+    // MARK: Domains
+
+    /// The suite a persistent domain's name stands for: this one for its own name or the app's
+    /// bundle identifier (as `standard` is the app's domain), else the suite of that name.
+    private func persistentSuite(named name: String) -> UserDefaults {
+        if name == _suiteName || name == Bundle.main.bundleIdentifier { return self }
+        if let added = suites.first(where: { $0._suiteName == name }) { return added }
+        return UserDefaults(suite: name)
+    }
+
+    /// The values a persistent domain holds, or nil when it holds none.
+    public func persistentDomain(forName name: String) -> [String: Any]? {
+        let suite = persistentSuite(named: name)
+        suite.load()
+        return suite.values.isEmpty ? nil : suite.values.mapValues(\.any)
+    }
+
+    /// Replaces a persistent domain's values.
+    public func setPersistentDomain(_ domain: [String: Any], forName name: String) {
+        let suite = persistentSuite(named: name)
+        suite.load()
+        suite.values = domain.compactMapValues { _Value($0) }
+        suite.save()
+        suite.didChange()
+        if suite !== self { didChange() }
+    }
+
+    /// Removes a persistent domain's values (`standard` with the bundle identifier resets the app).
+    public func removePersistentDomain(forName name: String) {
+        let suite = persistentSuite(named: name)
+        suite.load()
+        suite.values.removeAll()
+        suite.save()
+        suite.didChange()
+        if suite !== self { didChange() }
+    }
+
+    /// Adds a suite to the search list: its values answer for keys this suite lacks, before
+    /// the registered defaults.
+    public func addSuite(named suiteName: String) {
+        guard suiteName != _suiteName, !suites.contains(where: { $0._suiteName == suiteName }) else { return }
+        suites.append(UserDefaults(suite: suiteName))
+    }
+
+    /// Takes a suite off the search list.
+    public func removeSuite(named suiteName: String) { suites.removeAll { $0._suiteName == suiteName } }
+
+    /// A volatile domain's values: the registered defaults for the registration domain.
+    public func volatileDomain(forName domainName: String) -> [String: Any] {
+        (domainName == UserDefaults.registrationDomain ? registered : volatileDomains[domainName] ?? [:]).mapValues(\.any)
+    }
+
+    /// Replaces a volatile domain; the registration domain's values answer for missing keys.
+    public func setVolatileDomain(_ domain: [String: Any], forName domainName: String) {
+        let stored = domain.compactMapValues { _Value($0) }
+        if domainName == UserDefaults.registrationDomain { registered = stored } else { volatileDomains[domainName] = stored }
+    }
+
+    public func removeVolatileDomain(forName domainName: String) {
+        if domainName == UserDefaults.registrationDomain { registered.removeAll() } else { volatileDomains[domainName] = nil }
+    }
+
+    public var volatileDomainNames: [String] { [UserDefaults.registrationDomain] + volatileDomains.keys.sorted() }
+
+    /// Whether an administrator forced the value (a page has no managed preferences).
+    public func objectIsForced(forKey key: String) -> Bool { false }
+    public func objectIsForced(forKey key: String, inDomain domain: String) -> Bool { false }
+
+    /// Tells observers of `didChangeNotification` that a value changed.
+    private func didChange() {
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: self)
+    }
 
     // MARK: Storage
 
     private func _stored(forKey key: String) -> _Value? {
         load()
-        return values[key] ?? registered[key]
+        if let own = values[key] { return own }
+        for suite in suites {
+            suite.load()
+            if let value = suite.values[key] { return value }
+        }
+        return registered[key]
     }
 
     private func load() {

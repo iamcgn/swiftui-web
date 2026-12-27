@@ -32,15 +32,17 @@ public protocol CALayerDelegate: AnyObject {}
 public func CATransform3DMakeAffineTransform(_ m: CGAffineTransform) -> CATransform3D { CATransform3D(affine: m) }
 public func CATransform3DGetAffineTransform(_ t: CATransform3D) -> CGAffineTransform { t.affine }
 public func CATransform3DIsIdentity(_ t: CATransform3D) -> Bool { t.isIdentity }
-public func CATransform3DMakeTranslation(_ tx: CGFloat, _ ty: CGFloat, _ tz: CGFloat) -> CATransform3D { CATransform3D(affine: CGAffineTransform(translationX: tx, y: ty)) }
-public func CATransform3DMakeScale(_ sx: CGFloat, _ sy: CGFloat, _ sz: CGFloat) -> CATransform3D { CATransform3D(affine: CGAffineTransform(scaleX: sx, y: sy)) }
-public func CATransform3DMakeRotation(_ angle: CGFloat, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat) -> CATransform3D { CATransform3D(affine: CGAffineTransform(rotationAngle: z >= 0 ? angle : -angle)) }
+public func CATransform3DMakeTranslation(_ tx: CGFloat, _ ty: CGFloat, _ tz: CGFloat) -> CATransform3D { CATransform3DTranslate(CATransform3DIdentity, tx, ty, tz) }
+public func CATransform3DMakeScale(_ sx: CGFloat, _ sy: CGFloat, _ sz: CGFloat) -> CATransform3D { CATransform3DScale(CATransform3DIdentity, sx, sy, sz) }
+/// A turn by `angle` radians about the axis (`x`, `y`, `z`); none when the axis has no length.
+public func CATransform3DMakeRotation(_ angle: CGFloat, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat) -> CATransform3D { CATransform3D._rotation(angle, x, y, z) }
 
 // Composing transforms, with Core Animation's full 4×4 arithmetic (row vectors, so
-// `CATransform3DConcat(a, b)` applies `a` and then `b`). The painter draws the affine part, so a
-// turn about the x or y axis shows as the flattened view of the turned plane: a card spun about
-// its vertical axis narrows (SwiftUIExperiments' swipe and text-scroll interactions, OldOS's
-// camera preview).
+// `CATransform3DConcat(a, b)` applies `a` and then `b`). A layer is drawn through its transform
+// with depth dropped: a turn about the x or y axis with no perspective shows as the flattened
+// view of the turned plane, a card spun about its vertical axis narrowing (SwiftUIExperiments'
+// swipe and text-scroll interactions, OldOS's camera preview), and a perspective term (m34, in
+// the layer's transform or its superlayer's sublayerTransform) draws the far side smaller.
 
 /// `a` followed by `b`.
 public func CATransform3DConcat(_ a: CATransform3D, _ b: CATransform3D) -> CATransform3D {

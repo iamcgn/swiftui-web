@@ -427,6 +427,13 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable & 
                 moved.append([item])
             }
             snapshot.deleteItems(moved.visibleItems)
+            if sectionSnapshots[destination] == nil, moved.items.count != moved.visibleItems.count {
+                // A collapsed parent's hidden rows can't live in a flat section: it becomes an
+                // outline of its rows, so the whole subtree lands there.
+                var outline = NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>()
+                outline.append(snapshot.itemIdentifiers(inSection: destination))
+                sectionSnapshots[destination] = outline
+            }
             if var outline = sectionSnapshots[destination] {
                 outline.place(moved, below: previous)
                 sectionSnapshots[destination] = outline
