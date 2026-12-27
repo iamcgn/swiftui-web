@@ -1,0 +1,63 @@
+{
+  "fixture" : "charts\/label-overflow",
+  "frames" : {
+    "end11" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 8
+    },
+    "end12" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 8
+    },
+    "end13" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 111
+    },
+    "end14" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 111
+    },
+    "end15" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 214
+    },
+    "end16" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 214
+    },
+    "end17" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 317
+    },
+    "end18" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 317
+    },
+    "stack" : {
+      "height" : 420,
+      "width" : 560,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 560
+  }
+}

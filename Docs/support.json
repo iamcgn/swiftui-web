@@ -3061,6 +3061,7 @@
             "charts/auto-values",
             "charts/date-axis",
             "charts/date-forms",
+            "charts/label-overflow",
             "charts/week-calendar",
             "charts/axis-value-forms"
           ]

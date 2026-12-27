@@ -495,8 +495,29 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// When a given mark's label that runs past the chart is kept (`charts/label-overflow`):
+    /// months from 10 November marked with `.stride(by: .month)`, the axis ending on 11 to 18
+    /// February, so "Feb 2026" starts 27 to 45 pt before the plot's end (ending on 3 to 10 February it is dropped every time: captured, not in the fixture).
+    public static let labelOverflow = Fixture("charts/label-overflow", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(0..<2, id: \.self) { column in
+                        DateFormChart(from: (2025, 11, 10, 0, 0, 0), to: (2026, 2, 11 + row * 2 + column, 0, 0, 0))
+                            .chartXAxis { AxisMarks(values: .stride(by: .month)) }.probe("end\(11 + row * 2 + column)")
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
     /// More date axes (`charts/date-forms`): minutes and seconds, a span across a new year,
     /// calendar strides, dates up the y axis, and bars with a calendar unit.
+    /// The month stride ends on 5 March and the month bars are December and February (January
+    /// absent): no hour, day, week or month here holds a US daylight saving change (2 November
+    /// 2025, 8 March 2026), so the marks sit the same in any time zone.
     public static let dateForms = Fixture("charts/date-forms", size: CGSize(width: 560, height: 700)) {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
@@ -510,7 +531,7 @@ public enum ChartFixtures {
             HStack(spacing: 8) {
                 DateFormChart(from: (2026, 1, 6, 0, 0, 0), to: (2026, 1, 11, 0, 0, 0))
                     .chartXAxis { AxisMarks(values: .stride(by: .day)) }.probe("strideDay")
-                DateFormChart(from: (2025, 11, 10, 0, 0, 0), to: (2026, 3, 20, 0, 0, 0))
+                DateFormChart(from: (2025, 11, 10, 0, 0, 0), to: (2026, 3, 5, 0, 0, 0))
                     .chartXAxis { AxisMarks(values: .stride(by: .month)) }.probe("strideMonth")
             }
             HStack(spacing: 8) {
@@ -520,7 +541,7 @@ public enum ChartFixtures {
             }
             HStack(spacing: 8) {
                 DateUnitBars(unit: .day, starts: [(2026, 1, 6), (2026, 1, 7), (2026, 1, 8), (2026, 1, 10)]).probe("dayBars")
-                DateUnitBars(unit: .month, starts: [(2025, 11, 1), (2025, 12, 1), (2026, 1, 1), (2026, 3, 1)]).probe("monthBars")
+                DateUnitBars(unit: .month, starts: [(2025, 12, 1), (2026, 2, 1)]).probe("monthBars")
             }
         }
         .padding(8)
@@ -1514,7 +1535,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

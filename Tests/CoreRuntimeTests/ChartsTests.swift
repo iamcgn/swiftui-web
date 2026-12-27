@@ -74,6 +74,23 @@ import Charts
 
     /// `charts/date-forms`: seconds and minutes, the year on marks in two years, a unit's
     /// span in the domain and in the stacks, dates down the y axis.
+    /// A given mark's label is kept while its middle is over the plot, then drawn whole past
+    /// the chart (`charts/label-overflow`).
+    @Test func aGivenMarksLabelStaysWhileItsMiddleIsOverThePlot() {
+        let calendar = Self.fixedCalendar()
+        func labels(endDay: Int) -> [String] {
+            let start = calendar.date(from: DateComponents(year: 2025, month: 11, day: 10))!
+            let end = calendar.date(from: DateComponents(year: 2026, month: 2, day: endDay))!
+            let (_, commands) = render(Chart {
+                LineMark(x: .value("When", start), y: .value("Y", 1))
+                LineMark(x: .value("When", end), y: .value("Y", 2))
+            }.chartXAxis { AxisMarks(values: .stride(by: .month)) }.environment(\.calendar, calendar), size: CGSize(width: 280, height: 120))
+            return drawn(commands).filter { $0.contains("20") }
+        }
+        #expect(labels(endDay: 4) == ["Dec 2025", "Jan 2026"])
+        #expect(labels(endDay: 25) == ["Dec 2025", "Jan 2026", "Feb 2026"])
+    }
+
     /// The calendar the date tests make and read their dates in, whatever the host's is:
     /// Gregorian, weeks from Sunday unless a test asks otherwise, in the host's time zone
     /// (labels are written in the system's zone, as Swift Charts writes them).
@@ -101,7 +118,7 @@ import Charts
         #expect(labels(date(2026, 1, 6, 7), date(2026, 1, 6, 7, 20)) == ["7:00", "7:05", "7:10", "7:15", "7:20"].map { $0 + space + "AM" })
         #expect(labels(date(2026, 1, 6, 7, 0, 5), date(2026, 1, 6, 7, 0, 45)) == ["7:00:05", "7:00:20", "7:00:35"].map { $0 + space + "AM" })
         #expect(labels(date(2025, 12, 18), date(2026, 1, 12)) == ["Dec 21, 2025", "Dec 28, 2025", "Jan 4, 2026", "Jan 11, 2026"])
-        #expect(labels(date(2025, 11, 10), date(2026, 3, 20), marks: [AxisMarks(values: .stride(by: .month))]) == ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"])
+        #expect(labels(date(2025, 11, 10), date(2026, 3, 5), marks: [AxisMarks(values: .stride(by: .month))]) == ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"])
         #expect(labels(date(2026, 1, 6), date(2026, 1, 18)) == ["Jan 11", "Jan 18"])
         // The weeks are the scale's calendar's, not the host's: the environment's in a view
         // (`charts/week-calendar`), and outside one a calendar starting on Sunday.
@@ -110,14 +127,13 @@ import Charts
         #expect(labels(date(2025, 12, 18), date(2026, 1, 12), firstWeekday: 1) == ["Dec 21, 2025", "Dec 28, 2025", "Jan 4, 2026", "Jan 11, 2026"])
 
         let bars = _ChartModel(records: records {
-            BarMark(x: .value("When", date(2025, 11, 1), unit: .month), y: .value("Y", 1))
             BarMark(x: .value("When", date(2025, 12, 1), unit: .month), y: .value("Y", 2))
-            BarMark(x: .value("When", date(2026, 3, 1), unit: .month), y: .value("Y", 4))
+            BarMark(x: .value("When", date(2026, 2, 1), unit: .month), y: .value("Y", 4))
         }, configuration: _ChartConfiguration(), calendar: Self.fixedCalendar())
         // Each month is a place of its own (the bars do not stack), and the axis runs to the
         // end of the last one.
         #expect(bars.y.domain.upperBound == 4)
-        #expect(bars.x.domain == date(2025, 11, 1).timeIntervalSinceReferenceDate...date(2026, 4, 1).timeIntervalSinceReferenceDate)
+        #expect(bars.x.domain == date(2025, 12, 1).timeIntervalSinceReferenceDate...date(2026, 3, 1).timeIntervalSinceReferenceDate)
 
         let down = _ChartModel(records: records {
             LineMark(x: .value("X", 1), y: .value("When", date(2024, 1, 1)))

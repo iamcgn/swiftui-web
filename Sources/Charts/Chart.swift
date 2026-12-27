@@ -823,8 +823,11 @@ package struct _ChartPainter {
                         }
                     }
                     // Marks given with `AxisMarks` keep a label that runs past the chart's edge
-                    // ("Mar 2026" 5.5 pt past it in `charts/date-forms`).
-                    guard x <= plot.maxX + 0.5, x + width <= size.width + 0.5 || configuration.xAxis.marks != nil else { continue }
+                    // while its middle is still over the plot (measured, `charts/label-overflow`:
+                    // "Feb 2026", 52 pt wide, goes when it starts 23.6 pt before the plot's end
+                    // and stays, hanging out of the chart, when it starts 26.1 pt before it).
+                    let given = configuration.xAxis.marks != nil
+                    guard x <= plot.maxX + 0.5, given ? x + width / 2 <= plot.maxX + 0.5 : x + width <= size.width + 0.5 else { continue }
                     context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }

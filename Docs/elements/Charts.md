@@ -560,10 +560,35 @@ the marks and the labels agree anywhere. The whole chart now reads its dates in 
 environment's calendar (unit starts, strides, bars of a calendar unit), where it read
 `Calendar.current`.
 
+## A given mark's label at the plot's end (macOS 27.0.1, `charts/label-overflow`, 2026-12-27)
+
+Eight charts from 10 November marked with `.stride(by: .month)`, ending on 11 to 18 February,
+captured twice, identical; eight more ending on 3 to 10 February were captured once and are not
+in the fixture. A label of a mark given with `AxisMarks` is kept while its middle is over the
+plot, and then drawn whole, hanging out of the chart: "Feb 2026" (52 pt) is dropped when it
+starts 23.6 pt before the plot's end (and in all eight of the earlier ends) and kept when it
+starts 26.1 pt before it. Ours kept every such label. Tier A exact, Tier C 0.05 %; the figure
+before was not recorded (one chart of the eight differed). Not measured: the same on the y
+axis, a label wider than the plot, iOS.
+
+### Daylight saving in the date fixtures (2026-12-27)
+
+The fixtures' dates are made in the host's time zone (see the calendar note above), so a range
+that holds a US daylight saving change is an hour shorter or longer on a Mac in a US zone than
+in UTC. No hour, day or week chart holds one (all are in January 2026, the weeks 6 January to
+17 February, the charts across a year's end 18 December to 12 January). `charts/date-forms`'
+month stride and month bars held 8 March and 2 November and were moved clear (to 5 March;
+December and February) and recaptured twice. Two charts of `charts/date-axis` cannot be moved
+clear, since standard time lasts four months: eight months from 10 November (marks up to
+0.014 pt apart between a US zone and UTC) and fourteen years from 1 May 2012 (0.002 pt), both by
+arithmetic, with no stride, label or probe frame affected. The spans of several years from 20
+December have both ends and every mark in standard time, so the changes between cancel.
+
 ## More date axes (macOS 27.0.1, `charts/date-forms`, 2026-12-26)
 
 Ten charts 257 pt wide, captured twice with identical pixels. Before 8.23 % of pixels off,
-now 0.37 %.
+now 0.37 % (the same after two ranges were moved clear of daylight saving changes and
+recaptured on 2026-12-27).
 
 | Case | Measured | Ours before |
 |---|---|---|
@@ -572,11 +597,11 @@ now 0.37 %.
 | 40 seconds from 7:00:05 | every 15 seconds: "7:00:05 AM", "7:00:20 AM", "7:00:35 AM" | no marks |
 | 18 December to 12 January | each Sunday, with the year: "Dec 21, 20…", "Dec 28, 20…", "Jan 4, 2026" | "Dec 21" |
 | `.stride(by: .day)` over five days | "Jan 6" … "Jan 10" | the same |
-| `.stride(by: .month)`, 10 November to 20 March | "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", the last running 5.5 pt past the chart | "Dec", "Jan", "Feb"; the last dropped |
+| `.stride(by: .month)`, 10 November to 5 March (to 20 March until 2026-12-27) | "Dec 2025", "Jan 2026", "Feb 2026"; March's mark has no label (to 20 March it had one, running 5.5 pt past the chart: see `charts/label-overflow`) | "Dec", "Jan", "Feb" |
 | `.stride(by: .hour, count: 4)` | "7 AM", "11 AM", "3 PM" | the same |
 | Dates on the y axis | they run downwards: 2024 at the top, 2027 at the bottom | upwards |
 | Bars with `unit: .day` on 6, 7, 8 and 10 January | the axis runs from the 6th to the 11th, each bar 70 % of its day, marks every other day | the axis ended on the 10th: the last bar was outside |
-| Bars with `unit: .month`, November to March | the axis runs to 1 April, marks every two months with the year | all four bars stacked: their place was the day's number, 1 |
+| Bars with `unit: .month`, December and February (November to March with February absent until 2026-12-27) | the axis runs to 1 March, a mark each month with the year, January's place empty | the bars stacked: their place was the day's number, 1 |
 
 The rules taken from it: seconds join the list of strides (1, 5, 15, 30; 15 is measured, the
 rest by analogy); a mark by the minute or the second writes the whole time and "AM"; marks that
