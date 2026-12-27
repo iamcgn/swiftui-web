@@ -50,7 +50,11 @@ private func fillOrder(_ commands: [DisplayCommand]) -> [String] {
         holder.addSublayer(face(0, 1, z: -50))   // blue, behind
         host.layer.addSublayer(holder)
         #expect(fillOrder(render()) == ["blue", "red"])
+        // Set without an implicit animation (one would show the turn flat as it runs).
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         holder.transform = CATransform3DMakeRotation(.pi, 0, 1, 0)
+        CATransaction.commit()
         #expect(fillOrder(render()) == ["red", "blue"])
 
         let plain = CALayer()
@@ -58,8 +62,8 @@ private func fillOrder(_ commands: [DisplayCommand]) -> [String] {
         plain.addSublayer(face(1, 0, z: 50))
         plain.addSublayer(face(0, 1, z: -50))
         holder.removeFromSuperlayer()
-        host.layer.addSublayer(plain)
         plain.transform = CATransform3DMakeRotation(.pi, 0, 1, 0)
+        host.layer.addSublayer(plain)
         #expect(fillOrder(render()) == ["blue", "red"])
     }
 
