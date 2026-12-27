@@ -272,21 +272,38 @@ public struct ShareLink<Label: View>: View {
     }
 }
 
-extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
-    /// The default label: "Share…" with the share symbol.
+/// The label a share link shows when it has none of its own: "Share…" with the share symbol.
+public struct DefaultShareLinkLabel: View {
+    nonisolated public init() {}
+    public var body: some View { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+}
+
+extension ShareLink where Label == DefaultShareLinkLabel {
+    /// The default label: "Share…" with the share symbol (`DefaultShareLinkLabel`).
     public init(item: URL, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+        self.init(item: item, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
     @_disfavoredOverload
     public init(item: String, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+        self.init(item: item, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
     public init(items: [URL], subject: Text? = nil, message: Text? = nil) {
-        self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+        self.init(items: items, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
+    /// Shares a `Transferable` item with a preview under the default label.
+    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
+        self.init(item: item, subject: subject, message: message, preview: preview) { DefaultShareLinkLabel() }
+    }
+
+    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil, preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+        self.init(items: items, subject: subject, message: message, preview: preview) { DefaultShareLinkLabel() }
+    }
+}
+
+extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
     /// A titled share link with the share symbol.
     public init(_ titleKey: LocalizedStringKey, item: URL, subject: Text? = nil, message: Text? = nil) {
         self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
@@ -322,15 +339,6 @@ extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
     @MainActor public init<S: StringProtocol, I: Transferable, PreviewImage, PreviewIcon>(_ title: S, items: [I], subject: Text? = nil, message: Text? = nil,
                                                                                           preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
         self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
-    }
-
-    /// Shares a `Transferable` item with a preview under the default label.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
-        self.init(item: item, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
-    }
-
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil, preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
-        self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
     }
 
     /// A titled share link for a `Transferable` item with a preview.
