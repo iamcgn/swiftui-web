@@ -1596,7 +1596,10 @@ package struct _ChartPainter {
         // axes exchanged (measured, `charts/more-mark-forms`: a monotone band is an S).
         let exchange = CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0)
         func exchanged(_ p: CGPoint) -> CGPoint { CGPoint(x: p.y, y: p.x) }
-        let across = acrossX && kind == .area
+        // Its steps are not: they stay steps along x, each edge held or met at the middle
+        // between two x values (measured, `charts/across-forms`).
+        let stepped: Bool = { switch first.interpolation.kind { case .stepStart, .stepCenter, .stepEnd: return true; default: return false } }()
+        let across = acrossX && kind == .area && !stepped
         let drawn = across ? _interpolated(points.map(exchanged), method: first.interpolation) : _interpolated(points, method: first.interpolation)
         let upper = across ? drawn.applying(exchange) : drawn
         var frame = upper.boundingRect
@@ -1737,9 +1740,12 @@ package func _interpolate(_ points: [CGPoint], method: InterpolationMethod, into
         for (a, b) in zip(points, points.dropFirst()) { path.addLine(to: CGPoint(x: b.x, y: a.y)); path.addLine(to: b) }
     case .stepCenter:
         for (a, b) in zip(points, points.dropFirst()) {
+            // Not on to `b`: where x turns back the path would run out to the point and
+            // return (measured, `charts/across-forms`: a line given by y has no such spurs).
             let mid = (a.x + b.x) / 2
-            path.addLine(to: CGPoint(x: mid, y: a.y)); path.addLine(to: CGPoint(x: mid, y: b.y)); path.addLine(to: b)
+            path.addLine(to: CGPoint(x: mid, y: a.y)); path.addLine(to: CGPoint(x: mid, y: b.y))
         }
+        if let last = points.last { path.addLine(to: last) }
     case .cardinal:
         // A cardinal spline: each tangent a sixth of the chord between the neighbours at
         // tension 0, less by the tension, nothing at 1 (straight segments). The curve leaves

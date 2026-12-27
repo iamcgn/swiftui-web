@@ -475,6 +475,16 @@ import Charts
         #expect(x.fraction(of: .date(jan)) == 0 && x.fraction(of: .date(apr)) == 1)
     }
 
+    /// A centred step meets the middle between two x values and goes on from there: where x
+    /// turns back there is no run out to the point and back. An area across x keeps its
+    /// steps along x where its curves are exchanged (`charts/across-forms`).
+    @Test func centredStepsHaveNoSpurs() {
+        let path = _interpolated([CGPoint(x: 0, y: 0), CGPoint(x: 4, y: 1), CGPoint(x: 2, y: 2)], method: .stepCenter)
+        #expect(path.boundingRect.maxX == 3, "\(path.boundingRect)")
+        let forward = _interpolated([CGPoint(x: 0, y: 0), CGPoint(x: 4, y: 1)], method: .stepCenter)
+        #expect(forward.boundingRect == CGRect(x: 0, y: 0, width: 4, height: 1))
+    }
+
     /// Date axes as measured on Swift Charts (`charts/date-axis`): the stride whose count of
     /// marks is nearest four, from the start of the unit holding the domain's start.
     /// `charts/area-forms`: a stacked area's lower edge is the curve of the area under it, not

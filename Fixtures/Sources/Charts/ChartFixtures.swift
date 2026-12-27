@@ -1904,6 +1904,34 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// Interpolation across y (`charts/across-forms`): an area between two x values at each
+    /// of six uneven y values, and a line given by y, by method. Row 0: the area linear,
+    /// monotone, Catmull-Rom, cardinal. Row 1: the area in the three steps, then the line
+    /// with a centred step. Row 2: an area and a line over categories with a series each.
+    public static let acrossForms = Fixture("charts/across-forms", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AcrossChart(method: .linear, kind: .area).probe("linear")
+                AcrossChart(method: .monotone, kind: .area).probe("monotone")
+                AcrossChart(method: .catmullRom, kind: .area).probe("catmullRom")
+                AcrossChart(method: .cardinal, kind: .area).probe("cardinal")
+            }
+            HStack(spacing: 8) {
+                AcrossChart(method: .stepStart, kind: .area).probe("stepStart")
+                AcrossChart(method: .stepCenter, kind: .area).probe("stepCenter")
+                AcrossChart(method: .stepEnd, kind: .area).probe("stepEnd")
+                AcrossChart(method: .stepCenter, kind: .line).probe("lineStep")
+            }
+            HStack(spacing: 8) {
+                AcrossChart(method: .linear, kind: .bandArea).probe("bandArea")
+                AcrossChart(method: .monotone, kind: .bandArea).probe("bandCurve")
+                AcrossChart(method: .stepCenter, kind: .bandArea).probe("bandStep")
+                AcrossChart(method: .linear, kind: .bandLine).probe("bandLine")
+            }
+        }
+        .padding(8)
+    }
+
     /// The curves' parameters (`charts/interpolation-parameters`): Catmull-Rom splines of
     /// alpha 0, 0.25 and 1, cardinal splines of tension 0.3, 0.7 and 1.
     public static let interpolationParameters = Fixture("charts/interpolation-parameters", size: CGSize(width: 560, height: 280)) {
@@ -2104,7 +2132,48 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+}
+/// One small chart of `charts/across-forms`.
+struct AcrossChart: View {
+    enum Kind { case area, line, bandArea, bandLine }
+    var method: InterpolationMethod
+    var kind: Kind
+    /// y, then the x values the area runs between.
+    static let points: [(Double, Double, Double)] = [(0, 1, 3), (1, 0.5, 5), (2, 2, 4), (4, 1, 6.3), (5, 3, 4), (8, 0.5, 2)]
+    static let names = ["a", "b", "c", "d"]
+
+    var body: some View {
+        Chart {
+            switch kind {
+            case .area:
+                ForEach(0..<Self.points.count, id: \.self) { i in
+                    AreaMark(xStart: .value("Low", Self.points[i].1), xEnd: .value("High", Self.points[i].2), y: .value("Y", Self.points[i].0))
+                        .interpolationMethod(method)
+                }
+            case .line:
+                // In the order given: y rises, x goes back and forth.
+                ForEach(0..<Self.points.count, id: \.self) { i in
+                    LineMark(x: .value("X", Self.points[i].2), y: .value("Y", Self.points[i].0))
+                        .interpolationMethod(method)
+                }
+            case .bandArea:
+                ForEach(0..<8, id: \.self) { i in
+                    AreaMark(x: .value("X", Self.names[i % 4]), y: .value("Y", Double((i * 5) % 7 + 1)), series: .value("S", i < 4 ? "one" : "two"))
+                        .foregroundStyle(i < 4 ? Color.blue : Color.orange)
+                        .interpolationMethod(method)
+                }
+            case .bandLine:
+                ForEach(0..<8, id: \.self) { i in
+                    LineMark(x: .value("X", Self.names[i % 4]), y: .value("Y", Double((i * 5) % 7 + 1)), series: .value("S", i < 4 ? "one" : "two"))
+                        .foregroundStyle(i < 4 ? Color.blue : Color.orange)
+                }
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartLegend(.hidden)
+    }
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

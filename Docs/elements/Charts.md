@@ -680,7 +680,19 @@ off, now 0.17 %.
 | `RectangleMark` on two categories, `width: .inset(6)`, `height: .ratio(0.4)` | the band less 6 pt a side, 40 % of the row | the same |
 | Rules with annotations: `.top` leading, `.trailing` bottom, `.bottom` trailing on a rule between two x values, an overlay at the top | against the rule's centre line, aligned to its ends | the same |
 
-Not measured: steps across y, an area over categories with a `series`, iOS.
+Not measured: iOS. Steps across y and areas over categories with a `series` are in
+`charts/across-forms`, below.
+
+Interpolation across y (macOS 27.0.1, `charts/across-forms`, 2026-12-27, twelve charts
+captured twice, identical; 8.95 % of pixels before, 0.00 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `AreaMark(xStart:xEnd:y:)`, linear, monotone, Catmull-Rom, cardinal | curved along y, both edges | the same |
+| The same with `.stepStart`, `.stepEnd` | the steps stay steps along x: between two points an edge keeps the first point's x up to the second's y (`.stepStart`) or takes the second's x at once (`.stepEnd`) | stepped along y, so the two were each other's |
+| The same with `.stepCenter` | each edge turns at the middle between the two x values | turned at the middle between the two y values |
+| `LineMark` with `.stepCenter` through points whose x goes back and forth | from each middle straight to the next: no run out to a point and back | a spur out to every point where x turns |
+| `AreaMark` and `LineMark` over categories with `series:` (linear, monotone, stepped) | one area or line a series, stacked, through the bands' middles | the same |
 
 ## Axis values and scales, more forms (macOS 27.0.1, `charts/axis-value-forms`, 2026-12-26)
 
