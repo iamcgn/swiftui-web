@@ -750,5 +750,63 @@ public enum GridFixtures {
         .padding(12)
     }
 
-    public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities, priorityPairs]
+    /// Rows of flexible cells under an offered height, and columns of them under no width.
+    public static let flexibleRows = Fixture("grid/flexible-rows", size: CGSize(width: 420, height: 300)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("a11"); Color.orange }
+                    GridRow { Color.yellow; Color.green.probe("a22") }
+                }
+                .frame(width: 70, height: 60).probe("a")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Text("A").probe("bText"); Text("B") }
+                    GridRow { Color.red.probe("bFlex"); Color.orange }
+                }
+                .frame(width: 70, height: 60).probe("b")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.frame(height: 12).probe("cFixed") }
+                    GridRow { Color.orange.probe("cFlex") }
+                    GridRow { Color.green.frame(minHeight: 30).probe("cMin") }
+                }
+                .frame(width: 40, height: 80).probe("c")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Text("A").probe("dText"); Color.red.probe("dFlex") }
+                    GridRow { Text("B"); Color.orange.frame(height: 10).probe("dFixed") }
+                }
+                .frame(width: 70, height: 60).probe("d")
+            }
+            HStack(spacing: 12) {
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("e11"); Color.orange }
+                    GridRow { Color.yellow; Color.green }
+                }
+                .fixedSize().probe("e")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("f11"); Color.orange }
+                    GridRow { Color.yellow; Color.green }
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(width: 70).probe("f")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.probe("g11"); Color.orange }
+                    GridRow { Color.yellow; Color.green }
+                }
+                .fixedSize(horizontal: true, vertical: false).frame(height: 50).probe("g")
+                Grid(verticalSpacing: 2) {
+                    GridRow { Text("A").probe("hText") }
+                    GridRow { Text("B") }
+                    GridRow { Color.red.probe("hFlex") }
+                }
+                .frame(width: 30, height: 30).probe("h")
+                Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                    GridRow { Color.red.frame(maxHeight: 15).probe("iMax") }
+                    GridRow { Color.orange.probe("iFlex") }
+                }
+                .frame(width: 30, height: 60).probe("i")
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities, priorityPairs, flexibleRows]
 }
