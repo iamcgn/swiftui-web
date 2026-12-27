@@ -235,6 +235,19 @@ no container (a rectangle). Not looked into: the continuous capsule and the cont
 rounded rectangle with a corner size differ from ours by about 50 pixels each at 2x (within
 tolerance); iOS is not measured.
 
+## Shapes put together (macOS 27.0.1, `shape/composed-forms`, 2026-12-27)
+
+Eight cells, captured twice, identical; 0.04 % of pixels now. Seven drew as SwiftUI does
+before: a scale about one corner then a turn about another and the reverse order, a transform
+then an offset, a dashed stroke with a phase on a trimmed ellipse, `Path.normalized(eoFill:)`
+stroked, and `clipShape` with `.rect(cornerSize:)` and `.rect(topLeadingRadius:bottomTrailingRadius:style:)`.
+
+One did not: `size(width:height:anchor:)` places the path it makes by the path's own bounds,
+not by the size's rectangle. `Circle().size(width: 40, height: 30, anchor: .bottomTrailing)`
+in 80 by 60 is the 30 pt circle touching the trailing and bottom edges (ours left 5 pt, the
+circle centred in a 40 pt wide rectangle), and with `.topLeading` it starts at the leading
+edge; a capsule, whose path fills its rectangle, is where it was. Not measured: iOS.
+
 ## Not yet covered
 
 gradients and materials as shape styles,

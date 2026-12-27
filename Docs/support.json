@@ -849,7 +849,8 @@
             "shape/modifiers",
             "shape/layout",
             "shape/trim-forms",
-            "shape/fill-forms"
+            "shape/fill-forms",
+            "shape/composed-forms"
           ]
         },
         {

@@ -444,7 +444,39 @@ public enum ShapeFixtures {
         .probe("grid")
     }
 
-    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners, buttonBorder, oversizedCorners, concentric, trimForms, fillForms]
+    /// Shapes put together (`shape/composed-forms`). Row 0: sizes with anchors, a scale
+    /// about a corner then a turn about another, a turn then a scale, a transform then an
+    /// offset. Row 1: a dashed stroke of a trimmed ellipse with a phase, a normalized path
+    /// of two overlapping rectangles stroked, `.rect(cornerSize:)` clipping a colour,
+    /// `.rect` with two radii in the circular style clipping a gradient.
+    public static let composedForms = Fixture("shape/composed-forms", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                ZStack {
+                    Circle().size(width: 40, height: 30, anchor: .bottomTrailing).fill(Color.blue)
+                    Circle().size(width: 40, height: 30, anchor: .topLeading).fill(Color.red)
+                    Capsule().size(width: 20, height: 12, anchor: UnitPoint(x: 0.25, y: 1)).fill(Color.green)
+                }.frame(width: 80, height: 60).border(Color.gray).probe("sized")
+                Rectangle().scale(x: 0.5, y: 0.8, anchor: .topLeading).rotation(.degrees(20), anchor: .bottomLeading).fill(Color.green).frame(width: 80, height: 60).border(Color.gray).probe("scaledTurned")
+                Rectangle().rotation(.degrees(20), anchor: .bottomLeading).scale(x: 0.5, y: 0.8, anchor: .topLeading).fill(Color.orange).frame(width: 80, height: 60).border(Color.gray).probe("turnedScaled")
+                Ellipse().transform(CGAffineTransform(a: 0.5, b: 0.2, c: -0.2, d: 0.5, tx: 30, ty: 5)).offset(x: 6, y: 8).fill(Color.purple).frame(width: 80, height: 60).border(Color.gray).probe("transformed")
+            }
+            HStack(spacing: 20) {
+                Ellipse().trim(from: 0.1, to: 0.7).stroke(Color.red, style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [8, 9], dashPhase: 5)).padding(6).frame(width: 80, height: 60).probe("dashed")
+                Path { path in
+                    path.addRect(CGRect(x: 8, y: 8, width: 44, height: 30))
+                    path.addRect(CGRect(x: 30, y: 22, width: 42, height: 30))
+                }.normalized(eoFill: true).stroke(Color.blue, lineWidth: 3).frame(width: 80, height: 60).probe("normalized")
+                Color.teal.clipShape(.rect(cornerSize: CGSize(width: 24, height: 10))).frame(width: 80, height: 60).probe("cornerSize")
+                LinearGradient(colors: [.yellow, .red], startPoint: .top, endPoint: .bottom)
+                    .clipShape(.rect(topLeadingRadius: 20, bottomTrailingRadius: 28, style: .circular)).frame(width: 80, height: 60).probe("twoRadii")
+            }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners, buttonBorder, oversizedCorners, concentric, trimForms, fillForms, composedForms]
 }
 
 /// A rectangle used as a separator (`Shape.role`).

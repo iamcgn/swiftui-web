@@ -528,6 +528,18 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
         #expect(_StrokedShape<Rectangle>.role == .stroke && Separator.role == .separator && Rectangle.role == .fill)
     }
 
+    /// A shape sized with an anchor is placed by its path's own bounds
+    /// (`shape/composed-forms`).
+    @Test func aSizedShapeIsAnchoredByItsPathsBounds() {
+        let rect = CGRect(x: 0, y: 0, width: 80, height: 60)
+        let trailing = Circle().size(width: 40, height: 30, anchor: .bottomTrailing).path(in: rect).boundingRect
+        #expect(abs(trailing.minX - 50) < 0.01 && abs(trailing.maxX - 80) < 0.01 && abs(trailing.maxY - 60) < 0.01)
+        let leading = Circle().size(width: 40, height: 30, anchor: .topLeading).path(in: rect).boundingRect
+        #expect(abs(leading.minX) < 0.01 && abs(leading.minY) < 0.01)
+        let capsule = Capsule().size(width: 20, height: 12, anchor: UnitPoint(x: 0.25, y: 1)).path(in: rect).boundingRect
+        #expect(abs(capsule.minX - 15) < 0.01 && abs(capsule.maxY - 60) < 0.01)
+    }
+
     /// A container-relative shape's own inset moves its edges in (`shape/fill-forms`).
     @Test func aContainerRelativeShapesInsetMovesItsEdges() {
         let renderer = HeadlessRenderer(size: CGSize(width: 100, height: 100))
