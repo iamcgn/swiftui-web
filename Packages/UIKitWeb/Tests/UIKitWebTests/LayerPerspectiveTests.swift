@@ -133,4 +133,35 @@ import UIKit
         let scale = CATransform3DMakeScale(2, 3, 4)
         #expect(scale.m11 == 2 && scale.m22 == 3 && scale.m33 == 4)
     }
+
+    /// Issue 1318: zPosition moves a layer along z under its superlayer's perspective, so the
+    /// eye sees it bigger nearer (w = 1 - z / 500) and smaller farther; alone it changes nothing.
+    @Test func zPositionMovesALayerInDepthUnderPerspective() {
+        func scale(at z: CGFloat, perspective: Bool = true) -> CGAffineTransform? {
+            let window = window()
+            let container = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+            window.addSubview(container)
+            if perspective {
+                var p = CATransform3DIdentity
+                p.m34 = -1 / 500
+                container.layer.sublayerTransform = p
+            }
+            let card = UIView(frame: CGRect(x: 50, y: 50, width: 100, height: 100))
+            card.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+            card.layer.zPosition = z
+            container.addSubview(card)
+            let commands = render()
+            #expect(projections(commands).isEmpty)
+            return commands.compactMap { if case .concat(let t) = $0 { return t } else { return nil } }.first
+        }
+        // Halfway to the eye: twice the size about the centre (100 × 100 becomes 200 × 200).
+        let near = scale(at: 250)
+        #expect(near.map { abs($0.a - 2) < 1e-9 && abs($0.d - 2) < 1e-9 && abs($0.tx + 100) < 1e-9 && abs($0.ty + 100) < 1e-9 } == true)
+        // As far again behind the plane: half the size (50 × 50).
+        let far = scale(at: -500)
+        #expect(far.map { abs($0.a - 0.5) < 1e-9 && abs($0.d - 0.5) < 1e-9 && abs($0.tx - 50) < 1e-9 } == true)
+        // At z = 0, or with no perspective above it, nothing is transformed.
+        #expect(scale(at: 0) == nil)
+        #expect(scale(at: 250, perspective: false) == nil)
+    }
 }

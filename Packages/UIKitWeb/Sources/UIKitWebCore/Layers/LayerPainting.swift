@@ -51,12 +51,17 @@ extension CALayer {
         let origin = CGPoint(x: position.x - bounds.width * anchorPoint.x, y: position.y - bounds.height * anchorPoint.y)
         var child = context.child(at: CGRect(origin: origin, size: bounds.size))
         let rect = child.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        // The whole transform in absolute coordinates: the layer's about its position, then the
-        // superlayer's sublayer transform, multiplied as 4 × 4 matrices so that depth a turn
-        // gives the layer meets the superlayer's perspective; then flattened onto the plane it
-        // is drawn on. A running animation's transform is affine and takes the model's place.
+        // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
+        // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
+        // that depth a turn gives the layer meets the superlayer's perspective; then flattened
+        // onto the plane it is drawn on. A running animation's transform is affine and takes the model's place.
         let anchor = CGPoint(x: context.origin.x + position.x, y: context.origin.y + position.y)
-        var whole = (affine == self.transform.affine ? self.transform : CATransform3D(affine: affine)).about(anchor)
+        var own = affine == self.transform.affine ? self.transform : CATransform3D(affine: affine)
+        // zPosition places the layer along z after its own transform, as Core Animation's
+        // frame transform does: under a superlayer's perspective it moves the layer towards
+        // the eye or away (bigger or smaller); without one it changes nothing drawn.
+        if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
+        var whole = own.about(anchor)
         if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
         let projection = whole.flatProjection
         let perspective = projection.m13 != 0 || projection.m23 != 0

@@ -108,6 +108,9 @@ A layer seen from behind (its projection turns the picture over) is left out whe
 `isDoubleSided` is false. A layer wholly behind the eye draws nothing; one partly behind it is
 cut at the eye. `CATransform3DMakeRotation`, `CATransform3DMakeTranslation` and
 `CATransform3DMakeScale` build whole 3D transforms (they kept only the flat part before).
+`zPosition` places a layer along z after its own transform, as Core Animation's frame transform
+does: under a superlayer's perspective of `m34 = -1/500`, a layer at z = 250 draws twice its
+size and one at z = -500 half (issue 1318); without perspective it changes nothing drawn.
 
 Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
 is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
