@@ -27,8 +27,11 @@ extension CALayer {
     }
 
     /// Paints this layer and its sublayers. `context.origin` is the absolute position of the
-    /// superlayer's bounds origin; the layer's own transform, if any, is concatenated.
-    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
+    /// superlayer's bounds origin; the layer's own transform, if any, is concatenated, followed
+    /// by `sublayerTransform`, the superlayer's sublayer transform about its anchor (absolute).
+    /// A transform with perspective or depth terms that tilt the layer's plane paints the layer
+    /// in a projection group (Docs/elements/UIKit/Animation.md, "Perspective").
+    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil) {
         // The presented geometry and looks: the running animations' values, else the model's.
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
@@ -47,16 +50,62 @@ extension CALayer {
         // The layer's origin in the superlayer's space, without the transform.
         let origin = CGPoint(x: position.x - bounds.width * anchorPoint.x, y: position.y - bounds.height * anchorPoint.y)
         var child = context.child(at: CGRect(origin: origin, size: bounds.size))
-        let transformed = !affine.isIdentity
+        let rect = child.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+        // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
+        // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
+        // that depth a turn gives the layer meets the superlayer's perspective; then flattened
+        // onto the plane it is drawn on. A running animation's transform is affine and takes the model's place.
+        let anchor = CGPoint(x: context.origin.x + position.x, y: context.origin.y + position.y)
+        var own = affine == self.transform.affine ? self.transform : CATransform3D(affine: affine)
+        // zPosition places the layer along z after its own transform, as Core Animation's
+        // frame transform does: under a superlayer's perspective it moves the layer towards
+        // the eye or away (bigger or smaller); without one it changes nothing drawn.
+        if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
+        var whole = own.about(anchor)
+        if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
+        let projection = whole.flatProjection
+        let perspective = projection.m13 != 0 || projection.m23 != 0
+        if perspective {
+            let corners = [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                           CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)]
+            // A layer wholly behind the eye draws nothing; one partly behind it is cut at the eye.
+            guard corners.contains(where: { projection.w(at: $0) > 1e-6 }) else { return }
+            if !isDoubleSided, projection.showsBack { return }
+            var inner = DisplayList()
+            paintBody(into: &inner, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                      shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+            guard !inner.commands.isEmpty else { return }
+            var extent = rect.union(inner.paintedExtent())
+            for command in inner.commands {
+                switch command {
+                case .beginShadow(_, let radius, let offset):
+                    extent = extent.union(extent.offsetBy(dx: offset.width, dy: offset.height).insetBy(dx: -3 * radius, dy: -3 * radius))
+                case .beginFilter(.blur(let radius, false), _):
+                    extent = extent.insetBy(dx: -3 * radius, dy: -3 * radius)
+                default: break
+                }
+            }
+            list.append(.beginProjection(projection, bounds: extent))
+            list.commands.append(contentsOf: inner.commands)
+            list.append(.endGroup)
+            return
+        }
+        guard projection.m33 > 0, isDoubleSided || !projection.showsBack else { return }
+        let flat = CGAffineTransform(a: projection.m11 / projection.m33, b: projection.m12 / projection.m33, c: projection.m21 / projection.m33,
+                                     d: projection.m22 / projection.m33, tx: projection.m31 / projection.m33, ty: projection.m32 / projection.m33)
+        let transformed = !flat.isIdentity
         if transformed {
             list.append(.save)
-            let anchor = CGPoint(x: context.origin.x + position.x, y: context.origin.y + position.y)
-            let t = CGAffineTransform(translationX: -anchor.x, y: -anchor.y)
-                .concatenating(affine)
-                .concatenating(CGAffineTransform(translationX: anchor.x, y: anchor.y))
-            list.append(.concat(t))
+            list.append(.concat(flat))
         }
-        let rect = child.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+        paintBody(into: &list, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                  shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+        if transformed { list.append(.restore) }
+    }
+
+    /// What a layer paints in its own plane: its looks, its content and its sublayers.
+    private func paintBody(into list: inout DisplayList, child: inout PaintContext, rect: CGRect, bounds: CGRect, opacity: Float, cornerRadius: CGFloat,
+                           borderWidth: CGFloat, shadowOpacity: Float, background: RGBA?, border: RGBA?, effective: UIUserInterfaceStyle, context: PaintContext) {
         var groups = 0
         if opacity < 1 {
             list.append(.beginGroup(opacity: Double(opacity)))
@@ -146,8 +195,11 @@ extension CALayer {
         let paintedContents = false
         #endif
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
-        for layer in (sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
-            layer.paint(into: &list, context: child, style: effective)
+        // The sublayer transform applies about the layer's anchor in its bounds.
+        let sublayers = sublayerTransform.isIdentity ? nil
+            : sublayerTransform.about(CGPoint(x: rect.minX + rect.width * anchorPoint.x, y: rect.minY + rect.height * anchorPoint.y))
+        for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+            layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
         }
         if masksToBounds { list.append(.restore) }
         if borderWidth > 0, let color = border, color.alpha > 0 {
@@ -164,7 +216,6 @@ extension CALayer {
             list.append(.strokePath(path, style: StrokeStyle(lineWidth: borderWidth), color))
         }
         for _ in 0..<groups { list.append(.endGroup) }
-        if transformed { list.append(.restore) }
     }
 
     /// CoreAnimation's rounded rectangle with a radius past half a side: the quarter arcs are
@@ -246,5 +297,31 @@ extension CALayer {
         }
         path.closeSubpath()
         return path
+    }
+}
+
+extension CATransform3D {
+    /// This transform applied about `point`: moved there, transformed, moved back.
+    func about(_ point: CGPoint) -> CATransform3D {
+        guard !isIdentity else { return self }
+        var to = CATransform3D(), back = CATransform3D()
+        to.m41 = -point.x; to.m42 = -point.y
+        back.m41 = point.x; back.m42 = point.y
+        return CATransform3DConcat(CATransform3DConcat(to, self), back)
+    }
+
+    /// Where the plane z = 0 lands on the plane it is drawn on, with depth dropped: a point
+    /// (x, y, 0, 1) goes to (X, Y, Z, W), and is drawn at (X / W, Y / W).
+    var flatProjection: DisplayProjection {
+        DisplayProjection(m11: m11, m12: m12, m13: m14, m21: m21, m22: m22, m23: m24, m31: m41, m32: m42, m33: m44)
+    }
+}
+
+extension DisplayProjection {
+    /// Whether the plane is seen from behind: the projection turns its picture over wherever it
+    /// is in front of the eye (its determinant is below zero there, as the local scale of a
+    /// projection is the determinant over w cubed).
+    var showsBack: Bool {
+        m11 * (m22 * m33 - m23 * m32) - m12 * (m21 * m33 - m23 * m31) + m13 * (m21 * m32 - m22 * m31) < 0
     }
 }

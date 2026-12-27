@@ -93,6 +93,30 @@ while one above it is 0, carried on from where they are by a new speed, and run 
 lifetime of a long jump is simulated, since nothing older would still be alive). Open:
 negative speeds.
 
+## Perspective (2026-12-27)
+
+A layer is drawn through its whole 3D transform with depth dropped. The layer's `transform`
+applies about its position, then its superlayer's `sublayerTransform` about the superlayer's
+anchor, multiplied as 4 × 4 matrices, so the depth a turn about the x or y axis gives a layer
+meets a perspective term (`m34`) on either. A point (x, y, 0, 1) of the layer goes to
+(X, Y, Z, W) and is drawn at (X / W, Y / W). With no perspective that is one affine transform: a
+card turned 60° about its vertical axis draws half as wide. With perspective the layer, its
+content and its sublayers are painted into a projection group, the same one SwiftUI's
+`rotation3DEffect` uses: the near side draws larger and the far side smaller.
+
+A layer seen from behind (its projection turns the picture over) is left out when
+`isDoubleSided` is false. A layer wholly behind the eye draws nothing; one partly behind it is
+cut at the eye. `CATransform3DMakeRotation`, `CATransform3DMakeTranslation` and
+`CATransform3DMakeScale` build whole 3D transforms (they kept only the flat part before).
+`zPosition` places a layer along z after its own transform, as Core Animation's frame transform
+does: under a superlayer's perspective of `m34 = -1/500`, a layer at z = 250 draws twice its
+size and one at z = -500 half (issue 1318); without perspective it changes nothing drawn.
+
+Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
+is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
+transform, so a 3D transform shows flat while one animates; hit testing and `convert` use the
+affine part. These are modelled on Core Animation's arithmetic, not measured against pictures.
+
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
 `Layers/CALayer.swift`; measured on the simulator in `uikit/layer/content` (Tier A exact, Tier C
