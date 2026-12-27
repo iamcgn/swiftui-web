@@ -940,6 +940,9 @@ package struct _ChartGeometry {
     package var titles: [_AxisTitleSlot] = []
     /// The height of the x labels' block below the plot.
     package var xLabelBlock: CGFloat = 0
+    /// The room a band's label takes at the band's start when inset marks draw the labels
+    /// inside the plot of a band x axis; the bar sits in what is left.
+    package var xInsideBlock: CGFloat = 0
     /// The plot is drawn a quarter point lower (extended or inset marks, turned labels).
     package var lowered = false
 
@@ -973,6 +976,9 @@ package struct _ChartGeometry {
                 // The label takes the band's top; the bar sits in what is left (measured 2026-10-12).
                 lo += Self.insideLabelBlock
             }
+            // Inset marks on a band x axis: the labels' room comes off the band's start
+            // (`charts/band-label-options`).
+            if axis == .horizontal { lo += xInsideBlock }
             // A band shorter than the label's block still draws its bar, 70 % of what the block
             // overshoots by, centred where the leftover would be: under the band's end, in the
             // next band's label space (`charts/sideways-bands`: 16.67 pt bands draw 2.3 pt bars

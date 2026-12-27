@@ -235,6 +235,21 @@ import Charts
         #expect(!level.contains("concat") && down.filter { $0 == "concat" }.count >= 2, "\(level) \(down)")
     }
 
+    /// Inset marks on a band x axis keep the labels' room off each band's start
+    /// (`charts/band-label-options`); a band axis does not lower the plot.
+    @Test func insetMarksOnABandAxisTakeTheLabelsRoom() {
+        var configuration = _ChartConfiguration()
+        configuration.xAxis.marks = [AxisMarks(preset: .inset)]
+        configuration.yAxis.visibility = .hidden
+        var model = _ChartModel(records: records {
+            BarMark(x: .value("X", "Alpha"), y: .value("Y", 1))
+            BarMark(x: .value("X", "Beta"), y: .value("Y", 2))
+        }, configuration: configuration)
+        let geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 160, height: 100), labelHeight: 14, labelWidth: { CGFloat($0.count) * 6 })
+        #expect(geometry.xInsideBlock == 34)
+        #expect(geometry.plot == CGRect(x: 0, y: 0, width: 160, height: 100))
+    }
+
     /// A dodged bar's size within its share of the room (`charts/dodge-forms`).
     @Test func dodgedBarsTakeSizesOfTheirOwn() {
         let share: CGFloat = 56.0 / 3

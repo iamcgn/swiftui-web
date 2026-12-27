@@ -622,10 +622,29 @@ charts of 160 by 105 on numbers 0 to 100, captured twice, identical; 8.46 % of p
 A label's box is its line and 2 pt (16 pt on a Mac); the spacings default to 4 pt. Under
 extended or inset marks and turned labels Swift Charts draws the plot a quarter point lower
 in the chart and the x labels a quarter more; that is reproduced as measured and not
-explained (it is the same on whole and on half points). The options are followed on
-continuous axes with the y axis at either side; band axes take the vertical spacing only.
-Not measured: presets and turned labels on band and date axes, `anchor`, `offsetsMarks`,
+explained (it is the same on whole and on half points; a band axis does not do it). The
+options are followed on continuous axes with the y axis at either side, and on band axes as
+below. Not measured: presets and turned labels on date axes, `anchor`, `offsetsMarks`,
 `multiLabelAlignment`, collision resolutions, iOS.
+
+The same on a band axis (macOS 27.0.1, `charts/band-label-options`, 2026-12-27, six charts of
+160 by 105 with four bars in 40 pt bands, captured twice, identical; 8.61 % of pixels before,
+0.26 % now; `charts/label-options` went from 0.40 % to 0.24 % with the ticks' dashes):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `AxisMarks(preset: .aligned)` over categories | the labels centred under their bands and never cut short ("Gamma", 39.8 pt, whole in a 40 pt band where the default cuts it to "Gam…"); the lines end at the plot | cut short |
+| `.extended` | as the default, the lines running to the chart's bottom edge | the lines ended at the plot, the plot a quarter point low |
+| `.inset` | the plot is the whole chart and the labels are inside it, 24 pt higher than below a plot. The labels' room comes off each band's start, and the bar takes 70 % of what is left; in these 40 pt bands the room (the widest label rounded up and 4 pt: 44 pt) is more than the band, and the bars are 3 pt wide at the start of the next band, the last one cut by the chart's edge | labels below the chart, outside it |
+| `AxisValueLabel(orientation: .vertical)` | turned labels centred under their bands; the block is the longest label | level labels in the turned labels' block |
+| `verticalSpacing: 12` | the labels 12 pt under the plot | the same |
+| sideways bars with `chartYAxis { AxisMarks(preset: .inset) }` | as the default: the labels in the bands' tops | drawn a quarter point low |
+
+An automatic tick's dashes carry on from its grid line's, counted from the plot's top (seen
+where the plot's height is not a multiple of the 6 pt pattern). The room inset labels take
+is inferred from one case (a 3 pt bar is 70 % of 4.3 pt; 44 pt gives 2.8): whether it is the
+widest label's or a constant is not measured, nor inset marks on wider bands, `.verticalReversed`
+on a band axis (drawn by the same rule), or a turned label longer than its room.
 
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 

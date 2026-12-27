@@ -672,7 +672,16 @@ package struct _ChartPainter {
         // quarter point lower in its chart, and the labels below it a quarter more (measured,
         // `charts/label-options`, on whole and on half points alike; not explained).
         let lowered = { (options: LabelOptions) in options.preset == .extended || options.preset == .inset || options.turn != 0 }
-        if (xVisible && lowered(xOptions)) || (yVisible && lowered(yOptions)) {
+        // Inset marks on a band x axis keep the labels inside the bands: the widest label and
+        // its spacing come off each band's start, and the bar takes its 70 % of the rest, or
+        // of what the room overshoots the band by, past the band's end, as a sideways band
+        // shorter than its label does (measured, `charts/band-label-options`: 40 pt bands
+        // under "Gamma", 39.8 pt, draw 3 pt bars at the start of the next band).
+        if xHasLabels, model.x.isNominal, xOptions.preset == .inset {
+            geometry.xInsideBlock = (model.x.ticks.map { labelWidth($0.label) }.max() ?? 0).rounded(.up) + (xOptions.across ?? _ChartGeometry.labelGap)
+        }
+        // A band axis does not lower the plot (`charts/band-label-options`).
+        if (xVisible && lowered(xOptions) && !model.x.isNominal) || (yVisible && lowered(yOptions) && !model.y.isNominal) {
             geometry.plot.origin.y += 0.25
             geometry.lowered = true
         }
@@ -855,6 +864,9 @@ package struct _ChartPainter {
             // Inset marks' lines end above the labels inside the plot (`charts/label-options`:
             // 17 pt above its bottom edge).
             if Self.labelOptions(configuration.xAxis).preset == .inset, geometry.xLabelsVisible, !model.x.isNominal { below = -17 }
+            // Extended marks' lines on a band axis run on to the chart's bottom edge
+            // (`charts/band-label-options`).
+            if Self.labelOptions(configuration.xAxis).preset == .extended, geometry.xLabelsVisible, model.x.isNominal { below = size.height - plot.maxY }
             for (x, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -921,7 +933,11 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.maxY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: true))
+                // The tick's dashes carry on from the grid line's, counted from the plot's top
+                // (`charts/band-label-options`).
+                var style = stroke(part, dashed: true)
+                if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 6) }
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: style)
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -998,6 +1014,21 @@ package struct _ChartPainter {
                 }
                 if model.x.isNominal {
                     let center = plot.minX + tick.fraction * plot.width
+                    // On a band axis a turned label is centred under its band, an aligned one
+                    // is never cut short, and inset marks' labels are inside the plot, 24 pt
+                    // higher (measured, `charts/band-label-options`).
+                    if options.turn != 0 {
+                        var turned = context
+                        turned.translateBy(x: center, y: y - 1)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: options.turn > 0 ? .leading : .trailing)
+                        continue
+                    }
+                    let y = options.preset == .inset ? y - 24 : y
+                    if options.preset == .aligned {
+                        context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
+                        continue
+                    }
                     // A band's label keeps to its band less 2 pt, cut short with an ellipsis
                     // (measured, `charts/band-labels`: in 15 pt bands "K1", 12.4 pt, is whole
                     // and "K0", 14.1 pt, is "…"; in 22.5 pt bands "Friday" is "Fr…", 18.8 pt,

@@ -1201,6 +1201,59 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// The same options on a band axis (`charts/band-label-options`): bars over four
+    /// categories with the `.aligned`, `.extended` and `.inset` presets, labels turned
+    /// upright, labels 12 pt down, and sideways bars with inset marks.
+    public static let bandLabelOptions = Fixture("charts/band-label-options", size: CGSize(width: 520, height: 240)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                BandLabelOptionChart(kind: .preset(.aligned)).probe("aligned")
+                BandLabelOptionChart(kind: .preset(.extended)).probe("extended")
+                BandLabelOptionChart(kind: .preset(.inset)).probe("inset")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                BandLabelOptionChart(kind: .upright).probe("upright")
+                BandLabelOptionChart(kind: .spaced).probe("spaced")
+                BandLabelOptionChart(kind: .sideways).probe("sideways")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    struct BandLabelOptionChart: View {
+        enum Kind { case preset(AxisMarkPreset), upright, spaced, sideways }
+        let kind: Kind
+        var body: some View {
+            let names = ["Alpha", "Beta", "Gamma", "Delta"]
+            Group {
+                switch kind {
+                case .preset(let preset):
+                    chart(names, sideways: false).chartXAxis { AxisMarks(preset: preset) }.chartYAxis(.hidden)
+                case .upright:
+                    chart(names, sideways: false).chartXAxis { AxisMarks { AxisGridLine(); AxisTick(); AxisValueLabel(orientation: .vertical) } }.chartYAxis(.hidden)
+                case .spaced:
+                    chart(names, sideways: false).chartXAxis { AxisMarks { AxisGridLine(); AxisTick(); AxisValueLabel(horizontalSpacing: 12, verticalSpacing: 12) } }.chartYAxis(.hidden)
+                case .sideways:
+                    chart(names, sideways: true).chartYAxis { AxisMarks(preset: .inset) }.chartXAxis(.hidden)
+                }
+            }
+            .frame(width: 160, height: 105)
+        }
+
+        func chart(_ names: [String], sideways: Bool) -> some View {
+            Chart {
+                ForEach(0..<4, id: \.self) { index in
+                    if sideways {
+                        BarMark(x: .value("X", Double(index % 3 + 1)), y: .value("Y", names[index]))
+                    } else {
+                        BarMark(x: .value("X", names[index]), y: .value("Y", Double(index % 3 + 1)))
+                    }
+                }
+            }
+        }
+    }
+
     struct LabelOptionChart: View {
         enum Kind { case preset(AxisMarkPreset), orientation(AxisValueLabelOrientation), spacing(CGFloat) }
         let kind: Kind
@@ -2051,7 +2104,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

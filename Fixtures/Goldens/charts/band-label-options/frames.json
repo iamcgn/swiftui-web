@@ -1,0 +1,51 @@
+{
+  "fixture" : "charts\/band-label-options",
+  "frames" : {
+    "aligned" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "extended" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 180,
+      "y" : 10
+    },
+    "inset" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 350,
+      "y" : 10
+    },
+    "sideways" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 350,
+      "y" : 125
+    },
+    "spaced" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 180,
+      "y" : 125
+    },
+    "stack" : {
+      "height" : 240,
+      "width" : 520,
+      "x" : 0,
+      "y" : 0
+    },
+    "upright" : {
+      "height" : 105,
+      "width" : 160,
+      "x" : 10,
+      "y" : 125
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 520
+  }
+}
