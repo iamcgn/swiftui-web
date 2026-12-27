@@ -235,7 +235,7 @@ public struct _ListProfile: Equatable, Sendable {
         if name == "plain" {
             return _ListProfile(name: "plain", margin: 0, topInset: 0, minimumRowHeight: m.listGroupedRowHeight, rowFont: nil, rowForeground: nil,
                                 background: Color(storage: .system(.controlBackground)), borderColor: nil, showsSeparators: true,
-                                separatorTrailing: 0, rowBackgroundExtendsToEdges: true, rowPadding: m.listGroupedRowPadding,
+                                separatorTrailing: m.listPlainSeparatorTrailing, rowBackgroundExtendsToEdges: true, rowPadding: m.listGroupedRowPadding,
                                 contentInset: m.listPlainContentInset, cards: false, cardCornerRadius: 0, headerTop: m.listPlainHeaderTop,
                                 firstHeaderTop: m.listPlainHeaderTop, headerBottom: m.listGroupedHeaderBottom,
                                 headerFont: .body.weight(.medium), footerFont: .footnote, linkChevron: true)

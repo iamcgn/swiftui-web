@@ -178,6 +178,8 @@ extension PlatformMetrics {
     package static var listLabelIconWidth: CGFloat { current.listLabelIconWidth }
     package static var listLabelIconSpacing: CGFloat { current.listLabelIconSpacing }
     package static var listLabelIconScale: Image.Scale? { current.listLabelIconScale }
+    package static var listLabelIsTitleHeight: Bool { current.listLabelIsTitleHeight }
+    package static var listSeparatorStartsAtText: Bool { current.listSeparatorStartsAtText }
     package static var listIdealWidth: CGFloat { current.listIdealWidth }
     package static var controlLabelSpacing: CGFloat { current.controlLabelSpacing }
     package static var popUpHeight: CGFloat { current.popUpHeight }
@@ -788,6 +790,7 @@ extension PlatformMetrics {
     package static var listGroupedCompactHeaderTop: CGFloat { current.listGroupedCompactHeaderTop }
     package static var listPlainHeaderTop: CGFloat { current.listPlainHeaderTop }
     package static var listPlainContentInset: CGFloat { current.listPlainContentInset }
+    package static var listPlainSeparatorTrailing: CGFloat { current.listPlainSeparatorTrailing }
     package static var listLinkChevronSize: CGSize { current.listLinkChevronSize }
     package static var listLinkChevronTrailing: CGFloat { current.listLinkChevronTrailing }
     package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }

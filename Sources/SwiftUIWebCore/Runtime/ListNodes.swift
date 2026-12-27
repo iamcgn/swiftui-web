@@ -32,6 +32,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         package var contentFrame: CGRect = .zero   // where the node is placed
         package var separator: Bool = true          // a separator below the cell
         package var separatorTint: Color?
+        /// Where the separator starts and ends, from the content's leading edge: the row's
+        /// `listRowSeparatorLeading` / `listRowSeparatorTrailing` guides, else on iOS its first
+        /// text's leading edge (ios/list/separator-leading); nil for the style's own edges.
+        package var separatorLeading: CGFloat?
+        package var separatorTrailing: CGFloat?
         /// A line at the cell's top: the section's top separator, drawn only when asked for.
         package var topSeparator: Bool = false
         package var topSeparatorTint: Color?
@@ -66,7 +71,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         environment._sectionStyling = _SectionStyling(font: profile.headerFont ?? .subheadline.weight(.semibold), foreground: .secondary, footerFont: profile.footerFont)
         let metrics = environment.platformProfile.metrics   // read explicitly: updates run outside a profile selection
         environment._labelIconLayout = _LabelIconLayout(iconWidth: metrics.listLabelIconWidth, spacing: metrics.listLabelIconSpacing,
-                                                        tint: .accentColor, scale: metrics.listLabelIconScale)
+                                                        tint: .accentColor, scale: metrics.listLabelIconScale,
+                                                        titleHeightOnly: metrics.listLabelIsTitleHeight)
         environment._inListRow = true
         return environment
     }
@@ -369,6 +375,20 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         return CGSize(width: width, height: plan(width: width).height)
     }
 
+    /// After the rows are placed: each separator's ends from the row above it.
+    private func resolveSeparatorGuides() {
+        for index in elements.indices where elements[index].kind == .row && elements[index].separator {
+            let element = elements[index]
+            let dimensions = element.node.dimensions(in: ProposedViewSize(element.contentFrame.size))
+            elements[index].separatorTrailing = dimensions[explicit: .listRowSeparatorTrailing]
+            if let leading = dimensions[explicit: .listRowSeparatorLeading] {
+                elements[index].separatorLeading = leading
+            } else if PlatformMetrics.listSeparatorStartsAtText, let text = element.node.descendants(where: { $0 is TextNode }).first {
+                elements[index].separatorLeading = text.frameInRoot.minX - element.node.frameInRoot.minX
+            }
+        }
+    }
+
     override package func layoutContents(proposal: ProposedViewSize) {
         edgeOutset = measuredEdgeOutset()
         let width = frame.width + edgeOutset.left + edgeOutset.right
@@ -380,6 +400,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         }
         elements = plan.elements
+        defer { resolveSeparatorGuides() }
         var live = Set<ObjectIdentifier>()
         for element in elements {
             let target = element.contentFrame
@@ -517,9 +538,10 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
-            let x = element.contentFrame.minX
+            let x = element.contentFrame.minX + (element.separatorLeading ?? 0)
+            let maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
-                              width: max(0, layoutMaxX - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+                              width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {

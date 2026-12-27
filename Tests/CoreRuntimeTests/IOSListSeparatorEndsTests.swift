@@ -1,0 +1,92 @@
+// Where an iOS list row's separator starts and ends (ios/list/separator-leading and its plain
+// twin, iOS 27.2): at the row's first text, or at its `listRowSeparatorLeading` and
+// `listRowSeparatorTrailing` guides; a plain list's lines stop 16 short of the edge. A label
+// row is its title's height, the icon centred on the title and free to overflow it
+// (ios/label/list).
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import SwiftUIWebHeadless
+
+#if !os(WASI)
+@Suite @MainActor struct IOSListSeparatorEndsTests {
+    private func mounted<V: View>(_ view: V, iOS: Bool = true) -> Runtime {
+        var environment = EnvironmentValues()
+        if iOS { environment.platformProfile = .iOS }
+        environment.displayScale = 2
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MonospaceTextEngine()
+        runtime.mount(view)
+        runtime.layout(in: CGSize(width: 320, height: 640))
+        runtime.layout(in: CGSize(width: 320, height: 640))
+        return runtime
+    }
+
+    /// The separators' horizontal extents, top to bottom.
+    private func lines(_ runtime: Runtime) -> [ClosedRange<CGFloat>] {
+        var result: [(y: CGFloat, x: ClosedRange<CGFloat>)] = []
+        for description in runtime.render(scale: 2).commands.map(\.description) where description.hasPrefix("fillRect(") {
+            let numbers = description.dropFirst("fillRect(".count).split(separator: ")")[0].split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            guard numbers.count == 4, numbers[3] <= 1, numbers[2] > 100 else { continue }
+            result.append((CGFloat(numbers[1]), CGFloat(numbers[0])...CGFloat(numbers[0] + numbers[2])))
+        }
+        return result.sorted { $0.y < $1.y }.map(\.x)
+    }
+
+    private var rows: some View {
+        List {
+            Text("Apple")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple")._probe("afterSwatch") }
+            Label { Text("Apple")._probe("title") } icon: { Color.blue.frame(width: 20, height: 40)._probe("icon") }._probe("label")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple") }.alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }
+            HStack { Text("Apple"); Spacer() }.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 40 }
+            VStack(alignment: .leading) { Color.red.frame(width: 60, height: 8); Text("Apple").padding(.leading, 30) }
+            Color.green.frame(height: 20)
+            Text("Apple")
+        }
+    }
+
+    @Test func groupedSeparatorsStartAtTheFirstTextOrTheGuide() throws {
+        let r = mounted(rows)
+        let swatchText = try #require(r.probeFrames["afterSwatch"]), title = try #require(r.probeFrames["title"])
+        let found = lines(r)
+        try #require(found.count == 8, "\(found)")
+        #expect(found.map(\.lowerBound) == [36, swatchText.minX, title.minX, 36, 76, 36, 66, 36])
+        #expect(found.map(\.upperBound) == [284, 284, 284, 284, 284, 244, 284, 284])
+        #expect(title.minX == 76)
+    }
+
+    @Test func plainSeparatorsStopSixteenShortOfTheEdge() throws {
+        // A plain list also draws the line under its last row.
+        let found = lines(mounted(rows.listStyle(.plain)))
+        try #require(found.count == 9, "\(found)")
+        #expect(found.map(\.lowerBound)[3...] == [16, 56, 16, 46, 16, 16])
+        #expect(found.map(\.upperBound) == [304, 304, 304, 304, 304, 264, 304, 304, 304])
+    }
+
+    /// A 40 pt icon leaves the label as tall as its title and sits centred on it.
+    @Test func aLabelRowIsItsTitlesHeight() throws {
+        let r = mounted(rows)
+        let label = try #require(r.probeFrames["label"]), title = try #require(r.probeFrames["title"]), icon = try #require(r.probeFrames["icon"])
+        #expect(label.height == title.height)
+        #expect(icon.height == 40)
+        #expect(abs(icon.midY - title.midY) < 1e-9)
+        #expect(label.minX == 36)
+        #expect(icon.midX == 48)    // centred in the 24 pt slot
+    }
+
+    /// macOS keeps its row-wide lines unless the row sets a guide.
+    @Test func macOSFollowsOnlyExplicitGuides() throws {
+        let r = mounted(List {
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple") }
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }
+            Text("Apple")
+        }, iOS: false)
+        let found = lines(r)
+        try #require(found.count == 2, "\(found)")
+        #expect(found[1].lowerBound - found[0].lowerBound == 40)
+        #expect(found[0].upperBound == found[1].upperBound)
+    }
+}
+#endif

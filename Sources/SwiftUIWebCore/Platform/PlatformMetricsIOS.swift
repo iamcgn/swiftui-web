@@ -165,6 +165,8 @@ extension PlatformMetricsTable {
         t.listLabelIconWidth = 24
         t.listLabelIconSpacing = 16
         t.listLabelIconScale = .large
+        t.listSeparatorStartsAtText = true                              // 74 after a 30 pt swatch, 76 in a label row, 66 for a text padded 30
+        t.listLabelIsTitleHeight = true                                 // row2: a 28.5 pt gear, the label 24.5, the row 56
         t.controlsUsePlainSpacing = true                                // ios/layout/controls
         t.menuIsPlainLabel = true                                       // ios/menu/basic: "Options" is 62 wide, its body label
         t.menuDisabledLabelAlpha = 67.0 / 255

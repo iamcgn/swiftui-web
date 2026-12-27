@@ -174,6 +174,38 @@ the next row's top tint. The tints are the system colours at full strength ((255
 (0, 136, 255), (52, 199, 89)); the lines are 1 pt at 16…304 (36…284 in the iOS cards). Tier A
 exact; Tier C `list/separator-edges` 0.00 %, the iOS two 0.52 % and 0.63 %.
 
+## Where a separator starts and ends on iOS (`ios/list/separator-leading`, `ios/list/separator-leading-plain`, iOS 27.2, 2026-12-26)
+
+Two identical captures each (frames and pixels). The line under a row, in the inset grouped
+list (content 36 … 284) and the plain one (content from 16):
+
+| Row | Line, grouped | Line, plain |
+|---|---|---|
+| A text | 36 … 284 | 16 … 304 |
+| A 30 pt swatch, then a text in an `HStack` | 74 … 284: the text's leading edge | 54 … 304 |
+| A `Label` | 76 … 284: its title's leading edge | 56 … 304 |
+| Two texts either side of a spacer | 36 … 284: the first text | 16 … 304 |
+| The swatch row with `alignmentGuide(.listRowSeparatorLeading) { _ in 0 }` | 36 … 284 | 16 … 304 |
+| A text with the leading guide at its leading edge + 40 | 76 … 284 | 56 … 304 |
+| A row-wide stack with `alignmentGuide(.listRowSeparatorTrailing)` at its trailing edge − 40 | 36 … 244 | 16 … 264 |
+| A swatch over a text padded 30 on its leading side | 66 … 284: the text itself, inside its padding | 46 … 304 |
+| A colour with no text | 36 … 284 | 16 … 304 |
+
+So the line starts at the row's `listRowSeparatorLeading` guide, and without one at the leading
+edge of the first text in the row; it ends at the `listRowSeparatorTrailing` guide, else at the
+style's edge. A plain list's lines stop 16 short of the trailing edge (ours ran to the edge in
+every plain fixture). Both guides are alignments of their own, so an explicit value crosses the
+row's stacks to the list. macOS follows explicit guides the same way; what it does without one
+is unchanged, and the guides are not measured there.
+
+A `Label` row (`ios/label/list`, iOS 27.2): the label is as tall as its title (24.5 with a
+28.5 pt gear), the icon centred on the title's centre and overflowing it, so the rows stay 56
+apart (ours grew to 57). A 1 pt difference in a symbol's own height is the symbol size table's
+(Docs/elements/Image.md), not this layout's.
+
+Tier A exact for the two new fixtures; Tier C 0.49 % each, `ios/label/list` 1.42 % → 0.89 %,
+`ios/list/separator-edges-plain` 0.63 % → 0.58 %.
+
 ## Section separators on iOS (`ios/list/section-separators`, `ios/list/section-separator-edges`, `ios/list/section-separators-grouped`, iOS 27.2, 2026-12-25)
 
 Two identical captures each. In the plain style a 0.5 pt line (16…304) runs under the last row of

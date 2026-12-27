@@ -257,7 +257,7 @@
         {
           "api": "Label (title:icon:, image, systemImage) / LabelStyle (automatic, titleAndIcon, titleOnly, iconOnly) / labelStyle / labelIconToTitleSpacing / labelReservedIconWidth",
           "status": "full",
-          "notes": "Icon centred on half the cap height above the title's baseline, 8 pt spacing (measured); systemImage is the stand-in symbol; a multi-line title aligns the icon with its first line and a text icon by its own cap (label/corners, 2026-10-11); the automatic style shows the icon alone in a toolbar (the title as help; Apple's rule, chrome is outside the goldens); iOS profile: list rows draw the icon at the large scale in a 24 pt slot, 16 to the title (ios/label/list); labelIconToTitleSpacing sets the gap and labelReservedIconWidth centres the icon in a slot of that width, in lists too (2026-12-12)",
+          "notes": "Icon centred on half the cap height above the title's baseline, 8 pt spacing (measured); in an iOS 27.2 list row the label is its title's height and the icon, centred on the title, overflows it (ios/label/list rows 56 apart, 2026-12-26); systemImage is the stand-in symbol; a multi-line title aligns the icon with its first line and a text icon by its own cap (label/corners, 2026-10-11); the automatic style shows the icon alone in a toolbar (the title as help; Apple's rule, chrome is outside the goldens); iOS profile: list rows draw the icon at the large scale in a 24 pt slot, 16 to the title (ios/label/list); labelIconToTitleSpacing sets the gap and labelReservedIconWidth centres the icon in a slot of that width, in lists too (2026-12-12)",
           "fixtures": [
             "label/basic",
             "label/corners",
@@ -1311,9 +1311,9 @@
           ]
         },
         {
-          "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint",
+          "api": "listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint / HorizontalAlignment.listRowSeparatorLeading / listRowSeparatorTrailing",
           "status": "partial",
-          "notes": "Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; `.visible` where the style draws no line measured 2026-12-25: nothing on macOS (list/separator-visible), and on an iOS inset grouped card the usual line under its last row and a full-width line at the top of its first (ios/list/separator-visible-grouped); a plain list's first row gets a top line (ios/list/section-separator-visible)); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky). On iOS the row's tint on the bottom edge also colours the section's top line a row asked for, and a tint on the top edge alone colours neither (ios/list/section-separator-top-tint, -tint-edges); .visible on the first and last rows of a plain list without sections changes nothing (ios/list/separator-visible-plain)",
+          "notes": "iOS 27.2 (ios/list/separator-leading and -plain, 2026-12-26): a row's separator starts at its listRowSeparatorLeading guide, else at the leading edge of the row's first text (74 after a 30 pt swatch, 76 in a label row), and ends at its listRowSeparatorTrailing guide; a plain list's lines stop 16 short of the edge; macOS follows explicit guides, not measured there. Per-row insets, edge-to-edge background, separator visibility (a row hiding its top edge alone hides the line above it) and separator tints by edge (the line under a row takes that row's bottom tint, else the next row's top tint: list/separator-edges on macOS 27, ios/list/separator-edges and -plain on iOS 27.2, 2026-12-25; `.visible` where the style draws no line measured 2026-12-25: nothing on macOS (list/separator-visible), and on an iOS inset grouped card the usual line under its last row and a full-width line at the top of its first (ios/list/separator-visible-grouped); a plain list's first row gets a top line (ios/list/section-separator-visible)); apply per element through a ForEach or Section. listRowInsets(edges, length) sets just those edges, a nil length restoring the list's own (2026-11-30, IcySky). On iOS the row's tint on the bottom edge also colours the section's top line a row asked for, and a tint on the top edge alone colours neither (ios/list/section-separator-top-tint, -tint-edges); .visible on the first and last rows of a plain list without sections changes nothing (ios/list/separator-visible-plain)",
           "fixtures": [
             "list/modifiers",
             "list/separator-edges",
@@ -1321,6 +1321,8 @@
             "ios/list/separator-visible-grouped",
             "ios/list/separator-edges",
             "ios/list/separator-edges-plain",
+            "ios/list/separator-leading",
+            "ios/list/separator-leading-plain",
             "ios/list/separator-visible-plain"
           ]
         },

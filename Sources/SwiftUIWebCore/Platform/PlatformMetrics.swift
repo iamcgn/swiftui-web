@@ -205,6 +205,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLabelIconWidth: CGFloat = 16                        // 13 pt font; list/basic `label`
     package var listLabelIconSpacing: CGFloat = 6
     package var listLabelIconScale: Image.Scale? = nil                  // iOS: .large (ios/label/list)
+    package var listSeparatorStartsAtText = false                       // iOS 27.2: at the row's first text (ios/list/separator-leading)
+    package var listLabelIsTitleHeight = false                          // iOS 27.2: the icon overflows the title's line (ios/label/list)
     package var listIdealWidth: CGFloat = 200                           // unverified
 
     // Controls with labels (Picker, Slider, Stepper; macOS 26.2, Docs/elements/{Picker,Slider,Stepper}.md)
@@ -1028,6 +1030,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listGroupedCompactHeaderTop: CGFloat = 16              // and a header's text 16 below the previous card (27.5 by default)
     package var listPlainHeaderTop: CGFloat = 32
     package var listPlainContentInset: CGFloat = 16
+    package var listPlainSeparatorTrailing: CGFloat = 16                // iOS 27.2: plain separators stop 16 short of the edge (ios/list/plain, separator-leading-plain: 16 … 304 of 320)
     package var listLinkChevronSize = CGSize(width: 7, height: 12)
     package var listLinkChevronTrailing: CGFloat = 2
     package var listLinkChevronAlpha = 0.3
