@@ -87,31 +87,38 @@ import SwiftUIWebHeadless
         #expect(ios.probeFrames["s"]?.size == CGSize(width: 13, height: 11.5))
     }
 
-    /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`: twelve symbols
-    /// at the nine text styles): every probed size is the table's, with the columns measured at
-    /// 20, 28 and 34 pt. The iOS profile still reads the OS 26 table.
-    @Test func theTableGivesIOSItsSizesAtEveryTextStyle() throws {
-        let styles: [String: CGFloat] = ["caption2": 11, "caption": 12, "footnote": 13, "subheadline": 15, "body": 17, "title3": 20, "title2": 22, "title": 28, "largeTitle": 34]
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/Goldens/ios/symbol/classes/frames.json")
-        let object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        let frames = try #require((object["frames"] ?? object) as? [String: [String: Double]])
-        for (probe, frame) in frames {
-            let parts = probe.split(separator: "-", maxSplits: 1).map(String.init)
-            let pointSize = try #require(styles[parts[0]], "\(probe)")
-            let size = try #require(SystemSymbolMetrics.size(named: parts[1], pointSize: pointSize, weight: .regular, scale: .medium))
-            #expect(size.width == frame["width"] && size.height == frame["height"], "\(probe): \(size) != \(frame)")
+    /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`,
+    /// `ios/symbol/weights`: twelve symbols at the nine text styles, five weights and two image
+    /// scales): every probed size is the table's, with the columns measured at 20, 28 and 34 pt
+    /// and at 17 pt in the weights and scales. The iOS profile still reads the OS 26 table.
+    @Test func theTableGivesIOSItsSizesAtEveryStyleWeightAndScale() throws {
+        let styles: [String: (CGFloat, Font.Weight, Image.Scale)] = [
+            "caption2": (11, .regular, .medium), "caption": (12, .regular, .medium), "footnote": (13, .regular, .medium),
+            "subheadline": (15, .regular, .medium), "body": (17, .regular, .medium), "title3": (20, .regular, .medium),
+            "title2": (22, .regular, .medium), "title": (28, .regular, .medium), "largeTitle": (34, .regular, .medium),
+            "light": (17, .light, .medium), "medium": (17, .medium, .medium), "semibold": (17, .semibold, .medium),
+            "bold": (17, .bold, .medium), "heavy": (17, .heavy, .medium), "small": (17, .regular, .small),
+            "large": (17, .regular, .large), "footnoteSemibold": (13, .semibold, .medium),
+        ]
+        let goldens = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/Goldens/ios/symbol")
+        var checked = 0
+        for fixture in ["classes", "weights"] {
+            let data = try Data(contentsOf: goldens.appendingPathComponent("\(fixture)/frames.json"))
+            let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let frames = try #require((object["frames"] ?? object) as? [String: [String: Double]])
+            for (probe, frame) in frames {
+                let parts = probe.split(separator: "-", maxSplits: 1).map(String.init)
+                let style = try #require(styles[parts[0]], "\(probe)")
+                let size = try #require(SystemSymbolMetrics.size(named: parts[1], pointSize: style.0, weight: style.1, scale: style.2))
+                #expect(size.width == frame["width"] && size.height == frame["height"], "\(probe): \(size) != \(frame)")
+                checked += 1
+            }
         }
-        #expect(frames.count == 108)
-        // The 17 pt weights and scales are measured columns too (macOS 27.0.1; a heavy iphone is
-        // 19.5 wide where the 13 pt bold ratio gave 17).
-        let iphone = try #require(SystemSymbolMetrics.size(named: "iphone", pointSize: 17, weight: .heavy, scale: .medium))
-        #expect(iphone.width == 19.5 && iphone.height == 23.5)
-        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 17, weight: .regular, scale: .large))
-        #expect(star.width == 28 && star.height == 27)
+        #expect(checked == 204)
         // Between the measured columns the rule is still an estimate: a 24 pt semibold star.
-        let between = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 24, weight: .semibold, scale: .medium))
-        #expect(between.width > 28.5 && between.width < 34 && between.height > 27)
+        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 24, weight: .semibold, scale: .medium))
+        #expect(star.width > 28.5 && star.width < 34 && star.height > 27)
     }
 
     private func drawn(_ image: Image) -> [String] {

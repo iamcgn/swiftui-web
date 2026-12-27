@@ -93,9 +93,9 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             // glyph and a measured size, else the first with a glyph (sized like the star).
             let font = environment._resolvedFont
             let candidates = environment.symbolVariants.names(for: base)
-            // The iOS profile follows the iOS 26 simulator's sizes (the OS 26 generation); macOS the 27 table.
+            // Both profiles read the OS 27 table (iOS 27.2 gives its sizes: `ios/symbol/classes`, `ios/symbol/weights`).
             func measure(_ name: String) -> SystemSymbolMetrics.Size? {
-                SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: environment.platformProfile.isIOS, extended: runtime.extendedSymbolMetrics)
+                SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: false, extended: runtime.extendedSymbolMetrics)
             }
             let name = candidates.first { SystemSymbolGlyphs.glyph(named: $0) != nil && measure($0) != nil }
                 ?? candidates.first { SystemSymbolGlyphs.glyph(named: $0) != nil }
@@ -113,7 +113,7 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
                 symbolSize = measured
             } else if symbol != nil {
                 // A symbol with a glyph but no measurement takes the star's size at this font.
-                let star = SystemSymbolMetricsTable.values(named: "star", legacy: environment.platformProfile.isIOS) ?? []
+                let star = SystemSymbolMetricsTable.values(named: "star", legacy: false) ?? []
                 symbolSize = star.count >= 36 ? SystemSymbolMetrics.size(values: star, pointSize: font.size, weight: font.weight, scale: environment.imageScale)
                     : SystemSymbolMetrics.fallback
             } else {

@@ -112,7 +112,7 @@ extension ImagePaint: _GradientStyle {
         switch image.source {
         case .system(let base):
             let font = environment._resolvedFont
-            let legacy = environment.platformProfile.isIOS
+            let legacy = false
             func measure(_ name: String) -> SystemSymbolMetrics.Size? {
                 SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: legacy)
             }

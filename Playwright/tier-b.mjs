@@ -50,7 +50,7 @@ const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.m
 // edges under the collapsed bar and the toolbar, which UIKitWeb does not paint (Docs/todo.json uk-materials).
 // ios/nav/list-scroll/row1: UIKit lands row 1 6.5 pt further than its cell's top (Docs/elements/iOS.md).
 const stepFramesOnly = ['uikit/nav/search-results/scroll', 'ios/nav/list-scroll/row1'];
-const framesOnly = (name) => (name.startsWith('symbol/') && name !== 'symbol/ink') || name === 'ios/symbol/classes' || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash';
+const framesOnly = (name) => (name.startsWith('symbol/') && name !== 'symbol/ink') || name === 'ios/symbol/classes' || name === 'ios/symbol/weights' || name === 'paint/image-paint-symbols' || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash';
 mkdirSync(out, { recursive: true });
 
 function goldens(dir, prefix = '') {

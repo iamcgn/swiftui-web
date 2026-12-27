@@ -1808,6 +1808,7 @@
             "ios/list/footer-header",
             "ios/symbol/basic",
             "ios/symbol/classes",
+            "ios/symbol/weights",
             "ios/label/basic",
             "ios/label/list"
           ]

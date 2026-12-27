@@ -71,15 +71,33 @@ public enum IOSSymbolFixtures {
         .padding(8)
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [symbols, labels, labelRows, classes]
+    /// The same symbols at the body size in five weights and the small and large image
+    /// scales, and at the footnote size in semibold (`ios/symbol/weights`).
+    public static let weights = Fixture("ios/symbol/weights", size: CGSize(width: 320, height: 560)) {
+        VStack(alignment: .leading, spacing: 0) {
+            IOSSymbolRows(tag: "light", cell: 29, font: .body.weight(.light))
+            IOSSymbolRows(tag: "medium", cell: 29, font: .body.weight(.medium))
+            IOSSymbolRows(tag: "semibold", cell: 29, font: .body.weight(.semibold))
+            IOSSymbolRows(tag: "bold", cell: 29, font: .body.weight(.bold))
+            IOSSymbolRows(tag: "heavy", cell: 29, font: .body.weight(.heavy))
+            IOSSymbolRows(tag: "small", cell: 29, font: .body, scale: .small)
+            IOSSymbolRows(tag: "large", cell: 29, font: .body, scale: .large)
+            IOSSymbolRows(tag: "footnoteSemibold", cell: 25, font: .footnote.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(8)
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [symbols, labels, labelRows, classes, weights]
 }
 
-/// Two rows of six symbols in one font, each centred in a cell of a fixed
+/// Two rows of six symbols in one font and image scale, each centred in a cell of a fixed
 /// size (so one symbol's size does not move the next) and probed as "<tag>-<symbol>".
 struct IOSSymbolRows: View {
     var tag: String
     var cell: CGFloat
     var font: Font
+    var scale: Image.Scale = .medium
     static let first = ["star", "heart.fill", "chevron.right", "chevron.down", "circle", "plus.circle.fill"]
     static let second = ["arrow.up.arrow.down", "line.3.horizontal", "iphone", "mic", "trash", "ellipsis"]
 
@@ -89,6 +107,7 @@ struct IOSSymbolRows: View {
             row(Self.second)
         }
         .font(font)
+        .imageScale(scale)
     }
 
     func row(_ names: [String]) -> some View {

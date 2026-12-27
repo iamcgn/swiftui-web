@@ -195,9 +195,9 @@ struct Bitmap {
         runner.runtime.symbolMetricsDidLoad(NativeGoldens.symbolMetrics)
         // scroll/flash: the capture missed Apple's flash; ours paints the knob at rest.
         // frameworks/: Apple's Map, VideoPlayer and WebView against painted stand-ins and OpenStreetMap tiles.
-        // The symbol size fixtures (macOS's catalog, iOS's text styles) are stand-in glyphs
+        // The symbol size fixtures (macOS's catalog, iOS's styles and weights) are stand-in glyphs
         // from edge to edge: their frames are the subject.
-        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "ios/symbol/classes" || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash"
+        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "ios/symbol/classes" || name == "ios/symbol/weights" || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash"
         compare(runner.layoutFrames(), to: golden.frames, label: name)
         try comparePixels(runner, fixture: fixture, png: "image@2x.png", label: name, framesOnly: framesOnly, painter: painter)
         for (index, step) in (golden.steps ?? []).enumerated() where index < fixture.stepNames.count {

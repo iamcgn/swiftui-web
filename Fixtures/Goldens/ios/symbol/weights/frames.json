@@ -1,0 +1,585 @@
+{
+  "fixture" : "ios\/symbol\/weights",
+  "frames" : {
+    "bold-arrow.up.arrow.down" : {
+      "height" : 20,
+      "width" : 24.5,
+      "x" : 20.75,
+      "y" : 215.5
+    },
+    "bold-chevron.down" : {
+      "height" : 12.5,
+      "width" : 19.5,
+      "x" : 173.25,
+      "y" : 190.25
+    },
+    "bold-chevron.right" : {
+      "height" : 18.5,
+      "width" : 14,
+      "x" : 126,
+      "y" : 187.25
+    },
+    "bold-circle" : {
+      "height" : 21,
+      "width" : 21,
+      "x" : 222.5,
+      "y" : 186
+    },
+    "bold-ellipsis" : {
+      "height" : 7,
+      "width" : 19.5,
+      "x" : 273.25,
+      "y" : 222
+    },
+    "bold-heart.fill" : {
+      "height" : 19.5,
+      "width" : 21.5,
+      "x" : 72.25,
+      "y" : 186.75
+    },
+    "bold-iphone" : {
+      "height" : 22.5,
+      "width" : 18.5,
+      "x" : 123.75,
+      "y" : 214.25
+    },
+    "bold-line.3.horizontal" : {
+      "height" : 13,
+      "width" : 21.5,
+      "x" : 72.25,
+      "y" : 219
+    },
+    "bold-mic" : {
+      "height" : 22.5,
+      "width" : 19,
+      "x" : 173.5,
+      "y" : 214.25
+    },
+    "bold-plus.circle.fill" : {
+      "height" : 21,
+      "width" : 21,
+      "x" : 272.5,
+      "y" : 186
+    },
+    "bold-star" : {
+      "height" : 21.5,
+      "width" : 22.5,
+      "x" : 21.75,
+      "y" : 185.75
+    },
+    "bold-trash" : {
+      "height" : 22.5,
+      "width" : 20,
+      "x" : 223,
+      "y" : 214.25
+    },
+    "footnoteSemibold-arrow.up.arrow.down" : {
+      "height" : 15,
+      "width" : 18.5,
+      "x" : 23.75,
+      "y" : 444
+    },
+    "footnoteSemibold-chevron.down" : {
+      "height" : 9,
+      "width" : 14.5,
+      "x" : 175.75,
+      "y" : 422
+    },
+    "footnoteSemibold-chevron.right" : {
+      "height" : 13.5,
+      "width" : 10.5,
+      "x" : 127.75,
+      "y" : 419.75
+    },
+    "footnoteSemibold-circle" : {
+      "height" : 15.5,
+      "width" : 15.5,
+      "x" : 225.25,
+      "y" : 418.75
+    },
+    "footnoteSemibold-ellipsis" : {
+      "height" : 5,
+      "width" : 14.5,
+      "x" : 275.75,
+      "y" : 449
+    },
+    "footnoteSemibold-heart.fill" : {
+      "height" : 14.5,
+      "width" : 16,
+      "x" : 75,
+      "y" : 419.25
+    },
+    "footnoteSemibold-iphone" : {
+      "height" : 16.5,
+      "width" : 14,
+      "x" : 126,
+      "y" : 443.25
+    },
+    "footnoteSemibold-line.3.horizontal" : {
+      "height" : 9.5,
+      "width" : 16.5,
+      "x" : 74.75,
+      "y" : 446.75
+    },
+    "footnoteSemibold-mic" : {
+      "height" : 16.5,
+      "width" : 14.5,
+      "x" : 175.75,
+      "y" : 443.25
+    },
+    "footnoteSemibold-plus.circle.fill" : {
+      "height" : 15.5,
+      "width" : 15.5,
+      "x" : 275.25,
+      "y" : 418.75
+    },
+    "footnoteSemibold-star" : {
+      "height" : 16,
+      "width" : 17,
+      "x" : 24.5,
+      "y" : 418.5
+    },
+    "footnoteSemibold-trash" : {
+      "height" : 16.5,
+      "width" : 15,
+      "x" : 225.5,
+      "y" : 443.25
+    },
+    "heavy-arrow.up.arrow.down" : {
+      "height" : 20.5,
+      "width" : 25,
+      "x" : 20.5,
+      "y" : 273.25
+    },
+    "heavy-chevron.down" : {
+      "height" : 13,
+      "width" : 20,
+      "x" : 173,
+      "y" : 248
+    },
+    "heavy-chevron.right" : {
+      "height" : 19,
+      "width" : 14,
+      "x" : 126,
+      "y" : 245
+    },
+    "heavy-circle" : {
+      "height" : 21,
+      "width" : 21,
+      "x" : 222.5,
+      "y" : 244
+    },
+    "heavy-ellipsis" : {
+      "height" : 7.5,
+      "width" : 20,
+      "x" : 273,
+      "y" : 279.75
+    },
+    "heavy-heart.fill" : {
+      "height" : 19.5,
+      "width" : 22,
+      "x" : 72,
+      "y" : 244.75
+    },
+    "heavy-iphone" : {
+      "height" : 23.5,
+      "width" : 19.5,
+      "x" : 123.25,
+      "y" : 271.75
+    },
+    "heavy-line.3.horizontal" : {
+      "height" : 14,
+      "width" : 22,
+      "x" : 72,
+      "y" : 276.5
+    },
+    "heavy-mic" : {
+      "height" : 23,
+      "width" : 20,
+      "x" : 173,
+      "y" : 272
+    },
+    "heavy-plus.circle.fill" : {
+      "height" : 21,
+      "width" : 21,
+      "x" : 272.5,
+      "y" : 244
+    },
+    "heavy-star" : {
+      "height" : 22,
+      "width" : 23,
+      "x" : 21.5,
+      "y" : 243.5
+    },
+    "heavy-trash" : {
+      "height" : 23,
+      "width" : 20.5,
+      "x" : 222.75,
+      "y" : 272
+    },
+    "large-arrow.up.arrow.down" : {
+      "height" : 25,
+      "width" : 30,
+      "x" : 18,
+      "y" : 387
+    },
+    "large-chevron.down" : {
+      "height" : 14.5,
+      "width" : 23.5,
+      "x" : 171.25,
+      "y" : 363.25
+    },
+    "large-chevron.right" : {
+      "height" : 22.5,
+      "width" : 16,
+      "x" : 125,
+      "y" : 359.25
+    },
+    "large-circle" : {
+      "height" : 26,
+      "width" : 26,
+      "x" : 220,
+      "y" : 357.5
+    },
+    "large-ellipsis" : {
+      "height" : 8,
+      "width" : 23.5,
+      "x" : 271.25,
+      "y" : 395.5
+    },
+    "large-heart.fill" : {
+      "height" : 23.5,
+      "width" : 26.5,
+      "x" : 69.75,
+      "y" : 358.75
+    },
+    "large-iphone" : {
+      "height" : 26.5,
+      "width" : 21.5,
+      "x" : 122.25,
+      "y" : 386.25
+    },
+    "large-line.3.horizontal" : {
+      "height" : 15,
+      "width" : 27,
+      "x" : 69.5,
+      "y" : 392
+    },
+    "large-mic" : {
+      "height" : 27,
+      "width" : 21,
+      "x" : 172.5,
+      "y" : 386
+    },
+    "large-plus.circle.fill" : {
+      "height" : 26,
+      "width" : 26,
+      "x" : 270,
+      "y" : 357.5
+    },
+    "large-star" : {
+      "height" : 27,
+      "width" : 28,
+      "x" : 19,
+      "y" : 357
+    },
+    "large-trash" : {
+      "height" : 28,
+      "width" : 24,
+      "x" : 221,
+      "y" : 385.5
+    },
+    "light-arrow.up.arrow.down" : {
+      "height" : 19,
+      "width" : 23.5,
+      "x" : 21.25,
+      "y" : 42
+    },
+    "light-chevron.down" : {
+      "height" : 11,
+      "width" : 18,
+      "x" : 174,
+      "y" : 17
+    },
+    "light-chevron.right" : {
+      "height" : 17,
+      "width" : 12,
+      "x" : 127,
+      "y" : 14
+    },
+    "light-circle" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 223,
+      "y" : 12.5
+    },
+    "light-ellipsis" : {
+      "height" : 6,
+      "width" : 18,
+      "x" : 274,
+      "y" : 48.5
+    },
+    "light-heart.fill" : {
+      "height" : 18,
+      "width" : 20.5,
+      "x" : 72.75,
+      "y" : 13.5
+    },
+    "light-iphone" : {
+      "height" : 20.5,
+      "width" : 16.5,
+      "x" : 124.75,
+      "y" : 41.25
+    },
+    "light-line.3.horizontal" : {
+      "height" : 11.5,
+      "width" : 21,
+      "x" : 72.5,
+      "y" : 45.75
+    },
+    "light-mic" : {
+      "height" : 21,
+      "width" : 16.5,
+      "x" : 174.75,
+      "y" : 41
+    },
+    "light-plus.circle.fill" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 273,
+      "y" : 12.5
+    },
+    "light-star" : {
+      "height" : 20.5,
+      "width" : 21.5,
+      "x" : 22.25,
+      "y" : 12.25
+    },
+    "light-trash" : {
+      "height" : 21.5,
+      "width" : 19,
+      "x" : 223.5,
+      "y" : 40.75
+    },
+    "medium-arrow.up.arrow.down" : {
+      "height" : 19.5,
+      "width" : 24,
+      "x" : 21,
+      "y" : 99.75
+    },
+    "medium-chevron.down" : {
+      "height" : 11.5,
+      "width" : 19,
+      "x" : 173.5,
+      "y" : 74.75
+    },
+    "medium-chevron.right" : {
+      "height" : 18,
+      "width" : 12.5,
+      "x" : 126.75,
+      "y" : 71.5
+    },
+    "medium-circle" : {
+      "height" : 20.5,
+      "width" : 20.5,
+      "x" : 222.75,
+      "y" : 70.25
+    },
+    "medium-ellipsis" : {
+      "height" : 6.5,
+      "width" : 19,
+      "x" : 273.5,
+      "y" : 106.25
+    },
+    "medium-heart.fill" : {
+      "height" : 19,
+      "width" : 21,
+      "x" : 72.5,
+      "y" : 71
+    },
+    "medium-iphone" : {
+      "height" : 21.5,
+      "width" : 17.5,
+      "x" : 124.25,
+      "y" : 98.75
+    },
+    "medium-line.3.horizontal" : {
+      "height" : 12,
+      "width" : 21.5,
+      "x" : 72.25,
+      "y" : 103.5
+    },
+    "medium-mic" : {
+      "height" : 21.5,
+      "width" : 18,
+      "x" : 174,
+      "y" : 98.75
+    },
+    "medium-plus.circle.fill" : {
+      "height" : 20.5,
+      "width" : 20.5,
+      "x" : 272.75,
+      "y" : 70.25
+    },
+    "medium-star" : {
+      "height" : 21,
+      "width" : 22,
+      "x" : 22,
+      "y" : 70
+    },
+    "medium-trash" : {
+      "height" : 22,
+      "width" : 19.5,
+      "x" : 223.25,
+      "y" : 98.5
+    },
+    "semibold-arrow.up.arrow.down" : {
+      "height" : 20,
+      "width" : 24.5,
+      "x" : 20.75,
+      "y" : 157.5
+    },
+    "semibold-chevron.down" : {
+      "height" : 12,
+      "width" : 19,
+      "x" : 173.5,
+      "y" : 132.5
+    },
+    "semibold-chevron.right" : {
+      "height" : 18,
+      "width" : 13,
+      "x" : 126.5,
+      "y" : 129.5
+    },
+    "semibold-circle" : {
+      "height" : 20.5,
+      "width" : 20.5,
+      "x" : 222.75,
+      "y" : 128.25
+    },
+    "semibold-ellipsis" : {
+      "height" : 7,
+      "width" : 19,
+      "x" : 273.5,
+      "y" : 164
+    },
+    "semibold-heart.fill" : {
+      "height" : 19,
+      "width" : 21,
+      "x" : 72.5,
+      "y" : 129
+    },
+    "semibold-iphone" : {
+      "height" : 22,
+      "width" : 18,
+      "x" : 124,
+      "y" : 156.5
+    },
+    "semibold-line.3.horizontal" : {
+      "height" : 12.5,
+      "width" : 21.5,
+      "x" : 72.25,
+      "y" : 161.25
+    },
+    "semibold-mic" : {
+      "height" : 22,
+      "width" : 18.5,
+      "x" : 173.75,
+      "y" : 156.5
+    },
+    "semibold-plus.circle.fill" : {
+      "height" : 20.5,
+      "width" : 20.5,
+      "x" : 272.75,
+      "y" : 128.25
+    },
+    "semibold-star" : {
+      "height" : 21.5,
+      "width" : 22.5,
+      "x" : 21.75,
+      "y" : 127.75
+    },
+    "semibold-trash" : {
+      "height" : 22,
+      "width" : 20,
+      "x" : 223,
+      "y" : 156.5
+    },
+    "small-arrow.up.arrow.down" : {
+      "height" : 15,
+      "width" : 19,
+      "x" : 23.5,
+      "y" : 334
+    },
+    "small-chevron.down" : {
+      "height" : 9,
+      "width" : 15,
+      "x" : 175.5,
+      "y" : 308
+    },
+    "small-chevron.right" : {
+      "height" : 14,
+      "width" : 10.5,
+      "x" : 127.75,
+      "y" : 305.5
+    },
+    "small-circle" : {
+      "height" : 15.5,
+      "width" : 15.5,
+      "x" : 225.25,
+      "y" : 304.75
+    },
+    "small-ellipsis" : {
+      "height" : 5,
+      "width" : 14.5,
+      "x" : 275.75,
+      "y" : 339
+    },
+    "small-heart.fill" : {
+      "height" : 14.5,
+      "width" : 16.5,
+      "x" : 74.75,
+      "y" : 305.25
+    },
+    "small-iphone" : {
+      "height" : 16.5,
+      "width" : 14,
+      "x" : 126,
+      "y" : 333.25
+    },
+    "small-line.3.horizontal" : {
+      "height" : 9,
+      "width" : 16.5,
+      "x" : 74.75,
+      "y" : 337
+    },
+    "small-mic" : {
+      "height" : 16.5,
+      "width" : 14,
+      "x" : 176,
+      "y" : 333.25
+    },
+    "small-plus.circle.fill" : {
+      "height" : 15.5,
+      "width" : 15.5,
+      "x" : 275.25,
+      "y" : 304.75
+    },
+    "small-star" : {
+      "height" : 16.5,
+      "width" : 17,
+      "x" : 24.5,
+      "y" : 304.25
+    },
+    "small-trash" : {
+      "height" : 17,
+      "width" : 15,
+      "x" : 225.5,
+      "y" : 333
+    }
+  },
+  "size" : {
+    "height" : 560,
+    "width" : 320
+  }
+}
