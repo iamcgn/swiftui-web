@@ -207,7 +207,22 @@ top with a back button (the delegate's `topColumnForCollapsing…` returning `.p
 its column back. Frames exact in every state; UIKit Tier C ≤ 0.26 %, Tier B 11/11.
 `SplitViewControllerTests`.
 
-Open: the sidebar's pan gesture (`presentsWithGesture`), the inspector column,
+The sidebar pan (2026-12-27, `SplitViewSidebarPanTests`): with `presentsWithGesture` on and
+the split view expanded, a horizontal pan that starts within 20 pt of the primary's edge while
+a leading column is hidden reveals it, and a pan toward that edge that starts on a column
+laid over the secondary (dimming it) hides it; a tiled sidebar keeps its horizontal pans for
+its rows (swipe actions). On release, a pan past 40 % of the moving column's width or a flick
+faster than 500 pt/s commits through `show(_:)` / `hide(_:)` (so the delegate hears
+`willShow` / `willHide` and the mode follows the split behaviour); a shorter, slower one leaves
+the columns as they were. Three columns move one at a time: a reveal brings the supplementary,
+then the primary; a conceal hides the primary, then an overlaid supplementary. A pan that starts on the
+secondary, away from the edge or mostly vertical is not the split view's. A column whose stack
+has a screen to go back to keeps the edge for its back swipe, and a navigation controller's
+back swipe now begins only when there is a screen to go back to, as UIKit's does, so at a
+stack's root the edge reveals the sidebar. Not done: the column following the finger (it moves
+on release), a trailing primary's back-swipe interplay.
+
+Open: the inspector column,
 `twoDisplaceSecondary`'s slide (laid out as tiled), the mode transitions' animation, the
 sidebar background style, the primary's minimum and maximum from the width (automatic
 dimensions are the measured constants), three tiled columns' exact threshold.
