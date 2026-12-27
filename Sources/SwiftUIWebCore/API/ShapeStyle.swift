@@ -469,11 +469,12 @@ extension _ShadowShapeStyle: _ShadowedStyle {
             // A stroke's inner shadow keeps its radius (`paint/shadow-targets`, a border).
             let radius = stroked ? shadow.radius : inside, x = shadow.x, y = shadow.y
             let reach = 3 * radius + abs(x) + abs(y) + 2
-            var outside = Path(outline.boundingRect.insetBy(dx: -2 * reach, dy: -2 * reach))
-            outside.addPath(outline)
             // Through a mask rather than a clip: a painter's group is no larger than the clip
-            // it opens under, which would cut the caster off.
+            // it opens under, which would cut the casters off. They end where the blur's
+            // bounds do, three sigmas and the move out: nothing is drawn outside those.
             let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
+            var outside = Path(box)
+            outside.addPath(outline)
             list.append(.beginMask(bounds: box))
             if let coverage { coverage(&list) } else { list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill)) }
             list.append(.beginMasked)
@@ -487,7 +488,7 @@ extension _ShadowShapeStyle: _ShadowedStyle {
             if let coverage {
                 // What is drawn has no one outline (a symbol's fill and stroke): the casters
                 // are everything less what both the drawing and the moved drawing cover.
-                list.append(.fillRect(box.insetBy(dx: -reach, dy: -reach), opaque))
+                list.append(.fillRect(box, opaque))
                 list.append(.beginBlend(.destinationOut, bounds: box))
                 if both {
                     list.append(.beginMask(bounds: box))
@@ -502,7 +503,9 @@ extension _ShadowShapeStyle: _ShadowedStyle {
                 list.append(.endGroup)
             } else {
                 if both { list.append(.fillPath(outside, opaque, eoFill: true)) }
-                list.append(.fillPath(outside.offsetBy(dx: x, dy: y), opaque, eoFill: true))
+                var moved = Path(box)
+                moved.addPath(outline.offsetBy(dx: x, dy: y))
+                list.append(.fillPath(moved, opaque, eoFill: true))
             }
             list.append(.endGroup)
             list.append(.endGroup)
