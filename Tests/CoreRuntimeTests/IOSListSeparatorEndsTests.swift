@@ -76,17 +76,28 @@ import SwiftUIWebHeadless
         #expect(icon.midX == 48)    // centred in the 24 pt slot
     }
 
-    /// macOS keeps its row-wide lines unless the row sets a guide.
-    @Test func macOSFollowsOnlyExplicitGuides() throws {
+    /// macOS 27.0.1 draws the same ends (list/separator-leading: 54 after the swatch, 56 for the
+    /// guide at 40, 16 … 304 otherwise).
+    @Test func macOSStartsAtTheFirstTextToo() throws {
         let r = mounted(List {
-            HStack { Color.red.frame(width: 30, height: 20); Text("Apple") }
+            HStack { Color.red.frame(width: 30, height: 12); Text("Apple")._probe("text") }
             Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }
+            HStack { Text("Apple"); Spacer() }.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 40 }
             Text("Apple")
         }, iOS: false)
-        let found = lines(r)
-        try #require(found.count == 2, "\(found)")
-        #expect(found[1].lowerBound - found[0].lowerBound == 40)
-        #expect(found[0].upperBound == found[1].upperBound)
+        let found = lines(r), text = try #require(r.probeFrames["text"])
+        try #require(found.count == 3, "\(found)")
+        #expect(found.map(\.lowerBound) == [text.minX, 56, 16])
+        #expect(found.map(\.upperBound) == [304, 304, 264])
+        #expect(text.minX == 54)
+    }
+
+    /// iOS 27.2 (ios/picker/basic): a segmented picker's titles are regular, the selected one medium.
+    @Test func segmentTitlesAreRegularAndTheSelectedOneMedium() {
+        let r = mounted(Picker("Size", selection: .constant(2)) { Text("Small").tag(1); Text("Medium").tag(2) }.pickerStyle(.segmented))
+        let texts = r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("drawText(") }
+        #expect(texts.contains { $0.hasPrefix("drawText(\"Small\" system 13 w400 ") }, "\(texts)")
+        #expect(texts.contains { $0.hasPrefix("drawText(\"Medium\" system 13 w500 ") }, "\(texts)")
     }
 }
 #endif

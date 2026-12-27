@@ -155,8 +155,11 @@ extension PlatformMetricsTable {
         t.segmentedSelectedIsWhite = true
         t.segmentedTextAlpha = 1
         t.segmentedSelectedTextAlpha = 1
-        t.segmentedFontWeight = 500
-        t.segmentedSelectedFontWeight = 600
+        // iOS 27.2 (ios/picker/basic): unselected titles in regular, the selected one in medium
+        // (ink of "Small" 395 against SF 13 pt regular's 387 and medium's 463; iOS 26 drew
+        // medium and semibold).
+        t.segmentedFontWeight = 400
+        t.segmentedSelectedFontWeight = 500
         t.segmentedTextTop = 8
         // Lists and forms: inset grouped cards on a grey ground, 56 pt rows (ios/list/basic, ios/form/basic).
         t.listRowMinimumHeight = 56
@@ -165,7 +168,6 @@ extension PlatformMetricsTable {
         t.listLabelIconWidth = 24
         t.listLabelIconSpacing = 16
         t.listLabelIconScale = .large
-        t.listSeparatorStartsAtText = true                              // 74 after a 30 pt swatch, 76 in a label row, 66 for a text padded 30
         t.listLabelIsTitleHeight = true                                 // row2: a 28.5 pt gear, the label 24.5, the row 56
         t.controlsUsePlainSpacing = true                                // ios/layout/controls
         t.menuIsPlainLabel = true                                       // ios/menu/basic: "Options" is 62 wide, its body label

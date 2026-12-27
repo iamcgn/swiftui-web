@@ -278,13 +278,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 let available = max(0, contentWidth - insets.leading - insets.trailing)
                 let size = element.node.sizeThatFits(ProposedViewSize(width: available, height: nil))
                 var height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight, size.height + insets.top + insets.bottom)
-                // iOS rounds a row's height up to a whole pixel and centres the content in it
+                // A row's height is rounded up to a whole pixel and the content centred in it
                 // (ios/dark/form-controls: a 55.31 pt gauge makes an 85.5 pt row at 2x, the
-                // gauge 15.1 below its top).
-                if iOSLayout {
-                    let scale = max(1, environment.displayScale)
-                    height = (height * scale - 0.001).rounded(.up) / scale
-                }
+                // gauge 15.1 below its top; macOS 27.0.1, list/separator-leading: 28.74 and
+                // 16.2 pt of content make 37 and 24.5 pt rows).
+                let scale = max(1, environment.displayScale)
+                height = (height * scale - 0.001).rounded(.up) / scale
                 element.frame = CGRect(x: 0, y: y, width: width, height: height)
                 let contentY = y + (height - size.height) / 2
                 let shift = swipe?.row == index ? presentedSwipeOffset(swipe!) : 0
@@ -746,9 +745,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     /// when the row can be deleted, three grey lines at its trailing edge when it can be moved.
     private func paintEditAccessories(for element: Element, into list: inout DisplayList, context: PaintContext) {
         let midY = element.frame.midY
+        // The disc's top sits on the pixel at or under the row's centre less half its size.
+        let scale = max(1, environment.displayScale)
+        func discTop(_ size: CGFloat) -> CGFloat {
+            let top = context.origin.y + midY - size / 2
+            return (top * scale - 0.001).rounded(.up) / scale - context.origin.y
+        }
         if selectionCircles, let id = selectionValue(of: element), let selection = view.selection {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
+            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: discTop(size), width: size, height: size))
             if selection.isSelected(id) {
                 list.append(.fillPath(Path(ellipseIn: disc), PlatformMetrics.listSelectionCircleFill))
                 var check = Path()
@@ -762,7 +767,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         } else if canDelete(element) {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
+            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: discTop(size), width: size, height: size)
             list.append(.fillPath(Path(ellipseIn: context.absoluteRect(disc)), PlatformMetrics.listEditCircleFill))
             let minus = PlatformMetrics.listEditMinusSize
             // The minus turns a quarter turn into a bar while the row's Delete is revealed.

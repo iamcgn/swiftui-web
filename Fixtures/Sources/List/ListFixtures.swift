@@ -158,5 +158,24 @@ public enum ListFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo]
+    /// Where a row's separator starts and ends on macOS: the rows of `ios/list/separator-leading`.
+    public static let separatorLeading = Fixture("list/separator-leading", size: CGSize(width: 320, height: 360)) {
+        List {
+            Text("Apple").probe("r0")
+            HStack { Color.red.frame(width: 30, height: 12); Text("Apple").probe("t1") }.probe("r1")
+            Label { Text("Apple").probe("t2") } icon: { Color.blue.frame(width: 12, height: 12).probe("i2") }.probe("r2")
+            HStack { Text("One").probe("t3"); Spacer(); Text("Apple") }.probe("r3")
+            HStack { Color.red.frame(width: 30, height: 12); Text("Apple").probe("t4") }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }.probe("r4")
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }.probe("r5")
+            HStack { Text("Apple"); Spacer() }.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 40 }.probe("r6")
+            VStack(alignment: .leading) { Color.red.frame(width: 60, height: 8); Text("Apple").padding(.leading, 30).probe("t7") }.probe("r7")
+            Color.green.frame(height: 12).probe("r8")
+            Color.green.frame(height: 16.2).probe("r8b")
+            Text("Apple").probe("r9")
+        }
+        .probe("list")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo, separatorLeading]
 }

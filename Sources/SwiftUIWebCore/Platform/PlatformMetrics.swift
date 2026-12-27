@@ -205,7 +205,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLabelIconWidth: CGFloat = 16                        // 13 pt font; list/basic `label`
     package var listLabelIconSpacing: CGFloat = 6
     package var listLabelIconScale: Image.Scale? = nil                  // iOS: .large (ios/label/list)
-    package var listSeparatorStartsAtText = false                       // iOS 27.2: at the row's first text (ios/list/separator-leading)
+    package var listSeparatorStartsAtText = true                        // macOS 27.0.1 and iOS 27.2: at the row's first text (list/separator-leading, ios/list/separator-leading)
     package var listLabelIsTitleHeight = false                          // iOS 27.2: the icon overflows the title's line (ios/label/list)
     package var listIdealWidth: CGFloat = 200                           // unverified
 
@@ -480,13 +480,18 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // iOS edit mode (ios/list/editing): the delete circle and the reorder grip.
     package var listEditLeadingInset: CGFloat = 0                 // iOS 40: the row content moves right of the delete circle
     package var listEditGripWidth: CGFloat = 0                    // iOS 40: the reorder grip's slot at the trailing edge
-    package var listEditCircleSize: CGFloat = 22                  // the red disc, 17 in from the card's edge, centred on the row
-    package var listEditCircleInset: CGFloat = 17
-    package var listEditCircleFill: RGBA = RGBA(r: 255, g: 58, b: 62)
-    package var listEditMinusSize: CGSize = CGSize(width: 10.5, height: 2)
-    package var listEditGripLineSize: CGSize = CGSize(width: 21.5, height: 1)   // three lines 5 apart, 18 in from the card's trailing edge
-    package var listEditGripPitch: CGFloat = 5
-    package var listEditGripTrailingInset: CGFloat = 18
+    // iOS 27.2 (ios/list/editing, ios/list/multiselect): the red disc 21.5 across, 21 in from
+    // the card's edge (37 … 58.5), its top on the pixel under the row's centre − 10.75 (62 …
+    // 83.5 in a row centred on 72.5); the minus 10.5 × 1.5 at its centre.
+    package var listEditCircleSize: CGFloat = 21.5
+    package var listEditCircleInset: CGFloat = 21
+    package var listEditCircleFill: RGBA = RGBA(r: 255, g: 56, b: 60)
+    package var listEditMinusSize: CGSize = CGSize(width: 10.5, height: 1.5)
+    // The grip: three 21.5 × 1.5 lines 4.75 apart about the row's centre, 21.5 in from the
+    // card's trailing edge (261 … 282.5; rows 67 … 68.5, 71.75 … 73.25, 76.5 … 78).
+    package var listEditGripLineSize: CGSize = CGSize(width: 21.5, height: 1.5)
+    package var listEditGripPitch: CGFloat = 4.75
+    package var listEditGripTrailingInset: CGFloat = 21.5
     package var listEditGripFill: RGBA = RGBA(r: 197, g: 197, b: 199)
     package var listSelectionCircleFill: RGBA = RGBA(r: 59, g: 134, b: 247)     // ios/list/multiselect (iOS 27): the checked circle; the ring is the grip grey
     package var listSelectionCircleStroke: CGFloat = 1.5
