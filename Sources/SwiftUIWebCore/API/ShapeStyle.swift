@@ -409,6 +409,7 @@ package protocol _ShadowedStyle {
     var _shadowBase: any ShapeStyle { get }
     /// Whether this style or one under it has a drop shadow.
     var _castsDrop: Bool { get }
+    var _isDrop: Bool { get }
     func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
 }
 
@@ -417,6 +418,10 @@ extension _ShadowShapeStyle: _ShadowedStyle {
     package var _castsDrop: Bool {
         if case .drop = shadow.kind { return true }
         return (base as? any _ShadowedStyle)?._castsDrop ?? false
+    }
+    package var _isDrop: Bool {
+        if case .drop = shadow.kind { return true }
+        return false
     }
     /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
     /// style's shadow.
@@ -445,9 +450,10 @@ extension _ShadowShapeStyle: _ShadowedStyle {
                 paint(&list, base)
             }
         }
-        if !environment.platformProfile.isIOS, case .drop = shadow.kind, let chained = base as? any _ShadowedStyle, chained._castsDrop {
-            // On a Mac a second drop shadow is not drawn, and the first is as if it were not
-            // there (`paint/shadow-targets`); an iPhone draws both (`ios/drawing/shadow-targets`).
+        if !environment.platformProfile.isIOS, case .drop = shadow.kind, let chained = base as? any _ShadowedStyle, chained._isDrop {
+            // On a Mac a drop shadow directly over another is not drawn, and the first is as if
+            // it were not there (`paint/shadow-targets`); with an inner shadow between them
+            // both are (`paint/shadow-bases`). An iPhone draws both (`ios/drawing/shadow-targets`).
             chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: nested, stroked: stroked, coverage: coverage, environment: environment, into: &list, base: paint)
             return
         }
@@ -455,6 +461,24 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         let nested = nested || base is any _ShadowedStyle
         switch shadow.kind {
         case .drop:
+            if !nested, !isIOS, coverage == nil, !(base is any _GradientStyle), !(base is any _BlendedStyle), base.resolveColor(in: environment).alpha < 1 {
+                // A base that is not opaque (a colour with an opacity, a hierarchical level):
+                // its shadow is a nested one's, moved down and at half the radius, as faint as
+                // the base, and not seen through the shape (`paint/shadow-bases`).
+                let reach = 3 * inside + abs(shadow.x) + abs(shadow.y) + 2
+                let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
+                var outside = Path(box)
+                outside.addPath(outline)
+                list.append(.beginMask(bounds: box))
+                list.append(.fillPath(outside, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: true))
+                list.append(.beginMasked)
+                list.append(.beginShadow(color, radius: inside, offset: CGSize(width: shadow.x, height: shadow.y)))
+                inner(&list)
+                list.append(.endGroup)
+                list.append(.endGroup)
+                inner(&list)
+                return
+            }
             if nested {
                 list.append(.beginShadow(color, radius: inside, offset: CGSize(width: shadow.x, height: shadow.y)))
             } else {

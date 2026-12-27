@@ -432,6 +432,42 @@ public enum PaintFixtures {
         .background(Color.white)
     }
 
+    /// Shadow styles on bases that are not one colour, and three of them
+    /// (`paint/shadow-bases`). Row 0: a gradient with a drop shadow, a gradient with an inner
+    /// shadow, a stroked gradient with a drop shadow, three shadows (drop, inner, drop).
+    /// Row 1: a canvas shading of a gradient with a drop shadow, one with an inner shadow, a
+    /// hierarchical level with a drop shadow, a translucent colour with a drop shadow.
+    public static let shadowBases = Fixture("paint/shadow-bases", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) { shadowBaseSamples(0..<4) }
+            HStack(spacing: 20) { shadowBaseSamples(4..<8) }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    @MainActor @ViewBuilder static func shadowBaseSamples(_ range: Range<Int>) -> some View {
+        let gradient = LinearGradient(colors: [.yellow, .red], startPoint: .leading, endPoint: .trailing)
+        ForEach(Array(range), id: \.self) { index in
+            switch index {
+            case 0: RoundedRectangle(cornerRadius: 10).fill(gradient.shadow(.drop(radius: 3, y: 4))).frame(width: 60, height: 40).frame(width: 80, height: 60).probe("gradientDrop")
+            case 1: RoundedRectangle(cornerRadius: 10).fill(gradient.shadow(.inner(radius: 4, y: 4))).frame(width: 80, height: 60).probe("gradientInner")
+            case 2: Capsule().stroke(gradient.shadow(.drop(radius: 2, y: 3)), lineWidth: 8).frame(width: 56, height: 36).frame(width: 80, height: 60).probe("gradientStroke")
+            case 3: RoundedRectangle(cornerRadius: 10).fill(Color.teal.shadow(.drop(color: .red, radius: 2, x: -5)).shadow(.inner(color: .white, radius: 2, y: 3)).shadow(.drop(color: .green, radius: 2, x: 5))).frame(width: 56, height: 44).frame(width: 80, height: 60).probe("three")
+            case 4:
+                Canvas { context, size in
+                    context.fill(Path(roundedRect: CGRect(x: 10, y: 8, width: 60, height: 40), cornerRadius: 8), with: .style(gradient.shadow(.drop(radius: 3, y: 4))))
+                }.frame(width: 80, height: 60).probe("canvasGradientDrop")
+            case 5:
+                Canvas { context, size in
+                    context.fill(Path(roundedRect: CGRect(x: 10, y: 10, width: 60, height: 40), cornerRadius: 8), with: .style(gradient.shadow(.inner(radius: 4, y: 3))))
+                }.frame(width: 80, height: 60).probe("canvasGradientInner")
+            case 6: RoundedRectangle(cornerRadius: 10).fill(.secondary.shadow(.drop(radius: 3, y: 4))).frame(width: 60, height: 40).frame(width: 80, height: 60).foregroundStyle(.blue).probe("levelDrop")
+            default: RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.4).shadow(.drop(radius: 3, y: 4))).frame(width: 60, height: 40).frame(width: 80, height: 60).probe("translucentDrop")
+            }
+        }
+    }
+
     /// The same on iOS, two to a row (`ios/drawing/shadow-targets`).
     public static let iOSShadowTargets = Fixture("ios/drawing/shadow-targets", size: CGSize(width: 220, height: 340)) {
         VStack(spacing: 20) {
@@ -464,7 +500,7 @@ public enum PaintFixtures {
         }
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, iOSShadowTargets]
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, shadowBases, iOSShadowTargets]
 }
 
 /// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.

@@ -311,8 +311,27 @@ could not tell apart): it is drawn as a blurred group through a mask of the shap
 symbol cells are 1055 and 356 pixels off of the 0.49 %: the symbols' outlines are stand-ins.
 
 Not measured: a shadow style on text (ours: the base style), on a symbol in a rendering
-mode with several colours, three or more shadows (canvas strokes and transforms are in
-`canvas/style-strokes`, Canvas.md), either platform at 1x or 3x.
+mode with several colours (canvas strokes and transforms are in `canvas/style-strokes`,
+Canvas.md; other bases and three shadows in `paint/shadow-bases`, below), either platform at
+1x or 3x.
+
+### Other bases, and three shadows (macOS 27.0.1, `paint/shadow-bases`, 2026-12-27)
+
+Eight cells, captured twice with identical pixels. 7.04 % of pixels off before, 0.05 % now;
+Tier A exact.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A gradient with a drop shadow, with an inner shadow, stroked with a drop shadow | as a colour: the drop shadow up at its radius, the inner one at half | the same |
+| `Color.blue.opacity(0.4).shadow(.drop(radius: 3, y: 4))` and `.secondary.shadow(…)` | the shadow falls down, at half the radius, as faint as the base (34 and 42 of 255 at the same place for 40 % and 50 %), and is not seen through the shape: the fill is the plain 40 % blue over the page | up, at the radius, seen through the shape |
+| Drop, inner, drop | both drop shadows are drawn (half radius, as nested ones) with the inner one | the outer drop shadow left out, as when it is directly over another |
+| A canvas shading of a gradient with a drop shadow | the gradient over its shadow | black |
+| A canvas shading of a gradient with an inner shadow | the gradient alone, no shadow | black with a shadow |
+
+Not measured: a gradient with translucent stops under a drop shadow (ours: as an opaque one),
+a translucent base under an inner shadow or on a stroke or symbol, a gradient with both kinds
+of shadow in a canvas (ours draws both), iOS for all of these (ours: unchanged there, except
+the canvas gradient, which is painted on both).
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 

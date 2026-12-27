@@ -327,8 +327,8 @@ Eight canvases of 80 by 60, captured twice, identical; 2.98 % of pixels before, 
 | A fill with a drop shadow style under a scale of 1.5 | the move and the blur scaled with the context | neither scaled |
 | The same under a quarter turn, the shadow moved along x | the shadow falls down the page: the move is turned with the context | to the right |
 
-Not measured: a shadow style with a gradient base in a canvas (ours: the base's colour), an
-inner shadow under a scale, iOS.
+A shadow style with a gradient base is in `paint/shadow-bases` (Paint.md): the gradient over
+a drop shadow, and no inner shadow at all. Not measured: an inner shadow under a scale, iOS.
 
 ## Not yet covered
 

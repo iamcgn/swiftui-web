@@ -578,6 +578,31 @@ import SwiftUIWebHeadless
     /// Styles on canvas strokes (`canvas/style-strokes`): a gradient style is laid out in the
     /// path's box and turned with the context; a style with shadows casts them from the
     /// stroke's outline, and under a turn or a scale in the context's space.
+    /// `paint/shadow-bases` (macOS 27.0.1): a base that is not opaque casts a nested shadow
+    /// kept outside the shape; drop shadows with an inner one between them are both drawn;
+    /// a canvas paints a gradient under a drop shadow and draws no inner shadow on one.
+    @Test func shadowStylesOnOtherBases() {
+        func all(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)) }
+        let faint = all(Rectangle().fill(Color.blue.opacity(0.4).shadow(.drop(radius: 4, y: 3))))
+        let shadow = faint.firstIndex { $0.hasPrefix("beginShadow") }, mask = faint.firstIndex { $0.hasPrefix("beginMask(") }
+        #expect(mask != nil && shadow != nil && mask! < shadow! && faint[shadow!].contains("r=2") && faint[shadow!].contains("dy=3"), "\(faint)")
+        let level = all(Rectangle().fill(.secondary.shadow(.drop(radius: 4, y: 3))))
+        #expect(level.contains { $0.hasPrefix("beginMask(") } && level.contains { $0.hasPrefix("beginShadow") && $0.contains("r=2") }, "\(level)")
+        let opaque = all(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3))))
+        #expect(!opaque.contains { $0.hasPrefix("beginMask(") }, "\(opaque)")
+        let three = all(Rectangle().fill(Color.teal.shadow(.drop(radius: 2, x: -5)).shadow(.inner(radius: 2, y: 3)).shadow(.drop(radius: 2, x: 5))))
+        let drops = three.filter { $0.hasPrefix("beginShadow") }
+        #expect(drops.count == 2 && drops.allSatisfy { $0.contains("r=1") } && three.contains { $0.hasPrefix("beginFilter") }, "\(three)")
+        func canvas(_ style: some ShapeStyle) -> [String] {
+            render(Canvas { context, _ in context.fill(Path(CGRect(x: 10, y: 10, width: 40, height: 20)), with: .style(style)) }.frame(width: 100, height: 100))
+        }
+        let gradient = LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+        let dropped = canvas(gradient.shadow(.drop(radius: 4, y: 3)))
+        #expect(dropped.contains { $0.hasPrefix("beginShadow") } && dropped.contains { $0.contains("radient") } && !dropped.contains { $0.hasPrefix("fillPath(") && $0.contains("#000000") }, "\(dropped)")
+        let inner = canvas(gradient.shadow(.inner(radius: 4, y: 3)))
+        #expect(!inner.contains { $0.hasPrefix("beginFilter") || $0.hasPrefix("beginMask(") } && inner.contains { $0.contains("radient") }, "\(inner)")
+    }
+
     @Test func canvasStrokesTakeStylesAsFillsDo() {
         func commands(_ draw: @escaping (inout GraphicsContext) -> Void) -> [String] {
             render(Canvas { context, _ in draw(&context) }.frame(width: 100, height: 100))

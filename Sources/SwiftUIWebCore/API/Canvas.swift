@@ -602,8 +602,20 @@ public struct GraphicsContext {
         let drawn = moved ? outline.applying(matrix) : outline
         withState(bounds: outline.applying(matrix).boundingRect.insetBy(dx: -40, dy: -40), coverage: nil) { list in
             if !moved { list.append(.save); list.append(.concat(matrix)) }
-            shadowed._paintShadowed(drawn, eoFill: eoFill, bounds: drawn.boundingRect, nested: true, stroked: stroked, coverage: nil, environment: environment, into: &list) { list, base in
-                list.append(.fillPath(drawn, base.resolveColor(in: environment), eoFill: eoFill))
+            // A gradient under the shadows is laid out in the outline's box; an inner shadow
+            // on one is not drawn in a canvas (measured, `paint/shadow-bases`).
+            var root: any ShapeStyle = shadowed._shadowBase
+            while let next = root as? any _ShadowedStyle { root = next._shadowBase }
+            if root is any _GradientStyle, !shadowed._castsDrop {
+                AnyShapeStyle(root)._fill(drawn, in: drawn.boundingRect, eoFill: eoFill, environment: environment, scale: 1, into: &list)
+            } else {
+                shadowed._paintShadowed(drawn, eoFill: eoFill, bounds: drawn.boundingRect, nested: true, stroked: stroked, coverage: nil, environment: environment, into: &list) { list, base in
+                    if base is any _GradientStyle {
+                        AnyShapeStyle(base)._fill(drawn, in: drawn.boundingRect, eoFill: eoFill, environment: environment, scale: 1, into: &list)
+                    } else {
+                        list.append(.fillPath(drawn, base.resolveColor(in: environment), eoFill: eoFill))
+                    }
+                }
             }
             if !moved { list.append(.restore) }
         }
