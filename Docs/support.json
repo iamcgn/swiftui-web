@@ -1156,10 +1156,11 @@
         {
           "api": "frame",
           "status": "partial",
-          "notes": "Fixed and flexible forms exact; Tier B (Chromium) within tolerance. A flexible frame offered nothing (under fixedSize, in a scroll view) offers its content the size it resolved to, so a colour fills a minimum and is capped by a maximum (layout/flex-frame-unsized, ios/layout/flex-frame-unsized, macOS 27.0.1 and iOS 27.2, 2026-12-26)",
+          "notes": "Fixed and flexible forms exact; Tier B (Chromium) within tolerance. Around content larger than its offer a frame with a maximum alone is as large as the content (up to the maximum) and one with a minimum alone keeps the offer (layout/flex-frame-overflow, macOS 27.0.1, 2026-12-26). A flexible frame offered nothing (under fixedSize, in a scroll view) offers its content the size it resolved to, so a colour fills a minimum and is capped by a maximum (layout/flex-frame-unsized, ios/layout/flex-frame-unsized, macOS 27.0.1 and iOS 27.2, 2026-12-26)",
           "fixtures": [
             "layout/frame-fixed",
             "layout/frame-flex",
+            "layout/flex-frame-overflow",
             "layout/flex-frame-unsized",
             "ios/layout/flex-frame-unsized"
           ]

@@ -33,7 +33,10 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
         ViewThatFits(in: .vertical) {
             _UnavailableColumn(label: label, description: description, actions: actions, showsIcon: true)
             _UnavailableColumn(label: label, description: description, actions: actions, showsIcon: false)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // A minimum beside the maximum: the frame is the height on offer even when the
+                // column is taller, so the column still starts at the top (a maximum alone
+                // would grow to the column and be centred, layout/flex-frame-overflow).
+                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity)
     }
