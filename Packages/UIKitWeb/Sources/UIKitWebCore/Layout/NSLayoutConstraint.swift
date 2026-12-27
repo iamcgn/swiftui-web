@@ -560,8 +560,22 @@ extension UIView {
         return result
     }
 
-    public var hasAmbiguousLayout: Bool { false }
-    public func exerciseAmbiguityInLayout() {}
+    /// Whether the constraints on this view leave its frame open: another frame satisfies them
+    /// as well as the solved one (a probe weaker than any constraint moves it, either way).
+    /// A view that translates its autoresizing mask is never ambiguous.
+    public var hasAmbiguousLayout: Bool {
+        ambiguousFrame(pull: 1000) != nil || ambiguousFrame(pull: -1000) != nil
+    }
+
+    /// Moves an ambiguously laid out view to another frame its constraints allow, alternating
+    /// which way each call (UIKit picks among the valid frames too). The frame stays until the
+    /// next layout pass solves the tree again. A view that isn't ambiguous stays put.
+    public func exerciseAmbiguityInLayout() {
+        let first: Double = layoutState.exercisedForward ? -1000 : 1000
+        layoutState.exercisedForward.toggle()
+        guard let frame = ambiguousFrame(pull: first) ?? ambiguousFrame(pull: -first) else { return }
+        self.frame = frame
+    }
 
     // MARK: The update-constraints pass
 

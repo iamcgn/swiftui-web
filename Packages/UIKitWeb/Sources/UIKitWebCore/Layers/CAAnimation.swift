@@ -93,7 +93,10 @@ open class CAAnimation {
         guard !entries.isEmpty else { return nil }
         let frozen = speed == 0
         let rate = speed > 0 ? Double(speed) : 1
-        let begin = beginTime > 0 && !frozen ? beginTime - layer.convertTime(layerMediaTime(), from: nil) : 0
+        // Only a beginTime of 0 means now. A negative one is a time like any other: early in
+        // the page's life the media clock is still small, so a stagger written as
+        // CACurrentMediaTime() - 0.25 can come out below zero and still starts part way.
+        let begin = beginTime != 0 && !frozen ? beginTime - layer.convertTime(layerMediaTime(), from: nil) : 0
         let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
         group.isFrozen = frozen
