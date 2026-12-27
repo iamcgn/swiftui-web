@@ -165,9 +165,9 @@ extension VectorizedChartContent {
         _vectorized { element, record in record.lineStyle = element[keyPath: keyPath] }
     }
 
-    /// Line styles by a category (accepted; each line keeps its own style, as `lineStyle(by:)`).
+    /// Line styles by a category, as `lineStyle(by:)`.
     public func lineStyle(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.styleSeries = value.plottable(element).plotValue.seriesName }
     }
 
     /// Dodges marks that share a band by their element's category.
@@ -176,7 +176,8 @@ extension VectorizedChartContent {
     }
 
     public func symbol(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, record in
+        _vectorized { element, record in
+            record.symbolSeries = value.plottable(element).plotValue.seriesName
             if record.kind == .line, record.symbolSize == nil { record.symbolSize = _defaultSymbolArea }
         }
     }
@@ -193,9 +194,9 @@ extension VectorizedChartContent {
         }
     }
 
-    /// Symbol sizes by a category (accepted; symbols keep their size, as `symbolSize(by:)`).
+    /// Symbol sizes by a value, as `symbolSize(by:)`.
     public func symbolSize(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.sizeValue = value.plottable(element).plotValue }
     }
 
     /// Leaves out of what assistive technology reads each mark whose element says so.

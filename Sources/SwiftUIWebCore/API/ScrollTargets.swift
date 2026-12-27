@@ -748,18 +748,28 @@ public struct ScrollDismissesKeyboardMode: Hashable, Sendable {
     public static let never = ScrollDismissesKeyboardMode(role: .never)
 }
 
+package struct DefaultScrollAnchorPlainKey: EnvironmentKey { package static let defaultValue: UnitPoint? = nil }
 package struct ScrollDismissesKeyboardModeKey: EnvironmentKey { package static let defaultValue = ScrollDismissesKeyboardMode.automatic }
 
 extension EnvironmentValues {
-    /// The anchor kept as the content size changes (`defaultScrollAnchor(_:for: .sizeChanges)`).
+    /// The anchor given without a role (`defaultScrollAnchor(_:)`): it stands for every role
+    /// that has none of its own (measured, `scroll/anchor-plain`).
+    package var _defaultScrollAnchorPlain: UnitPoint? {
+        get { self[DefaultScrollAnchorPlainKey.self] }
+        set { self[DefaultScrollAnchorPlainKey.self] = newValue }
+    }
+
+    /// The anchor kept as the content size changes (`defaultScrollAnchor(_:for: .sizeChanges)`,
+    /// or the anchor given without a role).
     package var _defaultScrollAnchorForSizeChanges: UnitPoint? {
-        get { self[DefaultScrollAnchorSizeChangesKey.self] }
+        get { self[DefaultScrollAnchorSizeChangesKey.self] ?? _defaultScrollAnchorPlain }
         set { self[DefaultScrollAnchorSizeChangesKey.self] = newValue }
     }
 
-    /// The anchor aligning short content (`defaultScrollAnchor(_:for: .alignment)`).
+    /// The anchor aligning short content (`defaultScrollAnchor(_:for: .alignment)`, or the
+    /// anchor given without a role).
     package var _defaultScrollAnchorForAlignment: UnitPoint? {
-        get { self[DefaultScrollAnchorAlignmentKey.self] }
+        get { self[DefaultScrollAnchorAlignmentKey.self] ?? _defaultScrollAnchorPlain }
         set { self[DefaultScrollAnchorAlignmentKey.self] = newValue }
     }
 

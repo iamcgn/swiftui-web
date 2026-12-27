@@ -1,0 +1,69 @@
+{
+  "fixture" : "charts\/scale-types",
+  "frames" : {
+    "bandPadding" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 464
+    },
+    "log" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 16
+    },
+    "logDomain" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 464
+    },
+    "logX" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 352
+    },
+    "power" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 128
+    },
+    "reversed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 352
+    },
+    "squareRoot" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 16
+    },
+    "symmetricLog" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 128
+    },
+    "xPadding" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 240
+    },
+    "yPadding" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 240
+    }
+  },
+  "size" : {
+    "height" : 580,
+    "width" : 320
+  }
+}

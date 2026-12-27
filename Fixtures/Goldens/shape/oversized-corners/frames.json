@@ -1,0 +1,57 @@
+{
+  "fixture" : "shape\/oversized-corners",
+  "frames" : {
+    "bothCircular" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 228,
+      "y" : 80
+    },
+    "bothContinuous" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 228,
+      "y" : 12
+    },
+    "squareCircular" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 336,
+      "y" : 80
+    },
+    "squareContinuous" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 336,
+      "y" : 12
+    },
+    "tallCircular" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 120,
+      "y" : 80
+    },
+    "tallContinuous" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 120,
+      "y" : 12
+    },
+    "wideCircular" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 12,
+      "y" : 80
+    },
+    "wideContinuous" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 12,
+      "y" : 12
+    }
+  },
+  "size" : {
+    "height" : 152,
+    "width" : 448
+  }
+}

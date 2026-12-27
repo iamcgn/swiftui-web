@@ -164,7 +164,7 @@ package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<
     }
 
     /// A header whose section has scrolled past the visible start sticks there until the
-    /// section ends (its end, or the next header, pushes it off); a footer whose section has
+    /// section's footer (or its end, or the next header) pushes it off; a footer whose section has
     /// come into view sticks at the visible end until its own place scrolls up to it.
     private func pin() {
         for node in pinnedNodes { node.paintsDeferred = false }
@@ -181,7 +181,10 @@ package final class LazyContainerNode<Content: View>: LayoutNode<_LazyContainer<
             guard let bounds = extent(of: section.all) else { continue }
             if pinned.contains(.sectionHeaders), let header = extent(of: section.header) {
                 let length = header.end - header.start
-                var limit = bounds.end - length
+                // The section's footer pushes the header off: the header stays above the footer's
+                // own place, pinned footers or not (`lazy/pinned-push`, `lazy/pinned-push-headers`:
+                // with the footer at 14 a 24 pt header lies at -10).
+                var limit = (extent(of: section.footer)?.start ?? bounds.end) - length
                 if index + 1 < sections.count, let next = extent(of: sections[index + 1].header) { limit = min(limit, next.start - length) }
                 if header.start < visibleStart, bounds.end > visibleStart {
                     let target = min(visibleStart, limit)
