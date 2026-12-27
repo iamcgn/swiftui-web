@@ -349,6 +349,8 @@ extension PlatformMetrics {
     package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillAlpha: Double { current.datePillAlpha }
     package static var datePillGap: CGFloat { current.datePillGap }
+    package static var disabledInk: Color? { current.disabledInk }
+    package static var buttonBorderedDisabledInkScale: Double { current.buttonBorderedDisabledInkScale }
     package static var datePillHeight: CGFloat { current.datePillHeight }
     package static var dateTimePillHeight: CGFloat { current.dateTimePillHeight }
     package static var dateTextSize: CGFloat { current.dateTextSize }

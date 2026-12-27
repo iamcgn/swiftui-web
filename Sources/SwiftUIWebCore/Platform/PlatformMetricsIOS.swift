@@ -12,6 +12,8 @@ extension PlatformMetricsTable {
     package static func applyIOS(to t: PlatformMetricsTable) {
         t.scenePadding = 16                      // not measured on iOS: the default padding, as before
         t.disabledLabelOpacity = 0.24                                   // ios/toggle/basic `disabled`: 52 over the label's 215
+        t.disabledInk = Color(storage: .dynamic(light: RGBA(r: 60, g: 60, b: 67, a: 76.0 / 255), dark: RGBA(r: 235, g: 235, b: 245, a: 76.0 / 255)))
+        t.buttonBorderedDisabledInkScale = 0.75
         // Buttons (ios/button/basic): body labels, 12 pt sideways and 7 pt vertical padding in a capsule.
         t.buttonHorizontalPadding = 12
         t.buttonVerticalPadding = 7

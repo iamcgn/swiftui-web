@@ -394,7 +394,7 @@ struct _ButtonToggleBody: View {
         let metrics = environment.platformProfile.metrics
         let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true)
         let tint = environment._tint ?? Color.accentColor
-        let label = isEnabled ? tint : Color.primary.opacity(metrics.disabledLabelOpacity)
+        let label = isEnabled ? tint : metrics.disabledLabelInk
         return configuration.label
             .font(size.font)
             .foregroundColor(label)

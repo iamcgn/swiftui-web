@@ -106,7 +106,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         var environment = environment
         environment.font = .body
         // macOS keeps a disabled picker's label as it is (button/disabled-inputs `labelledPicker`).
-        if !enabled, isIOS { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
+        if !enabled, isIOS { environment.foregroundColor = PlatformMetrics.current.disabledLabelInk }
         return environment
     }
 
@@ -130,7 +130,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func optionEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = style == .radioGroup ? .body : .system(size: PlatformMetrics.buttonLabelSize)
-        if !enabled { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
+        if !enabled { environment.foregroundColor = PlatformMetrics.current.disabledLabelInk }
         return environment
     }
 
@@ -159,7 +159,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu, .radioGroup:
             if isIOS && style == .menu {
                 // iOS: the value in the accent colour (secondary inside a row), body font.
-                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : environment._tintOrAccent
+                color = !enabled ? PlatformMetrics.current.disabledLabelInk : iOSRow ? Color.secondary : environment._tintOrAccent
                 font = .body
             } else {
                 // macOS under a tint (paint/tint): a pop-up's value in the tint.

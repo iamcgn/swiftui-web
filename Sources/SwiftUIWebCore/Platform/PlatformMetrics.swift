@@ -123,6 +123,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var switchTrackOff = 25.0 / 255
     /// Disabled control labels keep 30 % of their alpha (66/216 for the primary label colour).
     package var disabledLabelOpacity = 0.3
+    /// The ink of a disabled control's label where the platform has a colour for it rather than
+    /// the label's own at `disabledLabelOpacity`. iOS 27.2: tertiaryLabel, (60, 60, 67) or in dark
+    /// (235, 235, 245) at 76/255 (ios/color/tint-states, ios/controls/disabled-more and their dark twins).
+    package var disabledInk: Color? = nil
+    /// The share of `disabledInk` a bordered or prominent button's label keeps over its fill.
+    /// iOS 27.2: the label and the (118, 118, 124) at 41/255 fill read (80, 80, 86) at 89/255
+    /// together, so the label is at 0.224 = 0.75 of its 0.3 (dark: (173, 173, 183) at 121/255).
+    package var buttonBorderedDisabledInkScale = 1.0
 
     // TextField (macOS 26.2: fixtures textfield/basic, textfield/styles; pixels sampled, Docs/elements/TextField.md)
     package var textFieldHeight: CGFloat = 24
