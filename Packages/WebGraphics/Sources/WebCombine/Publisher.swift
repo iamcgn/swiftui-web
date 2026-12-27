@@ -303,7 +303,7 @@ public final class _TimerPublisher: ConnectablePublisher, @unchecked Sendable {
     public func connect() -> any Cancellable {
         if task == nil {
             generation += 1
-            let interval = max(self.interval, 0.001)
+            let interval = Swift.max(self.interval, 0.001)
             task = Task { @MainActor [self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
