@@ -1,0 +1,63 @@
+{
+  "fixture" : "charts\/locale-dates",
+  "frames" : {
+    "acrossYear" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 111
+    },
+    "days" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 317
+    },
+    "hours" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 8
+    },
+    "minutes" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 8
+    },
+    "seconds" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 111
+    },
+    "stack" : {
+      "height" : 420,
+      "width" : 560,
+      "x" : 0,
+      "y" : 0
+    },
+    "strideDay" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 8,
+      "y" : 214
+    },
+    "strideHours" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 317
+    },
+    "strideMonth" : {
+      "height" : 95,
+      "width" : 268,
+      "x" : 284,
+      "y" : 214
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 560
+  }
+}

@@ -495,6 +495,100 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// Date labels under a British locale (`charts/locale-dates`): the fixed calendar with its
+    /// locale set to `en_GB` (weeks still from Sunday). Minutes, hours, seconds, weeks across
+    /// a new year, a stride of days, of months, days, and a stride of hours.
+    public static let localeDates = Fixture("charts/locale-dates", size: CGSize(width: 560, height: 420)) {
+        var british = ChartFixtures.fixedCalendar
+        british.locale = Locale(identifier: "en_GB")
+        british.firstWeekday = 1
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 7, 0, 0), to: (2026, 1, 6, 7, 20, 0), calendar: british).probe("minutes")
+                DateFormChart(from: (2026, 1, 6, 7, 10, 0), to: (2026, 1, 6, 15, 40, 0), calendar: british).probe("hours")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 7, 0, 5), to: (2026, 1, 6, 7, 0, 45), calendar: british).probe("seconds")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0), calendar: british).probe("acrossYear")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 0, 0, 0), to: (2026, 1, 11, 0, 0, 0), calendar: british)
+                    .chartXAxis { AxisMarks(values: .stride(by: .day)) }.probe("strideDay")
+                DateFormChart(from: (2025, 11, 10, 0, 0, 0), to: (2026, 3, 5, 0, 0, 0), calendar: british)
+                    .chartXAxis { AxisMarks(values: .stride(by: .month)) }.probe("strideMonth")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 0, 0, 0), to: (2026, 1, 9, 0, 0, 0), calendar: british).probe("days")
+                DateFormChart(from: (2026, 1, 6, 7, 0, 0), to: (2026, 1, 6, 19, 0, 0), calendar: british)
+                    .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 4)) }.probe("strideHours")
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
+    /// Small forms left unmeasured (`charts/small-forms`): five default line styles, eight
+    /// default symbols, and given marks at and past the end of a y axis and of a numeric x axis.
+    public static let smallForms = Fixture("charts/small-forms", size: CGSize(width: 560, height: 550)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                SmallFormLines().probe("lineStyles")
+                SmallFormSymbols().probe("symbols")
+            }
+            HStack(spacing: 8) {
+                ScaleChart(values: [3, 9, 14, 22]).chartYScale(domain: 0...22).chartYAxis { AxisMarks(values: [0, 10, 20, 22]) }.probe("yAtEnd")
+                ScaleChart(values: [3, 9, 14, 22]).chartYScale(domain: 0...22).chartYAxis { AxisMarks(values: [-2, 0, 11, 24]) }.probe("yPast")
+                ScaleChart(values: [3, 9, 14, 22]).chartXScale(domain: 0...3).chartXAxis { AxisMarks(values: [0, 1.5, 3]) }.probe("xAtEnd")
+            }
+            HStack(spacing: 8) {
+                ScaleChart(values: [3, 9, 14, 22]).chartXScale(domain: 0...3).chartXAxis { AxisMarks(values: [0, 2.9, 3.2]) }.probe("xPast")
+                ScaleChart(values: [3, 9, 14, 22]).chartXScale(domain: 0...3000000).chartXAxis { AxisMarks(values: [0, 2900000]) }.probe("xWide")
+                ScaleChart(values: [3, 9, 14, 22]).chartYScale(domain: 0...22).chartYAxis { AxisMarks(position: .leading, values: [0, 11, 22]) }.probe("yLeading")
+            }
+            HStack(spacing: 8) {
+                ScaleChart(values: [3, 9, 14, 22]).chartXAxis { AxisMarks(values: [0, 0.5, 1, 1.5, 2]) }.probe("xHalves")
+                ScaleChart(values: [3, 9, 14, 22]).chartXAxis { AxisMarks(values: [0.25, 1.75]) }.probe("xQuarters")
+                ScaleChart(values: [3, 9, 14, 22]).chartXAxis { AxisMarks(values: [1.5, 2.5]) }.probe("xTwoHalves")
+            }
+            HStack(spacing: 8) {
+                ScaleChart(values: [3, 9, 14, 22]).chartYAxis { AxisMarks(values: [0, 5.5, 11, 16.5]) }.probe("yHalves")
+                ScaleChart(values: [3, 9, 14, 22]).chartXAxis { AxisMarks(values: [0, 1.25, 2.5]) }.probe("xMixed")
+                ScaleChart(values: [3, 9, 14, 22]).chartYAxis { AxisMarks(values: [0.5, 10.25, 20]) }.probe("yMixed")
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
+    struct SmallFormLines: View {
+        var body: some View {
+            Chart {
+                ForEach(0..<5, id: \.self) { series in
+                    ForEach(0..<4, id: \.self) { step in
+                        LineMark(x: .value("Step", step), y: .value("Value", series * 2 + step % 2))
+                            .lineStyle(by: .value("Kind", "K\(series)"))
+                    }
+                }
+            }
+            .chartLegend(.hidden)
+            .frame(height: 100)
+        }
+    }
+
+    struct SmallFormSymbols: View {
+        var body: some View {
+            Chart {
+                ForEach(0..<8, id: \.self) { series in
+                    PointMark(x: .value("Step", series), y: .value("Value", series % 3))
+                        .symbol(by: .value("Kind", "K\(series)"))
+                        .symbolSize(160)
+                }
+            }
+            .chartLegend(.hidden)
+            .frame(height: 100)
+        }
+    }
+
     /// When a given mark's label that runs past the chart is kept (`charts/label-overflow`):
     /// months from 10 November marked with `.stride(by: .month)`, the axis ending on 11 to 18
     /// February, so "Feb 2026" starts 27 to 45 pt before the plot's end (ending on 3 to 10 February it is dropped every time: captured, not in the fixture).
@@ -1535,7 +1629,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

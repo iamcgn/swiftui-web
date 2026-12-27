@@ -3072,6 +3072,8 @@
             "charts/date-axis",
             "charts/date-forms",
             "charts/label-overflow",
+            "charts/locale-dates",
+            "charts/small-forms",
             "charts/week-calendar",
             "charts/axis-value-forms"
           ]

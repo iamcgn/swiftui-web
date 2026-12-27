@@ -542,7 +542,42 @@ the host (a Linux container starting on Monday gave Mondays whatever the view sa
 scale now carries the environment's calendar (`_Scale.calendar`); outside a view it is a
 Gregorian calendar starting on Sunday. Tier A exact, Tier C 0.25 %. Also measured, not in the
 fixture: under a British locale with the calendar left alone the weeks stay the calendar's and
-the labels read "21 Dec 2025" (ours formats dates as the US does). Not measured: iOS.
+the labels read "21 Dec 2025" (measured in `charts/locale-dates`, below). Not measured: iOS.
+
+### Dates under a British locale (macOS 27.0.1, `charts/locale-dates`, 2026-12-27)
+
+Eight charts under the fixed calendar with the environment's locale `en_GB`, captured twice,
+identical. Before 1.42 % of pixels, now 0.09 %.
+
+| Marks | US English | British English |
+|---|---|---|
+| Minutes | 7:05 AM | 07:05 |
+| Seconds | 7:00:20 AM | 07:00:20 |
+| Hours | 10 AM, 1 PM | 10, 13 (and 07) |
+| Days | Jan 7 | 7 Jan |
+| Weeks across a new year | Dec 21, 2025 | 21 Dec 2025 |
+| Months | Dec 2025 | Dec 2025 |
+
+The chart reads the environment's locale (`_writesDayFirst`); only `en_GB` is written this
+way. Not measured: any other locale (ours writes them as the US does, month names in
+English), a 12-hour setting on a British system, iOS.
+
+### Small forms (macOS 27.0.1, `charts/small-forms`, 2026-12-27)
+
+Fifteen charts, captured twice, identical. Before 1.38 % of pixels, now 0.33 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `lineStyle(by:)` with five values, `symbol(by:)` with eight | the fourth and fifth line styles and the eight symbols (the pentagon among them) as ours had them | the same |
+| Given y values -2, 0, 11, 24 on a fixed 0...22 | the values outside the domain have neither a line nor a label, but the labels' column is as wide as their labels need | drawn outside the plot |
+| Given x values 0, 2.9, 3.2 on 0...3 | 3.2 has no mark; the label at 2.9 is dropped (its middle is past the plot) | the label at 2.9 cut to an ellipsis |
+| Given values 0, 0.5, 1, 1.5, 2 | "0", "0.5", "1.0", "1.5", "2.0": the decimal places of the least gap, the zero bare | "0.5", "1", "1.5", "2" |
+| 0.25 and 1.75; 1.5 and 2.5; 0, 1.5, 3; 0, 5.5, 11, 16.5; 0.5, 10.25, 20 | "0", "2"; "2", "2"; "0", "2"; "0", "6", "11", "16"; "0", "10", "20": no decimals when the least gap is 1 or more, halves to the even digit | every decimal written |
+| Labels between marks 19.7 pt apart | a label ends a point before the next mark: "1.0" (14.8 pt) is "1…", "0.5" is "…" alone | "1.0" whole, "0…" |
+| A mark on the end of a y axis beside one 2 below it, a leading y axis | as ours (the labels overlap) | the same |
+
+Not measured: a single given value's decimals (ours writes them all), given values on a log
+scale, the same on iOS.
 
 ### The calendar in fixtures and tests (2026-12-27)
 

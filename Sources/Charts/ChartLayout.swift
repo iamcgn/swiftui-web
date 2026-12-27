@@ -81,6 +81,9 @@ package struct _Scale {
     package var unit: Calendar.Component?
     package var ticks: [_Tick] = []
     package var customValues: [_PlotValue]?
+    /// The labels of given values outside a fixed domain: not drawn, but the labels' column
+    /// is as wide as they need (measured, `charts/small-forms`).
+    package var outsideLabels: [String] = []
     /// Nominal bands on the y axis run top to bottom.
     package var reversed = false
     package var transform = _ScaleTransform.linear
@@ -604,7 +607,17 @@ package struct _ChartModel {
                 let numbers = v.compactMap(\.number)
                 if !fixedDomain, let mn = numbers.min(), let mx = numbers.max() { lo = min(lo, mn); hi = max(hi, mx) }
                 scale.domain = lo...hi
-                scale.ticks = numbers.map { n in _Tick(value: .number(n), label: _formatNumber(n), fraction: scale.fraction(of: .number(n)) ?? 0) }
+                // A value outside a fixed domain has no mark (measured, `charts/small-forms`:
+                // -2 and 24 on 0...22 leave neither a line nor a label).
+                // Given values are written like marks a stride apart, the stride being the
+                // least gap between them: by 0.5 "0", "0.5", "1.0"; 0.25 and 1.75 are "0" and
+                // "2", 1.5 and 2.5 "2" and "2", 5.5 and 16.5 "6" and "16" (the same picture).
+                let sorted = numbers.sorted()
+                let gap = zip(sorted, sorted.dropFirst()).map { $1 - $0 }.filter { $0 > 0 }.min()
+                scale.outsideLabels = numbers.filter { $0 < lo || $0 > hi }.map { n in gap.map { _formatNumber(n, stride: $0) } ?? _formatNumber(n) }
+                scale.ticks = numbers.filter { $0 >= lo && $0 <= hi }.map { n in
+                    _Tick(value: .number(n), label: gap.map { _formatNumber(n, stride: $0) } ?? _formatNumber(n), fraction: scale.fraction(of: .number(n)) ?? 0)
+                }
                 return
             default:
                 var desiredCount: Int?, minimumStride: Double?
@@ -666,16 +679,7 @@ package struct _ChartModel {
                     // leading digit, the zero left bare (measured, `charts/axis-value-forms`:
                     // by 0.5 "0", "0.5", "1.0", "1.5", "2.0"; by 2.5 "0", "2", "5", "8", "10",
                     // halves to the even digit).
-                    if case .strideBy = values, step > 0, rounded != 0 {
-                        let places = max(0, -Int((_log(step) / _log(10) + 1e-9).rounded(.down)))
-                        var power = 1.0
-                        for _ in 0..<min(places, 12) { power *= 10 }
-                        let scaled = (abs(rounded) * power).rounded(.toNearestOrEven)
-                        let whole = Int(scaled / power), part = Int(scaled) - whole * Int(power)
-                        var digits = String(part)
-                        while digits.count < places { digits = "0" + digits }
-                        label = (rounded < 0 ? "-" : "") + (whole >= 1000 ? _grouped(whole) : String(whole)) + (places > 0 ? "." + digits : "")
-                    }
+                    if case .strideBy = values, step > 0, rounded != 0 { label = _formatNumber(rounded, stride: step) }
                     ticks.append(_Tick(value: .number(rounded), label: label, fraction: scale.fraction(of: .number(rounded)) ?? 0))
                     v += step
                     guardCount += 1

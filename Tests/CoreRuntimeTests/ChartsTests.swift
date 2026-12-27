@@ -84,11 +84,56 @@ import Charts
             let (_, commands) = render(Chart {
                 LineMark(x: .value("When", start), y: .value("Y", 1))
                 LineMark(x: .value("When", end), y: .value("Y", 2))
-            }.chartXAxis { AxisMarks(values: .stride(by: .month)) }.environment(\.calendar, calendar), size: CGSize(width: 280, height: 120))
+            }.chartXAxis { AxisMarks(values: .stride(by: .month)) }.environment(\.calendar, calendar).environment(\.locale, Locale(identifier: "en_US")), size: CGSize(width: 280, height: 120))
             return drawn(commands).filter { $0.contains("20") }
         }
         #expect(labels(endDay: 4) == ["Dec 2025", "Jan 2026"])
         #expect(labels(endDay: 25) == ["Dec 2025", "Jan 2026", "Feb 2026"])
+    }
+
+    /// Under a British locale the day comes first and the clock has 24 hours
+    /// (`charts/locale-dates`); the locale is the environment's.
+    @Test func britishDatesPutTheDayFirst() {
+        var calendar = Self.fixedCalendar()
+        let date = calendar.date(from: DateComponents(year: 2025, month: 12, day: 21, hour: 7, minute: 5, second: 9))!
+        #expect(_formatDate(date, unit: .day, year: true, calendar: calendar) == "Dec 21, 2025")
+        calendar.locale = Locale(identifier: "en_GB")
+        #expect(_formatDate(date, unit: .day, year: true, calendar: calendar) == "21 Dec 2025")
+        #expect(_formatDate(date, unit: .day, calendar: calendar) == "21 Dec")
+        #expect(_formatDate(date, unit: .month, year: true, calendar: calendar) == "Dec 2025")
+        #expect(_formatDate(date, unit: .minute, calendar: calendar) == "07:05")
+        #expect(_formatDate(date, unit: .second, calendar: calendar) == "07:05:09")
+        let hour = calendar.date(from: DateComponents(year: 2025, month: 12, day: 21, hour: 15))!
+        #expect(_formatDate(hour, unit: .hour, calendar: calendar) == "15")
+        // Through a chart: the environment's locale, with the calendar left as it is.
+        let start = calendar.date(from: DateComponents(year: 2026, month: 1, day: 6))!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 1, day: 9))!
+        let (_, commands) = render(Chart {
+            LineMark(x: .value("When", start), y: .value("Y", 1))
+            LineMark(x: .value("When", end), y: .value("Y", 2))
+        }.environment(\.calendar, Self.fixedCalendar()).environment(\.locale, Locale(identifier: "en_GB")), size: CGSize(width: 280, height: 120))
+        #expect(drawn(commands).contains("7 Jan"), "\(drawn(commands))")
+    }
+
+    /// Given values (`charts/small-forms`): written with the decimal places of their least
+    /// gap, halves to the even digit; none outside a fixed domain, whose label still counts
+    /// in the labels' column.
+    @Test func givenValuesShareTheirDecimalPlaces() {
+        func scale(_ values: [Double], fixed: Bool = false) -> _Scale {
+            var model = _ChartModel(records: records {
+                LineMark(x: .value("X", 0), y: .value("Y", 0.0))
+                LineMark(x: .value("X", 1), y: .value("Y", 22.0))
+            }, configuration: _ChartConfiguration())
+            _ChartModel.finish(&model.y, length: 100, marks: [AxisMarks(values: values)], fixedDomain: fixed)
+            return model.y
+        }
+        func labels(_ values: [Double]) -> [String] { scale(values).ticks.map(\.label) }
+        #expect(labels([0, 0.5, 1, 1.5, 2]) == ["0", "0.5", "1.0", "1.5", "2.0"])
+        #expect(labels([0.25, 1.75]) == ["0", "2"])
+        #expect(labels([1.5, 2.5]) == ["2", "2"])
+        #expect(labels([0, 5.5, 11, 16.5]) == ["0", "6", "11", "16"])
+        let fixed = scale([-2, 0, 11, 24], fixed: true)
+        #expect(fixed.ticks.map(\.label) == ["0", "11"] && fixed.outsideLabels == ["-2", "24"])
     }
 
     /// The calendar the date tests make and read their dates in, whatever the host's is:

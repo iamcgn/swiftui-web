@@ -94,7 +94,14 @@ struct _ChartBody: View {
     @Environment(\.platformProfile) private var platform
 
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
-    @Environment(\.calendar) private var calendar
+    @Environment(\.calendar) private var environmentCalendar
+    @Environment(\.locale) private var locale
+    /// The environment's calendar, carrying the environment's locale for the labels.
+    private var calendar: Calendar {
+        var calendar = environmentCalendar
+        calendar.locale = locale
+        return calendar
+    }
     private var model: _ChartModel {
         _ChartModel(records: records, configuration: configuration, calendar: calendar)
     }
@@ -489,7 +496,7 @@ package struct _ChartPainter {
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil || !yVisible)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
         if yHasLabels && !yInside && !model.y.ticks.isEmpty {
-            let widest = model.y.ticks.map { labelWidth($0.label) }.max() ?? 0
+            let widest = (model.y.ticks.map(\.label) + model.y.outsideLabels).map { labelWidth($0) }.max() ?? 0
             let whole = widest.rounded(.up) + _ChartGeometry.labelGap
             let column = max(0, whole - cornerColumn)
             cornerColumn = max(0, cornerColumn - whole)
@@ -803,19 +810,21 @@ package struct _ChartPainter {
                         context.draw(text, at: CGPoint(x: x - 2 * _ChartGeometry.labelGap, y: y), anchor: .topTrailing)
                         continue
                     }
-                    // A label ends at the next mark at the latest, cut short with an ellipsis
-                    // (measured, `charts/date-forms`: "Dec 21, 20…" in the 68 pt left of the
-                    // 72 between two marks, "Feb 2026" whole in 51.5).
+                    // A label ends a point before the next mark at the latest, cut short with an
+                    // ellipsis (measured, `charts/date-forms`: "Dec 21, 20…" between marks 72 pt
+                    // apart, "Feb 2026", 50.2 pt, whole between marks 55.5 apart;
+                    // `charts/small-forms`: between marks 19.7 pt apart "1.0", 14.8 pt, is
+                    // "1…", 13.8 pt, and "0.5" is "…" alone, "0…" being 15.5).
                     if i + 1 < count, !model.x.flipped {
-                        let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x
-                        if room > 0, width > room + 0.5 {
+                        let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
+                        if room > 0, width > room {
                             var cut = Array(labelText(for: tick, part: part))
                             var short = text
                             while !cut.isEmpty {
                                 cut.removeLast()
                                 while cut.last == " " { cut.removeLast() }
                                 short = context.resolve(label(String(cut) + "…"))
-                                if short.measure(in: CGSize(width: 1000, height: 1000)).width <= room + 0.5 { break }
+                                if short.measure(in: CGSize(width: 1000, height: 1000)).width <= room { break }
                             }
                             guard x <= plot.maxX + 0.5 else { continue }
                             context.draw(short, at: CGPoint(x: x, y: y), anchor: .topLeading)
