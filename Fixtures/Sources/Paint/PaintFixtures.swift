@@ -362,21 +362,37 @@ public enum PaintFixtures {
     /// shadow as a background, a drop and an inner shadow together.
     public static let shadowStyles = Fixture("paint/shadow-styles", size: CGSize(width: 420, height: 180)) {
         VStack(spacing: 20) {
-            HStack(spacing: 20) {
-                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(radius: 4))).frame(width: 80, height: 60).probe("drop")
-                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(color: .red, radius: 3, x: 4, y: 4))).frame(width: 80, height: 60).probe("dropMoved")
-                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.inner(radius: 4))).frame(width: 80, height: 60).probe("inner")
-                RoundedRectangle(cornerRadius: 10).fill(Color.yellow.shadow(.inner(color: .black, radius: 3, x: 3, y: 3))).frame(width: 80, height: 60).probe("innerMoved")
-            }
-            HStack(spacing: 20) {
-                Circle().stroke(Color.green.shadow(.drop(radius: 3, y: 3)), lineWidth: 8).frame(width: 52, height: 52).frame(width: 80, height: 60).probe("stroke")
-                Capsule().fill(LinearGradient(colors: [.orange, .pink], startPoint: .leading, endPoint: .trailing).shadow(.inner(radius: 6))).frame(width: 80, height: 60).probe("gradient")
-                Color.clear.frame(width: 80, height: 60).background(.shadow(.drop(radius: 5)), in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.orange).probe("foreground")
-                RoundedRectangle(cornerRadius: 10).fill(Color.teal.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))).frame(width: 80, height: 60).probe("both")
-            }
+            HStack(spacing: 20) { shadowStyleSamples(0..<4) }
+            HStack(spacing: 20) { shadowStyleSamples(4..<8) }
         }
         .frame(width: 420, height: 180)
         .background(Color.white)
+    }
+
+    /// The same on iOS, two to a row (`ios/drawing/shadow-styles`).
+    public static let iOSShadowStyles = Fixture("ios/drawing/shadow-styles", size: CGSize(width: 220, height: 340)) {
+        VStack(spacing: 20) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: 20) { shadowStyleSamples(row * 2..<row * 2 + 2) }
+            }
+        }
+        .frame(width: 220, height: 340)
+        .background(Color.white)
+    }.platform(.iOS)
+
+    @MainActor @ViewBuilder static func shadowStyleSamples(_ range: Range<Int>) -> some View {
+        ForEach(Array(range), id: \.self) { index in
+            switch index {
+            case 0: RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(radius: 4))).frame(width: 80, height: 60).probe("drop")
+            case 1: RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(color: .red, radius: 3, x: 4, y: 4))).frame(width: 80, height: 60).probe("dropMoved")
+            case 2: RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.inner(radius: 4))).frame(width: 80, height: 60).probe("inner")
+            case 3: RoundedRectangle(cornerRadius: 10).fill(Color.yellow.shadow(.inner(color: .black, radius: 3, x: 3, y: 3))).frame(width: 80, height: 60).probe("innerMoved")
+            case 4: Circle().stroke(Color.green.shadow(.drop(radius: 3, y: 3)), lineWidth: 8).frame(width: 52, height: 52).frame(width: 80, height: 60).probe("stroke")
+            case 5: Capsule().fill(LinearGradient(colors: [.orange, .pink], startPoint: .leading, endPoint: .trailing).shadow(.inner(radius: 6))).frame(width: 80, height: 60).probe("gradient")
+            case 6: Color.clear.frame(width: 80, height: 60).background(.shadow(.drop(radius: 5)), in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.orange).probe("foreground")
+            default: RoundedRectangle(cornerRadius: 10).fill(Color.teal.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))).frame(width: 80, height: 60).probe("both")
+            }
+        }
     }
 
     /// Blend modes of a style (`paint/style-blends`), each over a yellow and a cyan half.
@@ -402,7 +418,7 @@ public enum PaintFixtures {
         .background(Color.white)
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, styleBlends]
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends]
 }
 
 /// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.

@@ -415,15 +415,20 @@ extension _ShadowShapeStyle: _ShadowedStyle {
     /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
     /// style's shadow.
     ///
-    /// Measured on macOS 27.0.1 at 2x (`paint/shadow-styles`):
-    /// - A drop shadow painted by itself blurs as a view's `shadow` of its radius does, and
-    ///   is moved up by a positive `y`, the opposite of a view's.
-    /// - An inner shadow, and a drop shadow under another shadow style, blur as a view's
-    ///   shadow of half their radius does, and are moved down by a positive `y`.
-    /// - A moved inner shadow keeps the unmoved one along the far edges: the shape is
-    ///   shadowed by what is outside it and by that moved.
+    /// Measured on macOS 27.0.1 (`paint/shadow-styles`) and iOS 27.2
+    /// (`ios/drawing/shadow-styles`), both at 2x:
+    /// - A drop shadow painted by itself blurs as a view's `shadow` of its radius does. On
+    ///   a Mac it is moved up by a positive `y`, the opposite of a view's; on an iPhone down.
+    /// - An inner shadow, and a drop shadow under another shadow style, are moved down by a
+    ///   positive `y` on both; on a Mac they blur as a view's shadow of half their radius
+    ///   does, on an iPhone at their radius.
+    /// - On a Mac a moved inner shadow keeps the unmoved one along the far edges: the shape
+    ///   is shadowed by what is outside it and by that moved. On an iPhone only by that moved.
     package func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void) {
         let color = shadow.color.resolveColor(in: environment)
+        // The Mac's halved radius; an iPhone keeps the radius (`ios/drawing/shadow-styles`).
+        let isIOS = environment.platformProfile.isIOS
+        let inside = isIOS ? shadow.radius : shadow.radius / 2
         func inner(_ list: inout DisplayList) {
             if let chained = base as? any _ShadowedStyle {
                 chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, environment: environment, into: &list, base: paint)
@@ -437,9 +442,9 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         switch shadow.kind {
         case .drop:
             if nested {
-                list.append(.beginShadow(color, radius: shadow.radius / 2, offset: CGSize(width: shadow.x, height: shadow.y)))
+                list.append(.beginShadow(color, radius: inside, offset: CGSize(width: shadow.x, height: shadow.y)))
             } else {
-                let flipped = !environment.platformProfile.isIOS
+                let flipped = !isIOS
                 list.append(.beginShadow(color, radius: shadow.radius, offset: CGSize(width: shadow.x, height: flipped ? -shadow.y : shadow.y)))
             }
             inner(&list)
@@ -447,7 +452,7 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         case .inner:
             inner(&list)
             // The shadow of everything outside the outline, seen inside it.
-            let radius = shadow.radius / 2, x = shadow.x, y = shadow.y
+            let radius = inside, x = shadow.x, y = shadow.y
             let reach = 3 * radius + abs(x) + abs(y) + 2
             var outside = Path(outline.boundingRect.insetBy(dx: -2 * reach, dy: -2 * reach))
             outside.addPath(outline)
@@ -457,7 +462,7 @@ extension _ShadowShapeStyle: _ShadowedStyle {
             list.append(.beginMask(bounds: box))
             list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill))
             list.append(.beginMasked)
-            for offset in x == 0 && y == 0 ? [CGSize.zero] : [.zero, CGSize(width: x, height: y)] {
+            for offset in isIOS || (x == 0 && y == 0) ? [CGSize(width: x, height: y)] : [.zero, CGSize(width: x, height: y)] {
                 list.append(.beginShadow(color, radius: radius, offset: offset))
                 list.append(.fillPath(outside, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: true))
                 list.append(.endGroup)

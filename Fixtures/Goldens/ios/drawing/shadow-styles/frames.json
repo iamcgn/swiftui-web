@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/drawing\/shadow-styles",
+  "frames" : {
+    "both" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 260
+    },
+    "drop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "dropMoved" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "foreground" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 260
+    },
+    "gradient" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 180
+    },
+    "inner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "innerMoved" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "stroke" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 180
+    }
+  },
+  "size" : {
+    "height" : 340,
+    "width" : 220
+  }
+}

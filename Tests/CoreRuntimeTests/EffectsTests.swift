@@ -526,6 +526,12 @@ import SwiftUIWebHeadless
         #expect(shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3)))).count == 2)
         let both = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 6, y: 2)).shadow(.inner(radius: 4))))
         #expect(both.count == 2 && both[0].contains("3") && !both[0].contains("-2"), "\(both)")
+        // An iPhone moves a drop shadow down, keeps the radius and draws a moved inner
+        // shadow once (`ios/drawing/shadow-styles`).
+        let phoneDrop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))).environment(\.platformProfile, .iOS))
+        #expect(phoneDrop.count == 1 && !phoneDrop[0].contains("-3"), "\(phoneDrop)")
+        let phoneInner = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3))).environment(\.platformProfile, .iOS))
+        #expect(phoneInner.count == 1 && phoneInner[0].contains("4"), "\(phoneInner)")
         let kinds = render(Circle().stroke(Color.blue.shadow(.inner(radius: 2)), lineWidth: 6).frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
         #expect(kinds.contains("beginMask") && kinds.contains("beginShadow"), "\(kinds)")
     }

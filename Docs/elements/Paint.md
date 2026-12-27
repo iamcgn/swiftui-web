@@ -260,7 +260,7 @@ than ours and its knob a wider opaque capsule; the macOS light progress fill is 
 (170, 170, 170) where ours is the ink at an alpha that reads 160; iOS's dark selected segment
 has no fill under it ((193, 193, 204) at 119/255 alone), ours paints it over the fill.
 
-## Shadows of a style (macOS 27.0.1, `paint/shadow-styles`, 2026-12-27)
+## Shadows of a style (macOS 27.0.1 and iOS 27.2, `paint/shadow-styles`, 2026-12-27)
 
 `ShapeStyle.shadow(_:)` with `ShadowStyle.drop` and `.inner`, on fills, strokes and
 `background(_:in:)`. Eight shapes of 80 by 60, captured twice, identical; 10.28 % of pixels
@@ -277,10 +277,19 @@ before (no shadow was drawn), 0.31 % now.
 | `.background(.shadow(.drop(radius: 5)), in: shape)` | the foreground style with its shadow | the style alone |
 | `.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))` | both; the drop shadow under another shadow style is moved **down** and blurred at half its radius, as an inner one is | none |
 
-The upward move is drawn for the Mac only; iOS is not measured and draws it downwards.
+On iOS 27.2 (`ios/drawing/shadow-styles`, the same eight shapes two to a row, iPhone SE
+simulator at 2x, captured twice, identical; 0.15 % of pixels) three of these differ, and the
+iOS profile draws them so:
+
+| | macOS 27.0.1 | iOS 27.2 |
+|---|---|---|
+| A drop shadow of a style by itself, positive `y` | moved up | moved down, as a view's shadow |
+| The radius of an inner shadow, and of a drop shadow under another shadow style | halved | as given |
+| A moved inner shadow | the unmoved shadow stays along the far edges | only the moved one |
+
 Not measured: a shadow style on text and symbols (ours: the base style), two drop shadows
-or two inner shadows together (ours: the rule above), a shadow style on a `Canvas` shading,
-at 1x or 3x (the halved radius may be a matter of the 2x display).
+or two inner shadows together (ours: the rules above), a shadow style on a `Canvas` shading,
+either platform at 1x or 3x.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 
