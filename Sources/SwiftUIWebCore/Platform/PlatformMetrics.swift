@@ -988,6 +988,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperDividerVerticalInset: CGFloat = 4.5
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
+    package var stepperPlusDrop: CGFloat = 0                           // how far the plus sits below the control's centre
     package var stepperGlyphAlpha = 218.0 / 255
     package var stepperDisabledDims = true                         // iOS: false, the simulator draws a disabled stepper like an enabled one
     package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white

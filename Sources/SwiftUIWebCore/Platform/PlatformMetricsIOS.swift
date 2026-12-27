@@ -84,6 +84,8 @@ extension PlatformMetricsTable {
         t.stepperCornerRadius = 16
         t.stepperFill = 17.0 / 255
         t.stepperGlyphAlpha = 1
+        t.stepperGlyphStroke = 1.75                                     // iOS 27.2: the minus covers 22.06 pt² over its 13 pt (1.7), the plus's upright reads 1.74 across
+        t.stepperPlusDrop = 0.5                                         // iOS 27.2: the plus's ink centres 0.46 below the minus's line
         t.stepperDividerVerticalInset = 4
         t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)

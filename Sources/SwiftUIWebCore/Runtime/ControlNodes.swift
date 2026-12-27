@@ -938,8 +938,9 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
                 return
             }
             glyphs.move(to: CGPoint(x: minusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: minusX + half, y: midY))
-            glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
-            glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))
+            let plusY = midY + PlatformMetrics.stepperPlusDrop
+            glyphs.move(to: CGPoint(x: plusX - half, y: plusY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: plusY))
+            glyphs.move(to: CGPoint(x: plusX, y: plusY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: plusY + half))
             list.append(.strokePath(glyphs, style: StrokeStyle(lineWidth: PlatformMetrics.stepperGlyphStroke, lineCap: .butt),
                                     black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (dims ? 0.35 : 1))))
             return
