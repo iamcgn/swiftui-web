@@ -143,7 +143,8 @@ import UIKit
         let constraint = view.widthAnchor.constraint(equalToConstant: 3_000_000_000)
         #expect(constraint.description.contains("3000000000"))
         let negative = view.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3_000_000_000)
-        #expect(negative.description.contains("-3000000000"))
+        // A negative constant after a second item is written as a subtraction, as UIKit does.
+        #expect(negative.description.contains(".trailing - 3000000000"))
     }
 }
 
