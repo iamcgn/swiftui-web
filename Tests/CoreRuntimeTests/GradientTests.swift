@@ -76,6 +76,26 @@ import SwiftUIWebHeadless
         #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.primary)).first?.hasSuffix("#FF383C)") == true)
         #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.secondary)).first?.hasSuffix("#FF383C@0.5)") == true)
         #expect(render(Text("Sky").foregroundStyle(.secondary)).first?.hasSuffix("@0.5)") == true)
+        // The levels of an inherited colour, and the label colours with none (`gradient/hierarchy`).
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.tertiary)).first?.hasSuffix("#FF383C@0.25)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.quaternary)).first?.hasSuffix("#FF383C@0.18)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.red).foregroundStyle(.quinary)).first?.hasSuffix("#FF383C@0.18)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.tertiary)).first?.hasSuffix("@0.26)") == true)
+        #expect(render(Text("Sky").foregroundStyle(.quaternary)).first?.hasSuffix("@0.1)") == true)
+        // Per appearance and platform (`gradient/hierarchy-dark`, `ios/drawing/hierarchy`,
+        // `ios/dark/hierarchy`): white at 0.25 / 0.1 / 0.05 in the dark, and an iPhone's
+        // label at 0.3 / 0.18 / 0.09, or 0.3 / 0.16 / 0.08 in the dark.
+        var dark = EnvironmentValues(); dark.colorScheme = .dark
+        var phone = EnvironmentValues(); phone.platformProfile = .iOS
+        var darkPhone = phone; darkPhone.colorScheme = .dark
+        func alphas(isIOS: Bool, in environment: EnvironmentValues) -> [Double] {
+            (2...4).map { (HierarchicalShapeStyle(level: $0).color(foreground: nil, isIOS: isIOS).resolve(in: environment).alpha * 100).rounded() / 100 }
+        }
+        #expect(alphas(isIOS: false, in: EnvironmentValues()) == [0.26, 0.1, 0.05])
+        #expect(alphas(isIOS: false, in: dark) == [0.25, 0.1, 0.05])
+        #expect(alphas(isIOS: true, in: phone) == [0.3, 0.18, 0.09])
+        #expect(alphas(isIOS: true, in: darkPhone) == [0.3, 0.16, 0.08])
+        #expect(HierarchicalShapeStyle(level: 3).color(foreground: nil, isIOS: true).resolve(in: darkPhone).red == 235.0 / 255)
         // Canvas shadings: linear, radial and conic gradients follow the transform, a gradient
         // style resolves against the path's bounds, and colours still fill flat.
         let canvas = render(Canvas { context, _ in
@@ -91,6 +111,27 @@ import SwiftUIWebHeadless
         #expect(canvas[3].hasPrefix("strokeGradient(") && canvas[3].contains("w=2") && canvas[3].contains("radial 25.0,20.0 r0.0→5.0"))
         #expect(canvas[4].hasPrefix("fillGradient(") && canvas[4].contains("angular 25.0,20.0"))
         #expect(canvas[5].hasPrefix("fillPath(") && canvas[5].hasSuffix("#34C759"))
+    }
+
+    /// A `GraphicsContext` gradient shading as measured on macOS 27.0.1
+    /// (`canvas/gradient-options`): the stops as given, for the painter to mix in sRGB;
+    /// `.linearColor` mixes them in linear sRGB; `.repeat` and `.mirror` change nothing.
+    @Test func canvasGradientShadingsMixInSRGBOrLinearLight() {
+        let environment = EnvironmentValues()
+        let colors = Gradient(colors: [Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0)])
+        func stops(_ options: GraphicsContext.GradientOptions) -> [DisplayGradient.Stop] {
+            GraphicsContext.Shading.linearGradient(colors, startPoint: .zero, endPoint: CGPoint(x: 10, y: 0), options: options)
+                .gradient(bounds: CGRect(x: 0, y: 0, width: 10, height: 10), transform: .identity, environment: environment)?.stops ?? []
+        }
+        #expect(stops([]).count == 2 && stops(.repeat) == stops([]) && stops([.repeat, .mirror]) == stops([]))
+        let linear = stops(.linearColor)
+        #expect(linear.count == Gradient.subdivisions + 1)
+        // Halfway in linear light: each of red and green at half intensity, 188 of 255.
+        let middle = linear[Gradient.subdivisions / 2].color
+        #expect(abs(middle.red - 0.7354) < 0.001 && abs(middle.green - 0.7354) < 0.001 && middle.blue == 0)
+        // A view's gradient keeps its perceptual mix.
+        #expect(colors.resolvedStops(in: environment).count == Gradient.subdivisions + 1)
+        #expect(colors.resolvedStops(in: environment)[Gradient.subdivisions / 2].color != middle)
     }
 
     /// The corners (sw-gradients, `gradient/corners`, measured 2026-10-11): an elliptical

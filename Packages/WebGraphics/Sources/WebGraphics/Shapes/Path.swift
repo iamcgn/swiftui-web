@@ -175,21 +175,28 @@ public struct Path: Equatable, Sendable {
 
     // MARK: Building
 
+    /// Starts a subpath. A move straight after a move takes its place (macOS 27.0.1,
+    /// `shape/paths.json` `move-twice`, `lines-after-move`).
     public mutating func move(to point: CGPoint) {
+        if case .move = elements.last { elements.removeLast() }
         elements.append(.move(to: point))
         current = point
         start = point
         include(point)
     }
 
+    /// Adds a line. Like the curves, it adds nothing to a path with no current point
+    /// (`line-without-a-start`, `quad-without-a-start`, `curve-without-a-start`: Apple's
+    /// paths stay empty).
     public mutating func addLine(to point: CGPoint) {
+        guard current != nil else { return }
         elements.append(.line(to: point))
         current = point
         include(point)
     }
 
     public mutating func addQuadCurve(to point: CGPoint, control: CGPoint) {
-        let from = current ?? start ?? point
+        guard let from = current else { return }
         elements.append(.quadCurve(to: point, control: control))
         current = point
         include(point)
@@ -198,7 +205,7 @@ public struct Path: Equatable, Sendable {
     }
 
     public mutating func addCurve(to point: CGPoint, control1: CGPoint, control2: CGPoint) {
-        let from = current ?? start ?? point
+        guard let from = current else { return }
         elements.append(.curve(to: point, control1: control1, control2: control2))
         current = point
         include(point)
@@ -230,7 +237,9 @@ public struct Path: Equatable, Sendable {
         }
     }
 
+    /// Closes the subpath; closing one that is already closed adds nothing (`close-twice`).
     public mutating func closeSubpath() {
+        if case .closeSubpath = elements.last { return }
         elements.append(.closeSubpath)
         current = start
     }
@@ -319,13 +328,13 @@ public struct Path: Equatable, Sendable {
     }
 
     /// Emits the arc as at most-quarter-turn cubics: full quarters first, then the remainder.
-    /// A line (or a move when the path is empty) leads to the arc's start point.
+    /// A line leads to the arc's start point, or a move when the path is empty or its last
+    /// subpath is closed (`arc-after-close`).
     private mutating func addArcSegments(center: CGPoint, radius: CGFloat, start: Double, sweep: Double, transform: CGAffineTransform) {
         func point(_ angle: Double) -> CGPoint {
             CGPoint(x: center.x + radius * _cos(angle), y: center.y + radius * _sin(angle)).applying(transform)
         }
-        let first = point(start)
-        if current == nil { move(to: first) } else { addLine(to: first) }
+        lead(to: point(start))
         let quarter = Double.pi / 2
         var remaining = abs(sweep)
         let direction: Double = sweep < 0 ? -1 : 1
@@ -344,18 +353,31 @@ public struct Path: Equatable, Sendable {
         }
     }
 
+    /// A line to `point`, or a move when there is no open subpath to continue.
+    private mutating func lead(to point: CGPoint) {
+        if current == nil { move(to: point) } else if case .closeSubpath = elements.last { move(to: point) } else { addLine(to: point) }
+    }
+
     /// Adds an arc tangent to the lines from the current point to `tangent1End` and from there
-    /// to `tangent2End`, as `CGPathAddArcToPoint` does (not verified against SwiftUI's output).
+    /// to `tangent2End`, as measured on macOS 27.0.1 (`shape/paths.json` `tangent-*`): a line to
+    /// where the arc leaves the first tangent, then the arc as cubics of at most a quarter turn.
+    /// The current point is read in the transform's own space (through its inverse), and an
+    /// empty path takes the origin for it and starts with a move. Tangents along one line give
+    /// the line to `tangent1End` alone; a zero radius, or a current point at `tangent1End`,
+    /// gives that line and a curve whose points are all `tangent1End`.
     public mutating func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat, transform: CGAffineTransform = .identity) {
-        guard let from = current else { move(to: tangent1End.applying(transform)); return }
+        let from = current.map { transform.isIdentity ? $0 : $0.applying(transform.inverted()) } ?? .zero
+        let corner = tangent1End.applying(transform)
         let v1 = CGPoint(x: from.x - tangent1End.x, y: from.y - tangent1End.y)
         let v2 = CGPoint(x: tangent2End.x - tangent1End.x, y: tangent2End.y - tangent1End.y)
         let l1 = _hypot(v1.x, v1.y), l2 = _hypot(v2.x, v2.y)
-        guard l1 > 0, l2 > 0, radius > 0 else { addLine(to: tangent1End.applying(transform)); return }
+        guard l2 > 0 else { lead(to: corner); return }
+        guard l1 > 0 else { lead(to: corner); addCurve(to: corner, control1: corner, control2: corner); return }
         let u1 = CGPoint(x: v1.x / l1, y: v1.y / l1), u2 = CGPoint(x: v2.x / l2, y: v2.y / l2)
         let cosTheta = max(-1, min(1, u1.x * u2.x + u1.y * u2.y))
         let theta = _acos(cosTheta)
-        guard theta > 1e-9, theta < .pi - 1e-9 else { addLine(to: tangent1End.applying(transform)); return }
+        guard theta > 1e-9, theta < .pi - 1e-9 else { lead(to: corner); return }
+        guard radius > 0 else { lead(to: corner); addCurve(to: corner, control1: corner, control2: corner); return }
         let distance = radius / _tan(theta / 2)
         let a = CGPoint(x: tangent1End.x + u1.x * distance, y: tangent1End.y + u1.y * distance)
         let bisector = CGPoint(x: u1.x + u2.x, y: u1.y + u2.y)
@@ -365,7 +387,6 @@ public struct Path: Equatable, Sendable {
         let startAngle = _atan2(a.y - center.y, a.x - center.x)
         let cross = u1.x * u2.y - u1.y * u2.x
         let sweep = (Double.pi - theta) * (cross > 0 ? -1 : 1)
-        addLine(to: a.applying(transform))
         addArcSegments(center: center, radius: radius, start: startAngle, sweep: sweep, transform: transform)
     }
 

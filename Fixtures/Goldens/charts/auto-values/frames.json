@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/auto-values",
+  "frames" : {
+    "counts" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 16,
+      "y" : 322
+    },
+    "fixed45" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 16,
+      "y" : 220
+    },
+    "fixed62" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 164,
+      "y" : 220
+    },
+    "fraction" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 164,
+      "y" : 322
+    },
+    "signs" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 164,
+      "y" : 118
+    },
+    "to10" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 164,
+      "y" : 16
+    },
+    "to50" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 16,
+      "y" : 16
+    },
+    "to71" : {
+      "height" : 94,
+      "width" : 140,
+      "x" : 16,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 432,
+    "width" : 320
+  }
+}
