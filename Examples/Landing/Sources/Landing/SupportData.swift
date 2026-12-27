@@ -34,11 +34,11 @@ struct SupportFramework: Identifiable {
 
 enum SupportData {
     static let generated = "2026-12-23"
-    static let counts: [SupportStatus: Int] = [.full: 95, .partial: 282, .approximate: 16, .stub: 22]
+    static let counts: [SupportStatus: Int] = [.full: 95, .partial: 283, .approximate: 16, .stub: 22]
     static var total: Int { counts.values.reduce(0, +) }
     static let frameworks: [SupportFramework] = [
         SupportFramework(name: "SwiftUI", counts: [.full: 52, .partial: 177, .approximate: 12, .stub: 22]),
         SupportFramework(name: "UIKit", counts: [.full: 28, .partial: 41, .approximate: 4]),
-        SupportFramework(name: "Interop", counts: [.full: 15, .partial: 64]),
+        SupportFramework(name: "Interop", counts: [.full: 15, .partial: 65]),
     ]
 }
