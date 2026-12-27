@@ -1,0 +1,57 @@
+{
+  "fixture" : "canvas\/shading-forms",
+  "frames" : {
+    "assigned" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "background" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "filters" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 100
+    },
+    "foreground" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "matrix" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 20
+    },
+    "palette" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 20
+    },
+    "plain" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 100
+    },
+    "projection" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 420
+  }
+}

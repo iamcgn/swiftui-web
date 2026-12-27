@@ -624,5 +624,56 @@ public enum CanvasFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms, gradientStrokes]
+    /// Shadings and filters left unmeasured (`canvas/shading-forms`), eight cells of 80 by 60.
+    /// Row 0: the foreground shading under a red foreground style, the background style
+    /// (as a style) under a blue one, a palette of green and orange, a colour matrix that swaps red and
+    /// blue. Row 1: a projection that is a shear, a transform assigned to the context, a
+    /// multiply and a hue rotation together, the foreground shading with nothing set.
+    public static let shadingForms = Fixture("canvas/shading-forms", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                Canvas { context, size in
+                    context.fill(Path(ellipseIn: CGRect(x: 10, y: 8, width: 60, height: 44)), with: .foreground)
+                }.foregroundStyle(.red).frame(width: 80, height: 60).probe("foreground")
+                Canvas { context, size in
+                    context.fill(Path(ellipseIn: CGRect(x: 10, y: 8, width: 60, height: 44)), with: .style(.background))
+                }.backgroundStyle(.blue).frame(width: 80, height: 60).probe("background")
+                Canvas { context, size in
+                    context.fill(Path(ellipseIn: CGRect(x: 10, y: 8, width: 60, height: 44)), with: .palette([.color(.green), .color(.orange)]))
+                    context.stroke(Path(CGRect(x: 4, y: 4, width: 72, height: 52)), with: .palette([.color(.orange), .color(.green)]), lineWidth: 4)
+                }.frame(width: 80, height: 60).probe("palette")
+                Canvas { context, size in
+                    var matrix = ColorMatrix()
+                    matrix.r1 = 0; matrix.r3 = 1; matrix.b1 = 1; matrix.b3 = 0
+                    context.addFilter(.colorMatrix(matrix))
+                    context.fill(Path(CGRect(x: 8, y: 8, width: 32, height: 44)), with: .color(.red))
+                    context.fill(Path(CGRect(x: 40, y: 8, width: 32, height: 44)), with: .color(.blue))
+                }.frame(width: 80, height: 60).probe("matrix")
+            }
+            HStack(spacing: 20) {
+                Canvas { context, size in
+                    context.addFilter(.projectionTransform(ProjectionTransform(CGAffineTransform(a: 1, b: 0.25, c: -0.1, d: 0.8, tx: 14, ty: 4))))
+                    context.fill(Path(CGRect(x: 0, y: 0, width: 50, height: 40)), with: .color(.purple))
+                }.frame(width: 80, height: 60).probe("projection")
+                Canvas { context, size in
+                    context.translateBy(x: 100, y: 100)
+                    context.transform = CGAffineTransform(a: 1, b: 0.2, c: -0.3, d: 1, tx: 24, ty: 6)
+                    context.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 36)), with: .color(.teal))
+                }.frame(width: 80, height: 60).probe("assigned")
+                Canvas { context, size in
+                    context.addFilter(.colorMultiply(.yellow))
+                    context.addFilter(.hueRotation(.degrees(120)))
+                    context.fill(Path(CGRect(x: 8, y: 8, width: 32, height: 44)), with: .color(.white))
+                    context.fill(Path(CGRect(x: 40, y: 8, width: 32, height: 44)), with: .color(.cyan))
+                }.frame(width: 80, height: 60).probe("filters")
+                Canvas { context, size in
+                    context.fill(Path(ellipseIn: CGRect(x: 10, y: 8, width: 60, height: 44)), with: .foreground)
+                }.frame(width: 80, height: 60).probe("plain")
+            }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms, gradientStrokes, shadingForms]
 }

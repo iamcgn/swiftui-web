@@ -410,6 +410,7 @@
             "canvas/stroke-forms",
             "canvas/gradient-transforms",
             "canvas/gradient-strokes",
+            "canvas/shading-forms",
             "canvas/images",
             "canvas/tiled-source",
             "canvas/draw-layer",

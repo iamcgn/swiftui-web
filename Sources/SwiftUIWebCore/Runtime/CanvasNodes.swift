@@ -41,6 +41,7 @@ package final class CanvasNode<Symbols: View>: LeafNode<Canvas<Symbols>> {
         recorder.symbols = taggedSymbols
         var graphics = GraphicsContext(recorder: recorder)
         graphics.translateBy(x: bounds.minX, y: bounds.minY)
+        graphics._base = graphics._ctm
         let renderer = view._renderer
         // The drawing starts on the pixel grid but keeps the canvas's own size: a chart
         // 129.33 pt tall scales its marks to 129.33, not to the 129 or 129.5 its rounded

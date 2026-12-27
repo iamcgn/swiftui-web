@@ -548,6 +548,33 @@ import SwiftUIWebHeadless
         if let blend = shadowed.firstIndex(of: "beginBlend"), let shadow = shadowed.firstIndex(of: "beginShadow") { #expect(blend < shadow) } else { Issue.record("\(shadowed)") }
     }
 
+    /// A transform assigned to a canvas's context replaces what was built up, and counts
+    /// from the canvas's own corner wherever the canvas is; a projection filter is about that
+    /// corner too (`canvas/shading-forms`).
+    @Test func aCanvasContextsTransformIsItsOwn() {
+        var read = CGAffineTransform.identity
+        let runtime = Runtime()
+        runtime.mount(Canvas { context, size in
+            context.translateBy(x: 100, y: 100)
+            context.transform = CGAffineTransform(translationX: 24, y: 6)
+            read = context.transform
+            context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(.red))
+        }.frame(width: 80, height: 60))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        // The canvas is at (60, 20).
+        let fills = runtime.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect } else { return nil }
+        }
+        #expect(fills == [CGRect(x: 84, y: 26, width: 10, height: 10)], "\(fills)")
+        #expect(read == CGAffineTransform(translationX: 24, y: 6))
+        let sheared = render(Canvas { context, size in
+            context.addFilter(.projectionTransform(ProjectionTransform(CGAffineTransform(a: 1, b: 0.5, c: 0, d: 1, tx: 0, ty: 0))))
+            context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(.red))
+        }.frame(width: 80, height: 60))
+        // y' = y + 0.5 (x − 60): the canvas's corner, at x 60 here, stays where it is.
+        #expect(sheared.contains { $0 == "concat(1, 0.5, 0, 1, 0, -30)" }, "\(sheared)")
+    }
+
     /// A shadow outside a mask is each element's own, masked inside it: the halves of a
     /// masked stack each cast a shadow (`effects/mask-effects`).
     @Test func aShadowOutsideAMaskIsEachElements() {

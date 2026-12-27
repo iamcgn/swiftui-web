@@ -292,6 +292,27 @@ Not measured: a gradient style under a plain turn (it follows the same rule here
 on a stroke under such a transform, a fill that is not antialiased at an edge off the pixel
 grid, iOS.
 
+## Shadings, filters and the context's transform (macOS 27.0.1, `canvas/shading-forms`, 2026-12-27)
+
+Eight canvases of 80 by 60, captured twice, identical; 2.00 % of pixels with the projection
+alone wrong (the assigned transform drew nothing before that), 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.foreground` under `foregroundStyle(.red)`, and with nothing set | red; the label colour | the same |
+| `.style(.background)` under `backgroundStyle(.blue)` | blue | the same |
+| `.palette([.color(.green), .color(.orange)])` on a fill and a stroke | the first shading | the same |
+| `.colorMatrix` swapping red and blue; `.colorMultiply(.yellow)` then `.hueRotation(.degrees(120))` | as the view modifiers | the same |
+| `context.transform = matrix` after a `translateBy` | the matrix replaces what was built up, counted from the canvas's own corner | the canvas's place in the window was replaced too: the drawing left the canvas |
+| `.projectionTransform` with a shear | about the canvas's corner | about the window's corner |
+
+Measured and not reproduced: a projection with perspective (`m13 = 0.004` on a 50 by 40
+rectangle moved by 10 and 4). SwiftUI draws a clipped quadrilateral: a level top at 3.5 pt, a
+left edge at 10 pt, a right edge at 39.5 pt and a bottom rising from 40 pt to 30 pt, which
+is neither the projected rectangle (bottom 44 to 36.7, right 50) nor that clipped to the
+operation's box; ours applies the affine part only. `Shading.backgroundStyle` is ours alone:
+SwiftUI has no such member (`.style(.background)` is the spelling).
+
 ## Not yet covered
 
 Perspective in
