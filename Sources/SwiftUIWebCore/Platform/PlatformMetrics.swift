@@ -362,10 +362,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)
-    // macOS 27 (form/basic): a 17 pt slider row, the track at its top and the label a point
-    // and a half down (26.2: 23, 1 and 7)
+    // macOS 27.0.1 (form/basic, re-read 2026-12-27): a 17 pt slider row, the track and the label
+    // both at its top: "Volume" ink rows 316 … 335 of the 2x image, the row from 306.76 (26.2: 23, 1 and 7)
     package var formSliderRowHeight: CGFloat = 17
-    package var formSliderLabelTop: CGFloat = 1.5
+    package var formSliderLabelTop: CGFloat = 0
     package var formSliderTrackTop: CGFloat = 0
     package var formGroupedInset: CGFloat = 20
     // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
