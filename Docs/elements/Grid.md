@@ -14,7 +14,8 @@ Apple docs: [Grid](https://developer.apple.com/documentation/swiftui/grid),
 | `Grid(alignment:horizontalSpacing:verticalSpacing:content:)`, `GridRow(alignment:content:)` | implemented |
 | `gridCellColumns`, `gridColumnAlignment`, `gridCellAnchor`, `gridCellUnsizedAxes` | implemented |
 | Views outside a `GridRow` | implemented: a row spanning every column |
-| `GridLayout` as a `Layout` value, `LazyVGrid`/`LazyHGrid`/`GridItem` | missing |
+| `GridLayout` as a `Layout` value | implemented |
+| `LazyVGrid`/`LazyHGrid`/`GridItem` | implemented (Docs/elements/Lazy.md) |
 
 ## Behaviour
 

@@ -26,7 +26,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `symbol(_:)` with an app's own `ChartSymbolShape` (scaled so its `perceptualUnitRect` fills the symbol), `symbol { view }` and `symbol(view)` (the view centred on the point, a canvas symbol) | implemented |
 | `chartForegroundStyleScale(range: Gradient)` (numeric series by value across the gradient, others evenly in order, mixed in sRGB), mappings keyed by any `Plottable`, `Decimal` values, `NumberBins`, `DateBins` (calendar units or a time interval; `thresholds`) | implemented |
 | `AxisMarkValues.automatic(desiredCount:)` and `automatic(minimumStride:desiredCount:roundLowerBound:roundUpperBound:)` (marks at least the stride apart, an integer or fractional stride; a bound left unrounded stays at the data), `chartXScale` / `chartYScale(domain: .automatic(includesZero: false))` (a numeric scale fitted to the data), `AxisMarks` content with `if` / `switch` / loops, `AxisMarkPreset.inset`, `foregroundStyle` on grid lines, ticks and labels (colours) | implemented (`font` and `offset` on axis marks accepted); `AxisMarkPreset.aligned`, `.extended` and `.inset`, `AxisValueLabel(orientation:horizontalSpacing:verticalSpacing:)` as measured (`charts/label-options`, below) |
-| `chartXScale` / `chartYScale(range: .plotDimension(...))` | accepted, the padding is not applied |
+| `chartXScale` / `chartYScale(range: .plotDimension(...))`, a range of points (`range: 40...200`) | implemented (measured, `charts/scale-types` and `charts/scale-ranges`) |
 | Temporal axes: the domain is the data's extent; marks at the stride whose count is nearest four (minutes to centuries), labelled "2026", "Jan", "Jan 18", "7 AM" | implemented (measured, `charts/date-axis`; minutes, a year beside a month and other locales not measured) |
 | `chartXSelection`, `chartGesture`, `chartScrollPosition`, the accessibility modifiers | accepted, no effect |
 | `clipShape`, `shadow`, `blur` and `alignsMarkStylesWithPlotArea` on marks; `chartXAxisStyle` / `chartYAxisStyle`; `chartScrollableAxes` with `chartXVisibleDomain` / `chartYVisibleDomain` at rest | implemented as measured (`charts/mark-effects`, `charts/axis-styles`, below); scrolling itself is not |
@@ -236,7 +236,7 @@ Ten 136 × 100 charts, captured twice with identical frames and pixels.
 
 Ticks nearer than 8 pt are thinned (`_ChartModel.minimumTickGap`); the threshold is inferred
 from the gaps above (5 and 6 pt thinned, 10 pt kept), not measured directly. Ours: 0.43 % of
-pixels. Not measured: a range given in points (accepted without effect), `slopeAtZero` other than the default, a reversed
+pixels. Not measured: `slopeAtZero` other than the default, a reversed
 fixed domain, date scales under a type, and scale types on the colour and size scales.
 
 ## Symbol size and line style scales (macOS 27.0.1, `charts/symbol-scales`, 2026-12-25)

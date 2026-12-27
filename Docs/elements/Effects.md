@@ -30,7 +30,7 @@ Apple docs: [shadow(color:radius:x:y:)](https://developer.apple.com/documentatio
 | `blendMode(_:)` with every `BlendMode` | implemented (`plusDarker` is composited by hand in the browser) |
 | `mask(alignment:_:)`, `mask(_:)` | implemented (the mask's alpha; laid out like an overlay) |
 | `compositingGroup()`, `drawingGroup(opaque:colorMode:)` | implemented (one group for the distributed effects; `opaque`/`colorMode` accepted: measured without visible effect, see Corners) |
-| `position` | missing |
+| `position` | implemented (Docs/elements/Position.md) |
 
 ## Behaviour
 
