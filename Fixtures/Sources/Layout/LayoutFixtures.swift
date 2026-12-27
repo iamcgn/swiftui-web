@@ -26,6 +26,21 @@ private struct HalfPlusThirtyLayout: Layout {
     }
 }
 
+/// A layout that is as tall as it is offered, between two bounds; 10 wide when offered no width.
+private struct ClampedHeightLayout: Layout {
+    var least: CGFloat
+    var most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.map { $0.isFinite ? $0 : 10 } ?? 10
+        return CGSize(width: width, height: min(most, max(least, proposal.height ?? least)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews { subview.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size)) }
+    }
+}
+
 /// A layout that places its subviews at its origin and answers an explicit top only when it
 /// is given one.
 private struct GuideCrossingLayout: Layout {
@@ -401,6 +416,75 @@ public enum LayoutFixtures {
     /// (`layout/fixed-stack-cross`): here the children size themselves, and may not answer
     /// their own answer again (a custom layout, a grid, `ViewThatFits`, bounded flexible
     /// frames, lazy stacks, text, a nested stack with a spacer).
+    /// Children of equal flexibility with different least sizes: which one a stack serves first.
+    public static let stackFlexOrder = Fixture("layout/stack-flex-order", size: CGSize(width: 520, height: 240)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                VStack(spacing: 0) {
+                    Color.red.probe("a1"); Color.orange.probe("a2"); Color.green.frame(minHeight: 40).probe("a3")
+                }
+                .frame(width: 30, height: 90).probe("a")
+                VStack(spacing: 0) {
+                    Color.green.frame(minHeight: 40).probe("b1"); Color.red.probe("b2"); Color.orange.probe("b3")
+                }
+                .frame(width: 30, height: 90).probe("b")
+                VStack(spacing: 0) {
+                    Color.green.frame(minHeight: 40).probe("d1"); Color.blue.frame(minHeight: 28).probe("d2"); Color.red.probe("d3")
+                }
+                .frame(width: 30, height: 90).probe("d")
+                VStack(spacing: 0) {
+                    Color.red.probe("e1"); Color.blue.frame(minHeight: 28).probe("e2"); Color.green.frame(minHeight: 40).probe("e3")
+                }
+                .frame(width: 30, height: 90).probe("e")
+                VStack(spacing: 0) {
+                    ClampedHeightLayout(least: 10, most: 50) { Color.red }.probe("g1")
+                    ClampedHeightLayout(least: 45, most: 85) { Color.green }.probe("g2")
+                }
+                .frame(width: 30, height: 70).probe("g")
+                VStack(spacing: 0) {
+                    ClampedHeightLayout(least: 45, most: 85) { Color.green }.probe("h1")
+                    ClampedHeightLayout(least: 10, most: 50) { Color.red }.probe("h2")
+                }
+                .frame(width: 30, height: 70).probe("h")
+                VStack(spacing: 0) {
+                    ClampedHeightLayout(least: 0, most: 1000) { Color.red }.probe("i1")
+                    Color.green.frame(minHeight: 50).probe("i2")
+                }
+                .frame(width: 30, height: 90).probe("i")
+                VStack(spacing: 0) {
+                    Color.green.frame(minHeight: 50).probe("j1")
+                    ClampedHeightLayout(least: 0, most: 1000) { Color.red }.probe("j2")
+                }
+                .frame(width: 30, height: 90).probe("j")
+                VStack(spacing: 0) {
+                    Color.red.probe("n1")
+                    Color.orange.probe("n2")
+                    HStack(spacing: 0) { Color.green.frame(height: 40); Color.blue.probe("nFree") }.probe("n3")
+                }
+                .frame(width: 30, height: 90).probe("n")
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) { Color.green.frame(height: 40); Color.blue }.probe("o1")
+                    Color.red.probe("o2")
+                    Color.orange.probe("o3")
+                }
+                .frame(width: 30, height: 90).probe("o")
+                VStack(spacing: 0) {
+                    Color.green.frame(minHeight: 40).probe("q1"); Color.blue.frame(minHeight: 40).probe("q2"); Color.red.probe("q3")
+                }
+                .frame(width: 30, height: 90).probe("q")
+            }
+            HStack(spacing: 0) {
+                Color.red.probe("k1"); Color.blue.frame(minWidth: 28).probe("k2"); Color.green.frame(minWidth: 40).probe("k3")
+            }
+            .frame(width: 90, height: 20).probe("k")
+            HStack(spacing: 0) {
+                Color.green.frame(minWidth: 40).probe("l1"); Color.red.probe("l2"); Color.orange.probe("l3")
+            }
+            .frame(width: 90, height: 20).probe("l")
+        }
+        .probe("stack")
+    }
+
     public static let fixedStackCrossLayouts = Fixture("layout/fixed-stack-cross-layouts", size: CGSize(width: 520, height: 440)) {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
@@ -1108,7 +1192,7 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    public static let all: [Fixture] = [stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

@@ -93,8 +93,17 @@ package enum StackLayoutEngine {
                 sum + measurements.filter { $0.priority == p }.reduce(0) { $0 + $1.minimum }
             }
             var groupAvailable = max(0, remaining - lowerMinimum)
+            // Among children that grow without end the one that needs most is served first, as
+            // though "without end" were one large length its least size is taken from: beside
+            // two colours in 90 a colour of 40 at least is 40 wherever it stands and the others
+            // 25 each, not three shares of 30 and 10 over. Children of the same bounded
+            // flexibility are served in order (layout/stack-flex-order).
             let ordered = group.enumerated().sorted { a, b in
-                a.element.flexibility == b.element.flexibility ? a.offset < b.offset : a.element.flexibility < b.element.flexibility
+                if a.element.flexibility == b.element.flexibility {
+                    if a.element.flexibility == .infinity, a.element.minimum != b.element.minimum { return a.element.minimum > b.element.minimum }
+                    return a.offset < b.offset
+                }
+                return a.element.flexibility < b.element.flexibility
             }.map(\.element)
             for (k, measurement) in ordered.enumerated() {
                 let share = groupAvailable / CGFloat(ordered.count - k)
