@@ -311,8 +311,8 @@ could not tell apart): it is drawn as a blurred group through a mask of the shap
 symbol cells are 1055 and 356 pixels off of the 0.49 %: the symbols' outlines are stand-ins.
 
 Not measured: a shadow style on text (ours: the base style), on a symbol in a rendering
-mode with several colours, on a canvas stroke (ours: none) or under a canvas transform that
-is not a move, three or more shadows, either platform at 1x or 3x.
+mode with several colours, three or more shadows (canvas strokes and transforms are in
+`canvas/style-strokes`, Canvas.md), either platform at 1x or 3x.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 

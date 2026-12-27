@@ -543,12 +543,7 @@ public struct GraphicsContext {
         // A style with shadows casts them as a shape's style does when it is one of several:
         // at half the radius, a drop shadow moved down (measured, `paint/shadow-targets`).
         if blendMode != .clear, case .style(let shadingStyle) = shading.kind, let shadowed = ((shadingStyle as? AnyShapeStyle)?.base ?? shadingStyle) as? any _ShadowedStyle {
-            let box = transformed.boundingRect, even = style.isEOFilled, environment = environment
-            withState(bounds: box.insetBy(dx: -40, dy: -40), coverage: nil) { list in
-                shadowed._paintShadowed(transformed, eoFill: even, bounds: box, nested: true, stroked: false, coverage: nil, environment: environment, into: &list) { list, base in
-                    list.append(.fillPath(transformed, base.resolveColor(in: environment), eoFill: even))
-                }
-            }
+            paintShadowed(path, eoFill: style.isEOFilled, stroked: false, style: shadowed)
             return
         }
         if blendMode != .clear, shading.followsContext(_ctm),
@@ -597,9 +592,45 @@ public struct GraphicsContext {
         stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth))
     }
 
+    /// Paints `outline` (in the context's space) in a style with shadows. Under a transform
+    /// that is more than a move the whole is drawn in the context's space, so the shadow's
+    /// move and blur turn and scale with it (measured, `canvas/style-strokes`: under a quarter
+    /// turn a shadow moved along x falls down the page).
+    @MainActor private func paintShadowed(_ outline: Path, eoFill: Bool, stroked: Bool, style shadowed: any _ShadowedStyle) {
+        let environment = environment, matrix = _ctm
+        let moved = matrix.a == 1 && matrix.b == 0 && matrix.c == 0 && matrix.d == 1
+        let drawn = moved ? outline.applying(matrix) : outline
+        withState(bounds: outline.applying(matrix).boundingRect.insetBy(dx: -40, dy: -40), coverage: nil) { list in
+            if !moved { list.append(.save); list.append(.concat(matrix)) }
+            shadowed._paintShadowed(drawn, eoFill: eoFill, bounds: drawn.boundingRect, nested: true, stroked: stroked, coverage: nil, environment: environment, into: &list) { list, base in
+                list.append(.fillPath(drawn, base.resolveColor(in: environment), eoFill: eoFill))
+            }
+            if !moved { list.append(.restore) }
+        }
+    }
+
     /// Strokes a path with the given shading and stroke style.
     @MainActor private func _stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         guard opacity > 0 else { return }
+        if blendMode != .clear, case .style(let shadingStyle) = shading.kind {
+            // A stroke in a style with shadows: its outline casts them (`canvas/style-strokes`).
+            if let shadowed = ((shadingStyle as? AnyShapeStyle)?.base ?? shadingStyle) as? any _ShadowedStyle {
+                paintShadowed(path.strokedPath(style), eoFill: false, stroked: true, style: shadowed)
+                return
+            }
+            // A gradient style on a stroke is laid out in the path's own box and turned with
+            // the context, as on a fill (`canvas/style-strokes`).
+            if shading.followsContext(_ctm), let gradient = shading.gradient(bounds: path.boundingRect, transform: .identity, environment: environment) {
+                let matrix = _ctm, outline = path.strokedPath(style).applying(matrix)
+                withState(bounds: outline.boundingRect, coverage: (outline, false)) { list in
+                    list.append(.save)
+                    list.append(.concat(matrix))
+                    list.append(.strokeGradient(path, style: style, gradient))
+                    list.append(.restore)
+                }
+                return
+            }
+        }
         // A stroke is drawn in the context's space and transformed with it: under a scale
         // that differs by axis, or a shear, its width differs by direction (a 4 pt line in a
         // context scaled 2 × 1 is 8 pt wide on the upright sides and 4 pt on the level ones;

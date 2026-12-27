@@ -575,6 +575,26 @@ import SwiftUIWebHeadless
         if let blend = shadowed.firstIndex(of: "beginBlend"), let shadow = shadowed.firstIndex(of: "beginShadow") { #expect(blend < shadow) } else { Issue.record("\(shadowed)") }
     }
 
+    /// Styles on canvas strokes (`canvas/style-strokes`): a gradient style is laid out in the
+    /// path's box and turned with the context; a style with shadows casts them from the
+    /// stroke's outline, and under a turn or a scale in the context's space.
+    @Test func canvasStrokesTakeStylesAsFillsDo() {
+        func commands(_ draw: @escaping (inout GraphicsContext) -> Void) -> [String] {
+            render(Canvas { context, _ in draw(&context) }.frame(width: 100, height: 100))
+        }
+        let gradient = LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+        let box = Path(CGRect(x: 10, y: 10, width: 40, height: 20))
+        let turned = commands { $0.rotate(by: .degrees(30)); $0.stroke(box, with: .style(gradient), lineWidth: 4) }
+        #expect(turned.contains { $0.hasPrefix("concat") } && turned.contains { $0.hasPrefix("strokeGradient") }, "\(turned)")
+        let level = commands { $0.stroke(box, with: .style(gradient), lineWidth: 4) }
+        #expect(!level.contains { $0.hasPrefix("concat") } && level.contains { $0.hasPrefix("strokeGradient") }, "\(level)")
+        let dropped = commands { $0.stroke(box, with: .style(Color.teal.shadow(.drop(radius: 4, y: 3))), lineWidth: 4) }
+        #expect(dropped.contains { $0.hasPrefix("beginShadow") && $0.contains("r=2") && $0.contains("dy=3") } && !dropped.contains { $0.hasPrefix("concat") }, "\(dropped)")
+        let quarter = commands { $0.rotate(by: .degrees(90)); $0.fill(box, with: .style(Color.teal.shadow(.drop(radius: 4, x: 6)))) }
+        let concat = quarter.firstIndex { $0.hasPrefix("concat") }, shadow = quarter.firstIndex { $0.hasPrefix("beginShadow") }
+        #expect(concat != nil && shadow != nil && concat! < shadow! && quarter[shadow!].contains("dx=6"), "\(quarter)")
+    }
+
     /// A transform assigned to a canvas's context replaces what was built up, and counts
     /// from the canvas's own corner wherever the canvas is; a projection filter is about that
     /// corner too (`canvas/shading-forms`).

@@ -675,5 +675,52 @@ public enum CanvasFixtures {
         .background(Color.white)
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms, gradientStrokes, shadingForms]
+    /// Styles as shadings on strokes and under transforms (`canvas/style-strokes`). Row 0: a
+    /// gradient style filled under a turn, stroked under a turn, stroked under a shear, a
+    /// multiplied style over a yellow fill. Row 1: a stroke with a drop shadow style, with an
+    /// inner shadow style, a fill with a drop shadow style under a scale of 1.5, under a turn.
+    public static let styleStrokes = Fixture("canvas/style-strokes", size: CGSize(width: 420, height: 180)) {
+        let gradient = LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+        let box = CGRect(x: -22, y: -14, width: 44, height: 28)
+        return VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                Canvas { context, size in
+                    context.translateBy(x: 40, y: 30); context.rotate(by: .degrees(30))
+                    context.fill(Path(box), with: .style(gradient))
+                }.frame(width: 80, height: 60).probe("turnedFill")
+                Canvas { context, size in
+                    context.translateBy(x: 40, y: 30); context.rotate(by: .degrees(30))
+                    context.stroke(Path(box), with: .style(gradient), lineWidth: 8)
+                }.frame(width: 80, height: 60).probe("turnedStroke")
+                Canvas { context, size in
+                    context.translateBy(x: 40, y: 30); context.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0))
+                    context.stroke(Path(box), with: .style(gradient), lineWidth: 8)
+                }.frame(width: 80, height: 60).probe("shearedStroke")
+                Canvas { context, size in
+                    context.fill(Path(CGRect(x: 10, y: 10, width: 40, height: 40)), with: .color(.yellow))
+                    context.fill(Path(ellipseIn: CGRect(x: 30, y: 10, width: 40, height: 40)), with: .style(Color.red.blendMode(.multiply)))
+                }.frame(width: 80, height: 60).probe("blended")
+            }
+            HStack(spacing: 20) {
+                Canvas { context, size in
+                    context.stroke(Path(roundedRect: CGRect(x: 14, y: 12, width: 52, height: 36), cornerRadius: 8), with: .style(Color.teal.shadow(.drop(radius: 3, y: 4))), lineWidth: 8)
+                }.frame(width: 80, height: 60).probe("strokeDrop")
+                Canvas { context, size in
+                    context.stroke(Path(roundedRect: CGRect(x: 14, y: 12, width: 52, height: 36), cornerRadius: 8), with: .style(Color.orange.shadow(.inner(radius: 2, y: 2))), lineWidth: 12)
+                }.frame(width: 80, height: 60).probe("strokeInner")
+                Canvas { context, size in
+                    context.translateBy(x: 40, y: 30); context.scaleBy(x: 1.5, y: 1.5)
+                    context.fill(Path(roundedRect: CGRect(x: -16, y: -10, width: 32, height: 20), cornerRadius: 4), with: .style(Color.teal.shadow(.drop(radius: 2, y: 3))))
+                }.frame(width: 80, height: 60).probe("scaledDrop")
+                Canvas { context, size in
+                    context.translateBy(x: 40, y: 30); context.rotate(by: .degrees(90))
+                    context.fill(Path(roundedRect: CGRect(x: -16, y: -16, width: 32, height: 32), cornerRadius: 4), with: .style(Color.indigo.shadow(.drop(radius: 2, x: 6))))
+                }.frame(width: 80, height: 60).probe("turnedDrop")
+            }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms, gradientStrokes, shadingForms, styleStrokes]
 }

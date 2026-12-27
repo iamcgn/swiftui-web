@@ -288,9 +288,8 @@ the context like a gradient shading: its circles become slanted ellipses. Ours l
 in the transformed path's box: 2.14 % of pixels, now 0.19 % (`Shading.followsContext`; a
 move and an even scale are drawn as before).
 
-Not measured: a gradient style under a plain turn (it follows the same rule here), a style
-on a stroke under such a transform, a fill that is not antialiased at an edge off the pixel
-grid, iOS.
+Not measured: a fill that is not antialiased at an edge off the pixel grid, iOS. A gradient
+style under a plain turn and on strokes is in `canvas/style-strokes`, below.
 
 ## Shadings, filters and the context's transform (macOS 27.0.1, `canvas/shading-forms`, 2026-12-27)
 
@@ -312,6 +311,24 @@ left edge at 10 pt, a right edge at 39.5 pt and a bottom rising from 40 pt to 30
 is neither the projected rectangle (bottom 44 to 36.7, right 50) nor that clipped to the
 operation's box; ours applies the affine part only. `Shading.backgroundStyle` is ours alone:
 SwiftUI has no such member (`.style(.background)` is the spelling).
+
+## Styles on strokes and under transforms (macOS 27.0.1, `canvas/style-strokes`, 2026-12-27)
+
+Eight canvases of 80 by 60, captured twice, identical; 2.98 % of pixels before, 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A fill with `.style(LinearGradient)` under a turn of 30 degrees | the gradient laid out in the path's box and turned with it | the same |
+| A stroke with it under the turn | the same: red along one short side, blue along the other | laid out level, in the turned path's box |
+| A stroke with it under a shear | in the path's box (not the stroke's outline's), sheared | in the outline's box |
+| A fill with `.style(Color.red.blendMode(.multiply))` over yellow | plain red: a canvas shading does not carry the style's blend mode | the same |
+| A stroke with `.style(Color.teal.shadow(.drop(radius: 3, y: 4)))` | the stroke's outline casts it, at half the radius, moved down | no shadow |
+| A stroke with `.style(Color.orange.shadow(.inner(radius: 2, y: 2)))` | as a shape's stroke: at the radius, from the moved outside alone | no shadow |
+| A fill with a drop shadow style under a scale of 1.5 | the move and the blur scaled with the context | neither scaled |
+| The same under a quarter turn, the shadow moved along x | the shadow falls down the page: the move is turned with the context | to the right |
+
+Not measured: a shadow style with a gradient base in a canvas (ours: the base's colour), an
+inner shadow under a scale, iOS.
 
 ## Not yet covered
 
