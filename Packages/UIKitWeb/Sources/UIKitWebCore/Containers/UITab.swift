@@ -169,8 +169,8 @@ open class UITabGroup: UITab {
     }
 
     private func adopt(_ old: [UITab]) {
-        for tab in old where tab.parent === self && !children.contains(where: { $0 === tab }) { tab.parent = nil; tab.tabBarController = nil }
-        for child in children { child.parent = self; child.tabBarController = tabBarController }
+        for tab in old where tab.parent === self && !children.contains(where: { $0 === tab }) { tab.parent = nil; tab.adoptController(nil) }
+        for child in children { child.parent = self; child.adoptController(tabBarController) }
         if let selected = _selectedChild, !children.contains(where: { $0 === selected }) { _selectedChild = nil }
         tabBarController?.tabsDidChange()
     }

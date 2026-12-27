@@ -85,7 +85,8 @@ either, so the fixture moves the content down by the control's height as an app 
   `scrollViewWillBeginZooming`, `scrollViewDidZoom`, `scrollViewDidEndZooming(_:with:atScale:)`.
   With `bouncesZoom` a pinch past the limits stretches on with resistance (the overshoot grows
   as the square root of the pinch's, approximate) and, released, springs back to the limit
-  about the fingers over 0.3 s (`isZoomBouncing` meanwhile), the zoom ending when it lands;
+  about the fingers over 0.3 s (`isZoomBouncing` meanwhile), the zoom ending when it lands or
+  when a set zoom or a new pinch cuts the bounce short;
   without it the pinch stops at the limit. Animated `setZoomScale` and `zoom(to:)` move the
   scale and the offset over 0.3 s, `scrollViewDidZoom` each frame (2026-12-26,
   `ScrollRestTests`). Pixels: `zoom` 0.2 %, `zoomOut` 0.1 %.
