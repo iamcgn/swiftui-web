@@ -228,3 +228,19 @@ centred the unrounded line and let the drawing round it. `ios/datepicker/compact
 
 Open: the time's text is 70 pt wide on Apple against our 68: its digits are tabular and the
 space before "AM" narrower. That needs new iOS text-metrics entries.
+
+## The calendar's days (macOS 27.0.1, `datepicker/graphical`, 2026-12-27)
+
+Read from the golden at 2x, cell by cell in the week of the 16th.
+
+- The days are 10 pt, not 11: "16" is 9.5 pt of ink wide and "20" 11 (ours 11 and 11.5), and
+  their summed ink is 17 to 19 % under ours at 11 pt and within 0.5 % at 10 pt.
+- Their ink ends 20.5 pt into each 18.5 pt column as before (the trailing gap is 2.5 for the
+  narrower text) and sits half a point under the cell's centre.
+- The neighbouring months' days are the muted grey, 189, as the weekdays' names; ours drew
+  them all 230, which is what the ones outside a picker's range are (`datepicker/looks`,
+  the ranged calendar). The rule under the weekdays stays 230.
+
+`datepicker/graphical` 1.20 % → 0.53 %, `datepicker/looks` 1.93 % → 1.13 %, `dark/chrome`
+0.28 % → 0.27 %. The macOS text metrics gained the 31 ten-point day strings.
+

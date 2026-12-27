@@ -549,6 +549,7 @@ extension PlatformMetrics {
     package static var calendarCellMargin: CGFloat { current.calendarCellMargin }
     package static var calendarCellSize: CGSize { current.calendarCellSize }
     package static var calendarDayTrailing: CGFloat { current.calendarDayTrailing }
+    package static var calendarDayDrop: CGFloat { current.calendarDayDrop }
     package static var calendarWeekdaySize: CGFloat { current.calendarWeekdaySize }
     package static var calendarDaySize: CGFloat { current.calendarDaySize }
     package static var calendarMutedAlpha: Double { current.calendarMutedAlpha }

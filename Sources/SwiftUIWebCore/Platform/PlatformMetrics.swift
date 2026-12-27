@@ -718,7 +718,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarCardShadowAlpha = 31.0 / 255
     package var calendarRuleTop: CGFloat = 37                        // the rule under the weekdays: 37 ... 38 below the frame's top, 2.5 in from the card's edges
     package var calendarRuleInset: CGFloat = 2.5
-    package var calendarNeighbourAlpha = 25.0 / 255                  // the neighbouring months' days and the rule: (230)
+    package var calendarNeighbourAlpha = 25.0 / 255                  // the rule under the weekdays and a neighbouring month's days outside the range (230); the neighbouring months' other days are the muted 189 on macOS 27.0.1
     package var calendarControlDrop: CGFloat = 0.5                   // the arrows and the dot sit half a point below the title's centre
     package var calendarHeaderLeading: CGFloat = 2.5                 // macOS 27.0.1: the title's ink starts 4.5 in (datepicker/looks, datepicker/graphical)
     package var calendarHeaderCenter: CGFloat = 10                   // the header line's centre below the box's top
@@ -726,10 +726,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarFirstRowCenter: CGFloat = 47
     package var calendarCellMargin: CGFloat = 4
     package var calendarCellSize = CGSize(width: 18.5, height: 18)
-    package var calendarDayTrailing: CGFloat = 2
+    package var calendarDayTrailing: CGFloat = 2.5                   // macOS 27.0.1, 10 pt days: the ink ends 20.5 into the column and sits half a point under the cell's centre
+    package var calendarDayDrop: CGFloat = 0.5
     package var calendarWeekdayTrailing: CGFloat = 2.5               // macOS 27.0.1: the weekdays end with the days (ink 20 … 21 into each 18.5 pt column; the days' 20.5)
     package var calendarWeekdaySize: CGFloat = 10                    // bold
-    package var calendarDaySize: CGFloat = 11
+    package var calendarDaySize: CGFloat = 10                           // macOS 27.0.1 (datepicker/graphical, 2026-12-27): "16" is 9.5 pt of ink wide, "20" 11 (11 pt set them 11 and 11.5)
     package var calendarMutedAlpha = 66.0 / 255                      // weekday names and the neighbouring months' days (189)
     package var calendarMutedAlphaDark = 146.0 / 255                 // white in the dark appearance (dark/chrome)
     package var calendarHighlightDark = RGBA(r: 70, g: 70, b: 70)    // the selected day's box in the dark appearance (opaque; dark/chrome)

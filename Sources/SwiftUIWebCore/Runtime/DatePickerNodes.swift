@@ -620,9 +620,11 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         }
         let primary = Color.primary.resolve(in: environment)
         let grey = black(dark ? PlatformMetrics.calendarMutedAlphaDark : PlatformMetrics.calendarMutedAlpha)
-        // Light: the weekdays are the secondary colour (128), the neighbouring months' days (230).
+        // Light: the weekdays are the secondary colour (128), the neighbouring months' days the muted grey (189; macOS 27.0.1, datepicker/graphical).
         let weekdayColor = dark ? grey : Color.secondary.resolve(in: environment)
-        let neighbour = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
+        let neighbour = grey
+        // A neighbouring month's day outside the picker's range is fainter still (datepicker/looks `rangeCalendar`: 230).
+        let neighbourDimmed = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
         // Header: "Mar 2025" in 13 pt bold, the controls in the secondary colour.
         let (year, month) = visibleMonth
         let header = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .bold)
@@ -672,8 +674,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
                 let text = "\(day.day)"
                 let width = _textWidth(text, font: dayFont)
                 // Days outside the picker's range are dimmed (datepicker/looks `rangeCalendar`).
-                let color = !day.inMonth ? neighbour : isInRange(row: row, day: day) ? primary : dimmed
-                _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2),
+                let inRange = isInRange(row: row, day: day)
+                let color = !day.inMonth ? (inRange ? neighbour : neighbourDimmed) : inRange ? primary : dimmed
+                _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2 + PlatformMetrics.calendarDayDrop),
                           color: color, into: &list)
             }
         }
