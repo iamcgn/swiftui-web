@@ -562,6 +562,30 @@ package struct _ChartPainter {
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
+    /// What an axis's marks ask of their labels: the preset, a turn and spacings of the
+    /// label's own (measured, `charts/label-options`).
+    package struct LabelOptions {
+        package var preset: AxisMarkPreset
+        package var turn: Int
+        package var across: CGFloat?
+        package var down: CGFloat?
+        package init(preset: AxisMarkPreset = .automatic, turn: Int = 0, across: CGFloat? = nil, down: CGFloat? = nil) {
+            self.preset = preset; self.turn = turn; self.across = across; self.down = down
+        }
+    }
+    static func labelOptions(_ axis: _AxisConfiguration) -> LabelOptions {
+        guard let marks = axis.marks?.first else { return LabelOptions() }
+        let parts = marks.partsForValue?(AxisValue(index: 0, count: 1, value: .number(0))) ?? marks.parts
+        let label = parts.first { $0.kind == .label }
+        return LabelOptions(preset: marks.preset, turn: label?.turn ?? 0, across: label?.horizontalSpacing, down: label?.verticalSpacing)
+    }
+    /// The height of the x labels' block below the plot: a label's box, or the longest
+    /// turned label, and the spacing (4 pt unless given). Nothing for inset marks.
+    package static func xLabelBlock(_ options: LabelOptions, labelHeight: CGFloat, longest: CGFloat) -> CGFloat {
+        if options.preset == .inset { return 0 }
+        return (options.turn != 0 ? longest.rounded(.up) : labelHeight + 2) + (options.down ?? _ChartGeometry.labelGap)
+    }
+
     /// The geometry for a size, given a way to measure labels.
     package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
         var model = model
@@ -597,16 +621,29 @@ package struct _ChartPainter {
         for title in titles where title.corner == (yLeading ? .leading : .trailing) { cornerColumn = max(cornerColumn, title.column) }
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
-        if xHasLabels { plot.size.height -= labelHeight + _ChartGeometry.xAxisExtra }
+        let xOptions = labelOptions(configuration.xAxis), yOptions = labelOptions(configuration.yAxis)
+        var xBlock: CGFloat = 0
+        if xHasLabels {
+            var longest: CGFloat = 0
+            if xOptions.turn != 0 {
+                // The labels are known once the axis is finished: for a length near the final one.
+                var probe = model.x
+                _ChartModel.finish(&probe, length: max(size.width - 24, 1), marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
+                longest = probe.ticks.map { labelWidth($0.label) }.max() ?? 0
+            }
+            xBlock = xLabelBlock(xOptions, labelHeight: labelHeight, longest: longest)
+            plot.size.height -= xBlock
+        }
         // A tick of a fixed length adds it below the labels' block; the labels stay where they
         // are, and an automatic tick takes no room (`charts/ticks`).
         if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
         // The y labels a column beside it (unless drawn inside the bands).
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil || !yVisible)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
-        if yHasLabels && !yInside && !model.y.ticks.isEmpty {
+        if yHasLabels && !yInside && !model.y.ticks.isEmpty && yOptions.preset != .inset {
             let widest = (model.y.ticks.map(\.label) + model.y.outsideLabels).map { labelWidth($0) }.max() ?? 0
-            let whole = widest.rounded(.up) + _ChartGeometry.labelGap
+            // A turned label's column is its box; the spacing is the label's own or 4 pt.
+            let whole = (yOptions.turn != 0 && !model.y.isNominal ? _ChartGeometry.labelBox : widest.rounded(.up)) + (model.y.isNominal ? _ChartGeometry.labelGap : yOptions.across ?? _ChartGeometry.labelGap)
             let column = max(0, whole - cornerColumn)
             cornerColumn = max(0, cornerColumn - whole)
             if yLeading { plot.origin.x += column }
@@ -630,6 +667,15 @@ package struct _ChartPainter {
         _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
         var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside && yHasLabels)
         geometry.titles = titles
+        geometry.xLabelBlock = xBlock
+        // Under extended or inset marks, or turned labels, Swift Charts draws the plot a
+        // quarter point lower in its chart, and the labels below it a quarter more (measured,
+        // `charts/label-options`, on whole and on half points alike; not explained).
+        let lowered = { (options: LabelOptions) in options.preset == .extended || options.preset == .inset || options.turn != 0 }
+        if (xVisible && lowered(xOptions)) || (yVisible && lowered(yOptions)) {
+            geometry.plot.origin.y += 0.25
+            geometry.lowered = true
+        }
         return geometry
     }
 
@@ -805,7 +851,10 @@ package struct _ChartPainter {
             }
             // The default marks' line runs on below the plot through the labels' block, in the
             // same dashes (measured, `charts/bar` and `charts/stacking`).
-            let below = configuration.xAxis.marks == nil && geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            var below = configuration.xAxis.marks == nil && geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            // Inset marks' lines end above the labels inside the plot (`charts/label-options`:
+            // 17 pt above its bottom edge).
+            if Self.labelOptions(configuration.xAxis).preset == .inset, geometry.xLabelsVisible, !model.x.isNominal { below = -17 }
             for (x, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -822,11 +871,13 @@ package struct _ChartPainter {
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
+            // Extended marks' lines run on under their labels to the chart's edge.
+            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && !model.y.isNominal
             for (y, part) in positions {
                 guard let part else { continue }
                 var line = Path()
-                line.move(to: CGPoint(x: plot.minX, y: y))
-                line.addLine(to: CGPoint(x: plot.maxX, y: y))
+                line.move(to: CGPoint(x: extended && geometry.yAxisLeading ? 0 : plot.minX, y: y))
+                line.addLine(to: CGPoint(x: extended && !geometry.yAxisLeading ? size.width : plot.maxX, y: y))
                 context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
             }
         }
@@ -846,7 +897,8 @@ package struct _ChartPainter {
         func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : []) }
         if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
             let count = model.x.ticks.count
-            let block = geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            let block = geometry.xLabelsVisible ? geometry.xLabelBlock : 0
+            let preset = Self.labelOptions(configuration.xAxis).preset
             var positions: [(CGFloat, Int)] = []
             if model.x.isNominal {
                 guard count > 0 else { return }
@@ -860,9 +912,12 @@ package struct _ChartPainter {
                 let length: CGFloat
                 switch kind {
                 case .fixed(let fixed): length = fixed
-                case .automatic: length = geometry.xLabelsVisible ? block : _ChartGeometry.automaticTick
+                // Aligned and extended marks' ticks are 4 pt, not the labels' block; inset
+                // marks have none below the plot (`charts/label-options`).
+                case .automatic: length = preset == .inset ? 0 : geometry.xLabelsVisible && preset == .automatic ? block : _ChartGeometry.automaticTick
                 case .label(let past), .longestLabel(let past): length = block + past
                 }
+                guard length > 0 else { continue }
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.maxY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
@@ -917,7 +972,30 @@ package struct _ChartPainter {
                 guard let part = labelPart(xParts(for: tick, index: i, count: count)) else { continue }
                 let text = context.resolve(label(labelText(for: tick, part: part)))
                 let width = text.measure(in: CGSize(width: 1000, height: 1000)).width
-                let y = plot.maxY + _ChartGeometry.labelBelow
+                let options = Self.labelOptions(configuration.xAxis)
+                // The labels' own spacing down is the room over them (4 pt unless given); inset
+                // marks' labels are inside the plot, their middle 11.5 pt above its bottom edge
+                // (measured, `charts/label-options`).
+                let y = options.preset == .inset && !model.x.isNominal ? plot.maxY - 11.75 - geometry.labelHeight / 2
+                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0)
+                if !model.x.isNominal, !model.x.flipped, options.preset == .aligned || options.turn != 0 {
+                    let tickX = plot.minX + tick.fraction * plot.width
+                    if options.turn != 0 {
+                        // A turned label starts under the plot and reads down or up, its box's
+                        // middle 8 pt and the spacing after the mark; one that starts past the
+                        // plot's end is dropped as a level one is.
+                        let start = tickX + (options.across ?? _ChartGeometry.labelGap)
+                        guard start <= plot.maxX + 0.5 else { continue }
+                        var turned = context
+                        turned.translateBy(x: start + _ChartGeometry.labelBox / 2, y: y - 1)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: options.turn > 0 ? .leading : .trailing)
+                    } else {
+                        // Aligned marks' labels are centred under their marks, the last one too.
+                        context.draw(text, at: CGPoint(x: tickX, y: y), anchor: .top)
+                    }
+                    continue
+                }
                 if model.x.isNominal {
                     let center = plot.minX + tick.fraction * plot.width
                     // A band's label keeps to its band less 2 pt, cut short with an ellipsis
@@ -937,7 +1015,7 @@ package struct _ChartPainter {
                     // the plot's end or runs past the chart's (measured, `charts/date-axis`:
                     // "Jan 9" 7 pt past the plot stays, "2027" past the chart's edge goes, as
                     // does the label of a mark on the plot's end).
-                    let x = plot.minX + tick.fraction * plot.width + _ChartGeometry.labelGap
+                    let x = plot.minX + tick.fraction * plot.width + (options.across ?? _ChartGeometry.labelGap)
                     // On a reversed axis a label sits before its mark, ending 4 pt from it, and
                     // none is dropped (measured, `charts/axis-value-forms`: the last value's
                     // label hangs out of the chart's leading edge).
@@ -998,11 +1076,34 @@ package struct _ChartPainter {
                         context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: center), anchor: .leading)
                     }
                 } else {
-                    let y = plot.maxY - tick.fraction * plot.height
-                    if geometry.yAxisLeading {
-                        context.draw(text, at: CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: y), anchor: .trailing)
+                    var y = plot.maxY - tick.fraction * plot.height
+                    let options = Self.labelOptions(configuration.yAxis)
+                    let gap = options.across ?? _ChartGeometry.labelGap
+                    // Extended and inset marks' labels sit over their lines, the middle
+                    // 12 pt up, and one that would start above the plot is left out; inset
+                    // ones are inside the plot, ending 4.5 pt from its edge (measured,
+                    // `charts/label-options`).
+                    if options.preset == .extended || options.preset == .inset {
+                        y -= 12
+                        guard y - _ChartGeometry.labelBox / 2 >= plot.minY - 0.5 else { continue }
+                    }
+                    if options.preset == .inset {
+                        if geometry.yAxisLeading {
+                            context.draw(text, at: CGPoint(x: plot.minX + 4.5, y: y), anchor: .leading)
+                        } else {
+                            context.draw(text, at: CGPoint(x: plot.maxX - 4.5, y: y), anchor: .trailing)
+                        }
+                    } else if options.turn != 0 {
+                        // A turned label is centred on its mark, its box's middle 8 pt and the
+                        // spacing from the plot.
+                        var turned = context
+                        turned.translateBy(x: geometry.yAxisLeading ? plot.minX - gap - _ChartGeometry.labelBox / 2 : plot.maxX + gap + _ChartGeometry.labelBox / 2, y: y)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: .center)
+                    } else if geometry.yAxisLeading {
+                        context.draw(text, at: CGPoint(x: plot.minX - gap, y: y), anchor: .trailing)
                     } else {
-                        context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: y), anchor: .leading)
+                        context.draw(text, at: CGPoint(x: plot.maxX + gap, y: y), anchor: .leading)
                     }
                 }
             }

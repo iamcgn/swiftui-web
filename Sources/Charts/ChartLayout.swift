@@ -938,8 +938,15 @@ package struct _ChartGeometry {
     package var yLabelsInside: Bool
     /// The axis titles and the strips they took.
     package var titles: [_AxisTitleSlot] = []
+    /// The height of the x labels' block below the plot.
+    package var xLabelBlock: CGFloat = 0
+    /// The plot is drawn a quarter point lower (extended or inset marks, turned labels).
+    package var lowered = false
 
     package static let labelGap: CGFloat = 4
+    /// A label's box across its line: the line and 2 pt (measured, `charts/label-options`:
+    /// a turned label's column is 16 pt and the x labels' block 16 pt and their spacing).
+    package static let labelBox: CGFloat = 16
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20

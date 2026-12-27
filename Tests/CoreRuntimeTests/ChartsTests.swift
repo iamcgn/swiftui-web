@@ -214,6 +214,27 @@ import Charts
         #expect(aligned.count > own.count, "\(aligned) \(own)")
     }
 
+    /// The x labels' block and the labels' options (`charts/label-options`): a label's box
+    /// and its spacing, the longest turned label, nothing for inset marks; turned labels are
+    /// drawn turned.
+    @Test func axisLabelsTakeSpacingsTurnsAndPresets() {
+        typealias Options = _ChartPainter.LabelOptions
+        #expect(_ChartPainter.xLabelBlock(Options(), labelHeight: 14, longest: 0) == 20)
+        #expect(_ChartPainter.xLabelBlock(Options(down: 12), labelHeight: 14, longest: 0) == 28)
+        #expect(_ChartPainter.xLabelBlock(Options(down: 0), labelHeight: 14, longest: 0) == 16)
+        #expect(_ChartPainter.xLabelBlock(Options(turn: 1), labelHeight: 14, longest: 19.3) == 24)
+        #expect(_ChartPainter.xLabelBlock(Options(preset: .inset), labelHeight: 14, longest: 0) == 0)
+        func kinds(_ orientation: AxisValueLabelOrientation) -> [String] {
+            let (_, commands) = render(Chart {
+                LineMark(x: .value("X", 0), y: .value("Y", 0))
+                LineMark(x: .value("X", 100), y: .value("Y", 100))
+            }.chartXAxis { AxisMarks { AxisValueLabel(orientation: orientation) } }.chartYAxis(.hidden), size: CGSize(width: 160, height: 100))
+            return commands.map { String(String(describing: $0).prefix { $0 != "(" && $0 != " " }) }
+        }
+        let level = kinds(.horizontal), down = kinds(.vertical)
+        #expect(!level.contains("concat") && down.filter { $0 == "concat" }.count >= 2, "\(level) \(down)")
+    }
+
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
         func labels(width: CGFloat) -> [String] {

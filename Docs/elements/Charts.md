@@ -25,7 +25,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `Plot { }`; `mask { }` (the mask's marks drawn in the masked content's style, at their own opacity); `RectangleMark(xStart:xEnd:)` and `(yStart:yEnd:)` across the whole plot | implemented |
 | `symbol(_:)` with an app's own `ChartSymbolShape` (scaled so its `perceptualUnitRect` fills the symbol), `symbol { view }` and `symbol(view)` (the view centred on the point, a canvas symbol) | implemented |
 | `chartForegroundStyleScale(range: Gradient)` (numeric series by value across the gradient, others evenly in order, mixed in sRGB), mappings keyed by any `Plottable`, `Decimal` values, `NumberBins`, `DateBins` (calendar units or a time interval; `thresholds`) | implemented |
-| `AxisMarkValues.automatic(desiredCount:)` and `automatic(minimumStride:desiredCount:roundLowerBound:roundUpperBound:)` (marks at least the stride apart, an integer or fractional stride; a bound left unrounded stays at the data), `chartXScale` / `chartYScale(domain: .automatic(includesZero: false))` (a numeric scale fitted to the data), `AxisMarks` content with `if` / `switch` / loops, `AxisMarkPreset.inset`, `foregroundStyle` on grid lines, ticks and labels (colours) | implemented (`inset` is drawn as the default; `font` and `offset` on axis marks accepted) |
+| `AxisMarkValues.automatic(desiredCount:)` and `automatic(minimumStride:desiredCount:roundLowerBound:roundUpperBound:)` (marks at least the stride apart, an integer or fractional stride; a bound left unrounded stays at the data), `chartXScale` / `chartYScale(domain: .automatic(includesZero: false))` (a numeric scale fitted to the data), `AxisMarks` content with `if` / `switch` / loops, `AxisMarkPreset.inset`, `foregroundStyle` on grid lines, ticks and labels (colours) | implemented (`font` and `offset` on axis marks accepted); `AxisMarkPreset.aligned`, `.extended` and `.inset`, `AxisValueLabel(orientation:horizontalSpacing:verticalSpacing:)` as measured (`charts/label-options`, below) |
 | `chartXScale` / `chartYScale(range: .plotDimension(...))` | accepted, the padding is not applied |
 | Temporal axes: the domain is the data's extent; marks at the stride whose count is nearest four (minutes to centuries), labelled "2026", "Jan", "Jan 18", "7 AM" | implemented (measured, `charts/date-axis`; minutes, a year beside a month and other locales not measured) |
 | `chartXSelection`, `chartGesture`, `chartScrollPosition`, the accessibility modifiers | accepted, no effect |
@@ -590,6 +590,29 @@ Not reproduced: the label on the lower edge of a vertically scrolled axis is cut
 edge (ours draws it whole); an axis style's own size. Not implemented: scrolling (the chart
 stays at rest), `chartScrollPosition`, scrollable band and date axes (shown whole). Not
 measured: iOS.
+
+
+Axis mark presets and label options (macOS 27.0.1, `charts/label-options`, 2026-12-27, nine
+charts of 160 by 105 on numbers 0 to 100, captured twice, identical; 8.46 % of pixels before,
+0.40 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `AxisMarks(preset: .aligned)` | the x labels centred under their marks, the last one ("100") too; the dashed lines end 4 pt under the plot instead of running through the labels | as automatic |
+| `.extended` | the y labels over their lines (middle 12 pt above the line), the lines running on under them to the chart's edge; the label of the top line is left out; x as aligned's lines | as automatic |
+| `.inset` | the plot is the whole chart; x labels inside it, their middle 11.75 pt above its bottom, the dashed lines ending 17 pt above it; y labels inside, ending 4.5 pt from the edge, over their lines | as automatic |
+| `AxisValueLabel(orientation: .vertical)` / `.verticalReversed` | the labels turned to read down / up: an x label starts under the plot, its 16 pt box after the mark's spacing, and the block is the longest label; a y label is centred on its line in a 16 pt column | level |
+| `horizontalSpacing: 12, verticalSpacing: 12` | the x labels start 12 pt after their marks and 12 pt under the plot (the block is 16 pt and the spacing), the y labels 12 pt from the plot | 4 pt |
+| the same with 0 | no room: the block is 16 pt, the labels touch the plot | 4 pt |
+| `.automatic` preset, `orientation: .horizontal` | as the default | the same |
+
+A label's box is its line and 2 pt (16 pt on a Mac); the spacings default to 4 pt. Under
+extended or inset marks and turned labels Swift Charts draws the plot a quarter point lower
+in the chart and the x labels a quarter more; that is reproduced as measured and not
+explained (it is the same on whole and on half points). The options are followed on
+continuous axes with the y axis at either side; band axes take the vertical spacing only.
+Not measured: presets and turned labels on band and date axes, `anchor`, `offsetsMarks`,
+`multiLabelAlignment`, collision resolutions, iOS.
 
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 

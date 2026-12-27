@@ -75,6 +75,10 @@ public struct _AxisPart {
     package var anchor: UnitPoint?
     package var centered = false
     package var collisionResolution: AxisValueLabelCollisionResolution = .automatic
+    /// A label's turn (0 level, 1 reading down, -1 reading up) and its own spacings.
+    package var turn = 0
+    package var horizontalSpacing: CGFloat?
+    package var verticalSpacing: CGFloat?
     package var format: ((_PlotValue) -> String)?
     package var content: ((_PlotValue) -> AnyView)?
 }
@@ -129,31 +133,32 @@ public struct AxisValueLabel: AxisMark {
     public let _part: _AxisPart
 
     /// Labels showing each value as the axis formats it. The multi-line alignment, offset,
-    /// orientation and spacing are accepted; labels draw horizontally beside their marks.
+    /// The orientation and the spacings are followed on continuous axes (measured,
+    /// `charts/label-options`).
     public init(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-        _part = Self.part(centered, anchor, collisionResolution)
+        _part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
     }
 
     /// A label with a fixed text for every value.
     public init(_ key: LocalizedStringKey, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
         let text = Text(key).resolvedString
-        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing); part.format = { _ in text }; _part = part
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ label: S, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                                    offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
         let text = String(label)
-        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing); part.format = { _ in text }; _part = part
     }
 
     /// A label formatted with a format style (dates and numbers).
     public init<F: FormatStyle>(format: F, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil)
         where F.FormatInput: Plottable, F.FormatOutput == String {
-        var part = Self.part(centered, anchor, collisionResolution)
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
         part.format = { value in
             if let typed = _plottable(F.FormatInput.self, from: value) { return format.format(typed) }
             return value.label
@@ -165,14 +170,17 @@ public struct AxisValueLabel: AxisMark {
     public init<V: View>(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                          offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil,
                          @ViewBuilder content: () -> V) {
-        var part = Self.part(centered, anchor, collisionResolution)
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
         let view = AnyView(content())
         part.content = { _ in view }
         _part = part
     }
 
-    private static func part(_ centered: Bool?, _ anchor: UnitPoint?, _ collisionResolution: AxisValueLabelCollisionResolution) -> _AxisPart {
+    private static func part(_ centered: Bool?, _ anchor: UnitPoint?, _ collisionResolution: AxisValueLabelCollisionResolution,
+                             _ orientation: AxisValueLabelOrientation = .automatic, _ horizontalSpacing: CGFloat? = nil, _ verticalSpacing: CGFloat? = nil) -> _AxisPart {
         var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false; part.collisionResolution = collisionResolution
+        part.turn = orientation.kind == .vertical ? 1 : orientation.kind == .verticalReversed ? -1 : 0
+        part.horizontalSpacing = horizontalSpacing; part.verticalSpacing = verticalSpacing
         return part
     }
 }
