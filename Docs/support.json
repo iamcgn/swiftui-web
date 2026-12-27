@@ -111,9 +111,9 @@
           ]
         },
         {
-          "api": "Group(subviews:) / Group(sections:) / ForEach(subviews:) / ForEach(sections:) / SubviewsCollection / SectionCollection / ContainerValues / containerValue(_:_:) / @Entry on ContainerValues / ForEachSubviewCollection / ForEachSectionCollection",
+          "api": "Group(subviews:) / Group(sections:) / GroupElementsOfContent / GroupSectionsOfContent / ForEach(subviews:) / ForEach(sections:) / SubviewsCollection / SectionCollection / ContainerValues / containerValue(_:_:) / @Entry on ContainerValues / ForEachSubviewCollection / ForEachSectionCollection",
           "status": "partial",
-          "notes": "A view's structural children resolved from the value (tuples, ForEach elements with their ids, conditionals, optionals, groups, AnyView, sections, modifiers on a container applied to each child, custom views through a multi-child body); container values and tags per child; slices as views (2026-10-11). Open: lazy containers resolve eagerly, List/Picker do not read container values. ForEach(subviews:) and ForEach(sections:) iterate ForEachSubviewCollection and ForEachSectionCollection, as Apple's do (2026-12-12). Dec 18: a section's sectionActions reach a container as SectionConfiguration.actions (OutlineRowsAndSectionActionsTests). LayoutSubview.containerValues gives a custom layout the values each subview's containerValue(_:_:) writers set, the outer writer winning (2026-12-20).",
+          "notes": "A view's structural children resolved from the value (tuples, ForEach elements with their ids, conditionals, optionals, groups, AnyView, sections, modifiers on a container applied to each child, custom views through a multi-child body); container values and tags per child; slices as views (2026-10-11). Open: lazy containers resolve eagerly, List/Picker do not read container values. ForEach(subviews:) and ForEach(sections:) iterate ForEachSubviewCollection and ForEachSectionCollection, as Apple's do (2026-12-12). Dec 18: a section's sectionActions reach a container as SectionConfiguration.actions (OutlineRowsAndSectionActionsTests). LayoutSubview.containerValues gives a custom layout the values each subview's containerValue(_:_:) writers set, the outer writer winning (2026-12-20). A group of subviews or sections holds GroupElementsOfContent or GroupSectionsOfContent, as SwiftUI's does (2026-12-25, DefaultContentTypesTests).",
           "fixtures": [
             "foreach/subviews",
             "foreach/subviews-foreach",
@@ -648,12 +648,18 @@
           ]
         },
         {
-          "api": "ShareLink (item(s), title, custom label, Transferable items with SharePreview) / ShareAction.systemHandler",
+          "api": "ShareLink (item(s), DefaultShareLinkLabel, title, custom label, Transferable items with SharePreview) / ShareAction.systemHandler",
           "status": "partial",
-          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's; titled forms for several links or several Transferable items with previews (2026-12-18)",
+          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's; titled forms for several links or several Transferable items with previews (2026-12-18) A share link without a label of its own is a ShareLink<DefaultShareLinkLabel>; a titled one keeps Label<Text, Image> (2026-12-25).",
           "fixtures": [
             "sharelink/basic"
           ]
+        },
+        {
+          "api": "DefaultButtonLabel / DefaultDateProgressLabel",
+          "status": "full",
+          "notes": "2026-12-25: Button(role:action:) without a label is a Button<DefaultButtonLabel> (the role's system mark), and ProgressView(timerInterval:) a ProgressView<_, DefaultDateProgressLabel> (the time left as m:ss), the types SwiftUI names for them.",
+          "noFixture": "DefaultContentTypesTests (the types each initializer makes)"
         },
         {
           "api": "TimelineView / TimelineSchedule (periodic, everyMinute, explicit, animation, custom)",
