@@ -55,6 +55,8 @@ public struct _MarkRecord {
     package var seriesValue: _PlotValue?
     /// `position(by:)`: the value marks are dodged by within a band.
     package var dodge: String?
+    /// `position(by:span:)`: the room the dodged marks share within a band.
+    package var dodgeSpan: MarkDimension = .automatic
     package var style: AnyShapeStyle?
     package var opacity: Double = 1
     package var cornerRadius: CGFloat = 0
@@ -608,7 +610,7 @@ extension ChartContent {
     /// Dodges marks sharing a band by a category (bars side by side instead of stacked).
     public func position<P: Plottable>(by value: PlottableValue<P>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some ChartContent {
         let dodge = value.plotValue.seriesName
-        return _modified { $0.dodge = dodge }
+        return _modified { $0.dodge = dodge; $0.dodgeSpan = span }
     }
 
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent {

@@ -153,6 +153,44 @@ import Charts
         if bars.count == 6 { #expect(abs(bars[1].midX - bars[0].midX - 4) < 0.01, "\(bars)") }
     }
 
+    /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
+    @Test func aBandsLabelKeepsToItsBand() {
+        func labels(width: CGFloat) -> [String] {
+            let (_, commands) = render(Chart {
+                ForEach(["Wednesday", "Thursday", "Saturday"], id: \.self) { name in BarMark(x: .value("X", name), y: .value("Y", 1)) }
+            }.chartYAxis(.hidden), size: CGSize(width: width, height: 100))
+            return drawn(commands).filter { !$0.isEmpty && !$0.allSatisfy(\.isNumber) }
+        }
+        #expect(labels(width: 400) == ["Wednesday", "Thursday", "Saturday"])
+        let narrow = labels(width: 90)
+        #expect(narrow.count == 3 && narrow.allSatisfy { $0.hasSuffix("…") && $0.count >= 2 && $0.count < 8 }, "\(narrow)")
+        #expect(narrow.first?.hasPrefix("W") == true && narrow.last?.hasPrefix("S") == true, "\(narrow)")
+    }
+
+    /// A span given with `position(by:)` is the room the dodged bars share in their band
+    /// (`charts/mark-odds`): 30 pt holds two 10.5 pt bars 15 pt apart.
+    @Test func dodgedBarsShareTheSpanGiven() {
+        func bars(_ span: MarkDimension) -> [CGRect] {
+            let (_, commands) = render(Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    BarMark(x: .value("X", "K\(index)"), y: .value("Y", 2)).foregroundStyle(Color(red: 0, green: 0, blue: 1)).position(by: .value("Kind", "a"), span: span)
+                    BarMark(x: .value("X", "K\(index)"), y: .value("Y", 1)).foregroundStyle(Color(red: 0, green: 1, blue: 0)).position(by: .value("Kind", "b"), span: span)
+                }
+            }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden), size: CGSize(width: 180, height: 100))
+            return commands.compactMap { command -> CGRect? in
+                if case .fillPath(let path, _, _) = command { return path.boundingRect }
+                return nil
+            }.filter { $0.width < 30 }
+        }
+        let fixed = bars(.fixed(30)), half = bars(.ratio(0.5)), inset = bars(.inset(10))
+        #expect(fixed.count == 6 && half.count == 6 && inset.count == 6, "\(fixed) \(half) \(inset)")
+        guard fixed.count == 6, half.count == 6, inset.count == 6 else { return }
+        // The first band is 0...60: the span sits in its middle.
+        #expect(abs(fixed[0].width - 10.5) < 0.01 && abs(fixed[1].midX - fixed[0].midX - 15) < 0.01 && abs((fixed[0].midX + fixed[1].midX) / 2 - 30) < 0.01, "\(fixed)")
+        #expect(abs(half[0].width - 10.5) < 0.01 && abs(half[1].midX - half[0].midX - 15) < 0.01, "\(half)")
+        #expect(abs(inset[0].width - 14) < 0.01 && abs(inset[1].midX - inset[0].midX - 20) < 0.01, "\(inset)")
+    }
+
     /// The calendar the date tests make and read their dates in, whatever the host's is:
     /// Gregorian, weeks from Sunday unless a test asks otherwise, in the host's time zone
     /// (labels are written in the system's zone, as Swift Charts writes them).
@@ -611,6 +649,10 @@ import Charts
         let symmetric = scale(-100, 100, .symmetricLog(1))
         #expect(symmetric.ticks.map(\.label) == ["-100", "-10", "0", "10", "100"] && abs(at(symmetric, 10) - 60.78) < 0.01)
         #expect(abs((symmetric.value(at: 0.75)?.number ?? 0) - 9.05) < 0.01)
+        // A steeper slope at zero spreads the small values, yet 1 (11.5 pt from 0 here) has
+        // no tick; 10, 14.4 pt from 0 under a slope of 0.2, has one (`charts/mark-odds`).
+        #expect(scale(-100, 100, .symmetricLog(5)).ticks.map(\.label) == ["-100", "-10", "0", "10", "100"])
+        #expect(scale(-100, 100, .symmetricLog(0.2)).ticks.map(\.label) == ["-100", "-10", "0", "10", "100"])
         // A range's padding keeps the scale inside the axis's ends; a reversed domain flips it.
         var padded = scale(0, 100, .linear, fixed: true)
         padded.startPadding = 10; padded.endPadding = 30

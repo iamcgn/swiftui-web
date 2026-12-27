@@ -486,6 +486,53 @@ identical; 1.08 % of pixels before, 0.27 % now):
 Not measured: dodged bars of a fixed width on a band scale, ratio and inset sizes under a
 dodge, iOS.
 
+Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
+identical; 6.67 % of pixels before, 0.22 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| Bars dodged along y on category rows | two bars a row, each 70 % of half of 70 % of the row | the same (edges within a quarter point) |
+| `position(by:span:)` with `.fixed(30)` | the dodged bars share 30 pt in the band's middle: two 10.5 pt bars 15 pt apart | the span ignored (14.4 pt bars) |
+| `position(by:span:)` with `.ratio(0.5)` | half of the 58.67 pt band shared: two 10.3 pt bars | the span ignored |
+| `RectangleMark(x:y:)` on numbers | an 8 pt square at each value | the same |
+| `.catmullRom(alpha: 2)`, `.cardinal(tension: -0.5)`, `.cardinal(tension: 1.5)` | the curves | the same |
+| `.symmetricLog(slopeAtZero: 5)`, values -40...60 | ticks -100, -10, 0, 10, 100; 1 would be 11.4 pt from 0 and has none | ticks at 1 and -1 too |
+| `.symmetricLog(slopeAtZero: 0.2)` | the same ticks, 10 is 14 pt from 0 | the same |
+
+A span is `.fixed` points, a `.ratio` of the band or the band less an `.inset` on each side
+(the inset form follows the same rule and is not measured). The powers of ten nearest zero
+on a symmetric log scale now go while two ticks are nearer than 13 pt (a label's line; the
+measurements put the limit between 11.4 and 13.6).
+
+Not measured: a span on a continuous axis (ours leaves it alone), an inset span, iOS.
+
+A chart's own size (macOS 27.0.1, `charts/chart-sizes`, 2026-12-27, captured twice, identical;
+also read from real SwiftUI with a `Layout` that asks its subview): a chart answers what it
+is offered on each axis, 100 pt where it is offered nothing and 1 pt at least, whatever it
+holds (axes, a legend below or at the side, sectors, an axis title). With `fixedSize()` it is
+100 by 100, legend included. Ours answered a canvas's 10 pt and no least size; now the
+chart's block has that flexible frame. 0.75 % of pixels with the frame and the band
+labels below (the picture before the frame was not recorded; the probes' frames were off).
+Not reproduced: a chart in a frame of nothing draws its labels over each other on macOS and
+tiny bars in ours. Not measured: iOS.
+
+Band labels without room (macOS 27.0.1, `charts/band-labels`, 2026-12-27, eight charts,
+captured twice, identical; 1.53 % of pixels before, 0.48 % now): a label under a band keeps
+to the band's width less 2 pt and is cut short with an ellipsis, on one line (words do not
+wrap).
+
+| Bands | Labels | Measured | Ours before |
+|---|---|---|---|
+| 15 pt | K0...K3 | "…", "K1", "…", "…" ("K1" is 12.4 pt, "K0" 14.1) | whole, over each other |
+| 10 pt | K0...K3 | "K" each: the ellipsis (8.9 pt) has no room either, so the start that fits | whole |
+| 22.5 pt | Monday, Tuesday, Friday, Sunday | "M…", "T…", "Fr…", "S…" | whole |
+| 22.5 pt | ab cd, ef gh, ij kl, mn op | "a…", "ef…", "ij kl", "m…" | whole |
+| 50 pt | One long name, Another long one, Short | "One lo…", "Anothe…", "Short" | whole |
+| rows (sideways bars), 90 and 200 pt charts | the same names | whole, running out of a narrow chart | the same |
+
+The 2 pt are inferred: the measurements put them between 1.1 and 2.6. Not measured: labels
+given with `AxisValueLabel` options, a rotated label, iOS.
+
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 
 Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % of pixels off

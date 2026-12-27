@@ -584,5 +584,45 @@ public enum CanvasFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms]
+    /// Gradient strokes and gradient styles in contexts that are sheared or scaled unevenly
+    /// (`canvas/gradient-strokes`). Row 1: strokes with a linear, a radial and a conic
+    /// shading; row 2: fills with `.style` of a linear, a radial and an angular gradient.
+    /// The columns are no transform, a shear across, an uneven scale turned 30 degrees.
+    public static let gradientStrokes = Fixture("canvas/gradient-strokes", size: CGSize(width: 440, height: 300)) {
+        Canvas { context, size in
+            let gradient = Gradient(colors: [.red, .yellow, .blue])
+            let box = CGRect(x: -20, y: -16, width: 40, height: 32)
+            let transforms: [CGAffineTransform] = [
+                .identity,
+                CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0),
+                CGAffineTransform(scaleX: 1.3, y: 0.6).concatenating(CGAffineTransform(rotationAngle: .pi / 6)),
+            ]
+            for (column, transform) in transforms.enumerated() {
+                for kind in 0..<3 {
+                    var c = context
+                    c.translateBy(x: CGFloat(column * 3 + kind) * 48 + 30, y: 60)
+                    c.concatenate(transform)
+                    if kind == 0 {
+                        c.stroke(Path(box), with: .linearGradient(gradient, startPoint: CGPoint(x: -20, y: -16), endPoint: CGPoint(x: 20, y: 16)), lineWidth: 6)
+                    } else if kind == 1 {
+                        c.stroke(Path(ellipseIn: box), with: .radialGradient(gradient, center: .zero, startRadius: 8, endRadius: 24), lineWidth: 6)
+                    } else {
+                        c.stroke(Path(box), with: .conicGradient(gradient, center: .zero, angle: .degrees(20)), lineWidth: 6)
+                    }
+                    var d = context
+                    d.translateBy(x: CGFloat(column * 3 + kind) * 48 + 30, y: 190)
+                    d.concatenate(transform)
+                    if kind == 0 {
+                        d.fill(Path(box), with: .style(LinearGradient(gradient: gradient, startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    } else if kind == 1 {
+                        d.fill(Path(box), with: .style(RadialGradient(gradient: gradient, center: .center, startRadius: 2, endRadius: 22)))
+                    } else {
+                        d.fill(Path(box), with: .style(AngularGradient(gradient: gradient, center: .center, angle: .degrees(20))))
+                    }
+                }
+            }
+        }
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms, gradientStrokes]
 }

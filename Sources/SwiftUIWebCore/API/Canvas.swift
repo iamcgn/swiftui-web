@@ -198,6 +198,13 @@ public struct GraphicsContext {
             case .radial: return !similar && !(transform.b == 0 && transform.c == 0)
             case .conic: return !similar || determinant < 0
             case .palette: return primary.followsContext(transform)
+            case .style(let style):
+                // A gradient style is laid out in the path's own box and transformed with the
+                // context like the others (measured, `canvas/gradient-strokes`: under a shear
+                // its circles are slanted ellipses). A move and an even scale change nothing.
+                let base = (style as? AnyShapeStyle)?.base ?? style
+                guard base._asColor == nil, !(base is HierarchicalShapeStyle), base is any _GradientStyle else { return false }
+                return !(transform.b == 0 && transform.c == 0 && transform.a == transform.d && transform.a > 0)
             default: return false
             }
         }

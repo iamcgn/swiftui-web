@@ -952,6 +952,135 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// Odds left unmeasured (`charts/mark-odds`). Row 0: bars dodged along y on category rows,
+    /// dodged bars with a span of 30 pt, with a span of a ratio. Row 1: rectangles of
+    /// automatic size on two continuous axes, a Catmull-Rom line of alpha 2, a cardinal line
+    /// of tension -0.5. Row 2: a cardinal line of tension 1.5, a symmetric log scale with a
+    /// slope of 5 at zero, the same with a slope of 0.2.
+    public static let markOdds = Fixture("charts/mark-odds", size: CGSize(width: 560, height: 320)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                MarkOddsChart(kind: .dodgedRows).probe("dodgedRows")
+                MarkOddsChart(kind: .span(.fixed(30))).probe("spanFixed")
+                MarkOddsChart(kind: .span(.ratio(0.5))).probe("spanRatio")
+            }
+            HStack(spacing: 8) {
+                MarkOddsChart(kind: .rectangles).probe("rectangles")
+                InterpolationChart(method: .catmullRom(alpha: 2), area: false).probe("alphaTwo")
+                InterpolationChart(method: .cardinal(tension: -0.5), area: false).probe("tensionNegative")
+            }
+            HStack(spacing: 8) {
+                InterpolationChart(method: .cardinal(tension: 1.5), area: false).probe("tensionOver")
+                ScaleChart(values: [-40, -2, 3, 60]).chartYScale(type: .symmetricLog(slopeAtZero: 5)).probe("slopeFive")
+                ScaleChart(values: [-40, -2, 3, 60]).chartYScale(type: .symmetricLog(slopeAtZero: 0.2)).probe("slopeFifth")
+            }
+            .frame(height: 100)
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
+    /// The size a chart takes (`charts/chart-sizes`): its own (offered nothing), its own
+    /// across or down only, with a legend and with a side legend, beside a text in a row,
+    /// and in a frame of nothing.
+    public static let chartSizes = Fixture("charts/chart-sizes", size: CGSize(width: 480, height: 260)) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                SizedChart(legend: false).fixedSize().probe("own")
+                SizedChart(legend: true).fixedSize().probe("ownLegend")
+                SizedChart(legend: true).chartLegend(position: .trailing).fixedSize().probe("ownSideLegend")
+                SizedChart(legend: false).frame(width: 0, height: 0).probe("none")
+                SizedChart(legend: false).fixedSize(horizontal: true, vertical: false).probe("ownAcross")
+            }
+            .frame(height: 110)
+            HStack(alignment: .top, spacing: 8) {
+                SizedChart(legend: false).fixedSize(horizontal: false, vertical: true).probe("ownDown")
+                Text("Beside").probe("beside")
+                SizedChart(legend: true).frame(maxWidth: 60).probe("narrow")
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
+    /// Band labels with less room than they need (`charts/band-labels`): short names in
+    /// bands narrower than they are, one long word, two words, three words in wider bands,
+    /// and long names beside sideways bars in a narrow chart.
+    public static let bandLabels = Fixture("charts/band-labels", size: CGSize(width: 520, height: 250)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                BandLabelChart(names: ["K0", "K1", "K2", "K3"]).frame(width: 60, height: 100).probe("tight")
+                BandLabelChart(names: ["K0", "K1", "K2", "K3"]).frame(width: 40, height: 100).probe("tighter")
+                BandLabelChart(names: ["Monday", "Tuesday", "Friday", "Sunday"]).frame(width: 90, height: 100).probe("word")
+                BandLabelChart(names: ["ab cd", "ef gh", "ij kl", "mn op"]).frame(width: 90, height: 100).probe("words")
+                BandLabelChart(names: ["One long name", "Another long one", "Short"]).frame(width: 150, height: 100).probe("phrases")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                BandLabelChart(names: ["One long name", "Another long one", "Short"], sideways: true).frame(width: 90, height: 100).probe("sideways")
+                BandLabelChart(names: ["One long name", "Another long one", "Short"], sideways: true).frame(width: 200, height: 100).probe("sidewaysWide")
+                BandLabelChart(names: ["Wednesday", "Thursday"]).frame(width: 150, height: 100).probe("fits")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    struct BandLabelChart: View {
+        let names: [String]
+        var sideways = false
+        var body: some View {
+            Chart {
+                ForEach(Array(names.enumerated()), id: \.offset) { entry in
+                    if sideways {
+                        BarMark(x: .value("X", Double(entry.offset + 1)), y: .value("Y", entry.element))
+                    } else {
+                        BarMark(x: .value("X", entry.element), y: .value("Y", Double(entry.offset + 1)))
+                    }
+                }
+            }
+            .chartYAxis(sideways ? .automatic : .hidden)
+            .chartXAxis(sideways ? .hidden : .automatic)
+        }
+    }
+
+    struct SizedChart: View {
+        let legend: Bool
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    if legend {
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", Double(index + 1))).foregroundStyle(by: .value("Kind", index == 0 ? "first" : "second"))
+                    } else {
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", Double(index + 1)))
+                    }
+                }
+            }
+        }
+    }
+
+    struct MarkOddsChart: View {
+        enum Kind { case dodgedRows, span(MarkDimension), rectangles }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    let length = Double(index % 3 + 1)
+                    switch kind {
+                    case .dodgedRows:
+                        BarMark(x: .value("X", length), y: .value("Y", "K\(index)")).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        BarMark(x: .value("X", 1), y: .value("Y", "K\(index)")).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    case .span(let span):
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", length)).foregroundStyle(.blue).position(by: .value("Kind", "a"), span: span)
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", 1)).foregroundStyle(.green).position(by: .value("Kind", "b"), span: span)
+                    case .rectangles:
+                        RectangleMark(x: .value("X", Double(index)), y: .value("Y", length))
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+        }
+    }
+
     struct SizeFormBars: View {
         enum Kind { case categories(MarkDimension), stacked(MarkDimension), dodged(MarkDimension) }
         let kind: Kind
@@ -1679,7 +1808,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

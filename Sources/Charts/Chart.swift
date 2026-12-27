@@ -173,6 +173,10 @@ struct _ChartBody: View {
             }
             if below { legendView(model, column: false) }
         }
+        // A chart takes what it is offered, 100 pt a side when offered nothing and 1 pt at
+        // least, whatever it holds: axes, a legend, sectors (measured on macOS 27.0.1,
+        // `charts/chart-sizes`).
+        .frame(minWidth: 1, idealWidth: 100, maxWidth: .infinity, minHeight: 1, idealHeight: 100, maxHeight: .infinity)
     }
 
     /// The legend to show: the app's own, or the chart's in rows or (at a side) in a column.
@@ -796,6 +800,17 @@ package struct _ChartPainter {
                 let y = plot.maxY + _ChartGeometry.labelBelow
                 if model.x.isNominal {
                     let center = plot.minX + tick.fraction * plot.width
+                    // A band's label keeps to its band less 2 pt, cut short with an ellipsis
+                    // (measured, `charts/band-labels`: in 15 pt bands "K1", 12.4 pt, is whole
+                    // and "K0", 14.1 pt, is "…"; in 22.5 pt bands "Friday" is "Fr…", 18.8 pt,
+                    // "Fri…" being 22.3; in 10 pt bands, where the ellipsis has no room
+                    // either, "K" alone. The 2 pt are between 1.1 and 2.6).
+                    let band = count > 1 ? abs(model.x.ticks[i == 0 ? 1 : i].fraction - model.x.ticks[i == 0 ? 0 : i - 1].fraction) * plot.width : plot.width
+                    let room = band - 2
+                    if room > 0, width > room {
+                        if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: center, y: y), anchor: .top) }
+                        continue
+                    }
                     context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
                 } else {
                     // Leading of the tick, 4 pt after it. A label is dropped when it starts past
@@ -818,16 +833,8 @@ package struct _ChartPainter {
                     if i + 1 < count, !model.x.flipped {
                         let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
                         if room > 0, width > room {
-                            var cut = Array(labelText(for: tick, part: part))
-                            var short = text
-                            while !cut.isEmpty {
-                                cut.removeLast()
-                                while cut.last == " " { cut.removeLast() }
-                                short = context.resolve(label(String(cut) + "…"))
-                                if short.measure(in: CGSize(width: 1000, height: 1000)).width <= room { break }
-                            }
                             guard x <= plot.maxX + 0.5 else { continue }
-                            context.draw(short, at: CGPoint(x: x, y: y), anchor: .topLeading)
+                            if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: x, y: y), anchor: .topLeading) }
                             continue
                         }
                     }
@@ -976,6 +983,12 @@ package struct _ChartPainter {
                     // Each mark takes its share of its own sub-band, as a bar does of a band
                     // (measured, `charts/plots`: two bars in a 58.67 pt band are 14.4 pt wide,
                     // 6.2 pt apart).
+                    // A span given with the dodge is the room the marks share, of the band
+                    // (measured, `charts/mark-odds`: a 30 pt span holds two 10.5 pt bars 15 pt
+                    // apart; half of a 58.67 pt band, two 10.3 pt bars).
+                    if let shared = dodgeSpan(r, geometry: geometry, scale: model.x, along: plot.width, start: plot.minX, value: xv, axis: .horizontal) {
+                        rect = CGRect(x: shared.lowerBound, y: rect.minY, width: shared.upperBound - shared.lowerBound, height: rect.height)
+                    }
                     var w = rect.width / CGFloat(dodges.count)
                     var own = r.width == nil || r.width == .automatic ? w * 0.7 : w
                     // On a continuous axis a bar of a fixed width keeps it, centred where its
@@ -1005,6 +1018,9 @@ package struct _ChartPainter {
             if let dodge = r.dodge {
                 let dodges = dodgeValues(for: r)
                 if let index = dodges.firstIndex(of: dodge), dodges.count > 1 {
+                    if let shared = dodgeSpan(r, geometry: geometry, scale: model.y, along: -plot.height, start: plot.maxY, value: yv, axis: .vertical) {
+                        rect = CGRect(x: rect.minX, y: shared.lowerBound, width: rect.width, height: shared.upperBound - shared.lowerBound)
+                    }
                     let h = rect.height / CGFloat(dodges.count)
                     let own = r.height == nil || r.height == .automatic ? h * 0.7 : h
                     rect = CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * h + (h - own) / 2, width: rect.width, height: own)
@@ -1016,6 +1032,45 @@ package struct _ChartPainter {
             return nil
         }
         return rect
+    }
+
+    /// The room dodged marks share within their band when `position(by:span:)` gives one: the
+    /// span centred in the whole band. Nil for an automatic span or an axis without bands.
+    /// A label cut to `room`: the longest start that fits with an ellipsis after it, the
+    /// ellipsis alone, or, where that has no room either, the longest start that fits
+    /// without one (`charts/small-forms`, `charts/band-labels`). Nil when nothing fits.
+    private func shortened(_ string: String, room: CGFloat) -> GraphicsContext.ResolvedText? {
+        func fitting(_ candidate: String) -> GraphicsContext.ResolvedText? {
+            let text = context.resolve(label(candidate))
+            return text.measure(in: CGSize(width: 1000, height: 1000)).width <= room ? text : nil
+        }
+        var cut = Array(string)
+        while !cut.isEmpty {
+            cut.removeLast()
+            while cut.last == " " { cut.removeLast() }
+            if let text = fitting(String(cut) + "…") { return text }
+        }
+        cut = Array(string)
+        while !cut.isEmpty {
+            cut.removeLast()
+            while cut.last == " " { cut.removeLast() }
+            if !cut.isEmpty, let text = fitting(String(cut)) { return text }
+        }
+        return nil
+    }
+
+    private func dodgeSpan(_ r: _MarkRecord, geometry: _ChartGeometry, scale: _Scale, along: CGFloat, start: CGFloat, value: _PlotValue, axis: Axis) -> ClosedRange<CGFloat>? {
+        guard scale.isNominal, r.dodgeSpan != .automatic,
+              let (a, b) = geometry.bandExtent(scale, along: along, start: start, value: value, dimension: .ratio(1), inside: false, records: model.records, axis: axis) else { return nil }
+        let band = abs(b - a), middle = (a + b) / 2
+        let size: CGFloat
+        switch r.dodgeSpan {
+        case .automatic: return nil
+        case .fixed(let points): size = points
+        case .ratio(let ratio): size = band * ratio
+        case .inset(let inset): size = max(band - 2 * inset, 0)
+        }
+        return (middle - size / 2)...(middle + size / 2)
     }
 
     private func dodgeValues(for r: _MarkRecord) -> [String] {

@@ -496,6 +496,23 @@ import SwiftUIWebHeadless
         // A mirror turns a sweep the other way; a line between two points is the same line.
         #expect(mirrored.filter { $0.hasPrefix("concat") }.count == 1, "\(mirrored)")
     }
+    /// A gradient style follows the context too, laid out in the path's own box: under a
+    /// shear or a turn it is drawn in the context's space, under a move or an even scale in
+    /// the canvas's (`canvas/gradient-strokes`).
+    @Test func aCanvasGradientStyleFollowsTheContext() {
+        func commands(_ matrix: CGAffineTransform, flat: Bool = false) -> [String] {
+            render(Canvas { context, size in
+                context.concatenate(matrix)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: flat ? .style(Color.red) : .style(RadialGradient(colors: [.red, .blue], center: .center, startRadius: 1, endRadius: 6)))
+            }.frame(width: 100, height: 100))
+        }
+        func concats(_ list: [String]) -> Int { list.filter { $0.hasPrefix("concat") }.count }
+        let sheared = commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)), turned = commands(CGAffineTransform(rotationAngle: 0.5))
+        let moved = commands(CGAffineTransform(translationX: 5, y: 5)), doubled = commands(CGAffineTransform(scaleX: 2, y: 2))
+        #expect(concats(sheared) == 1 && concats(turned) == 1 && concats(moved) == 0 && concats(doubled) == 0, "\(sheared) \(turned) \(moved) \(doubled)")
+        #expect(concats(commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0), flat: true)) == 0)
+    }
     /// A shadow outside a mask is each element's own, masked inside it: the halves of a
     /// masked stack each cast a shadow (`effects/mask-effects`).
     @Test func aShadowOutsideAMaskIsEachElements() {

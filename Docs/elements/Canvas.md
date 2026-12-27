@@ -278,8 +278,19 @@ between the two transformed points with its lines square to them: 8.39 % of pixe
 0.30 %. There the fill is drawn inside a `concat` of the context's matrix
 (`Shading.followsContext`); under a turn or an even scale it is drawn as before.
 
-Not measured: a gradient stroke or a style (`.style(LinearGradient(...))`) under such a
-transform, a fill that is not antialiased at an edge off the pixel grid, iOS.
+Gradient strokes and gradient styles under transforms (macOS 27.0.1, `canvas/gradient-strokes`,
+2026-12-27, captured twice, identical): a 6 pt stroke with a linear, a radial and a conic
+shading, and a fill with `.style(LinearGradient)`, `.style(RadialGradient)` and
+`.style(AngularGradient)`, each under no transform, a shear across, and an uneven scale then
+a turn. The strokes already followed the context (the outline of the stroke is filled). A
+gradient style is laid out in the path's own box, before the transform, and transformed with
+the context like a gradient shading: its circles become slanted ellipses. Ours laid it out
+in the transformed path's box: 2.14 % of pixels, now 0.19 % (`Shading.followsContext`; a
+move and an even scale are drawn as before).
+
+Not measured: a gradient style under a plain turn (it follows the same rule here), a style
+on a stroke under such a transform, a fill that is not antialiased at an edge off the pixel
+grid, iOS.
 
 ## Not yet covered
 

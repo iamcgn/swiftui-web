@@ -409,6 +409,7 @@
             "canvas/shadow",
             "canvas/stroke-forms",
             "canvas/gradient-transforms",
+            "canvas/gradient-strokes",
             "canvas/images",
             "canvas/tiled-source",
             "canvas/draw-layer",
@@ -3117,7 +3118,7 @@
             "charts/legend-sides",
             "charts/scale-ranges",
             "charts/legend-corners",
-            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
+            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/mark-odds", "charts/chart-sizes", "charts/band-labels", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
 
           ]
         },

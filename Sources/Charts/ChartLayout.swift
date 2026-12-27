@@ -796,8 +796,14 @@ package struct _ChartModel {
     /// A bar's or a rectangle's automatic extent along a continuous axis.
     package static let continuousMarkSize: CGFloat = 8
 
-    private static func tooClose(_ ticks: [_Tick], length: CGFloat) -> Bool {
-        zip(ticks, ticks.dropFirst()).contains { abs($1.fraction - $0.fraction) * length < minimumTickGap }
+    /// On a symmetric log scale the powers nearest zero go while two ticks are nearer than
+    /// this (between 11.4 and 13.6, `charts/mark-odds`: with a slope of 5 at zero, 1 would be
+    /// 11.4 pt from 0 and has no tick; 10 is 13.6 pt from where it would be and 14 pt from 0
+    /// with a slope of 0.2, and has one). 13 is a label's line height.
+    package static let symmetricLogTickGap: CGFloat = 13
+
+    private static func tooClose(_ ticks: [_Tick], length: CGFloat, gap: CGFloat = minimumTickGap) -> Bool {
+        zip(ticks, ticks.dropFirst()).contains { abs($1.fraction - $0.fraction) * length < gap }
     }
 
     /// Finishes a log or symmetric log scale, as measured (`charts/scale-types`): a domain
@@ -857,7 +863,7 @@ package struct _ChartModel {
                 scale.ticks = numbers.map { v in _Tick(value: .number(v), label: _formatNumber(v), fraction: scale.fraction(of: .number(v)) ?? 0) }
                 from += 1
                 rounds += 1
-            } while scale.ticks.count > 2 && tooClose(scale.ticks, length: length) && from <= top && rounds < 40
+            } while scale.ticks.count > 2 && tooClose(scale.ticks, length: length, gap: symmetricLogTickGap) && from <= top && rounds < 40
             return true
         default:
             return false
