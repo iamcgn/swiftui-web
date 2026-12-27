@@ -237,8 +237,8 @@ open class UITabBar: UIView {
     /// The colour of the unselected items' images and titles (the label colour without one).
     open var unselectedItemTintColor: UIColor? { didSet { refreshButtons() } }
     open var isTranslucent = true
-    open var standardAppearance = UITabBarAppearance()
-    open var scrollEdgeAppearance: UITabBarAppearance?
+    open var standardAppearance = UITabBarAppearance() { didSet { refreshButtons() } }
+    open var scrollEdgeAppearance: UITabBarAppearance? { didSet { refreshButtons() } }
     weak var controller: UITabBarController?
     private var buttons: [TabButton] = []
 
@@ -321,16 +321,6 @@ extension UITabBarDelegate {
     public func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {}
 }
 
-/// A tab bar's appearance (accepted).
-@preconcurrency @MainActor
-public final class UITabBarAppearance {
-    public var backgroundColor: UIColor?
-    public init() {}
-    public func configureWithOpaqueBackground() {}
-    public func configureWithTransparentBackground() {}
-    public func configureWithDefaultBackground() {}
-}
-
 /// One tab: a 94 × 54 button with the item's symbol 28 tall at 5.5 and its 10 pt title at 35,
 /// a grey lens behind the selected one (uikit/tabs/basic).
 @preconcurrency @MainActor
@@ -369,13 +359,20 @@ final class TabButton: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         label.text = item.title
-        label.font = .systemFont(ofSize: 10, weight: isSelected ? .semibold : .medium)
-        label.textColor = isSelected ? tintColor : unselectedInk
+        let look = stateAppearance
+        let attributes = look?.titleTextAttributes ?? [:]
+        label.font = attributes.barFont ?? .systemFont(ofSize: 10, weight: isSelected ? .semibold : .medium)
+        label.textColor = attributes.barColor ?? (isSelected ? tintColor : unselectedInk)
         let width = label.intrinsicContentSize.width
-        label.frame = CGRect(x: ((bounds.width - width) / 2 * 2).rounded() / 2, y: 35, width: width, height: 12)
+        let shift = look?.titlePositionAdjustment ?? .zero, own = item.titlePositionAdjustment
+        label.frame = CGRect(x: ((bounds.width - width) / 2 * 2).rounded() / 2 + shift.horizontal + own.horizontal,
+                             y: 35 + shift.vertical + own.vertical, width: width, height: 12)
         if let value = item.badgeValue, !value.isEmpty {
             badge.isHidden = false
-            badge.backgroundColor = item.badgeColor ?? .systemRed
+            badge.backgroundColor = item.badgeColor ?? look?.badgeBackgroundColor ?? .systemRed
+            let badgeAttributes = (look?.badgeTextAttributes ?? [:]).overlaid(with: item.badgeTextAttributes(for: .normal) ?? [:])
+            badgeLabel.textColor = badgeAttributes.barColor ?? .white
+            badgeLabel.font = badgeAttributes.barFont ?? .systemFont(ofSize: 12, weight: .medium)
             badgeLabel.text = value
             let labelWidth = badgeLabel.intrinsicContentSize.width
             let badgeWidth = max(21.5, labelWidth + 8)
@@ -399,7 +396,7 @@ final class TabButton: UIControl {
             let lens: RGBA = style == .dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.08) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.075)
             list.append(.fillRRect(rect, cornerRadius: rect.height / 2, lens))
         }
-        let ink = (isSelected ? tintColor ?? .tintColor : unselectedInk).rgba(for: style)
+        let ink = (stateAppearance?.iconColor ?? (isSelected ? tintColor ?? .tintColor : unselectedInk)).rgba(for: style)
         let image = (isSelected ? item.selectedImage : nil) ?? item.image
         let imageBox = CGRect(x: (bounds.width - 28) / 2, y: 5.5, width: 28, height: 28)
         if let image, image.isSystemSymbol {
@@ -409,6 +406,14 @@ final class TabButton: UIControl {
 
     /// The bar's unselected item tint, or the label colour.
     private var unselectedInk: UIColor { (superview as? UITabBar)?.unselectedItemTintColor ?? .label }
+
+    /// The bar's stacked layout look for this button's state (disabled, selected or normal).
+    private var stateAppearance: UITabBarItemStateAppearance? {
+        guard let bar = superview as? UITabBar else { return nil }
+        let layout = bar.standardAppearance.stackedLayoutAppearance
+        if !item.isEnabled { return layout.disabled }
+        return isSelected ? layout.selected : layout.normal
+    }
 
     override func decorateSemantics(_ node: inout SemanticsNode) {
         node.role = .button

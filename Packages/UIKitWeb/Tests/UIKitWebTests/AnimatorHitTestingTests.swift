@@ -1,7 +1,8 @@
 // Touches and a property animator's views (Layers/PropertyAnimator.swift, Views/UIView.swift):
 // by default a touch finds an animating view where it shows mid-animation; with
 // isManualHitTestingEnabled, where its model is, as for any view; with isUserInteractionEnabled
-// false the animated views take no touches until the animator ends.
+// false the animated views take no touches until the animator ends. A view whose size animates
+// takes touches within the size it shows.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -68,6 +69,38 @@ import UIKit
         animator.startAnimation()
         _ = scene.advanceFrame(elapsed: 0.6)
         #expect(window.hitTest(CGPoint(x: 220, y: 20), with: nil) === box)
+    }
+
+    @Test func aGrowingViewTakesTouchesWithinTheSizeItShows() {
+        // From 40 to 240 wide over a second, half way it shows 140 wide while its model is 240.
+        let (scene, window, box) = setUp()
+        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { box.frame.size.width = 240 }
+        animator.startAnimation()
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(box.hitTestBounds.width - 140) < 0.5)
+        #expect(window.hitTest(CGPoint(x: 120, y: 20), with: nil) === box)
+        #expect(window.hitTest(CGPoint(x: 180, y: 20), with: nil) === window)
+        #expect(box.point(inside: CGPoint(x: 180, y: 20), with: nil) == false)
+        // With manual hit testing the model's size counts.
+        animator.isManualHitTestingEnabled = true
+        #expect(window.hitTest(CGPoint(x: 180, y: 20), with: nil) === box)
+        animator.isManualHitTestingEnabled = false
+        _ = scene.advanceFrame(elapsed: 0.6)
+        #expect(animator.state == .inactive)
+        #expect(window.hitTest(CGPoint(x: 220, y: 20), with: nil) === box)
+    }
+
+    @Test func aShrinkingViewTakesTouchesWithinTheSizeItShows() {
+        let (scene, window, box) = setUp()
+        box.frame.size.width = 240
+        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { box.frame.size.width = 40 }
+        animator.startAnimation()
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(window.hitTest(CGPoint(x: 120, y: 20), with: nil) === box)
+        #expect(window.hitTest(CGPoint(x: 160, y: 20), with: nil) === window)
+        _ = scene.advanceFrame(elapsed: 0.6)
+        #expect(animator.state == .inactive)
+        #expect(window.hitTest(CGPoint(x: 120, y: 20), with: nil) === window)
     }
 
     @Test func blockAnimationsKeepHitTestingTheModel() {

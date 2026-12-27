@@ -121,22 +121,22 @@ extension ProgressView {
     }
 }
 
-extension ProgressView where Label == EmptyView, CurrentValueLabel == _TimerIntervalLabel {
+extension ProgressView where Label == EmptyView, CurrentValueLabel == DefaultDateProgressLabel {
     /// A progress view that fills (or, counting down, empties) over `timerInterval`, its current
     /// value label the time left as m:ss, refreshed every frame.
     public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true) {
         fractionCompleted = Self.timerFraction(timerInterval, countsDown: countsDown, at: Date())
         label = nil
-        currentValueLabel = _TimerIntervalLabel(interval: timerInterval, countsDown: countsDown)
+        currentValueLabel = DefaultDateProgressLabel(interval: timerInterval, countsDown: countsDown)
         timer = (timerInterval, countsDown)
     }
 }
 
-extension ProgressView where CurrentValueLabel == _TimerIntervalLabel {
+extension ProgressView where CurrentValueLabel == DefaultDateProgressLabel {
     public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label) {
         fractionCompleted = Self.timerFraction(timerInterval, countsDown: countsDown, at: Date())
         self.label = label()
-        currentValueLabel = _TimerIntervalLabel(interval: timerInterval, countsDown: countsDown)
+        currentValueLabel = DefaultDateProgressLabel(interval: timerInterval, countsDown: countsDown)
         timer = (timerInterval, countsDown)
     }
 }
@@ -186,7 +186,7 @@ public final class _PolledFraction {
 
 /// The current value label of a timer-interval progress view: the time left (or elapsed) as
 /// m:ss, re-read every frame through the animation timeline.
-public struct _TimerIntervalLabel: View {
+public struct DefaultDateProgressLabel: View {
     package let interval: ClosedRange<Date>
     package let countsDown: Bool
 

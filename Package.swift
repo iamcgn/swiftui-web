@@ -79,6 +79,7 @@ let package = Package(
         .library(name: "WeatherKit", targets: ["WeatherKit"]),
         // Web versions of libraries apps pin (decision 0029), under the libraries' own module names.
         .library(name: "MapLibre", targets: ["MapLibre"]),
+        .library(name: "Sentry", targets: ["Sentry"]),
         .library(name: "SDWebImage", targets: ["SDWebImage"]),
         .library(name: "SDWebImageWebPCoder", targets: ["SDWebImageWebPCoder"]),
         .library(name: "SDWebImageSwiftUI", targets: ["SDWebImageSwiftUI"]),
@@ -319,6 +320,9 @@ let package = Package(
         .target(name: "MapLibre", dependencies: ["CoreLocation", .product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebFoundation", package: "WebGraphics"),
                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi, .linux]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Sentry (decision 0029): sentry-cocoa's API, sending events to the DSN with fetch.
+        .target(name: "Sentry", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // SDWebImage (decision 0029): its coders, animated images, cache and loader over the
         // browser's image decoders, with its WebP coder and SwiftUI views.
         .target(name: "SDWebImage", dependencies: [.product(name: "UIKit", package: "UIKitWeb"), .product(name: "WebGraphics", package: "WebGraphics"),
@@ -519,7 +523,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "Sentry", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
