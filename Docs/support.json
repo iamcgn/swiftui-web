@@ -2224,7 +2224,7 @@
         {
           "api": "UISplitViewController (column styles, display modes, split behaviours, column widths, show / hide, displayModeButtonItem, the compact collapse, UISplitViewControllerDelegate)",
           "status": "partial",
-          "notes": "Two and three columns measured on the iPad Pro simulator: the 320 pt sidebar floating over the full-width secondary with the toggle platter in its bar, overlay modes dimming the secondary, three columns tiling or overlaying by the width, a preferred primary width; compact widths show the compact column or collapse the secondary onto the primary's stack; open: the sidebar pan gesture, the inspector column, the transitions' animation, automatic widths beyond the measured constants",
+          "notes": "Two and three columns measured on the iPad Pro simulator: the 320 pt sidebar floating over the full-width secondary with the toggle platter in its bar, overlay modes dimming the secondary, three columns tiling or overlaying by the width, a preferred primary width; compact widths show the compact column or collapse the secondary onto the primary's stack; the sidebar pan reveals a leading column from the primary's edge and hides an overlaid one, committing past 40 % of its width or on a flick, a column with a screen to go back to keeping the edge for its back swipe (2026-12-27, SplitViewSidebarPanTests); open: the column following the finger, the inspector column, the transitions' animation, automatic widths beyond the measured constants",
           "fixtures": [
             "uikit/split/columns",
             "uikit/split/triple",
@@ -2668,6 +2668,12 @@
           "status": "partial",
           "notes": "On wasm the store reads back what the page itself wrote through `Logger` and `os_log` (its newest 5,000 messages, either scope, the page being one process): from a date or an interval before the newest entry, oldest first or reversed with `.reverse`, matching a predicate on subsystem, category, composedMessage, level or date when the app has the CoreData trait that brings NSPredicate; levels map as Apple's store reports them (notice for the default type); no log archives or signposts (2026-11-18). 2026-12-05: an entry's components split an `os_log` format string into literal runs and placeholders, with each argument read back from the message as a number or string; a `Logger` message is one literal run. The activity, signpost and boundary entry classes exist for code that switches over entries, but a page's store holds none, and `OSLogStore(url:)` fails as a missing archive",
           "noFixture": "Not a screen; checked by compiling Harbour's debug log screen in the coverage sweep."
+        },
+        {
+          "api": "Logger.disabled / Logger.isEnabled(type:) / OSAllocatedUnfairLock withLock(flags:), withLockUnchecked(flags:), lock(flags:), withLockIfAvailableUnchecked / OSAllocatedUnfairLockFlags",
+          "status": "full",
+          "notes": "2026-12-25, on wasm's os module: a disabled logger writes nothing and says no level is enabled, any other logger says every level is; a lock's flags and its if-available forms run the body at once, as every lock does on the page's one thread.",
+          "noFixture": "Not a screen; the os module builds only for wasm, where the coverage sweep compiles the apps that use it."
         },
         {
           "api": "observe(_:options:changeHandler:) / NSKeyValueObservation / NSKeyValueObservedChange / willChangeValue / didChangeValue",
