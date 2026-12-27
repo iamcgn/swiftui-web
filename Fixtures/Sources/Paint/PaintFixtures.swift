@@ -379,7 +379,42 @@ public enum PaintFixtures {
         .background(Color.white)
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles]
+    /// Blend modes of a style (`paint/style-blends`), each over a yellow and a cyan half.
+    /// Row 0: a fill in red multiplied, in red screened, a gradient in difference, a stroke
+    /// in blue multiplied. Row 1: a multiplied red at half opacity, a background style in
+    /// overlay, the foreground style multiplied, a multiplied red with a drop shadow.
+    public static let styleBlends = Fixture("paint/style-blends", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                StyleBlendCell { Circle().fill(Color.red.blendMode(.multiply)) }.probe("multiply")
+                StyleBlendCell { Circle().fill(Color.red.blendMode(.screen)) }.probe("screen")
+                StyleBlendCell { Circle().fill(LinearGradient(colors: [.white, .purple], startPoint: .top, endPoint: .bottom).blendMode(.difference)) }.probe("gradient")
+                StyleBlendCell { Circle().stroke(Color.blue.blendMode(.multiply), lineWidth: 10).padding(5) }.probe("stroke")
+            }
+            HStack(spacing: 20) {
+                StyleBlendCell { Circle().fill(Color.red.blendMode(.multiply).opacity(0.5)) }.probe("faded")
+                StyleBlendCell { Color.clear.background(Color.green.blendMode(.overlay), in: Circle()) }.probe("background")
+                StyleBlendCell { Circle().foregroundStyle(Color.red.blendMode(.multiply)) }.probe("foreground")
+                StyleBlendCell { Circle().fill(Color.red.blendMode(.multiply).shadow(.drop(radius: 3))) }.probe("shadowed")
+            }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, styleBlends]
+}
+
+/// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.
+private struct StyleBlendCell<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { Color.yellow; Color.cyan }
+            content.padding(6)
+        }
+        .frame(width: 80, height: 60)
+    }
 }
 
 /// A guide of the app's own for `paint/layer-guides`: a view's leading edge by default.

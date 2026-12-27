@@ -367,7 +367,7 @@ extension _ShapeView: ShapeView, _ShapePainting {
     package func _shapeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
 
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
-        let painted: any ShapeStyle = style._resolvedCustomStyle(in: environment) ?? style
+        let painted: any ShapeStyle = (style is ForegroundStyle ? environment._foregroundEffectStyle : nil) ?? style._resolvedCustomStyle(in: environment) ?? style
         if let gradient = painted as? any _GradientStyle {
             gradient._fill(_localPath(shape, in: bounds, direction: environment.layoutDirection), in: bounds, eoFill: false, environment: environment, scale: scale, into: &list)
             return
@@ -412,7 +412,7 @@ extension FillShapeView: ShapeView, _ShapePainting {
 
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         _paintBackground(background, in: bounds, environment: environment, scale: scale, into: &list)
-        let painted: any ShapeStyle = style._resolvedCustomStyle(in: environment) ?? style
+        let painted: any ShapeStyle = (style is ForegroundStyle ? environment._foregroundEffectStyle : nil) ?? style._resolvedCustomStyle(in: environment) ?? style
         if let gradient = painted as? any _GradientStyle {
             gradient._fill(_localPath(shape, in: bounds, direction: environment.layoutDirection), in: bounds, eoFill: fillStyle.isEOFilled, environment: environment, scale: scale, into: &list)
             return
@@ -464,7 +464,7 @@ extension StrokeShapeView: ShapeView, _ShapePainting {
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         _paintBackground(background, in: bounds, environment: environment, scale: scale, into: &list)
         guard strokeStyle.lineWidth > 0 else { return }
-        if let gradient = style as? any _GradientStyle {
+        if let gradient = (style is ForegroundStyle ? environment._foregroundEffectStyle : nil) ?? (style as? any _GradientStyle) {
             gradient._stroke(_localPath(shape, in: bounds, direction: environment.layoutDirection), style: strokeStyle, in: bounds, environment: environment, scale: scale, into: &list)
             return
         }
@@ -514,7 +514,7 @@ extension StrokeBorderShapeView: ShapeView, _ShapePainting {
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         _paintBackground(background, in: bounds, environment: environment, scale: scale, into: &list)
         guard strokeStyle.lineWidth > 0 else { return }
-        if let gradient = style as? any _GradientStyle {
+        if let gradient = (style is ForegroundStyle ? environment._foregroundEffectStyle : nil) ?? (style as? any _GradientStyle) {
             gradient._stroke(_localPath(shape.inset(by: strokeStyle.lineWidth / 2), in: bounds, direction: environment.layoutDirection), style: strokeStyle, in: bounds, environment: environment, scale: scale, into: &list)
             return
         }

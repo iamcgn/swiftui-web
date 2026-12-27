@@ -282,6 +282,22 @@ Not measured: a shadow style on text and symbols (ours: the base style), two dro
 or two inner shadows together (ours: the rule above), a shadow style on a `Canvas` shading,
 at 1x or 3x (the halved radius may be a matter of the 2x display).
 
+## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
+
+`ShapeStyle.blendMode(_:)`, each shape over a yellow and a cyan half. Eight cells, captured
+twice, identical; 6.02 % of pixels before, 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A fill in `Color.red.blendMode(.multiply)`, `.screen`; a gradient in `.difference`; a stroke in `Color.blue.blendMode(.multiply)`; `background(Color.green.blendMode(.overlay), in: Circle())` | blended onto what is behind | the same |
+| `Color.red.blendMode(.multiply).opacity(0.5)` | the red at half, multiplied | the red at half, drawn over |
+| `Circle().foregroundStyle(Color.red.blendMode(.multiply))` | the shape is multiplied | drawn over |
+| `Color.red.blendMode(.multiply).shadow(.drop(radius: 3))` | the shape and its shadow multiplied as one picture | the blend was lost inside the shadow |
+
+A foreground style with a blend mode or a shadow is kept for shapes drawn in the foreground
+style; text and images take its colour. Not measured: such a style on text and symbols, a
+hierarchical level of a blended style, a blend mode on an image paint.
+
 ## Not yet covered
 
 Materials. Gradients, shadows, blend modes, masks and the dark appearance are in

@@ -112,7 +112,20 @@ extension _ModifiedGradientStyle: _GradientStyle {
         return gradient
     }
 
+    /// The style with a blended base's own base, and the mode: the opacity of a blended style
+    /// fades what is blended (measured, `paint/style-blends`).
+    private var unblended: (_ModifiedGradientStyle<AnyShapeStyle>, BlendMode)? {
+        guard let blended = base as? any _BlendedStyle else { return nil }
+        return (_ModifiedGradientStyle<AnyShapeStyle>(base: AnyShapeStyle(blended._blendBase), alpha: alpha, rect: rect, level: level), blended._blendMode)
+    }
+
     package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        if let (plain, mode) = unblended {
+            list.append(.beginBlend(mode, bounds: path.boundingRect.union(bounds)))
+            plain._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
+            list.append(.endGroup)
+            return
+        }
         guard let mesh = base as? MeshGradient else {
             list.append(.fillGradient(path, _resolveGradient(in: bounds, environment: environment), eoFill: eoFill))
             return
@@ -121,6 +134,13 @@ extension _ModifiedGradientStyle: _GradientStyle {
     }
 
     package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        if let (plain, mode) = unblended {
+            let reach = -max(style.lineWidth, 1)
+            list.append(.beginBlend(mode, bounds: path.boundingRect.union(bounds).insetBy(dx: reach, dy: reach)))
+            plain._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
+            list.append(.endGroup)
+            return
+        }
         guard let mesh = base as? MeshGradient else {
             list.append(.strokeGradient(path, style: style, _resolveGradient(in: bounds, environment: environment)))
             return

@@ -529,6 +529,19 @@ import SwiftUIWebHeadless
         let kinds = render(Circle().stroke(Color.blue.shadow(.inner(radius: 2)), lineWidth: 6).frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
         #expect(kinds.contains("beginMask") && kinds.contains("beginShadow"), "\(kinds)")
     }
+    /// A style's blend mode stays with it under an opacity, as the foreground style and
+    /// under a shadow, where the shadow is blended too (`paint/style-blends`).
+    @Test func aStylesBlendModeOutlastsItsModifiers() {
+        func kinds(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) } }
+        #expect(kinds(Circle().fill(Color.red.blendMode(.multiply).opacity(0.5))).contains("beginBlend"))
+        #expect(kinds(Circle().foregroundStyle(Color.red.blendMode(.multiply))).contains("beginBlend"))
+        #expect(!kinds(Circle().foregroundStyle(Color.red.blendMode(.multiply)).foregroundStyle(Color.blue)).isEmpty)
+        #expect(!kinds(Circle().foregroundStyle(Color.blue).foregroundStyle(Color.red.blendMode(.multiply))).contains("beginBlend"))
+        let shadowed = kinds(Circle().fill(Color.red.blendMode(.multiply).shadow(.drop(radius: 3))))
+        #expect(shadowed.filter { $0 == "beginBlend" }.count == 1, "\(shadowed)")
+        if let blend = shadowed.firstIndex(of: "beginBlend"), let shadow = shadowed.firstIndex(of: "beginShadow") { #expect(blend < shadow) } else { Issue.record("\(shadowed)") }
+    }
+
     /// A shadow outside a mask is each element's own, masked inside it: the halves of a
     /// masked stack each cast a shadow (`effects/mask-effects`).
     @Test func aShadowOutsideAMaskIsEachElements() {

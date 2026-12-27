@@ -40,6 +40,12 @@ package struct ForegroundStyleKey: EnvironmentKey {
     package static let defaultValue: Color? = nil
 }
 
+/// A foreground style that draws with a blend mode or a shadow: shapes painted in the
+/// foreground style draw through it; text and images take its colour.
+package struct ForegroundEffectStyleKey: EnvironmentKey {
+    package static let defaultValue: (any _GradientStyle)? = nil
+}
+
 package struct ForegroundGradientKey: EnvironmentKey {
     package static let defaultValue: (any _GradientStyle)? = nil
 }
@@ -49,6 +55,11 @@ extension EnvironmentValues {
     package var foregroundColor: Color? {
         get { self[ForegroundStyleKey.self] }
         set { self[ForegroundStyleKey.self] = newValue }
+    }
+
+    package var _foregroundEffectStyle: (any _GradientStyle)? {
+        get { self[ForegroundEffectStyleKey.self] }
+        set { self[ForegroundEffectStyleKey.self] = newValue }
     }
 
     /// A gradient set by `foregroundStyle`: text draws with it (Docs/elements/Gradient.md); a
@@ -177,6 +188,10 @@ extension View {
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View {
         transformEnvironment(\.self) { environment in
             if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
+            // A style with a blend mode or a shadow keeps them for the shapes drawn in the
+            // foreground style (measured, `paint/style-blends`).
+            let effect: (any _GradientStyle)? = style is any _BlendedStyle || style is any _ShadowedStyle ? MainActor.assumeIsolated { style as? any _GradientStyle } : nil
+            if effect != nil || environment._foregroundEffectStyle != nil { environment._foregroundEffectStyle = effect }
             if let color = style._asColor {
                 environment.foregroundColor = color
                 environment.foregroundGradient = nil
@@ -198,6 +213,7 @@ extension View {
     nonisolated public func foregroundColor(_ color: Color?) -> some View {
         transformEnvironment(\.self) { environment in
             if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
+            if environment._foregroundEffectStyle != nil { environment._foregroundEffectStyle = nil }
             environment.foregroundColor = color
             environment.foregroundGradient = nil
         }
@@ -390,10 +406,12 @@ public struct _ShadowShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
 
 /// A style that takes part in a chain of shadow styles.
 package protocol _ShadowedStyle {
+    var _shadowBase: any ShapeStyle { get }
     func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
 }
 
 extension _ShadowShapeStyle: _ShadowedStyle {
+    package var _shadowBase: any ShapeStyle { base }
     /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
     /// style's shadow.
     ///
@@ -409,6 +427,9 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         func inner(_ list: inout DisplayList) {
             if let chained = base as? any _ShadowedStyle {
                 chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, environment: environment, into: &list, base: paint)
+            } else if let blended = base as? any _BlendedStyle {
+                // The blend is the whole picture's, shadow and all (`_fill`, `_stroke`).
+                paint(&list, blended._blendBase)
             } else {
                 paint(&list, base)
             }
@@ -450,15 +471,27 @@ extension _ShadowShapeStyle: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
         AnyShapeStyle(base)._resolveGradient(in: bounds, environment: environment)
     }
+    /// The blend mode of the style the shadows are on, if it has one.
+    private var blend: BlendMode? {
+        var style: any ShapeStyle = base
+        while let shadowed = style as? any _ShadowedStyle { style = shadowed._shadowBase }
+        return (style as? any _BlendedStyle)?._blendMode
+    }
     package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2
+        if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
         _paintShadowed(path, eoFill: eoFill, bounds: bounds, nested: false, environment: environment, into: &list) { list, style in
             AnyShapeStyle(style)._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
         }
+        if blend != nil { list.append(.endGroup) }
     }
     package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2 + style.lineWidth
+        if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
         _paintShadowed(path.strokedPath(style), eoFill: false, bounds: bounds, nested: false, environment: environment, into: &list) { list, base in
             AnyShapeStyle(base)._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
         }
+        if blend != nil { list.append(.endGroup) }
     }
 }
 
@@ -493,10 +526,12 @@ public struct _BlendModeShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle
 /// A style that is another drawn with a blend mode; seen through where a colour is wanted.
 package protocol _BlendedStyle {
     var _blendBase: any ShapeStyle { get }
+    var _blendMode: BlendMode { get }
 }
 
 extension _BlendModeShapeStyle: _BlendedStyle {
     package var _blendBase: any ShapeStyle { base }
+    package var _blendMode: BlendMode { blendMode }
 }
 
 extension _BlendModeShapeStyle: _GradientStyle {
