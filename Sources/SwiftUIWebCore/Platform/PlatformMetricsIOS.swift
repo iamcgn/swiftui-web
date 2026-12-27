@@ -67,7 +67,7 @@ extension PlatformMetricsTable {
         // 3 pt dots (198, 198, 200) under a stepped slider's track.
         t.sliderHeight = 31
         t.sliderTrackHeight = 6
-        t.sliderKnobSize = CGSize(width: 38, height: 25)
+        t.sliderKnobSize = CGSize(width: 37, height: 24)                // iOS 27.2 (ios/dark/slider-thumb); 38 × 25 was read off the light golden's shadowed edge
         t.sliderKnobInset = 19
         t.segmentPadding = 21
         t.sliderTrackAlpha = 25.0 / 255
@@ -102,6 +102,8 @@ extension PlatformMetricsTable {
         t.textFieldHorizontalPadding = 7.5
         t.textFieldVerticalPadding = 4.75
         t.textFieldCornerRadius = 4
+        t.textFieldLinePadding = 7                                      // iOS 27.2 (ios/textfield/basic): a one-line field's text is 7 in, its corners 6; a vertical one keeps 7.5 and 4
+        t.textFieldLineCornerRadius = 6
         t.textFieldBorderWidth = 0.5
         t.textFieldBorderAlpha = 0.2
         t.textFieldBorderInside = true
@@ -152,7 +154,7 @@ extension PlatformMetricsTable {
         t.popUpChevronRise = 3.5
         t.popUpChevronStroke = 1.5
         t.popUpChevronOffset = 2
-        t.popUpTextDrop = 1
+        t.popUpTextDrop = 0.5                                             // iOS 27.2 (ios/picker/basic, text drawn without font smoothing): the value half a point under centre
         t.segmentedHeight = 31
         t.segmentedFill = 31.0 / 255
         t.segmentedCornerRadius = 15.5

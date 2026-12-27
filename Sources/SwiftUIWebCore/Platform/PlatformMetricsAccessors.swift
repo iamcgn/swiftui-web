@@ -119,6 +119,8 @@ extension PlatformMetrics {
     package static var textFieldHorizontalPadding: CGFloat { current.textFieldHorizontalPadding }
     package static var textFieldVerticalPadding: CGFloat { current.textFieldVerticalPadding }
     package static var textFieldCornerRadius: CGFloat { current.textFieldCornerRadius }
+    package static var textFieldLinePadding: CGFloat? { current.textFieldLinePadding }
+    package static var textFieldLineCornerRadius: CGFloat? { current.textFieldLineCornerRadius }
     package static var textFieldBorderWidth: CGFloat { current.textFieldBorderWidth }
     package static var textFieldBorderAlpha: Double { current.textFieldBorderAlpha }
     package static var textFieldDisabledFillAlpha: Double { current.textFieldDisabledFillAlpha }

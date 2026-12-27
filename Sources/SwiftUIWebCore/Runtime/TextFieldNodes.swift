@@ -59,8 +59,9 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     /// Insets between the frame and the text line: 6 pt sideways and 4 pt vertically for a bezel,
     /// none for the plain style.
     private var insets: EdgeInsets {
-        bezel == .plain ? EdgeInsets() : EdgeInsets(top: PlatformMetrics.textFieldVerticalPadding, leading: PlatformMetrics.textFieldHorizontalPadding,
-                                                    bottom: PlatformMetrics.textFieldVerticalPadding, trailing: PlatformMetrics.textFieldHorizontalPadding)
+        guard bezel != .plain else { return EdgeInsets() }
+        let side = (isVertical ? nil : PlatformMetrics.textFieldLinePadding) ?? PlatformMetrics.textFieldHorizontalPadding
+        return EdgeInsets(top: PlatformMetrics.textFieldVerticalPadding, leading: side, bottom: PlatformMetrics.textFieldVerticalPadding, trailing: side)
     }
 
     private func textWidth(_ string: String) -> CGFloat {
@@ -178,7 +179,8 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let enabled = environment.isEnabled
         if bezel != .plain && PlatformMetrics.textFieldBorderInside {
             // iOS: a 0.5 pt border inside the frame (ios/textfield/basic).
-            let border = PlatformMetrics.textFieldBorderWidth, radius = PlatformMetrics.textFieldCornerRadius
+            let border = PlatformMetrics.textFieldBorderWidth
+            let radius = (isVertical ? nil : PlatformMetrics.textFieldLineCornerRadius) ?? PlatformMetrics.textFieldCornerRadius
             if isVertical, let alpha = PlatformMetrics.textFieldVerticalBorderAlpha {
                 // A vertical field's border is fainter and a point wide, half of it outside the
                 // frame (ios/textfield/vertical: (227) on both sides of the edge).

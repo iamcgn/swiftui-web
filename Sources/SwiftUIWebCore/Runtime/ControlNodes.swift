@@ -690,6 +690,14 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let span = view.range.upperBound - view.range.lowerBound
         let t = span > 0 ? (value - view.range.lowerBound) / span : 0
         let fraction = CGFloat(min(max(t, 0), 1))
+        if PlatformMetrics.sliderFillsWithAccent {
+            // iOS 27.2 (ios/dark/slider-thumb): the thumb's leading edge is the value's share of
+            // the width less the thumb's, rounded to a whole point (61 for a quarter of 280 less
+            // 37, 182 for three quarters, 142 for half of 320).
+            let width = PlatformMetrics.sliderKnobSize.width
+            let leading = (max(0, frame.width - width) * (rightToLeft ? 1 - fraction : fraction)).rounded(.toNearestOrAwayFromZero)
+            return leading + width / 2
+        }
         return PlatformMetrics.sliderKnobInset + travel * (rightToLeft ? 1 - fraction : fraction)
     }
 
@@ -731,9 +739,9 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let anchorX = fillAnchorX(bounds, track: track)
         let filled = CGRect(x: min(anchorX, knobX), y: track.minY, width: abs(knobX - anchorX), height: track.height)
         if PlatformMetrics.sliderFillsWithAccent {
-            // iOS 26 (ios/slider/basic, ios/dark/controls): the accent fill on a 6 pt track, a
-            // white 38 × 25 capsule thumb half a point above the track's centre with a soft
-            // shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
+            // iOS 27.2 (ios/slider/basic, ios/dark/controls, ios/dark/slider-thumb): the accent
+            // fill on a 6 pt track, a white 37 × 24 capsule thumb 4 pt under the 31 pt frame's
+            // top (half a point below the track's centre) with a soft shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
             // disabled slider is the same drawing at half opacity as one layer (the thumb hides
             // the track under it).
             let accent = environment._controlAccent
@@ -758,7 +766,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
                 return
             }
             let knobSize = PlatformMetrics.sliderKnobSize
-            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - 0.5 - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
+            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY + 0.5 - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
             list.append(.beginShadow(RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha),
                                      radius: PlatformMetrics.sliderKnobShadowRadius, offset: CGSize(width: 0, height: PlatformMetrics.sliderKnobShadowOffset)))
             list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255)))
@@ -916,7 +924,11 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             // and a + of 2 pt strokes. In a list row the node is its label's line and the capsule
             // keeps its height around it (ios/form/basic). Disabled, it is drawn the same.
             let height = PlatformMetrics.stepperSize.height
-            let full = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
+            // The capsule is centred on the node before either is put on the pixel grid: a 32 pt
+            // capsule on a 24.5 pt line at 290.25 starts at 286.5 (ios/dark/form), not at the
+            // rounded line's 286.75.
+            let top = context.round(context.origin.y + presentedFrame.height / 2 - height / 2)
+            let full = CGRect(x: bounds.minX, y: top, width: bounds.width, height: height)
             let pill = full.insetBy(dx: PlatformMetrics.stepperPillInset.width, dy: PlatformMetrics.stepperPillInset.height)
             let dims = !enabled && PlatformMetrics.stepperDisabledDims
             let darkFill = environment._isDark ? PlatformMetrics.stepperFillDark : nil

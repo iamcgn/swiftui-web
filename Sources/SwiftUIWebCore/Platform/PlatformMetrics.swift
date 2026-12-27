@@ -142,6 +142,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldHorizontalPadding: CGFloat = 6
     package var textFieldVerticalPadding: CGFloat = 4
     package var textFieldCornerRadius: CGFloat = 5                // approximate: the border ramp reads 5–6 pt
+    package var textFieldLinePadding: CGFloat?                        // iOS: a one-line bezelled field's own horizontal padding
+    package var textFieldLineCornerRadius: CGFloat?                   // iOS: and its corner radius
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
     package var textFieldBorderAlpha = 23.0 / 255
     package var textFieldDisabledFillAlpha = 192.0 / 255

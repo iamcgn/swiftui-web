@@ -209,7 +209,11 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         // ios/toggle/basic clips it at the window's edge). Mirrored right to left (unmeasured).
         let frameWidth = PlatformMetrics.switchFrameSize.width
         let leading = environment.layoutDirection == .rightToLeft ? frame.midX + frameWidth / 2 - size.width : frame.midX - frameWidth / 2
-        let track = CGRect(x: leading, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+        // The capsule is centred on the node before either is put on the pixel grid: in a list
+        // row the node is its label's 24.5 pt line and the 28 pt capsule around a line at 116.25
+        // starts at 114.5 (ios/dark/form), not at the rounded line's 114.75.
+        let top = context.round(context.origin.y + presentedFrame.height / 2 - size.height / 2)
+        let track = CGRect(x: leading, y: top, width: size.width, height: size.height)
         let enabled = environment.isEnabled
         let dim = enabled ? 1.0 : 0.5
         // The off track is the fill grey (ios/toggle/basic: (118, 118, 124) at 41/255; dark,
