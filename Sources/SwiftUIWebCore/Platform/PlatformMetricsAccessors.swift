@@ -752,6 +752,8 @@ extension PlatformMetrics {
     package static var segmentedSelectedIsWhite: Bool { current.segmentedSelectedIsWhite }
     package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
     package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
+    package static var popUpRowChevronTrailing: CGFloat { current.popUpRowChevronTrailing }
+    package static var popUpRowChevronDrop: CGFloat { current.popUpRowChevronDrop }
     package static var segmentedTint: RGBA? { current.segmentedTint }
     package static var segmentedTintAlphaDark: Double { current.segmentedTintAlphaDark }
     package static var segmentedBottomOverflow: CGFloat { current.segmentedBottomOverflow }

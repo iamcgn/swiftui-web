@@ -459,9 +459,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             if let shown = options.first(where: isSelected)?.shown {
                 shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
             }
-            let x1 = control.maxX - (iOSRow ? 0 : PlatformMetrics.popUpChevronTrailing)
+            let x1 = control.maxX - (iOSRow ? PlatformMetrics.popUpRowChevronTrailing : PlatformMetrics.popUpChevronTrailing)
             let x0 = x1 - PlatformMetrics.popUpChevronWidth
-            let midX = (x0 + x1) / 2, midY = control.midY, rise = PlatformMetrics.popUpChevronRise
+            let midX = (x0 + x1) / 2, midY = control.midY + (iOSRow ? PlatformMetrics.popUpRowChevronDrop : 0), rise = PlatformMetrics.popUpChevronRise
             var chevrons = Path()
             let feet = PlatformMetrics.popUpChevronOffset
             chevrons.move(to: CGPoint(x: x0, y: midY - feet))

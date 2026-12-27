@@ -99,5 +99,19 @@ import SwiftUIWebHeadless
         #expect(texts.contains { $0.hasPrefix("drawText(\"Small\" system 13 w400 ") }, "\(texts)")
         #expect(texts.contains { $0.hasPrefix("drawText(\"Medium\" system 13 w500 ") }, "\(texts)")
     }
+
+    /// iOS 27.2 (ios/form/basic `picker`): a menu picker's value in a list row ends 16 before the
+    /// row's trailing edge, leaving room for the chevrons.
+    @Test func aRowsPickerValueEndsSixteenBeforeTheTrailingEdge() throws {
+        let r = mounted(List {
+            Text("Vanilla")._probe("plain")
+            Picker("Flavour", selection: .constant(1)) { Text("Vanilla").tag(1); Text("Mint").tag(2) }
+        })
+        let plain = try #require(r.probeFrames["plain"])
+        let values = r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("drawText(\"Vanilla\"") }
+        try #require(values.count == 2, "\(values)")
+        let x = try #require(values[1].components(separatedBy: " at ").last?.split(separator: ",").first.flatMap { Double($0) })
+        #expect(abs(CGFloat(x) + plain.width - (284 - 16)) < 0.01, "\(values[1]) \(plain)")
+    }
 }
 #endif

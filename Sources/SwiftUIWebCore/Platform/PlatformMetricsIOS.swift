@@ -116,7 +116,9 @@ extension PlatformMetricsTable {
         t.textFieldVerticalTextShift = -1.5
         t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
         t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
-        t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
+        // iOS 27.2: placeholderText, (60, 60, 67) at 30 % — (197, 197, 199) on white (ios/textfield/basic,
+        // ios/controls/settings) and (193, 193, 195) on a disabled field's fill (ios/controls/disabled-inputs).
+        t.textFieldPlaceholder = RGBA(r: 60, g: 60, b: 67, a: 0.3)
         // iOS 27.2's search field (ios/search/basic): a glass capsule with a dark edge and a white
         // rim, a black semibold magnifier and a placeholder at (146, 145, 150) over the field.
         t.searchFieldEdgeAlpha = 0.25
@@ -134,7 +136,11 @@ extension PlatformMetricsTable {
         t.popUpHeight = 40.5
         t.popUpTextInset = 12
         t.popUpChevronGap = 6.25
-        t.popUpRowChevronRoom = 13
+        // iOS 27.2 (ios/form/basic `picker`): the value ends 16 before the row's trailing edge (text 218.5 …
+        // 268 of 284), the 7 pt chevrons 6.25 after it and 2.75 before the edge (ink 273.5 … 282, 240 … 252.5).
+        t.popUpRowChevronRoom = 16
+        t.popUpRowChevronTrailing = 2.75
+        t.popUpRowChevronDrop = -0.25
         // The menu button's chevrons (ios/picker/basic): ink 8.5 × 12.5, 2.5 between the pair,
         // 14 from the trailing edge and 6.5 after the value, whose text sits a point low.
         t.popUpChevronWidth = 7
