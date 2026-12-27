@@ -854,7 +854,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var colorWellStrokeAlpha = 0.1                           // the 0.5 pt inner stroke
     package var colorWellTopShadeAlpha = 0.15                        // the extra shade along the swatch's top
     package var colorWellDisabledOpacity = 134.0 / 255                // colorpicker/basic `disabled`: the swatch at 134/255
-    package var colorWellBaseline: CGFloat = 22.5                    // the label sits 1.5 pt above the well's bottom in a form
+    package var colorWellBaseline: CGFloat = 22.5                    // a form's row is laid out with the label 1.5 pt above the well's bottom (27 tall)
+    package var colorWellFormLabelDrop: CGFloat = 1.5                // macOS 27.0.1 (colorpicker/form, 2026-12-27): and the label is drawn that much lower, its baseline on the well's bottom, the frames unchanged
     package var colorPanelSwatchSize: CGFloat = 22                   // unverified: the popover cannot be captured
     package var colorPanelSwatchSpacing: CGFloat = 6
 

@@ -656,6 +656,7 @@ extension PlatformMetrics {
     package static var colorWellTopShadeAlpha: Double { current.colorWellTopShadeAlpha }
     package static var colorWellDisabledOpacity: Double { current.colorWellDisabledOpacity }
     package static var colorWellBaseline: CGFloat { current.colorWellBaseline }
+    package static var colorWellFormLabelDrop: CGFloat { current.colorWellFormLabelDrop }
     package static var colorPanelSwatchSize: CGFloat { current.colorPanelSwatchSize }
     package static var colorPanelSwatchSpacing: CGFloat { current.colorPanelSwatchSpacing }
     package static var sidebarDefaultWidth: CGFloat { current.sidebarDefaultWidth }
