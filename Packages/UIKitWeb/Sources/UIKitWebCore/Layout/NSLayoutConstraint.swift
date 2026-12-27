@@ -745,6 +745,8 @@ func layoutAddress(_ object: AnyObject) -> String {
 
 /// A number as a constraint's description writes it: whole numbers without a fraction.
 func layoutNumber(_ value: Double) -> String {
-    if value == value.rounded(), abs(value) < 1e15 { return String(Int(value)) }
+    // Int64, not Int: on wasm32 Int stops at 2,147,483,647, and a larger whole constant
+    // would trap in the conversion (a description must always return).
+    if value == value.rounded(), abs(value) < 1e15, let whole = Int64(exactly: value) { return String(whole) }
     return String(value)
 }

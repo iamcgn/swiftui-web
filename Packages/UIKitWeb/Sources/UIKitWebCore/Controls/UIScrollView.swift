@@ -116,7 +116,7 @@ open class UIScrollView: UIView {
     public enum ContentInsetAdjustmentBehavior: Int, Sendable { case automatic = 0, scrollableAxes, never, always }
     public enum KeyboardDismissMode: Int, Sendable { case none = 0, onDrag, interactive }
 
-    open var contentSize = CGSize.zero { didSet { clampOffset(); setNeedsDisplay() } }
+    open var contentSize = CGSize.zero { didSet { clampOffset(); retargetScrollAnimation(); setNeedsDisplay() } }
 
     /// The guide for the scrolled content: its leading and top edges are the content's origin,
     /// and the size constraints give it (a subview pinned to its four edges, say) becomes
@@ -634,6 +634,17 @@ open class UIScrollView: UIView {
         return true
     }
 
+    /// The scrollable range changed under an animated `setContentOffset`: when its target is
+    /// out of the new range, or the offset had to move into it, the glide starts again from
+    /// where the content is to the target clamped to the new range, so it never lands beyond
+    /// the content.
+    private func retargetScrollAnimation() {
+        guard let animation = scrollAnimation else { return }
+        let target = clamped(animation.to)
+        guard target != animation.to || contentOffset != glidePosition(of: animation) else { return }
+        scrollAnimation = ScrollAnimation(from: contentOffset, to: target)
+    }
+
     private func glidePosition(of animation: ScrollAnimation) -> CGPoint {
         let t = UIKitWebCore.AnimationCurve.easeInOut.value(at: min(1, animation.elapsed / Self.scrollAnimationDuration))
         return CGPoint(x: animation.from.x + (animation.to.x - animation.from.x) * t,
@@ -831,6 +842,14 @@ open class UIScrollView: UIView {
 
     /// Carries the content by `elapsed` seconds of momentum; false when it has stopped.
     func advanceMomentum(elapsed: Double) -> Bool {
+        // A delegate told that one movement ended may start another (an animated
+        // setContentOffset from scrollViewDidEndScrollingAnimation, say): the scroll view keeps
+        // its place in the frames then, as the new movement registered while it still held one.
+        let moving = advanceMovement(elapsed: elapsed)
+        return moving || zoomAnimation != nil || scrollAnimation != nil || momentum != nil
+    }
+
+    private func advanceMovement(elapsed: Double) -> Bool {
         if zoomAnimation != nil { return advanceZoomAnimation(elapsed: elapsed) }
         if scrollAnimation != nil { return advanceScrollAnimation(elapsed: elapsed) }
         guard var velocity = momentum else { return false }
