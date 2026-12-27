@@ -513,27 +513,54 @@ import SwiftUIWebHeadless
         #expect(concats(sheared) == 1 && concats(turned) == 1 && concats(moved) == 0 && concats(doubled) == 0, "\(sheared) \(turned) \(moved) \(doubled)")
         #expect(concats(commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0), flat: true)) == 0)
     }
-    /// A style's shadow is drawn with the shape (`paint/shadow-styles`): a drop shadow by
-    /// itself at its radius and moved up by a positive y on a Mac; an inner shadow at half
-    /// its radius, through a mask of the shape, once more where it is moved; a drop shadow
-    /// under another shadow at half its radius, moved down.
+    /// A style's shadow is drawn with the shape (`paint/shadow-styles`,
+    /// `paint/shadow-targets`): a drop shadow by itself at its radius and moved up by a
+    /// positive y on a Mac; an inner shadow at half its radius, through a mask of the shape,
+    /// as one blur of what is outside the shape and of that moved; a drop shadow with
+    /// another shadow at half its radius, moved down; a second drop shadow not at all.
     @Test func aStylesShadowIsDrawnWithItsShape() {
-        func shadows(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)).filter { $0.hasPrefix("beginShadow") } }
+        func all(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)) }
+        func shadows(_ view: some View) -> [String] { all(view).filter { $0.hasPrefix("beginShadow") } }
+        func blurs(_ view: some View) -> [String] { all(view).filter { $0.hasPrefix("beginFilter") } }
+        func casters(_ view: some View) -> Int {
+            let list = all(view)
+            guard let start = list.firstIndex(where: { $0.hasPrefix("beginFilter") }) else { return 0 }
+            return list[start...].prefix { !$0.hasPrefix("endGroup") }.filter { $0.hasPrefix("fillPath") }.count
+        }
         let drop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))))
         #expect(drop.count == 1 && drop[0].contains("4") && drop[0].contains("-3"), "\(drop)")
-        let inner = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4))))
-        #expect(inner.count == 1 && inner[0].contains("2"), "\(inner)")
-        #expect(shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3)))).count == 2)
+        let inner = blurs(Rectangle().fill(Color.blue.shadow(.inner(radius: 4))))
+        #expect(inner.count == 1 && inner[0].contains("2") && !inner[0].contains("4"), "\(inner)")
+        #expect(casters(Rectangle().fill(Color.blue.shadow(.inner(radius: 4)))) == 1)
+        #expect(casters(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3)))) == 2)
         let both = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 6, y: 2)).shadow(.inner(radius: 4))))
-        #expect(both.count == 2 && both[0].contains("3") && !both[0].contains("-2"), "\(both)")
-        // An iPhone moves a drop shadow down, keeps the radius and draws a moved inner
-        // shadow once (`ios/drawing/shadow-styles`).
+        #expect(both.count == 1 && both[0].contains("3") && !both[0].contains("-2"), "\(both)")
+        // A drop shadow over an inner one is as one under it; a second drop shadow is not
+        // drawn, and the first is as if alone.
+        let over = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4)).shadow(.drop(radius: 6, y: 2))))
+        #expect(over.count == 1 && over[0].contains("r=3") && !over[0].contains("-2"), "\(over)")
+        let two = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3)).shadow(.drop(radius: 6, y: 2))))
+        #expect(two.count == 1 && two[0].contains("r=4") && two[0].contains("-3"), "\(two)")
+        // A stroke's inner shadow keeps its radius and is the moved one alone.
+        let stroked = Circle().stroke(Color.blue.shadow(.inner(radius: 2, y: 2)), lineWidth: 6)
+        #expect(blurs(stroked).count == 1 && blurs(stroked)[0].contains("2") && casters(stroked) == 1, "\(all(stroked))")
+        #expect(all(stroked).contains { $0.hasPrefix("beginMask") })
+        // A canvas shading's shadows are as those of one of several: half the radius, down.
+        let canvas = shadows(Canvas { context, size in
+            context.fill(Path(CGRect(x: 5, y: 5, width: 20, height: 20)), with: .style(Color.teal.shadow(.drop(radius: 6, y: 4))))
+        })
+        #expect(canvas.count == 1 && canvas[0].contains("r=3") && canvas[0].contains("dy=4"), "\(canvas)")
+        // A symbol casts its foreground style's shadows.
+        #expect(shadows(Image(systemName: "star.fill").foregroundStyle(Color.blue.shadow(.drop(radius: 3)))).count == 1)
+        #expect(blurs(Image(systemName: "star.fill").foregroundStyle(Color.blue.shadow(.inner(radius: 3)))).count == 1)
+        // An iPhone moves a drop shadow down, keeps the radius, draws a moved inner shadow
+        // from the moved outside alone and draws two drop shadows
+        // (`ios/drawing/shadow-styles`, `ios/drawing/shadow-targets`).
         let phoneDrop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))).environment(\.platformProfile, .iOS))
         #expect(phoneDrop.count == 1 && !phoneDrop[0].contains("-3"), "\(phoneDrop)")
-        let phoneInner = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3))).environment(\.platformProfile, .iOS))
-        #expect(phoneInner.count == 1 && phoneInner[0].contains("4"), "\(phoneInner)")
-        let kinds = render(Circle().stroke(Color.blue.shadow(.inner(radius: 2)), lineWidth: 6).frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
-        #expect(kinds.contains("beginMask") && kinds.contains("beginShadow"), "\(kinds)")
+        let phoneInner = Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3))).environment(\.platformProfile, .iOS)
+        #expect(blurs(phoneInner).count == 1 && blurs(phoneInner)[0].contains("4") && casters(phoneInner) == 1, "\(all(phoneInner))")
+        #expect(shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3)).shadow(.drop(radius: 6, y: 2))).environment(\.platformProfile, .iOS)).count == 2)
     }
     /// A style's blend mode stays with it under an opacity, as the foreground style and
     /// under a shadow, where the shadow is blended too (`paint/style-blends`).

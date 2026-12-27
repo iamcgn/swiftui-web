@@ -407,11 +407,17 @@ public struct _ShadowShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
 /// A style that takes part in a chain of shadow styles.
 package protocol _ShadowedStyle {
     var _shadowBase: any ShapeStyle { get }
-    func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
+    /// Whether this style or one under it has a drop shadow.
+    var _castsDrop: Bool { get }
+    func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
 }
 
 extension _ShadowShapeStyle: _ShadowedStyle {
     package var _shadowBase: any ShapeStyle { base }
+    package var _castsDrop: Bool {
+        if case .drop = shadow.kind { return true }
+        return (base as? any _ShadowedStyle)?._castsDrop ?? false
+    }
     /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
     /// style's shadow.
     ///
@@ -424,14 +430,14 @@ extension _ShadowShapeStyle: _ShadowedStyle {
     ///   does, on an iPhone at their radius.
     /// - On a Mac a moved inner shadow keeps the unmoved one along the far edges: the shape
     ///   is shadowed by what is outside it and by that moved. On an iPhone only by that moved.
-    package func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void) {
+    package func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void) {
         let color = shadow.color.resolveColor(in: environment)
         // The Mac's halved radius; an iPhone keeps the radius (`ios/drawing/shadow-styles`).
         let isIOS = environment.platformProfile.isIOS
         let inside = isIOS ? shadow.radius : shadow.radius / 2
         func inner(_ list: inout DisplayList) {
             if let chained = base as? any _ShadowedStyle {
-                chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, environment: environment, into: &list, base: paint)
+                chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, stroked: stroked, coverage: coverage, environment: environment, into: &list, base: paint)
             } else if let blended = base as? any _BlendedStyle {
                 // The blend is the whole picture's, shadow and all (`_fill`, `_stroke`).
                 paint(&list, blended._blendBase)
@@ -439,6 +445,14 @@ extension _ShadowShapeStyle: _ShadowedStyle {
                 paint(&list, base)
             }
         }
+        if !environment.platformProfile.isIOS, case .drop = shadow.kind, let chained = base as? any _ShadowedStyle, chained._castsDrop {
+            // On a Mac a second drop shadow is not drawn, and the first is as if it were not
+            // there (`paint/shadow-targets`); an iPhone draws both (`ios/drawing/shadow-targets`).
+            chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: nested, stroked: stroked, coverage: coverage, environment: environment, into: &list, base: paint)
+            return
+        }
+        // One of several shadows is drawn as a nested one, whichever it is.
+        let nested = nested || base is any _ShadowedStyle
         switch shadow.kind {
         case .drop:
             if nested {
@@ -452,7 +466,8 @@ extension _ShadowShapeStyle: _ShadowedStyle {
         case .inner:
             inner(&list)
             // The shadow of everything outside the outline, seen inside it.
-            let radius = inside, x = shadow.x, y = shadow.y
+            // A stroke's inner shadow keeps its radius (`paint/shadow-targets`, a border).
+            let radius = stroked ? shadow.radius : inside, x = shadow.x, y = shadow.y
             let reach = 3 * radius + abs(x) + abs(y) + 2
             var outside = Path(outline.boundingRect.insetBy(dx: -2 * reach, dy: -2 * reach))
             outside.addPath(outline)
@@ -460,13 +475,37 @@ extension _ShadowShapeStyle: _ShadowedStyle {
             // it opens under, which would cut the caster off.
             let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
             list.append(.beginMask(bounds: box))
-            list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill))
+            if let coverage { coverage(&list) } else { list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill)) }
             list.append(.beginMasked)
-            for offset in isIOS || (x == 0 && y == 0) ? [CGSize(width: x, height: y)] : [.zero, CGSize(width: x, height: y)] {
-                list.append(.beginShadow(color, radius: radius, offset: offset))
-                list.append(.fillPath(outside, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: true))
+            // One shadow of both casters, not one of each over the other: along an edge the
+            // move leaves alone it is as dark as an unmoved shadow (`paint/shadow-targets`).
+            let opaque = RGBA(red: color.red, green: color.green, blue: color.blue, alpha: 1)
+            list.append(.beginGroup(opacity: color.alpha))
+            list.append(.beginFilter(.blur(radius: radius, opaque: false), bounds: box))
+            // (A stroke's is the moved one alone, as it keeps its radius.)
+            let both = !isIOS && !stroked && (x != 0 || y != 0)
+            if let coverage {
+                // What is drawn has no one outline (a symbol's fill and stroke): the casters
+                // are everything less what both the drawing and the moved drawing cover.
+                list.append(.fillRect(box.insetBy(dx: -reach, dy: -reach), opaque))
+                list.append(.beginBlend(.destinationOut, bounds: box))
+                if both {
+                    list.append(.beginMask(bounds: box))
+                    coverage(&list)
+                    list.append(.beginMasked)
+                }
+                list.append(.save)
+                list.append(.concat(CGAffineTransform(translationX: x, y: y)))
+                coverage(&list)
+                list.append(.restore)
+                if both { list.append(.endGroup) }
                 list.append(.endGroup)
+            } else {
+                if both { list.append(.fillPath(outside, opaque, eoFill: true)) }
+                list.append(.fillPath(outside.offsetBy(dx: x, dy: y), opaque, eoFill: true))
             }
+            list.append(.endGroup)
+            list.append(.endGroup)
             list.append(.endGroup)
         }
     }
@@ -485,7 +524,7 @@ extension _ShadowShapeStyle: _GradientStyle {
     package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2
         if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
-        _paintShadowed(path, eoFill: eoFill, bounds: bounds, nested: false, environment: environment, into: &list) { list, style in
+        _paintShadowed(path, eoFill: eoFill, bounds: bounds, nested: false, stroked: false, coverage: nil, environment: environment, into: &list) { list, style in
             AnyShapeStyle(style)._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
         }
         if blend != nil { list.append(.endGroup) }
@@ -493,7 +532,7 @@ extension _ShadowShapeStyle: _GradientStyle {
     package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2 + style.lineWidth
         if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
-        _paintShadowed(path.strokedPath(style), eoFill: false, bounds: bounds, nested: false, environment: environment, into: &list) { list, base in
+        _paintShadowed(path.strokedPath(style), eoFill: false, bounds: bounds, nested: false, stroked: true, coverage: nil, environment: environment, into: &list) { list, base in
             AnyShapeStyle(base)._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
         }
         if blend != nil { list.append(.endGroup) }

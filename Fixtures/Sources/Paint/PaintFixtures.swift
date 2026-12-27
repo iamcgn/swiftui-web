@@ -418,7 +418,53 @@ public enum PaintFixtures {
         .background(Color.white)
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends]
+    /// What a shadow style is put on, and two of a kind (`paint/shadow-targets`). Row 0: a
+    /// symbol with a drop shadow, a symbol with an inner shadow, two drop shadows to the
+    /// sides, two inner shadows to the sides. Row 1: a canvas shading with a drop shadow,
+    /// one with an inner shadow, an inner shadow under a drop shadow, a stroked border
+    /// with an inner shadow.
+    public static let shadowTargets = Fixture("paint/shadow-targets", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) { shadowTargetSamples(0..<4) }
+            HStack(spacing: 20) { shadowTargetSamples(4..<8) }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    /// The same on iOS, two to a row (`ios/drawing/shadow-targets`).
+    public static let iOSShadowTargets = Fixture("ios/drawing/shadow-targets", size: CGSize(width: 220, height: 340)) {
+        VStack(spacing: 20) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: 20) { shadowTargetSamples(row * 2..<row * 2 + 2) }
+            }
+        }
+        .frame(width: 220, height: 340)
+        .background(Color.white)
+    }.platform(.iOS)
+
+    @MainActor @ViewBuilder static func shadowTargetSamples(_ range: Range<Int>) -> some View {
+        ForEach(Array(range), id: \.self) { index in
+            switch index {
+            case 0: Image(systemName: "star.fill").font(.system(size: 40)).foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 3))).frame(width: 80, height: 60).probe("symbolDrop")
+            case 1: Image(systemName: "heart.fill").font(.system(size: 40)).foregroundStyle(Color.red.shadow(.inner(radius: 3, y: 3))).frame(width: 80, height: 60).probe("symbolInner")
+            case 2: RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(color: .red, radius: 2, x: -5)).shadow(.drop(color: .green, radius: 2, x: 5))).frame(width: 60, height: 50).frame(width: 80, height: 60).probe("twoDrops")
+            case 3: RoundedRectangle(cornerRadius: 10).fill(Color.yellow.shadow(.inner(color: .red, radius: 2, x: 4)).shadow(.inner(color: .blue, radius: 2, x: -4))).frame(width: 80, height: 60).probe("twoInner")
+            case 4:
+                Canvas { context, size in
+                    context.fill(Path(roundedRect: CGRect(x: 10, y: 10, width: 60, height: 40), cornerRadius: 8), with: .style(Color.teal.shadow(.drop(radius: 3, y: 4))))
+                }.frame(width: 80, height: 60).probe("canvasDrop")
+            case 5:
+                Canvas { context, size in
+                    context.fill(Path(roundedRect: CGRect(x: 10, y: 10, width: 60, height: 40), cornerRadius: 8), with: .style(Color.orange.shadow(.inner(radius: 4, y: 3))))
+                }.frame(width: 80, height: 60).probe("canvasInner")
+            case 6: RoundedRectangle(cornerRadius: 10).fill(Color.teal.shadow(.inner(color: .white, radius: 2, y: 2)).shadow(.drop(radius: 3, y: 2))).frame(width: 60, height: 44).frame(width: 80, height: 60).probe("innerThenDrop")
+            default: Capsule().strokeBorder(Color.indigo.shadow(.inner(radius: 2, y: 2)), lineWidth: 12).frame(width: 80, height: 60).probe("border")
+            }
+        }
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, iOSShadowTargets]
 }
 
 /// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.

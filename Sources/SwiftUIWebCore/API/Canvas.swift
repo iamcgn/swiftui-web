@@ -540,6 +540,17 @@ public struct GraphicsContext {
         // a shear, an uneven scale or a mirror its circles are ellipses, its sweep is slanted
         // or runs the other way, and its lines of one colour stay along the context's axes
         // (measured, `canvas/gradient-transforms`). There the fill is drawn in that space.
+        // A style with shadows casts them as a shape's style does when it is one of several:
+        // at half the radius, a drop shadow moved down (measured, `paint/shadow-targets`).
+        if blendMode != .clear, case .style(let shadingStyle) = shading.kind, let shadowed = ((shadingStyle as? AnyShapeStyle)?.base ?? shadingStyle) as? any _ShadowedStyle {
+            let box = transformed.boundingRect, even = style.isEOFilled, environment = environment
+            withState(bounds: box.insetBy(dx: -40, dy: -40), coverage: nil) { list in
+                shadowed._paintShadowed(transformed, eoFill: even, bounds: box, nested: true, stroked: false, coverage: nil, environment: environment, into: &list) { list, base in
+                    list.append(.fillPath(transformed, base.resolveColor(in: environment), eoFill: even))
+                }
+            }
+            return
+        }
         if blendMode != .clear, shading.followsContext(_ctm),
            let gradient = shading.gradient(bounds: path.boundingRect, transform: .identity, environment: environment) {
             let matrix = _ctm

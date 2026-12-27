@@ -367,6 +367,19 @@ extension ImageNode {
                 return
             }
         }
+        // A foreground style with shadows: the symbol casts them as a shape does
+        // (`paint/shadow-targets`).
+        if let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle {
+            let weight = environment._resolvedFont.weight.value
+            let layers = symbolLayerColors(symbol.glyph.mode, color: color)
+            let black = RGBA(red: 0, green: 0, blue: 0, alpha: 1)
+            shadowed._paintShadowed(Path(_SymbolPainter.placement(of: symbol, in: bounds, weight: weight).ink), eoFill: false, bounds: bounds, nested: false, stroked: true,
+                                    coverage: { _SymbolPainter.paint(symbol, in: bounds, weight: weight, color: black, into: &$0) },
+                                    environment: environment, into: &list) { list, base in
+                _SymbolPainter.paint(symbol, in: bounds, weight: weight, color: environment.foregroundColor == nil ? base.resolveColor(in: environment) : color, layers: layers, into: &list)
+            }
+            return
+        }
         _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient,
                              layers: gradient == nil ? symbolLayerColors(symbol.glyph.mode, color: color) : nil, into: &list)
     }

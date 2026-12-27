@@ -286,10 +286,33 @@ iOS profile draws them so:
 | A drop shadow of a style by itself, positive `y` | moved up | moved down, as a view's shadow |
 | The radius of an inner shadow, and of a drop shadow under another shadow style | halved | as given |
 | A moved inner shadow | the unmoved shadow stays along the far edges | only the moved one |
+| A second drop shadow | not drawn | drawn |
 
-Not measured: a shadow style on text and symbols (ours: the base style), two drop shadows
-or two inner shadows together (ours: the rules above), a shadow style on a `Canvas` shading,
-either platform at 1x or 3x.
+### What the shadow is on, and two of a kind (`paint/shadow-targets`, `ios/drawing/shadow-targets`)
+
+Eight more cells, each platform captured twice, identical. macOS: 3.70 % of pixels before,
+0.49 % now; iOS: 0.51 %. `paint/shadow-styles` went from 0.31 % to 0.07 % with the same
+changes, `ios/drawing/shadow-styles` from 0.15 % to 0.04 %.
+
+| Case | macOS 27.0.1 | iOS 27.2 | Ours before |
+|---|---|---|---|
+| A symbol under `foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 3)))` | the symbol's shadow, moved up as a shape's | moved down | none |
+| A symbol with `.inner(radius: 3, y: 3)` | dark inside its top edges, at the radius given and from the moved outside alone | the same | none |
+| `.shadow(.drop(color: .red, radius: 2, x: -5)).shadow(.drop(color: .green, radius: 2, x: 5))` | only the first (red), drawn as a drop shadow by itself; the second is not drawn | both | both, the first at half its radius |
+| Two inner shadows, moved opposite ways | both; along the edges neither is moved across, each is as dark as one unmoved shadow (40 % at the edge pixel), not two | both | each drawn twice there (64 %) |
+| `Canvas` with `.style(Color.teal.shadow(.drop(radius: 3, y: 4)))` | a shadow at half the radius, moved **down**: as a drop shadow with another shadow | at the radius | none |
+| `Canvas` with `.style(Color.orange.shadow(.inner(radius: 4, y: 3)))` | as a fill's | as a fill's | none |
+| `.shadow(.inner(...)).shadow(.drop(radius: 3, y: 2))` | as the two the other way round: the drop at half its radius, moved down | at its radius | the drop as by itself |
+| `strokeBorder` with `.inner(radius: 2, y: 2)` | the stroke's inner shadow keeps its radius and is that of the moved outside alone | the same | half the radius, with the unmoved one |
+
+The moved inner shadow of a fill on a Mac is one blur of two casters, what is outside the
+shape and the same moved, not one shadow of each over the other (which the first fixture
+could not tell apart): it is drawn as a blurred group through a mask of the shape. The
+symbol cells are 1055 and 356 pixels off of the 0.49 %: the symbols' outlines are stand-ins.
+
+Not measured: a shadow style on text (ours: the base style), on a symbol in a rendering
+mode with several colours, on a canvas stroke (ours: none) or under a canvas transform that
+is not a move, three or more shadows, either platform at 1x or 3x.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 
