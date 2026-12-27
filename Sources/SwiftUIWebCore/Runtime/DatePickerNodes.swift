@@ -899,11 +899,14 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
 
     private var isTime: Bool { !view.components.contains(.date) && view.components.contains(.hourAndMinute) }
 
-    /// The columns: the component, how its texts align, and the x of that edge.
-    package var columns: [(component: Calendar.Component, trailing: Bool, x: CGFloat)] {
-        isTime
-            ? [(.hour, true, PlatformMetrics.wheelHourTrailing), (.minute, false, PlatformMetrics.wheelMinuteLeading), (.era, false, PlatformMetrics.wheelPeriodLeading)]
-            : [(.month, false, PlatformMetrics.wheelMonthLeading), (.day, true, PlatformMetrics.wheelDayTrailing), (.year, false, PlatformMetrics.wheelYearLeading)]
+    /// The columns: the component, how its texts align, the x of that edge, and how far the
+    /// edge moves on each row away from the selection (`wheelColumnShifts`).
+    package var columns: [(component: Calendar.Component, trailing: Bool, x: CGFloat, shifts: [CGFloat])] {
+        let shifts = PlatformMetrics.wheelColumnShifts
+        func shift(_ index: Int) -> [CGFloat] { index < shifts.count ? shifts[index] : [] }
+        return isTime
+            ? [(.hour, true, PlatformMetrics.wheelHourTrailing, shift(3)), (.minute, false, PlatformMetrics.wheelMinuteLeading, shift(4)), (.era, false, PlatformMetrics.wheelPeriodLeading, shift(5))]
+            : [(.month, false, PlatformMetrics.wheelMonthLeading, shift(0)), (.day, true, PlatformMetrics.wheelDayTrailing, shift(1)), (.year, false, PlatformMetrics.wheelYearLeading, shift(2))]
     }
 
     /// The text of a column's row `offset` rows from the selection (nil past the column's ends).
@@ -911,13 +914,11 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
         switch component {
         case .month:
-            let month = parts.month + offset
-            guard month >= 1, month <= 12 else { return nil }
-            return _DateMath.monthNames[month - 1]
+            // The months and the days go round (ios/datepicker/wheel: December above January).
+            return _DateMath.monthNames[((parts.month - 1 + offset) % 12 + 12) % 12]
         case .day:
-            let day = parts.day + offset
-            guard day >= 1, day <= _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar) else { return nil }
-            return "\(day)"
+            let count = _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar)
+            return "\(((parts.day - 1 + offset) % count + count) % count + 1)"
         case .year:
             return "\(parts.year + offset)"
         case .hour:
@@ -946,26 +947,41 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
         let primary = Color.primary.resolve(in: environment)
         let offsets = PlatformMetrics.wheelRowOffsets
+        let xScales = PlatformMetrics.wheelRowXScales, yScales = PlatformMetrics.wheelRowScales
         for column in columns {
             for offset in -(offsets.count - 1)...(offsets.count - 1) {
                 guard let text = text(for: column.component, offset: offset) else { continue }
                 let distance = abs(offset)
-                let scale = PlatformMetrics.wheelRowScales[distance]
+                let scaleX = distance < xScales.count ? xScales[distance] : yScales[distance], scaleY = yScales[distance]
                 let centerY = bounds.midY + (offset < 0 ? -1 : 1) * offsets[distance]
-                let width = _textWidth(text, font: font) * scale
-                let x = column.trailing ? bounds.minX + column.x - width : bounds.minX + column.x
+                let glyphs = glyphs(of: text, font: font, tabular: isTime)
+                let edge = bounds.minX + column.x + (distance < column.shifts.count ? column.shifts[distance] : 0)
+                let x = column.trailing ? edge - glyphs.width * scaleX : edge
                 let color = distance == 0 ? primary : primary.multiplyingAlpha(by: PlatformMetrics.wheelRowAlphas[distance])
-                if scale == 1 {
-                    _drawText(text, font: font, lineTop: CGPoint(x: x, y: centerY - line / 2), color: color, into: &list)
-                } else {
-                    list.append(.save)
-                    list.append(.concat(CGAffineTransform(translationX: x, y: centerY).scaledBy(x: scale, y: scale)))
-                    _drawText(text, font: font, lineTop: CGPoint(x: 0, y: -line / 2), color: color, into: &list)
-                    list.append(.restore)
+                list.append(.save)
+                list.append(.concat(CGAffineTransform(translationX: x, y: centerY).scaledBy(x: scaleX, y: scaleY)))
+                for glyph in glyphs.runs {
+                    _drawText(glyph.text, font: font, lineTop: CGPoint(x: glyph.x, y: -line / 2), color: color, into: &list)
                 }
+                list.append(.restore)
             }
         }
         list.append(.restore)
+    }
+
+    /// A row's text as the runs to draw: the time wheel sets a number in tabular figures, each
+    /// digit centred in a cell `wheelDigitWidth` wide (ios/datepicker/wheel: its "11" is as wide
+    /// as its "10", 21.5; the date wheel's days and years are proportional); anything else is one run.
+    package func glyphs(of text: String, font: ResolvedFont, tabular: Bool) -> (runs: [(text: String, x: CGFloat)], width: CGFloat) {
+        let cell = PlatformMetrics.wheelDigitWidth
+        guard tabular, cell > 0, !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return ([(text, 0)], _textWidth(text, font: font)) }
+        var runs: [(text: String, x: CGFloat)] = []
+        for (index, digit) in text.enumerated() {
+            // A lone "0" has no recorded width in the fixtures' metrics; "00" has.
+            let advance = digit == "0" ? _textWidth("00", font: font) / 2 : _textWidth(String(digit), font: font)
+            runs.append((String(digit), CGFloat(index) * cell + (cell - advance) / 2))
+        }
+        return (runs, CGFloat(text.count) * cell)
     }
 
     // MARK: Interaction
@@ -1017,8 +1033,10 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         guard rows != 0 else { return }
         var parts = _DateMath.parts(of: view.date, calendar: calendar)
         switch component {
-        case .month: parts.month = min(max(parts.month + rows, 1), 12)
-        case .day: parts.day = min(max(parts.day + rows, 1), _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar))
+        case .month: parts.month = ((parts.month - 1 + rows) % 12 + 12) % 12 + 1
+        case .day:
+            let count = _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar)
+            parts.day = ((parts.day - 1 + rows) % count + count) % count + 1
         case .year: parts.year += rows
         case .hour:
             let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12

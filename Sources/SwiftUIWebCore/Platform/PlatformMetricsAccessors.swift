@@ -547,6 +547,9 @@ extension PlatformMetrics {
     package static var wheelSize: CGSize { current.wheelSize }
     package static var wheelRowOffsets: [CGFloat] { current.wheelRowOffsets }
     package static var wheelRowScales: [CGFloat] { current.wheelRowScales }
+    package static var wheelRowXScales: [CGFloat] { current.wheelRowXScales }
+    package static var wheelDigitWidth: CGFloat { current.wheelDigitWidth }
+    package static var wheelColumnShifts: [[CGFloat]] { current.wheelColumnShifts }
     package static var wheelRowAlphas: [Double] { current.wheelRowAlphas }
     package static var wheelFontSize: CGFloat { current.wheelFontSize }
     package static var wheelBandHeight: CGFloat { current.wheelBandHeight }

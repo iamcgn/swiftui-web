@@ -72,16 +72,44 @@ light-blue-to-grey vertical gradient over a faint inner shadow, 13 pt numerals a
 macOS 26.6 drew those fields 24 tall and 137.5 wide (the 26.2 goldens: 22 and 160), so the
 fixture stays out of the golden set; `DatePickerEditingTests` hold the formats.
 
-## iOS wheel (iPhone SE simulator, iOS 26, `ios/datepicker/wheel`, 2026-10-04; approximate)
+## iOS wheel (iPhone SE simulator, `ios/datepicker/wheel`; re-measured on iOS 27.2, 2026-12-26)
 
-A 320 × 216 picker: the selected row on a 30 pt band 9 in from both sides ((115, 115, 128) at
-8 %, 12 pt corners), its 23 pt labels in the label colour; the rows above and below sit on a
-cylinder 31, 58.5 and 76.5 from the centre, drawn at 90 / 80 / 70 % size and 35 / 33 / 19 %
-black. The date's columns: month names from 28.5, days right-aligned at 192.5, years from 230;
-the time's: hours right-aligned at 94, minutes from 142, the period from 200.5. A press on a
-neighbouring row selects it; a vertical drag turns the column a row every 31 pt. The capture
-shows the time in the simulator's own zone (the wheel ignores `environment(\.timeZone)` on
-iOS), so the time column's digits are compared loosely.
+A 320 × 216 picker. The selected row lies on a band 9 in from both sides, 34 pt tall with
+capsule ends ((115, 115, 128) at 8 %; its top edge reads 91.1 and its bottom 124.9 of the 216),
+its 23 pt labels in the label colour. The rows above and below sit on a cylinder:
+
+| Rows from the selection | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Centre, pt from the wheel's | 31.4 | 58.4 | 77.5 | 87 |
+| Text height, of the selected row's | 0.84 | 0.64 | 0.40 | 0.12 |
+| Text width | 0.915 | 0.9 | 0.86 | 0.77 |
+| Ink over white | 35.7 % | 32.5 % | 19 % | 10 % |
+
+The fourth rows are the slivers at the wheel's top and bottom. The months and the days go
+round (December sits above January), the years do not end.
+
+Columns, with the ink edges read off the golden (selected row; then rows 1 to 4, mean of the
+row above and the row below):
+
+| Column | Anchor | Selected | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|
+| Month, left edge | 27 (ink 28.5) | 28.5 | 35.25 | 37 | 40.75 | 47 |
+| Day, right edge | 194 (ink 193) | 193 | 189.75 | 189 | 188 | 186.5 |
+| Year, left edge | 229 (ink 230) | 230 | 232.75 | 231.5 | 229.75 | 230 |
+| Hour, right edge | 99 (ink 94.5 for "11") | 94.5 | 94.75 | 96 / 93.5 | 97 / 97.5 | 98 / 99 |
+| Minute, left edge | 141 (ink 142) | 142 | 143.75 | 144.25 | 144.75 | 147 |
+| Period, left edge | 200.5 | 200.5 | 203 | | | |
+
+They are drawn as the anchor plus a shift per row (`wheelColumnShifts`): month 7.75, 9, 12.75,
+18.5; day −3, −4, −5, −6.5; year 3, 1.5, 0, 0.3; hour −2.5, −1.6, −0.25, 1; minute 0.9, 1.5,
+2, 3.5; period 1. The time wheel's hours and minutes are tabular figures (its "11" is 21.5
+wide, as wide as "10"), drawn digit by digit in 14.25 pt cells; the date wheel's days and
+years are proportional. This is a table of measured edges, not a model of UIKit's perspective:
+after it our ink edges are within 1 pt of Apple's on every row (most within 0.5), and
+`ios/datepicker/wheel` reads 1.14 % (was 3.33 %), so it left the pixel tests' approximate
+list. A press on a neighbouring row selects it; a vertical drag turns the column a row every
+31.4 pt. The capture shows the time in the simulator's own zone (the wheel ignores
+`environment(\.timeZone)` on iOS).
 
 ## Verification (2026-09-04; 2026-10-04 for the looks)
 

@@ -722,23 +722,30 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dateFieldBorderDark = RGBA(red: 35.0 / 255, green: 35.0 / 255, blue: 35.0 / 255, alpha: 219.0 / 255)  // its 1 pt edge outside
     package var calendarOutOfRangeAlpha = 66.0 / 255                 // days outside the picker's range (datepicker/looks: 189 on 26.6, which greys the neighbouring months lighter, 230)
     package var graphicalDateTimeSpacing: CGFloat = 18               // the calendar to the clock when both components are graphical (datepicker/looks `both`: 275.5 wide)
-    // The iOS wheel (ios/datepicker/wheel, iPhone SE simulator, iOS 26): a 320 × 216 picker whose
-    // rows sit on a cylinder (31, 58.5 and 76.5 from the centre), the 23 pt labels shrinking and
-    // fading away from the selected row, which lies on a 30 pt band 9 in from both sides.
+    // The iOS wheel (ios/datepicker/wheel, iPhone SE simulator; re-measured on iOS 27.2,
+    // 2026-12-26): a 320 × 216 picker whose rows sit on a cylinder, 31.4, 58.4, 77.5 and 87 from
+    // the centre. The 23 pt labels flatten faster than they narrow (0.84, 0.64, 0.40, 0.12 tall;
+    // 0.915, 0.9, 0.86, 0.77 wide) and fade; the selected row lies on a 34 pt capsule band 9 in
+    // from both sides. Each column's edge also moves a little on every row (`wheelColumnShifts`).
     package var wheelSize = CGSize(width: 320, height: 216)
-    package var wheelRowOffsets: [CGFloat] = [0, 31, 58.5, 76.5]
-    package var wheelRowScales: [CGFloat] = [1, 0.9, 0.8, 0.7]
-    package var wheelRowAlphas: [Double] = [1, 0.35, 0.33, 0.19]
+    package var wheelRowOffsets: [CGFloat] = [0, 31.4, 58.4, 77.5, 87]
+    package var wheelRowScales: [CGFloat] = [1, 0.84, 0.64, 0.40, 0.12]      // how tall a row's text is
+    package var wheelRowXScales: [CGFloat] = [1, 0.915, 0.9, 0.86, 0.77]    // and how wide
+    package var wheelRowAlphas: [Double] = [1, 0.357, 0.325, 0.19, 0.10]
     package var wheelFontSize: CGFloat = 23
-    package var wheelBandHeight: CGFloat = 30
+    package var wheelDigitWidth: CGFloat = 14.25                     // a tabular figure's cell at 23 pt (the time wheel's hours and minutes)
+    package var wheelBandHeight: CGFloat = 34
     package var wheelBandInset: CGFloat = 9
-    package var wheelBandCornerRadius: CGFloat = 12
+    package var wheelBandCornerRadius: CGFloat = 17
     package var wheelBandFill = RGBA(r: 115, g: 115, b: 128, a: 0.08)
-    package var wheelMonthLeading: CGFloat = 28.5                    // the month names' left edge
-    package var wheelDayTrailing: CGFloat = 192.5                    // the day numbers' right edge
-    package var wheelYearLeading: CGFloat = 230
-    package var wheelHourTrailing: CGFloat = 94
-    package var wheelMinuteLeading: CGFloat = 142
+    /// How far each column's anchor edge moves on the rows 0…4 away from the selection: month,
+    /// day, year, hour, minute, period.
+    package var wheelColumnShifts: [[CGFloat]] = [[0, 7.75, 9, 12.75, 18.5], [0, -3, -4, -5, -6.5], [0, 3, 1.5, 0, 0.3], [0, -2.5, -1.6, -0.25, 1], [0, 0.9, 1.5, 2, 3.5], [0, 1, 1, 1, 1]]
+    package var wheelMonthLeading: CGFloat = 27                    // the month names' left edge
+    package var wheelDayTrailing: CGFloat = 194                    // the day numbers' right edge
+    package var wheelYearLeading: CGFloat = 229
+    package var wheelHourTrailing: CGFloat = 99
+    package var wheelMinuteLeading: CGFloat = 141
     package var wheelPeriodLeading: CGFloat = 200.5
     package var calendarHighlightAlpha = 35.0 / 255                  // 220
     package var calendarHighlightInset: CGFloat = 1

@@ -32,7 +32,7 @@ enum NativeGoldens {
 
     /// Fixtures whose browser render is held to a looser bound (font fallbacks); natively the
     /// fonts are real, but the bound is kept for parity with Tier B.
-    static let approximate: Set<String> = ["ios/datepicker/wheel", "ios/representable/hostingsafearea-tabs", "text/system-fonts", "text/fit", "button/styles", "progress/indeterminate",
+    static let approximate: Set<String> = ["ios/representable/hostingsafearea-tabs", "text/system-fonts", "text/fit", "button/styles", "progress/indeterminate",
                                            "texteditor/basic",   // NSTextView's tighter letters and wider spaces wrap one more word onto the first line
                                            "symboleffect/basic",   // four 26 pt stand-in glyphs against SF Symbols (3.2 %)
                                            "symbol/ink",   // 66 stand-in glyphs against SF Symbols: other drawings at the same size and weight
