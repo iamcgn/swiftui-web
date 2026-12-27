@@ -117,6 +117,44 @@ import UIKit
         #expect(x(layer) == 20 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
     }
 
+    @Test func eachViewInABlockRunsOnItsOwnLayersClock() {
+        let (scene, first) = setUp()
+        guard let window = first.view?.superview else { Issue.record("no window"); return }
+        let a = UIView(frame: CGRect(x: 0, y: 50, width: 40, height: 40))
+        let b = UIView(frame: CGRect(x: 0, y: 100, width: 40, height: 40))
+        window.addSubview(a)
+        window.addSubview(b)
+        a.layer.speed = 2
+        var finished = false
+        UIView.animate(withDuration: 1, delay: 0, options: [.curveLinear], animations: {
+            a.center.x += 100
+            b.center.x += 100
+        }, completion: { _ in finished = true })
+        // A runs twice as fast as B, whichever changed first; neither takes the other's speed.
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(a.layer) - 70) < 0.01 && abs(x(b.layer) - 45) < 0.01, "\(x(a.layer)) \(x(b.layer))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(a.layer) - 120) < 0.01 && abs(x(b.layer) - 95) < 0.01, "\(x(a.layer)) \(x(b.layer))")
+        // The block ends once the slower view has landed.
+        #expect(!finished)
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(finished && x(b.layer) == 120)
+        // A paused first view holds still without freezing the one after it.
+        let c = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        let d = UIView(frame: CGRect(x: 0, y: 150, width: 40, height: 40))
+        window.addSubview(c)
+        window.addSubview(d)
+        c.layer.speed = 0
+        UIView.animate(withDuration: 1, delay: 0, options: [.curveLinear], animations: {
+            c.center.x += 100
+            d.center.x += 100
+        })
+        #expect(scene.advanceFrame(elapsed: 0.5))
+        #expect(abs(x(c.layer) - 20) < 0.01 && abs(x(d.layer) - 70) < 0.01, "\(x(c.layer)) \(x(d.layer))")
+        c.removeFromSuperview()
+        d.removeFromSuperview()
+    }
+
     @Test func timesConvertBetweenLayerClocks() {
         let (_, layer) = setUp()
         let window = try! #require(layer.superlayer)

@@ -87,11 +87,38 @@ animations on a layer run at the product of the speeds above it, a new animation
 `beginTime` is in its layer's time, and a change to a layer's clock jumps its animations (and
 its sublayers') by the change in its local time, so the usual pause (speed 0, `timeOffset` the
 current local time) and resume (`beginTime` the time since the pause) hold an animation and
-carry it on. An emitter's particles run on its clock too: at the product of the speeds, frozen
+carry it on. Each view changed in one `UIView.animate` block runs on its own layer's clock, so
+siblings at different speeds move at their own pace and the block completes when the slowest
+lands. An emitter's particles run on its clock too: at the product of the speeds, frozen
 while one above it is 0, carried on from where they are by a new speed, and run on at once by a
 `timeOffset` or `beginTime` change that moves the layer's time forward (only the last longest
-lifetime of a long jump is simulated, since nothing older would still be alive). Open:
+lifetime of a long jump is simulated, counting particles already alive, whose lives were fixed
+at birth, since nothing older would still be alive). Open:
 negative speeds.
+
+## Perspective (2026-12-27)
+
+A layer is drawn through its whole 3D transform with depth dropped. The layer's `transform`
+applies about its position, then its superlayer's `sublayerTransform` about the superlayer's
+anchor, multiplied as 4 × 4 matrices, so the depth a turn about the x or y axis gives a layer
+meets a perspective term (`m34`) on either. A point (x, y, 0, 1) of the layer goes to
+(X, Y, Z, W) and is drawn at (X / W, Y / W). With no perspective that is one affine transform: a
+card turned 60° about its vertical axis draws half as wide. With perspective the layer, its
+content and its sublayers are painted into a projection group, the same one SwiftUI's
+`rotation3DEffect` uses: the near side draws larger and the far side smaller.
+
+A layer seen from behind (its projection turns the picture over) is left out when
+`isDoubleSided` is false. A layer wholly behind the eye draws nothing; one partly behind it is
+cut at the eye. `CATransform3DMakeRotation`, `CATransform3DMakeTranslation` and
+`CATransform3DMakeScale` build whole 3D transforms (they kept only the flat part before).
+`zPosition` places a layer along z after its own transform, as Core Animation's frame transform
+does: under a superlayer's perspective of `m34 = -1/500`, a layer at z = 250 draws twice its
+size and one at z = -500 half (issue 1318); without perspective it changes nothing drawn.
+
+Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
+is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
+transform, so a 3D transform shows flat while one animates; hit testing and `convert` use the
+affine part. These are modelled on Core Animation's arithmetic, not measured against pictures.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
@@ -128,7 +155,8 @@ the particle's colour. Cells are timed as CAMediaTiming times them: a cell emits
 `autoreverses`; 0 is for ever), `timeOffset` starting it part way and `speed` scaling its
 clock. A top-level cell's clock is the layer's, from when it starts emitting; a cell's own
 `emitterCells` run on each particle's age, so each particle emits them from where it is (a
-rocket bursting into sparks), nested up to eight deep; particles do not take on their parent's
+rocket bursting into sparks), nested up to eight deep, even a particle born and dead within
+one frame emitting what it would have in its short life; particles do not take on their parent's
 velocity. Open: `emissionLatitude` and depth.
 
 ## CADisplayLink (2026-10-09)

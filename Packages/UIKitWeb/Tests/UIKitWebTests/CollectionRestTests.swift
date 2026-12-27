@@ -362,6 +362,45 @@ import UIKit
         withExtendedLifetime(source) {}
     }
 
+    @Test func aCollapsedParentMovedIntoAFlatSectionKeepsItsChildren() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let layout = UICollectionViewCompositionalLayout(section: fullWidthSection(height: .absolute(44)))
+        let collection = UICollectionView(frame: CGRect(x: 0, y: 0, width: 320, height: 400), collectionViewLayout: layout)
+        let registration = UICollectionView.CellRegistration<UICollectionViewCell, String> { _, _, _ in }
+        let source = UICollectionViewDiffableDataSource<Int, String>(collectionView: collection) { collection, path, item in
+            collection.dequeueConfiguredReusableCell(using: registration, for: path, item: item)
+        }
+        var flat = NSDiffableDataSourceSnapshot<Int, String>()
+        flat.appendSections([0, 1])
+        flat.appendItems(["Other"], toSection: 1)
+        source.apply(flat, animatingDifferences: false)
+        var outline = NSDiffableDataSourceSectionSnapshot<String>()
+        outline.append(["Fruit"])
+        outline.append(["Apple"], to: "Fruit")
+        source.apply(outline, to: 0, animatingDifferences: false)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.addSubview(collection)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        var transactions: [NSDiffableDataSourceTransaction<Int, String>] = []
+        source.reorderingHandlers.canReorderItem = { _ in true }
+        source.reorderingHandlers.didReorder = { transactions.append($0) }
+        // Collapsed Fruit dropped at the top of the flat section brings Apple along, hidden.
+        source.collectionView(collection, moveItemAt: IndexPath(item: 0, section: 0), to: IndexPath(item: 0, section: 1))
+        #expect(source.snapshot(for: 0).items.isEmpty)
+        let landed = source.snapshot(for: 1)
+        #expect(landed.items == ["Fruit", "Apple", "Other"], "\(landed.items)")
+        #expect(landed.parent(of: "Apple") == "Fruit" && !landed.isExpanded("Fruit"))
+        #expect(source.snapshot().itemIdentifiers(inSection: 1) == ["Fruit", "Other"])
+        let transaction = try! #require(transactions.last)
+        let removed = transaction.sectionTransactions.first { $0.sectionIdentifier == 0 }
+        let added = transaction.sectionTransactions.first { $0.sectionIdentifier == 1 }
+        #expect(removed?.finalSnapshot.items.isEmpty == true && added?.finalSnapshot.items.contains("Apple") == true)
+        withExtendedLifetime(source) {}
+    }
+
     @Test func outlineDisclosureOptions() {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
