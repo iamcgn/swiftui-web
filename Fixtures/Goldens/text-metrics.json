@@ -18582,6 +18582,12 @@
       "lastBaseline" : 13,
       "width" : 362
     },
+    "system:13:400:default||Wrapping text that is wider than its sibling" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 254.5
+    },
     "system:13:400:default||Yellow" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -21138,6 +21144,12 @@
       "lastBaseline" : 813,
       "width" : 0
     },
+    "system:13:400:default|0.0|Wrapping text that is wider than its sibling" : {
+      "firstBaseline" : 13,
+      "height" : 592,
+      "lastBaseline" : 589,
+      "width" : 0
+    },
     "system:13:400:default|0.0|Yellow" : {
       "firstBaseline" : 13,
       "height" : 96,
@@ -21377,6 +21389,12 @@
       "height" : 64,
       "lastBaseline" : 61,
       "width" : 118
+    },
+    "system:13:400:default|120.0|Wrapping text that is wider than its sibling" : {
+      "firstBaseline" : 13,
+      "height" : 48,
+      "lastBaseline" : 45,
+      "width" : 116.5
     },
     "system:13:400:default|134.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 13,

@@ -397,6 +397,105 @@ public enum LayoutFixtures {
 
     /// A stack offered no size across its axis (under `fixedSize`, in a scroll view): what its
     /// flexible children are offered across once the stack knows its own cross size.
+    /// A stack offered nothing across its axis offers its children its cross size
+    /// (`layout/fixed-stack-cross`): here the children size themselves, and may not answer
+    /// their own answer again (a custom layout, a grid, `ViewThatFits`, bounded flexible
+    /// frames, lazy stacks, text, a nested stack with a spacer).
+    public static let fixedStackCrossLayouts = Fixture("layout/fixed-stack-cross-layouts", size: CGSize(width: 520, height: 440)) {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 60)
+                    HalfPlusThirtyLayout { Color.green }.probe("hHalf")
+                }
+                .fixedSize().probe("hHalfStack")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 120)
+                    HalfPlusThirtyLayout { Color.green }.probe("hHalfTall")
+                }
+                .fixedSize().probe("hHalfTallStack")
+                VStack(spacing: 4) {
+                    Color.blue.frame(width: 60, height: 10)
+                    HalfPlusThirtyLayout { Color.green }.probe("vHalf")
+                }
+                .fixedSize().probe("vHalfStack")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                        GridRow { Color.red.probe("gridCell"); Color.orange }
+                        GridRow { Color.yellow; Color.green }
+                    }
+                    .probe("hGrid")
+                }
+                .fixedSize().probe("hGridStack")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    ViewThatFits(in: .vertical) {
+                        Color.red.frame(width: 12, height: 60).probe("fitsTall")
+                        Color.green.frame(width: 12, height: 20).probe("fitsShort")
+                    }
+                    .probe("hFits")
+                }
+                .fixedSize().probe("hFitsStack")
+            }
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    Color.red.frame(minHeight: 15, maxHeight: 25).probe("hFlexMax")
+                    Color.orange.frame(minHeight: 60).probe("hFlexMin")
+                    Color.green.frame(maxHeight: .infinity).probe("hFlexInf")
+                }
+                .fixedSize().probe("hFlexStack")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    LazyVStack(spacing: 2) {
+                        Color.red.frame(height: 8)
+                        Color.orange.frame(height: 8)
+                    }
+                    .frame(width: 20).probe("hLazyV")
+                    LazyHStack(spacing: 2) {
+                        Color.red.frame(width: 8)
+                        Color.orange.frame(width: 8).probe("lazyHCell")
+                    }
+                    .probe("hLazyH")
+                }
+                .fixedSize().probe("hLazyStack")
+                VStack(spacing: 4) {
+                    Color.blue.frame(width: 120, height: 10)
+                    Text("Wrapping text that is wider than its sibling").probe("vText")
+                    Text("Short").probe("vShort")
+                }
+                .fixedSize().probe("vTextStack")
+                HStack(spacing: 4) {
+                    Color.blue.frame(width: 10, height: 40)
+                    VStack(spacing: 0) {
+                        Color.red.frame(width: 12, height: 6)
+                        Spacer()
+                        Color.orange.frame(width: 12, height: 6).probe("nestedBottom")
+                    }
+                    .probe("hNested")
+                }
+                .fixedSize().probe("hNestedStack")
+            }
+            ScrollView(.horizontal) {
+                VStack(spacing: 4) {
+                    Color.blue.frame(width: 60, height: 10)
+                    HalfPlusThirtyLayout { Color.green }.frame(height: 20).probe("scrollHalf")
+                    Grid(horizontalSpacing: 2) { GridRow { Color.red.probe("scrollGridCell"); Color.orange } }
+                        .frame(height: 10).probe("scrollGrid")
+                    ViewThatFits(in: .horizontal) {
+                        Color.red.frame(width: 100, height: 8)
+                        Color.green.frame(width: 30, height: 8)
+                    }
+                    .probe("scrollFits")
+                }
+                .probe("scrollColumn")
+            }
+            .frame(width: 200, height: 80).probe("scroll")
+        }
+        .probe("stack")
+    }
+
     public static let fixedStackCross = Fixture("layout/fixed-stack-cross", size: CGSize(width: 460, height: 360)) { fixedStackCrossBody() }
 
     @MainActor static func fixedStackCrossBody() -> some View {
@@ -1009,7 +1108,7 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    public static let all: [Fixture] = [fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
