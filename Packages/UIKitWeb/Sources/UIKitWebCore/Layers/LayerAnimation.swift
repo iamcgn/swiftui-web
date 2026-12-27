@@ -10,6 +10,8 @@ enum AnimatableValue {
     case rect(CGRect)
     case color(RGBA?)
     case transform(CGAffineTransform)
+    /// A transform with depth or perspective, or one a component key path animates.
+    case transform3D(LayerTransform)
 
     func interpolated(to other: AnimatableValue, _ t: Double) -> AnimatableValue {
         func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
@@ -24,6 +26,9 @@ enum AnimatableValue {
             return .color(RGBA(red: mix(from.red, to.red), green: mix(from.green, to.green), blue: mix(from.blue, to.blue), alpha: mix(from.alpha, to.alpha)))
         case (.transform(let a), .transform(let b)):
             return .transform(CGAffineTransform(a: mix(a.a, b.a), b: mix(a.b, b.b), c: mix(a.c, b.c), d: mix(a.d, b.d), tx: mix(a.tx, b.tx), ty: mix(a.ty, b.ty)))
+        case (.transform3D, .transform), (.transform, .transform3D), (.transform3D, .transform3D):
+            guard let a = layerTransform, let b = other.layerTransform else { return t < 1 ? self : other }
+            return .transform3D(a.interpolated(to: b, t))
         default: return t < 1 ? self : other
         }
     }
@@ -31,7 +36,11 @@ enum AnimatableValue {
     /// A weighted sum of values of one kind, component by component (a colour's channels kept
     /// in 0…1), or nil for values of mixed kinds or an absent colour.
     static func combination(_ terms: [(Double, AnimatableValue)]) -> AnimatableValue? {
-        guard let first = terms.first?.1 else { return nil }
+        guard var first = terms.first?.1 else { return nil }
+        // Any transform with depth or parts makes the sum one of those (an affine one joins it).
+        if terms.contains(where: { if case .transform3D = $0.1 { return true } else { return false } }) {
+            first = .transform3D(LayerTransform(base: CATransform3DIdentity))
+        }
         func sum(_ part: (AnimatableValue) -> [Double]?) -> [Double]? {
             var total: [Double]?
             for (weight, value) in terms {
@@ -51,6 +60,8 @@ enum AnimatableValue {
         case .transform:
             return sum { if case .transform(let t) = $0 { return [t.a, t.b, t.c, t.d, t.tx, t.ty] } else { return nil } }
                 .map { .transform(CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5])) }
+        case .transform3D:
+            return sum { $0.layerTransform?.components }.map { .transform3D(LayerTransform(components: $0)) }
         case .color:
             return sum { if case .color(let c?) = $0 { return [c.red, c.green, c.blue, c.alpha] } else { return nil } }
                 .map { c in .color(RGBA(red: min(1, max(0, c[0])), green: min(1, max(0, c[1])), blue: min(1, max(0, c[2])), alpha: min(1, max(0, c[3])))) }
@@ -439,6 +450,10 @@ extension AnimatableValue {
     var point: CGPoint { if case .point(let p) = self { return p }; return .zero }
     var rect: CGRect { if case .rect(let r) = self { return r }; return .zero }
     var scalar: Double { if case .scalar(let s) = self { return s }; return 0 }
-    var transform: CGAffineTransform { if case .transform(let t) = self { return t }; return .identity }
+    var transform: CGAffineTransform {
+        if case .transform(let t) = self { return t }
+        if case .transform3D(let t) = self { return t.matrix.affine }
+        return .identity
+    }
     var color: RGBA? { if case .color(let c) = self { return c }; return nil }
 }

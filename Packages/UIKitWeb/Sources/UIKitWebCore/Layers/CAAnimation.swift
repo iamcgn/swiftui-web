@@ -445,7 +445,12 @@ open class CAAnimationGroup: CAAnimation {
 /// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, and a shape
 /// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`.
 struct LayerKeyPath {
-    enum Component { case whole, x, y, width, height, scale, rotation }
+    enum Component {
+        case whole, x, y, width, height, scale, rotation
+        /// The transform's parts a key path names alone (turns about x and y, scale and
+        /// translation along one axis, translation in the plane).
+        case rotationX, rotationY, scaleX, scaleY, scaleZ, translationX, translationY, translationZ, translation
+    }
     let property: AnimatableProperty
     let component: Component
 
@@ -461,6 +466,15 @@ struct LayerKeyPath {
         case "transform": property = .transform; component = .whole
         case "transform.scale", "transform.scale.xy": property = .transform; component = .scale
         case "transform.rotation", "transform.rotation.z": property = .transform; component = .rotation
+        case "transform.rotation.x": property = .transform; component = .rotationX
+        case "transform.rotation.y": property = .transform; component = .rotationY
+        case "transform.scale.x": property = .transform; component = .scaleX
+        case "transform.scale.y": property = .transform; component = .scaleY
+        case "transform.scale.z": property = .transform; component = .scaleZ
+        case "transform.translation.x": property = .transform; component = .translationX
+        case "transform.translation.y": property = .transform; component = .translationY
+        case "transform.translation.z": property = .transform; component = .translationZ
+        case "transform.translation": property = .transform; component = .translation
         case "cornerRadius": property = .cornerRadius; component = .whole
         case "borderWidth": property = .borderWidth; component = .whole
         case "backgroundColor": property = .backgroundColor; component = .whole
@@ -505,7 +519,7 @@ struct LayerKeyPath {
             case .bounds:
                 return (any as? CGRect).map { .rect($0) }
             case .transform:
-                if let transform = any as? CATransform3D { return .transform(transform.affine) }
+                if let transform = any as? CATransform3D { return .layerTransform(transform) }
                 return (any as? CGAffineTransform).map { .transform($0) }
             case .backgroundColor, .borderColor, .fillColor, .strokeColor:
                 return Self.color(any).map { .color($0) }
@@ -514,8 +528,29 @@ struct LayerKeyPath {
         case .y: return number.map { .point(CGPoint(x: model.point.x, y: CGFloat($0))) }
         case .width: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: CGFloat($0), height: model.rect.height))) }
         case .height: return number.map { .rect(CGRect(origin: model.rect.origin, size: CGSize(width: model.rect.width, height: CGFloat($0)))) }
-        case .scale: return number.map { .transform(model.transform.scaledBy(x: CGFloat($0), y: CGFloat($0))) }
-        case .rotation: return number.map { .transform(model.transform.rotated(by: CGFloat($0))) }
+        case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ:
+            // The part as a number on the model's transform, so it interpolates as one.
+            guard let number else { return nil }
+            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let parts: [Int]
+            switch component {
+            case .scale: parts = [LayerTransform.scaleX, LayerTransform.scaleY]
+            case .rotation: parts = [LayerTransform.rotationZ]
+            case .rotationX: parts = [LayerTransform.rotationX]
+            case .rotationY: parts = [LayerTransform.rotationY]
+            case .scaleX: parts = [LayerTransform.scaleX]
+            case .scaleY: parts = [LayerTransform.scaleY]
+            case .scaleZ: parts = [LayerTransform.scaleZ]
+            case .translationX: parts = [LayerTransform.translationX]
+            case .translationY: parts = [LayerTransform.translationY]
+            default: parts = [LayerTransform.translationZ]
+            }
+            return .transform3D(parts.reduce(base) { $0.setting($1, to: number) })
+        case .translation:
+            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let offset: CGSize? = (any as? CGSize) ?? (any as? CGPoint).map { CGSize(width: $0.x, height: $0.y) }
+            guard let offset else { return nil }
+            return .transform3D(base.setting(LayerTransform.translationX, to: Double(offset.width)).setting(LayerTransform.translationY, to: Double(offset.height)))
         }
     }
 }
@@ -543,6 +578,9 @@ extension AnimatableValue {
         case (.point(let a), .point(let b)): return .point(CGPoint(x: a.x + b.x, y: a.y + b.y))
         case (.rect(let a), .rect(let b)): return .rect(CGRect(x: a.minX + b.minX, y: a.minY + b.minY, width: a.width + b.width, height: a.height + b.height))
         case (.transform(let a), .transform(let b)): return .transform(a.concatenating(b))
+        case (.transform3D, .transform), (.transform, .transform3D), (.transform3D, .transform3D):
+            guard let a = layerTransform, let b = other.layerTransform else { return other }
+            return .transform3D(a.adding(b))
         case (.color(let a?), .color(let b?)): return .color(RGBA(red: min(1, a.red + b.red), green: min(1, a.green + b.green), blue: min(1, a.blue + b.blue), alpha: min(1, a.alpha + b.alpha)))
         default: return other
         }
@@ -556,6 +594,7 @@ extension AnimatableValue {
         case .point: return .point(.zero)
         case .rect: return .rect(.zero)
         case .transform: return .transform(.identity)
+        case .transform3D: return .transform3D(LayerTransform(base: CATransform3DIdentity))
         case .color: return .color(RGBA(red: 0, green: 0, blue: 0, alpha: 0))
         }
     }

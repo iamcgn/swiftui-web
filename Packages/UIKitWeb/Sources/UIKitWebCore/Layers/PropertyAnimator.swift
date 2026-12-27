@@ -251,7 +251,7 @@ extension CALayer {
         case .opacity: return .scalar(Double(opacity))
         case .position: return .point(position)
         case .bounds: return .rect(bounds)
-        case .transform: return .transform(transform.affine)
+        case .transform: return .layerTransform(transform)
         case .cornerRadius: return .scalar(Double(cornerRadius))
         case .borderWidth: return .scalar(Double(borderWidth))
         case .backgroundColor: return .color(backgroundColor.flatMap { RGBA(cgColor: $0) })
@@ -271,7 +271,7 @@ extension CALayer {
         case .opacity: opacity = Float(value.scalar)
         case .position: position = value.point
         case .bounds: bounds = value.rect
-        case .transform: transform = CATransform3DMakeAffineTransform(value.transform)
+        case .transform: transform = value.transform3D
         case .cornerRadius: cornerRadius = CGFloat(value.scalar)
         case .borderWidth: borderWidth = CGFloat(value.scalar)
         case .backgroundColor: backgroundColor = value.color.map { $0.cgColor }
