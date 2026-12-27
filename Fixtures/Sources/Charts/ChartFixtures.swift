@@ -927,6 +927,56 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// Sizes left unmeasured by `charts/continuous-sizes` (`charts/size-forms`): negative
+    /// insets on numbers and on categories, given sizes on stacked and on dodged bars over
+    /// numbers, and position ranges on a band scale: inside the plot, past it, on both axes.
+    public static let sizeForms = Fixture("charts/size-forms", size: CGSize(width: 560, height: 320)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.inset(-4))).probe("negativeInset")
+                SizeFormBars(kind: .categories(.inset(-6))).probe("categoryNegative")
+                SizeFormBars(kind: .stacked(.fixed(16))).probe("stackedFixed")
+            }
+            HStack(spacing: 8) {
+                SizeFormBars(kind: .stacked(.inset(6))).probe("stackedInset")
+                SizeFormBars(kind: .dodged(.fixed(10))).probe("dodgedFixed")
+                SizeFormBars(kind: .dodged(.automatic)).probe("dodgedAutomatic")
+            }
+            HStack(spacing: 8) {
+                SizeFormBars(kind: .categories(.automatic)).chartXScale(range: 30...120).probe("bandRange")
+                SizeFormBars(kind: .categories(.automatic)).chartXScale(range: 30...260).probe("bandPast")
+                SizeFormBars(kind: .categories(.ratio(0.5))).chartXScale(range: 20...150).chartYScale(range: 10...60).probe("bandBoth")
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
+    struct SizeFormBars: View {
+        enum Kind { case categories(MarkDimension), stacked(MarkDimension), dodged(MarkDimension) }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<4, id: \.self) { index in
+                    let height = Double(index % 3 + 1)
+                    switch kind {
+                    case .categories(let width):
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height), width: width)
+                    case .stacked(let width):
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", height), width: width).foregroundStyle(.blue)
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", 1), width: width).foregroundStyle(.green)
+                    case .dodged(let width):
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", height), width: width)
+                            .foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", 1), width: width)
+                            .foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+        }
+    }
+
     struct SizedBars: View {
         enum Kind { case bars(MarkDimension), dates(MarkDimension, unit: Bool), rectangles(MarkDimension) }
         let xs: [Double]
@@ -1629,7 +1679,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

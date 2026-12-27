@@ -457,6 +457,51 @@ public enum EffectsFixtures {
         .probe("group")
     }
 
+    /// Shadows of strokes and symbols drawn by SwiftUI's renderer (`effects/shadow-strokes`),
+    /// all of radius 6 inside one `drawingGroup`. Row 0: a stroked rectangle, a stroked
+    /// rounded rectangle, a stroked circle, a stroked rectangle under `rotationEffect` of 30°.
+    /// Row 1: canvases stroking a rectangle upright and in a context turned 30°, a filled
+    /// ellipse in a turned context, and two symbols.
+    public static let shadowStrokes = Fixture("effects/shadow-strokes", size: CGSize(width: 480, height: 240)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                Rectangle().stroke(Color.red, lineWidth: 6).frame(width: 60, height: 30).shadow(color: .black, radius: 6).probe("stroked")
+                RoundedRectangle(cornerRadius: 10).stroke(Color.red, lineWidth: 6).frame(width: 60, height: 30).shadow(color: .black, radius: 6).probe("strokedRounded")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("strokedCircle")
+                Rectangle().stroke(Color.red, lineWidth: 6).frame(width: 60, height: 30).rotationEffect(.degrees(30)).shadow(color: .black, radius: 6).probe("strokedTurned")
+            }
+            HStack(spacing: 30) {
+                ShadowStrokeCanvas(turn: 0, ellipse: false).probe("canvasStroke")
+                ShadowStrokeCanvas(turn: 30, ellipse: false).probe("canvasStrokeTurned")
+                ShadowStrokeCanvas(turn: 30, ellipse: true).probe("canvasEllipseTurned")
+                Image(systemName: "star.fill").font(.system(size: 32)).foregroundStyle(.red).shadow(color: .black, radius: 6).probe("symbol")
+                Image(systemName: "circle").font(.system(size: 32)).foregroundStyle(.red).shadow(color: .black, radius: 6).probe("symbolOutline")
+            }
+        }
+        .padding(30)
+        .drawingGroup()
+        .probe("group")
+    }
+
+    struct ShadowStrokeCanvas: View {
+        let turn: Double
+        let ellipse: Bool
+        var body: some View {
+            Canvas { context, size in
+                context.translateBy(x: size.width / 2, y: size.height / 2)
+                context.rotate(by: .degrees(turn))
+                context.addFilter(.shadow(color: .black, radius: 6))
+                let box = CGRect(x: -30, y: -15, width: 60, height: 30)
+                if ellipse {
+                    context.fill(Path(ellipseIn: box), with: .color(.red))
+                } else {
+                    context.stroke(Path(box), with: .color(.red), lineWidth: 6)
+                }
+            }
+            .frame(width: 90, height: 70)
+        }
+    }
+
     /// A two-coloured 48 × 32 tile in a 70 × 56 cell with a grey outline where it lies before
     /// any effect (`effects/visual-effect`).
     struct VisualEffectCell<Tile: View>: View {
@@ -546,5 +591,5 @@ public enum EffectsFixtures {
         }
     }
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, maskEffects]
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, shadowStrokes, maskEffects]
 }
