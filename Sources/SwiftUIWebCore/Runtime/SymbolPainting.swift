@@ -115,11 +115,23 @@ package enum _SymbolPainter {
         switch symbol.glyph.mode {
         case 1:
             let whole = path(0..<ops.count)
-            list.append(fill(whole))
-            list.append(stroke(whole))
+            if gradient == nil, color.alpha < 1 {
+                // The fill and the stroke overlap by half the stroke: in a translucent colour
+                // (macOS's label colour is black at 85 %) they are drawn opaque and faded
+                // together, or the symbol's edge would be darker than its inside.
+                var opaque = color
+                opaque.alpha = 1
+                list.append(.beginGroup(opacity: color.alpha))
+                list.append(.fillPath(whole, opaque, eoFill: false))
+                list.append(.strokePath(whole, style: style, opaque))
+                list.append(.endGroup)
+            } else {
+                list.append(fill(whole))
+                list.append(stroke(whole))
+            }
         case 2:
             let first = paths(containerOps)
-            if layers != nil, color.alpha < 1 {
+            if gradient == nil, color.alpha < 1 {
                 // A faded container: its fill and stroke overlap, so they are drawn opaque and
                 // faded together (one layer, as SwiftUI's is).
                 var opaque = color

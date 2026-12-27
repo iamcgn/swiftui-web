@@ -259,6 +259,79 @@ public enum EffectsFixtures {
         .probe("stack")
     }).rasterized()
 
+    /// Effects set outside a mask and inside it (`effects/mask-effects`). Row 0: a blur outside
+    /// a circle mask, a blur inside it, a blur on the mask's own view, an opacity outside.
+    /// Row 1: a saturation and a brightness outside, a blur outside a gradient mask, a shadow
+    /// and a blur both outside, and a blur outside a mask under a scale. Row 2: a shadow and a
+    /// blur outside `clipShape`, a shadow outside `clipped`, and one outside a compositing group
+    /// of the masked tile.
+    public static let maskEffects = Fixture("effects/mask-effects", size: CGSize(width: 440, height: 280), content: {
+        VStack(spacing: 30) {
+            HStack(spacing: 30) {
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.blur(radius: 4).probe("blurOutside")
+                MaskTile().blur(radius: 4).mask { Circle().frame(width: 44, height: 44) }.probe("blurInside")
+                MaskTile().mask { Circle().frame(width: 36, height: 36).blur(radius: 4) }.probe("blurredMask")
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.opacity(0.5).probe("fadedOutside")
+            }
+            HStack(spacing: 30) {
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.saturation(0).brightness(0.2).probe("coloursOutside")
+                MaskTile().mask { LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing) }.blur(radius: 4).probe("gradientMask")
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.shadow(color: .black, radius: 4).blur(radius: 2).probe("shadowAndBlur")
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.blur(radius: 4).scaleEffect(0.6).probe("scaled")
+            }
+            HStack(spacing: 30) {
+                MaskTile().clipShape(Circle()).shadow(color: .black, radius: 4).probe("clipShadow")
+                MaskTile().clipShape(Circle()).blur(radius: 4).probe("clipBlur")
+                MaskTile().frame(width: 40, height: 40).clipped().shadow(color: .black, radius: 4).probe("clippedShadow")
+                MaskTile().mask { Circle().frame(width: 44, height: 44) }.compositingGroup().shadow(color: .black, radius: 4).probe("groupedShadow")
+            }
+        }
+        .padding(20)
+        .probe("stack")
+    }).rasterized()
+
+    /// A two-coloured 60 × 50 tile for `effects/mask-effects`.
+    struct MaskTile: View {
+        var body: some View {
+            HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+        }
+    }
+
+    /// Mask forms: several views in one mask, guides inside it, a mask larger than its content,
+    /// masks on masks and a mask beside a shadow and an overlay.
+    public static let maskForms = Fixture("effects/mask-forms", size: CGSize(width: 520, height: 180), content: {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                Color.red.frame(width: 70, height: 50)
+                    .mask(alignment: .bottomTrailing) {
+                        Rectangle().frame(width: 50, height: 16)
+                        Rectangle().frame(width: 16, height: 40)
+                    }
+                    .probe("several")
+                Color.red.frame(width: 70, height: 50)
+                    .mask(alignment: .top) { Rectangle().frame(width: 30, height: 20).alignmentGuide(.top) { _ in -10 } }
+                    .probe("guided")
+                Color.red.frame(width: 70, height: 50)
+                    .mask(alignment: .top) {
+                        Rectangle().frame(width: 40, height: 10).alignmentGuide(.top) { _ in -10 }
+                        Rectangle().frame(width: 10, height: 30).alignmentGuide(.top) { _ in -20 }
+                    }
+                    .probe("guidedGroup")
+                Color.red.frame(width: 40, height: 30).mask { Circle().frame(width: 70, height: 70) }.frame(width: 70, height: 50).probe("larger")
+                Color.red.frame(width: 70, height: 50).mask { Circle() }.mask { Rectangle().frame(width: 30) }.probe("twice")
+            }
+            HStack(spacing: 20) {
+                Color.blue.frame(width: 70, height: 50).mask { Capsule().frame(height: 30) }.shadow(color: .black, radius: 2, x: 4, y: 4).probe("shadowed")
+                Color.blue.frame(width: 70, height: 50).overlay(alignment: .topLeading) { Color.green.frame(width: 40, height: 40).offset(x: -10, y: -10) }
+                    .mask { Circle() }.probe("overOverlay")
+                Color.blue.frame(width: 70, height: 50).mask { Circle() }.overlay(alignment: .topLeading) { Color.green.frame(width: 20, height: 20) }.probe("underOverlay")
+                Color.blue.frame(width: 70, height: 50).mask { Color.black.opacity(0.5); Circle().frame(width: 30, height: 30) }.probe("overlapping")
+                Color.blue.frame(width: 70, height: 50).mask(Circle().offset(x: 20)).probe("offsetMask")
+            }
+        }
+        .probe("stack")
+    }).rasterized()
+
     /// Two overlapping circles under an effect, with and without a compositing group: SwiftUI
     /// applies opacity, shadows and blend modes to each element unless the group composites them.
     static func pair() -> some View {
@@ -352,6 +425,38 @@ public enum EffectsFixtures {
         }
     }
 
+    /// More shadows drawn by SwiftUI's renderer (`effects/shadow-shapes`), all of radius 6
+    /// inside one `drawingGroup`. Row 0: a capsule longer than tall, a tall one, a circular
+    /// capsule, a rounded rectangle of the same size for reference. Row 1: a rectangle under
+    /// `rotationEffect` of 30°, a `Rectangle().rotation` of 30° (a slanted outline), a canvas
+    /// filling a rectangle in a context turned 30°, and a title.
+    public static let shadowShapes = Fixture("effects/shadow-shapes", size: CGSize(width: 480, height: 260)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                Capsule().fill(Color.red).frame(width: 80, height: 30).shadow(color: .black, radius: 6).probe("long")
+                Capsule().fill(Color.red).frame(width: 30, height: 70).shadow(color: .black, radius: 6).probe("tall")
+                Capsule(style: .circular).fill(Color.red).frame(width: 80, height: 30).shadow(color: .black, radius: 6).probe("circular")
+                RoundedRectangle(cornerRadius: 15).fill(Color.red).frame(width: 80, height: 30).shadow(color: .black, radius: 6).probe("rounded")
+            }
+            HStack(spacing: 40) {
+                Rectangle().fill(Color.red).frame(width: 60, height: 30).rotationEffect(.degrees(30)).shadow(color: .black, radius: 6).probe("turned")
+                Rectangle().rotation(.degrees(30)).fill(Color.red).frame(width: 60, height: 30).shadow(color: .black, radius: 6).probe("slanted")
+                Canvas { context, size in
+                    context.translateBy(x: size.width / 2, y: size.height / 2)
+                    context.rotate(by: .degrees(30))
+                    context.addFilter(.shadow(color: .black, radius: 6))
+                    context.fill(Path(CGRect(x: -30, y: -15, width: 60, height: 30)), with: .color(.red))
+                }
+                .frame(width: 90, height: 70)
+                .probe("canvas")
+                Text("Shadow").font(.title).frame(width: 80).shadow(color: .black, radius: 6).probe("text")
+            }
+        }
+        .padding(30)
+        .drawingGroup()
+        .probe("group")
+    }
+
     /// A two-coloured 48 × 32 tile in a 70 × 56 cell with a grey outline where it lies before
     /// any effect (`effects/visual-effect`).
     struct VisualEffectCell<Tile: View>: View {
@@ -441,5 +546,5 @@ public enum EffectsFixtures {
         }
     }
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested]
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, maskEffects]
 }

@@ -19944,6 +19944,12 @@
       "lastBaseline" : 189,
       "width" : 0
     },
+    "system:13:400:default|8.0|Top" : {
+      "firstBaseline" : 13,
+      "height" : 48,
+      "lastBaseline" : 45,
+      "width" : 8
+    },
     "system:13:400:default|17.5;l1|Done" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -20322,11 +20328,29 @@
       "lastBaseline" : 29,
       "width" : 175
     },
+    "system:13:400:default|8.0;l1|Top" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 8
+    },
+    "system:13:400:default|200.0;l1|Layout must wrap this sentence onto several lines inside a narrow frame." : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 196
+    },
     "system:13:400:default|200.0;l2|A long note that wraps onto several lines in a narrow field" : {
       "firstBaseline" : 13,
       "height" : 32,
       "lastBaseline" : 29,
       "width" : 175
+    },
+    "system:13:400:default|200.0;l2|Layout must wrap this sentence onto several lines inside a narrow frame." : {
+      "firstBaseline" : 13,
+      "height" : 32,
+      "lastBaseline" : 29,
+      "width" : 196.5
     },
     "system:13:400:default|200.0;l4;r2|A long note that wraps onto several lines in a narrow field" : {
       "firstBaseline" : 13,

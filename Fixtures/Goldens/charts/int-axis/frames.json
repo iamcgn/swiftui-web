@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/int-axis",
+  "frames" : {
+    "count8" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 164,
+      "y" : 220
+    },
+    "doubles" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 164,
+      "y" : 114
+    },
+    "fixed" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 8,
+      "y" : 220
+    },
+    "mixed" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 8,
+      "y" : 326
+    },
+    "stacked" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 164,
+      "y" : 326
+    },
+    "to1" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 164,
+      "y" : 8
+    },
+    "to2" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 8,
+      "y" : 8
+    },
+    "to3" : {
+      "height" : 98,
+      "width" : 148,
+      "x" : 8,
+      "y" : 114
+    }
+  },
+  "size" : {
+    "height" : 432,
+    "width" : 320
+  }
+}

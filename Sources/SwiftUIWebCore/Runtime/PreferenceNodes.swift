@@ -27,12 +27,39 @@ extension ViewNode {
         case .local:
             return CGRect(origin: .zero, size: frame.size)
         case .global:
-            return frameInRoot
+            return CGRect(origin: .zero, size: frame.size).applying(transformToRoot)
         case .named:
-            guard let ancestor = ancestorCoordinateSpace(space) else { return frameInRoot }
-            let mine = frameInRoot, origin = ancestor.frameInRoot.origin
-            return CGRect(x: mine.minX - origin.x, y: mine.minY - origin.y, width: mine.width, height: mine.height)
+            let mine = transformToRoot
+            guard let ancestor = ancestorCoordinateSpace(space) else { return CGRect(origin: .zero, size: frame.size).applying(mine) }
+            let theirs = ancestor.transformToRoot
+            guard theirs.a * theirs.d - theirs.b * theirs.c != 0 else { return CGRect(origin: .zero, size: frame.size).applying(mine) }
+            return CGRect(origin: .zero, size: frame.size).applying(mine.concatenating(theirs.inverted()))
         }
+    }
+
+    /// What takes a point in this node's own coordinates to the root's: its placers' origins
+    /// and the geometry effects above it (an offset, a scale, a turn, an affine projection), so
+    /// a frame read in a space outside an effect is the box of where the view is drawn, as
+    /// SwiftUI reports it (measured, position/geometry-forms). The node's own effect does not
+    /// count: the frame of a scaled view is the unscaled one. A projection with perspective is
+    /// left out.
+    package var transformToRoot: CGAffineTransform {
+        var result = CGAffineTransform(translationX: frame.minX, y: frame.minY)
+        var ancestor = layoutParent
+        while let node = ancestor, node.parent != nil || node.layoutParent != nil {
+            if let projection = node.hitTestProjection {
+                if projection.isAffine {
+                    result = result.concatenating(CGAffineTransform(a: projection.m11, b: projection.m12, c: projection.m21, d: projection.m22,
+                                                                    tx: projection.m31, ty: projection.m32))
+                }
+            } else {
+                result = result.concatenating(node.hitTestTransform)
+            }
+            let shift = node.hitTestOffset
+            result = result.concatenating(CGAffineTransform(translationX: node.frame.minX + shift.x, y: node.frame.minY + shift.y))
+            ancestor = node.layoutParent
+        }
+        return result
     }
 }
 
@@ -145,7 +172,7 @@ package final class GeometryReaderNode<Content: View>: LayoutNode<GeometryReader
 package final class AnchorPreferenceNode<Content: View, A, K: PreferenceKey>: UnaryLayoutModifierNode<Content, _AnchorPreferenceModifier<A, K>> {
     override package func transformPreference<Key: PreferenceKey>(_ key: Key.Type, _ value: Key.Value?) -> Key.Value? {
         guard Key.self == K.self else { return value }
-        let anchor = modifier.source.make(frameInRoot)
+        let anchor = modifier.source.make(frame.size, transformToRoot)
         switch modifier.write {
         case .set(let transform):
             return transform(anchor) as? Key.Value
@@ -186,14 +213,9 @@ package final class PreferenceValueLayerNode<Content: View, K: PreferenceKey, La
         guard target === targets.first else { return }
         layer.update(view: modifier.transform(currentValue), environment: environment, force: false)
         let alignment = modifier.alignment
-        let container = ViewDimensions(size: bounds.size)
-        let layerProposal = ProposedViewSize(bounds.size)
-        for node in layer.layoutChildren {
-            let dims = node.dimensions(in: layerProposal)
-            let origin = CGPoint(x: bounds.minX + container[alignment.horizontal] - dims[alignment.horizontal],
-                                 y: bounds.minY + container[alignment.vertical] - dims[alignment.vertical])
-            node.place(at: origin, anchor: .topLeading, proposal: layerProposal, by: placer)
-        }
+        let own = target.dimensions(in: proposal)
+        placer.placeLayerGroup(layer.layoutChildren, in: bounds,
+                               container: ViewDimensions(size: bounds.size, explicit: own.explicit, resolver: own.resolver), alignment: alignment)
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {

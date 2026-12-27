@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/interpolation-parameters",
+  "frames" : {
+    "alpha0" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "alpha1" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "alphaQuarter" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "tension1" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 376,
+      "y" : 144
+    },
+    "tension03" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 8,
+      "y" : 144
+    },
+    "tension07" : {
+      "height" : 128,
+      "width" : 176,
+      "x" : 192,
+      "y" : 144
+    }
+  },
+  "size" : {
+    "height" : 280,
+    "width" : 560
+  }
+}

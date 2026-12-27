@@ -305,7 +305,7 @@ extension ShapeStyle where Self == LinkShapeStyle {
 }
 
 /// A style appropriate for placeholder text (iOS `placeholderText`: (60, 60, 67) at 30 % in the
-/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the ink at 25 %).
+/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the secondary label colour).
 public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
     /// A primitive style: it paints itself.
@@ -315,7 +315,9 @@ public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
         if environment.platformProfile.isIOS {
             return environment._isDark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3)
         }
-        return environment._ink(0.25)
+        // Measured (paint/semantic-styles): the secondary label colour, 128 over white and
+        // 140 over black.
+        return Color.secondary.resolve(in: environment)
     }
 }
 
@@ -465,4 +467,56 @@ extension ShapeStyle {
     /// The style with the given look in an active or inactive window. A page's windows are all
     /// drawn active, so the style is the same.
     public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some ShapeStyle { self }
+}
+
+// MARK: - Levels of the semantic styles
+
+/// Measured on macOS 27.0.1 (`paint/semantic-styles`, light over white and dark over black).
+/// An iPhone's are not measured: there a level stays a share of the style's alpha.
+extension ForegroundStyle: _LeveledStyle {
+    /// `.foreground.secondary` is `.secondary`: the label colours, or the levels of a
+    /// foreground colour set above.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        HierarchicalShapeStyle(level: level).resolveColor(in: environment)
+    }
+}
+
+extension SeparatorShapeStyle: _LeveledStyle {
+    /// A separator's levels are the label's (128 over white and 140 over black at the second).
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: false).resolve(in: environment)
+    }
+}
+
+extension PlaceholderTextShapeStyle: _LeveledStyle {
+    /// The placeholder colour has no levels: every one is the colour itself.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : _resolveBaseColor(in: environment)
+    }
+}
+
+extension WindowBackgroundShapeStyle: _LeveledStyle {
+    /// The window's ground has no levels either.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : _resolveBaseColor(in: environment)
+    }
+}
+
+extension FillShapeStyle: _LeveledStyle {
+    /// The fill's ladder: the ink at 10 %, then 8 %, 5 % and 3 % (230, 235, 243 and 248 over
+    /// white; 25, 20, 12 and 7 over black). The fifth level was not measured and takes the fourth's.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : environment._ink([0.1, 0.08, 0.05, 0.03, 0.03][min(level, 4)])
+    }
+}
+
+extension BackgroundStyle: _LeveledStyle {
+    /// The background's levels are grounds of their own: 248 and then white again in the light
+    /// appearance, 36 and 42 over the dark one's 30. Levels past the third were not measured
+    /// and take the third's; a `backgroundStyle(_:)` set above keeps the share of its alpha.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        guard !environment.platformProfile.isIOS, environment._backgroundStyle == nil else { return nil }
+        let value = environment._isDark ? (level == 1 ? 36 : 42) : (level == 1 ? 248 : 255)
+        return RGBA(r: value, g: value, b: value)
+    }
 }

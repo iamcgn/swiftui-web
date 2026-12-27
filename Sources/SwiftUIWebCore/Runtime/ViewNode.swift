@@ -339,7 +339,7 @@ open class ViewNode {
             list.append(.concat(CGAffineTransform(translationX: -centre.x, y: -centre.y).concatenating(CGAffineTransform(scaleX: scale, y: scale))
                                     .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))))
         }
-        if context.effects.isEmpty {
+        if context.effects.isEmpty && !context.confinesElements {
             paintSelf(into: &list, context: context)
         } else {
             context.withEffects(absoluteBounds(context), into: &list) { paintSelf(into: &$0, context: context) }

@@ -434,6 +434,9 @@ package struct _ChartConfiguration {
     package var lineStyleMapping: ((_PlotValue) -> StrokeStyle?)?
     package var xAxisLabel: AnyView?
     package var yAxisLabel: AnyView?
+    /// Whether the title is a `Text` (padded a point above and below in its strip).
+    package var xAxisLabelIsText = true
+    package var yAxisLabelIsText = true
 
     package init() {}
 }
@@ -502,22 +505,22 @@ extension View {
     /// above the axis, as GoCycling's speed unit is).
     public func chartXAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
+        return _chart { $0.xAxisLabelIsText = true; $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartXAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        let view = AnyView(content())
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
+        let view = AnyView(content()), isText = V.self == Text.self
+        return _chart { $0.xAxisLabelIsText = isText; $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
+        return _chart { $0.yAxisLabelIsText = true; $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        let view = AnyView(content())
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
+        let view = AnyView(content()), isText = V.self == Text.self
+        return _chart { $0.yAxisLabelIsText = isText; $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     /// The legend's visibility and placement.

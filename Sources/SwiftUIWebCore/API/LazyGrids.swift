@@ -104,6 +104,10 @@ public struct _LazyGridLayout: Sendable {
     /// share) or takes beyond it (a minimum above) changes what the later ones are offered.
     /// So `[.flexible(maximum: 80), .flexible()]` beside a fixed 60 in 280 is 80 and 124, while
     /// `[.flexible(), .flexible(maximum: 80)]` is 102 and 80.
+    ///
+    /// Offered no size at all (`fixedSize`, a scroll view across the tracks), the grid resolves
+    /// them in what its first views ask for (`makePlan`); an adaptive item given less than its
+    /// minimum is one track of what it is given (`lazy/grid-unbounded`).
     package func resolvedTracks(in available: CGFloat?) -> [Track] {
         let defaultSpacing = PlatformMetrics.gridItemSpacing
         var fixed: CGFloat = 0
@@ -133,7 +137,9 @@ public struct _LazyGridLayout: Sendable {
                 let gap = item.spacing ?? defaultSpacing
                 let room = remaining.map { max(0, $0 / CGFloat(sharing)) } ?? minimum
                 let count = max(1, Int(((room + gap) / (minimum + gap)).rounded(.down)))
-                let size = min(max((room - gap * CGFloat(count - 1)) / CGFloat(count), minimum), maximum)
+                // Given less than its minimum it is one track of what it is given (the grid that
+                // answered 12 above is then laid out in 12, its cells at its leading edge).
+                let size = min(max((room - gap * CGFloat(count - 1)) / CGFloat(count), 0), maximum)
                 for slot in 0..<count {
                     result.append(Track(size: size, spacingAfter: slot < count - 1 ? gap : spacingAfter, alignment: item.alignment))
                 }
@@ -173,10 +179,26 @@ public struct _LazyGridLayout: Sendable {
 
     @MainActor private func makePlan(proposal: ProposedViewSize, subviews: LayoutSubviews) -> Plan {
         let available = (axis == .vertical ? proposal.width : proposal.height).flatMap { $0.isFinite ? $0 : nil }
-        let tracks = resolvedTracks(in: available)
+        // Offered no size across the tracks, the grid goes by what its first views ask for: as
+        // many of them as it has grid items, a section's header counted as one, side by side at
+        // the items' spacings. The tracks are resolved in that extent, and the grid is that or
+        // the tracks' total, whichever is more (measured, `lazy/grid-unbounded-sections`: a
+        // 110 pt header over 12 pt cells in two columns makes the grid 110 + 8 + 12 wide, with
+        // fixed and with flexible columns; cells of 40 and 12 make two flexible columns of 26).
+        var wanted: CGFloat?
+        if (axis == .vertical ? proposal.width : proposal.height) == nil {
+            var total: CGFloat = 0
+            for (index, subview) in subviews.prefix(self.tracks.count).enumerated() {
+                let size = subview.sizeThatFits(.unspecified)
+                total += axis == .vertical ? size.width : size.height
+                if index > 0 { total += self.tracks[index - 1].spacing ?? PlatformMetrics.gridItemSpacing }
+            }
+            wanted = total
+        }
+        let tracks = resolvedTracks(in: available ?? wanted)
         let lineSpacing = spacing ?? PlatformMetrics.gridItemSpacing
         let minor = tracks.reduce(0) { $0 + $1.size + $1.spacingAfter }
-        let fullMinor = available ?? minor
+        let fullMinor = available ?? max(wanted ?? 0, minor)
         var lines: [CGFloat] = []
         var cells: [Cell] = []
         var trackCursor = 0
@@ -215,11 +237,11 @@ extension _LazyGridLayout: Layout {
             // LazyHGrid of three fixed 30 pt rows, 106 with spacing, is 126 tall in the 126 left
             // over, its rows centred).
             if proposal.width == .infinity { return CGSize(width: .infinity, height: plan.major) }
-            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
+            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.fullMinor
             return CGSize(width: width, height: plan.major)
         } else {
             if proposal.height == .infinity { return CGSize(width: plan.major, height: .infinity) }
-            let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.minor
+            let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }.map { max($0, plan.minor) } ?? plan.fullMinor
             return CGSize(width: plan.major, height: height)
         }
     }

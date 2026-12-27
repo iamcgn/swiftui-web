@@ -477,5 +477,79 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow]
+    /// Strokes, fills and clips under context transforms (`canvas/stroke-forms`), in 60 pt
+    /// cells. Row 0: a stroke in a context scaled 2 × 1 (its width scales with the axis), a
+    /// dashed stroke in a scaled context, a stroke with a `StrokeStyle` of round caps and
+    /// joins, an even-odd fill, an even-odd clip, a clip inside a clip. Row 1: a stroke under
+    /// a shear, nested transforms (translate, rotate, scale), `concatenate`, a transform set
+    /// whole, opacity on a copy inside a `drawLayer`, and clipping with `options: .inverse`.
+    /// Row 2: a gradient stroke, a stroked gradient in a rotated context, a linear gradient
+    /// fill under a scale, a radial one under a scale, `fill` with a `FillStyle` that is not
+    /// antialiased, and a stroke of zero width.
+    public static let strokeForms = Fixture("canvas/stroke-forms", size: CGSize(width: 400, height: 220)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int, _ draw: (inout GraphicsContext) -> Void) {
+                var inner = context
+                inner.translateBy(x: CGFloat(column) * 64 + 10, y: CGFloat(row) * 68 + 10)
+                draw(&inner)
+            }
+            let box = CGRect(x: 6, y: 6, width: 40, height: 40)
+            var zigzag = Path()
+            zigzag.move(to: CGPoint(x: 4, y: 44)); zigzag.addLine(to: CGPoint(x: 16, y: 8)); zigzag.addLine(to: CGPoint(x: 28, y: 44)); zigzag.addLine(to: CGPoint(x: 40, y: 8))
+            var rings = Path(ellipseIn: CGRect(x: 2, y: 2, width: 48, height: 48))
+            rings.addEllipse(in: CGRect(x: 14, y: 14, width: 24, height: 24))
+            cell(0, 0) { c in c.scaleBy(x: 2, y: 1); c.stroke(Path(CGRect(x: 4, y: 8, width: 18, height: 34)), with: .color(.red), lineWidth: 4) }
+            cell(1, 0) { c in c.scaleBy(x: 1, y: 0.5); c.stroke(Path(ellipseIn: CGRect(x: 6, y: 12, width: 40, height: 80)), with: .color(.red), style: StrokeStyle(lineWidth: 4, dash: [8, 4])) }
+            cell(2, 0) { c in c.stroke(zigzag, with: .color(.red), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)) }
+            cell(3, 0) { c in c.fill(rings, with: .color(.blue), style: FillStyle(eoFill: true)) }
+            cell(4, 0) { c in c.clip(to: rings, style: FillStyle(eoFill: true)); c.fill(Path(CGRect(x: 0, y: 0, width: 52, height: 26)), with: .color(.blue)) }
+            cell(5, 0) { c in
+                c.clip(to: Path(ellipseIn: CGRect(x: 2, y: 2, width: 40, height: 40)))
+                c.clip(to: Path(ellipseIn: CGRect(x: 14, y: 10, width: 40, height: 40)))
+                c.fill(Path(CGRect(x: 0, y: 0, width: 56, height: 56)), with: .color(.blue))
+            }
+            cell(0, 1) { c in c.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.4, d: 1, tx: 0, ty: 0)); c.stroke(Path(CGRect(x: 4, y: 8, width: 26, height: 36)), with: .color(.green), lineWidth: 4) }
+            cell(1, 1) { c in
+                c.translateBy(x: 26, y: 26); c.rotate(by: .degrees(30)); c.scaleBy(x: 1.5, y: 0.75)
+                c.fill(Path(CGRect(x: -12, y: -12, width: 24, height: 24)), with: .color(.green))
+                c.stroke(Path(CGRect(x: -12, y: -12, width: 24, height: 24)), with: .color(.black), lineWidth: 2)
+            }
+            cell(2, 1) { c in
+                c.concatenate(CGAffineTransform(translationX: 26, y: 26).rotated(by: .pi / 6))
+                c.fill(Path(roundedRect: CGRect(x: -18, y: -10, width: 36, height: 20), cornerRadius: 6), with: .color(.green))
+            }
+            cell(3, 1) { c in
+                let base = c.transform
+                c.transform = CGAffineTransform(scaleX: 0.5, y: 0.5).concatenating(base)
+                c.fill(Path(box), with: .color(.green))
+                c.transform = base
+                c.stroke(Path(box), with: .color(.black), lineWidth: 1)
+            }
+            cell(4, 1) { c in
+                c.drawLayer { layer in
+                    var faded = layer
+                    faded.opacity = 0.5
+                    faded.fill(Path(CGRect(x: 4, y: 4, width: 30, height: 30)), with: .color(.red))
+                    faded.fill(Path(CGRect(x: 18, y: 18, width: 30, height: 30)), with: .color(.blue))
+                }
+            }
+            cell(5, 1) { c in
+                c.clip(to: Path(ellipseIn: CGRect(x: 14, y: 14, width: 24, height: 24)), options: .inverse)
+                c.fill(Path(box), with: .color(.green))
+            }
+            let gradient = Gradient(colors: [.red, .blue])
+            cell(0, 2) { c in c.stroke(Path(ellipseIn: box), with: .linearGradient(gradient, startPoint: CGPoint(x: 6, y: 0), endPoint: CGPoint(x: 46, y: 0)), lineWidth: 8) }
+            cell(1, 2) { c in
+                c.translateBy(x: 26, y: 26); c.rotate(by: .degrees(45))
+                c.stroke(Path(CGRect(x: -16, y: -16, width: 32, height: 32)), with: .linearGradient(gradient, startPoint: CGPoint(x: -16, y: 0), endPoint: CGPoint(x: 16, y: 0)), lineWidth: 6)
+            }
+            cell(2, 2) { c in c.scaleBy(x: 0.5, y: 1); c.fill(Path(CGRect(x: 8, y: 6, width: 88, height: 40)), with: .linearGradient(gradient, startPoint: CGPoint(x: 8, y: 0), endPoint: CGPoint(x: 96, y: 0))) }
+            cell(3, 2) { c in c.scaleBy(x: 1, y: 0.5); c.fill(Path(CGRect(x: 6, y: 12, width: 40, height: 80)), with: .radialGradient(gradient, center: CGPoint(x: 26, y: 52), startRadius: 0, endRadius: 30)) }
+            cell(4, 2) { c in c.fill(Path(ellipseIn: box), with: .color(.purple), style: FillStyle(antialiased: false)) }
+            cell(5, 2) { c in c.stroke(Path(box), with: .color(.purple), lineWidth: 0); c.fill(Path(CGRect(x: 20, y: 20, width: 12, height: 12)), with: .color(.purple)) }
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms]
 }

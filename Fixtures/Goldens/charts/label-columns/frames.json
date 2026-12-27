@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/label-columns",
+  "frames" : {
+    "bands3" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 324
+    },
+    "bands4" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 402
+    },
+    "bands5" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 480
+    },
+    "bands7" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 558
+    },
+    "four" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 168
+    },
+    "minus" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 246
+    },
+    "one" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 12
+    },
+    "three" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 90
+    }
+  },
+  "size" : {
+    "height" : 640,
+    "width" : 320
+  }
+}

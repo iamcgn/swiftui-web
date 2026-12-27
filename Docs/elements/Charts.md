@@ -14,8 +14,8 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `Chart { }`, `Chart(data) { }`, `Chart(data, id:) { }`, `ChartContentBuilder` (conditionals, arrays, `ForEach`) | implemented |
 | `BarMark` (x/y, ranges, a single axis), `LineMark`, `PointMark`, `AreaMark` (y or a range; `series:` on lines and areas, ranges too), `RuleMark` (x, y, ranges), `RectangleMark` | implemented |
 | `PlottableValue.value(_:_:)`, `Plottable` (numbers, strings, dates, raw-representable enums), `.value(_:_:unit:)` for dates | implemented |
-| `foregroundStyle(by:)` with the palette and a legend, `foregroundStyle(_:)` (colours, gradients through the canvas), `opacity`, `cornerRadius`, `lineStyle`, `interpolationMethod` (linear, steps, Catmull-Rom; monotone and cardinal as Catmull-Rom), `symbol`, `symbolSize`, `position(by:)` (dodged bars), `offset`, `zIndex` | implemented |
-| `annotation(position:alignment:spacing:content:)` | implemented: the view is a canvas symbol placed against the mark's frame (overflow resolution accepted) |
+| `foregroundStyle(by:)` with the palette and a legend, `foregroundStyle(_:)` (colours, gradients through the canvas), `opacity`, `cornerRadius`, `lineStyle`, `interpolationMethod` (linear, the three steps, monotone, centripetal Catmull-Rom, cardinal), `symbol`, `symbolSize`, `position(by:)` (dodged bars), `offset`, `zIndex` | implemented |
+| `annotation(position:alignment:spacing:content:)` | implemented: the view is a canvas symbol placed against the mark's frame; `fit` moves it inside, an automatic domain widens for it (see Annotations below) |
 | Stacking: bars and areas sharing a position stack by their series (positives up, negatives down), by `MarkStackingMethod` (`standard`, `normalized`, `center`, `unstacked`) | implemented as measured (`charts/stacking`, below) |
 | `chartXAxis` / `chartYAxis` (`.hidden`, `AxisMarks` with `values:` automatic, `.stride(by:)`, explicit values, calendar strides; `AxisGridLine`, `AxisTick`, `AxisValueLabel` plain, fixed text, `format:`, custom content; `AxisMarks(format:values:)`; `position: .leading`; marks per value) | implemented (ticks are not drawn: Swift Charts' default ticks are invisible on macOS; custom tick strokes are ignored) |
 | `chartXScale` / `chartYScale(domain:)` (numbers, dates, categories), `chartForegroundStyleScale` (mapping, range, domain + range), `chartSymbolScale` | implemented |
@@ -27,7 +27,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `chartForegroundStyleScale(range: Gradient)` (numeric series by value across the gradient, others evenly in order, mixed in sRGB), mappings keyed by any `Plottable`, `Decimal` values, `NumberBins`, `DateBins` (calendar units or a time interval; `thresholds`) | implemented |
 | `AxisMarkValues.automatic(desiredCount:)` and `automatic(minimumStride:desiredCount:roundLowerBound:roundUpperBound:)` (marks at least the stride apart, an integer or fractional stride; a bound left unrounded stays at the data), `chartXScale` / `chartYScale(domain: .automatic(includesZero: false))` (a numeric scale fitted to the data), `AxisMarks` content with `if` / `switch` / loops, `AxisMarkPreset.inset`, `foregroundStyle` on grid lines, ticks and labels (colours) | implemented (`inset` is drawn as the default; `font` and `offset` on axis marks accepted) |
 | `chartXScale` / `chartYScale(range: .plotDimension(...))` | accepted, the padding is not applied |
-| Temporal axes: the domain is the data's extent; ticks at years, months, days or hours by the span, labelled "2026", "Jan", "12", "3 PM" | implemented (approximate: Swift Charts' label formats vary with the span) |
+| Temporal axes: the domain is the data's extent; marks at the stride whose count is nearest four (minutes to centuries), labelled "2026", "Jan", "Jan 18", "7 AM" | implemented (measured, `charts/date-axis`; minutes, a year beside a month and other locales not measured) |
 | `chartScrollableAxes`, `chartXSelection`, `chartGesture`, `chartXVisibleDomain`, the accessibility modifiers, `clipShape`, `shadow`, `blur` on marks | accepted, no effect |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
 | `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default x marks run their dashed line on through the labels' block, the default y marks draw no tick (`charts/bar`, `charts/stacking`) |
@@ -40,7 +40,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
   the plot's edge, centred on its tick (the top one spills above the plot). The x axis takes
   the label's line height (14 in the engines) + 6 below the plot, the label's top 5 below it.
 - A nominal x axis is bands in order of appearance: labels centred under the band, dashed
-  vertical grid lines (1 pt primary at 13 %, 3 on 3 off from the plot's top) at every band
+  vertical grid lines (half a point of primary at 26 %, which on a whole point reads as 1 pt at 13 %; 3 on 3 off from the plot's top) at every band
   edge; bars are 70 % of the band, centred; lines, points and areas use the band centres.
 - A quantitative axis includes zero, takes four intervals (one per 60 pt past 240) and a step
   of 1, 2, 2.5 or 5 × 10ⁿ, the smallest at least the raw interval (0…90 → 0, 25, 50, 75, 100);
@@ -53,7 +53,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
   teal). Lines are 2 pt with round caps and joins, points 8 pt circles (symbol area 16π),
   rules 2 pt with round caps, areas solid. `cornerRadius` rounds the value end only.
 - The legend is a row 8 below the chart: 8 pt swatches, 5 before their text, entries 8 apart.
-- An annotation at `.top` sits 4 above the mark's frame (a rule's stroke bounds), aligned by
+- An annotation at `.top` sits 4 above the mark's frame (a rule's centre line, see Annotations below), aligned by
   its alignment.
 
 ## How
@@ -92,7 +92,7 @@ identical frames and pixels.
 
 | What | Swift Charts |
 |---|---|
-| `AxisTick()` as it comes | half a point wide, black at 26 % (twice the grid line's 13 %, over half its width); on the x axis dashed 3 on, 3 off from the plot's edge through the labels' block, on the y axis a solid 4 pt |
+| `AxisTick()` as it comes | half a point wide, black at 26 % (the grid line's own width and colour); on the x axis dashed 3 on, 3 off from the plot's edge through the labels' block, on the y axis a solid 4 pt |
 | `.label` and `.longestLabel` on the x axis | both run through the labels' block (20 pt); every x label is one line, so the two are the same length |
 | `.longestLabel` on a y axis | every tick as long as the gap and the widest label (23.5 pt for "100") |
 | `.label(extendPastBy: 6)`, `.longestLabel(extendPastBy: 6)` | the tick is 6 pt longer and the chart gives it no room: the plot and the labels stay where they are, and a y tick past the labels ends outside the chart's frame (5.5 pt past its trailing edge here; an x tick 6 pt below its bottom) |
@@ -123,8 +123,8 @@ centred), read from the picture; captured twice with identical frames and pixels
 | A bar's ends without `cornerRadius` | the outer ends of a stack are rounded by 2 pt: the value end of a bar on its own (and of every unstacked bar), the last bar's end in a stack, and the first bar's start too in a centred stack; bars inside a stack meet square. With this `charts/bar` matches to 0.00 % |
 
 Stacks mixing gains and losses and stacks along x are measured below (`charts/stacking-signs`).
-Not measured: which ends a stacked bar rounds when `cornerRadius` is set (ours rounds each bar's
-value end, as before).
+With `cornerRadius` set the same ends are rounded, by that radius (measured, `charts/bar-corners`
+below).
 
 ## Sectors (macOS 27.0.1, Swift Charts, `charts/sectors`, 2026-12-25)
 
@@ -158,9 +158,14 @@ Before, ours drew the radius asked for wherever it fitted the sector (petals for
 and any inset in full: 5.27 % of the picture off, now 1.32 %, the rest being the seams between
 colours as in `charts/sectors` (1.16 %).
 
-Not measured: whether the two caps follow the sector's own outer radius or the plot's when
-`outerRadius` is set (ours uses the sector's), and the cap on a donut's inner corners on its
-own (ours gives them the outer corners' cap).
+With radii of the sector's own (`charts/sector-radii`, 2026-12-27, six pies of 136 pt, captured
+twice, identical): an outer radius given as a ratio, in points or as an inset is capped by a
+tenth of that sector's own outer radius, sector by sector when they differ, as ours did
+already. A donut's inner corners are smaller round a small hole: fitted at about three tenths
+of the inner radius (holes of 10 and 20 pt; a tenth, a fifth, 0.35, 0.42 and a half fit worse),
+where ours gave them the outer corners' cap. 0.98 % of the picture off before, 0.97 % after:
+the difference is in a few hundred pixels round the holes, the rest is the seams between
+colours. The rule itself is a fit, not derived.
 
 
 ## Axis titles (macOS 27.0.1, Swift Charts, `charts/titles`, 2026-12-25)
@@ -194,9 +199,23 @@ Four 288 × 120 bar charts, captured twice with identical frames and pixels.
 | both `.top`, `alignment: .trailing` | one row: the x title ends at the plot's trailing edge, the y title at the chart's, so they run into each other |
 
 Ours gave each title a strip of its own, and put a y title above or below at the plot's leading
-edge: 13.46 % of pixels off, now 0.10 %. Not measured: two titles of different heights or
-spacings on one edge (ours uses the first title's strip), and a pair at the trailing side or in
-a corner.
+edge: 13.46 % of pixels off, now 0.10 %.
+
+More pairs (macOS 27.0.1, `charts/title-sides`, 2026-12-27, captured twice, identical):
+
+| Titles | Swift Charts |
+|---|---|
+| both `.trailing` | one column, both turned and drawn over each other (as at the leading side) |
+| both `.top`, the x title a 24 pt frame | the frame's strip is its own 24 pt (no point above and below, which a text has), the plot 8 pt under it; the y title's 16 pt strip ends where the frame's does |
+| both `.bottom`, spacings 12 and 2 | each title lies its own spacing from the plot's block; the block ends where the farther title needs it |
+| both `.topTrailing` | one row; one column as wide as the wider title, both titles starting where it starts; the plot is the column and 8 pt away from the chart's edge, and the y labels stand inside that room, not beside it |
+| a y axis with marks at 3, 1.5 and 2 | 0 to 3 by 1, as an axis of fractions (ours already) |
+
+Ours used the first title's strip for both, gave corner titles a row and a column each and
+kept the labels' column beside a corner title's: 5.46 % of pixels off, now 0.12 %. Left: a
+text inside a framed title sits 1 pt lower in Swift Charts than ours. Not measured: a title in
+a larger font (a `title2` text took a 26 pt row where its text is 20 pt tall; ours gives it
+22), pairs in the other corners (mirrored), iOS.
 
 ## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
 
@@ -216,8 +235,7 @@ Ten 136 × 100 charts, captured twice with identical frames and pixels.
 
 Ticks nearer than 8 pt are thinned (`_ChartModel.minimumTickGap`); the threshold is inferred
 from the gaps above (5 and 6 pt thinned, 10 pt kept), not measured directly. Ours: 0.43 % of
-pixels. Not measured: a range given in points (accepted without effect), log scales inside one
-decade (ours marks a linear scale's ticks), `slopeAtZero` other than the default, a reversed
+pixels. Not measured: a range given in points (accepted without effect), `slopeAtZero` other than the default, a reversed
 fixed domain, date scales under a type, and scale types on the colour and size scales.
 
 ## Symbol size and line style scales (macOS 27.0.1, `charts/symbol-scales`, 2026-12-25)
@@ -268,11 +286,10 @@ Before, `symbol(by:)` drew circles for every value, a chart without a colour sca
 legend, and the legend sat 1.5 pt lower in a 13 pt row (7.04 % of this picture off, now 1.18 %;
 `charts/line` went from 1.46 % to 0.50 %).
 
-Open, seen in this picture: an axis of whole-number values (`Int`) is marked at whole numbers
-by Swift Charts (0, 1, 2) where ours marks halves; the symbols' soft corners are approximate
-(the triangle's and diamond's are square in ours). Not measured: a chart with two legends of
-different values (ours stacks the size row under the entries), `chartLegend(spacing:)`, the
-pentagon, and the legend on the leading, trailing and top sides with rows that wrap.
+An axis of whole-number values (`Int`) is marked at whole numbers by Swift Charts (0, 1, 2),
+as ours is since `charts/int-axis`. Open, seen in this picture: the symbols' soft corners are approximate
+(the triangle's and diamond's are square in ours). Not measured: the pentagon. Legends of two scales and legends that wrap are in
+`charts/legend-wraps`, below.
 
 ## The legend's places (macOS 27.0.1, `charts/legend-sides`, 2026-12-25)
 
@@ -332,8 +349,31 @@ was marked 0, 25, 50 and a 0 to 1 x axis in quarters.
 
 Not measured: `roundLowerBound` / `roundUpperBound` given as false without a minimum stride
 (ours marks inside that end, as for a fixed domain), a minimum stride (the earlier rule is
-kept for it), whole-number (`Int`) data, which Swift Charts marks at whole numbers only, and
-scales other than linear.
+kept for it) and scales other than linear.
+
+## Whole-number axes (macOS 27.0.1, `charts/int-axis`, 2026-12-26)
+
+Eight 148 × 98 charts, captured twice, identical.
+
+| What | Swift Charts |
+|---|---|
+| `Int` data from 0 to 2, 0 to 1, 0 to 3 | 0, 1, 2; 0, 1; 0, 1, 2, 3 on both axes: no mark between whole numbers |
+| The same with `desiredCount: 8` | still 0, 1, 2 |
+| A fixed domain `0...1` of `Int`s | 0 and 1 |
+| `Double` data from 0 to 2 | 0, 0.5, 1.0, 1.5, 2.0: the marks share their decimal places, the zero bare |
+| A `Double` x axis beside an `Int` y axis | each by its own type: 0, 0.5 (and 1.0) across, 0, 1 up |
+| Two `Int` bars at one position, no series | stacked: the axis runs to 2 |
+
+Ours had marked `Int` axes at halves, written 1 and 2 on an axis with halves, and drawn bars
+without a series over each other at one position. Now the mark's value type is kept (a whole
+axis is one where every mark's value on it is of an integer type), steps under 1 are left out
+for it, automatic marks share their decimal places, and marks without a series stack where
+two or more share a position. Tier C 1.58 % to 0.09 %.
+
+Not measured: an axis with `Int` and `Double` marks mixed (ours treats it as `Double`), whole
+numbers under a minimum stride below 1 (ours lifts the step to 1), shared decimal places for
+`.stride(by:)` values (ours leaves those as they were), areas without a series at one position
+(stacked like bars here).
 
 ## The legend's corners and side alignments (macOS 27.0.1, `charts/legend-corners`, 2026-12-25)
 
@@ -351,7 +391,391 @@ Before, a corner legend was a row above or below the plot and an overlay with no
 centred (11.76 % of the picture off; 1.05 % now). The side spacing and alignment were already
 as measured.
 
-Not measured: a corner position with an alignment given (ours takes the alignment). A
-trailing overlay row and a side column are placed from estimated label widths and sit up to
+With an alignment (macOS 27.0.1, `charts/legend-alignments`, 2026-12-27, eight charts,
+captured twice with identical pixels): a corner position with an alignment of its own is over
+the plot where the alignment says (`.topLeading` with `.bottomTrailing` is at the bottom
+trailing corner, `.bottomTrailing` with `.center` in the middle); an overlay likewise; a row
+above or below ends at the chart's trailing edge or is centred on the chart's width. All as
+ours had them. An overlay's `spacing` is the room it keeps from the plot's edges (20 pt from
+the top at 20, where ours kept 8): 0.69 % of pixels before, 0.55 % after (the rest is label antialiasing over the bars).
+
+A trailing overlay row and a side column are placed from estimated label widths and sit up to
 2 pt from Swift Charts' here.
+
+## Date axes (macOS 27.0.1, `charts/date-axis`, 2026-12-26)
+
+Eight line charts 257 pt wide over spans from five hours to fourteen years. Before: marks at
+every year, month, day or hour by fixed span limits (40 days marked daily, 14 years yearly),
+days labelled by number: 1.37 % of pixels. Now 0.17 %.
+
+| Span | Marks | Labels |
+|---|---|---|
+| 5 hours from 7 AM | hourly | "7 AM" … "11 AM" (the sixth, on the plot's end, dropped) |
+| 30 hours from 7 AM | every 12 hours from 7 AM | "7 AM", "7 PM", "7 AM" |
+| 3 days from 7 AM | each midnight | "Jan 7", "Jan 8", "Jan 9" |
+| 12 days | each Sunday | "Jan 11" ("Jan 18" on the end dropped) |
+| 6 weeks | every other Sunday from the week of the start | "Jan 18", "Feb 1" |
+| 8 months from 10 November | every two months from November | "Jan", "Mar", "May", "Jul" |
+| 3 years | each year | "2024", "2025", "2026" |
+| 14 years from May 2012 | every five years from 2012 | "2017", "2022" |
+
+The rule that fits all eight, and the one numeric axes follow (`charts/auto-values`): of a fixed
+list of strides the one whose count of marks in the domain is nearest four (the desired count
+when one is given), more marks on a tie; the marks run from the start of the unit holding the
+domain's start. The list here is 1, 5, 15, 30 minutes; 1, 3, 6, 12 hours; 1, 2 days; 1, 2 weeks;
+1, 2, 3, 6 months; 1, 2, 5, 10, 20, 50, 100 years. Of it the measurements show 1 and 12 hours,
+1 day, 1 and 2 weeks, 2 months, 1 and 5 years, and that 2 hours is not in it (5 hours would be
+marked every two); the rest is filled in by analogy. The hour is written with a narrow
+no-break space, as the system's formatter writes it.
+
+A label sits 4 pt after its mark and is dropped when it starts past the plot's end or runs
+past the chart's edge: "Jan 9" runs 7 pt past the plot and stays, "2027" would pass the
+chart's edge and goes. (Before: any label past the plot's end was dropped.)
+
+Swift Charts takes the marks' calendar from the environment and writes the labels in the
+machine's time zone (seen in a first capture with a GMT calendar in the environment: the
+marks stood on GMT midnights and read "2023" for 1 January 2024). Ours uses the current
+calendar for both; the fixture's dates are wall-clock times in it and keep clear of
+daylight-saving changes, so it reads alike in any zone.
+
+Not measured: other locales and calendars, a week's first day other than Sunday, iOS. Minutes,
+seconds, years beside months and days, strides, the y axis and units are in the next section.
+
+## Bars on continuous axes (macOS 27.0.1, `charts/continuous-bars`, 2026-12-27)
+
+Nine charts 176 pt wide with hidden axes, captured twice with identical pixels.
+
+| Case | Measured |
+|---|---|
+| Bars at 2, 4 and 24 whole-number x values | every bar 8 pt wide, centred on its value: the first and last straddle the plot's edges, and the 24 overlap |
+| Bars at 0, 0.5, 2, 3 | 8 pt each, whatever the gaps |
+| Bars on four dates without a unit | 8 pt each |
+| Two bars at each x | stacked, 8 pt |
+| `RectangleMark(x:y:)` on two continuous axes | 8 by 8 pt, centred on the point |
+| `BarMark(x:yStart:yEnd:)` | 8 pt wide, all four corners rounded |
+
+Ours made a bar 70 % of the smallest gap between values (and half the plot for a bar alone).
+With that changed to 8 pt the fixture is 0.07 % off. Not measured: iOS.
+
+Sizes given there (macOS 27.0.1, `charts/continuous-sizes`, 2026-12-27, twelve charts with
+hidden axes, captured twice with identical pixels):
+
+| Case | Measured |
+|---|---|
+| `width: .ratio(0.5)` and `.ratio(1)`, on numbers (even or uneven gaps, one bar alone) and on dates without a unit | no bar at all |
+| `width: .inset(2)`, `.inset(10)` | 4 and 20 pt: the inset on each side of the value |
+| `width: .fixed(20)` | 20 pt |
+| Dates with `unit: .day`, automatic | 70 % of the day's 44 pt (as before) |
+| Dates with `unit: .day`, `.ratio(0.5)` | 22 pt: the ratio of the day |
+| `RectangleMark(x:y:width:height:)` with ratios | nothing; with `.inset(3)` 6 by 6 pt |
+
+Ours took ratios and insets of the smallest gap between values, and ignored a size given on a
+date with a unit: 22.06 % of the picture off, now 0.16 %. A value on a continuous axis has no
+span of its own, which fits all of it (a ratio of nothing, an inset around nothing).
+Not measured: negative insets, sizes on a stacked or dodged continuous bar, iOS.
+
+## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
+
+Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % of pixels off
+(12.83 % from the bars above), now 0.89 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| Nine series | seven colours, then blue and green again | twelve colours |
+| Nine entries below or above | rows of eight and one, 8 pt apart | the same |
+| Six long names below | three rows of two; the plot keeps what is left (nothing here) | the same |
+| Nine entries at the trailing side of a 90 pt chart | columns of four, four and one: rows 16 pt high and 8 apart, a new column 8 pt after the widest entry where the next row does not fit | one column of nine, taller than the chart |
+| Six long names at the leading side | columns of four and two | one column |
+| Colours by one value and symbols by another | one row: the colours' entries as dots, then the symbols' in the plain blue | the colours only |
+| Colours and `symbolSize(by:)` | one row: the colours' entries, then the sizes' circles; the row is as high as the largest | the sizes in a row of their own |
+
+Not measured: a legend with line styles of other values than the colours (placed after the
+symbols by the same rule), a side legend's columns when the chart's height is not fixed, iOS.
+
+## Areas and rectangles, more forms (macOS 27.0.1, `charts/more-mark-forms`, 2026-12-27)
+
+Nine charts with hidden axes, captured twice with identical pixels. Before 1.25 % of pixels
+off, now 0.17 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| An area over four categories, and over four dates | from the first band's centre to the last's; from the first date to the last | the same |
+| A range area (`yStart`, `yEnd`) under `.catmullRom` | both edges curved | the same |
+| `AreaMark(xStart:xEnd:y:)` under `.monotone` | both edges curved along y: the method's curve with the axes exchanged | the upper edge curved along x, the lower straight |
+| Three stacked series, the middle one without a value at one x | the middle series joins its neighbours straight across the gap; the series above still sits on the sum at each of its own points | the same |
+| `RectangleMark(x: category, yStart:yEnd:)` | 70 % of the band, square corners | corners rounded by 2 pt, as a bar's |
+| The same with `width: .ratio(0.5)` | half the band, square | rounded |
+| `RectangleMark` on two categories, `width: .inset(6)`, `height: .ratio(0.4)` | the band less 6 pt a side, 40 % of the row | the same |
+| Rules with annotations: `.top` leading, `.trailing` bottom, `.bottom` trailing on a rule between two x values, an overlay at the top | against the rule's centre line, aligned to its ends | the same |
+
+Not measured: steps across y, an area over categories with a `series`, iOS.
+
+## Axis values and scales, more forms (macOS 27.0.1, `charts/axis-value-forms`, 2026-12-26)
+
+Ten charts of 136 × 100, captured twice with identical pixels. Before 1.85 % of pixels off,
+now 0.25 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A log y scale over 2 to 8 | the domain grows to 1...10, marks at both | the same |
+| `chartYScale(domain: 20...80, type: .log)` | no marks, no labels, and no label column: the plot takes the chart's width | a linear scale's marks 20, 40, 60, 80 |
+| `.automatic(minimumStride: 5)`, `.automatic(minimumStride: 10, desiredCount: 3)` over 3 to 22 | 0, 10, 20, 30 and 0, 20, 40 | the same |
+| `.automatic(roundUpperBound: false)` over 3 to 22 | marks 0 to 20 by 5, the domain ending at 22 | the same |
+| `.automatic(roundLowerBound: false)` without zero, 13 to 22 | marks 14 to 22 by 2, the domain starting at 13 | the same |
+| `.stride(by: 0.5)` | "0", "0.5", "1.0", "1.5", "2.0" | "1", "2" |
+| `.stride(by: 2.5)` | marks at 0, 2.5, 5, 7.5, 10 written "0", "2", "5", "8", "10" | "2.5", "7.5" |
+| `chartXScale(domain: .automatic(reversed: true))` | each label before its mark, ending 4 pt from it; the last value's label hangs out of the chart's leading edge, none is dropped | labels after their marks |
+| A date y scale with `.automatic(reversed: true)` | upwards: 2024 at the bottom | the same |
+
+A stride's labels take the decimal places of the stride's leading digit (one for 0.5, none for
+2.5), halves going to the even digit; 0.25 and smaller strides follow by the same rule and are
+not measured. Not measured: a log domain inside a decade on the x axis (the same rule), a
+reversed x axis with dates or with labels long enough to meet, iOS.
+
+## More date axes (macOS 27.0.1, `charts/date-forms`, 2026-12-26)
+
+Ten charts 257 pt wide, captured twice with identical pixels. Before 8.23 % of pixels off,
+now 0.37 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| 20 minutes from 7:00 | every 5 minutes: "7:00 AM", "7:05 AM", "7:10 AM", "7:15 AM" | "7 AM", "7:05", "7:10" |
+| 90 minutes from 7:10 | every 30 minutes from the domain's start: "7:10 AM", "7:40 AM", "8:10 AM" | "7:10", "7:40" |
+| 40 seconds from 7:00:05 | every 15 seconds: "7:00:05 AM", "7:00:20 AM", "7:00:35 AM" | no marks |
+| 18 December to 12 January | each Sunday, with the year: "Dec 21, 20…", "Dec 28, 20…", "Jan 4, 2026" | "Dec 21" |
+| `.stride(by: .day)` over five days | "Jan 6" … "Jan 10" | the same |
+| `.stride(by: .month)`, 10 November to 20 March | "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", the last running 5.5 pt past the chart | "Dec", "Jan", "Feb"; the last dropped |
+| `.stride(by: .hour, count: 4)` | "7 AM", "11 AM", "3 PM" | the same |
+| Dates on the y axis | they run downwards: 2024 at the top, 2027 at the bottom | upwards |
+| Bars with `unit: .day` on 6, 7, 8 and 10 January | the axis runs from the 6th to the 11th, each bar 70 % of its day, marks every other day | the axis ended on the 10th: the last bar was outside |
+| Bars with `unit: .month`, November to March | the axis runs to 1 April, marks every two months with the year | all four bars stacked: their place was the day's number, 1 |
+
+The rules taken from it: seconds join the list of strides (1, 5, 15, 30; 15 is measured, the
+rest by analogy); a mark by the minute or the second writes the whole time and "AM"; marks that
+fall in more than one year carry it (the eight-month span of `charts/date-axis` has all its
+marks in 2026 and none does); a label ends at the next mark at the latest, cut short with an
+ellipsis ("Dec 21, 2025" needs 69 pt and has 68); marks given with `AxisMarks` keep a label that
+runs past the chart's edge, where the default marks drop it; a date with a unit spans the unit,
+in the domain and as a stack's place; a date scale on y is turned over, like a category scale.
+
+Not measured: `chartYScale(domain: .automatic(reversed: true))` on a date axis (ours turns it
+upwards again), hours or minutes across a year's end, a label cut short on a numeric axis (the
+same rule is applied), the labels' truncation under a custom label format, units on lines and
+points, iOS.
+
+## Bar corners (macOS 27.0.1, `charts/bar-corners`, 2026-12-26)
+
+Four charts. Before: every bar with `cornerRadius(_:)` rounded its own value end, and a bar or
+rectangle between two given values only one end: 0.64 % of pixels. Now 0.56 %, the rest
+antialiasing along dashes and text; the outlines agree.
+
+- A bar on its own rounds its value end by its radius, up or down, sideways too; zero is
+  square; the circular style gives the same outline at this size.
+- In a stack only the outer end is rounded, by the radius of the bar that holds it (or by the
+  2 pt default when that bar has none); bars inside meet square whatever their radius.
+- A radius past half the bar's width stops at half (a 20 pt bar under 30 ends in a half
+  circle); a bar shorter than its radius stops at its height.
+- A bar between two given values (`yStart:yEnd:`) and a `RectangleMark` round all four
+  corners.
+
+Not measured: a centred or normalized stack with radii, radii on area or range bars over a
+date axis, the continuous style at large radii, iOS.
+
+## Interpolation and hidden axes (macOS 27.0.1, `charts/interpolation`, 2026-12-26)
+
+Nine charts with both axes hidden: one series through seven points uneven in x, as lines by
+each method and as areas by three. Before: 9.84 % of pixels (measured with a peak of 6, the
+golden has 6.3); now 0.00 %.
+
+- `monotone` is a monotone cubic in x with Steffen's slopes: flat between two equal
+  neighbours, never past a point's value. It was a Catmull-Rom spline with halved tangents.
+- `catmullRom` is centripetal (alpha 0.5); `cardinal` is the cardinal spline of tension 0,
+  which overshoots more next to a long span. Both were the cardinal one.
+- Both splines leave their first point and reach their last with no tangent (the first
+  control point is the first point itself). Read off the golden: Apple's cardinal curve at
+  x = 0.3 is at 2.58 in the data's units, 2.51 with a tangent towards the neighbour.
+- The steps were right: `stepStart` changes value at the earlier point, `stepEnd` at the
+  later, `stepCenter` half way.
+- A hidden axis does not round its scale's domain out to a step: x runs 0...9 and y 0...6.3
+  here, zero still included. We rounded to 0...10 and 0...8.
+- A canvas draws from the pixel grid but at its own size: these charts are 129.33 pt tall
+  and scale to 129.33 (20.53 pt a unit in every row), where ours scaled to the 129 or 129.5
+  between the rounded edges. That was the last 0.55 %; `charts/legend-scales`,
+  `charts/scale-ranges` and `charts/stacking-signs` gained from it too (0.70 to 0.68, 0.52
+  to 0.49, 1.57 to 1.35 %), no fixture lost.
+
+`charts/interpolation-parameters` (six line charts, two captures agreeing, 0.00 % of pixels):
+`catmullRom(alpha:)` at 0 (the uniform spline, the cardinal one of tension 0), 0.25 and 1
+(chordal) weighs the neighbours by their distances to the power alpha;
+`cardinal(tension:)` at 0.3, 0.7 and 1 scales the tangents by one less the tension, straight
+segments at 1. `InterpolationMethod` is a struct with these two functions, as Swift Charts
+has it.
+
+Not measured: alphas above 1 and tensions outside 0...1, interpolation across y (`AreaMark`
+with x values per y), a hidden axis on a date or log scale, a canvas of fractional width
+(only heights here), what a canvas clips to at a fractional size (ours clips to the rounded
+edges).
+
+## Sideways bands and bar edges (macOS 27.0.1, `charts/sideways-bands`, 2026-12-26)
+
+Five charts of bars along x with three or two categories along y, 70 to 190 pt tall, two
+captures agreeing. Read off the golden's pixels:
+
+| Band | Bar, from the band's top | Thickness |
+|---|---|---|
+| 16.67 pt (chart 70 pt) | 17.2 to 19.4, past the band's end | 2.2 (0.7 x 3.33 = 2.33 less the edge effect below) |
+| 26.67 pt (100 pt) | 21.0 to 25.56 | 4.56 (0.7 x 6.67 = 4.67 less the edge effect) |
+| 40 pt (140 pt, and 100 pt with two) | 23 to 37 | 14 |
+| 56.67 pt (190 pt) | 25.5 to 51.17 | 25.67 |
+
+- The label takes 20 pt of the band's top and the bar is 70 % of the rest, centred in it, as
+  before. In a band shorter than 20 pt the bar is 70 % of the overshoot, centred where the
+  leftover would be, which is under the band's own end. We drew a hairline there.
+- A bar's edge between pixels: a sideways bar, and an upright one that shares its stack with
+  another, covers the edge pixel by the square of its share (a third of a pixel reads 11 %,
+  two thirds 44 %), as a fill inside a clip of the same outline gives. An upright bar alone
+  in its stack covers it by the share. Checked over the earlier goldens by filling each kind
+  both ways: `charts/bar` reads 0.00 % plain and 0.93 % clipped; `charts/scales` 0.60 %
+  plain and 0.02 % clipped. Ours now clips the first two kinds, the clip running past the
+  bar's square ends.
+
+Pixels differing, before and after: `charts/sideways-bands` 0.39 % (measured after the band
+rule, before the edge rule; not measured before both) to 0.21 %, `charts/stacking-signs`
+1.35 to 0.27 %, `charts/legend-corners` 1.05 to 0.26 %, `charts/legend-sides` 1.19 to 0.61 %,
+`charts/scales` 0.60 to 0.02 %, `charts/stacking` 0.62 to 0.22 %, `charts/int-axis` 0.09 to
+0.04 %. `charts/bar-corners` went from 0.56 to 0.59 %.
+
+Grid lines, read off the same golden: a line a third of a point off the pixel grid covers
+one pixel at 22 % and the next at 4 %, and one on a whole point two pixels at 13 % each. That
+is a line half a point wide at 26 %, a tick's width and colour, not the 1 pt at 13 % we drew
+(the two agree only on whole points). With it: `charts/auto-values` 0.26 to 0.12 %,
+`charts/date-axis` 0.17 to 0.11 %, `charts/int-axis` 0.04 to 0.00 %, `charts/legend-scales`
+0.68 to 0.41 %, `charts/line` 0.50 to 0.33 %, `charts/scale-ranges` 0.49 to 0.32 %,
+`charts/scale-types` 0.43 to 0.25 %, `charts/stacking-signs` 0.27 to 0.20 %, and smaller
+gains in three more. `charts/bar-corners` went from 0.59 to 0.68 %: in its two upper charts
+Apple's plot (lines and bars alike) sits a quarter of a point further right than ours, which
+the wider line half hid. That offset is not explained and not reproduced.
+
+Not measured:
+why the two kinds of bar differ, dodged bars, bars with a width of their own in these bands,
+iOS.
+
+## The plot beside its labels and over its bands (macOS 27.0.1, `charts/label-columns`, 2026-12-26)
+
+Eight charts 304 pt wide, two captures agreeing; grid line centres read off the golden.
+0.29 % of pixels differ.
+
+| Chart | Plot, from the chart's leading edge | Label column |
+|---|---|---|
+| labels of one digit, two bands | 0 to 292 | 12 |
+| three digits | 0 to 278 | 26 |
+| four digits ("4,000") | 0 to 269 | 35 |
+| a minus sign ("-2") | 0 to 288 | 16 |
+| three bands, four bands | 0 to 292, lines every 97.33 and 73 | 12 |
+| five bands | -0.20 to 291.80, lines every 58.40 | 12 |
+| seven bands | 0.14 to 292.14, lines every 41.71 | 12 |
+
+The column widths are ours already (the widest label rounded up, and 4). Not reproduced:
+with five and seven bands Apple's whole plot, lines and bars, sits a fifth of a point before
+and a seventh after where the widths put it, and in `charts/bar-corners` a quarter of a point
+after with four bands of 63 pt and a twelfth after with three of 85.33. Two, three and four
+bands here sit exactly. No rule found: it is not the band's half or the bar's edge rounded to
+a point or a pixel. Ours puts the plot at the chart's edge in every case.
+
+## Areas in their forms (macOS 27.0.1, `charts/area-forms`, 2026-12-26)
+
+Twelve small charts of two series, axes and legends hidden, captured twice (the captures
+agree): areas stacked the four ways (standard, normalized, centred, unstacked), a range between
+two values, monotone, Catmull-Rom and stepped areas in a stack, a line and points over an area,
+an area across x, values on both sides of zero, a gradient fill.
+
+Nine drew as Swift Charts does already, to the pixel. The three stacks with an interpolation
+method did not: SwiftUI's upper area sits on the curve (or the steps) of the area under it, and
+ours filled down to straight lines between the lower area's points, leaving white slivers
+under a curve and triangles under steps (2.5 to 7.9 % of those cells). The lower edge is now
+the same kind of curve through the lower points, walked back from the last one; walked back, a
+step at a span's start is a step at its end. Ours: 0.90 % of the picture's pixels before,
+0.00 % after.
+
+Not measured: the same on iOS. Areas across x under a curve, range areas with a method, areas
+over categories and dates and stacks with gaps are in `charts/more-mark-forms`, below.
+
+## Points, rules, rectangles and range bars (macOS 27.0.1, `charts/mark-forms`, 2026-12-26)
+
+Twelve small charts, axes and legends hidden, captured twice (the captures agree): points
+(plain, by `symbolSize`, two series), rules (at x values, dashed at y values, spans along x,
+thick spans along y), rectangles (between four values, one to a pair of categories, of a fixed
+size at a value), bars between two x values on category rows, and bars between two y values of
+a fixed width.
+
+Seven drew as Swift Charts does, to the pixel or within a few edge pixels. Three did not
+(6.98 % of the picture):
+
+- `RectangleMark(x:y:)` on two category axes is a heat map's cell: 70 % of its band along both
+  axes, square-cornered. Ours drew a bar from the plot's floor with the bar's rounded end.
+- `RectangleMark(x:y:width:height:)` at values on continuous axes is a rectangle of those
+  dimensions centred on the point, cut off at the plot's edge. Ours drew a bar down to zero.
+- Bars on category rows with the y axis hidden are 70 % of their rows. Ours still kept the
+  20 pt block a row's label takes at its top, and in rows shorter than that drew hairlines.
+  With no labels there is no block.
+
+Now 0.43 %. What is left, measured and not reproduced: the marks of a band axis sit a
+constant fraction of a pixel from where the bands' arithmetic puts them, the same for every
+mark of the chart: the six bars +0.125 pt down (tops at 3.0, 22.17, 41.33 … for 2.875,
+22.04 …), the cells +0.2 pt along x and −0.125 pt along y. In all three the first mark's
+leading edge lands on a whole pixel (5.75 px → 6, 17.6 → 18, 17.25 → 17) and the others keep
+their exact pitch from it. That rule does not explain the offsets measured on
+`charts/label-columns` (two, three and four bands sit exactly, where it would move two bands
+by 0.1 pt), so it is not applied. Also left: the largest points' edges (0.58 % of that cell).
+
+Not measured: automatic rectangle sizes on continuous axes (ours: 70 % of the smallest gap,
+as bars), the same on iOS. Rectangles on a category and a range, their ratio and inset sizes
+and rules with annotations are in `charts/more-mark-forms`, below.
+
+## Plots (macOS 27.0.1, `charts/plots`, 2026-12-26)
+
+Twelve charts without axes: `PointPlot`, `LinePlot`, `BarPlot` (stacked and with
+`position(by:)`), `AreaPlot`, `RulePlot`, `RectanglePlot`, `SectorPlot` over one collection,
+and four function plots (a line, an area under a curve, a band between two, a parametric
+line). Captured twice, the captures agree. Pixels 6.31 % before, 0.56 % now (limit 3 %).
+
+| Rule | Value |
+|---|---|
+| A plot and the `ForEach` of its marks | the same picture on Apple's: 0 pixels apart for points, lines, bars, dodged bars, areas, rules, rectangles and sectors (a scratch capture of the marks, not kept as a golden) |
+| `AreaMark` / `AreaPlot` with `series:` | the series stack (the second from 5 to 7 over the first's 2 to 5); ours drew them from zero, one over the other |
+| `position(by:)` on bars | the bar's 70 % of the band is divided among the values and each bar takes 70 % of its share: two bars in a 58.67 pt band are 14.4 pt wide and 6.2 pt apart (12 to 26.5 and 32.5 to 47 at 2x); ours filled the shares, 20.5 pt each and touching |
+| `opacity` by key path, `symbolSize` by key path, `foregroundStyle(by:)` | as the marks' modifiers (no change needed) |
+
+Left over, per chart: rectangles 2.7 %, the parametric line 2.6 %, sectors 2.4 %, stacked bars
+1.5 %, the area under a curve 1.3 % (the band-axis offset of about 0.2 pt noted above, and
+antialiasing along curves); the others under 0.4 %. Not measured: dodged bars along y (given
+the same rule), `position(by:)` with a `span`, plots with axes, the same on iOS.
+
+## Annotations (macOS 27.0.1, `charts/annotations`, `charts/annotation-domains`, 2026-12-26)
+
+Annotations are small coloured rectangles (one `Text`), so their places read from the pixels;
+they have no frames of their own. Both fixtures captured twice, the captures agree.
+`charts/annotations` 1.32 % before, 0.32 % now; `charts/annotation-domains` 0.72 %.
+
+| Rule | Value |
+|---|---|
+| Outside positions | the spacing (4 pt unless given) from the mark's frame; `automatic` is `top` for bars up, down and sideways, for points, rules and rectangles (as before) |
+| `overlay` | centred, or the spacing inside each edge the alignment names (4 pt in from a bar's top leading corner); ours was flush |
+| A rule's frame | its centre line, whatever its width: a 6 pt rule's annotation at `top` with no spacing ends on the line's middle; ours used the stroke's bounds, 1 pt off for a 2 pt rule |
+| `LineMark` and `AreaMark` | every mark's annotations sit at the series' first point: a line's at the point, an area's against the point's drop to the lower edge (overlay at its middle); ours used the whole path's bounds |
+| `SectorMark`, `overlay` | on the sector's middle angle, 62 % of the way from the inner radius to the outer (36.5 of 58.75 for a pie, 46.5 for half, 53.1 for three quarters, 35.8 between 17 and 47); ours used the middle of the bounding box |
+| Order | a mark's annotations are drawn with the mark: a later mark covers them |
+| `fit` / `fit(to:)` | the annotation moves back inside along that axis (a 30 pt one trailing the last bar ends on the edge; one above a bar at the top of a fixed domain lies over the bar) |
+| Left to itself | drawn where it falls, outside the chart too, when the axis is a band or its domain is given; an automatic domain is widened until it fits: bars to 6 in 98 pt with a 6 pt annotation 4 pt above get an axis to 8, with a 24 pt one to 10; a 10 pt annotation over points at 0 and 2 makes the x axis −2 to 4; with the axes hidden the domain is not rounded and the first point sits half the annotation's width in |
+| A point, for that | counts as its centre: 24 pt above a point at 6 gives an axis to 8 (not 10) and the annotation is drawn 2.5 pt past the plot |
+| The plot, after widening | keeps the place its first labels gave it: an axis that becomes 0, 5, 10 keeps the column of its one-digit labels |
+| `padScale` with a fixed domain | changes nothing |
+
+Measured and not reproduced: with the axes hidden the last point of the line sits 5.5 pt in
+where the first sits 5 (ours 5 and 5). Not measured: annotations below bars with an automatic
+domain (Apple's makes the axis −5 to 10, but its two captures differed in the plot's width, so
+the case is not in the fixture), a sector's other positions, an overlay's inset with a
+spacing given, `fit` against a plot smaller than the chart (the axes were hidden), iOS. Open:
+the chart proxy (`chartOverlay`, `chartBackground`) is made without the annotations' sizes and
+does not see a widened domain.
 

@@ -4,6 +4,32 @@ import SwiftUI
 import FixtureKit
 
 /// Wraps subviews into rows of at most `width`, 8 pt apart, rows 6 pt apart; caches the rows.
+/// Places each subview 12 points below the one before, at the leading edge; answers the top
+/// guide itself when `top` is set (`customlayout/guides`).
+struct StepLayout: Layout {
+    var top: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        var size = CGSize.zero
+        for (index, subview) in subviews.enumerated() {
+            let fit = subview.sizeThatFits(.unspecified)
+            size.width = max(size.width, fit.width)
+            size.height = max(size.height, CGFloat(index) * 12 + fit.height)
+        }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + CGFloat(index) * 12), anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGFloat? {
+        guide == .top ? top.map { bounds.minY + $0 } : nil
+    }
+}
+
 struct FlowLayout: Layout {
     struct Cache { var rows: [[Int]] = []; var width: CGFloat = 0 }
 
@@ -198,5 +224,60 @@ public enum CustomLayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [flow, radial, values, any, gridLayout]
+    /// Alignment guides through containers, read by an overlay's alignment: what a custom
+    /// layout answers without and with `explicitAlignment`, and what a `ZStack` and an `HStack`
+    /// answer for their views' top guides.
+    public static let guides = Fixture("customlayout/guides", size: CGSize(width: 520, height: 200)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 16) {
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) { StepLayout { Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -6 }.probe("loneStep") }.probe("lone") }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        StepLayout {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20).alignmentGuide(.top) { _ in -12 }
+                        }
+                        .probe("pair")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        StepLayout(top: 5) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("answered")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .topLeading) {
+                        StepLayout {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.leading) { _ in -8 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("oneOfTwo")
+                    }
+            }
+            HStack(spacing: 16) {
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        ZStack(alignment: .leading) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20).alignmentGuide(.top) { _ in -12 }
+                        }
+                        .probe("zstack")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        HStack(spacing: 2) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -6 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("hstack")
+                    }
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides]
 }

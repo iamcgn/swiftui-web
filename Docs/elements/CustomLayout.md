@@ -73,3 +73,15 @@ switches and the subview proxies' priority, layout value and spacing. wasm js te
 ## Not yet covered
 
 `LayoutSubview.dimensions` for custom alignment guides in layouts other than the stacks.
+
+## Alignment guides through containers (macOS 27.0.1, `customlayout/guides`, 2026-12-26)
+
+Captured twice, identical; each container sits in an overlay aligned to the top (or the top
+leading corner), so a guide it passes up moves it. Matched as they were (Tier A exact, Tier C
+0.00 %): a custom layout that does not implement `explicitAlignment` passes none of its
+subviews' guides up, whether it has one subview or two (the default answer is `nil`, not a
+merge); one that implements it is placed by its answer; a `ZStack` and an `HStack` whose
+views set top guides sit unmoved. Two more cells of the first capture are left out of the
+fixture because they differ in the stack and frame code, which is being changed elsewhere:
+a `VStack` passes no leading guides of its views up (ours passes their mean), and a frame
+aligning a row does not see a top guide from it (ours does).

@@ -231,10 +231,19 @@ harness mounts it.
 
 Not reproduced: the renderer's fast shadows are not exactly Gaussian. Their corners are
 rounder (10 pt radius: 4 % of the colour at the corner point against a Gaussian's 23 %) and a
-6 pt ring's shadow is fainter (25 % at the ring's edge against 45 %). Not measured: a capsule
-longer than it is tall, a rectangle in a context turned by an angle that is not a quarter
-turn (drawn here with the whole radius, since its sides are slanted in the display list), and
-text or symbols inside a drawing group.
+6 pt ring's shadow is fainter (25 % at the ring's edge against 45 %).
+
+More shapes (macOS 27.0.1, `effects/shadow-shapes`, 2026-12-27, captured twice, identical; all
+of radius 6 in one drawing group, sigma read where the shadow falls to 16 %): a capsule longer
+than tall, a tall one and a circular one are 3.0 along their sides and 2.7 to 2.8 at their
+ends, the same as the rounded rectangle of their size (ours: the same, as it was). A
+rectangle under `rotationEffect(.degrees(30))` and a rectangle filled in a canvas context
+turned 30° are 3.1: half the radius at any angle. `Rectangle().rotation(.degrees(30))`, whose
+outline is slanted, is 5.8: the radius. Ours drew the canvas one with the whole radius, since
+the path was slanted by the time it reached the display list; now a simple shape filled under
+a shadow in a turned context is recorded untransformed under the context's matrix. Tier C
+0.64 % before, 0.17 % after. The fixture holds a title's shadow too (within tolerance, its
+sigma not fitted). Not measured: symbols inside a drawing group, a stroke in a turned context.
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
@@ -261,6 +270,38 @@ shadow opens inside it (`PaintContext.layered`), so the faded view casts the sha
 3.60 % of pixels off before (7.90 % with vertical offsets, which the capture cannot show),
 0.00 % now. Not measured: a shadow with a vertical offset under a turn (the capture's offset
 artefact), and the Cairo painter, which is unchanged.
+
+## Mask forms (macOS 27.0.1, `effects/mask-forms`, 2026-12-26)
+
+Captured twice, identical, through SwiftUI's rasteriser. Changed to follow it:
+
+- Several views in one mask are a column, not a pile: one under the other at the default
+  spacing (8 between shapes), centred on each other, sharing the content's height as a
+  `VStack`'s children do (a colour above a 30 pt circle in a 50 pt mask is a 12 pt strip), and
+  the column's box is what `alignment` places; guides set on its views do not move it. A
+  background's or an overlay's views are a pile (`paint/layer-forms`); ours piled a mask's too.
+- A shadow or a blur set outside a mask is the masked view's (a capsule-masked rectangle casts
+  a capsule's shadow). Ours opened the shadow inside the mask, which cut it off.
+
+Matched as they were: a guide on a mask's only view, a mask larger than its content (the
+content's own extent is all there is to show), a mask on a mask, a mask over and under an
+overlay, and the view form with an offset shape. Tier A exact; Tier C 4.52 % before, 0.17 %
+after. Not measured: an iPhone.
+
+Effects around a mask over two elements (macOS 27.0.1, `effects/mask-effects`, 2026-12-27,
+captured twice, identical): a shadow set outside a mask is each element's own. A red and a
+blue half under one circle mask each cast a shadow, and the blue half's falls over the red
+half along the seam. So the mask does not make a group: every element is masked on its own,
+inside its shadow. Ours cast one shadow around the masked whole (0.68 % of pixels off); now
+a mask under a shadow or a blur is carried to each element (`PaintContext.elementMasks`), and
+`clipShape` and `clipped` are the same (two elements under one clip each cast a shadow, and
+under a blur each blurs on its own, which leaves the seam between them lighter): a clip under
+a shadow or a blur is carried to each element too (`PaintContext.elementClips`), and such an
+element's shadow is not the renderer's narrow one. A `compositingGroup` between the mask and
+the shadow makes one shadow, as before. The fixture: 0.68 % before with its first two rows,
+0.00 % now with all three. A blur outside the mask, a blur inside it, a blurred mask, opacity
+and colour effects outside, a gradient mask and the same under a scale matched as they were.
+A lone element's results are unchanged (`paint/clipping-forms`, `effects/mask-forms`).
 
 ## Not yet covered
 

@@ -194,6 +194,47 @@ styles. The circular ones match to the pixel; the continuous ones differ at the 
 point at the middle of the side (clearest with 70 × 70) and ours joins them smoothly. Not
 modelled.
 
+## ConcentricRectangle (macOS 27.0.1, `shape/concentric`, 2026-12-25)
+
+Twelve cells, captured twice, identical; the radii ours resolved matched Apple's in every one
+with no change. In a rounded container of radius 30: inset evenly by 10 the corners are 20;
+inset on the sides only they are 20 too (a corner's distance from the container's is the
+larger of its two insets, where `ContainerRelativeShape` keeps 30); a minimum of 26 holds
+them at 26; fixed corners keep their radii beside concentric ones; inset 4 from the top
+leading corner and 24 from the others the near corner is 26 and the rest 6, and `isUniform`
+gives every corner the largest, 26. Without a container a corner is its minimum (8); in a circle the shape is
+the circle inset; an uneven container gives each corner its own radius less the inset; inset
+by more than the radius it is a square; a stroke and a clip resolve the same way.
+
+Not matched: the outline of a corner whose radius is past what a continuous corner has room
+for (the minimum-26 cell, the uniform cell, the circle). Apple's meets the next corner in a
+slight point at the middle of the edge; ours is the smooth outline `RoundedRectangle` has
+(`shape/oversized-corners`). The difference is under a point; Tier C 0.16 %. Apple's
+`ConcentricRectangle` is not an `InsettableShape` (no `strokeBorder`); ours is, which is more
+permissive.
+
+## Trims, miter limits and strokes as shapes (macOS 27.0.1, `shape/trim-forms`, 2026-12-27)
+
+Eighteen shapes, captured twice, identical; all matched as they were (Tier A exact, Tier C
+0.00 %): where a trim starts on a rectangle, a circular and a continuous rounded rectangle, a
+capsule, a circle and an ellipse; a trim running backwards (nothing) and past 1 (to the end);
+a trim of a dashed stroke, of a rotated and an inset shape and of an uneven rounded rectangle;
+a sharp corner at miter limits of 1, 4 and 10; a stroke filled with a gradient; a stroke of a
+stroke; and a trimmed fill.
+
+## Fill and stroke chains, corner sizes, container-relative insets (macOS 27.0.1, `shape/fill-forms`, 2026-12-27)
+
+Eighteen shapes, captured twice, identical. Tier C 0.88 % before, 0.04 % after. A
+`ContainerRelativeShape` inset by 4 in a 56 × 40 view whose container is a 16 pt rounded
+rectangle is 48 × 32 with 12 pt corners; ours rounded less but kept the view's size
+(`ContainerRelativeShape._insetPath`). The rest matched as it was: a fill followed by a stroke
+or a border, two strokes, a border then a stroke, a gradient border, a fill that is not
+antialiased, corner sizes that differ by axis or exceed the shape, an ellipse rotated about a
+corner, a scale of -1, an offset before and after a rotation, a container-relative shape with
+no container (a rectangle). Not looked into: the continuous capsule and the continuous
+rounded rectangle with a corner size differ from ours by about 50 pixels each at 2x (within
+tolerance); iOS is not measured.
+
 ## Not yet covered
 
 gradients and materials as shape styles,

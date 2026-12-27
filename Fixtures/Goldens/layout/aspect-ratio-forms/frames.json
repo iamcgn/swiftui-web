@@ -1,0 +1,129 @@
+{
+  "fixture" : "layout\/aspect-ratio-forms",
+  "frames" : {
+    "fixedFill" : {
+      "height" : 20,
+      "width" : 40,
+      "x" : 92,
+      "y" : 140
+    },
+    "fixedFit" : {
+      "height" : 20,
+      "width" : 40,
+      "x" : 20,
+      "y" : 140
+    },
+    "fixedOwn" : {
+      "height" : 20,
+      "width" : 40,
+      "x" : 164,
+      "y" : 140
+    },
+    "minimums" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 370,
+      "y" : 135
+    },
+    "negative" : {
+      "height" : 25,
+      "width" : 50,
+      "x" : 286,
+      "y" : 204.5
+    },
+    "noneFill" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 370,
+      "y" : 33
+    },
+    "noneFit" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 308,
+      "y" : 43
+    },
+    "row" : {
+      "height" : 60,
+      "width" : 180,
+      "x" : 32,
+      "y" : 187
+    },
+    "rowA" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 32,
+      "y" : 187
+    },
+    "rowB" : {
+      "height" : 41,
+      "width" : 82,
+      "x" : 96,
+      "y" : 196.5
+    },
+    "rowC" : {
+      "height" : 60,
+      "width" : 30,
+      "x" : 182,
+      "y" : 187
+    },
+    "scaledFill" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 363,
+      "y" : 202
+    },
+    "stack" : {
+      "height" : 234,
+      "width" : 420,
+      "x" : 10,
+      "y" : 13
+    },
+    "tallFill" : {
+      "height" : 120,
+      "width" : 60,
+      "x" : 226,
+      "y" : 3
+    },
+    "tallFit" : {
+      "height" : 60,
+      "width" : 30,
+      "x" : 169,
+      "y" : 33
+    },
+    "unoffered" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 323,
+      "y" : 145
+    },
+    "wideFill" : {
+      "height" : 60,
+      "width" : 120,
+      "x" : 52,
+      "y" : 33
+    },
+    "wideFit" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 10,
+      "y" : 48
+    },
+    "widthOnly" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 226,
+      "y" : 135
+    },
+    "zero" : {
+      "height" : 40,
+      "width" : 0,
+      "x" : 249,
+      "y" : 197
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 440
+  }
+}

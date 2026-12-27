@@ -46,6 +46,27 @@ import SwiftUIWebHeadless
         #expect(blurred.first == "beginGroup(opacity: 0.5)", "\(blurred)")
     }
 
+    /// A shadow or a blur outside a clip works on the clipped view: the clip is inside the
+    /// effect's group, not around it (measured, `paint/clipping-forms`). An opacity alone
+    /// stays on each element, inside the clip.
+    @Test func aShadowOutsideAClipIsTheClippedViews() {
+        let box = Color.red.frame(width: 20, height: 10)
+        let shadowed = render(box.clipShape(Circle()).shadow(color: .black, radius: 4, x: 2))
+        #expect(shadowed.first == "beginShadow(#000000 r=4 dx=2 dy=0)" && shadowed.dropFirst().first == "save" && shadowed.last == "endGroup", "\(shadowed)")
+        let blurred = render(box.clipped().blur(radius: 2))
+        #expect(blurred.first?.hasPrefix("beginFilter(") == true && blurred.dropFirst().first == "save", "\(blurred)")
+        let faded = render(box.clipped().opacity(0.5))
+        #expect(faded.first == "save" && faded.contains("beginGroup(opacity: 0.5)"), "\(faded)")
+    }
+
+    /// A shadow outside a mask is the masked view's: the mask is inside the shadow's group
+    /// (measured, `effects/mask-forms`).
+    @Test func aShadowOutsideAMaskIsTheMaskedViews() {
+        let shadowed = render(Color.red.frame(width: 20, height: 10).mask { Circle() }.shadow(color: .black, radius: 4, x: 2))
+        #expect(shadowed.first == "beginShadow(#000000 r=4 dx=2 dy=0)" && shadowed.dropFirst().first?.hasPrefix("beginMask") == true, "\(shadowed)")
+        #expect(shadowed.filter { $0.hasPrefix("beginShadow") }.count == 1, "\(shadowed)")
+    }
+
     /// SwiftUI's own renderer, which draws a canvas and the inside of a `drawingGroup`, blurs
     /// the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid
     /// stroke half as wide as any other drawing's (measured, `canvas/shadow`,
@@ -427,6 +448,61 @@ import SwiftUIWebHeadless
         renderer.runtime.pointerDown(at: CGPoint(x: 100, y: 50))
         renderer.runtime.pointerUp(at: CGPoint(x: 100, y: 50))
         #expect(counter.taps == 1)
+    }
+    /// A rectangle filled in a turned canvas context is still one simple shape to its shadow:
+    /// the renderer blurs it half as wide (`effects/shadow-shapes`).
+    @Test func aTurnedCanvasRectangleKeepsTheNarrowShadow() {
+        func shadows(turn: Double) -> [String] {
+            render(Canvas { context, size in
+                context.translateBy(x: 50, y: 50)
+                context.rotate(by: .degrees(turn))
+                context.addFilter(.shadow(color: .black, radius: 6))
+                context.fill(Path(CGRect(x: -30, y: -15, width: 60, height: 30)), with: .color(.red))
+            }.frame(width: 100, height: 100)).filter { $0.hasPrefix("beginShadow") }
+        }
+        #expect(shadows(turn: 0) == shadows(turn: 30))
+        #expect(shadows(turn: 30).count == 1 && shadows(turn: 30)[0].contains("r=3"))
+    }
+    /// A stroke under a scale that differs by axis is the stroke's outline, transformed and
+    /// filled, and a radial gradient there is an ellipse (`canvas/stroke-forms`).
+    @Test func aCanvasStrokeScalesWithItsAxes() {
+        func commands(x: CGFloat) -> [String] {
+            render(Canvas { context, size in
+                context.scaleBy(x: x, y: 2)
+                context.stroke(Path(CGRect(x: 4, y: 4, width: 10, height: 10)), with: .color(.red), lineWidth: 4)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: .radialGradient(Gradient(colors: [.red, .blue]), center: CGPoint(x: 25, y: 9), startRadius: 0, endRadius: 5))
+            }.frame(width: 100, height: 100))
+        }
+        let even = commands(x: 2), uneven = commands(x: 1)
+        #expect(even.contains { $0.hasPrefix("strokePath") } && !uneven.contains { $0.hasPrefix("strokePath") }, "\(even) \(uneven)")
+        #expect(uneven.contains { $0.hasPrefix("fillPath") }, "\(uneven)")
+        #expect(uneven.contains { $0.contains("elliptical") } && !even.contains { $0.contains("elliptical") }, "\(uneven)")
+    }
+    /// A shadow outside a mask is each element's own, masked inside it: the halves of a
+    /// masked stack each cast a shadow (`effects/mask-effects`).
+    @Test func aShadowOutsideAMaskIsEachElements() {
+        let commands = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .mask { Circle().frame(width: 44, height: 44) }
+            .shadow(color: .black, radius: 4))
+        let kinds = commands.map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(kinds.filter { $0 == "beginShadow" }.count == 2 && kinds.filter { $0 == "beginMask" }.count == 2, "\(kinds)")
+        // Each shadow group holds its own mask.
+        #expect(kinds.first == "beginShadow" && kinds.dropFirst().first == "beginMask", "\(kinds)")
+        // Without an effect that spreads the mask stays one group around the content.
+        let plain = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .mask { Circle().frame(width: 44, height: 44) }
+            .opacity(0.5)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(plain.filter { $0 == "beginMask" }.count == 1, "\(plain)")
+    }
+
+    /// The same for a clip: each element is clipped inside its own shadow.
+    @Test func aShadowOutsideAClipIsEachElements() {
+        let commands = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .clipShape(Circle())
+            .shadow(color: .black, radius: 4))
+        let kinds = commands.map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(kinds == ["beginShadow", "save", "clipPath", "fillRect", "restore", "endGroup", "beginShadow", "save", "clipPath", "fillRect", "restore", "endGroup"], "\(kinds)")
     }
 }
 #endif

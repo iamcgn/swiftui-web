@@ -354,6 +354,23 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Legends placed with an alignment (`charts/legend-alignments`): corners with an
+    /// alignment of their own, the overlay at the bottom leading corner and centred, and a
+    /// legend above and below with a trailing and a centred alignment.
+    public static let legendAlignments = Fixture("charts/legend-alignments", size: CGSize(width: 320, height: 848)) {
+        VStack(spacing: 12) {
+            LegendChart().chartLegend(position: .topLeading, alignment: .bottomTrailing).frame(height: 90).probe("cornerBottomTrailing")
+            LegendChart().chartLegend(position: .bottomTrailing, alignment: .center).frame(height: 90).probe("cornerCenter")
+            LegendChart().chartLegend(position: .topTrailing, alignment: .topTrailing).frame(height: 90).probe("cornerTopTrailing")
+            LegendChart().chartLegend(position: .overlay, alignment: .bottomLeading).frame(height: 90).probe("overlayBottomLeading")
+            LegendChart().chartLegend(position: .overlay, alignment: .center).frame(height: 90).probe("overlayCenter")
+            LegendChart().chartLegend(position: .top, alignment: .trailing).frame(height: 90).probe("topTrailingRow")
+            LegendChart().chartLegend(position: .bottom, alignment: .center).frame(height: 90).probe("bottomCenterRow")
+            LegendChart().chartLegend(position: .overlay, alignment: .top, spacing: 20).frame(height: 90).probe("overlaySpaced")
+        }
+        .padding(16)
+    }
+
     /// Line styles past the third and position scales over a range of points
     /// (`charts/scale-ranges`): six lines told apart by their style, then points with the x
     /// scale, the y scale and both mapped onto part of the plot.
@@ -395,6 +412,498 @@ public enum ChartFixtures {
                 PointMark(x: .value("X", high), y: .value("Y", high))
             }
         }
+    }
+
+    struct WholeSpanChart: View {
+        let low: Int
+        let high: Int
+        var body: some View {
+            Chart {
+                PointMark(x: .value("X", low), y: .value("Y", low))
+                PointMark(x: .value("X", high), y: .value("Y", high))
+            }
+        }
+    }
+
+    /// Automatic axis values for whole-number data (`charts/int-axis`): `Int` values are never
+    /// marked between them, where the same domain of `Double`s is; with a fixed domain, a count
+    /// asked for, a `Double` axis beside an `Int` one, and stacked `Int` bars.
+    /// Date axes by span (`charts/date-axis`): years, months, weeks, days and hours. The dates
+    /// are wall-clock times in the machine's calendar, as Swift Charts marks and labels them,
+    /// and keep clear of daylight-saving changes so the marks sit alike in any time zone.
+    public static let dateAxis = Fixture("charts/date-axis", size: CGSize(width: 560, height: 560)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DateSpanChart(from: (2023, 12, 20, 0), to: (2027, 1, 10, 0)).probe("years")
+                DateSpanChart(from: (2025, 11, 10, 0), to: (2026, 7, 20, 0)).probe("months")
+            }
+            HStack(spacing: 8) {
+                DateSpanChart(from: (2026, 1, 6, 0), to: (2026, 2, 17, 0)).probe("weeks")
+                DateSpanChart(from: (2026, 1, 6, 0), to: (2026, 1, 18, 0)).probe("days")
+            }
+            HStack(spacing: 8) {
+                DateSpanChart(from: (2026, 1, 6, 7), to: (2026, 1, 7, 13)).probe("hours")
+                DateSpanChart(from: (2026, 1, 6, 7), to: (2026, 1, 6, 12)).probe("fewHours")
+            }
+            HStack(spacing: 8) {
+                DateSpanChart(from: (2026, 1, 6, 7), to: (2026, 1, 9, 7)).probe("threeDays")
+                DateSpanChart(from: (2012, 5, 1, 0), to: (2026, 5, 1, 0)).probe("manyYears")
+            }
+        }
+        .padding(8)
+    }
+
+    struct DateSpanChart: View {
+        let from: (Int, Int, Int, Int)
+        let to: (Int, Int, Int, Int)
+        static func date(_ parts: (Int, Int, Int, Int)) -> Date {
+            Calendar.current.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3)) ?? Date(timeIntervalSinceReferenceDate: 0)
+        }
+        var body: some View {
+            let start = Self.date(from), end = Self.date(to)
+            Chart {
+                LineMark(x: .value("When", start), y: .value("Y", 1))
+                LineMark(x: .value("When", Date(timeIntervalSinceReferenceDate: (start.timeIntervalSinceReferenceDate + end.timeIntervalSinceReferenceDate) / 2)), y: .value("Y", 3))
+                LineMark(x: .value("When", end), y: .value("Y", 2))
+            }
+        }
+    }
+
+    /// More date axes (`charts/date-forms`): minutes and seconds, a span across a new year,
+    /// calendar strides, dates up the y axis, and bars with a calendar unit.
+    public static let dateForms = Fixture("charts/date-forms", size: CGSize(width: 560, height: 700)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 7, 0, 0), to: (2026, 1, 6, 7, 20, 0)).probe("minutes")
+                DateFormChart(from: (2026, 1, 6, 7, 10, 0), to: (2026, 1, 6, 8, 40, 0)).probe("ninetyMinutes")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 7, 0, 5), to: (2026, 1, 6, 7, 0, 45)).probe("seconds")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).probe("acrossYear")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2026, 1, 6, 0, 0, 0), to: (2026, 1, 11, 0, 0, 0))
+                    .chartXAxis { AxisMarks(values: .stride(by: .day)) }.probe("strideDay")
+                DateFormChart(from: (2025, 11, 10, 0, 0, 0), to: (2026, 3, 20, 0, 0, 0))
+                    .chartXAxis { AxisMarks(values: .stride(by: .month)) }.probe("strideMonth")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2023, 12, 20, 0, 0, 0), to: (2027, 1, 10, 0, 0, 0), sideways: true).probe("upY")
+                DateFormChart(from: (2026, 1, 6, 7, 0, 0), to: (2026, 1, 6, 19, 0, 0))
+                    .chartXAxis { AxisMarks(values: .stride(by: .hour, count: 4)) }.probe("strideHours")
+            }
+            HStack(spacing: 8) {
+                DateUnitBars(unit: .day, starts: [(2026, 1, 6), (2026, 1, 7), (2026, 1, 8), (2026, 1, 10)]).probe("dayBars")
+                DateUnitBars(unit: .month, starts: [(2025, 11, 1), (2025, 12, 1), (2026, 1, 1), (2026, 3, 1)]).probe("monthBars")
+            }
+        }
+        .padding(8)
+    }
+
+    struct DateFormChart: View {
+        let from: (Int, Int, Int, Int, Int, Int)
+        let to: (Int, Int, Int, Int, Int, Int)
+        var sideways = false
+        static func date(_ parts: (Int, Int, Int, Int, Int, Int)) -> Date {
+            Calendar.current.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3, minute: parts.4, second: parts.5)) ?? Date(timeIntervalSinceReferenceDate: 0)
+        }
+        var body: some View {
+            let start = Self.date(from), end = Self.date(to)
+            let middle = Date(timeIntervalSinceReferenceDate: (start.timeIntervalSinceReferenceDate + end.timeIntervalSinceReferenceDate) / 2)
+            Chart {
+                if sideways {
+                    LineMark(x: .value("X", 1), y: .value("When", start))
+                    LineMark(x: .value("X", 3), y: .value("When", middle))
+                    LineMark(x: .value("X", 2), y: .value("When", end))
+                } else {
+                    LineMark(x: .value("When", start), y: .value("Y", 1))
+                    LineMark(x: .value("When", middle), y: .value("Y", 3))
+                    LineMark(x: .value("When", end), y: .value("Y", 2))
+                }
+            }
+        }
+    }
+
+    struct DateUnitBars: View {
+        let unit: Calendar.Component
+        let starts: [(Int, Int, Int)]
+        var body: some View {
+            Chart {
+                ForEach(Array(starts.enumerated()), id: \.offset) { entry in
+                    BarMark(x: .value("When", DateFormChart.date((entry.element.0, entry.element.1, entry.element.2, 0, 0, 0)), unit: unit),
+                            y: .value("Y", entry.offset + 1))
+                }
+            }
+        }
+    }
+
+    /// Axis values and scales left unmeasured elsewhere (`charts/axis-value-forms`): log
+    /// scales inside one decade, a minimum stride, bounds that are not rounded, strides with
+    /// decimals, reversed x and date y scales.
+    public static let axisValueForms = Fixture("charts/axis-value-forms", size: CGSize(width: 320, height: 580)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                ScaleChart(values: [2, 3, 5, 8]).chartYScale(type: .log).probe("logDecade")
+                ScaleChart(values: [20, 30, 50, 80]).chartYScale(domain: 20...80, type: .log).probe("logFixed")
+            }
+            HStack(spacing: 16) {
+                ScaleChart(values: [3, 9, 14, 22]).chartYAxis { AxisMarks(values: .automatic(minimumStride: 5)) }.probe("minStride")
+                ScaleChart(values: [3, 9, 14, 22]).chartYAxis { AxisMarks(values: .automatic(minimumStride: 10, desiredCount: 3)) }.probe("minStrideCount")
+            }
+            HStack(spacing: 16) {
+                ScaleChart(values: [3, 9, 14, 22]).chartYAxis { AxisMarks(values: .automatic(roundUpperBound: false)) }.probe("noRoundUp")
+                ScaleChart(values: [13, 22, 17, 19]).chartYScale(domain: .automatic(includesZero: false))
+                    .chartYAxis { AxisMarks(values: .automatic(roundLowerBound: false)) }.probe("noRoundLow")
+            }
+            HStack(spacing: 16) {
+                ScaleChart(values: [0.5, 2, 1.25, 1.75]).chartYAxis { AxisMarks(values: .stride(by: 0.5)) }.probe("strideHalf")
+                ScaleChart(values: [1, 9, 4, 7]).chartYAxis { AxisMarks(values: .stride(by: 2.5)) }.probe("strideDecimals")
+            }
+            HStack(spacing: 16) {
+                ScaleChart(values: [1, 9, 4, 7]).chartXScale(domain: .automatic(reversed: true)).probe("xReversed")
+                DateFormChart(from: (2023, 12, 20, 0, 0, 0), to: (2027, 1, 10, 0, 0, 0), sideways: true)
+                    .chartYScale(domain: .automatic(reversed: true)).frame(width: 136, height: 100).probe("dateReversed")
+            }
+        }
+        .padding(16)
+    }
+
+    /// Areas and rectangles in forms left unmeasured (`charts/more-mark-forms`): areas over
+    /// categories and dates, a curved range area, a curved area across x, three stacked series
+    /// with a gap in one, rectangles on a category and a range, their widths as a ratio and an
+    /// inset, and rules with annotations; axes and legends hidden.
+    public static let moreMarkForms = Fixture("charts/more-mark-forms", size: CGSize(width: 560, height: 380)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                MoreMarkChart { MoreMarks.categoryArea }.probe("categoryArea")
+                MoreMarkChart { MoreMarks.dateArea }.probe("dateArea")
+                MoreMarkChart { MoreMarks.curvedRange }.probe("curvedRange")
+            }
+            HStack(spacing: 8) {
+                MoreMarkChart { MoreMarks.curvedSideways }.probe("curvedSideways")
+                MoreMarkChart { MoreMarks.gappedStack }.probe("gappedStack")
+                MoreMarkChart { MoreMarks.categoryRectangles }.probe("categoryRectangles")
+            }
+            HStack(spacing: 8) {
+                MoreMarkChart { MoreMarks.ratioRectangles }.probe("ratioRectangles")
+                MoreMarkChart { MoreMarks.insetRectangles }.probe("insetRectangles")
+                MoreMarkChart { MoreMarks.annotatedRules }.chartYScale(domain: 0...6).chartXScale(domain: 0...4).probe("annotatedRules")
+            }
+        }
+        .padding(8)
+    }
+
+    struct MoreMarkChart<Content: ChartContent>: View {
+        @ChartContentBuilder var content: () -> Content
+        var body: some View {
+            Chart { content() }
+                .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+        }
+    }
+
+    enum MoreMarks {
+        static let names = ["a", "b", "c", "d"]
+        static let heights: [Double] = [2, 5, 3, 4]
+
+        @ChartContentBuilder static var categoryArea: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(x: .value("X", names[i]), y: .value("Y", heights[i]))
+            }
+        }
+
+        @ChartContentBuilder static var dateArea: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(x: .value("X", DateFormChart.date((2026, 1, 6 + i * 2, 0, 0, 0))), y: .value("Y", heights[i]))
+            }
+        }
+
+        @ChartContentBuilder static var curvedRange: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(x: .value("X", i), yStart: .value("Low", heights[i] - 1.5), yEnd: .value("High", heights[i] + 1))
+                    .interpolationMethod(.catmullRom)
+            }
+        }
+
+        @ChartContentBuilder static var curvedSideways: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(xStart: .value("Low", heights[i] - 1.5), xEnd: .value("High", heights[i] + 1), y: .value("Y", i))
+                    .interpolationMethod(.monotone)
+            }
+        }
+
+        @ChartContentBuilder static var gappedStack: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(x: .value("X", i), y: .value("Y", heights[i])).foregroundStyle(by: .value("S", "one"))
+            }
+            ForEach([0, 1, 3], id: \.self) { i in
+                AreaMark(x: .value("X", i), y: .value("Y", 2)).foregroundStyle(by: .value("S", "two"))
+            }
+            ForEach(0..<4, id: \.self) { i in
+                AreaMark(x: .value("X", i), y: .value("Y", 1)).foregroundStyle(by: .value("S", "three"))
+            }
+        }
+
+        @ChartContentBuilder static var categoryRectangles: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                RectangleMark(x: .value("X", names[i]), yStart: .value("Low", heights[i] - 1.5), yEnd: .value("High", heights[i] + 1))
+            }
+        }
+
+        @ChartContentBuilder static var ratioRectangles: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                RectangleMark(x: .value("X", names[i]), yStart: .value("Low", heights[i] - 1.5), yEnd: .value("High", heights[i] + 1), width: .ratio(0.5))
+            }
+        }
+
+        @ChartContentBuilder static var insetRectangles: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                RectangleMark(x: .value("X", names[i]), y: .value("Y", names[3 - i]), width: .inset(6), height: .ratio(0.4))
+            }
+        }
+
+        @ChartContentBuilder static var annotatedRules: some ChartContent {
+            RuleMark(y: .value("Y", 4)).annotation(position: .top, alignment: .leading, spacing: 2) { Color.orange.frame(width: 24, height: 8) }
+            RuleMark(x: .value("X", 1)).annotation(position: .trailing, alignment: .bottom, spacing: 2) { Color.green.frame(width: 10, height: 20) }
+            RuleMark(xStart: .value("A", 2), xEnd: .value("B", 3.5), y: .value("Y", 2)).annotation(position: .bottom, alignment: .trailing) { Color.purple.frame(width: 14, height: 8) }
+            RuleMark(x: .value("X", 3)).annotation(position: .overlay, alignment: .top) { Color.red.frame(width: 10, height: 10) }
+        }
+    }
+
+    /// Legends with more in them (`charts/legend-wraps`): entries that wrap below, above and
+    /// at a side, long names, two scales of different values, and a colour and a size scale.
+    public static let legendWraps = Fixture("charts/legend-wraps", size: CGSize(width: 320, height: 760)) {
+        VStack(spacing: 12) {
+            ManySeriesChart(count: 9, long: false).frame(height: 90).probe("bottomWrap")
+            ManySeriesChart(count: 9, long: false).chartLegend(position: .top).frame(height: 90).probe("topWrap")
+            ManySeriesChart(count: 6, long: true).frame(height: 90).probe("longNames")
+            ManySeriesChart(count: 9, long: false).chartLegend(position: .trailing).frame(height: 90).probe("sideMany")
+            ManySeriesChart(count: 6, long: true).chartLegend(position: .leading).frame(height: 90).probe("sideLong")
+            Chart(0..<6, id: \.self) { index in
+                PointMark(x: .value("X", index), y: .value("Y", index % 3))
+                    .foregroundStyle(by: .value("Colour", "C\(index % 2)"))
+                    .symbol(by: .value("Kind", "K\(index % 3)"))
+            }
+            .frame(height: 90).probe("twoScales")
+            Chart(0..<6, id: \.self) { index in
+                PointMark(x: .value("X", index), y: .value("Y", index % 3))
+                    .foregroundStyle(by: .value("Colour", "C\(index % 2)"))
+                    .symbolSize(by: .value("Weight", index * 5 + 1))
+            }
+            .frame(height: 90).probe("colourAndSize")
+        }
+        .padding(16)
+    }
+
+    struct ManySeriesChart: View {
+        let count: Int
+        let long: Bool
+        var body: some View {
+            Chart(0..<count, id: \.self) { index in
+                BarMark(x: .value("X", index), y: .value("Y", index % 4 + 1))
+                    .foregroundStyle(by: .value("Series", long ? "Series number \(index)" : "S\(index)"))
+            }
+        }
+    }
+
+    /// Bars and rectangles on continuous axes (`charts/continuous-bars`): their automatic
+    /// width by count and plot size, across y, on dates without a unit, and stacked.
+    public static let continuousBars = Fixture("charts/continuous-bars", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                ContinuousBars(xs: [0, 1], kind: .bars).probe("two")
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .bars).probe("four")
+                ContinuousBars(xs: Array(0..<24).map(Double.init), kind: .bars).probe("many")
+            }
+            HStack(spacing: 8) {
+                ContinuousBars(xs: [0, 0.5, 2, 3], kind: .bars).probe("uneven")
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .sideways).probe("sideways")
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .dates).probe("dates")
+            }
+            HStack(spacing: 8) {
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .stacked).probe("stacked")
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .rectangles).probe("rectangles")
+                ContinuousBars(xs: [0, 1, 2, 3], kind: .ranges).probe("ranges")
+            }
+        }
+        .padding(8)
+    }
+
+    struct ContinuousBars: View {
+        enum Kind { case bars, sideways, dates, stacked, rectangles, ranges }
+        let xs: [Double]
+        let kind: Kind
+        var body: some View {
+            Chart(Array(xs.enumerated()), id: \.offset) { entry in
+                let height = Double(entry.offset % 3 + 1)
+                switch kind {
+                case .bars: BarMark(x: .value("X", entry.element), y: .value("Y", height))
+                case .sideways: BarMark(x: .value("X", height), y: .value("Y", entry.element))
+                case .dates: BarMark(x: .value("X", DateFormChart.date((2026, 1, 6 + entry.offset, 0, 0, 0))), y: .value("Y", height))
+                case .stacked:
+                    BarMark(x: .value("X", entry.element), y: .value("Y", height)).foregroundStyle(.blue)
+                    BarMark(x: .value("X", entry.element), y: .value("Y", 1)).foregroundStyle(.green)
+                case .rectangles: RectangleMark(x: .value("X", entry.element), y: .value("Y", height))
+                case .ranges: BarMark(x: .value("X", entry.element), yStart: .value("Low", height - 0.5), yEnd: .value("High", height + 1))
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden)
+        }
+    }
+
+    /// Bar and rectangle sizes given on continuous axes (`charts/continuous-sizes`): a ratio of
+    /// a half and of one, insets of 2 and 10, a fixed 20; a half ratio over uneven gaps, for
+    /// one bar alone and on dates; dates with a day unit, automatic and at a half ratio;
+    /// rectangles at a half ratio both ways and with insets.
+    public static let continuousSizes = Fixture("charts/continuous-sizes", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.ratio(0.5))).probe("half")
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.ratio(1))).probe("whole")
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.inset(2))).probe("inset2")
+            }
+            HStack(spacing: 8) {
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.inset(10))).probe("inset10")
+                SizedBars(xs: [0, 1, 2, 3], kind: .bars(.fixed(20))).probe("fixed")
+                SizedBars(xs: [0, 0.5, 2, 3], kind: .bars(.ratio(0.5))).probe("unevenHalf")
+            }
+            HStack(spacing: 8) {
+                SizedBars(xs: [2], kind: .bars(.ratio(0.5))).probe("aloneHalf")
+                SizedBars(xs: [0, 1, 2, 3], kind: .dates(.ratio(0.5), unit: false)).probe("datesHalf")
+                SizedBars(xs: [0, 1, 2, 3], kind: .dates(.automatic, unit: true)).probe("dayUnit")
+            }
+            HStack(spacing: 8) {
+                SizedBars(xs: [0, 1, 2, 3], kind: .dates(.ratio(0.5), unit: true)).probe("dayUnitHalf")
+                SizedBars(xs: [0, 1, 2, 3], kind: .rectangles(.ratio(0.5))).probe("rectHalf")
+                SizedBars(xs: [0, 1, 2, 3], kind: .rectangles(.inset(3))).probe("rectInset")
+            }
+        }
+        .padding(8)
+    }
+
+    struct SizedBars: View {
+        enum Kind { case bars(MarkDimension), dates(MarkDimension, unit: Bool), rectangles(MarkDimension) }
+        let xs: [Double]
+        let kind: Kind
+        var body: some View {
+            Chart(Array(xs.enumerated()), id: \.offset) { entry in
+                let height = Double(entry.offset % 3 + 1)
+                switch kind {
+                case .bars(let width): BarMark(x: .value("X", entry.element), y: .value("Y", height), width: width)
+                case .dates(let width, let unit):
+                    let date = DateFormChart.date((2026, 1, 6 + entry.offset, 0, 0, 0))
+                    if unit {
+                        BarMark(x: .value("X", date, unit: .day), y: .value("Y", height), width: width)
+                    } else {
+                        BarMark(x: .value("X", date), y: .value("Y", height), width: width)
+                    }
+                case .rectangles(let size): RectangleMark(x: .value("X", entry.element), y: .value("Y", height), width: size, height: size)
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden)
+        }
+    }
+
+    /// Sector corners with radii of the sector's own (`charts/sector-radii`): a smaller outer
+    /// radius by ratio, points and inset, a donut with a small corner radius, sectors of
+    /// different outer radii, and a wide ring.
+    public static let sectorRadii = Fixture("charts/sector-radii", size: CGSize(width: 320, height: 476)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                SectorChart(name: "smallOuter", outer: .ratio(0.6), inset: 1, radius: 40)
+                SectorChart(name: "fixedOuter", outer: .fixed(40), inset: 1, radius: 40)
+            }
+            HStack(spacing: 16) {
+                SectorChart(name: "insetOuter", inner: .ratio(0.4), outer: .inset(20), inset: 1, radius: 40)
+                SectorChart(name: "smallCorners", inner: .ratio(0.5), inset: 1, radius: 3)
+            }
+            HStack(spacing: 16) {
+                Chart(ChartFixtures.shares) { share in
+                    SectorMark(angle: .value("Amount", share.amount), innerRadius: .ratio(0.3), outerRadius: .ratio(share.amount > 25 ? 1 : 0.7), angularInset: 1)
+                        .cornerRadius(40)
+                        .foregroundStyle(by: .value("Name", share.name))
+                }
+                .chartLegend(.hidden)
+                .frame(width: 136, height: 136)
+                .probe("mixedOuter")
+                SectorChart(name: "wideRing", inner: .fixed(10), inset: 1, radius: 40)
+            }
+        }
+        .padding(16)
+    }
+
+    /// `cornerRadius(_:)` on bars and rectangles (`charts/bar-corners`): a bar alone, in a
+    /// stack, pointing down and sideways, a radius past half the bar, zero, the circular
+    /// style, and a `RectangleMark`.
+    public static let barCorners = Fixture("charts/bar-corners", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Chart {
+                    BarMark(x: .value("X", "a"), y: .value("Y", 3)).cornerRadius(8)
+                    BarMark(x: .value("X", "b"), y: .value("Y", -2)).cornerRadius(8)
+                    BarMark(x: .value("X", "c"), y: .value("Y", 2)).cornerRadius(0)
+                    BarMark(x: .value("X", "d"), y: .value("Y", 2.5)).cornerRadius(8, style: .circular)
+                }
+                .probe("alone")
+                Chart {
+                    BarMark(x: .value("X", "a"), y: .value("Y", 2)).foregroundStyle(.blue).cornerRadius(8)
+                    BarMark(x: .value("X", "a"), y: .value("Y", 1)).foregroundStyle(.green).cornerRadius(8)
+                    BarMark(x: .value("X", "a"), y: .value("Y", 1.5)).foregroundStyle(.orange).cornerRadius(8)
+                    BarMark(x: .value("X", "b"), y: .value("Y", 2)).foregroundStyle(.blue).cornerRadius(8)
+                    BarMark(x: .value("X", "b"), y: .value("Y", 1)).foregroundStyle(.green)
+                    BarMark(x: .value("X", "c"), y: .value("Y", 1)).foregroundStyle(.blue)
+                    BarMark(x: .value("X", "c"), y: .value("Y", 2)).foregroundStyle(.green).cornerRadius(8)
+                }
+                .probe("stacked")
+            }
+            HStack(spacing: 8) {
+                Chart {
+                    BarMark(x: .value("X", 3), y: .value("Y", "a")).cornerRadius(8)
+                    BarMark(x: .value("X", -2), y: .value("Y", "b")).cornerRadius(8)
+                    BarMark(x: .value("X", 1), y: .value("Y", "c")).foregroundStyle(.blue).cornerRadius(8)
+                    BarMark(x: .value("X", 2), y: .value("Y", "c")).foregroundStyle(.green).cornerRadius(8)
+                }
+                .probe("sideways")
+                Chart {
+                    BarMark(x: .value("X", "a"), y: .value("Y", 3), width: 20).cornerRadius(30)
+                    BarMark(x: .value("X", "b"), y: .value("Y", 0.2)).cornerRadius(12)
+                    BarMark(x: .value("X", "c"), yStart: .value("Y", 1), yEnd: .value("Y", 3)).cornerRadius(8)
+                    RectangleMark(x: .value("X", "d"), yStart: .value("Y", 0.5), yEnd: .value("Y", 2.5), width: 24).cornerRadius(8)
+                }
+                .probe("limits")
+            }
+        }
+        .padding(8)
+    }
+
+    public static let intAxis = Fixture("charts/int-axis", size: CGSize(width: 320, height: 432)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                WholeSpanChart(low: 0, high: 2).probe("to2")
+                WholeSpanChart(low: 0, high: 1).probe("to1")
+            }
+            HStack(spacing: 8) {
+                WholeSpanChart(low: 0, high: 3).probe("to3")
+                SpanChart(low: 0, high: 2).probe("doubles")
+            }
+            HStack(spacing: 8) {
+                WholeSpanChart(low: 0, high: 1).chartXScale(domain: 0...1).chartYScale(domain: 0...1).probe("fixed")
+                WholeSpanChart(low: 0, high: 2).chartYAxis { AxisMarks(values: .automatic(desiredCount: 8)) }.probe("count8")
+            }
+            HStack(spacing: 8) {
+                Chart {
+                    PointMark(x: .value("X", 0.0), y: .value("Y", 0))
+                    PointMark(x: .value("X", 1.0), y: .value("Y", 1))
+                }
+                .probe("mixed")
+                Chart {
+                    BarMark(x: .value("X", "a"), y: .value("Y", 1))
+                    BarMark(x: .value("X", "a"), y: .value("Y", 1))
+                    BarMark(x: .value("X", "b"), y: .value("Y", 1))
+                }
+                .probe("stacked")
+            }
+        }
+        .padding(8)
     }
 
     /// The automatic axis values (`charts/auto-values`): the data's own domains rounded out to
@@ -687,6 +1196,43 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// More pairs of axis titles (`charts/title-sides`): both at the trailing side, both above
+    /// with the x title in a taller frame, both below with spacings of their own, both in the
+    /// top trailing corner, and a y axis whose marks are whole numbers and fractions mixed.
+    public static let titleSides = Fixture("charts/title-sides", size: CGSize(width: 320, height: 680)) {
+        VStack(spacing: 12) {
+            TitleChart()
+                .chartXAxisLabel(position: .trailing) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel(position: .trailing) { Text("Sales").foregroundStyle(.blue) }
+                .probe("bothTrailing")
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").foregroundStyle(.red).frame(height: 24, alignment: .top).background(Color.yellow) }
+                .chartYAxisLabel(position: .top) { Text("Sales").foregroundStyle(.blue) }
+                .probe("tallAndShort")
+            TitleChart()
+                .chartXAxisLabel(position: .bottom, spacing: 12) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel(position: .bottom, spacing: 2) { Text("Sales").foregroundStyle(.blue) }
+                .probe("spacings")
+            TitleChart()
+                .chartXAxisLabel(position: .topTrailing) { Text("Month").foregroundStyle(.red) }
+                .chartYAxisLabel(position: .topTrailing) { Text("Sales").foregroundStyle(.blue) }
+                .probe("corner")
+            MixedNumberChart()
+                .probe("mixed")
+        }
+        .padding(16)
+    }
+
+    struct MixedNumberChart: View {
+        var body: some View {
+            Chart {
+                BarMark(x: .value("Name", "A"), y: .value("Count", 3))
+                BarMark(x: .value("Name", "B"), y: .value("Count", 1.5))
+                BarMark(x: .value("Name", "C"), y: .value("Count", 2))
+            }
+        }
+    }
+
     /// Two axis titles on one edge of the chart (`charts/title-pairs`): both above, both below,
     /// both at the leading side, and both above at the trailing end.
     public static let titlePairs = Fixture("charts/title-pairs", size: CGSize(width: 320, height: 548)) {
@@ -711,7 +1257,705 @@ public enum ChartFixtures {
         .padding(16)
     }
 
-    public static let all: [Fixture] = [bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs]
+    /// `interpolationMethod(_:)` (`charts/interpolation`): the three curves and the three steps
+    /// through points unevenly spaced in x, as lines and as areas, with the axes hidden so the
+    /// curve alone is compared.
+    public static let interpolation = Fixture("charts/interpolation", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                InterpolationChart(method: .monotone, area: false).probe("monotone")
+                InterpolationChart(method: .catmullRom, area: false).probe("catmullRom")
+                InterpolationChart(method: .cardinal, area: false).probe("cardinal")
+            }
+            HStack(spacing: 8) {
+                InterpolationChart(method: .stepStart, area: false).probe("stepStart")
+                InterpolationChart(method: .stepCenter, area: false).probe("stepCenter")
+                InterpolationChart(method: .stepEnd, area: false).probe("stepEnd")
+            }
+            HStack(spacing: 8) {
+                InterpolationChart(method: .monotone, area: true).probe("monotoneArea")
+                InterpolationChart(method: .catmullRom, area: true).probe("catmullRomArea")
+                InterpolationChart(method: .stepCenter, area: true).probe("stepCenterArea")
+            }
+        }
+        .padding(8)
+    }
+
+    /// The curves' parameters (`charts/interpolation-parameters`): Catmull-Rom splines of
+    /// alpha 0, 0.25 and 1, cardinal splines of tension 0.3, 0.7 and 1.
+    public static let interpolationParameters = Fixture("charts/interpolation-parameters", size: CGSize(width: 560, height: 280)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                InterpolationChart(method: .catmullRom(alpha: 0), area: false).probe("alpha0")
+                InterpolationChart(method: .catmullRom(alpha: 0.25), area: false).probe("alphaQuarter")
+                InterpolationChart(method: .catmullRom(alpha: 1), area: false).probe("alpha1")
+            }
+            HStack(spacing: 8) {
+                InterpolationChart(method: .cardinal(tension: 0.3), area: false).probe("tension03")
+                InterpolationChart(method: .cardinal(tension: 0.7), area: false).probe("tension07")
+                InterpolationChart(method: .cardinal(tension: 1), area: false).probe("tension1")
+            }
+        }
+        .padding(8)
+    }
+
+    /// Sideways bars in bands of different heights (`charts/sideways-bands`): three and two
+    /// categories along y in charts 70, 100, 140 and 190 pt tall, where the label inside the
+    /// band leaves the bar from almost nothing to most of the band.
+    public static let sidewaysBands = Fixture("charts/sideways-bands", size: CGSize(width: 320, height: 660)) {
+        VStack(spacing: 12) {
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 70).probe("h70")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 100).probe("h100")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 140).probe("h140")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 190).probe("h190")
+            SidewaysBandChart(names: ["Jan", "Feb"]).frame(height: 100).probe("two")
+        }
+        .padding(8)
+    }
+
+    /// The plot beside y labels of different widths and over different numbers of bands
+    /// (`charts/label-columns`): one, three and four digits and a minus sign with two bands;
+    /// three, four, five and seven bands under one label; four bands with rounded bars.
+    public static let labelColumns = Fixture("charts/label-columns", size: CGSize(width: 320, height: 640)) {
+        VStack(alignment: .leading, spacing: 8) {
+            LabelColumnChart(low: 0, high: 4).probe("one")
+            LabelColumnChart(low: 0, high: 400).probe("three")
+            LabelColumnChart(low: 0, high: 4000).probe("four")
+            LabelColumnChart(low: -2, high: 3).probe("minus")
+            LabelColumnChart(low: 0, high: 4, bands: 3).probe("bands3")
+            LabelColumnChart(low: 0, high: 4, bands: 4).probe("bands4")
+            LabelColumnChart(low: 0, high: 4, bands: 5).probe("bands5")
+            LabelColumnChart(low: 0, high: 4, bands: 7).probe("bands7")
+        }
+        .padding(8)
+    }
+
+    /// Areas in their forms (`charts/area-forms`): two series stacked the four ways, a range
+    /// between two values, curves and steps under stacks, a line and points over an area, an
+    /// area across x, values on both sides of zero and a gradient fill; axes and legends hidden.
+    public static let areaForms = Fixture("charts/area-forms", size: CGSize(width: 560, height: 500)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AreaFormChart(form: .stacked(.standard)).probe("standard")
+                AreaFormChart(form: .stacked(.normalized)).probe("normalized")
+                AreaFormChart(form: .stacked(.center)).probe("center")
+            }
+            HStack(spacing: 8) {
+                AreaFormChart(form: .stacked(.unstacked)).probe("unstacked")
+                AreaFormChart(form: .range).probe("range")
+                AreaFormChart(form: .curved(.monotone)).probe("monotoneStack")
+            }
+            HStack(spacing: 8) {
+                AreaFormChart(form: .curved(.catmullRom)).probe("catmullRomStack")
+                AreaFormChart(form: .curved(.stepCenter)).probe("stepStack")
+                AreaFormChart(form: .lined).probe("lined")
+            }
+            HStack(spacing: 8) {
+                AreaFormChart(form: .sideways).probe("sideways")
+                AreaFormChart(form: .signed).probe("signed")
+                AreaFormChart(form: .gradient).probe("gradient")
+            }
+        }
+        .padding(8)
+    }
+
+    /// Points, rules, rectangles and range bars in their forms (`charts/mark-forms`): axes and
+    /// legends hidden, so the marks' own geometry is compared.
+    public static let markForms = Fixture("charts/mark-forms", size: CGSize(width: 560, height: 500)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                MarkFormChart(form: .points).probe("points")
+                MarkFormChart(form: .largePoints).probe("largePoints")
+                MarkFormChart(form: .seriesPoints).probe("seriesPoints")
+            }
+            HStack(spacing: 8) {
+                MarkFormChart(form: .rulesX).probe("rulesX")
+                MarkFormChart(form: .rulesY).probe("rulesY")
+                MarkFormChart(form: .ruleSpans).probe("ruleSpans")
+            }
+            HStack(spacing: 8) {
+                MarkFormChart(form: .wicks).probe("wicks")
+                MarkFormChart(form: .rectangles).probe("rectangles")
+                MarkFormChart(form: .cells).probe("cells")
+            }
+            HStack(spacing: 8) {
+                MarkFormChart(form: .sizedRectangles).probe("sizedRectangles")
+                MarkFormChart(form: .spanBars).probe("spanBars")
+                MarkFormChart(form: .candles).probe("candles")
+            }
+        }
+        .padding(8)
+    }
+
+    /// The vectorized plots and the function plots, each beside nothing: they are compared with
+    /// Apple's pixels (the frames are the charts').
+    public static let plots = Fixture("charts/plots", size: CGSize(width: 560, height: 500)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                PlotFormChart(form: .points).probe("points")
+                PlotFormChart(form: .lines).probe("lines")
+                PlotFormChart(form: .bars).probe("bars")
+            }
+            HStack(spacing: 8) {
+                PlotFormChart(form: .groupedBars).probe("groupedBars")
+                PlotFormChart(form: .areas).probe("areas")
+                PlotFormChart(form: .rules).probe("rules")
+            }
+            HStack(spacing: 8) {
+                PlotFormChart(form: .cells).probe("cells")
+                PlotFormChart(form: .sectors).probe("sectors")
+                PlotFormChart(form: .function).probe("function")
+            }
+            HStack(spacing: 8) {
+                PlotFormChart(form: .functionArea).probe("functionArea")
+                PlotFormChart(form: .band).probe("band")
+                PlotFormChart(form: .parametric).probe("parametric")
+            }
+        }
+        .padding(8)
+    }
+
+    /// Annotations against bars, points, rules, lines, areas and sectors: compared with Apple's
+    /// pixels (annotations are drawn in the chart, they have no frames of their own).
+    public static let annotations = Fixture("charts/annotations", size: CGSize(width: 560, height: 500)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AnnotationChart(form: .positions).probe("positions")
+                AnnotationChart(form: .alignments).probe("alignments")
+                AnnotationChart(form: .spacings).probe("spacings")
+            }
+            HStack(spacing: 8) {
+                AnnotationChart(form: .automaticBars).probe("automaticBars")
+                AnnotationChart(form: .automaticSideways).probe("automaticSideways")
+                AnnotationChart(form: .points).probe("points")
+            }
+            HStack(spacing: 8) {
+                AnnotationChart(form: .rules).probe("rules")
+                AnnotationChart(form: .overflow).probe("overflow")
+                AnnotationChart(form: .lines).probe("lines")
+            }
+            HStack(spacing: 8) {
+                AnnotationChart(form: .areas).probe("areas")
+                AnnotationChart(form: .sectors).probe("sectors")
+                AnnotationChart(form: .rectangles).probe("rectangles")
+            }
+        }
+        .padding(8)
+    }
+
+    /// Annotations that widen an automatic domain (the axes shown), and overlays on sectors of
+    /// several inner radii.
+    public static let annotationDomains = Fixture("charts/annotation-domains", size: CGSize(width: 560, height: 390)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                AnnotationDomainChart(form: .labels).probe("labels")
+                AnnotationDomainChart(form: .small).probe("small")
+                AnnotationDomainChart(form: .tall).probe("tall")
+            }
+            HStack(spacing: 8) {
+                AnnotationDomainChart(form: .points).probe("points")
+                AnnotationDomainChart(form: .widePoints).probe("widePoints")
+                AnnotationDomainChart(form: .fixedDomain).probe("fixedDomain")
+            }
+            HStack(spacing: 8) {
+                AnnotationDomainChart(form: .pie).probe("pie")
+                AnnotationDomainChart(form: .thinRing).probe("thinRing")
+                AnnotationDomainChart(form: .smallRing).probe("smallRing")
+            }
+        }
+        .padding(8)
+    }
+
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+}
+/// One series through seven points, uneven in x, by an interpolation method.
+struct InterpolationChart: View {
+    var method: InterpolationMethod
+    var area: Bool
+    static let points: [(Double, Double)] = [(0, 1), (1, 5), (2, 2), (4, 2), (5, 6.3), (8, 0.5), (9, 3)]
+
+    var body: some View {
+        Chart {
+            ForEach(0..<Self.points.count, id: \.self) { i in
+                if area {
+                    AreaMark(x: .value("X", Self.points[i].0), y: .value("Y", Self.points[i].1))
+                        .interpolationMethod(method)
+                } else {
+                    LineMark(x: .value("X", Self.points[i].0), y: .value("Y", Self.points[i].1))
+                        .interpolationMethod(method)
+                }
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+    }
+}
+/// One small chart of areas in one form, over the same two series.
+struct AreaFormChart: View {
+    enum Form {
+        case stacked(MarkStackingMethod), range, curved(InterpolationMethod), lined, sideways, signed, gradient
+    }
+    var form: Form
+    static let first: [Double] = [2, 5, 3, 6, 4, 1]
+    static let second: [Double] = [3, 1, 4, 2, 5, 3]
+    static let indices: [Int] = Array(0..<6)
+
+    var body: some View {
+        chart
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartLegend(.hidden)
+    }
+
+    @ViewBuilder var chart: some View {
+        switch form {
+        case .stacked(let method): Chart(Self.indices, id: \.self) { i in Self.stacked(i, method) }
+        case .range: Chart(Self.indices, id: \.self) { i in Self.range(i) }
+        case .curved(let method): Chart(Self.indices, id: \.self) { i in Self.curved(i, method) }
+        case .lined: Chart(Self.indices, id: \.self) { i in Self.lined(i) }
+        case .sideways: Chart(Self.indices, id: \.self) { i in Self.sideways(i) }
+        case .signed: Chart(Self.indices, id: \.self) { i in Self.signed(i) }
+        case .gradient: Chart(Self.indices, id: \.self) { i in Self.gradient(i) }
+        }
+    }
+
+    @ChartContentBuilder static func stacked(_ i: Int, _ method: MarkStackingMethod) -> some ChartContent {
+        AreaMark(x: .value("X", i), y: .value("Y", first[i]), stacking: method)
+            .foregroundStyle(by: .value("Series", "A"))
+            .opacity(0.7)
+        AreaMark(x: .value("X", i), y: .value("Y", second[i]), stacking: method)
+            .foregroundStyle(by: .value("Series", "B"))
+            .opacity(0.7)
+    }
+
+    @ChartContentBuilder static func range(_ i: Int) -> some ChartContent {
+        AreaMark(x: .value("X", i), yStart: .value("Low", second[i] - 1), yEnd: .value("High", first[i] + 3))
+    }
+
+    @ChartContentBuilder static func curved(_ i: Int, _ method: InterpolationMethod) -> some ChartContent {
+        AreaMark(x: .value("X", i), y: .value("Y", first[i]))
+            .foregroundStyle(by: .value("Series", "A"))
+            .interpolationMethod(method)
+        AreaMark(x: .value("X", i), y: .value("Y", second[i]))
+            .foregroundStyle(by: .value("Series", "B"))
+            .interpolationMethod(method)
+    }
+
+    @ChartContentBuilder static func lined(_ i: Int) -> some ChartContent {
+        AreaMark(x: .value("X", i), y: .value("Y", first[i]))
+            .opacity(0.3)
+        LineMark(x: .value("X", i), y: .value("Y", first[i]))
+        PointMark(x: .value("X", i), y: .value("Y", first[i]))
+    }
+
+    @ChartContentBuilder static func sideways(_ i: Int) -> some ChartContent {
+        AreaMark(xStart: .value("Low", second[i] - 1), xEnd: .value("High", first[i] + 3), y: .value("Y", i))
+    }
+
+    @ChartContentBuilder static func signed(_ i: Int) -> some ChartContent {
+        AreaMark(x: .value("X", i), y: .value("Y", first[i] - 3.5))
+    }
+
+    @ChartContentBuilder static func gradient(_ i: Int) -> some ChartContent {
+        AreaMark(x: .value("X", i), y: .value("Y", first[i]))
+            .foregroundStyle(LinearGradient(colors: [.blue, .blue.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+    }
+}
+/// One small chart of points, rules, rectangles or range bars in one form.
+struct MarkFormChart: View {
+    enum Form {
+        case points, largePoints, seriesPoints, rulesX, rulesY, ruleSpans, wicks, rectangles, cells, sizedRectangles, spanBars, candles
+    }
+    var form: Form
+    static let first: [Double] = [2, 5, 3, 6, 4, 1]
+    static let second: [Double] = [3, 1, 4, 2, 5, 3]
+    static let indices: [Int] = Array(0..<6)
+    static let names = ["a", "b", "c"]
+
+    var body: some View {
+        chart
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartLegend(.hidden)
+    }
+
+    @ViewBuilder var chart: some View {
+        switch form {
+        case .points: Chart(Self.indices, id: \.self) { i in PointMark(x: .value("X", i), y: .value("Y", Self.first[i])) }
+        case .largePoints: Chart(Self.indices, id: \.self) { i in PointMark(x: .value("X", i), y: .value("Y", Self.first[i])).symbolSize(CGFloat(40 + 60 * i)) }
+        case .seriesPoints: Chart(Self.indices, id: \.self) { i in Self.seriesPoints(i) }
+        case .rulesX: Chart(Self.indices, id: \.self) { i in RuleMark(x: .value("X", Self.first[i])) }
+        case .rulesY: Chart(Self.indices, id: \.self) { i in RuleMark(y: .value("Y", Self.first[i])).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 2])) }
+        case .ruleSpans: Chart(Self.indices, id: \.self) { i in RuleMark(xStart: .value("Start", Self.second[i]), xEnd: .value("End", Self.second[i] + Self.first[i]), y: .value("Y", i)) }
+        case .wicks: Chart(Self.indices, id: \.self) { i in RuleMark(x: .value("X", i), yStart: .value("Low", Self.second[i]), yEnd: .value("High", Self.second[i] + Self.first[i])).lineStyle(StrokeStyle(lineWidth: 3)) }
+        case .rectangles: Chart(Self.indices, id: \.self) { i in Self.rectangle(i) }
+        case .cells: Chart(Self.indices, id: \.self) { i in Self.cell(i) }
+        case .sizedRectangles: Chart(Self.indices, id: \.self) { i in RectangleMark(x: .value("X", i), y: .value("Y", Self.first[i]), width: .fixed(12), height: .fixed(CGFloat(6 + 3 * i))) }
+        case .spanBars: Chart(Self.indices, id: \.self) { i in BarMark(xStart: .value("Start", Self.second[i]), xEnd: .value("End", Self.second[i] + Self.first[i]), y: .value("Y", "r\(i)")) }
+        case .candles: Chart(Self.indices, id: \.self) { i in BarMark(x: .value("X", i), yStart: .value("Low", Self.second[i]), yEnd: .value("High", Self.second[i] + Self.first[i]), width: .fixed(10)) }
+        }
+    }
+
+    @ChartContentBuilder static func seriesPoints(_ i: Int) -> some ChartContent {
+        PointMark(x: .value("X", i), y: .value("Y", first[i]))
+            .foregroundStyle(by: .value("Series", "A"))
+        PointMark(x: .value("X", i), y: .value("Y", second[i]))
+            .foregroundStyle(by: .value("Series", "B"))
+            .opacity(0.5)
+    }
+
+    @ChartContentBuilder static func rectangle(_ i: Int) -> some ChartContent {
+        RectangleMark(xStart: .value("X0", Double(i)), xEnd: .value("X1", Double(i) + 0.8), yStart: .value("Y0", second[i]), yEnd: .value("Y1", second[i] + first[i]))
+            .opacity(0.6)
+    }
+
+    @ChartContentBuilder static func cell(_ i: Int) -> some ChartContent {
+        RectangleMark(x: .value("X", names[i % 3]), y: .value("Y", names[i / 3]))
+            .opacity(0.3 + 0.1 * Double(i))
+    }
+}
+/// Bars along x, one to a category along y.
+struct SidewaysBandChart: View {
+    var names: [String]
+
+    var body: some View {
+        Chart {
+            ForEach(0..<names.count, id: \.self) { i in
+                BarMark(x: .value("Sales", Double(30 + 25 * i)), y: .value("Month", names[i]))
+            }
+        }
+    }
+}
+/// Bars whose values set the y labels' widths, one to a band.
+struct LabelColumnChart: View {
+    var low: Double
+    var high: Double
+    var bands = 2
+
+    var body: some View {
+        Chart {
+            ForEach(0..<bands, id: \.self) { i in
+                BarMark(x: .value("X", "b\(i)"), y: .value("Y", i == 0 ? high : (low == 0 ? high / 2 : low)))
+            }
+        }
+        .frame(height: 70)
+    }
+}
+/// One plot per chart: a vectorized plot over a collection, or a function plot.
+struct PlotFormChart: View {
+    enum Form {
+        case points, lines, bars, groupedBars, areas, rules, cells, sectors, function, functionArea, band, parametric
+    }
+    struct Item: Identifiable {
+        let id: Int
+        let x: Double
+        let y: Double
+        let name: String
+        let group: String
+        let size: CGFloat
+        var alpha: CGFloat { size / 160 }
+    }
+    var form: Form
+    static let items: [Item] = [
+        Item(id: 0, x: 0, y: 2, name: "a", group: "A", size: 40),
+        Item(id: 1, x: 1, y: 5, name: "b", group: "A", size: 90),
+        Item(id: 2, x: 2, y: 3, name: "c", group: "A", size: 160),
+        Item(id: 3, x: 0, y: 3, name: "a", group: "B", size: 60),
+        Item(id: 4, x: 1, y: 1, name: "b", group: "B", size: 120),
+        Item(id: 5, x: 2, y: 4, name: "c", group: "B", size: 30),
+    ]
+
+    var body: some View {
+        chart
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartLegend(.hidden)
+    }
+
+    @ViewBuilder var chart: some View {
+        switch form {
+        case .points:
+            Chart {
+                PointPlot(Self.items, x: .value("X", \.x), y: .value("Y", \.y))
+                    .foregroundStyle(by: .value("Group", \.group))
+                    .symbolSize(\.size)
+            }
+        case .lines:
+            Chart {
+                LinePlot(Self.items, x: .value("X", \.x), y: .value("Y", \.y), series: .value("Group", \.group))
+                    .foregroundStyle(by: .value("Group", \.group))
+            }
+        case .bars:
+            Chart {
+                BarPlot(Self.items, x: .value("Name", \.name), y: .value("Y", \.y))
+                    .foregroundStyle(by: .value("Group", \.group))
+            }
+        case .groupedBars:
+            Chart {
+                BarPlot(Self.items, x: .value("Name", \.name), y: .value("Y", \.y))
+                    .foregroundStyle(by: .value("Group", \.group))
+                    .position(by: .value("Group", \.group))
+            }
+        case .areas:
+            Chart {
+                AreaPlot(Self.items, x: .value("X", \.x), y: .value("Y", \.y), series: .value("Group", \.group))
+                    .foregroundStyle(by: .value("Group", \.group))
+            }
+        case .rules:
+            Chart {
+                RulePlot(Self.items, y: .value("Y", \.y))
+                    .foregroundStyle(by: .value("Group", \.group))
+            }
+        case .cells:
+            Chart {
+                RectanglePlot(Self.items, x: .value("Name", \.name), y: .value("Group", \.group))
+                    .opacity(\.alpha)
+            }
+        case .sectors:
+            Chart {
+                SectorPlot(Self.items, angle: .value("Y", \.y), innerRadius: .ratio(0.5), angularInset: 1)
+                    .foregroundStyle(by: .value("Name", \.name))
+            }
+        case .function:
+            Chart {
+                LinePlot(x: "x", y: "y", domain: 0...6) { sin($0) }
+            }
+        case .functionArea:
+            Chart {
+                AreaPlot(x: "x", y: "y", domain: 0...3) { $0 * $0 }
+            }
+        case .band:
+            Chart {
+                AreaPlot(x: "x", yStart: "low", yEnd: "high", domain: 0...6) { (yStart: sin($0), yEnd: sin($0) + 1) }
+            }
+        case .parametric:
+            Chart {
+                LinePlot(x: "x", y: "y", t: "t", domain: 0...6.2831853) { (x: cos($0) * (1 + $0 / 6), y: sin($0) * (1 + $0 / 6)) }
+            }
+        }
+    }
+}
+
+/// One kind of annotation per chart, the annotations small coloured rectangles.
+struct AnnotationChart: View {
+    enum Form {
+        case positions, alignments, spacings, automaticBars, automaticSideways, points, rules, overflow, lines, areas, sectors, rectangles
+    }
+    var form: Form
+    static let names = ["a", "b", "c"]
+    static let values: [Double] = [3, 6, 4]
+
+    struct Tag: View {
+        var color: Color
+        var width: CGFloat = 10
+        var height: CGFloat = 6
+        var body: some View { Rectangle().fill(color).frame(width: width, height: height) }
+    }
+
+    var body: some View {
+        chart
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartLegend(.hidden)
+    }
+
+    @ViewBuilder var chart: some View {
+        switch form {
+        case .positions: Chart { Self.positions }.chartYScale(domain: -2...10).chartXScale(domain: -2...4)
+        case .alignments: Chart { Self.alignments }.chartYScale(domain: 0...10)
+        case .spacings: Chart { Self.spacings }.chartYScale(domain: 0...10)
+        case .automaticBars: Chart { Self.automaticBars }.chartYScale(domain: -8...8)
+        case .automaticSideways: Chart { Self.automaticSideways }.chartXScale(domain: -8...8)
+        case .points: Chart { Self.points }.chartYScale(domain: 0...6).chartXScale(domain: 0...6)
+        case .rules: Chart { Self.rules }.chartYScale(domain: 0...6).chartXScale(domain: 0...6)
+        case .overflow: Chart { Self.overflow }.chartYScale(domain: 0...6)
+        case .lines: Chart { Self.lines }.chartYScale(domain: 0...8)
+        case .areas: Chart { Self.areas }.chartYScale(domain: 0...8)
+        case .sectors: Chart { Self.sectors }
+        case .rectangles: Chart { Self.rectangles }.chartYScale(domain: 0...6).chartXScale(domain: 0...6)
+        }
+    }
+
+    @ChartContentBuilder static var positions: some ChartContent {
+        RectangleMark(xStart: .value("X", 0), xEnd: .value("X", 2), yStart: .value("Y", 2), yEnd: .value("Y", 6))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top) { Tag(color: .red) }
+            .annotation(position: .bottom) { Tag(color: .blue) }
+            .annotation(position: .leading) { Tag(color: .green) }
+            .annotation(position: .trailing) { Tag(color: .orange) }
+            .annotation(position: .topLeading) { Tag(color: .purple) }
+            .annotation(position: .topTrailing) { Tag(color: .pink) }
+            .annotation(position: .bottomLeading) { Tag(color: .brown) }
+            .annotation(position: .bottomTrailing) { Tag(color: .cyan) }
+            .annotation(position: .overlay) { Tag(color: .black) }
+    }
+
+    @ChartContentBuilder static var alignments: some ChartContent {
+        BarMark(x: .value("Name", "a"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top, alignment: .leading) { Tag(color: .red) }
+            .annotation(position: .bottom, alignment: .trailing) { Tag(color: .blue) }
+            .annotation(position: .overlay, alignment: .topLeading) { Tag(color: .black) }
+            .annotation(position: .overlay, alignment: .bottomTrailing) { Tag(color: .purple) }
+        BarMark(x: .value("Name", "b"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .leading, alignment: .top) { Tag(color: .green) }
+            .annotation(position: .trailing, alignment: .bottom) { Tag(color: .orange) }
+            .annotation(position: .overlay, alignment: .top) { Tag(color: .black) }
+            .annotation(position: .overlay, alignment: .bottom) { Tag(color: .purple) }
+        BarMark(x: .value("Name", "c"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top, alignment: .trailing) { Tag(color: .red) }
+            .annotation(position: .topTrailing, alignment: .bottomLeading) { Tag(color: .pink) }
+            .annotation(position: .overlay, alignment: .leading) { Tag(color: .black) }
+            .annotation(position: .overlay, alignment: .trailing) { Tag(color: .purple) }
+    }
+
+    @ChartContentBuilder static var spacings: some ChartContent {
+        BarMark(x: .value("Name", "a"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top, spacing: 0) { Tag(color: .red) }
+            .annotation(position: .trailing, spacing: 0) { Tag(color: .orange) }
+        BarMark(x: .value("Name", "b"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top, spacing: 12) { Tag(color: .red) }
+            .annotation(position: .topTrailing, spacing: 6) { Tag(color: .pink) }
+        BarMark(x: .value("Name", "c"), y: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation { Tag(color: .red) }
+            .annotation { Tag(color: .blue, width: 20) }
+    }
+
+    @ChartContentBuilder static var automaticBars: some ChartContent {
+        BarMark(x: .value("Name", "a"), y: .value("Y", 5)).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .red) }
+        BarMark(x: .value("Name", "b"), y: .value("Y", -5)).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .blue) }
+        BarMark(x: .value("Name", "c"), y: .value("Y", -3)).foregroundStyle(.gray.opacity(0.4)).annotation(position: .top) { Tag(color: .green) }
+        BarMark(x: .value("Name", "d"), yStart: .value("Y", 2), yEnd: .value("Y", 6)).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .orange) }
+    }
+
+    @ChartContentBuilder static var automaticSideways: some ChartContent {
+        BarMark(x: .value("X", 5), y: .value("Name", "a")).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .red) }
+        BarMark(x: .value("X", -5), y: .value("Name", "b")).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .blue) }
+        BarMark(x: .value("X", -3), y: .value("Name", "c")).foregroundStyle(.gray.opacity(0.4)).annotation(position: .trailing) { Tag(color: .green) }
+        BarMark(xStart: .value("X", 2), xEnd: .value("X", 6), y: .value("Name", "d")).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .orange) }
+    }
+
+    @ChartContentBuilder static var points: some ChartContent {
+        PointMark(x: .value("X", 1), y: .value("Y", 3)).annotation { Tag(color: .red) }
+        PointMark(x: .value("X", 2), y: .value("Y", 3)).annotation(position: .bottom) { Tag(color: .blue) }
+        PointMark(x: .value("X", 3), y: .value("Y", 3)).annotation(position: .leading) { Tag(color: .green) }
+        PointMark(x: .value("X", 4), y: .value("Y", 3)).annotation(position: .trailing) { Tag(color: .orange) }
+        PointMark(x: .value("X", 5), y: .value("Y", 3)).symbolSize(300).annotation(position: .overlay) { Tag(color: .black) }
+        PointMark(x: .value("X", 3), y: .value("Y", 5)).symbolSize(300).annotation(position: .topTrailing, spacing: 0) { Tag(color: .pink) }
+        PointMark(x: .value("X", 3), y: .value("Y", 1)).symbolSize(300).annotation(position: .top, alignment: .leading, spacing: 0) { Tag(color: .purple) }
+    }
+
+    @ChartContentBuilder static var rules: some ChartContent {
+        RuleMark(y: .value("Y", 5)).annotation { Tag(color: .red) }
+        RuleMark(y: .value("Y", 4)).annotation(position: .top, alignment: .leading) { Tag(color: .blue) }
+        RuleMark(y: .value("Y", 3)).annotation(position: .bottom, alignment: .trailing) { Tag(color: .green) }
+        RuleMark(y: .value("Y", 2)).lineStyle(StrokeStyle(lineWidth: 6)).annotation(position: .top, alignment: .trailing, spacing: 0) { Tag(color: .orange) }
+        RuleMark(x: .value("X", 2)).annotation(position: .trailing, alignment: .top) { Tag(color: .purple) }
+        RuleMark(x: .value("X", 4)).annotation(position: .leading, alignment: .bottom) { Tag(color: .pink) }
+        RuleMark(xStart: .value("X", 1), xEnd: .value("X", 3), y: .value("Y", 1)).annotation(position: .overlay) { Tag(color: .black) }
+    }
+
+    @ChartContentBuilder static var overflow: some ChartContent {
+        BarMark(x: .value("Name", "a"), y: .value("Y", 6)).foregroundStyle(.gray.opacity(0.4)).annotation { Tag(color: .red) }
+        BarMark(x: .value("Name", "b"), y: .value("Y", 6)).foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .top, overflowResolution: .init(x: .disabled, y: .disabled)) { Tag(color: .blue) }
+        BarMark(x: .value("Name", "c"), y: .value("Y", 6)).foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .trailing, alignment: .top) { Tag(color: .green, width: 30) }
+        BarMark(x: .value("Name", "d"), y: .value("Y", 3)).foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .trailing, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) { Tag(color: .orange, width: 30) }
+    }
+
+    @ChartContentBuilder static var lines: some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            LineMark(x: .value("X", i), y: .value("Y", values[i]))
+                .annotation { Tag(color: .red) }
+                .annotation(position: .bottom, spacing: 8) { Tag(color: .blue) }
+        }
+    }
+
+    @ChartContentBuilder static var areas: some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            AreaMark(x: .value("X", i), y: .value("Y", values[i]))
+                .foregroundStyle(.gray.opacity(0.4))
+                .annotation { Tag(color: .red) }
+                .annotation(position: .overlay) { Tag(color: .black) }
+        }
+    }
+
+    @ChartContentBuilder static var sectors: some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            SectorMark(angle: .value("Y", values[i]), innerRadius: .ratio(0.5))
+                .foregroundStyle(by: .value("Name", names[i]))
+                .annotation(position: .overlay) { Tag(color: .black) }
+        }
+    }
+
+    @ChartContentBuilder static var rectangles: some ChartContent {
+        RectangleMark(xStart: .value("X", 1), xEnd: .value("X", 3), yStart: .value("Y", 1), yEnd: .value("Y", 3))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation { Tag(color: .red) }
+            .annotation(position: .overlay, alignment: .bottomLeading) { Tag(color: .black) }
+        RectangleMark(xStart: .value("X", 4), xEnd: .value("X", 5), yStart: .value("Y", 3), yEnd: .value("Y", 5))
+            .foregroundStyle(.gray.opacity(0.4))
+            .annotation(position: .bottom) { Text("12").font(.system(size: 10)) }
+            .annotation(position: .leading) { Tag(color: .green) }
+    }
+}
+struct AnnotationDomainChart: View {
+    enum Form { case labels, small, tall, points, widePoints, fixedDomain, pie, thinRing, smallRing }
+    var form: Form
+    typealias A = AnnotationChart
+    var body: some View { chart.chartLegend(.hidden) }
+    @ViewBuilder var chart: some View {
+        switch form {
+        case .labels: Chart { Self.labels }
+        case .small: Chart { Self.bars(10, 6, .top) }
+        case .tall: Chart { Self.bars(10, 24, .top) }
+        case .points: Chart { Self.lines(10, 6) }
+        case .widePoints: Chart { Self.lines(50, 20) }
+        case .fixedDomain: Chart { Self.padded }.chartYScale(domain: 0...6)
+        case .pie: Chart { Self.sectors(.ratio(0), .automatic) }.chartXAxis(.hidden).chartYAxis(.hidden)
+        case .thinRing: Chart { Self.sectors(.ratio(0.75), .automatic) }.chartXAxis(.hidden).chartYAxis(.hidden)
+        case .smallRing: Chart { Self.sectors(.inset(30), .ratio(0.8)) }.chartXAxis(.hidden).chartYAxis(.hidden)
+        }
+    }
+    @ChartContentBuilder static func bars(_ w: CGFloat, _ h: CGFloat, _ position: AnnotationPosition) -> some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            BarMark(x: .value("Name", A.names[i]), y: .value("Y", A.values[i])).foregroundStyle(.gray.opacity(0.4))
+                .annotation(position: position) { A.Tag(color: .red, width: w, height: h) }
+        }
+    }
+    @ChartContentBuilder static func lines(_ w: CGFloat, _ h: CGFloat) -> some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            LineMark(x: .value("X", i), y: .value("Y", A.values[i]))
+            PointMark(x: .value("X", i), y: .value("Y", A.values[i]))
+                .annotation { A.Tag(color: .red, width: w, height: h) }
+        }
+    }
+    @ChartContentBuilder static var labels: some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            BarMark(x: .value("Name", A.names[i]), y: .value("Y", A.values[i])).foregroundStyle(.gray.opacity(0.4))
+                .annotation { Text("\(Int(A.values[i]))").font(.system(size: 10)) }
+        }
+    }
+    @ChartContentBuilder static var padded: some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            BarMark(x: .value("Name", A.names[i]), y: .value("Y", A.values[i])).foregroundStyle(.gray.opacity(0.4))
+                .annotation(position: .top, overflowResolution: .init(x: .padScale, y: .padScale)) { A.Tag(color: .red, width: 10, height: 20) }
+        }
+    }
+    @ChartContentBuilder static func sectors(_ inner: MarkDimension, _ outer: MarkDimension) -> some ChartContent {
+        ForEach(0..<3, id: \.self) { i in
+            SectorMark(angle: .value("Y", A.values[i]), innerRadius: inner, outerRadius: outer)
+                .foregroundStyle(by: .value("Name", A.names[i]))
+                .annotation(position: .overlay) { A.Tag(color: .black) }
+        }
+    }
 }
 #else
 public enum ChartFixtures {

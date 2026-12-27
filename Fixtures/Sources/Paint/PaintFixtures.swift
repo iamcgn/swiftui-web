@@ -88,5 +88,239 @@ public enum PaintFixtures {
     /// The same in a window that is on screen and key (`capturesWindow`).
     public static let accentKey = Fixture("paint/accent-key", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }.capturesWindow()
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey]
+    public static let clippingForms = Fixture("paint/clipping-forms", size: CGSize(width: 480, height: 190)) {
+        let overlap = ZStack {
+            Color.red.frame(width: 50, height: 40).offset(x: -12)
+            Color.blue.frame(width: 50, height: 40).offset(x: 12)
+        }
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                // The even-odd rule: the inner square is a hole.
+                Color.red.frame(width: 70, height: 50)
+                    .clipShape(Path { $0.addRect(CGRect(x: 0, y: 0, width: 70, height: 50)); $0.addRect(CGRect(x: 20, y: 12, width: 30, height: 26)) }, style: FillStyle(eoFill: true))
+                Color.red.frame(width: 70, height: 50).modifier(LegacyCorner(radius: 12)).probe("corner")
+                Color.red.frame(width: 70, height: 50).modifier(LegacyCorner(radius: 12, antialiased: false))
+                // A radius past half the height.
+                Color.red.frame(width: 70, height: 30).modifier(LegacyCorner(radius: 40))
+                Color.red.frame(width: 70, height: 50).clipShape(Circle())
+                Color.red.frame(width: 70, height: 30).clipShape(Capsule(style: .continuous))
+            }
+            HStack(spacing: 10) {
+                // Content wider than its frame, clipped to it and not.
+                Color.green.frame(width: 100, height: 60).frame(width: 60, height: 40).clipped().probe("clipped")
+                Color.green.frame(width: 70, height: 50).clipShape(RoundedRectangle(cornerRadius: 16, style: .circular))
+                    .shadow(color: .black, radius: 3, x: 5, y: 0)
+                // One fade over two overlapping views, and each faded on its own.
+                overlap.opacity(0.5).frame(width: 80, height: 50)
+                ZStack {
+                    Color.red.frame(width: 50, height: 40).opacity(0.5).offset(x: -12)
+                    Color.blue.frame(width: 50, height: 40).opacity(0.5).offset(x: 12)
+                }
+                .frame(width: 80, height: 50)
+                overlap.opacity(0.5).opacity(0.5).frame(width: 80, height: 50)
+            }
+            HStack(spacing: 10) {
+                // A clip inside a clip, a clip that takes in an overlay, and a clipped stroke.
+                Color.orange.frame(width: 70, height: 40).clipShape(Circle()).frame(width: 90, height: 40).background(Color.gray).clipShape(Capsule())
+                Color.orange.frame(width: 70, height: 40).overlay(alignment: .topLeading) { Color.blue.frame(width: 30, height: 30).offset(x: -10, y: -10) }.modifier(LegacyCorner(radius: 10))
+                Circle().stroke(Color.purple, lineWidth: 12).frame(width: 40, height: 40).clipped()
+                Color.orange.frame(width: 70, height: 40).opacity(0)
+                Color.orange.frame(width: 70, height: 40).opacity(1.5).clipShape(Rectangle().offset(x: 20))
+            }
+        }
+        .probe("stack")
+    }
+
+    /// Background, overlay and border forms: several views in one layer, a layer larger than
+    /// its content, alignment guides inside a layer, styles in shapes, and borders of every width.
+    public static let layerForms = Fixture("paint/layer-forms", size: CGSize(width: 520, height: 260)) {
+        let hole = Path { $0.addRect(CGRect(x: 0, y: 0, width: 70, height: 40)); $0.addRect(CGRect(x: 20, y: 10, width: 30, height: 20)) }
+        return VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Color.red.frame(width: 70, height: 40).probe("many")
+                    .background(alignment: .bottomTrailing) {
+                        Color.blue.frame(width: 90, height: 30).probe("manyWide")
+                        Color.green.frame(width: 20, height: 50).probe("manyTall")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: .topLeading) {
+                        Color.blue.frame(width: 30, height: 10).probe("overA")
+                        Color.green.frame(width: 10, height: 30).probe("overB")
+                    }
+                Color.red.frame(width: 40, height: 20).probe("small")
+                    .background(alignment: .topLeading) { Color.blue.frame(width: 70, height: 40).probe("bigTopLeading") }
+                    .frame(width: 70, height: 40)
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: .top) { Color.blue.frame(width: 20, height: 10).alignmentGuide(.top) { _ in -6 }.alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("guided") }
+                Color.red.frame(width: 50, height: 24).background(Color.blue.padding(-8).probe("grown")).frame(width: 70, height: 40)
+            }
+            HStack(spacing: 14) {
+                Color.yellow.frame(width: 70, height: 40).border(Color.red)
+                Color.yellow.frame(width: 70, height: 40).border(Color.red, width: 6)
+                Color.yellow.frame(width: 70, height: 40).border(Color.red.opacity(0.5), width: 6)
+                Color.yellow.frame(width: 70, height: 40).border(Color.red, width: 30)
+                Color.yellow.frame(width: 70, height: 40).border(Color.red, width: 0)
+                Color.yellow.frame(width: 60, height: 30).border(Color.red, width: -5).frame(width: 70, height: 40)
+            }
+            HStack(spacing: 14) {
+                Color.clear.frame(width: 70, height: 40).background(Color.red, in: hole, fillStyle: FillStyle(eoFill: true))
+                Color.yellow.frame(width: 70, height: 40).overlay(Color.blue.opacity(0.5), in: Circle())
+                Color.clear.frame(width: 70, height: 40).background(in: Capsule()).backgroundStyle(Color.orange)
+                Color.clear.frame(width: 70, height: 40).background().backgroundStyle(Color.purple)
+                Color.yellow.frame(width: 70, height: 40).overlay(Color.blue.opacity(0.5))
+                    .border(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing), width: 5)
+            }
+            HStack(spacing: 14) {
+                // Guides set inside a layer: on the one view of the view form, on the leading edge
+                // of a builder's view, and two views with different top guides.
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(Color.blue.frame(width: 20, height: 10).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("guidedView"), alignment: .top)
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: .topLeading) { Color.blue.frame(width: 20, height: 10).alignmentGuide(.leading) { _ in -8 }.probe("guidedLeading") }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: .top) {
+                        Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }.probe("mergeA")
+                        Color.green.frame(width: 10, height: 20).alignmentGuide(.top) { _ in -12 }.probe("mergeB")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .background(alignment: .bottomLeading) {
+                        Color.blue.frame(width: 30, height: 10).alignmentGuide(.bottom) { _ in 0 }.probe("oneGuideA")
+                        Color.green.frame(width: 10, height: 20).probe("oneGuideB")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: .center) { Color.blue.frame(width: 20, height: 10).alignmentGuide(VerticalAlignment.center) { _ in 0 }.probe("guidedCenter") }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// Centre guides inside a layer of several views, and a guide of the app's own asked for by
+    /// a layer (`paint/layer-guides`). Row 0: a background of two views, one with a horizontal
+    /// centre guide; an overlay with a vertical one; both views guided; under `.topLeading`;
+    /// the same two views in a `ZStack` for reference. Row 1: an overlay aligned on a custom
+    /// guide: neither side sets it, the content sets it, the layer sets it, both set it; a
+    /// background of two views aligned on it.
+    public static let layerGuides = Fixture("paint/layer-guides", size: CGSize(width: 520, height: 180)) {
+        let mine = Alignment(horizontal: LayerGuide.column, vertical: .center)
+        return VStack(spacing: 24) {
+            HStack(spacing: 20) {
+                Color.red.frame(width: 70, height: 40).probe("c0")
+                    .background {
+                        Color.blue.frame(width: 60, height: 20).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("hA")
+                        Color.green.frame(width: 20, height: 50).probe("hB")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay {
+                        Color.blue.frame(width: 60, height: 20).alignmentGuide(VerticalAlignment.center) { _ in 0 }.probe("vA")
+                        Color.green.frame(width: 20, height: 50).probe("vB")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay {
+                        Color.blue.frame(width: 40, height: 20).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("bothA")
+                        Color.green.frame(width: 20, height: 30).alignmentGuide(HorizontalAlignment.center) { d in d.width }.probe("bothB")
+                    }
+                Color.red.frame(width: 70, height: 40)
+                    .background(alignment: .topLeading) {
+                        Color.blue.frame(width: 60, height: 20).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("cornerA")
+                        Color.green.frame(width: 20, height: 50).probe("cornerB")
+                    }
+                ZStack {
+                    Color.blue.frame(width: 60, height: 20).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.probe("zA")
+                    Color.green.frame(width: 20, height: 50).probe("zB")
+                }
+                .probe("z")
+            }
+            HStack(spacing: 20) {
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: mine) { Color.blue.frame(width: 20, height: 10).probe("none") }
+                Color.red.frame(width: 70, height: 40).alignmentGuide(LayerGuide.column) { _ in 10 }
+                    .overlay(alignment: mine) { Color.blue.frame(width: 20, height: 10).probe("content") }
+                Color.red.frame(width: 70, height: 40)
+                    .overlay(alignment: mine) { Color.blue.frame(width: 20, height: 10).alignmentGuide(LayerGuide.column) { _ in 0 }.probe("layer") }
+                Color.red.frame(width: 70, height: 40).alignmentGuide(LayerGuide.column) { _ in 10 }
+                    .overlay(alignment: mine) { Color.blue.frame(width: 20, height: 10).alignmentGuide(LayerGuide.column) { _ in 0 }.probe("both") }
+                Color.red.frame(width: 70, height: 40).alignmentGuide(LayerGuide.column) { _ in 10 }
+                    .background(alignment: mine) {
+                        Color.blue.frame(width: 30, height: 10).alignmentGuide(LayerGuide.column) { _ in 0 }.probe("groupA")
+                        Color.green.frame(width: 10, height: 50).probe("groupB")
+                    }
+            }
+        }
+        .probe("stack")
+    }
+
+/// The semantic shape styles and their levels (`paint/semantic-styles`), in the light
+    /// appearance over white and in the dark one over black. Row 0: foreground, background,
+    /// tint, fill, separator, link, placeholder, primary, windowBackground. Row 1: the
+    /// secondary level of each (the fifth level in primary's place). The selection style is left
+    /// out: off screen it is the grey of a window that is not key (220, and 70 in the dark). Row 2: tint's third and fourth levels and half opacity, fill's
+    /// third and fourth, background's third, foreground's third, fourth and fifth.
+    public static let semanticStyles = Fixture("paint/semantic-styles", size: CGSize(width: 400, height: 200)) {
+        VStack(spacing: 0) {
+            SemanticStyleGrid().background(Color.white)
+            SemanticStyleGrid().background(Color.black).environment(\.colorScheme, .dark)
+        }
+        .probe("halves")
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, clippingForms, semanticStyles, layerForms, layerGuides]
+}
+
+/// A guide of the app's own for `paint/layer-guides`: a view's leading edge by default.
+private enum LayerGuideColumn: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.leading] }
+}
+
+private enum LayerGuide {
+    static let column = HorizontalAlignment(LayerGuideColumn.self)
+}
+
+/// `cornerRadius(_:antialiased:)`, deprecated on Apple's side: reached through a protocol so the
+/// fixtures build without the deprecation's diagnostic.
+private protocol CornerClipping {
+    func clip(_ content: AnyView, radius: CGFloat, antialiased: Bool) -> AnyView
+}
+
+private struct DeprecatedCornerClipping: CornerClipping {
+    @available(*, deprecated)
+    func clip(_ content: AnyView, radius: CGFloat, antialiased: Bool) -> AnyView {
+        AnyView(content.cornerRadius(radius, antialiased: antialiased))
+    }
+}
+
+private struct LegacyCorner: ViewModifier {
+    var radius: CGFloat
+    var antialiased = true
+    func body(content: Content) -> some View {
+        (DeprecatedCornerClipping() as any CornerClipping).clip(AnyView(content), radius: radius, antialiased: antialiased)
+    }
+}
+
+/// One appearance's half of `paint/semantic-styles`.
+private struct SemanticStyleGrid: View {
+    private var rows: [[AnyShapeStyle]] {
+        [
+            [AnyShapeStyle(.foreground), AnyShapeStyle(.background), AnyShapeStyle(.tint), AnyShapeStyle(.fill), AnyShapeStyle(.separator),
+             AnyShapeStyle(.link), AnyShapeStyle(.placeholder), AnyShapeStyle(.primary), AnyShapeStyle(.windowBackground)],
+            [AnyShapeStyle(.foreground.secondary), AnyShapeStyle(.background.secondary), AnyShapeStyle(.tint.secondary), AnyShapeStyle(.fill.secondary),
+             AnyShapeStyle(.separator.secondary), AnyShapeStyle(.link.secondary), AnyShapeStyle(.placeholder.secondary), AnyShapeStyle(.quinary),
+             AnyShapeStyle(.windowBackground.secondary)],
+            [AnyShapeStyle(.tint.tertiary), AnyShapeStyle(.tint.quaternary), AnyShapeStyle(.tint.opacity(0.5)), AnyShapeStyle(.fill.tertiary),
+             AnyShapeStyle(.fill.quaternary), AnyShapeStyle(.background.tertiary), AnyShapeStyle(.foreground.tertiary), AnyShapeStyle(.foreground.quaternary),
+             AnyShapeStyle(.foreground.quinary)],
+        ]
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(0..<3, id: \.self) { row in
+                HStack(spacing: 6) {
+                    ForEach(0..<9, id: \.self) { column in
+                        Rectangle().fill(rows[row][column]).frame(width: 36, height: 22)
+                    }
+                }
+            }
+        }
+        .frame(width: 400, height: 100)
+    }
 }

@@ -166,21 +166,36 @@ func _grouped(_ n: Int) -> String {
     return (n < 0 ? "-" : "") + String(out.reversed())
 }
 
-/// Temporal axis labels: the unit's natural short form (months as "Jan", days as "12",
-/// years as "2026", hours as "3 PM").
-package func _formatDate(_ date: Date, unit: Calendar.Component?) -> String {
+/// Temporal axis labels: the unit's short form (months as "Jan", days and weeks as "Jan 12",
+/// years as "2026", hours as "3 PM"); a date with no unit as its day.
+///
+/// Marks by the minute read "7:05 AM" and those by the second "7:00:05 AM", the whole hours
+/// among them too ("7:00 AM"); `year` adds the year to a month ("Dec 2025") or a day
+/// ("Dec 21, 2025"), as Swift Charts does when an axis's marks fall in more than one year
+/// (measured, `charts/date-forms`).
+package func _formatDate(_ date: Date, unit: Calendar.Component?, year: Bool = false) -> String {
     let calendar = Calendar.current
-    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+    func two(_ n: Int) -> String { (n < 10 ? "0" : "") + String(n) }
     switch unit ?? .day {
     case .year: return String(components.year ?? 0)
-    case .month: return _monthNames[max(0, min(11, (components.month ?? 1) - 1))]
-    case .hour, .minute:
+    case .month:
+        let month = _monthNames[max(0, min(11, (components.month ?? 1) - 1))]
+        return year ? "\(month) \(components.year ?? 0)" : month
+    case .hour, .minute, .second:
         let hour = components.hour ?? 0
         let minute = components.minute ?? 0
         let twelve = hour % 12 == 0 ? 12 : hour % 12
         let suffix = hour < 12 ? "AM" : "PM"
-        return minute == 0 ? "\(twelve) \(suffix)" : "\(twelve):\(minute < 10 ? "0" : "")\(minute)"
-    default: return String(components.day ?? 0)
+        // "7 AM" with the narrow no-break space the system's formatter writes.
+        if unit == .second { return "\(twelve):\(two(minute)):\(two(components.second ?? 0))\u{202F}\(suffix)" }
+        if unit == .minute || minute != 0 { return "\(twelve):\(two(minute))\u{202F}\(suffix)" }
+        return "\(twelve)\u{202F}\(suffix)"
+    // A day or a week's start, as Swift Charts labels it: "Jan 18".
+    default:
+        if unit == nil { return String(components.day ?? 0) }
+        let day = "\(_monthNames[max(0, min(11, (components.month ?? 1) - 1))]) \(components.day ?? 0)"
+        return year ? "\(day), \(components.year ?? 0)" : day
     }
 }
 

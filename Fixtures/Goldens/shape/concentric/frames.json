@@ -1,0 +1,15 @@
+{
+  "fixture" : "shape\/concentric",
+  "frames" : {
+    "grid" : {
+      "height" : 170,
+      "width" : 530,
+      "x" : 10,
+      "y" : 15
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 550
+  }
+}

@@ -445,7 +445,14 @@ package final class AspectRatioNode<Content: View>: UnaryLayoutModifierNode<Cont
         let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }
         let ratio: CGFloat
         if let explicit = modifier.aspectRatio {
-            ratio = explicit
+            // A negative ratio counts as its size, and a ratio of zero fits as no width at the
+            // offered height (measured, `layout/aspect-ratio-forms`: -2 in 50 × 40 is 50 × 25,
+            // 0 is 0 × 40).
+            ratio = abs(explicit)
+            if ratio == 0 {
+                guard modifier.contentMode == .fit, width != nil, let height else { return proposal }
+                return ProposedViewSize(width: 0, height: height)
+            }
         } else {
             let ideal = target.sizeThatFits(.unspecified)
             guard ideal.width > 0, ideal.height > 0 else { return proposal }

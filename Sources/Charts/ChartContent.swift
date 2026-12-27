@@ -45,6 +45,9 @@ public struct _MarkRecord {
     package var zLabel: String?
     package var xUnit: Calendar.Component?
     package var yUnit: Calendar.Component?
+    /// Whether the x and y values were given as whole numbers (`Int` data).
+    package var xWhole = false
+    package var yWhole = false
     /// The series the mark belongs to (`foregroundStyle(by:)`): the scale's label and the value.
     package var seriesLabel: String?
     package var series: String?
@@ -62,6 +65,10 @@ public struct _MarkRecord {
     /// the last bar's end in a stack, and the first bar's start too in a centred one.
     package var roundsStart = false
     package var roundsEnd = true
+    /// Set by the stacking pass on the marks it places.
+    package var stacked = false
+    /// Whether another mark is in the same stack (set by the stacking pass).
+    package var sharesStack = false
     package var lineStyle: StrokeStyle?
     package var interpolation: InterpolationMethod = .linear
     package var symbol: _SymbolShape = .circle
@@ -280,12 +287,33 @@ public struct _ModifiedChartContent<C: ChartContent>: ChartContent {
 }
 
 /// How a line or area connects its points.
-public enum InterpolationMethod: Hashable, Sendable, CustomStringConvertible {
-    case linear, monotone, catmullRom, cardinal, stepStart, stepCenter, stepEnd
+public struct InterpolationMethod: Hashable, Sendable, CustomStringConvertible {
+    package enum Kind: Hashable, Sendable { case linear, monotone, catmullRom, cardinal, stepStart, stepCenter, stepEnd }
+    package var kind: Kind
+    /// The Catmull-Rom spline's alpha (0.5 unless given) or the cardinal spline's tension (0).
+    package var parameter: Double
+
+    package init(_ kind: Kind, parameter: Double = 0) {
+        self.kind = kind
+        self.parameter = parameter
+    }
+
+    public static let linear = InterpolationMethod(.linear)
+    public static let monotone = InterpolationMethod(.monotone)
+    public static let catmullRom = InterpolationMethod(.catmullRom, parameter: 0.5)
+    public static let cardinal = InterpolationMethod(.cardinal)
+    public static let stepStart = InterpolationMethod(.stepStart)
+    public static let stepCenter = InterpolationMethod(.stepCenter)
+    public static let stepEnd = InterpolationMethod(.stepEnd)
+
+    /// A Catmull-Rom spline: alpha 0 is the uniform one, 0.5 centripetal, 1 chordal.
+    public static func catmullRom(alpha: Double) -> InterpolationMethod { InterpolationMethod(.catmullRom, parameter: alpha) }
+    /// A cardinal spline: tension 0 is the loosest, 1 gives straight segments.
+    public static func cardinal(tension: Double) -> InterpolationMethod { InterpolationMethod(.cardinal, parameter: tension) }
 
     /// The method's name ("linear", "catmullRom").
     public var description: String {
-        switch self {
+        switch kind {
         case .linear: return "linear"
         case .monotone: return "monotone"
         case .catmullRom: return "catmullRom"
@@ -340,7 +368,8 @@ public enum AnnotationPosition: Hashable, Sendable {
     case automatic, overlay, top, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
 }
 
-/// What an annotation does past the plot's edge (accepted; annotations are not moved).
+/// What an annotation does past the plot's edge: `fit` moves it back inside; left automatic it
+/// widens a domain the chart chooses, and is otherwise drawn where it falls.
 public struct AnnotationOverflowResolution: Sendable {
     /// How an annotation that overflows is resolved along one axis.
     public struct Strategy: Equatable, Sendable {

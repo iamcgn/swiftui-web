@@ -14,6 +14,15 @@ public struct PaintContext {
     /// colour filters, blend modes): each painted leaf wraps its own drawing in these groups,
     /// outermost first, unless a compositing group collects the subtree into one.
     public var effects: [PendingEffect] = []
+    /// Masks the ancestors applied under an effect that spreads (a shadow, a blur): each
+    /// painted element is masked on its own, inside its effects, so every element of a masked
+    /// stack casts its own shadow (measured, `effects/mask-effects`).
+    public var elementMasks: [ElementMask] = []
+    /// Clips the ancestors applied under an effect that spreads, likewise: each element is
+    /// clipped on its own inside its effects (`clipShape` and `clipped` under a shadow).
+    public var elementClips: [DisplayCommand] = []
+    /// Whether an element has a mask or a clip of its own to draw inside.
+    public var confinesElements: Bool { !elementMasks.isEmpty || !elementClips.isEmpty }
     /// A colour that replaces every text's (a list's selected row in a focused list paints
     /// its text white); nil for the texts' own.
     public var foregroundOverride: RGBA?
@@ -47,6 +56,8 @@ public struct PaintContext {
         child.visibleRect = visibleRect
         child.clipRect = clipRect
         child.effects = effects
+        child.elementMasks = elementMasks
+        child.elementClips = elementClips
         child.foregroundOverride = foregroundOverride
         child.rasterized = rasterized
         return child
@@ -57,7 +68,7 @@ public struct PaintContext {
     /// draws nothing.
     /// `composite` says the drawing is a group's composite rather than one element's.
     public func withEffects(_ bounds: CGRect, into list: inout DisplayList, composite: Bool = false, _ body: (inout DisplayList) -> Void) {
-        guard !effects.isEmpty else {
+        guard !effects.isEmpty || confinesElements else {
             body(&list)
             return
         }
@@ -68,10 +79,16 @@ public struct PaintContext {
         guard list.commands.count > mark else { return }
         let painted = list.paintedExtent(from: mark)
         let box = painted.isNull ? bounds : bounds.union(painted)
-        let inner = Array(list.commands[mark...])
+        var inner = Array(list.commands[mark...])
         list.commands.removeSubrange(mark...)
-        let narrow = rasterized && !composite && effects.contains { if case .shadow = $0 { return true } else { return false } }
+
+        // An element cut by a clip of its own is no longer the simple shape it was.
+        let narrow = rasterized && !composite && !confinesElements && effects.contains { if case .shadow = $0 { return true } else { return false } }
             && PaintContext.drawsOneSimpleShape(inner)
+        if !elementClips.isEmpty { inner = [.save] + elementClips + inner + [.restore] }
+        for mask in elementMasks {
+            inner = [.beginMask(bounds: mask.bounds)] + mask.commands + [.beginMasked] + inner + [.endGroup]
+        }
         for effect in PaintContext.layered(effects) { list.append(effect.begin(bounds: box, narrowShadow: narrow)) }
         list.commands += inner
         for _ in effects { list.append(.endGroup) }
@@ -123,6 +140,18 @@ extension PaintContext {
             }
         }
         return found
+    }
+}
+
+/// A mask applied to each element on its own (see `PaintContext.elementMasks`): the mask's
+/// drawing and the bounds it is drawn over.
+public struct ElementMask: Equatable, Sendable {
+    public var bounds: CGRect
+    public var commands: [DisplayCommand]
+
+    public init(bounds: CGRect, commands: [DisplayCommand]) {
+        self.bounds = bounds
+        self.commands = commands
     }
 }
 

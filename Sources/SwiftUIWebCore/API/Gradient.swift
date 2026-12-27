@@ -16,6 +16,13 @@ public struct Gradient: Hashable, Sendable {
 
     public var stops: [Stop]
 
+    /// Set by `colorSpace(.device)`: the stops are mixed in sRGB as they stand, not
+    /// perceptually (measured, `gradient/color-space`).
+    package var _device = false
+    /// Set on the stops of a colour's own gradient (`Color.gradient` in a gradient of another
+    /// kind): the stops are worked out from the colour as it resolves.
+    package var _colorSource: Color?
+
     /// Creates a gradient from an array of color stops.
     public init(stops: [Stop]) { self.stops = stops }
 
@@ -53,15 +60,40 @@ public struct _ModifiedGradientStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedSty
     package var base: Base
     package var alpha: Double = 1
     package var rect: CGRect?
+    /// The hierarchical level asked of the base (`secondary` is 1 … `quinary` 4; 0 for none).
+    package var level = 0
 
+    /// What is left of the base's alpha: the opacity, and the level's share (0.5, 0.25, 0.18,
+    /// 0.18) unless the base has colours of its own for its levels (`_LeveledStyle`).
     package var _alpha: Double { alpha }
-    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { base.resolveColor(in: environment) }
+    package func _alpha(in environment: EnvironmentValues) -> Double {
+        guard level > 0 else { return alpha }
+        if let leveled = base as? any _LeveledStyle, leveled._resolveColor(level: level, in: environment) != nil { return alpha }
+        return alpha * [1, 0.5, 0.25, 0.18, 0.18][min(level, 4)]
+    }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
+        if level > 0, let leveled = base as? any _LeveledStyle, let color = leveled._resolveColor(level: level, in: environment) { return color }
+        return base.resolveColor(in: environment)
+    }
+}
+
+/// A style whose hierarchical levels are colours of its own rather than shares of its alpha:
+/// the foreground style's are the label colours, the fill style's its own ladder, the window
+/// background keeps its colour (measured on macOS 27, `paint/semantic-styles`). Nil where a
+/// level is a share of the alpha after all.
+package protocol _LeveledStyle {
+    func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA?
 }
 
 /// A style wrapping another with an alpha (`resolveColor` unwraps it).
 package protocol _ModifiedStyle {
     var _alpha: Double { get }
+    func _alpha(in environment: EnvironmentValues) -> Double
     func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA
+}
+
+extension _ModifiedStyle {
+    package func _alpha(in environment: EnvironmentValues) -> Double { _alpha }
 }
 
 extension _ModifiedGradientStyle: _GradientStyle {
@@ -71,10 +103,11 @@ extension _ModifiedGradientStyle: _GradientStyle {
                 // A flat base (`Color.red.secondary`): two stops of its colour along the bounds,
                 // since a one-stop gradient between equal points paints nothing in Canvas2D
                 // (seen in the browser, `gradient/hierarchy`).
-                let color = base.resolveColor(in: environment)
+                let color = _resolveBaseColor(in: environment)
                 return DisplayGradient(kind: .linear(start: bounds.origin, end: CGPoint(x: bounds.maxX + 1, y: bounds.minY)),
                                        stops: [DisplayGradient.Stop(location: 0, color: color), DisplayGradient.Stop(location: 1, color: color)])
             }()
+        let alpha = _alpha(in: environment)
         if alpha != 1 { gradient.stops = gradient.stops.map { DisplayGradient.Stop(location: $0.location, color: $0.color.multiplyingAlpha(by: alpha)) } }
         return gradient
     }
@@ -84,7 +117,7 @@ extension _ModifiedGradientStyle: _GradientStyle {
             list.append(.fillGradient(path, _resolveGradient(in: bounds, environment: environment), eoFill: eoFill))
             return
         }
-        mesh._fill(path, in: frame(in: bounds), eoFill: eoFill, environment: environment, scale: scale, alpha: alpha, into: &list)
+        mesh._fill(path, in: frame(in: bounds), eoFill: eoFill, environment: environment, scale: scale, alpha: _alpha(in: environment), into: &list)
     }
 
     package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
@@ -92,7 +125,7 @@ extension _ModifiedGradientStyle: _GradientStyle {
             list.append(.strokeGradient(path, style: style, _resolveGradient(in: bounds, environment: environment)))
             return
         }
-        mesh._stroke(path, style: style, in: frame(in: bounds), environment: environment, scale: scale, alpha: alpha, into: &list)
+        mesh._stroke(path, style: style, in: frame(in: bounds), environment: environment, scale: scale, alpha: _alpha(in: environment), into: &list)
     }
 
     private func frame(in bounds: CGRect) -> CGRect {
@@ -130,19 +163,13 @@ public struct HierarchicalShapeStyleModifier<Base: ShapeStyle>: ShapeStyle, _Mod
         self.level = level
     }
 
-    /// The opacity each level draws its base at.
-    nonisolated package var _alpha: Double {
-        switch level {
-        case 1: 0.5
-        case 2: 0.25
-        default: 0.18
-        }
-    }
+    /// The base at this level: a share of its alpha (0.5, 0.25, 0.18, 0.18), or the base's own
+    /// colour for the level where it has one (`_LeveledStyle`).
+    nonisolated var _faded: _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, level: level) }
 
-    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { base.resolveColor(in: environment) }
-
-    /// The same drawing as the base at this level's opacity.
-    nonisolated var _faded: _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: _alpha) }
+    nonisolated package var _alpha: Double { [1, 0.5, 0.25, 0.18, 0.18][min(max(level, 0), 4)] }
+    package func _alpha(in environment: EnvironmentValues) -> Double { _faded._alpha(in: environment) }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { _faded._resolveBaseColor(in: environment) }
 }
 
 extension HierarchicalShapeStyleModifier: _GradientStyle {
@@ -160,12 +187,17 @@ extension HierarchicalShapeStyleModifier: _GradientStyle {
 }
 
 extension _ModifiedGradientStyle {
-    nonisolated public func opacity(_ opacity: Double) -> _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: alpha * opacity, rect: rect) }
-    nonisolated public func `in`(_ rect: CGRect) -> _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: alpha, rect: rect) }
-    nonisolated public var secondary: _ModifiedGradientStyle<Base> { opacity(0.5) }
-    nonisolated public var tertiary: _ModifiedGradientStyle<Base> { opacity(0.25) }
-    nonisolated public var quaternary: _ModifiedGradientStyle<Base> { opacity(0.18) }
-    nonisolated public var quinary: _ModifiedGradientStyle<Base> { opacity(0.18) }
+    nonisolated public func opacity(_ opacity: Double) -> _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: alpha * opacity, rect: rect, level: level) }
+    nonisolated public func `in`(_ rect: CGRect) -> _ModifiedGradientStyle<Base> { _ModifiedGradientStyle(base: base, alpha: alpha, rect: rect, level: level) }
+    /// A level on a style that has none yet; a second level on top of one is a further share
+    /// of the alpha, as before.
+    nonisolated private func leveled(_ next: Int) -> _ModifiedGradientStyle<Base> {
+        level == 0 ? _ModifiedGradientStyle(base: base, alpha: alpha, rect: rect, level: next) : opacity([1, 0.5, 0.25, 0.18, 0.18][next])
+    }
+    nonisolated public var secondary: _ModifiedGradientStyle<Base> { leveled(1) }
+    nonisolated public var tertiary: _ModifiedGradientStyle<Base> { leveled(2) }
+    nonisolated public var quaternary: _ModifiedGradientStyle<Base> { leveled(3) }
+    nonisolated public var quinary: _ModifiedGradientStyle<Base> { leveled(4) }
 }
 
 /// A type-erased shape style.
@@ -208,6 +240,8 @@ extension Gradient {
     /// off), and Canvas2D blends in sRGB, so each pair of stops is expanded into sub-stops
     /// interpolated in Oklab that the painter joins with short sRGB segments.
     @MainActor package func resolvedStops(in environment: EnvironmentValues) -> [DisplayGradient.Stop] {
+        if let color = _colorSource { return AnyGradient.colorStops(color, in: environment) }
+        if _device { return resolvedDeviceStops(in: environment) }
         let resolved = stops.map { DisplayGradient.Stop(location: Double(min(max($0.location, 0), 1)), color: $0.color.resolve(in: environment)) }
         guard resolved.count > 1 else { return resolved }
         if let cached = Self.subdividedStops[resolved] { return cached }
@@ -310,8 +344,13 @@ extension UnitPoint {
 
 extension LinearGradient: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
-        DisplayGradient(kind: .linear(start: startPoint._resolve(in: bounds, environment: environment), end: endPoint._resolve(in: bounds, environment: environment)),
-                        stops: gradient.resolvedStops(in: environment))
+        let start = startPoint._resolve(in: bounds, environment: environment)
+        var end = endPoint._resolve(in: bounds, environment: environment)
+        // Both points at one place: the first colour to its left, the last to its right
+        // (measured, `gradient/forms`). A browser gradient of no length paints nothing, so
+        // the end is set a hair to the right.
+        if start == end { end.x += 1e-3 }
+        return DisplayGradient(kind: .linear(start: start, end: end), stops: gradient.resolvedStops(in: environment))
     }
 }
 
@@ -341,7 +380,11 @@ public struct RadialGradient: ShapeStyle, Sendable {
 extension RadialGradient: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
         let c = center._resolve(in: bounds, environment: environment)
-        return DisplayGradient(kind: .radial(center: c, startRadius: startRadius, endRadius: endRadius), stops: gradient.resolvedStops(in: environment))
+        // Radii that are equal leave the last colour outside them (both zero: everywhere;
+        // measured, `gradient/forms`). A browser gradient between equal circles paints
+        // nothing, so the end is a hair larger.
+        let end = endRadius == startRadius ? startRadius + 1e-3 : endRadius
+        return DisplayGradient(kind: .radial(center: c, startRadius: startRadius, endRadius: end), stops: gradient.resolvedStops(in: environment))
     }
 }
 
@@ -434,13 +477,57 @@ extension AngularGradient: _GradientStyle {
     package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
         let c = center._resolve(in: bounds, environment: environment)
         // A partial sweep compresses the stops into its angular range and leaves the rest at the end colour.
-        let sweep = (endAngle.radians - startAngle.radians) / (2 * Double.pi)
+        var sweep = (endAngle.radians - startAngle.radians) / (2 * Double.pi)
         var stops = gradient.resolvedStops(in: environment)
-        if sweep < 0.9999, sweep > 0 {
-            stops = stops.map { DisplayGradient.Stop(location: $0.location * sweep, color: $0.color) }
-            if let last = stops.last { stops.append(DisplayGradient.Stop(location: 1, color: last.color)) }
+        // The painters draw a sweep as wedges between stops: stops mixed in sRGB as they stand
+        // (`colorSpace(.device)`) are cut as finely as the perceptual ones are.
+        if gradient._device || gradient._colorSource != nil, stops.count > 1 {
+            var fine: [DisplayGradient.Stop] = [stops[0]]
+            for (a, b) in zip(stops, stops.dropFirst()) {
+                guard b.location > a.location, a.color != b.color else { fine.append(b); continue }
+                for i in 1...Gradient.subdivisions {
+                    let t = Double(i) / Double(Gradient.subdivisions)
+                    func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+                    let color = i == Gradient.subdivisions ? b.color : RGBA(red: mix(a.color.red, b.color.red), green: mix(a.color.green, b.color.green),
+                                                                            blue: mix(a.color.blue, b.color.blue), alpha: mix(a.color.alpha, b.color.alpha))
+                    fine.append(DisplayGradient.Stop(location: a.location + (b.location - a.location) * t, color: color))
+                }
+            }
+            stops = fine
         }
-        return DisplayGradient(kind: .angular(center: c, startAngle: startAngle.radians), stops: stops)
+        // Measured on macOS 27.0.1 (`gradient/forms`). An end before the start is the same
+        // sweep from the end with the stops reversed. Over part of a turn, the rest is halved:
+        // the half after the end keeps the end's colour, the half before the start the
+        // start's. Over more than a turn, the last turn shows.
+        var start = startAngle.radians
+        if sweep < 0 {
+            stops = stops.reversed().map { DisplayGradient.Stop(location: 1 - $0.location, color: $0.color) }
+            start = endAngle.radians
+            sweep = -sweep
+        }
+        if sweep < 0.9999, sweep > 0, let first = stops.first, let last = stops.last {
+            let half = sweep + (1 - sweep) / 2
+            stops = stops.map { DisplayGradient.Stop(location: $0.location * sweep, color: $0.color) }
+            stops.append(DisplayGradient.Stop(location: sweep, color: last.color))
+            stops.append(DisplayGradient.Stop(location: half, color: last.color))
+            stops.append(DisplayGradient.Stop(location: half, color: first.color))
+            stops.append(DisplayGradient.Stop(location: 1, color: first.color))
+        } else if sweep > 1.0001, let last = stops.last {
+            let from = 1 - 1 / sweep
+            var shown: [DisplayGradient.Stop] = []
+            for (a, b) in zip(stops, stops.dropFirst()) where b.location > from && a.location <= from {
+                let t = b.location > a.location ? (from - a.location) / (b.location - a.location) : 1
+                func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+                shown = [DisplayGradient.Stop(location: 0, color: RGBA(red: mix(a.color.red, b.color.red), green: mix(a.color.green, b.color.green),
+                                                                       blue: mix(a.color.blue, b.color.blue), alpha: mix(a.color.alpha, b.color.alpha)))]
+            }
+            if shown.isEmpty { shown = [DisplayGradient.Stop(location: 0, color: (stops.first { $0.location > from } ?? last).color)] }
+            shown += stops.filter { $0.location > from }.map { DisplayGradient.Stop(location: min(1, ($0.location - from) * sweep), color: $0.color) }
+            if let end = shown.last, end.location < 1 { shown.append(DisplayGradient.Stop(location: 1, color: end.color)) }
+            stops = shown
+            start += sweep * 2 * Double.pi
+        }
+        return DisplayGradient(kind: .angular(center: c, startAngle: start), stops: stops)
     }
 }
 
@@ -671,8 +758,12 @@ package enum _MeshCache {
 
 /// A gradient as a shape style: `Color.gradient` (Docs/coverage.md: 3 apps, bar and line
 /// marks filled `color.gradient`), or a `Gradient` wrapped for a style. It runs from the top of
-/// the bounds to the bottom; a colour's gradient goes from the colour a little lightened at the
-/// top to the colour itself at the bottom (approximate: SwiftUI's is as subtle).
+/// the bounds to the bottom. A colour's gradient is as measured on macOS 27 over 400 colours
+/// (`gradient/color-gradient`, Docs/elements/Gradient.md), each channel within a level: by
+/// the colour's luma (Rec. 709 weights on the encoded components) it runs from a lighter
+/// colour at the top to the colour itself 70 % of the way down, or, for a light colour (luma
+/// from 0.75), from the colour 30 % of the way down to a darker one at the bottom; the stops
+/// are mixed in sRGB.
 public struct AnyGradient: ShapeStyle, Hashable, Sendable {
     package enum Source: Hashable, Sendable {
         case gradient(Gradient)
@@ -701,12 +792,27 @@ extension AnyGradient: _GradientStyle {
         case .gradient(let gradient):
             return DisplayGradient(kind: kind, stops: gradient.resolvedStops(in: environment))
         case .color(let color):
-            let base = color.resolve(in: environment)
-            let mix = 0.15
-            let top = RGBA(red: base.red + (1 - base.red) * mix, green: base.green + (1 - base.green) * mix,
-                           blue: base.blue + (1 - base.blue) * mix, alpha: base.alpha)
-            return DisplayGradient(kind: kind, stops: [DisplayGradient.Stop(location: 0, color: top), DisplayGradient.Stop(location: 1, color: base)])
+            return DisplayGradient(kind: kind, stops: Self.colorStops(color, in: environment))
         }
+    }
+
+    /// The stops of a colour's gradient, mixed in sRGB as they stand. A gradient of another
+    /// kind made from one runs through the same stops (measured, `gradient/color-gradient-kinds`:
+    /// a radial one is lighter at its centre, an angular one where it starts).
+    @MainActor package static func colorStops(_ color: Color, in environment: EnvironmentValues) -> [DisplayGradient.Stop] {
+        let base = color.resolve(in: environment)
+        let luma = 0.2126 * base.red + 0.7152 * base.green + 0.0722 * base.blue
+        // The end's channel is the colour's plus k, less a of the luma and b of the channel.
+        func end(_ k: Double, _ a: Double, _ b: Double) -> RGBA {
+            func channel(_ v: Double) -> Double { min(max(v + k - a * luma - b * v, 0), 1) }
+            return RGBA(red: channel(base.red), green: channel(base.green), blue: channel(base.blue), alpha: base.alpha)
+        }
+        func stop(_ location: Double, _ color: RGBA) -> DisplayGradient.Stop { DisplayGradient.Stop(location: location, color: color) }
+        if luma >= 0.75 {
+            return [stop(0, base), stop(0.3, base), stop(1, end(0, 0.175, -0.075))]
+        }
+        let lighter = luma < 0.25 ? end(0.2, 0.16, 0.04) : luma < 0.5 ? end(0.25, 0.15, 0.10) : end(0.3, 0.14, 0.16)
+        return [stop(0, lighter), stop(0.7, base), stop(1, base)]
     }
 }
 
@@ -729,21 +835,65 @@ extension ShapeStyle where Self == LinearGradient {
     public static func linearGradient(_ gradient: AnyGradient, startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient {
         switch gradient.source {
         case .gradient(let stops): return LinearGradient(gradient: stops, startPoint: startPoint, endPoint: endPoint)
-        case .color(let color): return LinearGradient(colors: [color, color], startPoint: startPoint, endPoint: endPoint)
+        case .color: return LinearGradient(gradient: gradient._stops, startPoint: startPoint, endPoint: endPoint)
         }
+    }
+}
+
+extension AnyGradient {
+    /// The stops a gradient of another kind is made from: a `Gradient`'s own (with its colour
+    /// space), a colour's marked to be worked out from the colour.
+    package var _stops: Gradient {
+        switch source {
+        case .gradient(let gradient): return gradient
+        case .color(let color):
+            var gradient = Gradient(colors: [color, color])
+            gradient._colorSource = color
+            return gradient
+        }
+    }
+}
+
+extension ShapeStyle where Self == RadialGradient {
+    public static func radialGradient(_ gradient: AnyGradient, center: UnitPoint = .center, startRadius: CGFloat = 0, endRadius: CGFloat) -> RadialGradient {
+        RadialGradient(gradient: gradient._stops, center: center, startRadius: startRadius, endRadius: endRadius)
+    }
+}
+
+extension ShapeStyle where Self == EllipticalGradient {
+    public static func ellipticalGradient(_ gradient: AnyGradient, center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) -> EllipticalGradient {
+        EllipticalGradient(gradient: gradient._stops, center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction)
+    }
+}
+
+extension ShapeStyle where Self == AngularGradient {
+    public static func angularGradient(_ gradient: AnyGradient, center: UnitPoint = .center, startAngle: Angle, endAngle: Angle) -> AngularGradient {
+        AngularGradient(gradient: gradient._stops, center: center, startAngle: startAngle, endAngle: endAngle)
+    }
+    public static func conicGradient(_ gradient: AnyGradient, center: UnitPoint = .center, angle: Angle = .zero) -> AngularGradient {
+        AngularGradient(gradient: gradient._stops, center: center, angle: angle)
     }
 }
 
 // MARK: - Interpolation colour space
 
 extension Gradient {
-    /// The gradient with its colours interpolated in `space`. A browser's canvas mixes the
-    /// stops in its own space, so the gradient draws as before.
-    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient { AnyGradient(self) }
+    /// The gradient with its colours interpolated in `space`: perceptually (the default of a
+    /// plain gradient) or in sRGB as the stops stand (measured, `gradient/color-space`).
+    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient {
+        var gradient = self
+        gradient._device = !space.perceptual
+        return AnyGradient(gradient)
+    }
 }
 
 extension AnyGradient {
-    /// The gradient with its colours interpolated in `space`. A browser's canvas mixes the
-    /// stops in its own space, so the gradient draws as before.
-    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient { self }
+    /// The gradient with its colours interpolated in `space`: perceptually (the default of a
+    /// plain gradient) or in sRGB as the stops stand (measured, `gradient/color-space`).
+    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient {
+        switch source {
+        case .gradient(let gradient): return gradient.colorSpace(space)
+        case .color: return self
+        }
+    }
 }

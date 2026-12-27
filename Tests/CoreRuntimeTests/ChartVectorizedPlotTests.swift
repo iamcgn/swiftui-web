@@ -34,6 +34,26 @@ private let plotSales = [
         }
     }
 
+    /// The rectangles the chart's symbols (its annotations) fill, in the chart's space.
+    private func tags(_ chart: some View) -> [CGRect] {
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(chart.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden).frame(width: 320, height: 240))
+        runtime.layout(in: CGSize(width: 320, height: 240))
+        var stack: [CGAffineTransform] = [], current = CGAffineTransform.identity
+        var rects: [CGRect] = []
+        for command in runtime.render(scale: 2).commands {
+            switch command {
+            case .save: stack.append(current)
+            case .restore: current = stack.popLast() ?? .identity
+            case .concat(let t): current = t.concatenating(current)
+            case .fillRect(let rect, _): rects.append(rect.applying(current))
+            default: break
+            }
+        }
+        return rects
+    }
+
     private func records(_ content: some ChartContent) -> [_MarkRecord] {
         var records: [_MarkRecord] = []
         content._collect(into: &records)
@@ -99,6 +119,94 @@ private let plotSales = [
         #expect(bars.map(\.width) == [.fixed(1), .fixed(0.5), .fixed(0.25)])
         let literal = records(BarPlot(plotSales, x: .value("Month", \.month), y: .value("Units", \.units), width: 12))
         #expect(literal.map(\.width) == [.fixed(12), .fixed(12), .fixed(12)])
+    }
+    /// Measured on macOS 27.0.1 (`charts/plots`): areas named by `series:` stack, and bars
+    /// dodged by `position(by:)` each take 70 % of their own share of the band.
+    @Test func seriesAreasStackAndDodgedBarsKeepTheirGaps() {
+        let areas = records(AreaPlot(plotSales, x: .value("Month", \.month), y: .value("Units", \.units), series: .value("Region", \.region)))
+        #expect(areas.allSatisfy { $0.dodge != nil })
+        let twoAtJan = [PlotSale(id: 0, month: "Jan", units: 40, low: 0, region: "North", weight: 1), PlotSale(id: 1, month: "Jan", units: 20, low: 0, region: "South", weight: 1)]
+        let stacked = fills(Chart { AreaPlot(twoAtJan + [PlotSale(id: 2, month: "Feb", units: 40, low: 0, region: "North", weight: 1), PlotSale(id: 3, month: "Feb", units: 20, low: 0, region: "South", weight: 1)],
+                                             x: .value("Month", \.month), y: .value("Units", \.units), series: .value("Region", \.region)).foregroundStyle(by: .value("Region", \.region)) })
+        // The second series sits on the first: its area starts at the first's top, not the baseline.
+        #expect(stacked.count == 2 && abs(stacked[1].maxY - stacked[0].minY) < 0.5 && stacked[1].minY < stacked[0].minY, "\(stacked)")
+        let bars = fills(Chart { BarPlot(twoAtJan, x: .value("Month", \.month), y: .value("Units", \.units)).position(by: .value("Region", \.region)) })
+        // One 320 pt band: the bar's share is 224, each half 112, each bar 78.4 with 33.6 between.
+        #expect(bars.count == 2 && abs(bars[0].width - 78.4) < 0.01 && abs(bars[1].minX - bars[0].maxX - 33.6) < 0.01, "\(bars)")
+    }
+    /// Measured on macOS 27.0.1 (`charts/more-mark-forms`): a rectangle on a category and a
+    /// range has square corners, where a bar between two values is rounded.
+    @Test func rectanglesHaveSquareCorners() {
+        func corner(_ chart: some View) -> Bool {
+            let runtime = Runtime()
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(chart.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden).frame(width: 320, height: 240))
+            runtime.layout(in: CGSize(width: 320, height: 240))
+            for command in runtime.render(scale: 2).commands {
+                if case .fillPath(let path, _, _) = command {
+                    let box = path.boundingRect
+                    return path.contains(CGPoint(x: box.minX + 0.2, y: box.minY + 0.2))
+                }
+            }
+            return false
+        }
+        #expect(corner(Chart { RectangleMark(x: .value("X", "a"), yStart: .value("Low", 1), yEnd: .value("High", 3)) }.chartYScale(domain: 0...4)))
+        #expect(!corner(Chart { BarMark(x: .value("X", "a"), yStart: .value("Low", 1), yEnd: .value("High", 3)) }.chartYScale(domain: 0...4)))
+    }
+    /// Measured on macOS 27.0.1 (`charts/continuous-bars`, `charts/legend-wraps`): a bar on a
+    /// continuous axis is 8 pt across whatever the gaps, and the palette is seven colours.
+    @Test func barsOnAContinuousAxisAreEightPointsAcross() {
+        let bars = fills(Chart { BarMark(x: .value("X", 0), y: .value("Y", 1)); BarMark(x: .value("X", 1), y: .value("Y", 2)); BarMark(x: .value("X", 3), y: .value("Y", 2)) })
+        #expect(bars.count == 3 && bars.allSatisfy { abs($0.width - 8) < 0.01 }, "\(bars)")
+        // Centred on the value: the first straddles the plot's leading edge.
+        #expect(abs(bars[0].midX) < 0.01 && abs(bars[2].midX - 320) < 0.01, "\(bars)")
+        #expect(_ChartModel.palette.count == 7)
+    }
+
+    /// `charts/continuous-sizes`: a value on a continuous axis has no span, so a ratio of it
+    /// draws nothing and an inset leaves its width on each side.
+    @Test func ratioAndInsetSizesOnAContinuousAxis() {
+        func bars(_ width: MarkDimension) -> [CGRect] {
+            fills(Chart { BarMark(x: .value("X", 1), y: .value("Y", 1), width: width); BarMark(x: .value("X", 2), y: .value("Y", 2), width: width) }
+                .chartXScale(domain: 0...3).chartXAxis(.hidden).chartYAxis(.hidden))
+        }
+        #expect(bars(.ratio(0.5)).isEmpty && bars(.ratio(1)).isEmpty)
+        #expect(bars(.inset(2)).map(\.width) == [4, 4] && bars(.inset(10)).map(\.width) == [20, 20])
+        #expect(bars(.fixed(20)).map(\.width) == [20, 20])
+    }
+
+    /// `charts/legend-wraps`: beside the chart a legend's entries go on in a new column where
+    /// the next does not fit in the height.
+    @Test func aSideLegendWrapsIntoColumns() {
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        let flow = _LegendFlow(column: true) {
+            ForEach(0..<9, id: \.self) { _ in Color.red.frame(width: 20, height: 10) }
+        }
+        runtime.mount(flow._probe("flow").frame(height: 90).fixedSize())
+        runtime.layout(in: CGSize(width: 400, height: 300))
+        // Rows of 16 with 8 between: four fit in 90. Three columns of 20 with 8 between.
+        // 88 tall: four rows.
+        #expect(runtime.probeFrames["flow"]?.size == CGSize(width: 76, height: 88), "\(String(describing: runtime.probeFrames["flow"]))")
+    }
+    /// Measured on macOS 27.0.1 (`charts/annotations`, `charts/annotation-domains`).
+    @Test func annotationsWidenAnAutomaticDomainAndSitAgainstTheMarksFrame() {
+        func tag(_ height: CGFloat) -> some View { Color.red.frame(width: 10, height: height) }
+        // Left to itself, the annotation makes the axis longer until it fits: 20 pt and its
+        // 4 pt of spacing above the tallest bar.
+        let automatic = fills(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Units", 6)).annotation { tag(20) } })
+        #expect(automatic.contains { abs($0.minY - 24) < 0.01 && $0.width > 100 }, "\(automatic)")
+        // A fixed domain stays, and the annotation is drawn past the plot.
+        let fixed = fills(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Units", 6)).annotation { tag(20) } }.chartYScale(domain: 0...6))
+        #expect(fixed.contains { abs($0.minY) < 0.01 && $0.width > 100 }, "\(fixed)")
+        // `fit` moves it back inside instead.
+        let fitted = tags(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Units", 6)).annotation(position: .top, overflowResolution: .init(x: .fit, y: .fit)) { tag(20) } }.chartYScale(domain: 0...6))
+        #expect(fitted.contains { abs($0.width - 10) < 0.01 && abs($0.minY) < 0.01 && abs($0.height - 20) < 0.01 }, "\(fitted)")
+        // An overlay aligned to an edge sits its spacing inside it; a rule's frame is its centre line.
+        let overlay = tags(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Units", 6)).annotation(position: .overlay, alignment: .top) { tag(6) } }.chartYScale(domain: 0...6))
+        #expect(overlay.contains { abs($0.width - 10) < 0.01 && abs($0.minY - 4) < 0.01 }, "\(overlay)")
+        let rule = tags(Chart { RuleMark(y: .value("Units", 3)).lineStyle(StrokeStyle(lineWidth: 6)).annotation(position: .top, spacing: 0) { tag(6) } }.chartYScale(domain: 0...6))
+        #expect(rule.contains { abs($0.width - 10) < 0.01 && abs($0.maxY - 120) < 0.01 }, "\(rule)")
     }
 }
 #endif

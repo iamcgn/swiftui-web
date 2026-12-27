@@ -72,6 +72,66 @@ import Charts
         #expect(_PlotValue.number(1500).label == "1,500" && _PlotValue.number(2.5).label == "2.5" && _PlotValue.number(0.125).label == "0.13")
     }
 
+    /// `charts/date-forms`: seconds and minutes, the year on marks in two years, a unit's
+    /// span in the domain and in the stacks, dates down the y axis.
+    @Test func dateAxisForms() {
+        func date(_ y: Int, _ mo: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0, _ s: Int = 0) -> Date {
+            Calendar.current.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: s))!
+        }
+        func labels(_ from: Date, _ to: Date, marks: [AxisMarks]? = nil) -> [String] {
+            let model = _ChartModel(records: records {
+                LineMark(x: .value("When", from), y: .value("Y", 1))
+                LineMark(x: .value("When", to), y: .value("Y", 2))
+            }, configuration: _ChartConfiguration())
+            var x = model.x
+            _ChartModel.finish(&x, length: 257, marks: marks, fixedDomain: false)
+            return x.ticks.map(\.label)
+        }
+        let space = "\u{202F}"
+        #expect(labels(date(2026, 1, 6, 7), date(2026, 1, 6, 7, 20)) == ["7:00", "7:05", "7:10", "7:15", "7:20"].map { $0 + space + "AM" })
+        #expect(labels(date(2026, 1, 6, 7, 0, 5), date(2026, 1, 6, 7, 0, 45)) == ["7:00:05", "7:00:20", "7:00:35"].map { $0 + space + "AM" })
+        #expect(labels(date(2025, 12, 18), date(2026, 1, 12)) == ["Dec 21, 2025", "Dec 28, 2025", "Jan 4, 2026", "Jan 11, 2026"])
+        #expect(labels(date(2025, 11, 10), date(2026, 3, 20), marks: [AxisMarks(values: .stride(by: .month))]) == ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"])
+        #expect(labels(date(2026, 1, 6), date(2026, 1, 18)) == ["Jan 11", "Jan 18"])
+
+        let bars = _ChartModel(records: records {
+            BarMark(x: .value("When", date(2025, 11, 1), unit: .month), y: .value("Y", 1))
+            BarMark(x: .value("When", date(2025, 12, 1), unit: .month), y: .value("Y", 2))
+            BarMark(x: .value("When", date(2026, 3, 1), unit: .month), y: .value("Y", 4))
+        }, configuration: _ChartConfiguration())
+        // Each month is a place of its own (the bars do not stack), and the axis runs to the
+        // end of the last one.
+        #expect(bars.y.domain.upperBound == 4)
+        #expect(bars.x.domain == date(2025, 11, 1).timeIntervalSinceReferenceDate...date(2026, 4, 1).timeIntervalSinceReferenceDate)
+
+        let down = _ChartModel(records: records {
+            LineMark(x: .value("X", 1), y: .value("When", date(2024, 1, 1)))
+            LineMark(x: .value("X", 2), y: .value("When", date(2027, 1, 1)))
+        }, configuration: _ChartConfiguration())
+        #expect(down.y.fraction(of: .date(date(2024, 1, 1))) == 1 && down.y.fraction(of: .date(date(2027, 1, 1))) == 0)
+    }
+
+    /// `charts/axis-value-forms`: a stride's decimal places, and a log domain without a power
+    /// of ten.
+    @Test func strideLabelsAndLogDomainsInsideADecade() {
+        func labels(_ values: [Double], marks: [AxisMarks]?, configuration: _ChartConfiguration = _ChartConfiguration(), fixed: Bool = false) -> [String] {
+            let model = _ChartModel(records: records {
+                ForEach(Array(values.enumerated()), id: \.offset) { entry in
+                    LineMark(x: .value("X", Double(entry.offset)), y: .value("Y", entry.element))
+                }
+            }, configuration: configuration)
+            var y = model.y
+            _ChartModel.finish(&y, length: 80, marks: marks, fixedDomain: fixed)
+            return y.ticks.map(\.label)
+        }
+        #expect(labels([0.5, 2, 1.25, 1.75], marks: [AxisMarks(values: .stride(by: 0.5))]) == ["0", "0.5", "1.0", "1.5", "2.0"])
+        #expect(labels([1, 9, 4, 7], marks: [AxisMarks(values: .stride(by: 2.5))]) == ["0", "2", "5", "8", "10"])
+        var log = _ChartConfiguration()
+        log.yDomain = .numbers(20...80)
+        log.yScaleType = .log
+        #expect(labels([20, 30, 50, 80], marks: nil, configuration: log, fixed: true).isEmpty)
+    }
+
     @Test func niceDomainsAndBands() {
         #expect(_ChartModel.niceStep(22.5) == 25 && _ChartModel.niceStep(18) == 20 && _ChartModel.niceStep(0.3) == 0.5 && _ChartModel.niceStep(120) == 200)
         let model = _ChartModel(records: records {
@@ -108,12 +168,12 @@ import Charts
             return scale.ticks.map(\.label).joined(separator: " ")
         }
         // The data's own domain, rounded out to the step.
-        #expect(marks(0...1) == "0 0.5 1" && marks(0...2) == "0 0.5 1 1.5 2" && marks(0...4) == "0 1 2 3 4")
+        #expect(marks(0...1) == "0 0.5 1.0" && marks(0...2) == "0 0.5 1.0 1.5 2.0" && marks(0...4) == "0 1 2 3 4")
         #expect(marks(0...5) == "0 2 4 6" && marks(0...7) == "0 2 4 6 8" && marks(0...10) == "0 5 10")
         #expect(marks(0...12) == "0 5 10 15" && marks(0...20) == "0 5 10 15 20" && marks(0...37) == "0 10 20 30 40")
         #expect(marks(0...45) == "0 20 40 60" && marks(0...50) == "0 20 40 60" && marks(0...71) == "0 25 50 75")
         #expect(marks(0...80) == "0 20 40 60 80" && marks(0...90) == "0 25 50 75 100" && marks(0...150) == "0 50 100 150")
-        #expect(marks(0...0.71) == "0 0.2 0.4 0.6 0.8" && marks(0...710) == "0 250 500 750" && marks(0...0.9) == "0 0.5 1")
+        #expect(marks(0...0.71) == "0 0.2 0.4 0.6 0.8" && marks(0...710) == "0 250 500 750" && marks(0...0.9) == "0 0.5 1.0")
         #expect(marks(-30...55) == "-50 0 50 100" && marks(-37.5...37.5) == "-40 -20 0 20 40" && marks(-100...300) == "-200 0 200 400")
         // The axis's length plays no part.
         #expect(marks(0...50, length: 60) == "0 20 40 60" && marks(0...50, length: 660) == "0 20 40 60")
@@ -126,6 +186,38 @@ import Charts
         #expect(marks(0...71, count: 2) == "0 100" && marks(0...71, count: 3) == "0 50 100" && marks(0...71, count: 6) == "0 20 40 60 80")
         #expect(marks(0...71, count: 8) == "0 10 20 30 40 50 60 70 80" && marks(0...10, count: 5) == "0 2 4 6 8 10" && marks(0...10, count: 12) == "0 1 2 3 4 5 6 7 8 9 10")
         #expect(marks(0...71, count: 3, fixed: true) == "0 25 50" && marks(0...71, count: 6, fixed: true) == "0 10 20 30 40 50 60 70")
+    }
+
+    /// Whole-number data (`Int`) is never marked between its values, and stacks without a
+    /// series (`charts/int-axis`).
+    @Test func wholeNumberDataIsMarkedAtWholeNumbers() {
+        func marks(_ model: _ChartModel, x: Bool = false, count: Int? = nil) -> String {
+            var scale = x ? model.x : model.y
+            _ChartModel.finish(&scale, length: 160, marks: count.map { [AxisMarks(values: .automatic(desiredCount: $0))] }, fixedDomain: false)
+            return scale.ticks.map(\.label).joined(separator: " ")
+        }
+        func span(_ high: Int) -> _ChartModel {
+            _ChartModel(records: records {
+                PointMark(x: .value("X", 0), y: .value("Y", 0))
+                PointMark(x: .value("X", high), y: .value("Y", high))
+            }, configuration: _ChartConfiguration())
+        }
+        #expect(marks(span(1)) == "0 1" && marks(span(2)) == "0 1 2" && marks(span(3)) == "0 1 2 3" && marks(span(2), x: true) == "0 1 2")
+        #expect(marks(span(2), count: 8) == "0 1 2" && marks(span(50)) == "0 20 40 60")
+        // A `Double` axis beside an `Int` one keeps its halves.
+        let mixed = _ChartModel(records: records {
+            PointMark(x: .value("X", 0.0), y: .value("Y", 0))
+            PointMark(x: .value("X", 1.0), y: .value("Y", 1))
+        }, configuration: _ChartConfiguration())
+        #expect(marks(mixed, x: true) == "0 0.5 1.0" && marks(mixed) == "0 1")
+        // Bars at one position stack without a series.
+        let stacked = _ChartModel(records: records {
+            BarMark(x: .value("X", "a"), y: .value("Y", 1))
+            BarMark(x: .value("X", "a"), y: .value("Y", 1))
+            BarMark(x: .value("X", "b"), y: .value("Y", 1))
+        }, configuration: _ChartConfiguration())
+        #expect(marks(stacked) == "0 1 2")
+        #expect(stacked.records.map { $0.yEnd?.number } == [1, 2, nil])
     }
 
     @Test func temporalScale() {
@@ -143,6 +235,145 @@ import Charts
         _ChartModel.finish(&x, length: 300, marks: nil, fixedDomain: false)
         #expect(x.kind == .temporal && x.ticks.map(\.label) == ["Feb", "Mar", "Apr"])
         #expect(x.fraction(of: .date(jan)) == 0 && x.fraction(of: .date(apr)) == 1)
+    }
+
+    /// Date axes as measured on Swift Charts (`charts/date-axis`): the stride whose count of
+    /// marks is nearest four, from the start of the unit holding the domain's start.
+    /// `charts/area-forms`: a stacked area's lower edge is the curve of the area under it, not
+    /// straight lines between its points.
+    @Test func anAreasLowerEdgeIsTheSameKindOfCurve() {
+        let upper = [CGPoint(x: 0, y: 10), CGPoint(x: 10, y: 0), CGPoint(x: 20, y: 10)]
+        let lower = [CGPoint(x: 0, y: 40), CGPoint(x: 10, y: 20), CGPoint(x: 20, y: 40)]
+        func area(_ method: InterpolationMethod, back: InterpolationMethod) -> Path {
+            var path = _interpolated(upper, method: method)
+            _interpolate(lower.reversed(), method: back, into: &path, continuing: true)
+            path.closeSubpath()
+            return path
+        }
+        // Steps at the middle of each span: just above the lower points' line at x = 4 the
+        // stepped edge is still at 40, so the point is inside; a straight edge is at 32 there.
+        let stepped = area(.stepCenter, back: .stepCenter)
+        #expect(stepped.contains(CGPoint(x: 4, y: 36)))
+        var straight = _interpolated(upper, method: .stepCenter)
+        for p in lower.reversed() { straight.addLine(to: p) }
+        straight.closeSubpath()
+        #expect(!straight.contains(CGPoint(x: 4, y: 36)))
+        // Walked back, a step at a span's start is one at its end: the edge under x = 2 is
+        // the first point's 40 for stepEnd going forward.
+        #expect(area(.stepEnd, back: .stepStart).contains(CGPoint(x: 8, y: 38)))
+        #expect(!area(.stepStart, back: .stepEnd).contains(CGPoint(x: 8, y: 38)))
+        // A curve walked back is the curve walked forward.
+        let forward = _interpolated(lower, method: .monotone).boundingRect, backward = _interpolated(lower.reversed(), method: .monotone).boundingRect
+        #expect(abs(forward.minY - backward.minY) < 1e-9 && abs(forward.maxY - backward.maxY) < 1e-9)
+    }
+
+    @Test func interpolationMethodsAreTheirOwnCurves() {
+        let points = [CGPoint(x: 0, y: 50), CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 40), CGPoint(x: 40, y: 40), CGPoint(x: 50, y: 0), CGPoint(x: 80, y: 55), CGPoint(x: 90, y: 30)]
+        // Monotone never leaves the points' range, and is flat between equal neighbours.
+        let monotone = _interpolated(points, method: .monotone).boundingRect
+        #expect(monotone.minY >= -1e-9 && monotone.maxY <= 55 + 1e-9)
+        let flat = _interpolated(Array(points[2...3]) + [CGPoint(x: 60, y: 40)], method: .monotone).boundingRect
+        #expect(flat.height < 1e-9)
+        // The cardinal spline overshoots past the centripetal Catmull-Rom one.
+        let cardinal = _interpolated(points, method: .cardinal).boundingRect
+        let catmullRom = _interpolated(points, method: .catmullRom).boundingRect
+        #expect(cardinal.maxY > catmullRom.maxY && catmullRom.maxY > 55)
+        // Tension 1 is the straight line.
+        #expect(_interpolated(points, method: .cardinal(tension: 1)).boundingRect == _interpolated(points, method: .linear).boundingRect)
+        // Alpha 0 is the cardinal spline of tension 0.
+        let uniform = _interpolated(points, method: .catmullRom(alpha: 0)).boundingRect
+        #expect(abs(uniform.minY - cardinal.minY) < 1e-6 && abs(uniform.maxY - cardinal.maxY) < 1e-6)
+        // The end spans have no tangent at the ends: a first span between equal neighbours of
+        // a third point above leaves its first point flat.
+        let ends = _interpolated([CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 10), CGPoint(x: 20, y: 0)], method: .cardinal)
+        #expect(ends.boundingRect.maxY < 10.4 && ends.boundingRect.minY > -1e-9)
+        #expect(InterpolationMethod.catmullRom(alpha: 0.5) == .catmullRom && InterpolationMethod.cardinal(tension: 0) == .cardinal)
+        // Two points are a straight line by any of them.
+        for method in [InterpolationMethod.monotone, .catmullRom, .cardinal] {
+            let line = _interpolated([CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 10)], method: method)
+            #expect(line.boundingRect == CGRect(x: 0, y: 0, width: 10, height: 10))
+        }
+    }
+
+    @Test func aSidewaysBarUnderItsLabelKeepsSeventyPercentOfWhatIsLeft() {
+        func bar(chartHeight: CGFloat) -> (CGFloat, CGFloat)? {
+            let configuration = _ChartConfiguration()
+            var model = _ChartModel(records: records {
+                BarMark(x: .value("Sales", 30), y: .value("Month", "Jan"))
+                BarMark(x: .value("Sales", 55), y: .value("Month", "Feb"))
+                BarMark(x: .value("Sales", 80), y: .value("Month", "Mar"))
+            }, configuration: configuration)
+            let geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 304, height: chartHeight), labelHeight: 12, labelWidth: { _ in 20 })
+            let plot = geometry.plot
+            guard let extent = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: .category("Jan"), dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
+            let band = plot.height / 3
+            return (min(extent.0, extent.1) - plot.minY, abs(extent.1 - extent.0) / max(abs(band - _ChartGeometry.insideLabelBlock), 0.001))
+        }
+        // Room under the label: the bar is 70 % of it, centred in it.
+        if let roomy = bar(chartHeight: 140) { #expect(abs(roomy.1 - 0.7) < 1e-6 && roomy.0 > _ChartGeometry.insideLabelBlock) }
+        // A band shorter than the label's block: 70 % of the overshoot, centred past the band.
+        if let tight = bar(chartHeight: 70) { #expect(abs(tight.1 - 0.7) < 1e-6 && tight.0 < _ChartGeometry.insideLabelBlock && tight.0 > 10) }
+        #expect(bar(chartHeight: 140) != nil && bar(chartHeight: 70) != nil)
+    }
+
+    /// `charts/mark-forms`: with the y axis hidden no label sits in a band, so a sideways bar
+    /// is 70 % of its whole band however short the band is (ours kept the label's block and
+    /// drew hairlines).
+    @Test func aSidewaysBarWithoutLabelsFillsItsBand() {
+        var configuration = _ChartConfiguration()
+        configuration.yAxis.visibility = .hidden
+        var model = _ChartModel(records: records {
+            BarMark(xStart: .value("Start", 1), xEnd: .value("End", 4), y: .value("Row", "a"))
+            BarMark(xStart: .value("Start", 2), xEnd: .value("End", 5), y: .value("Row", "b"))
+            BarMark(xStart: .value("Start", 0), xEnd: .value("End", 3), y: .value("Row", "c"))
+        }, configuration: configuration)
+        let geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 176, height: 45), labelHeight: 12, labelWidth: { _ in 20 })
+        #expect(!geometry.yLabelsInside)
+        let plot = geometry.plot
+        let extent = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: .category("a"), dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical)
+        let band = plot.height / 3
+        #expect(extent.map { abs(abs($0.1 - $0.0) - band * 0.7) < 1e-6 } == true)
+    }
+
+    @Test func aHiddenAxisKeepsItsDataDomain() {
+        func domain(hidden: Bool) -> ClosedRange<Double> {
+            var configuration = _ChartConfiguration()
+            if hidden { configuration.xAxis.visibility = .hidden }
+            var model = _ChartModel(records: records {
+                LineMark(x: .value("X", 1), y: .value("Y", 1))
+                LineMark(x: .value("X", 9), y: .value("Y", 2))
+            }, configuration: configuration)
+            _ = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 200, height: 100), labelHeight: 12, labelWidth: { _ in 20 })
+            return model.x.domain
+        }
+        #expect(domain(hidden: false) == 0...10)
+        #expect(domain(hidden: true) == 0...9)
+    }
+
+    @Test func dateAxesPickTheirStrideBySpan() {
+        func labels(_ from: (Int, Int, Int, Int), _ to: (Int, Int, Int, Int)) -> [String] {
+            let calendar = Calendar.current
+            let start = calendar.date(from: DateComponents(year: from.0, month: from.1, day: from.2, hour: from.3))!
+            let end = calendar.date(from: DateComponents(year: to.0, month: to.1, day: to.2, hour: to.3))!
+            let model = _ChartModel(records: records {
+                LineMark(x: .value("When", start), y: .value("v", 1))
+                LineMark(x: .value("When", end), y: .value("v", 2))
+            }, configuration: _ChartConfiguration())
+            var x = model.x
+            _ChartModel.finish(&x, length: 257, marks: nil, fixedDomain: false)
+            return x.ticks.map(\.label)
+        }
+        #expect(labels((2023, 12, 20, 0), (2027, 1, 10, 0)) == ["2024", "2025", "2026", "2027"])
+        #expect(labels((2012, 5, 1, 0), (2026, 5, 1, 0)) == ["2017", "2022"])
+        #expect(labels((2025, 11, 10, 0), (2026, 7, 20, 0)) == ["Jan", "Mar", "May", "Jul"])
+        #expect(labels((2026, 1, 6, 7), (2026, 1, 9, 7)) == ["Jan 7", "Jan 8", "Jan 9"])
+        #expect(labels((2026, 1, 6, 7), (2026, 1, 7, 13)) == ["7\u{202F}AM", "7\u{202F}PM", "7\u{202F}AM"])
+        #expect(labels((2026, 1, 6, 7), (2026, 1, 6, 12)).count == 6)
+        // Weeks start on the calendar's first weekday.
+        if Calendar.current.firstWeekday == 1 {
+            #expect(labels((2026, 1, 6, 0), (2026, 2, 17, 0)) == ["Jan 18", "Feb 1", "Feb 15"])
+            #expect(labels((2026, 1, 6, 0), (2026, 1, 18, 0)) == ["Jan 11", "Jan 18"])
+        }
     }
 
     /// `MarkStackingMethod` as Swift Charts applies it (measured, `charts/stacking`): shares out
@@ -174,6 +405,20 @@ import Charts
         #expect(unstacked.y.domain.upperBound == 90)
         let standard = model(.standard)
         #expect(!standard.records[0].roundsEnd && standard.records[3].roundsEnd && !standard.records[3].roundsStart)
+        // The marks the pass placed are known as stacked; a bar between two given values is
+        // not, and rounds all four corners under `cornerRadius` (`charts/bar-corners`).
+        #expect(standard.records[0].stacked && standard.records[3].stacked && !unstacked.records[0].stacked)
+        // Marks that share a stack know it; a bar alone in its stack does not.
+        #expect(standard.records[0].sharesStack && standard.records[3].sharesStack && centred.records[0].sharesStack)
+        let alone = _ChartModel(records: records {
+            BarMark(x: .value("X", "a"), y: .value("Y", 3))
+            BarMark(x: .value("X", "b"), y: .value("Y", 2))
+        }, configuration: _ChartConfiguration())
+        #expect(!alone.records[0].sharesStack && !alone.records[1].sharesStack)
+        let ranged = _ChartModel(records: records {
+            BarMark(x: .value("X", "a"), yStart: .value("Y", 1), yEnd: .value("Y", 3)).cornerRadius(8)
+        }, configuration: _ChartConfiguration())
+        #expect(!ranged.records[0].stacked && ranged.records[0].hasCornerRadius && ranged.records[0].yStart == .number(1))
     }
 
     @Test func stackingAndDodging() {
@@ -424,6 +669,49 @@ import Charts
         x = slot(.horizontal, .automatic, in: &rect)
         y = slot(.vertical, .automatic, sharing: x, in: &rect)
         #expect(rect == CGRect(x: 0, y: 24, width: 288, height: 72))
+    }
+
+    /// Two titles on one edge each lie against the plot at their own spacing, a view that is
+    /// not a text takes its own height, and two in one corner share its column (measured,
+    /// `charts/title-sides`).
+    @Test func axisTitlesOfDifferentReachShareAnEdge() {
+        let chart = CGRect(x: 0, y: 0, width: 288, height: 120)
+        func slot(_ axis: Axis, _ position: AnnotationPosition, size: CGSize = CGSize(width: 28, height: 14), spacing: CGFloat? = nil, padded: Bool = true,
+                  sharing: _AxisTitleSlot? = nil, in rect: inout CGRect) -> _AxisTitleSlot {
+            var configuration = _AxisConfiguration()
+            configuration.labelPosition = position
+            configuration.labelSpacing = spacing
+            return _AxisTitleSlot(axis: axis, configuration: configuration, size: size, yAxisLeading: false, padded: padded, sharing: sharing, taking: &rect)
+        }
+        // A 24 pt view and a text above: the view's strip is 24, the plot 8 under it, and the
+        // text's 16 pt strip ends where the view's does.
+        var rect = chart
+        var x = slot(.horizontal, .top, size: CGSize(width: 33, height: 24), padded: false, in: &rect)
+        var y = slot(.vertical, .top, sharing: x, in: &rect)
+        x.settle(with: y)
+        #expect(rect.minY == 32)
+        #expect(x.strip.minY == 0 && x.strip.height == 24)
+        #expect(y.strip.minY == 8 && y.strip.height == 16)
+        // The other order: the earlier, smaller title moves down to the plot.
+        rect = chart
+        x = slot(.horizontal, .top, in: &rect)
+        y = slot(.vertical, .top, size: CGSize(width: 33, height: 24), padded: false, sharing: x, in: &rect)
+        x.settle(with: y)
+        #expect(rect.minY == 32 && x.strip.minY == 8 && y.strip.minY == 0)
+        // Below with spacings of 12 and 2: the plot ends 28 up, each title its spacing under it.
+        rect = chart
+        x = slot(.horizontal, .bottom, spacing: 12, in: &rect)
+        y = slot(.vertical, .bottom, spacing: 2, sharing: x, in: &rect)
+        x.settle(with: y)
+        #expect(rect.maxY == 92 && x.strip.minY == 104 && y.strip.minY == 94)
+        // Two in the top trailing corner: one row, one column as wide as the wider, both
+        // starting where it starts.
+        rect = chart
+        x = slot(.horizontal, .topTrailing, size: CGSize(width: 34, height: 14), in: &rect)
+        y = slot(.vertical, .topTrailing, sharing: x, in: &rect)
+        x.settle(with: y)
+        #expect(rect == CGRect(x: 0, y: 24, width: 246, height: 96))
+        #expect(x.center(plot: rect, chart: chart).x == 271 && y.center(plot: rect, chart: chart).x == 268)
     }
 
     @Test func barChartGeometryMatchesTheMeasurements() {

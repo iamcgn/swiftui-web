@@ -452,10 +452,341 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [guideCrossing, viewThatFits, 
-        rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
+    /// A divider outside the plain stack case (`layout/divider-forms`): in a frame taller than
+    /// its line, padded, under a foreground style and a tint, with a background and an overlay,
+    /// faded, in a `ZStack`, upright in an `HStack` with frames, over black and blue grounds, and
+    /// in the dark colour scheme.
+    public static let dividerForms = Fixture("layout/divider-forms", size: CGSize(width: 300, height: 330)) {
+        VStack(spacing: 0) {
+            Divider().probe("tallLine").frame(width: 200, height: 20).probe("tall")
+            Divider().padding(.horizontal, 20).frame(height: 20).probe("padded")
+            Divider().foregroundStyle(Color.red).frame(height: 20)
+            Divider().tint(Color.red).frame(height: 20)
+            Divider().background(Color.red).frame(height: 20)
+            Divider().overlay(Color.blue).frame(height: 20)
+            Divider().opacity(0.5).frame(height: 20)
+            Divider().frame(height: 6).background(Color.yellow).frame(height: 20).probe("six")
+            ZStack { Divider().probe("inZStack") }.frame(width: 100, height: 20)
+            HStack(spacing: 0) {
+                Divider().probe("upright").frame(height: 30)
+                Divider().frame(width: 10, height: 30).background(Color.yellow).probe("uprightWide")
+                Divider().frame(height: 30).padding(.horizontal, 6)
+                ZStack { Color.black; Divider() }.frame(width: 60, height: 30)
+                ZStack { Color.blue; Divider() }.frame(width: 60, height: 30)
+                ZStack { Color.white; Divider() }.frame(width: 60, height: 30)
+            }
+            .frame(height: 40)
+            .probe("row")
+            ZStack { Color.black; Divider() }.frame(height: 30).environment(\.colorScheme, .dark)
+            ZStack { Color.gray; Divider() }.frame(height: 30).environment(\.colorScheme, .dark)
+            Divider().scaleEffect(x: 0.5, y: 6).frame(height: 20)
+        }
+        .frame(width: 300)
+        .probe("stack")
+    }
+
+    /// `containerRelativeFrame` (`layout/container-relative-frame`): with no scroll view around
+    /// it, and in scroll views: the whole length, a count with a span and spacing, a closure,
+    /// both axes, an alignment, content margins and safe area padding on the scroll view.
+    public static let containerRelativeFrame = Fixture("layout/container-relative-frame", size: CGSize(width: 400, height: 380)) {
+        VStack(spacing: 6) {
+            Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("rootHalf")
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(0..<6, id: \.self) { i in
+                        Color.blue.frame(height: 20).containerRelativeFrame(.horizontal, count: 3, spacing: 10).probe("third\(i)")
+                    }
+                }
+            }
+            .frame(width: 320).probe("thirds")
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(0..<4, id: \.self) { i in
+                        Color.green.frame(height: 20).containerRelativeFrame(.horizontal, count: 4, span: 2, spacing: 10).probe("span\(i)")
+                    }
+                }
+            }
+            .frame(width: 320).probe("spans")
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    Color.orange.frame(height: 20).containerRelativeFrame(.horizontal).probe("whole")
+                    Color.purple.frame(height: 20).containerRelativeFrame(.horizontal) { length, axis in axis == .horizontal ? length * 0.4 : 5 }.probe("closure")
+                }
+            }
+            .frame(width: 320).probe("wholes")
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Color.teal.frame(height: 20).containerRelativeFrame(.horizontal, count: 2, spacing: 10).probe("margin\(i)")
+                    }
+                }
+            }
+            .contentMargins(.horizontal, 20).frame(width: 320).probe("margins")
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Color.pink.frame(height: 20).containerRelativeFrame(.horizontal, count: 2, spacing: 10).probe("pad\(i)")
+                    }
+                }
+            }
+            .safeAreaPadding(.horizontal, 20).frame(width: 320).probe("padded")
+            HStack(spacing: 10) {
+                ScrollView {
+                    Color.blue.containerRelativeFrame([.horizontal, .vertical]) { length, _ in length / 2 }.probe("bothHalf")
+                }
+                .frame(width: 120, height: 80).probe("both")
+                ScrollView {
+                    Color.green.frame(width: 30, height: 20).probe("alignedInner").containerRelativeFrame(.horizontal, alignment: .trailing).probe("aligned")
+                    Color.red.frame(width: 30, height: 20).probe("verticalInner").containerRelativeFrame(.vertical, alignment: .bottom).probe("verticalOnly")
+                }
+                .frame(width: 120, height: 80).probe("alignments")
+                ScrollView([.horizontal, .vertical]) {
+                    Color.orange.containerRelativeFrame([.horizontal, .vertical], count: 2, spacing: 0).probe("quarter")
+                }
+                .frame(width: 100, height: 80).probe("twoAxes")
+            }
+            VStack(spacing: 0) {
+                Color.gray.frame(height: 10).containerRelativeFrame(.horizontal, count: 4, span: 3, spacing: 8).probe("rootSpan")
+            }
+            .frame(width: 200).probe("narrowParent")
+        }
+        .scrollIndicators(.hidden)
+        .probe("stack")
+    }
+
+    /// Padding forms outside the earlier fixtures (`layout/padding-forms`): negative lengths
+    /// (a view drawn past its frame, a size that would go below zero), padding larger than
+    /// the room, nil lengths on named edges, insets with mixed signs, and alignment guides
+    /// (implicit and explicit) read through padding.
+    public static let paddingForms = Fixture("layout/padding-forms", size: CGSize(width: 440, height: 300)) {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Color.red.frame(width: 40, height: 30).probe("negInner").padding(-8).probe("neg").border(.black)
+                Color.blue.frame(width: 20, height: 20).probe("underInner").padding(-15).probe("under").border(.black)
+                Color.green.frame(width: 40, height: 30).probe("mixedInner")
+                    .padding(EdgeInsets(top: -6, leading: 12, bottom: 4, trailing: -10)).probe("mixed").border(.black)
+                Color.orange.frame(width: 30, height: 30).probe("nilInner").padding(.horizontal, nil).probe("nilLength").border(.black)
+                Color.purple.frame(width: 30, height: 30).padding([]).probe("noEdges").border(.black)
+                Color.pink.frame(width: 30, height: 30).padding(.all, 0).probe("zero").border(.black)
+            }
+            HStack(spacing: 14) {
+                Color.red.probe("tightInner").padding(30).probe("tightPadded").frame(width: 40, height: 40).probe("tight").border(.black)
+                Color.blue.probe("exactInner").padding(20).probe("exactPadded").frame(width: 40, height: 40).border(.black)
+                Color.green.frame(minWidth: 10, minHeight: 10).probe("minInner").padding(20).probe("minPadded").frame(width: 40, height: 40).border(.black)
+                Color.orange.probe("growInner").padding(-10).probe("growPadded").frame(width: 40, height: 40).border(.black)
+                Color.purple.probe("oneEdgeInner").padding(.leading, 50).probe("oneEdgePadded").frame(width: 40, height: 40).border(.black)
+            }
+            HStack(alignment: .bottom, spacing: 14) {
+                Color.red.frame(width: 20, height: 30).probe("plainBottom")
+                Color.blue.frame(width: 20, height: 20).padding(.bottom, 8).probe("paddedBottom").border(.black)
+                Color.green.frame(width: 20, height: 20).alignmentGuide(.bottom) { $0[.bottom] - 5 }.probe("guideInner")
+                    .padding(.bottom, 8).probe("guidePadded").border(.black)
+                Color.orange.frame(width: 20, height: 20).alignmentGuide(.bottom) { $0[.bottom] - 5 }
+                    .padding(.top, 8).probe("guidePaddedTop").border(.black)
+                Color.purple.frame(width: 20, height: 20).alignmentGuide(.bottom) { $0[.bottom] - 5 }
+                    .padding(-4).probe("guideNegative").border(.black)
+                Color.pink.frame(width: 20, height: 20).padding(.bottom, 8).alignmentGuide(.bottom) { $0[.bottom] - 5 }.probe("guideOutside").border(.black)
+            }
+            HStack(spacing: 14) {
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { Color.red.frame(width: 10, height: 10).padding(.leading, 6).padding(.top, 3).probe("cornerPadded") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .bottomTrailing) { Color.red.frame(width: 10, height: 10).padding(-4).probe("cornerNegative") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .center) { Color.red.frame(width: 10, height: 10).padding(.leading, 20).probe("centerPadded") }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// Alignment guide forms outside the earlier fixtures (`layout/guide-forms`): guides in
+    /// overlays, backgrounds, a ZStack and a frame; a guide set twice; a guide read from
+    /// another guide; guides on both axes; an explicit guide through a frame, an offset and
+    /// a fixed size; the other guides of a view with one explicit guide.
+    public static let guideForms = Fixture("layout/guide-forms", size: CGSize(width: 460, height: 300)) {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Color.gray.frame(width: 60, height: 40).probe("o1")
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -6 }.alignmentGuide(.top) { _ in -4 }.probe("overlayIn") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .bottomTrailing) { GuideBox(.red).alignmentGuide(.trailing) { $0[.leading] }.alignmentGuide(.bottom) { $0[.top] }.probe("overlayOut") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .center) { GuideBox(.red).alignmentGuide(HorizontalAlignment.center) { $0[.leading] }.probe("overlayCenter") }
+                Color.gray.frame(width: 60, height: 40)
+                    .background(alignment: .top) { GuideBox(.red).alignmentGuide(.top) { $0[.bottom] }.probe("backgroundAbove") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .leading) { GuideBox(.red).alignmentGuide(.trailing) { _ in 0 }.probe("otherGuide") }
+            }
+            HStack(spacing: 14) {
+                // The outer of two guides for one alignment wins; a guide can read the one inside.
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -5 }.alignmentGuide(.leading) { _ in -20 }.probe("twice") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -5 }.alignmentGuide(.leading) { $0[.leading] - 10 }.probe("chained") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -5 }.alignmentGuide(.top) { $0[.leading] }.probe("crossRead") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { $0[explicit: .leading] ?? -30 }.probe("explicitNone") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -5 }.alignmentGuide(.leading) { ($0[explicit: .leading] ?? -30) * 2 }.probe("explicitSome") }
+            }
+            HStack(spacing: 14) {
+                // What carries an explicit guide outwards.
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.frame(width: 30, height: 20, alignment: .trailing).probe("throughFrame").border(.black) }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.padding(4).probe("throughPadding").border(.black) }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.offset(x: 5, y: 5).probe("throughOffset") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.fixedSize().probe("throughFixedSize") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.background(Color.yellow).probe("throughBackground") }
+                Color.gray.frame(width: 60, height: 40)
+                    .overlay(alignment: .topLeading) { GuideBox(.red).alignmentGuide(.leading) { _ in -8 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).probe("throughFlexible") }
+            }
+            HStack(spacing: 14) {
+                ZStack(alignment: .topLeading) {
+                    Color.gray.frame(width: 60, height: 40).probe("z1")
+                    GuideBox(.red).alignmentGuide(.leading) { _ in -10 }.alignmentGuide(.top) { _ in 6 }.probe("z2")
+                    GuideBox(.blue).alignmentGuide(.leading) { _ in 12 }.probe("z3")
+                }
+                .probe("zstack").border(.black)
+                ZStack(alignment: .bottomTrailing) {
+                    Color.gray.frame(width: 60, height: 40)
+                    GuideBox(.red).alignmentGuide(.trailing) { $0.width + 10 }.alignmentGuide(.bottom) { $0.height + 10 }.probe("z4")
+                }
+                .probe("zstackGrown").border(.black)
+                GuideBox(.red).alignmentGuide(.leading) { _ in -10 }.alignmentGuide(.top) { _ in -6 }
+                    .frame(width: 60, height: 40, alignment: .topLeading).probe("frameGuide").border(.black)
+                GuideBox(.red).alignmentGuide(HorizontalAlignment.center) { _ in 0 }.alignmentGuide(VerticalAlignment.center) { $0.height }
+                    .frame(width: 60, height: 40).probe("frameCenter").border(.black)
+                GuideBox(.red).alignmentGuide(.trailing) { _ in 0 }
+                    .frame(minWidth: 60, minHeight: 40, alignment: .trailing).probe("frameFlexible").border(.black)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// The 16 by 12 box of `layout/guide-forms`.
+    struct GuideBox: View {
+        let color: Color
+        init(_ color: Color) { self.color = color }
+        var body: some View { color.frame(width: 16, height: 12) }
+    }
+
+    /// `fixedSize` forms outside the earlier fixtures (`layout/fixed-size-forms`): frames with
+    /// ideals and limits under it, one axis at a time, a fixed size larger than the room, a
+    /// padded view fixed, and an aspect ratio under it.
+    public static let fixedSizeForms = Fixture("layout/fixed-size-forms", size: CGSize(width: 460, height: 260)) {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Color.red.frame(idealWidth: 40, idealHeight: 24).fixedSize().probe("ideal")
+                Color.blue.frame(minWidth: 20, idealWidth: 40, maxWidth: 80, minHeight: 10, idealHeight: 24, maxHeight: 50).fixedSize().probe("ranged")
+                Color.purple.frame(idealWidth: 40).fixedSize(horizontal: true, vertical: false).frame(height: 30).probe("horizontal")
+                Color.pink.frame(idealHeight: 20).fixedSize(horizontal: false, vertical: true).frame(width: 30).probe("vertical")
+                Color.gray.frame(idealWidth: 40, idealHeight: 24).fixedSize(horizontal: false, vertical: false).frame(width: 20, height: 20).probe("neither")
+            }
+            HStack(spacing: 14) {
+                Color.red.frame(idealWidth: 60, idealHeight: 20).fixedSize().probe("overInner").frame(width: 30, height: 30).probe("over").border(.black)
+                Color.blue.frame(idealWidth: 60, idealHeight: 20).fixedSize().frame(width: 30, height: 30, alignment: .leading).probe("overLeading").border(.black)
+                    .padding(.trailing, 30)
+                Color.green.frame(idealWidth: 30, idealHeight: 20).padding(5).fixedSize().probe("padded").border(.black)
+                Color.orange.aspectRatio(2, contentMode: .fit).fixedSize().probe("aspect")
+                Color.purple.aspectRatio(2, contentMode: .fit).frame(idealWidth: 40).fixedSize().probe("aspectIdeal")
+                Color.pink.frame(idealWidth: 40).aspectRatio(2, contentMode: .fit).fixedSize().probe("idealAspect")
+            }
+            HStack(spacing: 14) {
+                Color.orange.fixedSize().frame(width: 40, height: 40).probe("defaultInFrame").border(.black)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// Padding around text: wrapping inside horizontal padding, baselines through vertical
+    /// padding. The widths the texts come to are ones the text metrics already hold.
+    public static let paddingText = Fixture("layout/padding-text", size: CGSize(width: 520, height: 540)) {
+        let paragraph = TextMetricsRequests.paragraph
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Text(paragraph).probe("wrapH").padding(.horizontal, 25).probe("wrapHPadded").frame(width: 200, alignment: .topLeading).border(.gray).probe("wrapHBox")
+                Text(paragraph).probe("wrapLeading").padding(.leading, 66).probe("wrapLeadingPadded").frame(width: 200, alignment: .topLeading).border(.gray)
+            }
+            HStack(alignment: .top, spacing: 10) {
+                Text(paragraph).probe("wrapAll").padding(30).probe("wrapAllPadded").frame(width: 260, alignment: .topLeading).border(.gray).probe("wrapAllBox")
+                Text(paragraph).probe("negative").padding(.horizontal, -25).probe("negativePadded").frame(width: 100, alignment: .topLeading).border(.gray).padding(.leading, 30)
+            }
+            Text(paragraph).probe("free").padding(.horizontal, 20).probe("freePadded").border(.gray).fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Hello").probe("b0")
+                Text("Hello").probe("b1Text").padding(.vertical, 12).probe("b1").border(.gray)
+                Text("Hello").probe("b2Text").padding(.top, 20).probe("b2").border(.gray)
+                Text("Hello").probe("b3Text").padding(.bottom, 20).probe("b3").border(.gray)
+                Text("Top").probe("b4Text").padding(-4).probe("b4").border(.gray)
+                Text("Hello").padding(8).background(.yellow).probe("b5Inner").padding(8).probe("b5").border(.gray)
+            }
+            .probe("firstRow")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(paragraph).probe("f1Text").padding(10).probe("f1").frame(width: 140).border(.gray)
+                Text("Hello").probe("f2")
+                Text(paragraph).probe("f3Text").frame(width: 100).padding(.bottom, 8).probe("f3").border(.gray)
+            }
+            .probe("firstParagraphs")
+            HStack(alignment: .lastTextBaseline, spacing: 8) {
+                Text(paragraph).probe("l1Text").padding(10).probe("l1").frame(width: 140).border(.gray)
+                Text("Hello").probe("l2")
+                Text(paragraph).probe("l3Text").frame(width: 100).padding(.bottom, 8).probe("l3").border(.gray)
+            }
+            .probe("lastParagraphs")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(10)
+    }
+
+    /// `aspectRatio` on views that are not images (`layout/aspect-ratio-forms`). Row 0: a
+    /// colour at 2:1 fitting and filling a 60 × 60 box, at 1:2 the same, and with no ratio
+    /// given (the colour has none of its own). Row 1: a 40 × 20 fixed view with a ratio of 1
+    /// fitting and filling, a ratio on a text, a ratio offered a width only (`fixedSize`
+    /// vertically) and offered nothing. Row 2: ratios in a row sharing 300 pt, a ratio of
+    /// zero and a negative one, and `scaledToFill` in a clipped box.
+    public static let aspectRatioForms = Fixture("layout/aspect-ratio-forms", size: CGSize(width: 440, height: 260)) {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Color.red.aspectRatio(2, contentMode: .fit).probe("wideFit").frame(width: 60, height: 60).border(.gray)
+                Color.red.aspectRatio(2, contentMode: .fill).probe("wideFill").frame(width: 60, height: 60).border(.gray)
+                Color.blue.aspectRatio(0.5, contentMode: .fit).probe("tallFit").frame(width: 60, height: 60).border(.gray)
+                Color.blue.aspectRatio(0.5, contentMode: .fill).probe("tallFill").frame(width: 60, height: 60).border(.gray)
+                Color.green.aspectRatio(contentMode: .fit).probe("noneFit").frame(width: 60, height: 40).border(.gray)
+                Color.green.aspectRatio(contentMode: .fill).probe("noneFill").frame(width: 60, height: 40).border(.gray)
+            }
+            .padding(.vertical, 20)
+            HStack(spacing: 12) {
+                Color.orange.frame(width: 40, height: 20).aspectRatio(1, contentMode: .fit).probe("fixedFit").frame(width: 60, height: 50).border(.gray)
+                Color.orange.frame(width: 40, height: 20).aspectRatio(1, contentMode: .fill).probe("fixedFill").frame(width: 60, height: 50).border(.gray)
+                Color.orange.frame(width: 40, height: 20).aspectRatio(contentMode: .fit).probe("fixedOwn").frame(width: 60, height: 50).border(.gray)
+                Color.purple.aspectRatio(2, contentMode: .fit).fixedSize(horizontal: false, vertical: true).probe("widthOnly").frame(width: 60, height: 50).border(.gray)
+                Color.purple.aspectRatio(2, contentMode: .fit).fixedSize().probe("unoffered").frame(width: 60, height: 50).border(.gray)
+                Color.purple.frame(minWidth: 20, minHeight: 30).aspectRatio(2, contentMode: .fit).probe("minimums").frame(width: 60, height: 50).border(.gray)
+            }
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    Color.red.aspectRatio(1, contentMode: .fit).probe("rowA")
+                    Color.blue.aspectRatio(2, contentMode: .fit).probe("rowB")
+                    Color.green.aspectRatio(0.5, contentMode: .fit).probe("rowC")
+                }
+                .frame(width: 180, height: 60).border(.gray).probe("row")
+                Color.teal.aspectRatio(0, contentMode: .fit).probe("zero").frame(width: 50, height: 40).border(.gray)
+                Color.teal.aspectRatio(-2, contentMode: .fit).probe("negative").frame(width: 50, height: 40).border(.gray)
+                Color.pink.frame(width: 30, height: 30).scaledToFill().probe("scaledFill").frame(width: 60, height: 40).clipped().border(.gray)
+            }
+        }
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+        rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
-        nestedStacks, hstackIdeal, scenePadding,
+        nestedStacks, hstackIdeal, scenePadding, aspectRatioForms,
     ]
 }

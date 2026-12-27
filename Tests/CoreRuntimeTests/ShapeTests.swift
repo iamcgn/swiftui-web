@@ -527,6 +527,18 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
         #expect(color(render(Separator().fill(Color.red))) == color(render(Rectangle().fill(Color.red))))
         #expect(_StrokedShape<Rectangle>.role == .stroke && Separator.role == .separator && Rectangle.role == .fill)
     }
+
+    /// A container-relative shape's own inset moves its edges in (`shape/fill-forms`).
+    @Test func aContainerRelativeShapesInsetMovesItsEdges() {
+        let renderer = HeadlessRenderer(size: CGSize(width: 100, height: 100))
+        renderer.mount(ContainerRelativeShape().inset(by: 4).fill(Color.red).frame(width: 56, height: 40)
+            .containerShape(RoundedRectangle(cornerRadius: 16)))
+        var box: CGRect?
+        for command in renderer.renderFrame().commands {
+            if case .fillPath(let path, _, _) = command { box = path.boundingRect }
+        }
+        #expect(box?.size == CGSize(width: 48, height: 32), "\(String(describing: box))")
+    }
 }
 #endif
 

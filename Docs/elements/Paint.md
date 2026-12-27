@@ -115,8 +115,87 @@ fills with `buttonProminentFill` unless the app has an accent of its own. Not me
 the controls paint for a custom accent or tint (ours paint that colour unchanged), and the
 other macOS accent settings (graphite and the colours).
 
+## Semantic styles and their levels (macOS 27.0.1, `paint/semantic-styles`, 2026-12-25)
+
+54 cells, the light appearance over white and the dark one over black, captured twice,
+identical; ours is within one of 255 in every cell after the changes below (0.00 % of pixels,
+the tint cells included since the accent table reads (0, 122, 255) on macOS).
+
+| Style | Light (over white) | Dark (over black) | Levels |
+|---|---|---|---|
+| `.foreground` | 39 (black at 85 %) | 216 | the label colours: 128, 189, 230, 243 light and 140, 63, 25, 12 dark (`.foreground.secondary` is `.secondary`) |
+| `.background` | 255 | 30 | grounds of their own: 248 then 255 light, 36 then 42 dark |
+| `.tint` | (0, 122, 255) | (0, 122, 255) | shares of its alpha: 0.5, 0.25, 0.18 |
+| `.fill` | 230 (black at 10 %) | 25 | its own ladder: 8 %, 5 %, 3 % (235, 243, 248 light; 20, 12, 7 dark) |
+| `.separator` | 230 | 25 | the label colours (128 light, 140 dark at the second) |
+| `.link` | (0, 104, 218) | (65, 156, 255) | shares of its alpha |
+| `.placeholder` | 128 | 140 | none: every level is the colour itself |
+| `.windowBackground` | 255 | 30 | none |
+
+Changed to follow it: a level on these styles was a share of the style's alpha for all of them
+(`_ModifiedGradientStyle` now carries the level, and a style with colours of its own for its
+levels says so through `_LeveledStyle`); the placeholder colour was the ink at 25 % and is the
+secondary label colour. The tint style with no tint set reads (0, 122, 255) in both
+appearances, as `Color.accentColor` does (`paint/accent`), and follows the accent table. An iPhone's
+levels are not measured and stay shares of the alpha. Not measured: the background's fourth
+and fifth levels and the fill's fifth (they take the last measured one).
+
+`.selection` is left out of the fixture: captured off screen it is the grey of a window that
+is not key (220 light, 70 dark, halved by `.secondary`), where ours fills the accent colour as
+a key window does.
+
+## Background, overlay and border forms (macOS 27.0.1, `paint/layer-forms`, 2026-12-25)
+
+Captured twice, identical. Changed to follow it:
+
+- Several views in one background or overlay are one group: they are centred on each other
+  whatever the modifier's alignment, and the group's box is what is aligned to the content
+  (a 90 × 30 and a 20 × 50 view under `.bottomTrailing` share a centre, and the 90 × 50 box sits
+  in the corner). Ours aligned each view on its own.
+- A group of several views answers with its box: guides its views set (`alignmentGuide`) do
+  not move it (two views with top guides of -4 and -12, and one with a bottom guide beside
+  one without, sit as if none were set). A lone view's guides do place it, in the view form
+  and in the builder form alike.
+- The content answers with the guides it sets itself: a view with a centre guide of its own
+  has its background hung from that guide. This is also what a probe on such a view reports
+  (a probe is a background), which is why `guided`, `guidedView` and `guidedCenter` read half
+  the box away from where the box is painted, on both sides.
+
+Matched as they were: a layer larger than its content, a negative padding in a background,
+`border` of the default width, 6, 30 (past half the height: the whole view), 0 (nothing) and
+-5 (nothing), a half-transparent border (its corners are not doubled), a gradient border, a
+style in a path under the even-odd rule, in a circle and in a capsule, and `background()`
+and `background(in:)` with `backgroundStyle`. Tier A exact; Tier C 0.45 % before, 0.01 % after.
+Not measured: an iPhone.
+
+Centre guides in a group (macOS 27.0.1, `paint/layer-guides`, 2026-12-27, captured twice,
+identical): the group is a `ZStack`'s pile. Its views meet on their centre guides (a 60 pt
+view whose horizontal centre guide is its leading edge starts at the middle of the 20 pt
+view beside it), and the box around the pile is what is aligned to the content, by its
+middle or its edges and not by a guide. Ours centred the views by their middles: 7 of 19
+probes and 3.21 % of pixels off, now exact and 0.00 %. A layer aligned on a guide of the
+app's own matched as it was: the layer hangs where the content's guide and its own meet,
+each side's default standing in when it sets none, and a group's box stands in for a group. A mask's views are a column instead (`effects/mask-forms`, Effects.md).
+
+## Clipping and opacity forms (macOS 27.0.1, `paint/clipping-forms`, 2026-12-25)
+
+Captured twice, identical. Matched as they were: a clip shape under the even-odd rule (the
+inner square is a hole), `cornerRadius(_:)` with and without antialiasing, a radius past half
+the height (a capsule), a circle in a wide frame (the shorter side's), a continuous capsule,
+`clipped()` cutting content wider than its frame, a clip inside a clip, a clip that takes in
+an overlay reaching outside, a clipped stroke, `opacity(0)` and an opacity above one (opaque).
+One opacity over two overlapping views fades each on its own, as two opacities do (the
+overlap shows both), and two opacities multiply.
+
+Changed: a shadow set outside a clip is the clipped view's (the rounded shape's, 5 pt to the
+side in the fixture). Ours opened the shadow around each element inside the clip, which then
+cut the shadow off, so none showed; `ClipNode` now opens a pending shadow or blur around the
+clip (a blur outside a clip softens the clipped edge by the same rule; that half is modelled
+on the shadow, not measured). Tier A exact; Tier C 0.86 % before, 0.05 % after.
+
 ## Not yet covered
 
-Gradients, materials, `shadow`, dark appearance, `blendMode`, `mask`. Shapes, strokes, `border`
+Materials. Gradients, shadows, blend modes, masks and the dark appearance are in
+`Gradient.md` and `Effects.md`. Shapes, strokes, `border`
 and `Path` are in `Shape.md`; `RoundedRectangle` and `Capsule` default to continuous corners,
 so only the `.circular` style uses the `fillRRect`/`clipRRect` commands.

@@ -435,6 +435,13 @@ public final class CoreGraphicsPainter {
                 return RGBA(red: a.color.red + (b.color.red - a.color.red) * f, green: a.color.green + (b.color.green - a.color.green) * f,
                             blue: a.color.blue + (b.color.blue - a.color.blue) * f, alpha: a.color.alpha + (b.color.alpha - a.color.alpha) * f)
             }
+            // Without antialiasing: an antialiased wedge is part-covered along both edges, and
+            // two part coverages over each other leave the ground showing through as seams (a
+            // moiré over the whole sweep, seen in gradient/basic and gradient/color-space). The
+            // clip the wedges are drawn in keeps its own antialiased edge.
+            ctx.saveGState()
+            ctx.setShouldAntialias(false)
+            defer { ctx.restoreGState() }
             for index in 0..<wedges {
                 let a0 = startAngle + Double(index) / Double(wedges) * 2 * .pi
                 let a1 = startAngle + Double(index + 1) / Double(wedges) * 2 * .pi + 0.004

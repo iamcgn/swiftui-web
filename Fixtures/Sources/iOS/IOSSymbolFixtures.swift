@@ -53,5 +53,50 @@ public enum IOSSymbolFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [symbols, labels, labelRows]
+    /// Twelve symbols of different shapes (square, wide, tall, flat) at the nine iOS text
+    /// styles (`ios/symbol/classes`): what the symbol size table has to give on iOS.
+    public static let classes = Fixture("ios/symbol/classes", size: CGSize(width: 320, height: 640)) {
+        VStack(alignment: .leading, spacing: 0) {
+            IOSSymbolRows(tag: "caption2", cell: 23, font: .caption2)
+            IOSSymbolRows(tag: "caption", cell: 24, font: .caption)
+            IOSSymbolRows(tag: "footnote", cell: 25, font: .footnote)
+            IOSSymbolRows(tag: "subheadline", cell: 27, font: .subheadline)
+            IOSSymbolRows(tag: "body", cell: 29, font: .body)
+            IOSSymbolRows(tag: "title3", cell: 32, font: .title3)
+            IOSSymbolRows(tag: "title2", cell: 34, font: .title2)
+            IOSSymbolRows(tag: "title", cell: 40, font: .title)
+            IOSSymbolRows(tag: "largeTitle", cell: 46, font: .largeTitle)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(8)
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [symbols, labels, labelRows, classes]
+}
+
+/// Two rows of six symbols in one font, each centred in a cell of a fixed
+/// size (so one symbol's size does not move the next) and probed as "<tag>-<symbol>".
+struct IOSSymbolRows: View {
+    var tag: String
+    var cell: CGFloat
+    var font: Font
+    static let first = ["star", "heart.fill", "chevron.right", "chevron.down", "circle", "plus.circle.fill"]
+    static let second = ["arrow.up.arrow.down", "line.3.horizontal", "iphone", "mic", "trash", "ellipsis"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row(Self.first)
+            row(Self.second)
+        }
+        .font(font)
+    }
+
+    func row(_ names: [String]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(names, id: \.self) { name in
+                Image(systemName: name).probe("\(tag)-\(name)")
+                    .frame(width: 50, height: cell)
+            }
+        }
+    }
 }

@@ -87,6 +87,33 @@ import SwiftUIWebHeadless
         #expect(ios.probeFrames["s"]?.size == CGSize(width: 13, height: 11.5))
     }
 
+    /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`: twelve symbols
+    /// at the nine text styles): every probed size is the table's, with the columns measured at
+    /// 20, 28 and 34 pt. The iOS profile still reads the OS 26 table.
+    @Test func theTableGivesIOSItsSizesAtEveryTextStyle() throws {
+        let styles: [String: CGFloat] = ["caption2": 11, "caption": 12, "footnote": 13, "subheadline": 15, "body": 17, "title3": 20, "title2": 22, "title": 28, "largeTitle": 34]
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/Goldens/ios/symbol/classes/frames.json")
+        let object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let frames = try #require((object["frames"] ?? object) as? [String: [String: Double]])
+        for (probe, frame) in frames {
+            let parts = probe.split(separator: "-", maxSplits: 1).map(String.init)
+            let pointSize = try #require(styles[parts[0]], "\(probe)")
+            let size = try #require(SystemSymbolMetrics.size(named: parts[1], pointSize: pointSize, weight: .regular, scale: .medium))
+            #expect(size.width == frame["width"] && size.height == frame["height"], "\(probe): \(size) != \(frame)")
+        }
+        #expect(frames.count == 108)
+        // The 17 pt weights and scales are measured columns too (macOS 27.0.1; a heavy iphone is
+        // 19.5 wide where the 13 pt bold ratio gave 17).
+        let iphone = try #require(SystemSymbolMetrics.size(named: "iphone", pointSize: 17, weight: .heavy, scale: .medium))
+        #expect(iphone.width == 19.5 && iphone.height == 23.5)
+        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 17, weight: .regular, scale: .large))
+        #expect(star.width == 28 && star.height == 27)
+        // Between the measured columns the rule is still an estimate: a 24 pt semibold star.
+        let between = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 24, weight: .semibold, scale: .medium))
+        #expect(between.width > 28.5 && between.width < 34 && between.height > 27)
+    }
+
     private func drawn(_ image: Image) -> [String] {
         let runtime = Runtime()
         runtime.mount(image)
@@ -132,7 +159,8 @@ import SwiftUIWebHeadless
         #expect(commands[0].hasSuffix("#FF383C"))
         // Circle-fill symbols fill the circle and knock the mark out in white.
         commands = runtime(Image(systemName: "checkmark.circle.fill")._probe("s")).render(scale: 2).commands.map(\.description)
-        #expect(commands.count == 3 && commands[2].hasPrefix("strokePath(") && commands[2].hasSuffix("#FFFFFF"))
+        // (The circle is in the label colour, translucent: its fill and stroke are one faded layer.)
+        #expect(commands.count == 5 && commands[0].hasPrefix("beginGroup(") && commands[4].hasPrefix("strokePath(") && commands[4].hasSuffix("#FFFFFF"))
         // Bold strokes wider than regular; nothing is drawn for an unknown name.
         let regular = r.render(scale: 2).commands.first!.description
         let bold = runtime(Image(systemName: "star").bold()._probe("s")).render(scale: 2).commands.first!.description

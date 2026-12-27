@@ -444,7 +444,9 @@ package final class PaddingNode<Content: View>: UnaryLayoutModifierNode<Content,
     }
     override package func size(forChild childSize: CGSize, proposal: ProposedViewSize) -> CGSize {
         let insets = insets
-        return CGSize(width: childSize.width + insets.horizontal, height: childSize.height + insets.vertical)
+        // Negative padding never takes a size below zero (measured, `layout/padding-forms`:
+        // a 20 pt square under -15 is empty, at the square's centre).
+        return CGSize(width: max(0, childSize.width + insets.horizontal), height: max(0, childSize.height + insets.vertical))
     }
     override package func childOrigin(_ child: ViewDimensions, in size: CGSize) -> CGPoint {
         CGPoint(x: insets.leading, y: insets.top)
@@ -573,7 +575,12 @@ package final class DividerNode: LeafNode<Divider> {
         let bounds = absoluteBounds(context)
         guard environment._inMenu else {
             // The line fills the divider's frame (layout/divider, dark/divider, ios/divider/basic).
-            let color = (environment._isDark ? PlatformMetrics.dividerColorDark : PlatformMetrics.dividerColor) ?? environment._ink(PlatformMetrics.dividerAlpha)
+            var color = (environment._isDark ? PlatformMetrics.dividerColorDark : PlatformMetrics.dividerColor) ?? environment._ink(PlatformMetrics.dividerAlpha)
+            // Under `foregroundStyle` the line is the style's fourth level, 18 % of a colour
+            // (macOS 27, layout/divider-forms); a tint does not colour it. Not measured on iOS.
+            if let foreground = environment.foregroundColor, !environment.platformProfile.isIOS {
+                color = HierarchicalShapeStyle.quaternary.color(foreground: foreground, isIOS: false).resolve(in: environment)
+            }
             list.append(.fillRect(bounds, color))
             return
         }

@@ -153,9 +153,10 @@ scrolled downwards in steps; captured twice with identical frames and pixels.
 Ours let the header sit until the section's end or the next header reached it (at -12 in the
 last case, over the footer: 4.00 % of pixels off). The footer's own place is now the limit, and
 every picture matches (0.00 %). A header pushed wholly out of view is reported by Apple a
-header's length above its own place (-212); that probe is not compared. Not measured: a
-section without a footer (ours: the section's end, or the next header), lazy grids, and a
-sideways stack.
+header's length above its own place (-212); that probe is not compared. The other forms (`lazy/pinned-push-forms`, captured twice, identical) matched ours unchanged, frames
+and pixels: where no footer follows, the next header pushes the pinned one (at -12 with the
+next header at 12); in a `LazyVGrid` and in a sideways `LazyHStack` the section's footer
+pushes it, as in the stack (footer at 14: the header at -10).
 
 ## Not yet covered
 
@@ -203,4 +204,51 @@ frames and pixels (41 probes).
 Ours matched every frame but the last: the grid answered an unbounded offer with its tracks'
 total, so the stack gave it 106. It now takes an unbounded offer whole, across its tracks.
 
-Not measured: a grid offered an unbounded extent by something other than a stack.
+
+## Measured (macOS 27.0.1, `lazy/grid-unbounded`, 2026-12-26)
+
+Nine lazy grids of five cells offered no size across their tracks by something other than a
+stack, captured twice with identical frames and pixels (60 probes).
+
+| Case | Measured |
+|---|---|
+| `LazyHGrid` of two `.fixed(20)` rows under `fixedSize()` | 68 × 48: the tracks' total, the lines' total |
+| The same under `fixedSize(horizontal: false, vertical: true)` | 48 tall and as wide as the row gives it |
+| `LazyVGrid` of two `.fixed(30)` columns under `fixedSize()` | 68 wide |
+| `LazyHGrid` in a vertical `ScrollView`, `LazyVGrid` in a horizontal one (fixed tracks) | the tracks' total across; the scroll view's extent along the lines |
+| `[.flexible(), .flexible(minimum: 40)]` columns of 12 pt cells in a horizontal `ScrollView` | tracks of 12 and 40: a flexible track is given the widest cell's own width, then clamped |
+| `LazyHGrid` of fixed rows in an overlay of a 160 × 70 box | 68 × 70, centred: an overlay offers the box, not nothing |
+| `[.adaptive(minimum: 30)]` of 12 pt cells under `fixedSize()` | 12 wide, one column: given less than its minimum, an adaptive item is one track of what it is given |
+| `[.flexible(), .flexible(minimum: 24)]` rows of 12 pt cells under `fixedSize()` | 44 tall: rows of 12 and 24 |
+
+Ours gave a flexible or adaptive track its minimum when nothing was offered (10 where Apple's
+has 12; 30 for the adaptive column), and kept an adaptive track at its minimum when the offer
+was smaller. Now the grid asks its cells for their own extent across the tracks when it is
+offered none, and an adaptive item offered less than its minimum is one track of the offer.
+Tier A 21 probes off before, exact now; Tier C 1.40 % before, 0.00 % after.
+
+Not measured: an iPhone.
+
+## Measured (macOS 27.0.1, `lazy/grid-unbounded-sections`, 2026-12-27)
+
+Six more grids offered no size across their tracks, with sections and with cells of
+different sizes, captured twice with identical frames and pixels (40 probes).
+
+| Case | Measured |
+|---|---|
+| Two `.fixed(30)` columns, 12 pt cells, a 110 pt header, under `fixedSize()` | 130 wide: the header, 8, a cell. The 68 pt of columns centred in it, the header centred |
+| Two `.flexible()` columns, the same header, and a footer | 130 wide, columns of 61 |
+| Two `.flexible()` columns, a 16 pt header | 36 wide (16 + 8 + 12), columns of 14 |
+| `LazyHGrid` of two `.flexible()` rows, 12 pt cells, a 70 pt tall header | 90 tall (70 + 8 + 12), rows of 41 |
+| Two `.flexible()` columns, cells 40, 12, 20, 50 wide, no section | 60 wide (40 + 8 + 12): the first line's cells, not the widest; columns of 26 |
+| `[.flexible(), .fixed(20), .flexible(maximum: 16)]`, cells 40, 12, 26 | 94 wide (the three cells and two gaps); tracks of 29, 20 and 16 resolved in 94, centred |
+
+One rule fits these and the nine grids above: offered no size, the grid adds up what its
+first views ask for, as many of them as it has grid items and a header counted as one, with
+the items' spacings between; it resolves its tracks in that extent, and is that wide or as
+wide as the tracks, whichever is more. Ours used the widest cell for every flexible track and
+left headers out: 39 of 40 probes and 15.67 % of pixels off, now exact and 0.00 %; the nine
+grids above stay exact.
+
+Not measured: an adaptive item beside others under no offer, a grid whose first section has
+no header but a later one has, an iPhone.

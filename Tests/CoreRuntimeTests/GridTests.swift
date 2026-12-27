@@ -57,5 +57,134 @@ import SwiftUIWebHeadless
         #expect(s.probeFrames["divider"]?.width == 200)
         #expect(s.probeFrames["b"]?.minX == s.probeFrames["grid"]!.minX + 20 + 70)   // column 1 grew by 70
     }
+
+    // Measured on macOS 27 (`grid/forms`).
+    @Test func columnsSqueezeToTheirCellsMinimums() {
+        let r = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Color.red.frame(minWidth: 20, idealWidth: 80, maxWidth: 80).frame(height: 14)._probe("a")
+                Color.blue.frame(minWidth: 20, idealWidth: 30, maxWidth: 30).frame(height: 14)._probe("b")
+                Color.green.frame(width: 30, height: 14)._probe("c")
+            }
+        }.frame(width: 130)._probe("grid"))
+        // 118 for the columns: the fixed one keeps 30, the one with least to give is offered
+        // half the rest and stays 30, the other takes what is left.
+        #expect(r.probeFrames["a"]?.width == 58 && r.probeFrames["b"]?.width == 30 && r.probeFrames["c"]?.width == 30)
+        // With room for the ideals nothing grows past them.
+        let roomy = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Color.red.frame(minWidth: 20, idealWidth: 80, maxWidth: 80).frame(height: 14)._probe("a")
+                Color.green.frame(width: 30, height: 14)._probe("c")
+            }
+        }.frame(width: 200)._probe("grid"))
+        #expect(roomy.probeFrames["a"]?.width == 80)
+    }
+
+    @Test func aColumnOfHigherPriorityIsServedFirst() {
+        let r = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Color.green.frame(height: 10).layoutPriority(1)._probe("first")
+                Color.orange.frame(height: 10)._probe("second")
+                Color.purple.frame(width: 30, height: 10)._probe("fixed")
+            }
+        }.frame(width: 130)._probe("grid"))
+        // Everything but the gaps goes to the priority column; the fixed one still takes its
+        // 30, so the row runs 30 pt past the 130.
+        #expect(r.probeFrames["first"]?.width == 118 && r.probeFrames["second"]?.width == 0 && r.probeFrames["fixed"]?.width == 30)
+        #expect(r.probeFrames["fixed"]!.maxX - r.probeFrames["first"]!.minX == 160)
+    }
+
+    @Test func flexibleRowsShareTheHeight() {
+        let r = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow { Color.red._probe("one") }
+            GridRow { Color.green._probe("two") }
+            GridRow { Color.blue.frame(width: 10, height: 10)._probe("fixed") }
+        }.frame(width: 60, height: 60))
+        #expect(r.probeFrames["one"]?.height == 19 && r.probeFrames["two"]?.height == 19 && r.probeFrames["fixed"]?.height == 10)
+        // A flexible row keeps its fixed cell's height when its share is less.
+        let mixed = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow { Color.red.frame(width: 10, height: 30); Color.orange._probe("over") }
+            GridRow { Color.green._probe("under"); Color.blue.frame(width: 10, height: 10) }
+        }.frame(width: 80, height: 60))
+        #expect(mixed.probeFrames["over"]?.height == 30 && mixed.probeFrames["under"]?.height == 27)
+    }
+
+    @Test func aFlexibleCellThatDoesNotSizeItsColumnStillCountsInTheSharing() {
+        let r = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow { Color.red.frame(width: 40, height: 20); Color.red.frame(width: 30, height: 30)._probe("fixed") }
+            GridRow { Color.green.gridCellUnsizedAxes(.vertical)._probe("wide"); Color.blue.gridCellUnsizedAxes(.horizontal)._probe("tall") }
+        }.frame(width: 133, height: 130)._probe("frame"))
+        // 127 for two columns: the flexible one takes half; the other keeps its 30.
+        #expect(r.probeFrames["wide"]?.width == 63.5 && r.probeFrames["tall"]?.width == 30)
+    }
+
+    @Test func aSpanPastTheColumnsLeavesThemAtTheirWidths() {
+        let r = runtime(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow { Color.red.frame(width: 20, height: 14)._probe("a"); Color.blue.frame(width: 26, height: 14)._probe("b") }
+            GridRow { Color.green.frame(width: 70, height: 14).gridCellColumns(4)._probe("past") }
+        }._probe("grid"))
+        let grid = r.probeFrames["grid"]!
+        #expect(grid.width == 70)
+        #expect(r.probeFrames["a"]?.minX == grid.minX && r.probeFrames["b"]?.minX == grid.minX + 26)
+    }
+    /// Measured on macOS 27.0.1 (`grid/spacers`): spacers take what is left over once every
+    /// column and row has its size, not a share of the offer.
+    @Test func spacersTakeWhatTheGridHasLeftOver() {
+        let r = Runtime()
+        r.mount(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Color.red.frame(width: 30, height: 20)._probe("a")
+                Color.green.frame(width: 50, height: 20)._probe("wide")
+                Color.blue.frame(width: 30, height: 20)._probe("b")
+            }
+            GridRow {
+                Color.orange.frame(width: 20, height: 14)
+                Spacer()._probe("spacer")
+                Color.purple.frame(width: 20, height: 14)
+            }
+        }._probe("grid").frame(width: 200, height: 70))
+        r.layout(in: CGSize(width: 200, height: 70))
+        let grid = r.probeFrames["grid"]!, spacer = r.probeFrames["spacer"]!
+        // 200 - 12 of gaps - 30 - 50 - 30 = 78 for the spacer; its column is the wider of 50 and 78.
+        // 70 - 6 - 20 - 14 = 30 for its row.
+        #expect(spacer.size == CGSize(width: 78, height: 30), "\(spacer)")
+        #expect(grid.size == CGSize(width: 150, height: 56), "\(grid)")
+    }
+
+    @Test func aSpacerBesideAFlexibleColumnKeepsItsCellsWidth() {
+        let r = Runtime()
+        r.mount(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Color.red.frame(width: 30, height: 20)
+                Spacer(minLength: 40)._probe("spacer")
+                Color.green._probe("flexible")
+            }
+        }.frame(width: 300, height: 70))
+        r.layout(in: CGSize(width: 300, height: 70))
+        #expect(r.probeFrames["spacer"]!.size == CGSize(width: 40, height: 70), "\(r.probeFrames["spacer"]!)")
+        #expect(r.probeFrames["flexible"]!.width == 218)
+    }
+
+    @Test func aRowOfHigherPriorityIsServedFirst() {
+        let r = Runtime()
+        r.mount(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow { Color.red._probe("plain") }
+            GridRow { Color.green.layoutPriority(1)._probe("first") }
+            GridRow { Color.purple.frame(width: 20, height: 10)._probe("fixed") }
+        }._probe("grid").frame(width: 100, height: 110))
+        r.layout(in: CGSize(width: 100, height: 110))
+        // Everything but the gaps to the row of priority 1; the fixed row keeps its 10, 10 pt over.
+        #expect(r.probeFrames["first"]!.height == 98 && r.probeFrames["plain"]!.height == 0 && r.probeFrames["fixed"]!.height == 10)
+        #expect(r.probeFrames["grid"]!.height == 120)
+    }
+
+    /// `grid/spacer-priorities`: spacers share the leftover from the largest minimum down, and
+    /// one with a priority takes everything but the gaps.
+    @Test func spacersShareByTheirMinimumsAndPriorities() {
+        #expect(_GridPlanner.spacerShares([1, 3], floors: [10, 70], priorities: [0, 0], leftover: 86, available: 176) == [16, 70])
+        #expect(_GridPlanner.spacerShares([1, 3], floors: [10, 70], priorities: [0, 0], leftover: 72, available: 132) == [10, 70])
+        #expect(_GridPlanner.spacerShares([1, 2], floors: [8, 8], priorities: [0, 0], leftover: 152, available: 182) == [76, 76])
+        #expect(_GridPlanner.spacerShares([1, 2], floors: [8, 8], priorities: [1, 0], leftover: 122, available: 182) == [182, 8])
+    }
 }
 #endif

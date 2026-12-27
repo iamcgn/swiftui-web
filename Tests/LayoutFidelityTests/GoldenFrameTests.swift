@@ -91,10 +91,8 @@ enum Goldens {
         "form/basic": ["button", "field", "form", "picker", "slider", "stepper", "text", "toggle"],   // the macOS 26.2 golden holds the 26 pt stepper (macOS 27: 24, stepper/sizes), which moves the centred stack a point
         // The ideal width is the unrounded text width plus 4; ours is rounded to the half point.
         "textfield/formatted": ["int", "double", "percent", "currency", "formatter", "fixedText", "fixedEmpty", "stack"],
-        "symbol/basic": ["size24", "size40", "baselineText40", "largeSize24", "light", "black", "blue30", "chevronSemibold", "approximateRow", "stack", "button"],   // the button follows the approximate row
+        "symbol/basic": ["size24", "size40", "baselineText40", "largeSize24", "light", "black", "blue30", "chevronSemibold", "approximateRow", "stack"],   // sizes between the measured ones (24, 30, 40 pt), and what sits beside them
         "ios/unavailable/sizes": ["labelIcon", "describedIcon", "actionsIcon"],   // the tray's frame is 56 wide here, 56.5 on iOS
-        "unavailable/corners": ["inList", "inNav", "listDescription", "listIcon", "listLabel", "listTitle", "navIcon", "navLabel", "navTitle", "plainDescription", "plainIcon", "plainLabel", "plainTitle"],   // the 36 pt tray scales to 37.5 tall (Apple 36.5)
-        "unavailable/basic": ["titled", "search", "stack"],   // the same stand-in symbols a point taller
         // UIKit's header label measures "Header" a point wider than SwiftUI's Text (37 for 36).
         "ios/list/footer": ["header"],
     ]
@@ -111,6 +109,7 @@ enum Goldens {
         // its own place (-212 for a header whose place is -188); it is not drawn either way.
         "lazy/pinned-push/push": ["aH"],
         "lazy/pinned-push-headers/push": ["aH"],
+        "lazy/pinned-push-forms/push": ["sH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "tabview/basic/second": ["first"],
@@ -144,7 +143,7 @@ enum Goldens {
 
     /// Fixtures whose lazy stack lays out only the rows in view on Apple's side: ours may carry
     /// more probes than the golden.
-    static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/pinned-push", "lazy/pinned-push-headers", "lazy/laziness",
+    static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/pinned-push", "lazy/pinned-push-headers", "lazy/pinned-push-forms", "lazy/laziness",
                                "ios/nav/list-scroll", "ios/nav/list-scroll-far", "list/scroll-to",   // UIKit's and AppKit's lists report only the rows in view
                                "ios/list/section-index-alphabet", "ios/list/section-index-crowded"]
 

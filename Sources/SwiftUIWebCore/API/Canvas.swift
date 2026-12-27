@@ -196,6 +196,14 @@ public struct GraphicsContext {
             case .linear(let gradient, let start, let end):
                 return DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: stops(gradient))
             case .radial(let gradient, let center, let r0, let r1):
+                // Under a scale that differs by axis the circles are ellipses, as the shape
+                // is (measured, `canvas/stroke-forms`).
+                if transform.b == 0, transform.c == 0, transform.a != 0, abs(abs(transform.a) - abs(transform.d)) > 1e-9 {
+                    let across = abs(transform.a)
+                    return DisplayGradient(kind: .elliptical(center: center.applying(transform), startRadius: r0 * across, endRadius: r1 * across,
+                                                             aspect: abs(transform.d) / across),
+                                           stops: stops(gradient))
+                }
                 return DisplayGradient(kind: .radial(center: center.applying(transform), startRadius: r0 * magnitude, endRadius: r1 * magnitude),
                                        stops: stops(gradient))
             case .conic(let gradient, let center, let angle):
@@ -490,7 +498,9 @@ public struct GraphicsContext {
             }
             return
         }
-        if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
+        // `clear` erases under the whole shape whatever the gradient's alpha (measured,
+        // canvas/blend-sources), so a gradient erases as a colour does.
+        if blendMode != .clear, let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
             withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
             return
         }
@@ -500,6 +510,21 @@ public struct GraphicsContext {
             // once (by the clip), not twice.
             let box = transformed.boundingRect
             withState(bounds: box, coverage: (transformed, style.isEOFilled)) { $0.append(.fillRect(box.insetBy(dx: -1, dy: -1), color)) }
+            return
+        }
+        // Under a shadow, a rectangle, rounded rectangle or circle in a turned context stays the
+        // simple shape it is (its outline is slanted once transformed): the renderer blurs its
+        // shadow half as wide at any angle (measured, `effects/shadow-shapes`).
+        let turned = abs(transform.b) > 1e-9 && abs(transform.a) > 1e-9
+        let shadowed = filters.contains { if case .shadow = $0.kind { return true } else { return false } }
+        if turned, shadowed, path.isRoundedRectangle {
+            let matrix = transform
+            withState(bounds: transformed.boundingRect) { list in
+                list.append(.save)
+                list.append(.concat(matrix))
+                list.append(.fillPath(path, color, eoFill: style.isEOFilled))
+                list.append(.restore)
+            }
             return
         }
         withState(bounds: transformed.boundingRect) { $0.append(.fillPath(transformed, color, eoFill: style.isEOFilled)) }
@@ -513,13 +538,25 @@ public struct GraphicsContext {
     /// Strokes a path with the given shading and stroke style.
     @MainActor private func _stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         guard opacity > 0 else { return }
+        // A stroke is drawn in the context's space and transformed with it: under a scale
+        // that differs by axis, or a shear, its width differs by direction (a 4 pt line in a
+        // context scaled 2 × 1 is 8 pt wide on the upright sides and 4 pt on the level ones;
+        // measured, `canvas/stroke-forms`). A line width has one value, so there the outline
+        // of the stroke is filled.
+        let across = transform.a * transform.a + transform.b * transform.b
+        let along = transform.c * transform.c + transform.d * transform.d
+        let slant = transform.a * transform.c + transform.b * transform.d
+        if abs(across - along) > 1e-9 * max(across, along, 1) || abs(slant) > 1e-9 * max(across, along, 1) {
+            _fill(path.strokedPath(style), with: shading)
+            return
+        }
         let color = ink(shading.resolve(in: environment))
         let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
         var scaled = style
         scaled.lineWidth = style.lineWidth * (scale > 0 ? scale : 1)
         let transformed = path.applying(transform)
         let bounds = transformed.boundingRect.insetBy(dx: -scaled.lineWidth, dy: -scaled.lineWidth)
-        if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
+        if blendMode != .clear, let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
             withState(bounds: bounds, coverage: confinesBlend ? (transformed.strokedPath(scaled), false) : nil) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
             return
         }
@@ -557,7 +594,31 @@ public struct GraphicsContext {
         // A shading set on the resolved text replaces its runs' own colours (`.foreground`, the
         // default, keeps them).
         let shading: RGBA? = text._shading.map { $0.resolve(in: environment) }
-        withState(bounds: rect.applying(transform)) { list in
+        var bounds = rect.applying(transform)
+        if blendMode == .clear || confinesBlend {
+            // Measured (canvas/blend-sources, and a probe at 10, 17, 24 and 40 pt): a mode that
+            // changes the canvas where the source is clear works on a box far larger than the
+            // text, each line's glyphs with the font's own bounding box around them: two font
+            // sizes above and below the baseline, one before the first glyph, and 2.23 past the
+            // last glyph's origin (1.66 past the line's end here, the advance of a middling
+            // glyph). `clear` erases the whole box.
+            var box = CGRect.null
+            for line in layout.lines {
+                for fragment in line.fragments where !fragment.text.isEmpty {
+                    let size = text.runs[min(max(fragment.run, 0), max(text.runs.count - 1, 0))].font.size
+                    box = box.union(CGRect(x: rect.minX + fragment.x - 1.03 * size, y: rect.minY + line.baseline - 2 * size,
+                                           width: fragment.width + 2.69 * size, height: 4 * size))
+                }
+            }
+            guard !box.isNull else { return }
+            bounds = box.applying(transform)
+            if blendMode == .clear {
+                let erased = Path(box).applying(transform)
+                withState(bounds: bounds) { $0.append(.fillPath(erased, RGBA(r: 0, g: 0, b: 0), eoFill: false)) }
+                return
+            }
+        }
+        withState(bounds: bounds) { list in
             if !isTranslation { list.append(.save); list.append(.concat(transform)) }
             let origin = isTranslation ? CGPoint(x: rect.minX + transform.tx, y: rect.minY + transform.ty) : rect.origin
             for line in layout.lines {
@@ -713,6 +774,13 @@ public struct GraphicsContext {
         node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(rect.size), by: owner)
         let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
         let absolute = rect.applying(transform)
+        if blendMode == .clear {
+            // Measured (canvas/blend-sources): `clear` erases the image's whole rectangle,
+            // whatever the image's own alpha.
+            let box = Path(rect).applying(transform)
+            withState(bounds: absolute) { $0.append(.fillPath(box, RGBA(r: 0, g: 0, b: 0), eoFill: false)) }
+            return
+        }
         withState(bounds: absolute) { list in
             if isTranslation {
                 node.paint(into: &list, context: PaintContext(origin: CGPoint(x: rect.minX + transform.tx, y: rect.minY + transform.ty), scale: recorder.scale))

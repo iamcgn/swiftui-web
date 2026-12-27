@@ -1,0 +1,81 @@
+{
+  "fixture" : "charts\/continuous-sizes",
+  "frames" : {
+    "aloneHalf" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 8,
+      "y" : 214
+    },
+    "datesHalf" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 192,
+      "y" : 214
+    },
+    "dayUnit" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 376,
+      "y" : 214
+    },
+    "dayUnitHalf" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 8,
+      "y" : 317
+    },
+    "fixed" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 192,
+      "y" : 111
+    },
+    "half" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "inset2" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "inset10" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 8,
+      "y" : 111
+    },
+    "rectHalf" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 192,
+      "y" : 317
+    },
+    "rectInset" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 376,
+      "y" : 317
+    },
+    "unevenHalf" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 376,
+      "y" : 111
+    },
+    "whole" : {
+      "height" : 95,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 560
+  }
+}

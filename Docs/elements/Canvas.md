@@ -87,6 +87,24 @@ under it are not its destination. Tier A exact; Tier C 0.00 %; Tier B in Chromiu
 the Canvas2D painter and 0.15 % with the WebGL painter; the Cairo painter's groups are checked
 by pixels in `CairoPorterDuffTests`.
 
+## Blend modes on gradients, images and text (macOS 27.0.1, `canvas/blend-sources`, 2026-12-25)
+
+The canvas is tiled with blue and green cells, then each cell draws a source with `clear`,
+`copy`, `sourceIn`, `destinationOut` and `destinationIn`. Captured twice, identical.
+
+| Source | Measured |
+|---|---|
+| A circle filled with a gradient from red to clear | `clear` erases the whole circle, whatever the gradient's alpha; the others take the gradient's alpha point by point, inside the circle only |
+| A template symbol drawn `in:` a rectangle | `clear` erases the whole rectangle; `copy`, `sourceIn` and `destinationIn` work on the rectangle (its corners become clear); `destinationOut` erases by the symbol's alpha; a copied symbol keeps the label colour's alpha (216 of 255) |
+| A line of text drawn `at:` a point | the modes that change the canvas where the source is clear work on a box much larger than the text: per line, two font sizes above and below the baseline (a square of four sizes for a short word: 40, 68, 96 and 160 pt at 10, 17, 24 and 40 pt), one size before the first glyph and 2.23 sizes past the last glyph's origin (a probe with a long line and two lines); `clear` erases that whole box; `destinationOut` erases by the glyphs |
+
+Ours follows each row. The text's far edge is taken 1.66 sizes past the line's end (the
+advance of a middling glyph), so it is off by the difference for a narrow or wide last glyph;
+with the probe's texts the box agreed within a point. Found on the way: a filled symbol in a
+translucent colour (macOS's label colour) drew its edge darker than its inside, the stand-in's
+fill and stroke overlapping; they are now drawn opaque in one layer faded together. Tier A
+exact; Tier C 1.17 % (the symbol stand-in's shape; 9.26 % before).
+
 ## A blend mode with opacity, filters and masks (macOS 27.0.1, `canvas/blend-effects`, 2026-12-23)
 
 Yellow drawn with `multiply` over a cyan square (row 0) and other modes over a blue one (row 1).
@@ -232,9 +250,29 @@ the Canvas2D and the WebGL painter (an ellipse's antialiased edge comes out step
 SwiftUI's stays smooth, and SwiftUI's cut through a dithered fade is ragged by a pixel). The
 Cairo painter leaves filter groups as they are, so under GTK the threshold does not cut yet.
 
+## Strokes, clips and gradients under transforms (macOS 27.0.1, `canvas/stroke-forms`, 2026-12-27)
+
+Eighteen drawings in one canvas, captured twice, identical. Tier C 2.31 % before, 0.09 % after.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A 4 pt stroke in a context scaled 2 × 1 | 8 pt on the upright sides, 4 pt on the level ones: the stroke is made in the context's space and transformed | 8 pt all round (the width times the x scale) |
+| A dashed 4 pt stroke in a context scaled 1 × 0.5 | 2 pt at the top and bottom, 4 pt at the sides, dashes shortened where they run upright | 4 pt all round |
+| A stroke under translate, rotate and a 1.5 × 0.75 scale | 1.5 pt and 3 pt | 3 pt |
+| A radial gradient under a 1 × 0.5 scale | an ellipse, as the shape | a circle |
+| A stroke under a shear | the same as ours had it on the level and upright sides (4 pt, 5 pt across the slant) | the same |
+| Round caps and joins, even-odd fills and clips, a clip in a clip, `concatenate`, a transform set whole, opacity on a copy inside a layer, an inverse clip, gradient strokes, a linear gradient under a scale, a fill that is not antialiased, a stroke of no width | as ours | the same |
+
+Under a scale that differs by axis or a shear, the stroke's outline is transformed and filled
+(`GraphicsContext._stroke`); a line width has one value. A radial gradient under an
+axis-aligned uneven scale is an elliptical one. Not measured: a radial or an angular gradient
+under a shear or an uneven scale that is also turned (ours keeps the circle), a fill that is
+not antialiased at an edge off the pixel grid, iOS.
+
 ## Not yet covered
 
 Perspective in
-projection filters, the Porter-Duff blend modes on text (confined to the text's box, not its
-glyphs) and `clear` on images and gradients (they erase by their own alpha), a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
+projection filters, the exact box of a Porter-Duff blend mode on text (see "Blend modes on gradients, images and
+text": the far edge is 1.66 font sizes past the line's end, not 2.23 past the last glyph's
+origin), a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.
