@@ -397,6 +397,15 @@ final class LayoutEngine {
         return numbers.map { solver.value(of: $0) }
     }
 
+    /// Solves with a probe pulling one of `view`'s numbers toward `target`, then moves every
+    /// placed view to that solution, so views the constraints tie to it move with it.
+    func apply(pulling view: UIView, part: Int, toward target: Double) {
+        let v = variables(for: view)
+        let numbers = [v.x, v.y, v.width, v.height]
+        solver.add(LayoutConstraintRow(expression: LinearExpression(numbers[part], constant: -target), relation: .equal, strength: Self.probeStrength))
+        apply()
+    }
+
     private func round(_ value: Double) -> CGFloat {
         (CGFloat(value) * scale).rounded() / scale
     }
@@ -452,18 +461,27 @@ extension UIView {
     /// grid). Nil when the view's layout is fully specified, it translates its autoresizing
     /// mask, a stack places it, or it has no superview.
     func ambiguousFrame(pull: Double) -> CGRect? {
+        guard let probe = ambiguityProbe(pull: pull) else { return nil }
+        let moved = probe.moved
+        let scale = UIScreen.main.scale
+        func grid(_ value: Double) -> CGFloat { (CGFloat(value) * scale).rounded() / scale }
+        let x = grid(moved[0]), y = grid(moved[1])
+        let right = grid(moved[0] + moved[2]), bottom = grid(moved[1] + moved[3])
+        return CGRect(x: x, y: y, width: max(0, right - x), height: max(0, bottom - y))
+    }
+
+    /// The first of this view's four numbers that a probe `pull` points from the solution
+    /// moves, with the root, the probe's target and the numbers it moves to.
+    func ambiguityProbe(pull: Double) -> (root: UIView, part: Int, target: Double, moved: [Double])? {
         guard !translatesAutoresizingMaskIntoConstraints, superview != nil else { return nil }
         var root: UIView = self
         while let parent = root.superview { root = parent }
         guard let solved = LayoutEngine(root: root, fixRoot: true).solution(for: self) else { return nil }
         for part in 0..<4 {
-            guard let moved = LayoutEngine(root: root, fixRoot: true).solution(for: self, pulling: part, toward: solved[part] + pull),
+            let target = solved[part] + pull
+            guard let moved = LayoutEngine(root: root, fixRoot: true).solution(for: self, pulling: part, toward: target),
                   zip(moved, solved).contains(where: { abs($0 - $1) > 0.25 }) else { continue }
-            let scale = UIScreen.main.scale
-            func grid(_ value: Double) -> CGFloat { (CGFloat(value) * scale).rounded() / scale }
-            let x = grid(moved[0]), y = grid(moved[1])
-            let right = grid(moved[0] + moved[2]), bottom = grid(moved[1] + moved[3])
-            return CGRect(x: x, y: y, width: max(0, right - x), height: max(0, bottom - y))
+            return (root, part, target, moved)
         }
         return nil
     }
