@@ -1201,6 +1201,64 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// Rectangles placed by one value on each axis without a size (`charts/rectangle-sizes`):
+    /// on two continuous axes evenly and unevenly spaced, against categories, against dates,
+    /// with only a width given, one alone, and with automatic domains.
+    public static let rectangleSizes = Fixture("charts/rectangle-sizes", size: CGSize(width: 560, height: 260)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                MoreMarkChart { RectangleSizes.even }.chartXScale(domain: 0...5).chartYScale(domain: 0...5).probe("even")
+                MoreMarkChart { RectangleSizes.uneven }.chartXScale(domain: 0...10).chartYScale(domain: 0...5).probe("uneven")
+                MoreMarkChart { RectangleSizes.categories }.chartXScale(domain: 0...5).probe("categories")
+                MoreMarkChart { RectangleSizes.dates }.chartYScale(domain: 0...5).probe("dates")
+            }
+            HStack(spacing: 8) {
+                MoreMarkChart { RectangleSizes.widthOnly }.chartXScale(domain: 0...5).chartYScale(domain: 0...5).probe("widthOnly")
+                MoreMarkChart { RectangleSizes.single }.chartXScale(domain: 0...5).chartYScale(domain: 0...5).probe("single")
+                MoreMarkChart { RectangleSizes.even }.probe("automatic")
+                MoreMarkChart { RectangleSizes.grid }.chartXScale(domain: 0...4).chartYScale(domain: 0...3).probe("grid")
+            }
+        }
+        .padding(8)
+    }
+
+    enum RectangleSizes {
+        @ChartContentBuilder static var even: some ChartContent {
+            ForEach(1..<5, id: \.self) { i in
+                RectangleMark(x: .value("X", Double(i)), y: .value("Y", Double(i)))
+            }
+        }
+        @ChartContentBuilder static var uneven: some ChartContent {
+            ForEach([1.0, 2, 4, 8], id: \.self) { x in
+                RectangleMark(x: .value("X", x), y: .value("Y", x / 2))
+            }
+        }
+        @ChartContentBuilder static var categories: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                RectangleMark(x: .value("X", Double(i + 1)), y: .value("Y", MoreMarks.names[i]))
+            }
+        }
+        @ChartContentBuilder static var dates: some ChartContent {
+            ForEach(0..<4, id: \.self) { i in
+                RectangleMark(x: .value("X", DateFormChart.date((2026, 1, 6 + i * 2, 0, 0, 0))), y: .value("Y", Double(i + 1)))
+            }
+        }
+        @ChartContentBuilder static var widthOnly: some ChartContent {
+            ForEach(1..<5, id: \.self) { i in
+                RectangleMark(x: .value("X", Double(i)), y: .value("Y", Double(i)), width: .fixed(10))
+            }
+        }
+        @ChartContentBuilder static var single: some ChartContent {
+            RectangleMark(x: .value("X", 2.0), y: .value("Y", 3.0))
+        }
+        @ChartContentBuilder static var grid: some ChartContent {
+            ForEach(0..<6, id: \.self) { i in
+                RectangleMark(x: .value("X", Double(i % 3) + 1), y: .value("Y", Double(i / 3) + 1))
+                    .foregroundStyle(i % 2 == 0 ? Color.blue : Color.orange)
+            }
+        }
+    }
+
     /// Where an axis label sits against its mark (`charts/label-anchors`): `anchor` at the
     /// top leading corner, the bottom trailing corner and the centre; `centered`;
     /// `offsetsMarks` on and off.
@@ -2218,7 +2276,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

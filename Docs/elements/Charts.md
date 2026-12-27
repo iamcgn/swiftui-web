@@ -675,6 +675,23 @@ is inferred from one case (a 3 pt bar is 70 % of 4.3 pt; 44 pt gives 2.8): wheth
 widest label's or a constant is not measured, nor inset marks on wider bands, `.verticalReversed`
 on a band axis (drawn by the same rule), or a turned label longer than its room.
 
+## Rectangles without a size (macOS 27.0.1, `charts/rectangle-sizes`, 2026-12-27)
+
+Eight charts of 130 × 118 with the axes hidden, captured twice with identical pixels:
+`RectangleMark(x:y:)` at values evenly and unevenly spaced, against categories, against
+dates, with only a width given, one alone, with automatic domains, and six in a grid.
+
+| Case | Measured |
+|---|---|
+| A value on a continuous axis, no size | 8 pt along that axis, centred on the value, whatever the gaps between the values (1, 2, 4, 8 and one alone give the same 8 pt) |
+| Against a category | 8 pt along the values, 70 % of the band along the categories (20.65 pt of 29.5) |
+| Against dates | 8 pt, as numbers |
+| Only a width given (10 pt) | 10 × 8 pt |
+| A value at the end of its domain | the rectangle is drawn whole, half of it past the plot (and past the chart's frame: 548 to 556 in a chart ending at 552) |
+
+Ours drew all of this already (the note that said 70 % of the smallest gap was stale): 0.02 %
+of pixels, the rest half-pixel edges. Tier A exact. Not measured: iOS.
+
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 
 Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % of pixels off
@@ -1029,8 +1046,8 @@ their exact pitch from it. That rule does not explain the offsets measured on
 `charts/label-columns` (two, three and four bands sit exactly, where it would move two bands
 by 0.1 pt), so it is not applied. Also left: the largest points' edges (0.58 % of that cell).
 
-Not measured: automatic rectangle sizes on continuous axes (ours: 70 % of the smallest gap,
-as bars), the same on iOS. Rectangles on a category and a range, their ratio and inset sizes
+Automatic rectangle sizes on continuous axes are in `charts/rectangle-sizes`, below. Not
+measured: the same on iOS. Rectangles on a category and a range, their ratio and inset sizes
 and rules with annotations are in `charts/more-mark-forms`, below.
 
 ## Plots (macOS 27.0.1, `charts/plots`, 2026-12-26)
