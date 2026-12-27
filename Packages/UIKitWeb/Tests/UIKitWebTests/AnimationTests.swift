@@ -113,8 +113,22 @@ import UIKit
         }
     }
 
-    /// A flip turns the old picture edge on over the first half, then the new one back over the
-    /// second, with the view itself hidden until it ends.
+    /// The transform a page shows now (its running turn on top of its model).
+    private func shownTurn(_ page: UIView?) -> CATransform3D {
+        guard let layer = page?.layer else { return CATransform3DIdentity }
+        return layer.presented(.transform, model: layer.modelValue(.transform)).transform3D
+    }
+
+    /// How many of the display list's drawings go through a perspective projection.
+    private func projections(_ window: UIWindow) -> Int {
+        UIKitScene.shared.layout(in: CGSize(width: 200, height: 200))
+        return UIKitScene.shared.render(scale: 2, background: false).commands
+            .filter { if case .beginProjection = $0 { return true } else { return false } }.count
+    }
+
+    /// A flip turns the old picture about the vertical axis in depth to edge on over the first
+    /// half, then the new one in from the far side over the second, with the view itself hidden
+    /// until it ends.
     @Test func flipsTurnTheOldPageAwayThenTheNewOneIn() {
         let window = window()
         let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
@@ -128,21 +142,26 @@ import UIKit
         #expect(box.isHidden)
         #expect(window.subviews.count == 3)
         let old = window.subviews[1] as? UIImageView, new = window.subviews[2] as? UIImageView
-        // Each page covers the view (their frames show the turned-away transforms).
+        // Each page covers the view, under the flip's perspective.
         #expect(old?.bounds.size == box.bounds.size && old?.center == box.center)
         #expect(new?.bounds.size == box.bounds.size && new?.center == box.center)
         #expect(new?.isHidden == true && old?.isUserInteractionEnabled == false)
-        // A quarter in, the old page is half turned (squeezed to half its width, full height).
+        #expect(abs((old?.layer.transform.m34 ?? 0) + 1 / UIView.flipEyeDistance) < 1e-12)
+        // A quarter in, the old page has turned 45° about y, the left edge swinging out towards
+        // the viewer, drawn through a projection (not squeezed flat).
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
-        let quarter = scales(window)
-        #expect(quarter.contains { abs($0.0 - 0.5) < 0.01 && abs($0.1 - 1) < 1e-6 }, "\(quarter)")
+        let quarter = shownTurn(old)
+        let c45 = (0.5 as Double).squareRoot()
+        #expect(abs(Double(quarter.m11) - c45) < 1e-6 && abs(Double(quarter.m13) + c45) < 1e-6, "\(quarter)")
+        #expect(projections(window) > 0)
         #expect(!fills(window).contains("fillRect(0, 0, 40, 40) #0000FF"))
         // Past half way the new page turns in, and the old one is gone from view.
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.26)
         #expect(old?.isHidden == true && new?.isHidden == false)
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
-        let threeQuarters = scales(window)
-        #expect(threeQuarters.contains { abs($0.0 - 0.5) < 0.02 && abs($0.1 - 1) < 1e-6 }, "\(threeQuarters)")
+        // Three quarters in, the new page comes round the same way: 45° short of flat.
+        let threeQuarters = shownTurn(new)
+        #expect(abs(Double(threeQuarters.m13) - c45) < 0.03 && Double(threeQuarters.m11) > 0.6, "\(threeQuarters)")
         #expect(finished.isEmpty)
         // The end: the view shows again with its new look, the pictures are gone, one completion.
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
@@ -151,17 +170,33 @@ import UIKit
         #expect(fills(window).contains("fillRect(0, 0, 40, 40) #0000FF"))
     }
 
+    /// A flip from the right turns the other way round: the right edge swings out.
+    @Test func aFlipFromTheRightTurnsTheOtherWay() {
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        box.backgroundColor = .systemRed
+        window.addSubview(box)
+        UIView.transition(with: box, duration: 1, options: [.transitionFlipFromRight, .curveLinear], animations: { box.alpha = 0.5 })
+        let old = window.subviews[1]
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
+        let quarter = shownTurn(old)
+        #expect(Double(quarter.m13) > 0.6, "\(quarter)")
+    }
+
     /// A flip from the top or bottom turns about the horizontal axis.
-    @Test func verticalFlipsSqueezeTheHeight() {
+    @Test func verticalFlipsTurnAboutTheHorizontalAxis() {
         let window = window()
         let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
         box.backgroundColor = .systemRed
         window.addSubview(box)
         UIView.transition(with: box, duration: 1, options: [.transitionFlipFromBottom, .curveLinear], animations: { box.alpha = 0.5 })
         #expect(box.alpha == 0.5)
+        let old = window.subviews[1]
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.25)
-        let quarter = scales(window)
-        #expect(quarter.contains { abs($0.0 - 1) < 1e-6 && abs($0.1 - 0.5) < 0.01 }, "\(quarter)")
+        let quarter = shownTurn(old)
+        let c45 = (0.5 as Double).squareRoot()
+        // About x: the width stays, the height turns into depth.
+        #expect(abs(Double(quarter.m11) - 1) < 1e-6 && abs(Double(quarter.m22) - c45) < 1e-6 && abs(Double(quarter.m23) - c45) < 1e-6, "\(quarter)")
         // The second half starts on the frame the first ends.
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.3)
         _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)

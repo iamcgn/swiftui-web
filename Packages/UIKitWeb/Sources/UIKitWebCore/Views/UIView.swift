@@ -1102,6 +1102,44 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         }
     }
 
+    /// The eye's distance from a flipping page, in points (modelled, not measured): the pages
+    /// turn under a perspective of -1 / 1000, so the near edge grows as it swings out.
+    static let flipEyeDistance: CGFloat = 1000
+
+    static var flipPerspective: CATransform3D {
+        var depth = CATransform3DIdentity
+        depth.m34 = -1 / flipEyeDistance
+        return depth
+    }
+
+    /// The angle the old page leaves at: a quarter turn that swings the named edge towards the
+    /// viewer (from the left or the bottom a positive turn, from the right or the top a negative
+    /// one, with y down and the viewer along +z).
+    static func flipAngle(_ options: AnimationOptions) -> Double {
+        switch transitionKind(options) {
+        case transitionKind(.transitionFlipFromLeft), transitionKind(.transitionFlipFromBottom): return .pi / 2
+        default: return -.pi / 2
+        }
+    }
+
+    /// Turns `layer` about one axis from `from` to `to` (radians) on top of its model transform,
+    /// then runs `completion`; one that `holds` keeps showing its end until it is taken away.
+    private class func turnInDepth(_ layer: CALayer, keyPath: String, from: Double, to: Double, duration: Double,
+                                   timing: CAMediaTimingFunctionName, holds: Bool, completion: @escaping (Bool) -> Void) {
+        let turn = CABasicAnimation(keyPath: keyPath)
+        turn.fromValue = from
+        turn.toValue = to
+        turn.duration = duration
+        turn.timingFunction = CAMediaTimingFunction(name: timing)
+        if holds {
+            turn.isRemovedOnCompletion = false
+            turn.fillMode = .forwards
+        }
+        let step = PageTurnStep(completion)
+        turn.delegate = step
+        layer.add(turn, forKey: "pageTurn")
+    }
+
     class func picture(of view: UIView) -> UIImage {
         UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
@@ -1130,17 +1168,24 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         let linear: Bool
         if case .linear = options.curve { linear = true } else { linear = false }
         switch turn {
-        case .flip:
-            // Edge on half way: the old page turns away, then the new one turns in.
+        case .flip(let horizontal):
+            // Edge on half way, turning in depth under perspective: the old page turns away about
+            // the axis, then the new one turns in from the far side the same way round.
+            let leaves = flipAngle(options)
+            let keyPath = horizontal ? "transform.rotation.y" : "transform.rotation.x"
             parent.insertSubview(old, aboveSubview: view)
-            new.transform = away
             new.isHidden = true
             parent.insertSubview(new, aboveSubview: old)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            old.layer.transform = flipPerspective
+            new.layer.transform = flipPerspective
+            CATransaction.commit()
             let half = duration / 2
-            animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseIn, animations: { old.transform = away }) { finished in
+            turnInDepth(old.layer, keyPath: keyPath, from: 0, to: leaves, duration: half, timing: linear ? .linear : .easeIn, holds: true) { finished in
                 old.isHidden = true
                 new.isHidden = false
-                animate(withDuration: half, delay: 0, options: linear ? .curveLinear : .curveEaseOut, animations: { new.transform = .identity }) { done in
+                turnInDepth(new.layer, keyPath: keyPath, from: -leaves, to: 0, duration: half, timing: linear ? .linear : .easeOut, holds: false) { done in
                     finish(finished && done)
                 }
             }
@@ -1285,4 +1330,23 @@ public struct UIAccessibilityTraits: OptionSet, Hashable, Sendable {
     public static let header = UIAccessibilityTraits(rawValue: 1 << 16)
     public static let tabBar = UIAccessibilityTraits(rawValue: 1 << 17)
     public static let toggleButton = UIAccessibilityTraits(rawValue: 1 << 20)
+}
+
+/// A page turn's step: runs its completion when its animation stops (keeping itself alive
+/// until then, as an animation holds its delegate weakly here).
+@MainActor private final class PageTurnStep: CAAnimationDelegate {
+    private var completion: ((Bool) -> Void)?
+    private var keptAlive: PageTurnStep?
+
+    init(_ completion: @escaping (Bool) -> Void) {
+        self.completion = completion
+        keptAlive = self
+    }
+
+    func animationDidStop(_ anim: CAAnimation, finished flag: Bool) {
+        let completion = self.completion
+        self.completion = nil
+        keptAlive = nil
+        completion?(flag)
+    }
 }
