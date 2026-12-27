@@ -186,6 +186,8 @@ extension PlatformMetrics {
     package static var sliderFilledAlpha: Double { current.sliderFilledAlpha }
     package static var sliderTrackAlpha: Double { current.sliderTrackAlpha }
     package static var sliderDisabledFilledAlpha: Double { current.sliderDisabledFilledAlpha }
+    package static var sliderDisabledKnobKeepsShadow: Bool { current.sliderDisabledKnobKeepsShadow }
+    package static var sliderValueLabelSpacing: CGFloat? { current.sliderValueLabelSpacing }
     package static var sliderKnobShadowAlpha: Double { current.sliderKnobShadowAlpha }
     package static var sliderKnobShadowRadius: CGFloat { current.sliderKnobShadowRadius }
     package static var sliderKnobShadowOffset: CGFloat { current.sliderKnobShadowOffset }
@@ -218,6 +220,18 @@ extension PlatformMetrics {
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
     package static var controlAccentColor: RGBA? { current.controlAccentColor }
     package static var controlAccentColorDark: RGBA? { current.controlAccentColorDark }
+    package static var placeholderInkAlpha: Double { current.placeholderInkAlpha }
+    package static var placeholderTintedInkAlpha: Double { current.placeholderTintedInkAlpha }
+    package static var popUpPlaceholderSquare: CGFloat { current.popUpPlaceholderSquare }
+    package static var stepperPlaceholderSquare: CGFloat { current.stepperPlaceholderSquare }
+    package static var textFieldRedactsText: Bool { current.textFieldRedactsText }
+    package static var controlTintShade: Double { current.controlTintShade }
+    package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
+    package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
+    package static var buttonTintedFillRedAlphaDark: Double? { current.buttonTintedFillRedAlphaDark }
+    package static var buttonTintedFillYellowAlpha: Double? { current.buttonTintedFillYellowAlpha }
+    package static var buttonTintedDisabledFillAlpha: Double? { current.buttonTintedDisabledFillAlpha }
+    package static var buttonTintedDisabledLabelAlpha: Double { current.buttonTintedDisabledLabelAlpha }
     package static var buttonProminentFill: RGBA? { current.buttonProminentFill }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
@@ -395,6 +409,7 @@ extension PlatformMetrics {
     package static var menuSplitChevronStroke: CGFloat { current.menuSplitChevronStroke }
     package static var progressRowHeight: CGFloat { current.progressRowHeight }
     package static var progressTrackColor: RGBA? { current.progressTrackColor }
+    package static var progressTrackColorDark: RGBA? { current.progressTrackColorDark }
     package static var progressFillsWithAccent: Bool { current.progressFillsWithAccent }
     package static var progressLabelSpacing: CGFloat { current.progressLabelSpacing }
     package static var progressCircularIsSpinner: Bool { current.progressCircularIsSpinner }
@@ -404,6 +419,10 @@ extension PlatformMetrics {
     package static var progressTrackAlpha: Double { current.progressTrackAlpha }
     package static var progressFillAlpha: Double { current.progressFillAlpha }
     package static var progressFillDark: RGBA { current.progressFillDark }
+    package static var progressFillLight: RGBA? { current.progressFillLight }
+    package static var progressTrackEdgeAlpha: Double { current.progressTrackEdgeAlpha }
+    package static var progressTrackEdgeAlphaDark: Double { current.progressTrackEdgeAlphaDark }
+    package static var progressRingFillLight: RGBA? { current.progressRingFillLight }
     package static var progressIndeterminateSegment: CGFloat { current.progressIndeterminateSegment }
     package static var progressRingStroke: CGFloat { current.progressRingStroke }
     package static var progressRingTrackAlpha: Double { current.progressRingTrackAlpha }

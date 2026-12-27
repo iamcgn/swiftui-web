@@ -229,6 +229,20 @@ public struct _LazyGridLayout: Sendable {
 extension _LazyGridLayout: Layout {
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let plan = plan(proposal: proposal, subviews: subviews)
+        // Offered the size it asked for when offered nothing, the grid answers that size again
+        // though its tracks, resolved in it, come out wider: a stack offered nothing across
+        // (a scroll view's content) offers its children its own extent, and the grid keeps
+        // its frame (measured, `lazy/grid-unbounded` `flexibleInScroll`: 60 wide, its tracks
+        // 26 and 40 with 8 between).
+        let across = axis == .vertical ? proposal.width : proposal.height
+        if let across, across.isFinite, plan.minor > across + 0.01 {
+            var unoffered = proposal
+            if axis == .vertical { unoffered.width = nil } else { unoffered.height = nil }
+            let own = self.plan(proposal: unoffered, subviews: subviews)
+            if abs(own.fullMinor - across) < 0.01 {
+                return axis == .vertical ? CGSize(width: across, height: plan.major) : CGSize(width: plan.major, height: across)
+            }
+        }
         if axis == .vertical {
             // The proposal, or the tracks when their minimums do not fit in it (`lazy/grid-tracks`:
             // a 150 pt minimum beside a flexible track makes a grid proposed 200 254 wide).
