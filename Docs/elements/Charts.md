@@ -497,8 +497,22 @@ pixels before, 0.67 % now):
 | Three dodged series | three shares of 12.44 pt, bars of 70 % (8.7 pt) | the same |
 | `PointMark` with `position(by:)` | each point in the middle of its share of the same room (9.33 pt either side of the band's middle for two) | all on the band's middle |
 
-Not measured: a size together with a `span`, ratio and inset sizes under a dodge on a
-continuous axis (ours: the whole share), dodged rules, lines and areas (not moved), iOS.
+More of the same (macOS 27.0.1, `charts/dodge-spans`, 2026-12-27, eight charts captured
+twice, identical; 3.83 % of pixels before, 0.69 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| Bars dodged on a continuous axis | each 70 % of its share of the automatic extent | the same |
+| The same with `width: .ratio(0.5)` | half of each share (2 pt of 4) | nothing drawn |
+| The same with `width: .inset(2)` | the share less the insets: nothing where that is 0 | the whole share |
+| The same with `span: .fixed(24)` | the room is 24 pt about the value: two 8.4 pt bars 12 pt apart | the span ignored |
+| A band axis, `width: .fixed(6)` with `span: .ratio(0.5)`; `span: .inset(6)` | the width given, in the shares of the span | the same |
+| `RuleMark(x:yStart:yEnd:)` with `position(by:)` | each rule in the middle of its share, as a point | not moved |
+| `LineMark` with `position(by:)` | the line through the middles of its shares (a line with a `series` alone is not moved: `charts/across-forms`) | not moved |
+
+What is left of the 0.69 % is half a point at the edges of the thin bars on the continuous
+axis. Not measured: a ratio or an inset span on a continuous axis (ours: of the automatic
+extent), dodged areas (not moved), iOS.
 
 Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
 identical; 6.67 % of pixels before, 0.22 % now):

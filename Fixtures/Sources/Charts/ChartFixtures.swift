@@ -1325,6 +1325,57 @@ public enum ChartFixtures {
         .background(Color.white)
     }
 
+    /// More of `position(by:)` (`charts/dodge-spans`). Row 0: bars dodged on a continuous
+    /// axis, the same with a ratio and an inset width, with a fixed span. Row 1: on a band
+    /// axis a fixed width with a ratio span and an inset span, dodged rules, dodged lines.
+    public static let dodgeSpans = Fixture("charts/dodge-spans", size: CGSize(width: 692, height: 236)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DodgeSpanChart(kind: .numbers(.automatic, .automatic)).probe("numbers")
+                DodgeSpanChart(kind: .numbers(.ratio(0.5), .automatic)).probe("numbersRatio")
+                DodgeSpanChart(kind: .numbers(.inset(2), .automatic)).probe("numbersInset")
+                DodgeSpanChart(kind: .numbers(.automatic, .fixed(24))).probe("numbersSpan")
+            }
+            HStack(spacing: 8) {
+                DodgeSpanChart(kind: .bands(.fixed(6), .ratio(0.5))).probe("sizeAndSpan")
+                DodgeSpanChart(kind: .bands(.automatic, .inset(6))).probe("insetSpan")
+                DodgeSpanChart(kind: .rules).probe("rules")
+                DodgeSpanChart(kind: .lines).probe("lines")
+            }
+        }
+        .padding(10)
+        .frame(width: 692, height: 236, alignment: .topLeading)
+        .background(Color.white)
+    }
+
+    struct DodgeSpanChart: View {
+        enum Kind { case numbers(MarkDimension, MarkDimension), bands(MarkDimension, MarkDimension), rules, lines }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    let length = Double(index % 3 + 1)
+                    switch kind {
+                    case .numbers(let width, let span):
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", length), width: width).foregroundStyle(.blue).position(by: .value("Kind", "a"), span: span)
+                        BarMark(x: .value("X", Double(index)), y: .value("Y", 1), width: width).foregroundStyle(.green).position(by: .value("Kind", "b"), span: span)
+                    case .bands(let width, let span):
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", length), width: width).foregroundStyle(.blue).position(by: .value("Kind", "a"), span: span)
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", 1), width: width).foregroundStyle(.green).position(by: .value("Kind", "b"), span: span)
+                    case .rules:
+                        RuleMark(x: .value("X", "K\(index)"), yStart: .value("Low", 0), yEnd: .value("High", length)).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        RuleMark(x: .value("X", "K\(index)"), yStart: .value("Low", 0), yEnd: .value("High", 1)).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    case .lines:
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", length), series: .value("S", "a")).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", 1), series: .value("S", "b")).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+            .frame(width: 160, height: 100)
+        }
+    }
+
     struct DodgeFormChart: View {
         enum Kind { case columns(MarkDimension), rows(MarkDimension), three, points }
         let kind: Kind
@@ -2132,7 +2183,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

@@ -257,7 +257,54 @@ import Charts
         #expect(_ChartPainter.dodgedSize(.fixed(8), share: share, nominal: true) == 8)
         #expect(abs(_ChartPainter.dodgedSize(.ratio(0.5), share: share, nominal: true) - share / 2) < 0.001)
         #expect(abs(_ChartPainter.dodgedSize(.inset(3), share: share, nominal: true) - (share - 6)) < 0.001)
-        #expect(_ChartPainter.dodgedSize(.ratio(0.5), share: 10, nominal: false) == 10)
+        // On a continuous axis a ratio and an inset are of the share too (`charts/dodge-spans`).
+        #expect(_ChartPainter.dodgedSize(.ratio(0.5), share: 10, nominal: false) == 5)
+        #expect(_ChartPainter.dodgedSize(.inset(2), share: 10, nominal: false) == 6)
+    }
+
+    /// `charts/dodge-spans`: a span on a continuous axis is the room about the value (24 pt
+    /// holds two 8.4 pt bars 12 pt apart), and dodged rules and lines are moved to the
+    /// middles of their shares, where a line that only has a series is not.
+    @Test func dodgesReachContinuousAxesRulesAndLines() {
+        let blue = Color(red: 0, green: 0, blue: 1), green = Color(red: 0, green: 1, blue: 0)
+        let (_, spanned) = render(Chart {
+            ForEach(0..<3, id: \.self) { index in
+                BarMark(x: .value("X", Double(index)), y: .value("Y", 2)).foregroundStyle(blue).position(by: .value("Kind", "a"), span: .fixed(24))
+                BarMark(x: .value("X", Double(index)), y: .value("Y", 1)).foregroundStyle(green).position(by: .value("Kind", "b"), span: .fixed(24))
+            }
+        }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden), size: CGSize(width: 160, height: 100))
+        let bars = spanned.compactMap { command -> CGRect? in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect }
+            return nil
+        }.filter { $0.width < 30 }
+        #expect(bars.count == 6, "\(bars)")
+        if bars.count == 6 {
+            #expect(abs(bars[2].width - 8.4) < 0.01 && abs(bars[3].midX - bars[2].midX - 12) < 0.01 && abs((bars[2].midX + bars[3].midX) / 2 - 80) < 0.01, "\(bars)")
+        }
+        func lines(positioned: Bool) -> [CGRect] {
+            let (_, commands) = render(Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    if positioned {
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", index), series: .value("S", "a")).position(by: .value("Kind", "a"))
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", 1), series: .value("S", "b")).position(by: .value("Kind", "b"))
+                    } else {
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", index), series: .value("S", "a"))
+                        LineMark(x: .value("X", "K\(index)"), y: .value("Y", 1), series: .value("S", "b"))
+                    }
+                }
+            }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden), size: CGSize(width: 160, height: 100))
+            return commands.compactMap { command -> CGRect? in
+                if case .strokePath(let path, _, _) = command { return path.boundingRect }
+                return nil
+            }
+        }
+        let plain = lines(positioned: false), moved = lines(positioned: true)
+        #expect(plain.count == 2 && moved.count == 2, "\(plain) \(moved)")
+        if plain.count == 2, moved.count == 2 {
+            // Bands of 53.33 pt: the shares are 18.67 pt, so the lines are 9.33 pt either side.
+            #expect(abs(plain[0].minX - plain[1].minX) < 0.01, "\(plain)")
+            #expect(abs(moved[1].minX - moved[0].minX - 56.0 / 3) < 0.01 && abs(moved[0].minX - (plain[0].minX - 28.0 / 3)) < 0.01, "\(moved) \(plain)")
+        }
     }
 
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
