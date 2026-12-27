@@ -58,8 +58,9 @@ for keyboard focus on any of them.
 `focusedValue(_:_:)` publishes from a view's subtree while keyboard focus is inside it,
 `focusedSceneValue(_:_:)` whatever has focus, and `@FocusedValue` / `@FocusedBinding` read them.
 The runtime composes the values from the scene writers first, then the focused node's ancestors
-outermost in, so the nearest writer wins; views reading them are invalidated when focus moves or
-a writer mounts, updates or unmounts (`FocusedValueNode`, `Runtime.focusedValues`).
+outermost in, so the nearest writer wins; views reading them are invalidated when focus moves,
+a writer mounts or unmounts, or an update changes what a writer publishes (`FocusedValueNode`,
+`Runtime.focusedValues`).
 `EntryMacroTests` cover the scene fallback, focus moving between two writers and writing through
 a focused binding. Not yet: the focused *window* when several are open (the scene values apply to
 the whole runtime).
