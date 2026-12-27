@@ -346,6 +346,7 @@ Interop	partial	Keychain internet passwords (kSecAttrProtocol, Port, Path, Secur
 Interop	full	CFURLCreateWithString / CFURLGetString / CFURLCopyAbsoluteURL
 Interop	partial	URLSession / URLRequest / HTTPURLResponse / URLError / URLSessionConfiguration
 Interop	partial	SwiftData: @Model / @Attribute(.unique) / @Relationship(inverse:) / #Predicate / @ModelActor / @Query / ModelContainer / ModelContext / FetchDescriptor
+Interop	partial	SwiftData custom stores: DataStore / DataStoreConfiguration / DataStoreFetchRequest / DataStoreFetchResult / DataStoreSaveChangesRequest / DataStoreSaveChangesResult / DataStoreSnapshot / DefaultSnapshot / DataStoreSnapshotCodingKey / DataStoreError / EditingState / DataStoreBatching / HistoryProviding / PersistentIdentifier.identifier(for:entityName:primaryKey:) / ModelContainer(for:migrationPlan:configurations:) with a custom configuration
 Interop	partial	CoreData: NSPersistentContainer / NSManagedObjectContext / NSManagedObject / NSFetchRequest / NSPredicate / NSSortDescriptor / NSBatchDeleteRequest / @FetchRequest / @SectionedFetchRequest / .xcdatamodeld codegen / persistent history
 Interop	partial	JSONEncoder / JSONDecoder
 Interop	partial	NSError / Error.localizedDescription
