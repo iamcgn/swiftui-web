@@ -263,7 +263,20 @@ public enum PaintFixtures {
         .probe("halves")
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, clippingForms, semanticStyles, layerForms, layerGuides]
+    /// The levels `paint/semantic-styles` leaves out (`paint/style-levels`), light over white
+    /// and dark over black. Row 0: background's fourth and fifth, fill's fifth, separator's
+    /// third to fifth, link's third to fifth. Row 1: placeholder's third, windowBackground's
+    /// third and fifth; background and its second and third levels under
+    /// `backgroundStyle(.blue)`; foreground and its second and fifth under `foregroundStyle(.red)`.
+    public static let styleLevels = Fixture("paint/style-levels", size: CGSize(width: 400, height: 140)) {
+        VStack(spacing: 0) {
+            StyleLevelGrid().background(Color.white)
+            StyleLevelGrid().background(Color.black).environment(\.colorScheme, .dark)
+        }
+        .probe("halves")
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides]
 }
 
 /// A guide of the app's own for `paint/layer-guides`: a view's leading edge by default.
@@ -297,6 +310,41 @@ private struct LegacyCorner: ViewModifier {
 }
 
 /// One appearance's half of `paint/semantic-styles`.
+private struct StyleLevelGrid: View {
+    private var first: [AnyShapeStyle] {
+        [AnyShapeStyle(.background.quaternary), AnyShapeStyle(.background.quinary), AnyShapeStyle(.fill.quinary), AnyShapeStyle(.separator.tertiary),
+         AnyShapeStyle(.separator.quaternary), AnyShapeStyle(.separator.quinary), AnyShapeStyle(.link.tertiary), AnyShapeStyle(.link.quaternary),
+         AnyShapeStyle(.link.quinary)]
+    }
+    private var plain: [AnyShapeStyle] {
+        [AnyShapeStyle(.placeholder.tertiary), AnyShapeStyle(.windowBackground.tertiary), AnyShapeStyle(.windowBackground.quinary)]
+    }
+    private var grounds: [AnyShapeStyle] {
+        [AnyShapeStyle(.background), AnyShapeStyle(.background.secondary), AnyShapeStyle(.background.tertiary)]
+    }
+    private var inks: [AnyShapeStyle] {
+        [AnyShapeStyle(.foreground), AnyShapeStyle(.foreground.secondary), AnyShapeStyle(.foreground.quinary)]
+    }
+
+    private func cells(_ styles: [AnyShapeStyle]) -> some View {
+        ForEach(0..<styles.count, id: \.self) { index in
+            Rectangle().fill(styles[index]).frame(width: 36, height: 22)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) { cells(first) }
+            HStack(spacing: 6) {
+                cells(plain)
+                HStack(spacing: 6) { cells(grounds) }.backgroundStyle(.blue)
+                HStack(spacing: 6) { cells(inks) }.foregroundStyle(.red)
+            }
+        }
+        .frame(width: 400, height: 70)
+    }
+}
+
 private struct SemanticStyleGrid: View {
     private var rows: [[AnyShapeStyle]] {
         [

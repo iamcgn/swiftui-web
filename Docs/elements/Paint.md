@@ -137,8 +137,20 @@ Changed to follow it: a level on these styles was a share of the style's alpha f
 levels says so through `_LeveledStyle`); the placeholder colour was the ink at 25 % and is the
 secondary label colour. The tint style with no tint set reads (0, 122, 255) in both
 appearances, as `Color.accentColor` does (`paint/accent`), and follows the accent table. An iPhone's
-levels are not measured and stay shares of the alpha. Not measured: the background's fourth
-and fifth levels and the fill's fifth (they take the last measured one).
+levels are not measured and stay shares of the alpha.
+
+The levels left out there (macOS 27.0.1, `paint/style-levels`, 2026-12-27, 36 cells, captured
+twice, identical; 2.83 % of pixels before, 0.00 % now):
+
+| Style | Measured | Ours before |
+|---|---|---|
+| `.background.quaternary`, `.quinary` | 248 over white, 48 over black | 255 and 42 (the third's) |
+| `.fill.quinary` | 253 over white, 2 over black: the ink at just under 1 % | 248 and 7 (the fourth's) |
+| `.placeholder.tertiary` | 189 over white, 63 over black: the tertiary label colour, so its levels are the label's | 128 and 140 (the colour itself) |
+| `.separator` third to fifth, `.link` third to fifth (the fourth and fifth alike), `.windowBackground` third and fifth | as ours | the same |
+| `.background` and its levels under `backgroundStyle(.blue)`, `.foreground` and its levels under `foregroundStyle(.red)` | shares of the given colour's alpha: 1, 0.5, 0.25 for the first three and 1, 0.5, 0.18 for the first, second and fifth | the same |
+
+Not measured: the placeholder's fourth and fifth levels (the label's are used), an iPhone.
 
 `.selection` is left out of the fixture: captured off screen it is the grey of a window that
 is not key (220 light, 70 dark, halved by `.secondary`), where ours fills the accent colour as

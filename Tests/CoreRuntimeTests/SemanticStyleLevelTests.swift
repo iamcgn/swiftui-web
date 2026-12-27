@@ -28,6 +28,10 @@ import SwiftUIWebHeadless
         #expect(color(.background.secondary) == "248 248 248 100" && color(.background.tertiary) == "255 255 255 100")
         #expect(color(.background.secondary, dark: true) == "36 36 36 100" && color(.background.tertiary, dark: true) == "42 42 42 100")
         #expect(color(.windowBackground.secondary, dark: true) == color(.windowBackground, dark: true))
+        // Measured in `paint/style-levels`: the levels past those.
+        #expect(color(.background.quaternary) == "248 248 248 100" && color(.background.quinary) == "248 248 248 100")
+        #expect(color(.background.quaternary, dark: true) == "48 48 48 100" && color(.background.quinary, dark: true) == "48 48 48 100")
+        #expect(color(.fill.quinary) == "0 0 0 1" && color(.placeholder.tertiary) == "0 0 0 26" && color(.placeholder.tertiary, dark: true) == "255 255 255 25")
     }
 
     @Test func aTintsLevelsAreSharesOfItsAlpha() {

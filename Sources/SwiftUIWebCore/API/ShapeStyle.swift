@@ -489,9 +489,11 @@ extension SeparatorShapeStyle: _LeveledStyle {
 }
 
 extension PlaceholderTextShapeStyle: _LeveledStyle {
-    /// The placeholder colour has no levels: every one is the colour itself.
+    /// The placeholder colour's levels are the label's: its second is the colour itself (the
+    /// secondary label colour), its third the tertiary label colour (189 over white, 63
+    /// over black; `paint/style-levels`). Its fourth and fifth are not measured.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
-        environment.platformProfile.isIOS ? nil : _resolveBaseColor(in: environment)
+        environment.platformProfile.isIOS ? nil : HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: false).resolve(in: environment)
     }
 }
 
@@ -504,19 +506,21 @@ extension WindowBackgroundShapeStyle: _LeveledStyle {
 
 extension FillShapeStyle: _LeveledStyle {
     /// The fill's ladder: the ink at 10 %, then 8 %, 5 % and 3 % (230, 235, 243 and 248 over
-    /// white; 25, 20, 12 and 7 over black). The fifth level was not measured and takes the fourth's.
+    /// white; 25, 20, 12 and 7 over black). The fifth is all but clear: 253 over white and 2 over black
+    /// (`paint/style-levels`), the ink at just under 1 %.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
-        environment.platformProfile.isIOS ? nil : environment._ink([0.1, 0.08, 0.05, 0.03, 0.03][min(level, 4)])
+        environment.platformProfile.isIOS ? nil : environment._ink([0.1, 0.08, 0.05, 0.03, 0.009][min(level, 4)])
     }
 }
 
 extension BackgroundStyle: _LeveledStyle {
     /// The background's levels are grounds of their own: 248 and then white again in the light
-    /// appearance, 36 and 42 over the dark one's 30. Levels past the third were not measured
-    /// and take the third's; a `backgroundStyle(_:)` set above keeps the share of its alpha.
+    /// appearance, 36 and 42 over the dark one's 30; the fourth and the fifth are 248 again
+    /// and 48 (`paint/style-levels`). A `backgroundStyle(_:)` set above keeps the share of
+    /// its alpha.
     package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
         guard !environment.platformProfile.isIOS, environment._backgroundStyle == nil else { return nil }
-        let value = environment._isDark ? (level == 1 ? 36 : 42) : (level == 1 ? 248 : 255)
+        let value = environment._isDark ? (level == 1 ? 36 : level == 2 ? 42 : 48) : (level == 2 ? 255 : 248)
         return RGBA(r: value, g: value, b: value)
     }
 }
