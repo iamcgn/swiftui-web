@@ -12,6 +12,7 @@ from collections import Counter, OrderedDict
 root = pathlib.Path(__file__).resolve().parent.parent
 todo_path = root / "Docs/todo.json"
 support_path = root / "Docs/support.json"
+PROGRESS_URL = "https://iamcgn.github.io/swiftui-web/progress/"
 todo_md = root / "Docs/TODO.md"
 matrix_md = root / "Docs/support-matrix.md"
 landing_swift = root / "Examples/Landing/Sources/Landing/SupportData.swift"
@@ -114,16 +115,9 @@ def render_todo(data):
            "Kinds: *missing* (no API), *accepted* (compiles, no behaviour), *approximate* (behaves, pixels "
            "or motion differ), *verify* (behaves, never measured against Apple), *infra* (tooling, docs, site). "
            "Marks: ☐ planned, ◐ in progress, ☑ done, ✕ a documented non-goal.", ""]
-    out += ["| Framework | Open items | next | soon | later |", "|---|---|---|---|---|"]
-    for framework in FRAMEWORKS:
-        rows = [i for i in open_items if i["framework"] == framework]
-        if not rows:
-            continue
-        by = Counter(i["priority"] for i in rows)
-        out.append(f"| {framework} | {len(rows)} | {by['next']} | {by['soon']} | {by['later']} |")
-    out.append(f"| **All** | **{len(open_items)}** | {sum(1 for i in open_items if i['priority']=='next')} | "
-               f"{sum(1 for i in open_items if i['priority']=='soon')} | {sum(1 for i in open_items if i['priority']=='later')} |")
-    out.append("")
+    # No totals here: every pull request that touched an item changed the same totals rows, so any
+    # two of them conflicted (Dec 27). The progress page adds them up from the items instead.
+    out += [f"The counts per framework and priority are on the [progress page]({PROGRESS_URL}).", ""]
     for priority, heading in PRIORITIES.items():
         out += [f"## {heading}", ""]
         for framework in FRAMEWORKS:
@@ -150,20 +144,16 @@ def render_todo(data):
 
 
 def render_matrix(data):
-    counts = Counter(e["status"] for s in data["sections"] for e in s["entries"])
-    per_framework = {fw: Counter(e["status"] for s in data["sections"] if s["framework"] == fw for e in s["entries"]) for fw in SUPPORT_FRAMEWORKS}
     out = ["# Support matrix", "",
            f"Generated from `Docs/support.json` (last edited {data['generated']}) by `scripts/gen-progress.py`; edit the JSON, not this file. "
            "Anything not listed is not implemented. Every row that does something names the fixtures that prove it "
            "(`Fixtures/Goldens/<name>`; `demo/` and `probe/` fixtures have no golden and are checked by a probe or a test), "
            "or says why none can exist.", "",
+           f"The totals per framework and status are on the [progress page]({PROGRESS_URL}).", "",
            "| Status | Meaning |", "|---|---|"]
     out += [f"| {icon} {status} | {SUPPORT_MEANING[status]} |" for status, icon in SUPPORT_STATUSES.items()]
-    out += ["", "| Framework | Rows | " + " | ".join(SUPPORT_STATUSES) + " |", "|---|---|" + "---|" * len(SUPPORT_STATUSES)]
-    for fw in SUPPORT_FRAMEWORKS:
-        c = per_framework[fw]
-        out.append(f"| {fw} | {sum(c.values())} | " + " | ".join(str(c[s]) for s in SUPPORT_STATUSES) + " |")
-    out.append(f"| **All** | **{sum(counts.values())}** | " + " | ".join(str(counts[s]) for s in SUPPORT_STATUSES) + " |")
+    # No totals table: every pull request that added a row changed the same totals rows, so any two
+    # of them conflicted (Dec 27). The progress page and the landing page add them up from the rows.
     out.append("")
     for fw in SUPPORT_FRAMEWORKS:
         for section in data["sections"]:
@@ -178,17 +168,17 @@ def render_matrix(data):
 
 
 def render_landing(support):
-    """The landing page's summary: the counts per framework and status (the full matrix lives on
-    the progress page since 2026-09-18, which keeps the landing bundle light)."""
-    counts = Counter(e["status"] for s in support["sections"] for e in s["entries"])
-    count_literal = ", ".join(f".{status}: {counts[status]}" for status in SUPPORT_STATUSES if counts[status])
-    frameworks = []
-    for fw in SUPPORT_FRAMEWORKS:
-        c = Counter(e["status"] for s in support["sections"] if s["framework"] == fw for e in s["entries"])
-        literal = ", ".join(f".{status}: {c[status]}" for status in SUPPORT_STATUSES if c[status])
-        frameworks.append(f'        SupportFramework(name: "{fw}", counts: [{literal}]),')
+    """The landing page's summary: one line per support row (framework, status, API) that the page
+    adds up when it first needs the counts. Generated totals made every two pull requests that added
+    rows conflict (Dec 27); a line per row only conflicts when two add rows next to each other. The
+    full matrix lives on the progress page since 2026-09-18, which keeps the landing bundle light."""
+    def clean(text):
+        return str(text).replace("\t", " ").replace("\n", " ")
+    rows = [f"{s['framework']}\t{e['status']}\t{clean(e['api'])}" for s in support["sections"] for e in s["entries"]]
+    blob = "\n".join(rows).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    names = ", ".join(f'"{fw}"' for fw in SUPPORT_FRAMEWORKS)
     return f'''// Generated by scripts/gen-progress.py from Docs/support.json (last edited {support['generated']}); do not edit.
-// The support matrix's counts for the landing page; the full matrix is the progress page's.
+// The support matrix's rows for the landing page's counts; the full matrix is the progress page's.
 
 enum SupportStatus: String, CaseIterable {{
     case full, partial, approximate, stub, missing
@@ -223,11 +213,22 @@ struct SupportFramework: Identifiable {{
 
 enum SupportData {{
     static let generated = "{support['generated']}"
-    static let counts: [SupportStatus: Int] = [{count_literal}]
-    static var total: Int {{ counts.values.reduce(0, +) }}
-    static let frameworks: [SupportFramework] = [
-{chr(10).join(frameworks)}
-    ]
+    static let frameworkNames = [{names}]
+    /// One line per row of Docs/support.json, in its order: framework, status and API, tab-separated.
+    static let rowsBlob = """
+{blob}
+"""
+    /// (framework, status) for every row, parsed on first use.
+    static let rows: [(framework: String, status: SupportStatus)] = rowsBlob.split(separator: "\\n").compactMap {{ line in
+        let fields = line.split(separator: "\\t", omittingEmptySubsequences: false)
+        guard fields.count >= 2, let status = SupportStatus(rawValue: String(fields[1])) else {{ return nil }}
+        return (String(fields[0]), status)
+    }}
+    static let counts: [SupportStatus: Int] = rows.reduce(into: [:]) {{ $0[$1.status, default: 0] += 1 }}
+    static var total: Int {{ rows.count }}
+    static let frameworks: [SupportFramework] = frameworkNames.map {{ name in
+        SupportFramework(name: name, counts: rows.filter {{ $0.framework == name }}.reduce(into: [:]) {{ $0[$1.status, default: 0] += 1 }})
+    }}
 }}
 '''
 

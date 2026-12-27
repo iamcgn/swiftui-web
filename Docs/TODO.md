@@ -2,11 +2,7 @@
 
 Generated from `Docs/todo.json` by `scripts/gen-progress.py`; edit the JSON, not this file. The same data is shown on the progress page. Priorities: **next** is Phase 8 of `Docs/ROADMAP.md` in order, **soon** the gap sweep after it (what ordinary apps hit), **later** what needs a decision, a subsystem or a platform that does not exist yet. Kinds: *missing* (no API), *accepted* (compiles, no behaviour), *approximate* (behaves, pixels or motion differ), *verify* (behaves, never measured against Apple), *infra* (tooling, docs, site). Marks: ☐ planned, ◐ in progress, ☑ done, ✕ a documented non-goal.
 
-| Framework | Open items | next | soon | later |
-|---|---|---|---|---|
-| SwiftUI | 1 | 1 | 0 | 0 |
-| Platform | 2 | 0 | 1 | 1 |
-| **All** | **3** | 1 | 1 | 1 |
+The counts per framework and priority are on the [progress page](https://iamcgn.github.io/swiftui-web/progress/).
 
 ## Next (Phase 8, in order)
 
