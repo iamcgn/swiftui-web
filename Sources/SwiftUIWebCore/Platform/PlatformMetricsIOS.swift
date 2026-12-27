@@ -48,11 +48,11 @@ extension PlatformMetricsTable {
         t.dividerColor = RGBA(r: 60, g: 60, b: 67, a: 74.0 / 255)
         t.dividerColorDark = RGBA(r: 84, g: 84, b: 88, a: 0.6)
         // Toggle (ios/toggle/basic, ios/controls/settings): iOS 27.2's switch has a 61 × 28 frame
-        // at the row's trailing edge and a 63 × 27 capsule from the frame's leading edge (2 past
+        // at the row's trailing edge and a 63 × 28 capsule from the frame's leading edge (2 past
         // its trailing one), a 37 × 24 white pill knob 2 in from either end, green (52, 199, 89)
         // when on. iOS 26.0 and 27.0: a 66 × 30 frame, a 68 × 30 capsule, a 38 × 25 knob 2.5 in.
         t.switchFrameSize = CGSize(width: 61, height: 28)
-        t.switchSize = CGSize(width: 63, height: 27)
+        t.switchSize = CGSize(width: 63, height: 28)                    // re-read 2026-12-26: pixels 27 … 55 of the `on` row, the knob 2 in above and below (was 27)
         t.switchKnobSize = CGSize(width: 37, height: 24)
         t.switchKnobInset = 2
         // The off track is the tertiary label colour on 27.2: (60, 60, 67) at 76/255, and

@@ -265,7 +265,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // Slider (fixtures slider/*)
     package var sliderHeight: CGFloat = 16
-    package var sliderTrackHeight: CGFloat = 5
+    package var sliderTrackHeight: CGFloat = 6                       // macOS 27.0.1 (slider/basic: pixels 65 … 77 of the first row; 26.2 drew 5)
     package var sliderKnobSize = CGSize(width: 20, height: 16)           // slider/basic: 20 wide on 26.2 and 27
     package var sliderKnobInset: CGFloat = 10                            // knob centre travel, each end
     package var sliderFilledAlpha = 58.0 / 255
