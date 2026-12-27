@@ -246,6 +246,83 @@ open class UISplitViewController: UIViewController {
             separator.backgroundColor = .opaqueSeparator
             separator.isHidden = true
         }
+        let pan = SidebarPanRecognizer(split: self)
+        pan.addTarget { [weak self] recognizer in self?.sidebarPanned(recognizer as! SidebarPanRecognizer) }
+        view.addGestureRecognizer(pan)
+        sidebarPan = pan
+    }
+
+    // MARK: The sidebar pan
+
+    /// The pan that shows and hides the leading columns while `presentsWithGesture` is on.
+    private(set) var sidebarPan: UIPanGestureRecognizer?
+    /// How far from the primary's edge a revealing pan may start (UIKit's edge band).
+    static let sidebarPanEdge: CGFloat = 20
+    /// The share of the column's width, or the speed (pt/s), that commits a pan on release.
+    static let sidebarPanCommitFraction: CGFloat = 0.4
+    static let sidebarPanCommitSpeed: CGFloat = 500
+
+    /// Which way a pan would move the leading columns, judged where it begins: a horizontal
+    /// pan from the primary's edge while a column is hidden reveals, and one toward that edge
+    /// starting on a column overlaid on the secondary hides (nil: the pan is not the split
+    /// view's).
+    enum SidebarPanIntent { case reveal, conceal }
+
+    func sidebarPanIntent(start: CGPoint, translation: CGPoint) -> SidebarPanIntent? {
+        guard presentsWithGesture, style != .unspecified, !isCollapsed, let view = viewIfLoaded else { return nil }
+        guard abs(translation.x) > abs(translation.y) else { return nil }
+        let trailing = primaryEdge == .trailing
+        let towardColumns = trailing ? translation.x < 0 : translation.x > 0
+        let (showsPrimary, showsSupplementary) = shownLeadingColumns
+        let allShown = style == .tripleColumn ? showsPrimary && showsSupplementary : showsPrimary
+        let anyShown = showsPrimary || showsSupplementary
+        if towardColumns {
+            guard !allShown else { return nil }
+            let fromEdge = trailing ? view.bounds.maxX - start.x : start.x - view.bounds.minX
+            guard fromEdge <= Self.sidebarPanEdge else { return nil }
+            // A column with a screen to go back to keeps the edge for its back swipe.
+            let under = wrappers.values.first { $0.viewIfLoaded?.superview === view && $0.view.frame.contains(start) }
+            if !trailing, let under, under.viewControllers.count > 1 { return nil }
+            return .reveal
+        }
+        // Only a column laid over the secondary (dimming it) is pushed away: a tiled sidebar's
+        // horizontal pans stay its rows' own (swipe actions).
+        guard anyShown, !dimmingIsHidden else { return nil }
+        let columns = [showsPrimary ? wrappers[.primary] : nil, displayMode == .twoOverSecondary ? wrappers[.supplementary] : nil].compactMap { $0?.viewIfLoaded }
+        let onColumn = columns.contains { $0.superview === view && $0.frame.contains(start) }
+        return onColumn ? .conceal : nil
+    }
+
+    /// The leading columns the display mode shows (the supplementary only in three columns).
+    private var shownLeadingColumns: (primary: Bool, supplementary: Bool) {
+        let triple = style == .tripleColumn
+        let two = displayMode == .twoBesideSecondary || displayMode == .twoOverSecondary || displayMode == .twoDisplaceSecondary
+        let primary = triple ? two : displayMode != .secondaryOnly && displayMode != .automatic
+        return (primary, triple && displayMode != .secondaryOnly && displayMode != .automatic)
+    }
+
+    /// On release a pan past 40 % of the column's width, or a flick, moves one column: a
+    /// reveal shows the supplementary first in three columns, then the primary; a conceal
+    /// hides the primary first, then the supplementary.
+    private func sidebarPanned(_ pan: SidebarPanRecognizer) {
+        guard pan.state == .ended, let intent = pan.intent, let view = viewIfLoaded else { return }
+        let sign: CGFloat = primaryEdge == .trailing ? -1 : 1
+        let distance = pan.translation(in: view).x * sign * (intent == .reveal ? 1 : -1)
+        let speed = pan.velocity(in: view).x * sign * (intent == .reveal ? 1 : -1)
+        let (showsPrimary, showsSupplementary) = shownLeadingColumns
+        let triple = style == .tripleColumn
+        // The column that would move: the supplementary when it is the one revealed or hidden.
+        let movesSupplementary = triple && (intent == .reveal ? !showsSupplementary : !showsPrimary)
+        let width = movesSupplementary ? supplementaryColumnWidth : primaryColumnWidth
+        guard distance >= max(width, 1) * Self.sidebarPanCommitFraction || speed >= Self.sidebarPanCommitSpeed else { return }
+        switch intent {
+        case .reveal:
+            if triple, !showsSupplementary { show(.supplementary) } else { show(.primary) }
+        case .conceal:
+            if showsPrimary { hide(.primary) } else if triple, showsSupplementary { hide(.supplementary) }
+        }
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
     }
 
     /// The compact threshold: a window narrower than 500 pt collapses, as UIKit's compact
@@ -523,6 +600,33 @@ open class UISplitViewController: UIViewController {
 
     /// Bar items follow the next layout (`placeToggle`).
     private func updateBarItems() { viewIfLoaded?.setNeedsLayout() }
+}
+
+/// The split view's sidebar pan: it begins only when `UISplitViewController.sidebarPanIntent`
+/// claims the pan (from the primary's edge toward the columns, or toward that edge on a shown
+/// column), so other pans in the columns go on as before.
+final class SidebarPanRecognizer: UIPanGestureRecognizer {
+    weak var split: UISplitViewController?
+    private(set) var intent: UISplitViewController.SidebarPanIntent?
+    private var start = CGPoint.zero
+
+    init(split: UISplitViewController) {
+        self.split = split
+        super.init()
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        intent = nil
+        if let view = split?.viewIfLoaded, let touch = touches.first { start = touch.location(in: view) }
+    }
+
+    override func mayBegin() -> Bool {
+        guard let split, let view = split.viewIfLoaded else { return false }
+        intent = split.sidebarPanIntent(start: start, translation: translation(in: view))
+        guard intent != nil else { return false }
+        return super.mayBegin()
+    }
 }
 
 extension UIViewController {

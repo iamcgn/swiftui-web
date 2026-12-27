@@ -2224,7 +2224,7 @@
         {
           "api": "UISplitViewController (column styles, display modes, split behaviours, column widths, show / hide, displayModeButtonItem, the compact collapse, UISplitViewControllerDelegate)",
           "status": "partial",
-          "notes": "Two and three columns measured on the iPad Pro simulator: the 320 pt sidebar floating over the full-width secondary with the toggle platter in its bar, overlay modes dimming the secondary, three columns tiling or overlaying by the width, a preferred primary width; compact widths show the compact column or collapse the secondary onto the primary's stack; open: the sidebar pan gesture, the inspector column, the transitions' animation, automatic widths beyond the measured constants",
+          "notes": "Two and three columns measured on the iPad Pro simulator: the 320 pt sidebar floating over the full-width secondary with the toggle platter in its bar, overlay modes dimming the secondary, three columns tiling or overlaying by the width, a preferred primary width; compact widths show the compact column or collapse the secondary onto the primary's stack; the sidebar pan reveals a leading column from the primary's edge and hides an overlaid one, committing past 40 % of its width or on a flick, a column with a screen to go back to keeping the edge for its back swipe (2026-12-27, SplitViewSidebarPanTests); open: the column following the finger, the inspector column, the transitions' animation, automatic widths beyond the measured constants",
           "fixtures": [
             "uikit/split/columns",
             "uikit/split/triple",
