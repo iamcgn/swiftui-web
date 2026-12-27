@@ -638,8 +638,23 @@ extended or inset marks and turned labels Swift Charts draws the plot a quarter 
 in the chart and the x labels a quarter more; that is reproduced as measured and not
 explained (it is the same on whole and on half points; a band axis does not do it). The
 options are followed on continuous axes with the y axis at either side, and on band axes as
-below. Not measured: presets and turned labels on date axes, `anchor`, `offsetsMarks`,
-`multiLabelAlignment`, collision resolutions, iOS.
+below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`,
+collision resolutions, iOS.
+
+Where a label sits against its mark (macOS 27.0.1, `charts/label-anchors`, 2026-12-27, six
+charts on continuous axes captured twice, identical; 1.82 % of pixels before, 0.89 % now):
+
+| `AxisValueLabel(...)` | Measured | Ours before |
+|---|---|---|
+| `anchor: .topLeading` | x labels as without it; a y label hangs below its mark, its middle 12 pt under the line, and one that would end below the plot is left out | the anchor ignored |
+| `anchor: .bottomTrailing` | the labels are in the plot: an x label ends 4 pt before its mark, its middle 12 pt above the plot's bottom, none left out; a y label is over its line as an inset mark's is. The room outside the plot stays | ignored |
+| `anchor: .center` | as without it | the same |
+| `centered: true` | an x label is centred in the span to the next mark, the last mark has none; y labels as without it | ignored |
+| `offsetsMarks: true`, `false` | as without it (on these continuous axes) | the same |
+
+What is left of the 0.89 % is in the bottom trailing chart: the line is half a pixel off
+along its length, unexplained. Not measured: the other anchors (ours: nothing),
+`centered` and `offsetsMarks` on band and date axes, a leading y axis.
 
 The same on a band axis (macOS 27.0.1, `charts/band-label-options`, 2026-12-27, six charts of
 160 by 105 with four bars in 40 pt bands, captured twice, identical; 8.61 % of pixels before,

@@ -235,6 +235,21 @@ import Charts
         #expect(!level.contains("concat") && down.filter { $0 == "concat" }.count >= 2, "\(level) \(down)")
     }
 
+    /// `charts/label-anchors`: a label anchored by its bottom trailing corner is in the plot
+    /// with its room outside kept, one by its top leading corner hangs below a y mark, and a
+    /// centred x label is in the span to the next mark.
+    @Test func axisLabelsTakeAnchors() {
+        func options(_ label: AxisValueLabel) -> _ChartPainter.LabelOptions {
+            var axis = _AxisConfiguration()
+            axis.marks = [AxisMarks { label }]
+            return _ChartPainter.labelOptions(axis)
+        }
+        let inside = options(AxisValueLabel(anchor: .bottomTrailing))
+        #expect(inside.inside && inside.preset == .automatic && _ChartPainter.xLabelBlock(inside, labelHeight: 14, longest: 0) == 20)
+        #expect(options(AxisValueLabel(anchor: .topLeading)).below && !options(AxisValueLabel(anchor: .center)).below)
+        #expect(options(AxisValueLabel(centered: true)).centered && !options(AxisValueLabel()).centered)
+    }
+
     /// Inset marks on a band x axis keep the labels' room off each band's start
     /// (`charts/band-label-options`); a band axis does not lower the plot.
     @Test func insetMarksOnABandAxisTakeTheLabelsRoom() {

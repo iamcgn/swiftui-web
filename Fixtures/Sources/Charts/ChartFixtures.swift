@@ -1201,6 +1201,41 @@ public enum ChartFixtures {
         .probe("stack")
     }
 
+    /// Where an axis label sits against its mark (`charts/label-anchors`): `anchor` at the
+    /// top leading corner, the bottom trailing corner and the centre; `centered`;
+    /// `offsetsMarks` on and off.
+    public static let labelAnchors = Fixture("charts/label-anchors", size: CGSize(width: 520, height: 240)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                LabelAnchorChart { AxisValueLabel(anchor: .topLeading) }.probe("topLeading")
+                LabelAnchorChart { AxisValueLabel(anchor: .bottomTrailing) }.probe("bottomTrailing")
+                LabelAnchorChart { AxisValueLabel(anchor: .center) }.probe("center")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                LabelAnchorChart { AxisValueLabel(centered: true) }.probe("centered")
+                LabelAnchorChart { AxisValueLabel(offsetsMarks: true) }.probe("offsets")
+                LabelAnchorChart { AxisValueLabel(offsetsMarks: false) }.probe("noOffsets")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    struct LabelAnchorChart<Label: AxisMark>: View {
+        let label: () -> Label
+        init(_ label: @escaping () -> Label) { self.label = label }
+        var body: some View {
+            Chart {
+                ForEach(0..<5, id: \.self) { index in
+                    LineMark(x: .value("X", Double(index) * 25), y: .value("Y", Double(index % 3) * 50))
+                }
+            }
+            .chartXAxis { AxisMarks { AxisGridLine(); AxisTick(); label() } }
+            .chartYAxis { AxisMarks { AxisGridLine(); AxisTick(); label() } }
+            .frame(width: 160, height: 105)
+        }
+    }
+
     /// The same options on a band axis (`charts/band-label-options`): bars over four
     /// categories with the `.aligned`, `.extended` and `.inset` presets, labels turned
     /// upright, labels 12 pt down, and sideways bars with inset marks.
@@ -2183,7 +2218,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

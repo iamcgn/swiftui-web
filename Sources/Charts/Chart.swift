@@ -569,15 +569,31 @@ package struct _ChartPainter {
         package var turn: Int
         package var across: CGFloat?
         package var down: CGFloat?
+        /// `AxisValueLabel(anchor: .topLeading)`: a y label hangs below its mark.
+        package var below = false
+        /// `AxisValueLabel(anchor: .bottomTrailing)`: the label is in the plot, over its mark's
+        /// line and before the mark or the plot's end.
+        package var inside = false
+        /// `AxisValueLabel(centered: true)`: an x label is centred in the span to the next mark.
+        package var centered = false
         package init(preset: AxisMarkPreset = .automatic, turn: Int = 0, across: CGFloat? = nil, down: CGFloat? = nil) {
             self.preset = preset; self.turn = turn; self.across = across; self.down = down
         }
     }
-    static func labelOptions(_ axis: _AxisConfiguration) -> LabelOptions {
+    package static func labelOptions(_ axis: _AxisConfiguration) -> LabelOptions {
         guard let marks = axis.marks?.first else { return LabelOptions() }
         let parts = marks.partsForValue?(AxisValue(index: 0, count: 1, value: .number(0))) ?? marks.parts
         let label = parts.first { $0.kind == .label }
-        return LabelOptions(preset: marks.preset, turn: label?.turn ?? 0, across: label?.horizontalSpacing, down: label?.verticalSpacing)
+        var options = LabelOptions(preset: marks.preset, turn: label?.turn ?? 0, across: label?.horizontalSpacing, down: label?.verticalSpacing)
+        // The label's anchor is the point of it at its mark: by its bottom trailing corner a
+        // label is inside the plot, as an inset mark's is; by its top leading corner a y
+        // label hangs below its mark, where an x label is anyway. The centre changes nothing
+        // (measured, `charts/label-anchors`; the other anchors are not measured and do nothing).
+        // (The room the labels had outside the plot stays.)
+        if label?.anchor == .bottomTrailing, options.preset == .automatic { options.inside = true }
+        options.below = label?.anchor == .topLeading
+        options.centered = label?.centered ?? false
+        return options
     }
     /// The height of the x labels' block below the plot: a label's box, or the longest
     /// turned label, and the spacing (4 pt unless given). Nothing for inset marks.
@@ -1047,6 +1063,18 @@ package struct _ChartPainter {
                     // "Jan 9" 7 pt past the plot stays, "2027" past the chart's edge goes, as
                     // does the label of a mark on the plot's end).
                     let x = plot.minX + tick.fraction * plot.width + (options.across ?? _ChartGeometry.labelGap)
+                    // A centred label is in the middle of the span to the next mark; the last
+                    // mark's has no span (measured, `charts/label-anchors`).
+                    if options.inside {
+                        context.draw(text, at: CGPoint(x: plot.minX + tick.fraction * plot.width - _ChartGeometry.labelGap, y: plot.maxY - 12), anchor: .trailing)
+                        continue
+                    }
+                    if options.centered {
+                        guard i + 1 < count else { continue }
+                        let middle = plot.minX + (tick.fraction + model.x.ticks[i + 1].fraction) / 2 * plot.width
+                        context.draw(text, at: CGPoint(x: middle, y: y), anchor: .top)
+                        continue
+                    }
                     // On a reversed axis a label sits before its mark, ending 4 pt from it, and
                     // none is dropped (measured, `charts/axis-value-forms`: the last value's
                     // label hangs out of the chart's leading edge).
@@ -1114,11 +1142,14 @@ package struct _ChartPainter {
                     // 12 pt up, and one that would start above the plot is left out; inset
                     // ones are inside the plot, ending 4.5 pt from its edge (measured,
                     // `charts/label-options`).
-                    if options.preset == .extended || options.preset == .inset {
+                    if options.preset == .extended || options.preset == .inset || options.inside {
                         y -= 12
                         guard y - _ChartGeometry.labelBox / 2 >= plot.minY - 0.5 else { continue }
+                    } else if options.below {
+                        y += 12
+                        guard y + _ChartGeometry.labelBox / 2 <= plot.maxY + 0.5 else { continue }
                     }
-                    if options.preset == .inset {
+                    if options.preset == .inset || options.inside {
                         if geometry.yAxisLeading {
                             context.draw(text, at: CGPoint(x: plot.minX + 4.5, y: y), anchor: .leading)
                         } else {
