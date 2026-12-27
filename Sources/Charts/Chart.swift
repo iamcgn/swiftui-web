@@ -1224,8 +1224,15 @@ package struct _ChartPainter {
                     if let shared = dodgeSpan(r, geometry: geometry, scale: model.x, along: plot.width, start: plot.minX, value: xv, axis: .horizontal) {
                         rect = CGRect(x: shared.lowerBound, y: rect.minY, width: shared.upperBound - shared.lowerBound, height: rect.height)
                     }
+                    // A width of the bars' own leaves the room they share as it is, a bar's 70 %
+                    // of the band, and sizes each bar within its share (measured,
+                    // `charts/dodge-forms`).
+                    else if model.x.isNominal, r.width != nil, r.width != .automatic,
+                            let (a0, a1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: nil, inside: false, records: model.records, axis: .horizontal) {
+                        rect = CGRect(x: a0, y: rect.minY, width: a1 - a0, height: rect.height)
+                    }
                     var w = rect.width / CGFloat(dodges.count)
-                    var own = r.width == nil || r.width == .automatic ? w * 0.7 : w
+                    var own = Self.dodgedSize(r.width, share: w, nominal: model.x.isNominal)
                     // On a continuous axis a bar of a fixed width keeps it, centred where its
                     // share of the automatic extent is (measured, `charts/size-forms`: two
                     // 10 pt bars 4 pt apart, over each other).
@@ -1256,8 +1263,12 @@ package struct _ChartPainter {
                     if let shared = dodgeSpan(r, geometry: geometry, scale: model.y, along: -plot.height, start: plot.maxY, value: yv, axis: .vertical) {
                         rect = CGRect(x: rect.minX, y: shared.lowerBound, width: rect.width, height: shared.upperBound - shared.lowerBound)
                     }
+                    else if model.y.isNominal, r.height != nil, r.height != .automatic,
+                            let (b1, b0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) {
+                        rect = CGRect(x: rect.minX, y: min(b0, b1), width: rect.width, height: abs(b1 - b0))
+                    }
                     let h = rect.height / CGFloat(dodges.count)
-                    let own = r.height == nil || r.height == .automatic ? h * 0.7 : h
+                    let own = Self.dodgedSize(r.height, share: h, nominal: model.y.isNominal)
                     rect = CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * h + (h - own) / 2, width: rect.width, height: own)
                 }
             }
@@ -1292,6 +1303,30 @@ package struct _ChartPainter {
             if !cut.isEmpty, let text = fitting(String(cut)) { return text }
         }
         return nil
+    }
+
+    /// A dodged bar's extent within its share of the room: 70 % of it by default; on a band
+    /// scale a fixed size, a ratio of the share, or the share less an inset at each side
+    /// (measured, `charts/dodge-forms`: in a 53.33 pt band the shares are 18.67 pt, and the
+    /// bars 8 pt for `.fixed(8)`, 9.33 pt for `.ratio(0.5)`, 12.67 pt for `.inset(3)`).
+    package static func dodgedSize(_ dimension: MarkDimension?, share: CGFloat, nominal: Bool) -> CGFloat {
+        switch dimension ?? .automatic {
+        case .automatic: return share * 0.7
+        case .fixed(let points): return nominal ? points : share
+        case .ratio(let ratio): return nominal ? share * ratio : share
+        case .inset(let inset): return nominal ? max(share - 2 * inset, 0) : share
+        }
+    }
+
+    /// Where a dodged point sits in its band, from the band's middle: the middle of its
+    /// share of a bar's 70 % of the band (measured, `charts/dodge-forms`).
+    private func dodgedOffset(_ r: _MarkRecord, scale: _Scale, value: _PlotValue, along: CGFloat) -> CGFloat {
+        guard let dodge = r.dodge, let fractions = scale.band(of: value) else { return 0 }
+        let dodges = dodgeValues(for: r)
+        guard dodges.count > 1, let index = dodges.firstIndex(of: dodge) else { return 0 }
+        let band = abs(fractions.upperBound - fractions.lowerBound) * along
+        let room = band * 0.7, share = room / CGFloat(dodges.count)
+        return -room / 2 + (CGFloat(index) + 0.5) * share
     }
 
     private func dodgeSpan(_ r: _MarkRecord, geometry: _ChartGeometry, scale: _Scale, along: CGFloat, start: CGFloat, value: _PlotValue, axis: Axis) -> ClosedRange<CGFloat>? {
@@ -1431,7 +1466,9 @@ package struct _ChartPainter {
     private func paintPoint(_ r: _MarkRecord, geometry: _ChartGeometry) -> CGRect? {
         guard let xv = r.x, let yv = r.y, let x = geometry.x(model, xv), let y = geometry.y(model, yv) else { return nil }
         let d = symbolDiameter(r)
-        let rect = CGRect(x: x - d / 2 + r.offset.width, y: y - d / 2 + r.offset.height, width: d, height: d)
+        let dx = dodgedOffset(r, scale: model.x, value: xv, along: geometry.plot.width)
+        let dy = model.x.isNominal ? 0 : dodgedOffset(r, scale: model.y, value: yv, along: geometry.plot.height)
+        let rect = CGRect(x: x + dx - d / 2 + r.offset.width, y: y + dy - d / 2 + r.offset.height, width: d, height: d)
         paintSymbol(r, in: rect)
         return rect
     }

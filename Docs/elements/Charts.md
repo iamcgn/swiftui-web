@@ -484,8 +484,21 @@ identical; 1.08 % of pixels before, 0.27 % now):
 | Dodged bars over numbers with `.fixed(10)` | each bar 10 pt wide, centred where its share of the automatic 8 pt is: 4 pt apart, the later over the earlier | 5 pt each, side by side in 10 |
 | A band scale with `chartXScale(range:)` inside the plot, past its end, and with a y range | the bands share the range, also past the plot | the same |
 
-Not measured: dodged bars of a fixed width on a band scale, ratio and inset sizes under a
-dodge, iOS.
+Dodged marks with sizes of their own (macOS 27.0.1, `charts/dodge-forms`, 2026-12-27, six
+charts of 160 by 100 with three bands of 53.33 pt, captured twice, identical; 11.69 % of
+pixels before, 0.67 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `BarMark(width: .fixed(8)).position(by:)` on a band scale | the room the bars share stays a bar's 70 % of the band (37.33 pt, two shares of 18.67 pt); each bar is 8 pt in the middle of its share (13.5 to 21.5 and 32 to 40) | the 8 pt were split: two 4 pt bars touching |
+| `width: .ratio(0.5)` | half of the share: 9.33 pt (12.5 to 22, 31.5 to 40.5) | half of the band split in two, touching |
+| `width: .inset(3)` | the share less 3 pt at each side: 12.67 pt (11 to 23.5, 29.5 to 42.5) | the band less 6 pt split in two |
+| `BarMark(height: .fixed(6))` dodged along y | the same across: 6 pt rows in the middles of their shares | two 3 pt rows touching |
+| Three dodged series | three shares of 12.44 pt, bars of 70 % (8.7 pt) | the same |
+| `PointMark` with `position(by:)` | each point in the middle of its share of the same room (9.33 pt either side of the band's middle for two) | all on the band's middle |
+
+Not measured: a size together with a `span`, ratio and inset sizes under a dodge on a
+continuous axis (ours: the whole share), dodged rules, lines and areas (not moved), iOS.
 
 Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
 identical; 6.67 % of pixels before, 0.22 % now):
@@ -976,8 +989,7 @@ line). Captured twice, the captures agree. Pixels 6.31 % before, 0.56 % now (lim
 
 Left over, per chart: rectangles 2.7 %, the parametric line 2.6 %, sectors 2.4 %, stacked bars
 1.5 %, the area under a curve 1.3 % (the band-axis offset of about 0.2 pt noted above, and
-antialiasing along curves); the others under 0.4 %. Not measured: dodged bars along y (given
-the same rule), `position(by:)` with a `span`, plots with axes, the same on iOS.
+antialiasing along curves); the others under 0.4 %. Not measured: plots with axes, the same on iOS.
 
 ## Annotations (macOS 27.0.1, `charts/annotations`, `charts/annotation-domains`, 2026-12-26)
 

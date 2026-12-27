@@ -235,6 +235,16 @@ import Charts
         #expect(!level.contains("concat") && down.filter { $0 == "concat" }.count >= 2, "\(level) \(down)")
     }
 
+    /// A dodged bar's size within its share of the room (`charts/dodge-forms`).
+    @Test func dodgedBarsTakeSizesOfTheirOwn() {
+        let share: CGFloat = 56.0 / 3
+        #expect(abs(_ChartPainter.dodgedSize(nil, share: share, nominal: true) - share * 0.7) < 0.001)
+        #expect(_ChartPainter.dodgedSize(.fixed(8), share: share, nominal: true) == 8)
+        #expect(abs(_ChartPainter.dodgedSize(.ratio(0.5), share: share, nominal: true) - share / 2) < 0.001)
+        #expect(abs(_ChartPainter.dodgedSize(.inset(3), share: share, nominal: true) - (share - 6)) < 0.001)
+        #expect(_ChartPainter.dodgedSize(.ratio(0.5), share: 10, nominal: false) == 10)
+    }
+
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
         func labels(width: CGFloat) -> [String] {

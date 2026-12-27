@@ -1251,6 +1251,56 @@ public enum ChartFixtures {
         }
     }
 
+    /// Dodged marks with sizes of their own (`charts/dodge-forms`). Row 0: bars on a band
+    /// scale dodged with a width of 8 pt, of a ratio of 0.5, of an inset of 3 pt. Row 1: bars
+    /// dodged along y with a height of 6 pt, three dodged series, dodged points.
+    public static let dodgeForms = Fixture("charts/dodge-forms", size: CGSize(width: 520, height: 236)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DodgeFormChart(kind: .columns(.fixed(8))).probe("fixed")
+                DodgeFormChart(kind: .columns(.ratio(0.5))).probe("ratio")
+                DodgeFormChart(kind: .columns(.inset(3))).probe("inset")
+            }
+            HStack(spacing: 8) {
+                DodgeFormChart(kind: .rows(.fixed(6))).probe("rows")
+                DodgeFormChart(kind: .three).probe("three")
+                DodgeFormChart(kind: .points).probe("points")
+            }
+        }
+        .padding(10)
+        .frame(width: 520, height: 236, alignment: .topLeading)
+        .background(Color.white)
+    }
+
+    struct DodgeFormChart: View {
+        enum Kind { case columns(MarkDimension), rows(MarkDimension), three, points }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    let length = Double(index % 3 + 1)
+                    switch kind {
+                    case .columns(let width):
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", length), width: width).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", 1), width: width).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    case .rows(let height):
+                        BarMark(x: .value("X", length), y: .value("Y", "K\(index)"), height: height).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        BarMark(x: .value("X", 1), y: .value("Y", "K\(index)"), height: height).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    case .three:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", length)).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", 1)).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", 2)).foregroundStyle(.orange).position(by: .value("Kind", "c"))
+                    case .points:
+                        PointMark(x: .value("X", "K\(index)"), y: .value("Y", length)).foregroundStyle(.blue).position(by: .value("Kind", "a"))
+                        PointMark(x: .value("X", "K\(index)"), y: .value("Y", 1)).foregroundStyle(.green).position(by: .value("Kind", "b"))
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+            .frame(width: 160, height: 100)
+        }
+    }
+
     struct MarkOddsChart: View {
         enum Kind { case dodgedRows, span(MarkDimension), rectangles }
         let kind: Kind
@@ -2001,7 +2051,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, dodgeForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {
