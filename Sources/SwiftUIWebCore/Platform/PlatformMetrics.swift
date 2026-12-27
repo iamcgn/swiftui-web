@@ -299,13 +299,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// their ink at 2×. The mini bezel is drawn 2 pt past its frame above and below, as AppKit
     /// draws it.
     package var stepperGeometries: [ControlSize: StepperGeometry] = [
-        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 2.5, chevronTrailing: 10, chevronRise: 2.5, upBase: 4.75, downBase: 12.25),
-        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4, chevronTrailing: 12.5, chevronRise: 3.5, upBase: 7.25, downBase: 13.75),
+        // The other sizes' chevrons from stepper/sizes (macOS 27.0.1, 2026-12-27): ink 7.5 × 4.5 pt (mini), 9 × 5.5 (small), 11.5 × 6.5 (large and extra large, as regular).
+        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 3.5, chevronTrailing: 9, chevronRise: 3, upBase: 4.75, downBase: 11.75),
+        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 5, chevronTrailing: 12, chevronRise: 4, upBase: 7.25, downBase: 13.25),
         // Regular, from the pixel rows of stepper/basic `hidden` (2026-12-26): 45° arms meeting in a
         // mitre 3.65 down, a quarter point right of centre, feet 4.85 either side at 8.5 and 15.5.
         .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3.1, chevronLeading: 5.3, chevronTrailing: 15, chevronRise: 4.85, upBase: 8.5, downBase: 15.5),
-        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 6, chevronTrailing: 17, chevronRise: 5, upBase: 9.75, downBase: 18.75),
-        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 9.5, chevronTrailing: 20.5, chevronRise: 5, upBase: 11.75, downBase: 24.75),
+        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 7, chevronTrailing: 16.5, chevronRise: 5, upBase: 9.75, downBase: 18.75),
+        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 10.5, chevronTrailing: 20, chevronRise: 5, upBase: 11.75, downBase: 24.75),
     ]
     package var stepperBaseline: CGFloat = 16.5                             // the control's first text baseline: a grouped form row aligns its label on it, the 24 pt control 2.5 above the label (form/grouped, macOS 27)
     /// A held stepper repeats after the delay, once per interval (NSStepper's autorepeat).
