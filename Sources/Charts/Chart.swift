@@ -100,7 +100,9 @@ struct _ChartBody: View {
         switch configuration.legend.visibility {
         case .hidden: return false
         case .visible: return true
-        case .automatic: return !model.series.isEmpty
+        case .automatic:
+            let model = model
+            return !model.series.isEmpty || !model.styleNames.isEmpty || !model.symbolNames.isEmpty || !model.sizeLegend.isEmpty
         }
     }
 
@@ -116,12 +118,23 @@ struct _ChartBody: View {
         let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
-        let legendPosition = configuration.legend.position
-        let legendSpacing = configuration.legend.spacing ?? 8
-        VStack(alignment: .leading, spacing: legendSpacing) {
-            if legendVisible && legendPosition == .top { legend(model) }
-            HStack(alignment: .center, spacing: legendSpacing) {
-                if legendVisible && legendPosition == .leading { legend(model) }
+        // The legend's places (measured, `charts/line`, `charts/legend-scales`,
+        // `charts/legend-sides`): above or below the plot's block, 5.5 pt from it (4 for a
+        // legend of the app's own) or the spacing given, at the leading end or where the
+        // alignment says; at a side, a column of entries from the top, 8 pt from the block;
+        // as an overlay, inside the plot area 8 pt from its edges, the plot keeping its size.
+        let legend = configuration.legend
+        // A corner position puts the legend over the plot too, at its top leading corner
+        // whichever corner is named; an overlay with no alignment sits top trailing
+        // (measured, `charts/legend-corners`).
+        let above = legendVisible && legend.position == .top
+        let below = legendVisible && (legend.position == .bottom || legend.position == .automatic)
+        let corners: [AnnotationPosition] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
+        let over: Alignment? = legend.position == .overlay ? .topTrailing : corners.contains(legend.position) ? .topLeading : nil
+        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? 5.5 : 4)) {
+            if above { legendView(model, column: false) }
+            HStack(alignment: legend.alignment?.vertical ?? .top, spacing: legend.spacing ?? 8) {
+                if legendVisible && legend.position == .leading { legendView(model, column: true) }
                 if needsProxy {
                     GeometryReader { geometry in
                         let proxy = proxy(model, size: geometry.size, origin: geometry.frame(in: .global).origin)
@@ -131,13 +144,29 @@ struct _ChartBody: View {
                             if let overlay = configuration.overlay { overlay(proxy) }
                         }
                     }
+                } else if legendVisible, let over {
+                    plot.overlay {
+                        GeometryReader { geometry in
+                            let area = proxy(model, size: geometry.size, origin: .zero).geometry.plot
+                            legendView(model, column: false)
+                                .padding(8)
+                                .frame(width: area.width, height: area.height, alignment: legend.alignment ?? over)
+                                .offset(x: area.minX, y: area.minY)
+                        }
+                    }
                 } else {
                     plot
                 }
-                if legendVisible && legendPosition == .trailing { legend(model) }
+                if legendVisible && legend.position == .trailing { legendView(model, column: true) }
             }
-            if legendVisible && (legendPosition == .bottom || legendPosition == .automatic || legendPosition == .overlay) { legend(model) }
+            if below { legendView(model, column: false) }
         }
+    }
+
+    /// The legend to show: the app's own, or the chart's in rows or (at a side) in a column.
+    private func legendView(_ model: _ChartModel, column: Bool) -> AnyView {
+        if let content = configuration.legend.content { return content }
+        return AnyView(self.legend(model, column: column))
     }
 
     /// The proxy for a plot size: the geometry with estimated label widths and the scales
@@ -172,8 +201,9 @@ struct _ChartBody: View {
     private func symbolEntries(_ model: _ChartModel) -> [_SymbolEntry] {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
-        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: title)) }
-        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: title)) }
+        // A title is the axis labels' text unless it styles itself (`charts/titles`).
+        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
         return entries
     }
 
@@ -182,15 +212,94 @@ struct _ChartBody: View {
         CGFloat(text.count) * (platform.name == "iOS" ? 12 : 11) * 0.56
     }
 
+    /// The legend (`charts/legend-scales`): an entry per colour series, or per line style or
+    /// symbol value where no colour tells the marks apart, in rows 16 pt high that wrap 8 pt
+    /// apart; a value drawn in a line style of its own shows a 16 pt stroke of it, any other
+    /// its symbol. Sizes follow as circles of each round value's area.
     @ViewBuilder
-    private func legend(_ model: _ChartModel) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(model.series.enumerated()), id: \.offset) { entry in
-                HStack(spacing: 5) {
-                    _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
-                    Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
+    private func legend(_ model: _ChartModel, column: Bool) -> some View {
+        let plain = AnyShapeStyle(_ChartModel.defaultColor)
+        let entries: [(name: String, style: AnyShapeStyle)] = !model.series.isEmpty ? model.series
+            : !model.styleNames.isEmpty ? model.styleNames.map { ($0, plain) } : model.symbolNames.map { ($0, plain) }
+        VStack(alignment: .leading, spacing: 8) {
+            if !entries.isEmpty {
+                _LegendFlow(column: column) {
+                    ForEach(Array(entries.enumerated()), id: \.offset) { entry in
+                        HStack(spacing: 5) {
+                            if let stroke = model.lineStylesBySeries[entry.element.name] {
+                                _LegendStroke().stroke(entry.element.style, style: stroke).frame(width: 16, height: 8)
+                            } else {
+                                _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
+                            }
+                            Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
+            if !model.sizeLegend.isEmpty {
+                _LegendFlow {
+                    ForEach(Array(model.sizeLegend.enumerated()), id: \.offset) { entry in
+                        let diameter = 2 * (entry.element.area / .pi).squareRoot()
+                        HStack(spacing: 5) {
+                            Circle().fill(plain).frame(width: diameter, height: diameter)
+                            Text(entry.element.label).font(labelFont).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A legend's line swatch: a level line across the middle.
+struct _LegendStroke: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// A legend's entries: left to right 8 pt apart in rows at least 16 pt high, a new row 8 pt
+/// below where the next entry does not fit (measured, `charts/legend-scales`).
+struct _LegendFlow: Layout {
+    static let spacing: CGFloat = 8, rowHeight: CGFloat = 16
+    /// At a chart's side every entry has a row of its own.
+    var column = false
+
+    private func rows(_ subviews: Subviews, width: CGFloat?) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
+        var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = []
+        var x: CGFloat = 0
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if rows.isEmpty || column || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
+                rows.append(([], Self.rowHeight))
+                x = 0
+            }
+            rows[rows.count - 1].items.append((index, size))
+            rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
+            x += size.width + Self.spacing
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(subviews, width: proposal.width)
+        let width = rows.map { $0.items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max($0.items.count - 1, 0)) }.max() ?? 0
+        let height = rows.reduce(0) { $0 + $1.height } + Self.spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
+                x += item.size.width + Self.spacing
+            }
+            y += row.height + Self.spacing
         }
     }
 }
@@ -215,43 +324,48 @@ struct _SymbolPath: Shape {
     func path(in rect: CGRect) -> Path { _symbolPath(symbol, in: rect) }
 }
 
+/// The symbols' outlines as Swift Charts draws them in an 8 pt box (measured from the legend
+/// of `charts/legend-scales`): the square a little inside the box with soft corners, the
+/// triangle and diamond a little outside it, and the cross, plus and asterisk of thick bars
+/// with soft ends.
 func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
     var path = Path()
     let c = CGPoint(x: rect.midX, y: rect.midY)
     let r = min(rect.width, rect.height) / 2
+    /// A bar through the centre, `length` long and `thickness` thick, turned by `angle`.
+    func bar(length: CGFloat, thickness: CGFloat, angle: CGFloat) -> Path {
+        var bar = Path()
+        bar.addRoundedRect(in: CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness), cornerSize: CGSize(width: r * 0.15, height: r * 0.15))
+        return bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y))
+    }
     switch symbol {
     case .circle: path.addEllipse(in: rect)
-    case .square: path.addRect(rect)
+    case .square:
+        let side = r * 1.875
+        path.addRoundedRect(in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side), cornerSize: CGSize(width: r * 0.25, height: r * 0.25))
     case .triangle:
         path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r, y: c.y + r))
+        path.addLine(to: CGPoint(x: c.x + r * 1.125, y: c.y + r))
+        path.addLine(to: CGPoint(x: c.x - r * 1.125, y: c.y + r))
         path.closeSubpath()
     case .diamond:
-        path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r, y: c.y))
-        path.addLine(to: CGPoint(x: c.x, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r, y: c.y))
+        let d = r * 1.125
+        path.move(to: CGPoint(x: c.x, y: c.y - d))
+        path.addLine(to: CGPoint(x: c.x + d, y: c.y))
+        path.addLine(to: CGPoint(x: c.x, y: c.y + d))
+        path.addLine(to: CGPoint(x: c.x - d, y: c.y))
         path.closeSubpath()
     case .cross:
-        let t = r * 0.35
-        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] {
-            var bar = Path()
-            bar.addRect(CGRect(x: -r, y: -t / 2, width: 2 * r, height: t))
-            path.addPath(bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y)))
-        }
+        // Two diagonal bars whose box is the symbol's.
+        let t = r * 0.625
+        let length = (2 * r - t) * 1.41421356 + t
+        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] { path.addPath(bar(length: length, thickness: t, angle: angle)) }
     case .plus:
-        let t = r * 0.35
-        path.addRect(CGRect(x: c.x - r, y: c.y - t / 2, width: 2 * r, height: t))
-        path.addRect(CGRect(x: c.x - t / 2, y: c.y - r, width: t, height: 2 * r))
+        let t = r * 0.75
+        for angle in [CGFloat(0), .pi / 2] { path.addPath(bar(length: r * 2.25, thickness: t, angle: angle)) }
     case .asterisk:
-        let t = r * 0.3
-        for i in 0..<3 {
-            let angle = CGFloat(i) * .pi / 3
-            var bar = Path()
-            bar.addRect(CGRect(x: -r, y: -t / 2, width: 2 * r, height: t))
-            path.addPath(bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y)))
-        }
+        let t = r * 0.625
+        for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
     case .pentagon:
         for i in 0..<5 {
             let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5
@@ -281,17 +395,19 @@ struct _ChartPainter {
     let size: CGSize
 
     static let gridColor = Color.primary.opacity(0.13)
+    /// A tick's own colour: black at 26 % in the light appearance (`charts/tick-forms`).
+    static let tickColor = Color.primary.opacity(0.305)
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
     /// The geometry for a size, given a way to measure labels.
-    package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat) -> _ChartGeometry {
+    package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
         var model = model
-        return geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: labelWidth)
+        return geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: labelWidth, titleSize: titleSize)
     }
 
     /// The geometry, leaving the model's scales finished for the plot's lengths.
-    package static func geometry(finishing model: inout _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat) -> _ChartGeometry {
+    package static func geometry(finishing model: inout _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
         if model.isPie {
             return _ChartGeometry(plot: CGRect(origin: .zero, size: size), labelHeight: labelHeight, xLabelsVisible: false, yLabelsVisible: false, yAxisLeading: false, yLabelsInside: false)
         }
@@ -299,15 +415,24 @@ struct _ChartPainter {
         let yVisible = configuration.yAxis.visibility != .hidden
         let yPosition = configuration.yAxis.marks?.first?.position ?? .automatic
         let yLeading = yPosition == .leading
-        let yInside = model.y.isNominal && yLeading
+        // A nominal y axis draws its labels inside the bands, leading, wherever the axis is not
+        // sent to the trailing side (`charts/scales`, `charts/stacking-signs`).
+        let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
+        // The axis titles take strips off the chart's edges, the x axis's first.
+        var titles: [_AxisTitleSlot] = []
+        if configuration.xAxisLabel != nil {
+            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
+        }
+        if configuration.yAxisLabel != nil {
+            titles.append(_AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, sharing: titles.first, taking: &plot))
+        }
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
         if xHasLabels { plot.size.height -= labelHeight + _ChartGeometry.xAxisExtra }
         // A tick of a fixed length adds it below the labels' block; the labels stay where they
         // are, and an automatic tick takes no room (`charts/ticks`).
         if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
-        if configuration.xAxisLabel != nil { plot.size.height -= labelHeight + 4 }
         // The y labels a column beside it (unless drawn inside the bands).
         _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
@@ -318,37 +443,41 @@ struct _ChartPainter {
             plot.size.width -= column
         }
         // A y tick widens the column by its length (4 for an automatic one) without moving the
-        // labels; one that runs to its label takes only what it extends past it (`charts/ticks`).
+        // labels.
         if yVisible, let tick = configuration.yAxis.marks?.first?.tickLength {
             let extra: CGFloat
             switch tick {
             case .automatic: extra = _ChartGeometry.automaticTick
             case .fixed(let length): extra = length
-            case .label(let past), .longestLabel(let past): extra = past
+            // One that runs to its label, or past it, takes nothing: what reaches past the label
+            // draws outside the chart (`charts/tick-forms`).
+            case .label, .longestLabel: extra = 0
             }
             if yLeading { plot.origin.x += extra }
             plot.size.width -= extra
         }
-        if configuration.yAxisLabel != nil {
-            plot.origin.y += labelHeight + 4
-            plot.size.height -= labelHeight + 4
-        }
         _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil)
-        return _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside)
+        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside)
+        geometry.titles = titles
+        return geometry
     }
 
     mutating func paint() {
         let sample = context.resolve(label("0"))
         let labelHeight = sample.measure(in: CGSize(width: 1000, height: 1000)).height
         var finished = model
-        let geometry = Self.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: labelHeight) { text in
+        let geometry = Self.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
             context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 1000)).width
-        }
+        }, titleSize: { axis in
+            context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
+        })
         model = finished
         let plot = geometry.plot
         guard plot.width > 0, plot.height > 0 else { return }
 
-        if !model.isPie { paintGrid(geometry); paintTicks(geometry) }
+        // The marks paint over the axes' labels and titles (`charts/symbol-scales`: a large
+        // symbol covers the label behind it).
+        if !model.isPie { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
         var frames: [Int: CGRect] = [:]
         let ordered = model.records.indices.sorted { (model.records[$0].zIndex, $0) < (model.records[$1].zIndex, $1) }
         // Lines and areas join the records of a series; the others paint one by one.
@@ -359,7 +488,7 @@ struct _ChartPainter {
             case .line, .area:
                 let members = ordered.filter { j in
                     let o = model.records[j]
-                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
+                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.styleSeries == r.styleSeries && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
                 for m in members { painted.insert(m); frames[m] = frame }
@@ -373,7 +502,6 @@ struct _ChartPainter {
                 frames[i] = paintSector(r, geometry: geometry); painted.insert(i)
             }
         }
-        if !model.isPie { paintLabels(geometry) }
         for (i, r) in model.records.enumerated() where !r.annotations.isEmpty {
             guard let frame = frames[i] else { continue }
             for (j, annotation) in r.annotations.enumerated() {
@@ -406,7 +534,7 @@ struct _ChartPainter {
             let positions: [(CGFloat, _AxisPart?)]
             if model.x.isNominal {
                 let n = model.x.ticks.count
-                positions = (0...max(n, 1)).map { i in (plot.minX + CGFloat(i) / CGFloat(max(n, 1)) * plot.width, gridPart(xParts(for: model.x.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
+                positions = (0...max(n, 1)).map { i in (plot.minX + model.x.placed(CGFloat(i) / CGFloat(max(n, 1))) * plot.width, gridPart(xParts(for: model.x.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
             } else {
                 positions = model.x.ticks.enumerated().map { ($0.element.fraction * plot.width + plot.minX, gridPart(xParts(for: $0.element, index: $0.offset, count: model.x.ticks.count))) }
             }
@@ -425,7 +553,7 @@ struct _ChartPainter {
             let positions: [(CGFloat, _AxisPart?)]
             if model.y.isNominal {
                 let n = model.y.ticks.count
-                positions = (0...max(n, 1)).map { i in (plot.maxY - CGFloat(i) / CGFloat(max(n, 1)) * plot.height, gridPart(yParts(for: model.y.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
+                positions = (0...max(n, 1)).map { i in (plot.maxY - model.y.placed(CGFloat(i) / CGFloat(max(n, 1))) * plot.height, gridPart(yParts(for: model.y.ticks[min(i, max(n - 1, 0))], index: min(i, max(n - 1, 0)), count: n))) }
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
@@ -448,14 +576,16 @@ struct _ChartPainter {
     /// labels' block).
     private mutating func paintTicks(_ geometry: _ChartGeometry) {
         let plot = geometry.plot
-        func stroke(_ part: _AxisPart) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 1) }
+        // A tick as it comes is half a point of a darker grey than the grid's, and an x axis's
+        // is dashed like its grid lines (measured, `charts/tick-forms`).
+        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : []) }
         if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
             let count = model.x.ticks.count
             let block = geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
             var positions: [(CGFloat, Int)] = []
             if model.x.isNominal {
                 guard count > 0 else { return }
-                positions = (0...count).map { (plot.minX + CGFloat($0) / CGFloat(count) * plot.width, min($0, count - 1)) }
+                positions = (0...count).map { (plot.minX + model.x.placed(CGFloat($0) / CGFloat(count)) * plot.width, min($0, count - 1)) }
             } else {
                 positions = model.x.ticks.enumerated().map { (plot.minX + $0.element.fraction * plot.width, $0.offset) }
             }
@@ -471,7 +601,7 @@ struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.maxY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: true))
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -484,7 +614,7 @@ struct _ChartPainter {
             let widest = widths.max() ?? 0
             var positions: [(CGFloat, Int)] = []
             if model.y.isNominal {
-                positions = (0...count).map { (plot.maxY - CGFloat($0) / CGFloat(count) * plot.height, min($0, count - 1)) }
+                positions = (0...count).map { (plot.maxY - model.y.placed(CGFloat($0) / CGFloat(count)) * plot.height, min($0, count - 1)) }
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, $0.offset) }
             }
@@ -502,7 +632,7 @@ struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
                 line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: stroke(part))
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: false))
             }
         }
     }
@@ -533,13 +663,19 @@ struct _ChartPainter {
                     context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
-            if configuration.xAxisLabel != nil, let symbol = context.resolveSymbol(id: "axis.x") {
-                context.draw(symbol, at: CGPoint(x: plot.midX, y: plot.maxY + _ChartGeometry.labelBelow + geometry.labelHeight + 4), anchor: .top)
-            }
         }
-        if configuration.yAxisLabel != nil, let symbol = context.resolveSymbol(id: "axis.y") {
-            let x = geometry.yAxisLeading ? plot.minX - _ChartGeometry.labelGap : plot.maxX + _ChartGeometry.labelGap
-            context.draw(symbol, at: CGPoint(x: x, y: plot.minY - 4), anchor: geometry.yAxisLeading ? .bottomTrailing : .bottomLeading)
+        for title in geometry.titles {
+            guard let symbol = context.resolveSymbol(id: title.axis == .horizontal ? "axis.x" : "axis.y") else { continue }
+            let center = title.center(plot: plot, chart: CGRect(origin: .zero, size: size))
+            if title.isColumn {
+                // A title beside the plot reads downwards: turned a quarter clockwise.
+                var turned = context
+                turned.translateBy(x: center.x, y: center.y)
+                turned.rotate(by: .degrees(90))
+                turned.draw(symbol, at: .zero, anchor: .center)
+            } else {
+                context.draw(symbol, at: center, anchor: .center)
+            }
         }
         if geometry.yLabelsVisible {
             let count = model.y.ticks.count
@@ -994,7 +1130,7 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
         if inner > 0 { path.addEllipse(in: CGRect(x: center.x - inner, y: center.y - inner, width: 2 * inner, height: 2 * inner)) }
         return path
     }
-    let edge = Double(max(inset, 0))
+    let edge = _sectorInset(inset, outer: outer)
     let outerTrim = edge / Double(outer)
     guard sweep > 2 * outerTrim else { return path }
     path.addRelativeArc(center: center, radius: outer, startAngle: .radians(start + outerTrim), delta: .radians(sweep - 2 * outerTrim))
@@ -1011,14 +1147,22 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
     return path
 }
 
+/// The inset of a sector's edges: what was asked, up to a twentieth of the outer radius, so
+/// the gap between two neighbours is never wider than a tenth of it (measured: an inset of 3,
+/// 6 or 8 on a 48 pt pie all leave 4.8 pt, `charts/sector-corners`).
+package func _sectorInset(_ inset: CGFloat, outer: CGFloat) -> Double {
+    Double(min(max(inset, 0), outer / 20))
+}
+
 /// A sector with `cornerRadius(_:)`: each corner between an edge and an arc is a circle of
 /// that radius touching both (measured, `charts/sectors`): the two outer corners, and the two
-/// inner ones of a donut. A pie's tip at the centre stays a point. The radius gives way where
-/// the ring is thinner than two of it or the sector too narrow for two corners. Nil when the
+/// inner ones of a donut. A pie's tip at the centre stays a point. The radius is capped as
+/// Swift Charts caps it, and gives way where the ring is thinner than two of it or the sector
+/// too narrow for two corners. Nil when the
 /// sector is a whole turn or has no room, which the plain path draws.
 package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat) -> Path? {
     let sweep = end - start
-    let edge = Double(max(inset, 0))
+    let edge = _sectorInset(inset, outer: outer)
     guard sweep < 2 * .pi - 1e-9 || edge > 0, sweep > 0, outer > 0 else { return nil }
     let ring = Double(outer - inner)
     /// How far round from an edge a corner's centre sits, for a centre `distance` from the
@@ -1028,7 +1172,11 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
         let sine = (edge + radius) / distance
         return _atan2(sine, (1 - sine * sine).squareRoot())
     }
-    var outerCorner = min(Double(cornerRadius), ring / 2)
+    // Swift Charts caps the radius at a tenth of the outer radius (measured on pies of 30 to
+    // 68 pt, `charts/sector-corners`).
+    let limit = min(Double(cornerRadius), Double(outer) / 10)
+    guard limit > 0.01 else { return nil }
+    var outerCorner = min(limit, ring / 2)
     var outerTurn = turn(outerCorner, at: Double(outer) - outerCorner)
     var tries = 0
     while tries < 40, outerCorner > 0.01, (outerTurn.map { 2 * $0 > sweep } ?? true) {
@@ -1048,7 +1196,7 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
     path.addRelativeArc(center: center, radius: outer, startAngle: .radians(outerStart), delta: .radians(outerEnd - outerStart))
     path.addRelativeArc(center: point(outerCentre, outerEnd), radius: CGFloat(outerCorner), startAngle: .radians(outerEnd), delta: .radians(.pi / 2 + outerTurn))
     if inner > 0 {
-        var innerCorner = min(Double(cornerRadius), ring / 2)
+        var innerCorner = min(limit, ring / 2)
         var innerTurn = turn(innerCorner, at: Double(inner) + innerCorner)
         tries = 0
         while tries < 40, innerCorner > 0.01, (innerTurn.map { 2 * $0 > sweep } ?? true) {

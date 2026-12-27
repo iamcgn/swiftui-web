@@ -36,7 +36,7 @@ each `Apps/index.html` with its bundle path and wasm size filled in, so the load
 the download), in release where that compiles and otherwise as the browser job's debug build with
 its DWARF stripped; an app that does not build is left out with a warning rather than failing the
 deploy. The landing page's "Real apps" section links to the first three; the `Landing page` workflow deploys the site to GitHub
-Pages on a push to main, so https://iamcgn.github.io/swiftui-web/apps/scrumdinger/?platform=ios
+Pages every night from main, so https://iamcgn.github.io/swiftui-web/apps/scrumdinger/?platform=ios
 and its siblings are the apps as of main. The workflow runs on macOS for the Objective-C runtime
 SDK. Scrumdinger's meeting transcribes in Chrome (decision 0022's on-device recogniser needs the
 microphone permission and, on an origin's first meeting, installs the English pack); other
