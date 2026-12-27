@@ -153,6 +153,25 @@ import Charts
         if bars.count == 6 { #expect(abs(bars[1].midX - bars[0].midX - 4) < 0.01, "\(bars)") }
     }
 
+    /// A plot style is around the plot area alone, over the axes (`charts/plot-styles`): a
+    /// fill behind the plot is as wide as the plot, not the chart, and comes after the grid.
+    @Test func aPlotStyleIsAroundThePlotArea() {
+        let fill = Color(red: 1, green: 0, blue: 1)
+        let (_, commands) = render(Chart {
+            ForEach(0..<3, id: \.self) { index in BarMark(x: .value("X", "K\(index)"), y: .value("Y", Double(index + 1))) }
+        }.chartPlotStyle { $0.background(fill) }, size: CGSize(width: 200, height: 120))
+        let fills = commands.enumerated().compactMap { entry -> (Int, CGRect)? in
+            if case .fillRect(let rect, let color) = entry.element, color.red > 0.99, color.green < 0.01, color.blue > 0.99 { return (entry.offset, rect) }
+            return nil
+        }
+        #expect(fills.count == 1, "\(fills)")
+        guard let (index, rect) = fills.first else { return }
+        // The labels' column and row are outside it.
+        #expect(rect.minX == 0 && rect.minY == 0 && rect.width < 195 && rect.width > 170 && rect.height < 105 && rect.height > 90, "\(rect)")
+        let firstLabel = commands.firstIndex { if case .drawText = $0 { return true } else { return false } } ?? -1
+        #expect(firstLabel >= 0 && firstLabel < index, "labels \(firstLabel), fill \(index)")
+    }
+
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
         func labels(width: CGFloat) -> [String] {

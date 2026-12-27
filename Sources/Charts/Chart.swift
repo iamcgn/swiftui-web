@@ -96,6 +96,7 @@ struct _ChartBody: View {
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
+    @Environment(\.self) private var environment
     /// The environment's calendar, carrying the environment's locale for the labels.
     private var calendar: Calendar {
         var calendar = environmentCalendar
@@ -125,7 +126,8 @@ struct _ChartBody: View {
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
-        let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let styled = configuration.plotStyle.map { style in model.isPie ? style(ChartPlotContent(content: AnyView(canvas))) : styledPlot(model, annotations: annotations, style: style) } ?? AnyView(canvas)
+        let ownsItsSize = configuration.plotStyle != nil && !model.isPie
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
@@ -176,7 +178,49 @@ struct _ChartBody: View {
         // A chart takes what it is offered, 100 pt a side when offered nothing and 1 pt at
         // least, whatever it holds: axes, a legend, sectors (measured on macOS 27.0.1,
         // `charts/chart-sizes`).
-        .frame(minWidth: 1, idealWidth: 100, maxWidth: .infinity, minHeight: 1, idealHeight: 100, maxHeight: .infinity)
+        .frame(minWidth: ownsItsSize ? nil : 1, idealWidth: ownsItsSize ? nil : 100, maxWidth: ownsItsSize ? nil : .infinity,
+               minHeight: ownsItsSize ? nil : 1, idealHeight: ownsItsSize ? nil : 100, maxHeight: ownsItsSize ? nil : .infinity)
+    }
+
+    /// The chart with a plot style (`chartPlotStyle`): the style is around the plot area
+    /// alone, which holds the marks; the axes are under it, so a fill behind the plot covers
+    /// the grid lines and a clip cuts the marks only. A size the style gives the plot is the
+    /// chart's less its axes (measured, `charts/plot-styles`: a 50 pt plot makes a 70 pt
+    /// chart, an 80 pt one a 91 pt chart).
+    private func styledPlot(_ model: _ChartModel, annotations: [_SymbolEntry], style: (ChartPlotContent) -> AnyView) -> AnyView {
+        let configuration = configuration, labelFont = labelFont, environment = environment
+        let placed = _ChartPlotPlace()
+        let axes = Canvas { context, size in
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: context, size: size)
+            painter.layer = .axes
+            painter.paint()
+        } symbols: {
+            ForEach(annotations) { entry in entry.view.tag(entry.id) }
+        }._unclipped()
+        let marks = Canvas { context, size in
+            var moved = context
+            moved.translateBy(x: -placed.plot.minX, y: -placed.plot.minY)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: moved, size: placed.chart)
+            painter.layer = .marks
+            painter.paint()
+        } symbols: {
+            ForEach(annotations) { entry in entry.view.tag(entry.id) }
+        }._unclipped()
+        let titles = annotations.filter { $0.id == "axis.x" || $0.id == "axis.y" }
+        let layout = _ChartPlotLayout(placed: placed, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
+            let recorder = _GraphicsRecorder(environment: environment, textEngine: Runtime.hostTextEngine ?? ZeroTextEngine(), scale: 1)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: GraphicsContext(recorder: recorder), size: size)
+            painter.layer = .none
+            painter.titleSizes = titleSizes
+            painter.paint()
+            return painter.plot
+        }
+        return AnyView(layout {
+            axes
+            style(ChartPlotContent(content: AnyView(marks)))
+            // The titles, to be measured only.
+            ForEach(titles) { entry in entry.view.hidden() }
+        })
     }
 
     /// The legend to show: the app's own, or the chart's in rows or (at a side) in a column.
@@ -274,6 +318,51 @@ struct _LegendStroke: Shape {
         path.move(to: CGPoint(x: rect.minX, y: rect.midY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         return path
+    }
+}
+
+/// Where a chart with a plot style put its plot, for the marks' canvas to read.
+final class _ChartPlotPlace: @unchecked Sendable {
+    var chart = CGSize(width: 100, height: 100)
+    var plot = CGRect(x: 0, y: 0, width: 100, height: 100)
+}
+
+/// A chart whose plot area has a style: the axes' canvas over the whole chart, the styled
+/// plot where the plot is, and the axis titles (measured, not placed). The chart takes what it
+/// is offered (100 pt offered nothing, 1 pt at least) unless the plot has a size of its own:
+/// then it is that and the axes' room around it.
+struct _ChartPlotLayout: Layout {
+    let placed: _ChartPlotPlace
+    let hasXTitle: Bool, hasYTitle: Bool
+    /// The plot's frame in a chart of a size, given the titles' sizes.
+    let plot: @MainActor (CGSize, [Axis: CGSize]) -> CGRect
+
+    private func titleSizes(_ subviews: Subviews) -> [Axis: CGSize] {
+        var sizes: [Axis: CGSize] = [:]
+        var index = 2
+        if hasXTitle, index < subviews.count { sizes[.horizontal] = subviews[index].sizeThatFits(.unspecified); index += 1 }
+        if hasYTitle, index < subviews.count { sizes[.vertical] = subviews[index].sizeThatFits(.unspecified) }
+        return sizes
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count >= 2 else { return .zero }
+        let offered = CGSize(width: max(proposal.width ?? 100, 1), height: max(proposal.height ?? 100, 1))
+        let finite = CGSize(width: offered.width.isFinite ? offered.width : 100, height: offered.height.isFinite ? offered.height : 100)
+        let area = _runOnMainActor((plot, finite, titleSizes(subviews))) { $0.0($0.1, $0.2) }
+        let across = finite.width - area.width, down = finite.height - area.height
+        let own = subviews[1].sizeThatFits(ProposedViewSize(width: offered.width.isFinite ? area.width : .infinity, height: offered.height.isFinite ? area.height : .infinity))
+        return CGSize(width: own.width.isFinite ? max(own.width + across, 1) : .infinity, height: own.height.isFinite ? max(own.height + down, 1) : .infinity)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count >= 2 else { return }
+        let area = _runOnMainActor((plot, bounds.size, titleSizes(subviews))) { $0.0($0.1, $0.2) }
+        placed.chart = bounds.size
+        placed.plot = area
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        subviews[1].place(at: CGPoint(x: bounds.minX + area.minX, y: bounds.minY + area.minY), proposal: ProposedViewSize(area.size))
+        for subview in subviews.dropFirst(2) { subview.place(at: bounds.origin, proposal: .unspecified) }
     }
 }
 
@@ -447,6 +536,14 @@ package struct _ChartPainter {
     let labelFont: Font
     let context: GraphicsContext
     let size: CGSize
+    /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
+    /// marks alone, or nothing (the geometry is found and kept in `plot`).
+    enum Layer { case all, axes, marks, none }
+    var layer: Layer = .all
+    /// The axis titles' sizes where the context has no symbols to ask.
+    var titleSizes: [Axis: CGSize]?
+    /// The plot's frame in the chart, found by `paint()`.
+    private(set) var plot: CGRect = .zero
 
     /// A grid line's own colour and width: black at 26 %, half a point wide, as a tick's. On a
     /// whole point it covers two pixels at 13 % each, which reads as a 1 pt line at 13 %; a third
@@ -536,7 +633,8 @@ package struct _ChartPainter {
             Self.geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
                 context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 1000)).width
             }, titleSize: { axis in
-                context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
+                if let titleSizes { return titleSizes[axis] }
+                return context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
             })
         }
         var finished = raw
@@ -576,8 +674,9 @@ package struct _ChartPainter {
 
         // The marks paint over the axes' labels and titles (`charts/symbol-scales`: a large
         // symbol covers the label behind it).
-        if !model.isPie { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
-        paintMarks(geometry, annotating: true)
+        self.plot = plot
+        if !model.isPie, layer == .all || layer == .axes { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
+        if layer == .all || layer == .marks { paintMarks(geometry, annotating: true) }
     }
 
     /// How far the annotations that resolve their own overflow stick out of the plot along

@@ -3118,7 +3118,7 @@
             "charts/legend-sides",
             "charts/scale-ranges",
             "charts/legend-corners",
-            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/mark-odds", "charts/chart-sizes", "charts/band-labels", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
+            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/mark-odds", "charts/chart-sizes", "charts/band-labels", "charts/plot-styles", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
 
           ]
         },

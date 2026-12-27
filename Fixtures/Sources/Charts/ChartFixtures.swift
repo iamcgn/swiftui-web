@@ -1043,6 +1043,143 @@ public enum ChartFixtures {
         }
     }
 
+    /// The plot area's own style and the views over and under a chart (`charts/plot-styles`):
+    /// `chartPlotStyle` with a tint behind, an opaque fill behind, a border, a clip, a view
+    /// over it, a height and a width of its own; `chartBackground` and `chartOverlay` with
+    /// the plot's frame from the proxy.
+    public static let plotStyles = Fixture("charts/plot-styles", size: CGSize(width: 520, height: 370)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                PlotStyleChart().chartPlotStyle { $0.background(Color.yellow.opacity(0.3)) }.frame(width: 160, height: 100).probe("tinted")
+                PlotStyleChart().chartPlotStyle { $0.background(Color(red: 0.8, green: 0.9, blue: 1)) }.frame(width: 160, height: 100).probe("filled")
+                PlotStyleChart().chartPlotStyle { $0.border(Color.red, width: 2) }.frame(width: 160, height: 100).probe("bordered")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                PlotStyleChart().chartPlotStyle { $0.clipShape(Capsule()) }.frame(width: 160, height: 100).probe("clipped")
+                PlotStyleChart().chartPlotStyle { $0.overlay(alignment: .topLeading) { Color.green.opacity(0.4).frame(width: 30, height: 20) } }
+                    .frame(width: 160, height: 100).probe("covered")
+                PlotStyleChart().chartPlotStyle { $0.frame(height: 50).background(Color.yellow.opacity(0.3)) }.frame(width: 160).probe("ownHeight")
+            }
+            .frame(height: 100, alignment: .top)
+            HStack(alignment: .top, spacing: 10) {
+                PlotStyleChart().chartPlotStyle { $0.frame(width: 80).background(Color.yellow.opacity(0.3)) }.frame(height: 100).probe("ownWidth")
+                PlotStyleChart()
+                    .chartBackground { proxy in
+                        GeometryReader { geometry in
+                            if let frame = proxy.plotFrame {
+                                let plot = geometry[frame]
+                                Color.green.opacity(0.3).frame(width: plot.width / 2, height: plot.height).offset(x: plot.minX, y: plot.minY)
+                            }
+                        }
+                    }
+                    .frame(width: 160, height: 100).probe("under")
+                PlotStyleChart()
+                    .chartOverlay { proxy in
+                        GeometryReader { geometry in
+                            if let frame = proxy.plotFrame {
+                                let plot = geometry[frame]
+                                Rectangle().stroke(Color.red, lineWidth: 2).frame(width: plot.width, height: plot.height / 2).offset(x: plot.minX, y: plot.minY)
+                            }
+                        }
+                    }
+                    .frame(width: 160, height: 100).probe("over")
+            }
+            .frame(height: 100, alignment: .top)
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    /// Effects on marks (`charts/mark-effects`): a shadow on bars, a blur on points, a clip
+    /// shape on bars, a later mark under an earlier one by `zIndex`, and a gradient across
+    /// each bar or across the plot area (`alignsMarkStylesWithPlotArea`).
+    public static let markEffects = Fixture("charts/mark-effects", size: CGSize(width: 520, height: 250)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                MarkEffectChart(kind: .shadow).probe("shadow")
+                MarkEffectChart(kind: .blur).probe("blur")
+                MarkEffectChart(kind: .clip).probe("clip")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                MarkEffectChart(kind: .order).probe("order")
+                MarkEffectChart(kind: .gradient(aligned: false)).probe("ownGradient")
+                MarkEffectChart(kind: .gradient(aligned: true)).probe("plotGradient")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    struct MarkEffectChart: View {
+        enum Kind { case shadow, blur, clip, order, gradient(aligned: Bool) }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    let height = Double(index + 1)
+                    switch kind {
+                    case .shadow:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height)).shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .blur:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height)).blur(radius: CGFloat(index) * 2)
+                    case .clip:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height)).clipShape(Capsule())
+                    case .order:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height), width: .ratio(1.3)).foregroundStyle(index == 1 ? Color.orange : Color.blue).zIndex(index == 1 ? -1 : 0)
+                    case .gradient(let aligned):
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height))
+                            .foregroundStyle(LinearGradient(colors: [.red, .blue], startPoint: .bottomLeading, endPoint: .topTrailing))
+                            .alignsMarkStylesWithPlotArea(aligned)
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden)
+            .frame(width: 160, height: 110)
+        }
+    }
+
+    /// The axes' own styles and a scrollable chart at rest (`charts/axis-styles`):
+    /// `chartXAxisStyle` and `chartYAxisStyle` with a fill behind, a border and a height of
+    /// their own, and `chartScrollableAxes` with a visible domain shorter than the data.
+    public static let axisStyles = Fixture("charts/axis-styles", size: CGSize(width: 520, height: 250)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                PlotStyleChart().chartXAxisStyle { $0.background(Color.yellow.opacity(0.3)) }.frame(width: 160, height: 100).probe("xFilled")
+                PlotStyleChart().chartYAxisStyle { $0.background(Color.yellow.opacity(0.3)) }.frame(width: 160, height: 100).probe("yFilled")
+                PlotStyleChart().chartXAxisStyle { $0.border(Color.red, width: 1) }.chartYAxisStyle { $0.border(Color.green, width: 1) }
+                    .frame(width: 160, height: 100).probe("bordered")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                PlotStyleChart().chartXAxisStyle { $0.frame(height: 40).background(Color.yellow.opacity(0.3)) }.frame(width: 160, height: 100).probe("xTall")
+                ScrollableChart().chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 4).frame(width: 160, height: 100).probe("scrollable")
+                ScrollableChart().chartScrollableAxes(.horizontal).frame(width: 160, height: 100).probe("scrollableWhole")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    struct ScrollableChart: View {
+        var body: some View {
+            Chart {
+                ForEach(0..<12, id: \.self) { index in
+                    LineMark(x: .value("X", Double(index)), y: .value("Y", Double(index % 4)))
+                    PointMark(x: .value("X", Double(index)), y: .value("Y", Double(index % 4)))
+                }
+            }
+        }
+    }
+
+    struct PlotStyleChart: View {
+        var body: some View {
+            Chart {
+                ForEach(0..<4, id: \.self) { index in
+                    BarMark(x: .value("X", "K\(index)"), y: .value("Y", Double(index % 3 + 1)))
+                }
+            }
+        }
+    }
+
     struct SizedChart: View {
         let legend: Bool
         var body: some View {
@@ -1808,7 +1945,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

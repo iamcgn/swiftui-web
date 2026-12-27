@@ -31,7 +31,7 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `chartScrollableAxes`, `chartXSelection`, `chartGesture`, `chartXVisibleDomain`, the accessibility modifiers, `clipShape`, `shadow`, `blur` on marks | accepted, no effect |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
 | `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default x marks run their dashed line on through the labels' block, the default y marks draw no tick (`charts/bar`, `charts/stacking`) |
-| `MapKit`-style `chartPlotStyle` gestures, log scales, `MarkStackingMethod` other than standard, label collision handling beyond dropping the one past the plot's end | missing |
+| `MapKit`-style `chartPlotStyle` gestures, label collision strategies (`AxisValueLabelCollisionResolution`) beyond the measured dropping and cutting of labels | missing |
 
 ## The measurements (macOS 27, `charts/*` goldens)
 
@@ -532,6 +532,27 @@ wrap).
 
 The 2 pt are inferred: the measurements put them between 1.1 and 2.6. Not measured: labels
 given with `AxisValueLabel` options, a rotated label, iOS.
+
+The plot area's style (macOS 27.0.1, `charts/plot-styles`, 2026-12-27, nine charts, captured
+twice, identical; 25.92 % of pixels before with four probe frames off, 0.79 % now, frames
+exact):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `chartPlotStyle { $0.background(tint) }` | the tint over the plot area only, the grid lines showing through | over the whole chart, labels included |
+| the same with an opaque fill | the fill covers the grid lines: the axes are under the plot's view, the marks in it | the grid over the fill |
+| `.border(red, width: 2)` | around the plot area | around the chart |
+| `.clipShape(Capsule())` | the marks cut, the grid and labels whole | the whole chart cut |
+| `.overlay(alignment: .topLeading)` | at the plot's corner | the same place (the plot starts at the chart's corner) |
+| `.frame(height: 50)` in a chart offered 100 | the plot 50 pt, the chart 70: the plot and its labels' row | the chart squeezed into 50 |
+| `.frame(width: 80)` | the chart 91 pt: the plot and its labels' column | the chart 80 |
+| `chartBackground` / `chartOverlay` with `proxy.plotFrame` | at the plot's frame | the same |
+
+A chart with a plot style is now two canvases in a layout (`_ChartPlotLayout`): the axes over
+the whole chart and, where the plot is, the styled view holding the marks. The chart's size
+is the styled plot's and the axes' room around it. Sector charts keep the style around the
+whole chart (not measured). Not measured: a plot style with a legend at a side, padding in a
+plot style, axis titles with a sized plot (the titles are measured for the room), iOS.
 
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 

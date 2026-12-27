@@ -1,0 +1,51 @@
+{
+  "fixture" : "charts\/axis-styles",
+  "frames" : {
+    "bordered" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 350,
+      "y" : 20
+    },
+    "scrollable" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 180,
+      "y" : 130
+    },
+    "scrollableWhole" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 350,
+      "y" : 130
+    },
+    "stack" : {
+      "height" : 230,
+      "width" : 520,
+      "x" : 0,
+      "y" : 10
+    },
+    "xFilled" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 20
+    },
+    "xTall" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 130
+    },
+    "yFilled" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 180,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 250,
+    "width" : 520
+  }
+}
