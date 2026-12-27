@@ -25,7 +25,7 @@ open class UIToolbar: UIView {
     open var barStyle = 0
     open var isTranslucent = true
     open var barTintColor: UIColor?
-    open var standardAppearance = UIToolbarAppearance()
+    open var standardAppearance = UIToolbarAppearance() { didSet { rebuild() } }
     open var scrollEdgeAppearance: UIToolbarAppearance?
     open var compactAppearance: UIToolbarAppearance?
     weak var delegate: AnyObject?
@@ -72,6 +72,7 @@ open class UIToolbar: UIView {
             item.onChange = { [weak self] in self?.rebuild() }
             guard !item.isSpace else { continue }
             let button = BarPlatterButton(item: item, platterHeight: Self.height)
+            button.applyTitleAttributes(BarPlatterButton.titleAttributes(for: item, plain: standardAppearance.buttonAppearance, done: standardAppearance.doneButtonAppearance))
             button.tintColor = tintColor
             addSubview(button)
             buttons.append(button)
@@ -195,13 +196,3 @@ extension UIToolbar {
     }
 }
 
-/// The appearance of a toolbar (accepted; the iOS 26 bar draws no background of its own).
-@preconcurrency @MainActor
-public final class UIToolbarAppearance {
-    public var backgroundColor: UIColor?
-    public var shadowColor: UIColor?
-    public init() {}
-    public func configureWithOpaqueBackground() {}
-    public func configureWithTransparentBackground() {}
-    public func configureWithDefaultBackground() {}
-}
