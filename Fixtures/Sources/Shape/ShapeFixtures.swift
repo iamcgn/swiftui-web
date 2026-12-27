@@ -325,7 +325,28 @@ public enum ShapeFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners, buttonBorder]
+    /// Corner sizes too large for their rectangle, in both styles (`shape/oversized-corners`):
+    /// 100 × 60 rectangles with corners 60 × 8, 8 × 40, 60 × 40 and 70 × 70, continuous above
+    /// and circular below.
+    public static let oversizedCorners = Fixture("shape/oversized-corners", size: CGSize(width: 448, height: 152)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerSize: CGSize(width: 60, height: 8), style: .continuous).fill(Color.blue).frame(width: 100, height: 60).probe("wideContinuous")
+                RoundedRectangle(cornerSize: CGSize(width: 8, height: 40), style: .continuous).fill(Color.blue).frame(width: 100, height: 60).probe("tallContinuous")
+                RoundedRectangle(cornerSize: CGSize(width: 60, height: 40), style: .continuous).fill(Color.blue).frame(width: 100, height: 60).probe("bothContinuous")
+                RoundedRectangle(cornerSize: CGSize(width: 70, height: 70), style: .continuous).fill(Color.blue).frame(width: 100, height: 60).probe("squareContinuous")
+            }
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerSize: CGSize(width: 60, height: 8), style: .circular).fill(Color.green).frame(width: 100, height: 60).probe("wideCircular")
+                RoundedRectangle(cornerSize: CGSize(width: 8, height: 40), style: .circular).fill(Color.green).frame(width: 100, height: 60).probe("tallCircular")
+                RoundedRectangle(cornerSize: CGSize(width: 60, height: 40), style: .circular).fill(Color.green).frame(width: 100, height: 60).probe("bothCircular")
+                RoundedRectangle(cornerSize: CGSize(width: 70, height: 70), style: .circular).fill(Color.green).frame(width: 100, height: 60).probe("squareCircular")
+            }
+        }
+        .padding(12)
+    }
+
+    public static let all: [Fixture] = [builtin, stroke, path, modifiers, border, layout, steps, corners, buttonBorder, oversizedCorners]
 }
 
 /// A rectangle used as a separator (`Shape.role`).

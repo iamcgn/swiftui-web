@@ -59,10 +59,13 @@ extension _FlexFrameLayout: ViewModifier {
 public struct _PaddingLayout: Equatable {
     package var edges: Edge.Set
     package var insets: EdgeInsets?
+    /// `scenePadding`: the scene's padding where no length is given.
+    package var scene = false
 
-    package init(edges: Edge.Set, insets: EdgeInsets?) {
+    package init(edges: Edge.Set, insets: EdgeInsets?, scene: Bool = false) {
         self.edges = edges
         self.insets = insets
+        self.scene = scene
     }
 }
 
@@ -185,15 +188,16 @@ extension View {
         padding(.all, length)
     }
 
-    /// Pads the given edges by the scene's minimum padding: on iOS, the system's default
-    /// padding, as `padding(_:)` with no length applies.
+    /// Pads the given edges by the scene's padding: 20 pt on macOS (measured,
+    /// `layout/scene-padding`), the system's default padding on iOS.
     nonisolated public func scenePadding(_ edges: Edge.Set = .all) -> some View {
-        padding(edges)
+        modifier(_PaddingLayout(edges: edges, insets: nil, scene: true))
     }
 
-    /// Pads the given edges by the scene padding `padding` names.
+    /// Pads the given edges by the scene padding `padding` names (the minimum is the same
+    /// 20 pt on macOS).
     nonisolated public func scenePadding(_ padding: ScenePadding, edges: Edge.Set = .all) -> some View {
-        self.padding(edges)
+        modifier(_PaddingLayout(edges: edges, insets: nil, scene: true))
     }
 
     /// Fixes this view at its ideal size in the specified dimensions.

@@ -129,11 +129,26 @@ extension _ScaleDomain {
 }
 
 extension _ChartConfiguration {
+    /// Applies a position scale's type and range to the x or the y scale: a type given as nil
+    /// leaves the scale's own; a plot dimension's padding and a range of points are the ranges
+    /// the chart applies.
+    package mutating func _setScale(type: ScaleType?, range: (any PositionScaleRange)? = nil, horizontal: Bool) {
+        if let type { if horizontal { xScaleType = type } else { yScaleType = type } }
+        if let range = range as? PlotDimensionScaleRange { if horizontal { xRange = range } else { yRange = range } }
+        if let range = range as? ClosedRange<CGFloat> { if horizontal { xPoints = range } else { yPoints = range } }
+    }
+
+    /// A symbol size scale's domain: numbers from the least to the greatest.
+    package mutating func _setSymbolSizeDomain(_ spec: _ScaleDomainSpec) {
+        if let values = spec.values, case .numbers(let range)? = _ScaleDomain(values: values) { symbolSizeDomain = range }
+    }
+
     /// Applies a position scale's domain to the x or the y scale.
     package mutating func _setDomain(_ spec: _ScaleDomainSpec, horizontal: Bool) {
         if spec.automatic {
             if horizontal { xIncludesZero = spec.includesZero } else { yIncludesZero = spec.includesZero }
             if horizontal { xModifyInferred = spec.modifyInferred } else { yModifyInferred = spec.modifyInferred }
+            if horizontal { xReversed = spec.reversed } else { yReversed = spec.reversed }
         } else if let values = spec.values, let domain = _ScaleDomain(values: values) {
             if horizontal { xDomain = domain } else { yDomain = domain }
         }
@@ -193,32 +208,34 @@ extension View {
     /// data (`.automatic(includesZero: false)`).
     public func chartXScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View {
         let spec = domain._scaleDomain
-        return _chart { $0._setDomain(spec, horizontal: true) }
+        return _chart { $0._setDomain(spec, horizontal: true); $0._setScale(type: type, horizontal: true) }
     }
 
     public func chartYScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View {
         let spec = domain._scaleDomain
-        return _chart { $0._setDomain(spec, horizontal: false) }
+        return _chart { $0._setDomain(spec, horizontal: false); $0._setScale(type: type, horizontal: false) }
     }
 
-    /// A domain and the span of the plot it covers (the range's padding is accepted).
+    /// A domain and the span of the plot it covers: a plot dimension's padding keeps the
+    /// scale that far inside the plot's ends.
     public func chartXScale<Domain: ScaleDomain, Range: PositionScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View {
         let spec = domain._scaleDomain
-        return _chart { $0._setDomain(spec, horizontal: true) }
+        return _chart { $0._setDomain(spec, horizontal: true); $0._setScale(type: type, range: range, horizontal: true) }
     }
 
     public func chartYScale<Domain: ScaleDomain, Range: PositionScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View {
         let spec = domain._scaleDomain
-        return _chart { $0._setDomain(spec, horizontal: false) }
+        return _chart { $0._setDomain(spec, horizontal: false); $0._setScale(type: type, range: range, horizontal: false) }
     }
 
-    /// The span of the plot a position scale covers (accepted; the padding is not applied).
-    public func chartXScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { _chart { _ in } }
-    public func chartYScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { _chart { _ in } }
+    /// The span of the plot a position scale covers.
+    public func chartXScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { _chart { $0._setScale(type: type, range: range, horizontal: true) } }
+    public func chartYScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { _chart { $0._setScale(type: type, range: range, horizontal: false) } }
 
-    /// The kind of scale (accepted; continuous scales are linear).
-    public func chartXScale(type: ScaleType? = nil) -> some View { _chart { _ in } }
-    public func chartYScale(type: ScaleType? = nil) -> some View { _chart { _ in } }
+    /// The kind of scale: log, square root, power and symmetric log scales space their values
+    /// as Swift Charts does (`charts/scale-types`).
+    public func chartXScale(type: ScaleType? = nil) -> some View { _chart { $0._setScale(type: type, horizontal: true) } }
+    public func chartYScale(type: ScaleType? = nil) -> some View { _chart { $0._setScale(type: type, horizontal: false) } }
 
     /// Colours for the domain's values, from a function of each.
     public func chartForegroundStyleScale<Domain: Collection, S: ShapeStyle>(domain: Domain, mapping: @escaping (Domain.Element) -> S) -> some View where Domain.Element: Plottable {
@@ -256,22 +273,77 @@ extension View {
     public func chartSymbolScale(range: [any ChartSymbolShape]) -> some View { _chart { _ in } }
     public func chartSymbolScale<DataValue: Plottable, S: ChartSymbolShape>(mapping: @escaping (DataValue) -> S) -> some View { _chart { _ in } }
 
-    /// Line styles by series value (accepted; lines keep their own style).
-    public func chartLineStyleScale<DataValue: Plottable>(_ mapping: KeyValuePairs<DataValue, StrokeStyle>) -> some View { _chart { _ in } }
-    public func chartLineStyleScale<DataValue: Plottable>(mapping: @escaping (DataValue) -> StrokeStyle) -> some View { _chart { _ in } }
-    public func chartLineStyleScale<Domain: ScaleDomain>(domain: Domain) -> some View { _chart { _ in } }
-    public func chartLineStyleScale<Range: ScaleRange>(range: Range) -> some View where Range.VisualValue == StrokeStyle { _chart { _ in } }
-    public func chartLineStyleScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range) -> some View where Range.VisualValue == StrokeStyle { _chart { _ in } }
-    public func chartLineStyleScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> StrokeStyle) -> some View where Domain.Element: Plottable { _chart { _ in } }
+    /// Line styles for the values of `lineStyle(by:)`: value by value, from a function of each,
+    /// or the range's styles in the order of the domain's values (the data's, without one).
+    public func chartLineStyleScale<DataValue: Plottable>(_ mapping: KeyValuePairs<DataValue, StrokeStyle>) -> some View {
+        let styles = mapping.map { ($0.key.primitivePlottable._plotValue.seriesName, $0.value) }
+        return _chart { $0.lineStyles = styles }
+    }
 
-    /// Symbol sizes by series value (accepted; symbols keep their own size).
-    public func chartSymbolSizeScale<DataValue: Plottable>(_ mapping: KeyValuePairs<DataValue, CGFloat>) -> some View { _chart { _ in } }
-    public func chartSymbolSizeScale<DataValue: Plottable>(mapping: @escaping (DataValue) -> CGFloat) -> some View { _chart { _ in } }
+    public func chartLineStyleScale<DataValue: Plottable>(mapping: @escaping (DataValue) -> StrokeStyle) -> some View {
+        _chart { $0.lineStyleMapping = { value in _plottable(DataValue.self, from: value).map(mapping) } }
+    }
+
+    /// The order of the values the default styles go to.
+    public func chartLineStyleScale<Domain: ScaleDomain>(domain: Domain) -> some View {
+        let names = domain._scaleDomain.values?.map(\.seriesName) ?? []
+        return _chart { if !names.isEmpty { $0.lineStyles = names.enumerated().map { ($0.element, _ChartModel.lineStyle(at: $0.offset)) } } }
+    }
+
+    public func chartLineStyleScale<Range: ScaleRange>(range: Range) -> some View where Range.VisualValue == StrokeStyle {
+        let styles = range as? [StrokeStyle]
+        return _chart { if let styles, !styles.isEmpty { $0.lineStyleRange = styles } }
+    }
+
+    public func chartLineStyleScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range) -> some View where Range.VisualValue == StrokeStyle {
+        let names = domain._scaleDomain.values?.map(\.seriesName) ?? []
+        let styles = range as? [StrokeStyle] ?? []
+        return _chart {
+            if !names.isEmpty, !styles.isEmpty { $0.lineStyles = names.enumerated().map { ($0.element, styles[$0.offset % styles.count]) } }
+            else if !styles.isEmpty { $0.lineStyleRange = styles }
+        }
+    }
+
+    public func chartLineStyleScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> StrokeStyle) -> some View where Domain.Element: Plottable {
+        let styles = domain.map { ($0.primitivePlottable._plotValue.seriesName, mapping($0)) }
+        return _chart { $0.lineStyles = styles }
+    }
+
+    /// Symbol areas for the values of `symbolSize(by:)`: value by value, from a function of
+    /// each, or a range of areas the scale's domain maps onto linearly (the data's least and
+    /// greatest values, without a domain; measured, `charts/symbol-scales`). The scale's type
+    /// is accepted.
+    public func chartSymbolSizeScale<DataValue: Plottable>(_ mapping: KeyValuePairs<DataValue, CGFloat>) -> some View {
+        let sizes = mapping.map { ($0.key.primitivePlottable._plotValue.seriesName, $0.value) }
+        return _chart { $0.symbolSizes = sizes }
+    }
+
+    public func chartSymbolSizeScale<DataValue: Plottable>(mapping: @escaping (DataValue) -> CGFloat) -> some View {
+        _chart { $0.symbolSizeMapping = { value in _plottable(DataValue.self, from: value).map(mapping) } }
+    }
+
     public func chartSymbolSizeScale(type: ScaleType? = nil) -> some View { _chart { _ in } }
-    public func chartSymbolSizeScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View { _chart { _ in } }
-    public func chartSymbolSizeScale<Range: ScaleRange>(range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat { _chart { _ in } }
-    public func chartSymbolSizeScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat { _chart { _ in } }
-    public func chartSymbolSizeScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> CGFloat) -> some View where Domain.Element: Plottable { _chart { _ in } }
+
+    public func chartSymbolSizeScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View {
+        let spec = domain._scaleDomain
+        return _chart { $0._setSymbolSizeDomain(spec) }
+    }
+
+    public func chartSymbolSizeScale<Range: ScaleRange>(range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat {
+        let areas = range as? ClosedRange<CGFloat>
+        return _chart { if let areas { $0.symbolSizeRange = areas } }
+    }
+
+    public func chartSymbolSizeScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat {
+        let spec = domain._scaleDomain
+        let areas = range as? ClosedRange<CGFloat>
+        return _chart { $0._setSymbolSizeDomain(spec); if let areas { $0.symbolSizeRange = areas } }
+    }
+
+    public func chartSymbolSizeScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> CGFloat) -> some View where Domain.Element: Plottable {
+        let sizes = domain.map { ($0.primitivePlottable._plotValue.seriesName, mapping($0)) }
+        return _chart { $0.symbolSizes = sizes }
+    }
 }
 
 // MARK: - The z axis

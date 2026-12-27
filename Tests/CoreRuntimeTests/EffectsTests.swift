@@ -29,6 +29,23 @@ import SwiftUIWebHeadless
         #expect(list.filter { $0.hasPrefix("beginShadow") }.count == 2)
     }
 
+    /// An opacity outside a shadow fades the view and its shadow each on their own, so the
+    /// shadow shows through the view: the faded view casts the shadow. A compositing group
+    /// between the two is faded whole (measured, `effects/nested` `faded`, `fadedGroup`).
+    @Test func anOpacityOutsideAShadowFadesTheViewUnderIt() {
+        let box = Color.red.frame(width: 20, height: 10)
+        let fill = "fillRect(90, 45, 20, 10) #FF383C"
+        #expect(render(box.shadow(color: .black, radius: 4, x: 2).opacity(0.5))
+                == ["beginShadow(#000000 r=4 dx=2 dy=0)", "beginGroup(opacity: 0.5)", fill, "endGroup", "endGroup"])
+        #expect(render(box.opacity(0.5).shadow(color: .black, radius: 4, x: 2))
+                == ["beginShadow(#000000 r=4 dx=2 dy=0)", "beginGroup(opacity: 0.5)", fill, "endGroup", "endGroup"])
+        let grouped = render(box.shadow(color: .black, radius: 4, x: 2).compositingGroup().opacity(0.5))
+        #expect(grouped.first == "beginGroup(opacity: 0.5)" && grouped.dropFirst().first == "beginShadow(#000000 r=4 dx=2 dy=0)", "\(grouped)")
+        // A filter between the two keeps the order written.
+        let blurred = render(box.shadow(color: .black, radius: 4).blur(radius: 2).opacity(0.5))
+        #expect(blurred.first == "beginGroup(opacity: 0.5)", "\(blurred)")
+    }
+
     /// SwiftUI's own renderer, which draws a canvas and the inside of a `drawingGroup`, blurs
     /// the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid
     /// stroke half as wide as any other drawing's (measured, `canvas/shadow`,
