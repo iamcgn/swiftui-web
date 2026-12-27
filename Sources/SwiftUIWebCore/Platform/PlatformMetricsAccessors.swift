@@ -330,6 +330,10 @@ extension PlatformMetrics {
     package static var tabBarCapsuleHeight: CGFloat { current.tabBarCapsuleHeight }
     package static var tabBarCapsuleFill: RGBA { current.tabBarCapsuleFill }
     package static var tabBarGlassSigma: CGFloat { current.tabBarGlassSigma }
+    package static var tabBarGlassOutset: CGFloat { current.tabBarGlassOutset }
+    package static var tabBarGlassShadeAlpha: Double { current.tabBarGlassShadeAlpha }
+    package static var tabBarRimAlpha: Double { current.tabBarRimAlpha }
+    package static var tabBarShadowStepAlpha: Double { current.tabBarShadowStepAlpha }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
     package static var tabPillEdge: CGFloat { current.tabPillEdge }

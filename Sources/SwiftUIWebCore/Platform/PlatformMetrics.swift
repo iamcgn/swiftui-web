@@ -459,6 +459,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarCapsuleFill: RGBA = RGBA(red: 1, green: 1, blue: 1, alpha: 0.31)
     /// The blur under the capsule (2026-10-09: the UIKit platters' glass, Docs/elements/UIKit/UIView.md).
     package var tabBarGlassSigma: CGFloat = 20
+    /// iOS 27.2 (ios/tabs/basic, 2026-12-27): the glass is drawn this far past the capsule the
+    /// pills are laid out in; over white it reads 253 at its middle (249 by the ends and under
+    /// the top, the refraction, not drawn); its rim is one pixel, 20/255 at the top and 24 at
+    /// the bottom (65 at the sides, not drawn); each of the three steps of its shadow is 1/255.
+    package var tabBarGlassOutset: CGFloat = 2.5
+    package var tabBarGlassShadeAlpha = 2.0 / 255
+    package var tabBarRimAlpha = 22.0 / 255
+    package var tabBarShadowStepAlpha = 1.0 / 255
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
@@ -472,7 +480,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabPillMaximumOverlap: CGFloat = 10.25
     package var tabPillLabelPadding: CGFloat = 19
     package var tabBarCapsuleMinimumSideInset: CGFloat = 23
-    package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
+    package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 253
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
     package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10

@@ -325,3 +325,19 @@ differences. `NativePixelTests` now turns smoothing off for iOS fixtures
 closer, 2 moved away (`ios/picker/basic` 0.97 % → 1.02 %, `ios/sheet/medium/present` 0.48 % →
 0.51 %), the sum of the figures fell by 73 points, and `ios/text/*` read 0.00 %. The UIKit
 package's comparisons have their own painter and likely the same bias; they are not changed.
+
+## Tab bar glass (iOS 27.2, `ios/tabs/basic`, 2026-12-27)
+
+Read from the golden at 2x. The glass is larger than the capsule the pills are laid out in by
+2.5 pt on every side: 275 × 63 for three tabs, its rim 50 pt from the window's sides and 20.5
+from its bottom. Over white it reads 253 in the middle (249 by its ends and in a band under
+the top: the refraction, not drawn), inside a one-pixel rim 20/255 dark at the top, 24 at the
+bottom and 65 at the sides (drawn at 22 all round). The shadow falls below only: 3/255 for
+5 pt, 2 to 7.5 pt, 1 to 10.5 pt, and a point of 1/255 at the sides.
+
+Ours had drawn four shadow rings under the glass, up to 17 pt out, and blurred them into it:
+the capsule read 225 and the selected pill 205 (Apple 253 and 233). Both now read 253 and
+231. The comparison's 32-level threshold does not count either difference, so the figures
+hardly move (`ios/tabs/basic` 0.46 % → 0.44 %); the rest there is the selected tab's filled
+symbol and its heavier label, not yet matched.
+
