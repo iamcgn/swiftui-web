@@ -139,8 +139,20 @@ Eighteen 60 × 44 tiles, captured twice, identical. Tier C 8.04 % before, 0.10 %
 | Linear: points beyond the unit square, both points equal, stops out of order (sorted), two stops at one location, stops within 0.25 to 0.75, one colour | as ours | the same |
 
 An end before the start is resolved as the same sweep from the end with the stops reversed
-(`AngularGradient._resolveGradient`). Not measured: a start and an end at one angle, a sweep
-of more than two turns, a backwards sweep of more than a turn (ours shows its last turn), iOS.
+(`AngularGradient._resolveGradient`).
+
+Sweeps of nothing and of more than a turn (macOS 27.0.1, `gradient/angular-sweeps`,
+2026-12-27, twelve tiles, captured twice, identical). Before 19.29 % of pixels, now 0.34 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A start and an end at one angle (0°, 90°) | two flat halves: the half turn after the angle is the first colour, the half before it the last | the whole gradient over a turn |
+| Forwards by two and a half turns, three turns, two turns from 30°, a turn and a quarter | the last turn before the end shows | the same |
+| Exactly one turn from 45°, backwards one turn (360° to 0°) | the whole gradient, backwards with its colours the other way round | the same |
+| Backwards by a turn and a quarter, two turns, two and a half | the last turn before the end shows, as forwards: for 0° to -450° the seam is at -90° | the first turn, the seam at the start |
+| A sweep of one degree | the two halves of a partial sweep: the last colour after it, the first before | the same |
+
+Not measured: iOS.
 
 ## Not yet covered
 

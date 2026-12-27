@@ -265,9 +265,21 @@ Eighteen drawings in one canvas, captured twice, identical. Tier C 2.31 % before
 
 Under a scale that differs by axis or a shear, the stroke's outline is transformed and filled
 (`GraphicsContext._stroke`); a line width has one value. A radial gradient under an
-axis-aligned uneven scale is an elliptical one. Not measured: a radial or an angular gradient
-under a shear or an uneven scale that is also turned (ours keeps the circle), a fill that is
-not antialiased at an edge off the pixel grid, iOS.
+axis-aligned uneven scale is an elliptical one.
+
+Gradient shadings under transforms (macOS 27.0.1, `canvas/gradient-transforms`, 2026-12-27,
+captured twice, identical): radial, conic and linear shadings under a shear across, a shear
+down, an uneven scale then a turn, a turn then an uneven scale, a mirror and a plain turn.
+The gradient is laid out in the context's space and transformed with it: under a shear or an
+uneven scale a radial one's circles are ellipses, a conic one's sweep is slanted, and a
+linear one's lines of one colour stay along the context's axes; under a mirror a conic one
+sweeps the other way. Ours kept the circle, turned the sweep only, and drew the linear one
+between the two transformed points with its lines square to them: 8.39 % of pixels, now
+0.30 %. There the fill is drawn inside a `concat` of the context's matrix
+(`Shading.followsContext`); under a turn or an even scale it is drawn as before.
+
+Not measured: a gradient stroke or a style (`.style(LinearGradient(...))`) under such a
+transform, a fill that is not antialiased at an edge off the pixel grid, iOS.
 
 ## Not yet covered
 

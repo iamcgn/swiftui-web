@@ -551,5 +551,38 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms]
+    /// Gradient shadings in contexts that are sheared, or scaled unevenly and turned
+    /// (`canvas/gradient-transforms`). Row 1 radial, row 2 conic, row 3 linear; the columns
+    /// are a shear across, a shear down, an uneven scale turned 30 degrees, a turn then an
+    /// uneven scale, a mirror, and a plain turn.
+    public static let gradientTransforms = Fixture("canvas/gradient-transforms", size: CGSize(width: 440, height: 230)) {
+        Canvas { context, size in
+            let gradient = Gradient(colors: [.red, .yellow, .blue])
+            let box = CGRect(x: -22, y: -22, width: 44, height: 44)
+            let transforms: [CGAffineTransform] = [
+                CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0),
+                CGAffineTransform(a: 1, b: 0.5, c: 0, d: 1, tx: 0, ty: 0),
+                CGAffineTransform(scaleX: 1.3, y: 0.6).concatenating(CGAffineTransform(rotationAngle: .pi / 6)),
+                CGAffineTransform(rotationAngle: .pi / 6).concatenating(CGAffineTransform(scaleX: 1.3, y: 0.6)),
+                CGAffineTransform(scaleX: -1, y: 1),
+                CGAffineTransform(rotationAngle: .pi / 4),
+            ]
+            for (column, transform) in transforms.enumerated() {
+                for row in 0..<3 {
+                    var c = context
+                    c.translateBy(x: CGFloat(column) * 70 + 44, y: CGFloat(row) * 72 + 42)
+                    c.concatenate(transform)
+                    if row == 0 {
+                        c.fill(Path(box), with: .radialGradient(gradient, center: CGPoint(x: -6, y: 0), startRadius: 2, endRadius: 24))
+                    } else if row == 1 {
+                        c.fill(Path(box), with: .conicGradient(gradient, center: CGPoint(x: 0, y: 0), angle: .degrees(20)))
+                    } else {
+                        c.fill(Path(box), with: .linearGradient(gradient, startPoint: CGPoint(x: -22, y: -22), endPoint: CGPoint(x: 22, y: 10)))
+                    }
+                }
+            }
+        }
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse, shadow, strokeForms, gradientTransforms]
 }

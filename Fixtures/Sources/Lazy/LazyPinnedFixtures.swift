@@ -461,6 +461,31 @@ public enum LazyPinnedFixtures {
         }
     }
 
+    /// Lazy grids with an adaptive item beside others under no offer (`lazy/grid-adaptive-unbounded`).
+    public static let gridAdaptiveUnbounded = Fixture("lazy/grid-adaptive-unbounded", size: CGSize(width: 400, height: 120)) {
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 20)), GridItem(.fixed(30))], spacing: 4) {
+                    UnboundedCells(tag: "a", width: 12, height: 14)
+                }
+                .fixedSize().border(.gray).probe("adaptiveFixed")
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.adaptive(minimum: 20, maximum: 40))], spacing: 4) {
+                    UnboundedCells(tag: "b", width: 12, height: 14)
+                }
+                .fixedSize().border(.gray).probe("flexibleAdaptive")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 20)), GridItem(.adaptive(minimum: 30))], spacing: 4) {
+                    UnboundedCells(tag: "c", width: 12, height: 14)
+                }
+                .fixedSize().border(.gray).probe("twoAdaptive")
+                LazyHGrid(rows: [GridItem(.adaptive(minimum: 20)), GridItem(.fixed(30))], spacing: 4) {
+                    UnboundedCells(tag: "d", width: 14, height: 12)
+                }
+                .fixedSize().border(.gray).probe("adaptiveRows")
+            }
+            .probe("adaptive")
+        }
+    }
+
     /// Lazy grids offered an unbounded extent by something other than a stack: `fixedSize`,
     /// a scroll view across their tracks, an overlay.
     public static let gridUnbounded = Fixture("lazy/grid-unbounded", size: CGSize(width: 400, height: 520)) {
@@ -519,5 +544,5 @@ public enum LazyPinnedFixtures {
         }
     }
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections]
+    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections, gridAdaptiveUnbounded]
 }

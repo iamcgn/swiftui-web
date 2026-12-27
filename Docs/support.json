@@ -404,6 +404,7 @@
             "canvas/sizing",
             "canvas/shadow",
             "canvas/stroke-forms",
+            "canvas/gradient-transforms",
             "canvas/images",
             "canvas/tiled-source",
             "canvas/draw-layer",
@@ -439,7 +440,8 @@
             "gradient/color-gradient",
             "gradient/color-space",
             "gradient/color-gradient-kinds",
-            "gradient/forms"
+            "gradient/forms",
+            "gradient/angular-sweeps"
           ]
         },
         {
@@ -627,6 +629,7 @@
             "lazy/grid-leftovers",
             "lazy/grid-unbounded",
             "lazy/grid-unbounded-sections",
+            "lazy/grid-adaptive-unbounded",
             "lazy/pinned-push",
             "lazy/pinned-push-headers",
             "lazy/pinned-push-forms"

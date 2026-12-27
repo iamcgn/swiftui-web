@@ -270,7 +270,39 @@ public enum GradientFixtures {
         .probe("stack")
     }).rasterized()
 
-    public static let all: [Fixture] = [basic, text, corners, hierarchy, hierarchyDark, colorGradient, colorSpace, colorGradientKinds, forms]
+    /// Angular gradients whose sweep is nothing or more than a turn (`gradient/angular-sweeps`).
+    /// Row 1: a start and an end at one angle (0, 90), a sweep of two turns and a half, of
+    /// three turns, of two turns from 30 degrees, and of exactly one turn from 45.
+    /// Row 2: backwards by one turn, by a turn and a quarter, by two turns, by two and a
+    /// half, forwards by a turn and a quarter, and a sweep of one degree.
+    public static let angularSweeps = Fixture("gradient/angular-sweeps", size: CGSize(width: 440, height: 128), content: {
+        let colors: [Color] = [.red, .yellow, .blue]
+        func tile(_ start: Double, _ end: Double) -> GradientFormTile<AngularGradient> {
+            GradientFormTile(AngularGradient(colors: colors, center: .center, startAngle: .degrees(start), endAngle: .degrees(end)))
+        }
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                tile(0, 0)
+                tile(90, 90)
+                tile(0, 900)
+                tile(0, 1080)
+                tile(30, 750)
+                tile(45, 405)
+            }
+            HStack(spacing: 10) {
+                tile(360, 0)
+                tile(0, -450)
+                tile(0, -720)
+                tile(0, -900)
+                tile(0, 450)
+                tile(0, 1)
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }).rasterized()
+
+    public static let all: [Fixture] = [basic, text, corners, hierarchy, hierarchyDark, colorGradient, colorSpace, colorGradientKinds, forms, angularSweeps]
 }
 
 /// One tile of `gradient/forms`.

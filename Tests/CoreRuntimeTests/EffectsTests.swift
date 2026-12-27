@@ -479,6 +479,23 @@ import SwiftUIWebHeadless
         #expect(uneven.contains { $0.hasPrefix("fillPath") }, "\(uneven)")
         #expect(uneven.contains { $0.contains("elliptical") } && !even.contains { $0.contains("elliptical") }, "\(uneven)")
     }
+    /// A gradient shading follows the context: under a shear it is drawn in the context's
+    /// space, under a turn in the canvas's (`canvas/gradient-transforms`).
+    @Test func aCanvasGradientFollowsASlantedContext() {
+        func commands(_ matrix: CGAffineTransform) -> [String] {
+            render(Canvas { context, size in
+                context.concatenate(matrix)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: .linearGradient(Gradient(colors: [.red, .blue]), startPoint: CGPoint(x: 20, y: 4), endPoint: CGPoint(x: 30, y: 14)))
+                context.fill(Path(CGRect(x: 40, y: 4, width: 10, height: 10)), with: .conicGradient(Gradient(colors: [.red, .blue]), center: CGPoint(x: 45, y: 9)))
+            }.frame(width: 100, height: 100))
+        }
+        let sheared = commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)), turned = commands(CGAffineTransform(rotationAngle: 0.5))
+        let mirrored = commands(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 90, ty: 0))
+        #expect(sheared.filter { $0.hasPrefix("concat") }.count == 2 && !turned.contains { $0.hasPrefix("concat") }, "\(sheared) \(turned)")
+        // A mirror turns a sweep the other way; a line between two points is the same line.
+        #expect(mirrored.filter { $0.hasPrefix("concat") }.count == 1, "\(mirrored)")
+    }
     /// A shadow outside a mask is each element's own, masked inside it: the halves of a
     /// masked stack each cast a shadow (`effects/mask-effects`).
     @Test func aShadowOutsideAMaskIsEachElements() {

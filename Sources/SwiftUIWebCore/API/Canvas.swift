@@ -185,6 +185,23 @@ public struct GraphicsContext {
             }
         }
 
+        /// Whether this is a gradient given in the context's points that `transform` changes
+        /// in more than place, turn and size, so that it has to be drawn in the context's
+        /// space. A radial one under an axis-aligned scale is an elliptical one instead.
+        package func followsContext(_ transform: CGAffineTransform) -> Bool {
+            let across = transform.a * transform.a + transform.b * transform.b, down = transform.c * transform.c + transform.d * transform.d
+            let determinant = transform.a * transform.d - transform.b * transform.c
+            guard abs(determinant) > 1e-9 else { return false }
+            let similar = abs(transform.a * transform.c + transform.b * transform.d) < 1e-9 * max(across, down) && abs(across - down) < 1e-9 * max(across, down)
+            switch kind {
+            case .linear: return !similar
+            case .radial: return !similar && !(transform.b == 0 && transform.c == 0)
+            case .conic: return !similar || determinant < 0
+            case .palette: return primary.followsContext(transform)
+            default: return false
+            }
+        }
+
         /// The gradient a gradient shading paints, in the canvas's absolute space: the
         /// context's points through `transform`, a style against the path's `bounds`.
         @MainActor package func gradient(bounds: CGRect, transform: CGAffineTransform, environment: EnvironmentValues) -> DisplayGradient? {
@@ -500,6 +517,21 @@ public struct GraphicsContext {
         }
         // `clear` erases under the whole shape whatever the gradient's alpha (measured,
         // canvas/blend-sources), so a gradient erases as a colour does.
+        // A gradient shading is laid out in the context's space and transformed with it: under
+        // a shear, an uneven scale or a mirror its circles are ellipses, its sweep is slanted
+        // or runs the other way, and its lines of one colour stay along the context's axes
+        // (measured, `canvas/gradient-transforms`). There the fill is drawn in that space.
+        if blendMode != .clear, shading.followsContext(transform),
+           let gradient = shading.gradient(bounds: path.boundingRect, transform: .identity, environment: environment) {
+            let matrix = transform
+            withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { list in
+                list.append(.save)
+                list.append(.concat(matrix))
+                list.append(.fillGradient(path, gradient, eoFill: style.isEOFilled))
+                list.append(.restore)
+            }
+            return
+        }
         if blendMode != .clear, let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
             withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
             return

@@ -250,5 +250,15 @@ wide as the tracks, whichever is more. Ours used the widest cell for every flexi
 left headers out: 39 of 40 probes and 15.67 % of pixels off, now exact and 0.00 %; the nine
 grids above stay exact.
 
-Not measured: an adaptive item beside others under no offer, a grid whose first section has
-no header but a later one has, an iPhone.
+An adaptive item beside others under no offer (macOS 27.0.1, `lazy/grid-adaptive-unbounded`,
+2026-12-27, 25 probes, captured twice, identical): an adaptive item beside a fixed one, a
+flexible one beside a capped adaptive one, two adaptive ones, and adaptive rows beside a
+fixed one, each under `fixedSize`. All matched as they were: exact, 0.00 %.
+
+Measured and not reproduced (the same day, kept out of the fixture): in a lazy grid whose
+first section has no header and whose second has one, outside a scroll view, Apple's capture
+places the first section's cells, the second's header and footer and leaves the second
+section's cells out (no frames, nothing drawn) while the grid keeps their room; ours places
+them. It reads as a defect of the capture or of the grid, so ours stays.
+
+Not measured: an iPhone.

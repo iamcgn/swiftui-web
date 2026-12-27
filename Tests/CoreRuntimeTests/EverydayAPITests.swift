@@ -139,8 +139,15 @@ private struct RawStored: View {
         let back = angular(180, 90)
         #expect(abs(back.0 - 90) < 1e-9 && back.1.first!.color.blue > 0.9 && back.1.filter { abs($0.location - 0.625) < 1e-9 }.count == 2, "\(back)")
         let more = angular(0, 540)
-        #expect(abs(more.0 - 540) < 1e-9 && more.1.first!.location == 0 && more.1.last!.location == 1, "\(more)")
+        #expect(abs(more.0 - 180) < 1e-9 && more.1.first!.location == 0 && more.1.last!.location == 1, "\(more)")
         #expect(more.1.first!.color.blue > 0.02 && more.1.first!.color.blue < more.1.last!.color.blue - 0.2 && more.1.first!.color.red > 0.2, "\(more.1)")
+        // Measured (`gradient/angular-sweeps`): backwards over more than a turn the last turn
+        // before the end shows too, here from -90 degrees back to -450 with the end's blue
+        // just after the seam; a start and an end at one angle are two flat halves.
+        let backMore = angular(0, -450)
+        #expect(abs(backMore.0 + 450) < 1e-9 && backMore.1.first!.color.blue > 0.9 && backMore.1.last!.color.red > 0.5, "\(backMore)")
+        let none = angular(90, 90)
+        #expect(abs(none.0 - 90) < 1e-9 && none.1.map(\.location) == [0, 0.5, 0.5, 1] && none.1[1].color.red > 0.9 && none.1[2].color.blue > 0.9, "\(none)")
     }
 
     /// A colour's gradient in a gradient of another kind runs through the colour's own stops

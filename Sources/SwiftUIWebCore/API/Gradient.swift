@@ -495,25 +495,17 @@ extension AngularGradient: _GradientStyle {
             }
             stops = fine
         }
-        // Measured on macOS 27.0.1 (`gradient/forms`). An end before the start is the same
-        // sweep from the end with the stops reversed. Over part of a turn, the rest is halved:
-        // the half after the end keeps the end's colour, the half before the start the
-        // start's. Over more than a turn, the last turn shows.
+        // Measured on macOS 27.0.1 (`gradient/forms`, `gradient/angular-sweeps`). Over more
+        // than a turn, forwards or backwards, the last turn before the end shows. An end
+        // before the start is the same sweep from the end with the stops reversed. Over part
+        // of a turn, the rest is halved: the half after the end keeps the end's colour, the
+        // half before the start the start's. A start and an end at one angle make the half
+        // turn after it the first colour and the half before it the last.
         var start = startAngle.radians
-        if sweep < 0 {
-            stops = stops.reversed().map { DisplayGradient.Stop(location: 1 - $0.location, color: $0.color) }
-            start = endAngle.radians
-            sweep = -sweep
-        }
-        if sweep < 0.9999, sweep > 0, let first = stops.first, let last = stops.last {
-            let half = sweep + (1 - sweep) / 2
-            stops = stops.map { DisplayGradient.Stop(location: $0.location * sweep, color: $0.color) }
-            stops.append(DisplayGradient.Stop(location: sweep, color: last.color))
-            stops.append(DisplayGradient.Stop(location: half, color: last.color))
-            stops.append(DisplayGradient.Stop(location: half, color: first.color))
-            stops.append(DisplayGradient.Stop(location: 1, color: first.color))
-        } else if sweep > 1.0001, let last = stops.last {
-            let from = 1 - 1 / sweep
+        let end = endAngle.radians
+        if abs(sweep) > 1.0001, let last = stops.last {
+            let turns = abs(sweep)
+            let from = 1 - 1 / turns
             var shown: [DisplayGradient.Stop] = []
             for (a, b) in zip(stops, stops.dropFirst()) where b.location > from && a.location <= from {
                 let t = b.location > a.location ? (from - a.location) / (b.location - a.location) : 1
@@ -522,10 +514,27 @@ extension AngularGradient: _GradientStyle {
                                                                        blue: mix(a.color.blue, b.color.blue), alpha: mix(a.color.alpha, b.color.alpha)))]
             }
             if shown.isEmpty { shown = [DisplayGradient.Stop(location: 0, color: (stops.first { $0.location > from } ?? last).color)] }
-            shown += stops.filter { $0.location > from }.map { DisplayGradient.Stop(location: min(1, ($0.location - from) * sweep), color: $0.color) }
-            if let end = shown.last, end.location < 1 { shown.append(DisplayGradient.Stop(location: 1, color: end.color)) }
+            shown += stops.filter { $0.location > from }.map { DisplayGradient.Stop(location: min(1, ($0.location - from) * turns), color: $0.color) }
+            if let tail = shown.last, tail.location < 1 { shown.append(DisplayGradient.Stop(location: 1, color: tail.color)) }
             stops = shown
-            start += sweep * 2 * Double.pi
+            sweep = sweep < 0 ? -1 : 1
+            start = end - sweep * 2 * Double.pi
+        }
+        if sweep < 0 {
+            stops = stops.reversed().map { DisplayGradient.Stop(location: 1 - $0.location, color: $0.color) }
+            start = end
+            sweep = -sweep
+        }
+        if sweep == 0, let first = stops.first, let last = stops.last {
+            stops = [DisplayGradient.Stop(location: 0, color: first.color), DisplayGradient.Stop(location: 0.5, color: first.color),
+                     DisplayGradient.Stop(location: 0.5, color: last.color), DisplayGradient.Stop(location: 1, color: last.color)]
+        } else if sweep < 0.9999, sweep > 0, let first = stops.first, let last = stops.last {
+            let half = sweep + (1 - sweep) / 2
+            stops = stops.map { DisplayGradient.Stop(location: $0.location * sweep, color: $0.color) }
+            stops.append(DisplayGradient.Stop(location: sweep, color: last.color))
+            stops.append(DisplayGradient.Stop(location: half, color: last.color))
+            stops.append(DisplayGradient.Stop(location: half, color: first.color))
+            stops.append(DisplayGradient.Stop(location: 1, color: first.color))
         }
         return DisplayGradient(kind: .angular(center: c, startAngle: start), stops: stops)
     }
