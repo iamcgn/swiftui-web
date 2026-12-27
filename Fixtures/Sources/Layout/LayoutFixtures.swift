@@ -417,7 +417,9 @@ public enum LayoutFixtures {
     /// their own answer again (a custom layout, a grid, `ViewThatFits`, bounded flexible
     /// frames, lazy stacks, text, a nested stack with a spacer).
     /// Children of equal flexibility with different least sizes: which one a stack serves first.
-    public static let stackFlexOrder = Fixture("layout/stack-flex-order", size: CGSize(width: 520, height: 240)) {
+    public static let stackFlexOrder = Fixture("layout/stack-flex-order", size: CGSize(width: 520, height: 240)) { stackFlexOrderBody() }
+
+    @MainActor static func stackFlexOrderBody() -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 VStack(spacing: 0) {

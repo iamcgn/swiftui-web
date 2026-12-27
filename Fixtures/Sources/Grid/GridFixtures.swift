@@ -751,7 +751,9 @@ public enum GridFixtures {
     }
 
     /// Rows of flexible cells under an offered height, and columns of them under no width.
-    public static let flexibleRows = Fixture("grid/flexible-rows", size: CGSize(width: 420, height: 300)) {
+    public static let flexibleRows = Fixture("grid/flexible-rows", size: CGSize(width: 420, height: 300)) { flexibleRowsBody() }
+
+    @MainActor static func flexibleRowsBody() -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 Grid(horizontalSpacing: 2, verticalSpacing: 2) {

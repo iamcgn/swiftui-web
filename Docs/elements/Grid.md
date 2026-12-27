@@ -142,3 +142,6 @@ priority, a span sharing a priority with one of the columns it covers, iOS.
 A flexible column offered no width is as wide as its widest cell's ideal. A row whose growing
 cells all stop growing is at most that tall and is served before the rows that do not stop,
 so they take what it leaves.
+
+`ios/layout/grid-flexible-rows` (iOS 27.2, two identical captures) gives the same sizes but for
+its taller text rows (24.5, so 33.5 for the colours beside or under them).

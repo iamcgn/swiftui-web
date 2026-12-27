@@ -348,9 +348,10 @@ size it then offers them moves them, not the stack. The `Grid` difference is the
 (Docs/elements/Grid.md: a flexible column offered no width). Lazy grids are measured in `lazygrid/` (their answer to
 a size they asked for is theirs to keep, #1321).
 
-## Children of equal flexibility (macOS 27.0.1, 2026-12-27)
+## Children of equal flexibility (macOS 27.0.1 and iOS 27.2, 2026-12-27)
 
-`layout/stack-flex-order` (two identical captures). A stack serves its children from the least
+`layout/stack-flex-order` and `ios/layout/stack-flex-order` (two identical captures each; iOS 27.2
+gives the same sizes for all 50 probes). A stack serves its children from the least
 flexible to the most, flexibility being the size at an infinite offer less the size at zero.
 Found by agent 2b with charts in rows; measured here with colours and a layout of chosen bounds.
 
