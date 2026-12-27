@@ -94,5 +94,12 @@ import SwiftUIWebHeadless
         // The capsule's top is on a half point (a whole pixel at 2x), never a quarter.
         if let y = track.flatMap({ Double($0.split(separator: ",")[1].trimmingCharacters(in: .whitespaces)) }) { #expect((y * 2).rounded() == y * 2) }
     }
+
+    /// ios/progress/basic (iOS 27.2): the spinner stays inside its 20 pt frame.
+    @Test func spinnerFitsItsFrame() {
+        let spokes = commands(ProgressView().frame(width: 320, height: 300, alignment: .topLeading)).filter { $0.hasPrefix("strokePath") }
+        #expect(spokes.count == 8)
+        #expect(spokes.contains { $0.contains("0.5098") } && spokes.filter { $0.contains("0.1647") }.count == 4)
+    }
 }
 #endif

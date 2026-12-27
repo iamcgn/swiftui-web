@@ -606,6 +606,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerInnerRadius: CGFloat = 6.5                     // approximate: the spinner animates
     package var spinnerOuterRadius: CGFloat = 14
     package var spinnerSpokeWidth: CGFloat = 3
+    package var spinnerTrail: Int?                                    // iOS: the spokes over which the fade runs; nil = all of them
+    package var spinnerHeadOffset = 0                                 // iOS: eighths of a turn from pointing left to the darkest spoke at rest
+    package var spinnerFadeDirection = 1.0                            // 1: the fainter spokes follow clockwise; -1 (iOS): anticlockwise
     package var spinnerMaxAlpha = 53.0 / 255
     package var spinnerMinAlpha = 17.0 / 255
 

@@ -245,8 +245,17 @@ extension PlatformMetricsTable {
         t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
         t.gaugeRingOpenValueLift = 0.75                                 // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
         t.gaugeRingEndOffset = 17.98
-        t.spinnerMaxAlpha = 98.0 / 255
-        t.spinnerMinAlpha = 30.0 / 255
+        // iOS 27.2 (ios/progress/basic, 2026-12-27): 2.5 pt capsules from 3.5 to 10 pt out, the
+        // darkest 130/255, then 108, 86, 64 and 42 for the rest. The macOS radii had been left
+        // in place, which drew a 31 pt spinner in the 20 pt frame.
+        t.spinnerInnerRadius = 4.75
+        t.spinnerOuterRadius = 8.75
+        t.spinnerSpokeWidth = 2.5
+        t.spinnerMaxAlpha = 130.0 / 255
+        t.spinnerMinAlpha = 42.0 / 255
+        t.spinnerTrail = 4
+        t.spinnerHeadOffset = 1
+        t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over
         // black and 56, 56, 59 over a (28, 28, 30) card (ios/dark/list-plain, ios/dark/list).
         t.listSeparatorAlpha = 23.0 / 255

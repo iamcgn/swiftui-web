@@ -457,6 +457,9 @@ extension PlatformMetrics {
     package static var spinnerInnerRadius: CGFloat { current.spinnerInnerRadius }
     package static var spinnerOuterRadius: CGFloat { current.spinnerOuterRadius }
     package static var spinnerSpokeWidth: CGFloat { current.spinnerSpokeWidth }
+    package static var spinnerTrail: Int? { current.spinnerTrail }
+    package static var spinnerHeadOffset: Int { current.spinnerHeadOffset }
+    package static var spinnerFadeDirection: Double { current.spinnerFadeDirection }
     package static var spinnerMaxAlpha: Double { current.spinnerMaxAlpha }
     package static var spinnerMinAlpha: Double { current.spinnerMinAlpha }
     package static var tabBarHeight: CGFloat { current.tabBarHeight }
