@@ -317,6 +317,7 @@ Interop	partial	FileManager / Data(contentsOf:) / Data.write(to:) on file: URLs
 Interop	partial	String(format:) / String(format:arguments:) / localizedStringWithFormat / appendingFormat
 Interop	partial	Darwin through Foundation: `dlopen`/`dlsym`/`dlerror`, `_dyld_image_count`, `os_log(_:dso:log:_:_:)`, String/Date/UUID as `CVarArg`, `Thread.callStackReturnAddresses`
 Interop	partial	OSLogStore (scope:, local()) / OSLogPosition / getEntries(with:at:matching:) / OSLogEntry / OSLogEntryLog (level, subsystem, category, formatString) / OSLogEntryFromProcess / OSLogEntryWithPayload / OSLogMessageComponent / OSLogEntryActivity / OSLogEntrySignpost / OSLogEntryBoundary / OSLogStore(url:)
+Interop	full	Logger.disabled / Logger.isEnabled(type:) / OSAllocatedUnfairLock withLock(flags:), withLockUnchecked(flags:), lock(flags:), withLockIfAvailableUnchecked / OSAllocatedUnfairLockFlags
 Interop	partial	observe(_:options:changeHandler:) / NSKeyValueObservation / NSKeyValueObservedChange / willChangeValue / didChangeValue
 Interop	partial	compare(_:options:range:locale:) / caseInsensitiveCompare / localizedCompare / localizedStandardCompare / replacingCharacters(in:with:) / precomposedStringWithCanonicalMapping / components(separatedBy: CharacterSet) / commonPrefix(with:options:)
 Interop	partial	lowercased(with:) / uppercased(with:) / capitalized(with:) / capitalized / String.StandardComparator (.localizedStandard, .localized, .lexical)
