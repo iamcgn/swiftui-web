@@ -112,10 +112,18 @@ cut at the eye. `CATransform3DMakeRotation`, `CATransform3DMakeTranslation` and
 does: under a superlayer's perspective of `m34 = -1/500`, a layer at z = 250 draws twice its
 size and one at z = -500 half (issue 1318); without perspective it changes nothing drawn.
 
+Points, rects and touches go through the same projection (Layers/LayerProjection.swift):
+`convert(_:to:)` and `convert(_:from:)` between views or layers, and `hitTest`, so a touch lands
+on what is drawn under it. On a 200 pt card turned 60° about y under `m34 = -1/500`, the near
+edge stands 60.5 from the centre and the far edge 42.6, where the flat turn puts both at 50; a
+rect comes back as the box around its projected corners. A layer that draws nothing (wholly
+behind the eye, or showing its back with `isDoubleSided` off) takes no touch, which goes on to
+the view beneath. With no depth anywhere the conversions are the affine ones.
+
 Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
 is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
-transform, so a 3D transform shows flat while one animates; hit testing and `convert` use the
-affine part. These are modelled on Core Animation's arithmetic, not measured against pictures.
+transform, so a 3D transform shows flat while one animates (and a view mid-animation is hit
+tested by that affine part). These are modelled on Core Animation's arithmetic, not measured against pictures.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 

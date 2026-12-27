@@ -734,7 +734,7 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
 
     /// The deepest descendant that should receive a touch at `point` (in this view's coordinates).
     open func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard isUserInteractionEnabled, !isHidden, alpha > 0.01 else { return nil }
+        guard isUserInteractionEnabled, !isHidden, alpha > 0.01, !layer.isProjectedAway else { return nil }
         let inside = self.point(inside: point, with: event)
         guard inside || !clipsToBounds else { return nil }
         for subview in subviews.reversed() {
