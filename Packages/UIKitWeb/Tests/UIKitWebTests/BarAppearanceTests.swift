@@ -91,6 +91,44 @@ import UIKit
         #expect(edit.titleTextAttributes(for: .normal)?[.foregroundColor] as? UIColor == .blue)
     }
 
+    /// Issue 1310: the bar buttons follow the appearance shown, the scroll edge one at the top
+    /// and the standard one once the large title has scrolled away, and back.
+    @Test func barButtonsFollowTheScrollEdgeAppearanceAsTheTitleCollapses() {
+        let window = window()
+        let root = UIViewController()
+        root.title = "Inbox"
+        root.navigationItem.largeTitleDisplayMode = .always
+        let edit = UIBarButtonItem(title: "Edit", style: .plain, target: nil, action: nil)
+        root.navigationItem.rightBarButtonItem = edit
+        let navigation = UINavigationController(rootViewController: root)
+        navigation.navigationBar.prefersLargeTitles = true
+        window.rootViewController = navigation
+        let standard = UINavigationBarAppearance()
+        standard.buttonAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.red, .font: UIFont.systemFont(ofSize: 17)]
+        let edge = UINavigationBarAppearance()
+        edge.buttonAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.green, .font: UIFont.systemFont(ofSize: 20)]
+        navigation.navigationBar.standardAppearance = standard
+        navigation.navigationBar.scrollEdgeAppearance = edge
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+        let bar = navigation.navigationBar
+        #expect(label("Edit", in: bar)?.textColor == .green && label("Edit", in: bar)?.font.pointSize == 20)
+        let wide = label("Edit", in: bar)?.superview?.frame.width ?? 0
+        bar.isCollapsed = true
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+        #expect(label("Edit", in: bar)?.textColor == .red && label("Edit", in: bar)?.font.pointSize == 17)
+        // The platter fits the smaller title.
+        #expect((label("Edit", in: bar)?.superview?.frame.width ?? 0) < wide)
+        bar.isCollapsed = false
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+        #expect(label("Edit", in: bar)?.textColor == .green && label("Edit", in: bar)?.font.pointSize == 20)
+        // With no attributes in the standard appearance, the button's own look comes back.
+        standard.buttonAppearance.normal.titleTextAttributes = [:]
+        navigation.navigationBar.standardAppearance = standard
+        bar.isCollapsed = true
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+        #expect(label("Edit", in: bar)?.textColor == .label && label("Edit", in: bar)?.font.pointSize == 17)
+    }
+
     @Test func anItemsAppearanceWinsOverItsBars() {
         let window = window()
         let root = UIViewController()
