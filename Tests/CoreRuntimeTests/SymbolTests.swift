@@ -161,6 +161,14 @@ import SwiftUIWebHeadless
         commands = runtime(Image(systemName: "checkmark.circle.fill")._probe("s")).render(scale: 2).commands.map(\.description)
         // (The circle is in the label colour, translucent: its fill and stroke are one faded layer.)
         #expect(commands.count == 5 && commands[0].hasPrefix("beginGroup(") && commands[4].hasPrefix("strokePath(") && commands[4].hasSuffix("#FFFFFF"))
+        // A filled house and envelope fill their outline and knock the door and the flap out
+        // (iOS 27.2, `ios/tabs/basic` and `ios/tabs/badges`: not an outline, not a solid block).
+        for name in ["house.fill", "envelope.fill"] {
+            #expect(SystemSymbolGlyphs.glyph(named: name)?.0.mode == 2, "\(name)")
+            commands = runtime(Image(systemName: name).foregroundColor(.red)._probe("s")).render(scale: 2).commands.map(\.description)
+            #expect(commands.first?.hasPrefix("fillPath(") == true && commands.first?.hasSuffix("#FF383C") == true, "\(name): \(commands)")
+            #expect(commands.last?.hasPrefix("strokePath(") == true && commands.last?.hasSuffix("#FFFFFF") == true, "\(name): \(commands)")
+        }
         // Bold strokes wider than regular; nothing is drawn for an unknown name.
         let regular = r.render(scale: 2).commands.first!.description
         let bold = runtime(Image(systemName: "star").bold()._probe("s")).render(scale: 2).commands.first!.description

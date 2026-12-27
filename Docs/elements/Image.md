@@ -326,6 +326,16 @@ Left out, so drawn whole: the four whose unlit layers are cut out of a filled sh
 fixtures): measured once on CoreGraphics, 15.9 % differed before and 15.2 % after, nearly all
 of it the drawings themselves at this size.
 
+### A filled house and a filled envelope (iOS 27.2, `ios/tabs/*`, 2026-12-27)
+
+A tab bar asks for the filled variant of its symbols. `house.fill` was mapped to the outline
+(the selected tab stayed an outline) and `envelope.fill` filled every element of the drawing,
+flap included (a solid block). Both now fill their outline and draw the rest, the door and the
+flap, in the knockout colour, as the circle-filled symbols do. Against the iOS 27.2 goldens:
+`ios/tabs/basic` 0.56 to 0.54 % of pixels, `ios/tabs/badges` 0.93 to 0.92 %, `ios/tabs/second`
+0.57 to 0.55 %; nothing else of the 805 compared fixtures moved by 0.01 %. The drawings are
+still the stand-ins': SF's house has a chimney and a door without a top, ours neither.
+
 ## Verification (2026-09-02, symbols 2026-09-04, variants 2026-09-05)
 
 `symbol/variants`: Tier A exact, Tier C 0.00 %, Tier B exact frames in Chromium, WebKit and
