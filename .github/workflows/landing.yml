@@ -9,30 +9,17 @@ name: Landing page
 # build-landing.sh (the gallery's 4 MB, the progress page's 3.5 MB) fail the pull request rather
 # than the deploy after it merges.
 on:
-  push:
-    branches: [main]
-    paths:
-      - Examples/Landing/**
-      - Examples/Gallery/**
-      - Examples/Progress/**
-      - Fixtures/**
-      - Sources/**
-      - Packages/**
-      - Package.swift
-      - Package.resolved
-      - Docs/support.json
-      - scripts/build-landing.sh
-      - scripts/build-wasm.sh
-      - scripts/deploy-landing.sh
-      - scripts/gen-progress.py
-      - Docs/todo.json
-      - scripts/assets.py
-      - Apps/**
-      - Playwright/2048-probe.mjs
-      - .github/workflows/landing.yml
+  # Once a night, not on every push to main. The site needs the Objective-C runtime wasm SDK
+  # (macOS arm64 only), so the deploy runs on the laptop's laptop-ci runner, and a deploy holds
+  # it for one to two and a half hours. Run on each push, the deploys kept the laptop busy while
+  # the pull requests' required Mac jobs waited behind them (Dec 26: 22 runs queued). 08:00 UTC is
+  # 2 AM Central in winter, 3 AM in summer. A manual run (workflow_dispatch) on main still deploys
+  # at once; the nightly run on main checks the size budgets and publishes as the push run did.
+  schedule:
+    - cron: '0 8 * * *'
   # A pull request builds the page only when it changes the page itself. The deploy job is not a
   # required check, and each build holds the laptop's laptop-ci runner for about 20 minutes, so a
-  # change elsewhere (Sources, Packages, Apps) waits for main's push, whose deploy checks the
+  # change elsewhere (Sources, Packages, Apps) waits for the nightly deploy, which checks the
   # budgets (Gallery, Progress) and publishes. Most parity PRs update the progress page's numbers
   # (ProgressData.swift) and nothing else of the page: that alone builds nothing either.
   pull_request:
@@ -50,7 +37,7 @@ concurrency:
   # One deploy at a time on main; a pull request's build only replaces its own earlier one. A
   # deploy that has started on main finishes: with merges landing faster than a deploy gets
   # through the laptop's queue, each push cancelled the one before, and from Dec 24 the site
-  # published nothing for a day. A newer push still replaces a deploy that is only waiting.
+  # published nothing for a day. A newer run still replaces a deploy that is only waiting.
   # A manual run on another branch is a validation of its own: its own group, so it neither
   # waits on nor replaces main's deploy, and it never publishes (#1176).
   group: ${{ github.event_name == 'pull_request' && format('landing-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'landing-pages' || format('landing-manual-{0}', github.ref)) }}

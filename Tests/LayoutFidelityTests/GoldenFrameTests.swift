@@ -107,6 +107,10 @@ enum Goldens {
         // content back at the top): the pixels hold the step, the probes are not compared.
         "lazy/pinned-headers/a7": ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "aH"],
         "lazy/pinned-footers/b0-bottom": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "aF", "b0", "bF", "bH"],
+        // A pinned header pushed wholly out of view: Apple reports it a header's length above
+        // its own place (-212 for a header whose place is -188); it is not drawn either way.
+        "lazy/pinned-push/push": ["aH"],
+        "lazy/pinned-push-headers/push": ["aH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "tabview/basic/second": ["first"],
@@ -140,7 +144,7 @@ enum Goldens {
 
     /// Fixtures whose lazy stack lays out only the rows in view on Apple's side: ours may carry
     /// more probes than the golden.
-    static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/laziness",
+    static let lazyFixtures = ["scroll/position", "ios/scroll/position", "lazy/pinned-headers", "lazy/pinned-footers", "lazy/pinned-both", "lazy/pinned-push", "lazy/pinned-push-headers", "lazy/laziness",
                                "ios/nav/list-scroll", "ios/nav/list-scroll-far", "list/scroll-to",   // UIKit's and AppKit's lists report only the rows in view
                                "ios/list/section-index-alphabet", "ios/list/section-index-crowded"]
 
