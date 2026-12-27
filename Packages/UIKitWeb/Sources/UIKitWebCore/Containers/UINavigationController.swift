@@ -84,7 +84,7 @@ open class UINavigationController: UIViewController {
         toolbar.isFloating = true
         toolbar.isHidden = isToolbarHidden
         view.addSubview(toolbar)
-        let edge = UIScreenEdgePanGestureRecognizer()
+        let edge = InteractivePopRecognizer(navigation: self)
         edge.edges = .left
         edge.addTarget { [weak self] recognizer in self?.handleInteractivePop(recognizer as! UIScreenEdgePanGestureRecognizer) }
         view.addGestureRecognizer(edge)
@@ -918,4 +918,21 @@ public enum UIBarMetrics: Int, Sendable {
 /// Where a bar sits, for its background and shadow images: `any` is the image for every place.
 public enum UIBarPosition: Int, Sendable {
     case `any` = 0, bottom = 1, top = 2, topAttached = 3
+}
+
+/// The back swipe: an edge pan that begins only with a screen to go back to, as UIKit's own
+/// recognizer's delegate refuses it at the root, so the edge stays free for a split view's
+/// sidebar pan (or the app's own edge recognizers) on a one-screen stack.
+final class InteractivePopRecognizer: UIScreenEdgePanGestureRecognizer {
+    weak var navigation: UINavigationController?
+
+    init(navigation: UINavigationController) {
+        self.navigation = navigation
+        super.init()
+    }
+
+    override func mayBegin() -> Bool {
+        guard let navigation, navigation.viewControllers.count > 1 else { return false }
+        return super.mayBegin()
+    }
 }
