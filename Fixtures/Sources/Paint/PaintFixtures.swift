@@ -356,7 +356,30 @@ public enum PaintFixtures {
         .probe("halves")
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides]
+    /// Shadows of a style (`paint/shadow-styles`). Row 0: a drop shadow as it comes, one in
+    /// red moved 4 pt, an inner shadow as it comes, one in black moved 3 pt. Row 1: a stroke
+    /// with a drop shadow, a gradient with an inner shadow, the foreground style with a drop
+    /// shadow as a background, a drop and an inner shadow together.
+    public static let shadowStyles = Fixture("paint/shadow-styles", size: CGSize(width: 420, height: 180)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 20) {
+                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(radius: 4))).frame(width: 80, height: 60).probe("drop")
+                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.drop(color: .red, radius: 3, x: 4, y: 4))).frame(width: 80, height: 60).probe("dropMoved")
+                RoundedRectangle(cornerRadius: 10).fill(Color.blue.shadow(.inner(radius: 4))).frame(width: 80, height: 60).probe("inner")
+                RoundedRectangle(cornerRadius: 10).fill(Color.yellow.shadow(.inner(color: .black, radius: 3, x: 3, y: 3))).frame(width: 80, height: 60).probe("innerMoved")
+            }
+            HStack(spacing: 20) {
+                Circle().stroke(Color.green.shadow(.drop(radius: 3, y: 3)), lineWidth: 8).frame(width: 52, height: 52).frame(width: 80, height: 60).probe("stroke")
+                Capsule().fill(LinearGradient(colors: [.orange, .pink], startPoint: .leading, endPoint: .trailing).shadow(.inner(radius: 6))).frame(width: 80, height: 60).probe("gradient")
+                Color.clear.frame(width: 80, height: 60).background(.shadow(.drop(radius: 5)), in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.orange).probe("foreground")
+                RoundedRectangle(cornerRadius: 10).fill(Color.teal.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))).frame(width: 80, height: 60).probe("both")
+            }
+        }
+        .frame(width: 420, height: 180)
+        .background(Color.white)
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles]
 }
 
 /// A guide of the app's own for `paint/layer-guides`: a view's leading edge by default.

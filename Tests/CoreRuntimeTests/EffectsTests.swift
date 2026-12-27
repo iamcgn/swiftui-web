@@ -513,6 +513,22 @@ import SwiftUIWebHeadless
         #expect(concats(sheared) == 1 && concats(turned) == 1 && concats(moved) == 0 && concats(doubled) == 0, "\(sheared) \(turned) \(moved) \(doubled)")
         #expect(concats(commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0), flat: true)) == 0)
     }
+    /// A style's shadow is drawn with the shape (`paint/shadow-styles`): a drop shadow by
+    /// itself at its radius and moved up by a positive y on a Mac; an inner shadow at half
+    /// its radius, through a mask of the shape, once more where it is moved; a drop shadow
+    /// under another shadow at half its radius, moved down.
+    @Test func aStylesShadowIsDrawnWithItsShape() {
+        func shadows(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)).filter { $0.hasPrefix("beginShadow") } }
+        let drop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))))
+        #expect(drop.count == 1 && drop[0].contains("4") && drop[0].contains("-3"), "\(drop)")
+        let inner = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4))))
+        #expect(inner.count == 1 && inner[0].contains("2"), "\(inner)")
+        #expect(shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3)))).count == 2)
+        let both = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 6, y: 2)).shadow(.inner(radius: 4))))
+        #expect(both.count == 2 && both[0].contains("3") && !both[0].contains("-2"), "\(both)")
+        let kinds = render(Circle().stroke(Color.blue.shadow(.inner(radius: 2)), lineWidth: 6).frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(kinds.contains("beginMask") && kinds.contains("beginShadow"), "\(kinds)")
+    }
     /// A shadow outside a mask is each element's own, masked inside it: the halves of a
     /// masked stack each cast a shadow (`effects/mask-effects`).
     @Test func aShadowOutsideAMaskIsEachElements() {

@@ -260,6 +260,28 @@ than ours and its knob a wider opaque capsule; the macOS light progress fill is 
 (170, 170, 170) where ours is the ink at an alpha that reads 160; iOS's dark selected segment
 has no fill under it ((193, 193, 204) at 119/255 alone), ours paints it over the fill.
 
+## Shadows of a style (macOS 27.0.1, `paint/shadow-styles`, 2026-12-27)
+
+`ShapeStyle.shadow(_:)` with `ShadowStyle.drop` and `.inner`, on fills, strokes and
+`background(_:in:)`. Eight shapes of 80 by 60, captured twice, identical; 10.28 % of pixels
+before (no shadow was drawn), 0.31 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.fill(Color.blue.shadow(.drop(radius: 4)))` | the shadow a view's `shadow(radius: 4)` in the default colour (black at 33 %) would be | none |
+| `.drop(color: .red, radius: 3, x: 4, y: 4)` | moved 4 pt right and 4 pt **up**: a drop shadow of a style is moved the other way down the page than a view's shadow (the same on a stroke with `y: 3`) | none |
+| `.inner(radius: 4)` | the shape darkened inside its edge (black at 55 %), blurred as a shadow of radius 2 is: an inner shadow's radius comes out halved | none |
+| `.inner(color: .black, radius: 3, x: 3, y: 3)` | moved 3 pt right and down, so dark along the top and left; the far edges keep the unmoved shadow | none |
+| A stroke with a drop shadow | the shadow of the stroke's outline | none |
+| A gradient with `.inner(radius: 6)` | as the colour | none |
+| `.background(.shadow(.drop(radius: 5)), in: shape)` | the foreground style with its shadow | the style alone |
+| `.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))` | both; the drop shadow under another shadow style is moved **down** and blurred at half its radius, as an inner one is | none |
+
+The upward move is drawn for the Mac only; iOS is not measured and draws it downwards.
+Not measured: a shadow style on text and symbols (ours: the base style), two drop shadows
+or two inner shadows together (ours: the rule above), a shadow style on a `Canvas` shading,
+at 1x or 3x (the halved radius may be a matter of the 2x display).
+
 ## Not yet covered
 
 Materials. Gradients, shadows, blend modes, masks and the dark appearance are in

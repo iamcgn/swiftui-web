@@ -378,13 +378,88 @@ public struct ShadowStyle: Equatable, Sendable {
     }
 }
 
-/// A style with a shadow (`.white.shadow(.drop(radius: 2))`). The shape paints in the base
-/// style; the shadow is kept for the painter but not drawn yet (Docs/elements/Shape.md).
+/// A style with a shadow (`.white.shadow(.drop(radius: 2))`): a shape it fills or strokes
+/// casts the shadow behind itself, or inside its own edge; as a colour (text, a resolved
+/// tint) it is its base (Docs/elements/Paint.md, "Shadows of a style").
 public struct _ShadowShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
     package let base: Base
     package let shadow: ShadowStyle
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { base.resolveColor(in: environment) }
+}
+
+/// A style that takes part in a chain of shadow styles.
+package protocol _ShadowedStyle {
+    func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
+}
+
+extension _ShadowShapeStyle: _ShadowedStyle {
+    /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
+    /// style's shadow.
+    ///
+    /// Measured on macOS 27.0.1 at 2x (`paint/shadow-styles`):
+    /// - A drop shadow painted by itself blurs as a view's `shadow` of its radius does, and
+    ///   is moved up by a positive `y`, the opposite of a view's.
+    /// - An inner shadow, and a drop shadow under another shadow style, blur as a view's
+    ///   shadow of half their radius does, and are moved down by a positive `y`.
+    /// - A moved inner shadow keeps the unmoved one along the far edges: the shape is
+    ///   shadowed by what is outside it and by that moved.
+    package func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void) {
+        let color = shadow.color.resolveColor(in: environment)
+        func inner(_ list: inout DisplayList) {
+            if let chained = base as? any _ShadowedStyle {
+                chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, environment: environment, into: &list, base: paint)
+            } else {
+                paint(&list, base)
+            }
+        }
+        switch shadow.kind {
+        case .drop:
+            if nested {
+                list.append(.beginShadow(color, radius: shadow.radius / 2, offset: CGSize(width: shadow.x, height: shadow.y)))
+            } else {
+                let flipped = !environment.platformProfile.isIOS
+                list.append(.beginShadow(color, radius: shadow.radius, offset: CGSize(width: shadow.x, height: flipped ? -shadow.y : shadow.y)))
+            }
+            inner(&list)
+            list.append(.endGroup)
+        case .inner:
+            inner(&list)
+            // The shadow of everything outside the outline, seen inside it.
+            let radius = shadow.radius / 2, x = shadow.x, y = shadow.y
+            let reach = 3 * radius + abs(x) + abs(y) + 2
+            var outside = Path(outline.boundingRect.insetBy(dx: -2 * reach, dy: -2 * reach))
+            outside.addPath(outline)
+            // Through a mask rather than a clip: a painter's group is no larger than the clip
+            // it opens under, which would cut the caster off.
+            let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
+            list.append(.beginMask(bounds: box))
+            list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill))
+            list.append(.beginMasked)
+            for offset in x == 0 && y == 0 ? [CGSize.zero] : [.zero, CGSize(width: x, height: y)] {
+                list.append(.beginShadow(color, radius: radius, offset: offset))
+                list.append(.fillPath(outside, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: true))
+                list.append(.endGroup)
+            }
+            list.append(.endGroup)
+        }
+    }
+}
+
+extension _ShadowShapeStyle: _GradientStyle {
+    package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
+        AnyShapeStyle(base)._resolveGradient(in: bounds, environment: environment)
+    }
+    package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        _paintShadowed(path, eoFill: eoFill, bounds: bounds, nested: false, environment: environment, into: &list) { list, style in
+            AnyShapeStyle(style)._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
+        }
+    }
+    package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        _paintShadowed(path.strokedPath(style), eoFill: false, bounds: bounds, nested: false, environment: environment, into: &list) { list, base in
+            AnyShapeStyle(base)._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
+        }
+    }
 }
 
 extension ShapeStyle {
