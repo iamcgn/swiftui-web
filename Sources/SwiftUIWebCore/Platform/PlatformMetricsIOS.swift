@@ -238,12 +238,12 @@ extension PlatformMetricsTable {
         t.gaugeAccessoryValueDesign = .rounded
         t.gaugePrimaryAlpha = 1
         t.gaugeRingTrackAlpha = 89.0 / 255
-        t.gaugeRingValueLift = 0
+        t.gaugeRingValueLift = 0.25                                     // iOS 27.2, read without font smoothing (2026-12-27): the open rings' value ink 19.5 … 37 of the frame, as Apple's
         t.gaugeRingValueHeight = 31
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
         t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
-        t.gaugeRingOpenValueLift = 0.75                                 // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
+        t.gaugeRingOpenValueLift = 1                                    // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
         t.gaugeRingEndOffset = 17.98
         // iOS 27.2 (ios/progress/basic, 2026-12-27): 2.5 pt capsules from 3.5 to 10 pt out, the
         // darkest 130/255, then 108, 86, 64 and 42 for the rest. The macOS radii had been left

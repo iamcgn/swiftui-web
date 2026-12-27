@@ -58,11 +58,16 @@ package final class GaugeBarNode: LeafNode<_GaugeBar> {
                                    accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressFillAlpha)))
         case .accessoryLinear:
             let radius = bounds.height / 2
-            list.append(.fillRRect(bounds, cornerRadius: radius, black(PlatformMetrics.gaugePrimaryAlpha)))
+            // The ring round the knob is a hole in the bar, not white paint: what is behind
+            // shows through it (ios/dark/gauge-accessory: black there; the goldens' alpha is 0).
             let knob = PlatformMetrics.gaugeKnobRadius, halo = PlatformMetrics.gaugeKnobHaloRadius
             let x = bounds.minX + knob + (bounds.width - 2 * knob) * fraction
-            list.append(.fillRRect(CGRect(x: x - halo, y: bounds.midY - halo, width: 2 * halo, height: 2 * halo), cornerRadius: halo,
-                                   RGBA(red: 1, green: 1, blue: 1, alpha: 1)))
+            var around = Path(bounds.insetBy(dx: -halo, dy: -halo))
+            around.addEllipse(in: CGRect(x: x - halo, y: bounds.midY - halo, width: 2 * halo, height: 2 * halo))
+            list.append(.save)
+            list.append(.clipPath(around, eoFill: true))
+            list.append(.fillRRect(bounds, cornerRadius: radius, black(PlatformMetrics.gaugePrimaryAlpha)))
+            list.append(.restore)
             list.append(.fillRRect(CGRect(x: x - knob, y: bounds.midY - knob, width: 2 * knob, height: 2 * knob), cornerRadius: knob,
                                    black(PlatformMetrics.gaugePrimaryAlpha)))
         }
@@ -112,12 +117,17 @@ package final class GaugeRingNode: LeafNode<_GaugeRing> {
             let (start, sweep) = arc
             var path = Path()
             path.addArc(center: center, radius: radius, startAngle: .degrees(start), endAngle: .degrees(start + sweep), clockwise: false)
-            list.append(.strokePath(path, style: stroke, primary))
             let angle = (start + sweep * fraction) * .pi / 180
             let marker = CGPoint(x: center.x + radius * CGFloat(_cos(angle)), y: center.y + radius * CGFloat(_sin(angle)))
             let halo = PlatformMetrics.gaugeMarkerHaloRadius, dot = PlatformMetrics.gaugeMarkerRadius
-            list.append(.fillRRect(CGRect(x: marker.x - halo, y: marker.y - halo, width: 2 * halo, height: 2 * halo), cornerRadius: halo,
-                                   RGBA(red: 1, green: 1, blue: 1, alpha: 1)))
+            // The marker's surround is a hole in the arc, as the linear gauge's is.
+            let reach = radius + PlatformMetrics.gaugeRingStroke + halo
+            var around = Path(CGRect(x: center.x - reach, y: center.y - reach, width: 2 * reach, height: 2 * reach))
+            around.addEllipse(in: CGRect(x: marker.x - halo, y: marker.y - halo, width: 2 * halo, height: 2 * halo))
+            list.append(.save)
+            list.append(.clipPath(around, eoFill: true))
+            list.append(.strokePath(path, style: stroke, primary))
+            list.append(.restore)
             list.append(.fillRRect(CGRect(x: marker.x - dot, y: marker.y - dot, width: 2 * dot, height: 2 * dot), cornerRadius: dot, primary))
         }
     }

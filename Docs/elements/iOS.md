@@ -341,3 +341,21 @@ the capsule read 225 and the selected pill 205 (Apple 253 and 233). Both now rea
 hardly move (`ios/tabs/basic` 0.46 % → 0.44 %); the rest there is the selected tab's filled
 symbol and its heavier label, not yet matched.
 
+## Accessory gauges: the value's place, the marker's surround, dark (iOS 27.2, 2026-12-27)
+
+`ios/gauge/accessory` re-read without font smoothing, and a new `ios/dark/gauge-accessory`
+(two identical captures).
+
+- An open ring's value ink spans rows 189 … 224 of the 2x image (19.5 … 37 pt of the 58 pt
+  frame); ours was a pixel low. The value is lifted 1.25 pt (was 0.75), a capacity ring's
+  0.25 (was 0). Left open: the capacity ring's value is a pixel taller and half a point
+  further left on Apple (larger text scaled to fit; needs iOS text metrics).
+- The ring round a marker or a linear gauge's knob is a hole in the arc or bar: the goldens'
+  alpha is 0 there, and in dark it shows the black ground. Ours painted it white, which in
+  dark turned every marker into a white blob. It is now cut out with a clip.
+- Dark, measured: rings, bars and markers white; the capacity ring's track white at 89/255;
+  the linear capacity track (119, 119, 128) at 92/255; all as ours already drew them.
+
+`ios/gauge/accessory` 0.58 % → 0.45 %; `ios/dark/gauge-accessory` 0.85 % with the white
+surround → 0.46 %.
+

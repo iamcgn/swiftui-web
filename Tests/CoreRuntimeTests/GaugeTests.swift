@@ -78,10 +78,11 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["value"] == CGRect(x: 20, y: 14, width: 22, height: 20))
         #expect(r.probeFrames["min"]?.minX == 20 && r.probeFrames["max"]?.maxX == 300)
         let painted = commands(r)
-        // The track after the label + 8; the knob at 4 + 0.4 × (track − 8) in an 8 pt white halo.
+        // The track after the label + 8; the knob at 4 + 0.4 × (track − 8) in an 8 pt hole.
         #expect(painted.contains { $0.hasPrefix("fillRRect(50, 20, 250, 8) r=4") })
         let knobX = 50 + 4 + 0.4 * (250 - 8)
-        #expect(painted.contains { $0.hasPrefix("fillRRect(\(knobX - 8), 16, 16, 16) r=8 #FFFFFF") })
+        // The surround is cut out of the track (the goldens are transparent there), not painted white.
+        #expect(painted.contains { $0.hasPrefix("clipPath") } && !painted.contains { $0.contains("r=8 #FFFFFF") })
         #expect(painted.contains { $0.hasPrefix("fillRRect(\(knobX - 4), 20, 8, 8) r=4") })
         // Bare: the track spans the width; bounded: between the 17 pt labels.
         #expect(painted.contains { $0.hasPrefix("fillRRect(20, 76, 280, 8) r=4") })
@@ -114,8 +115,9 @@ import SwiftUIWebHeadless
         #expect(rings[0].arc.start == 135 && rings[0].arc.sweep == 270)
         #expect(rings[2].arc.start == 149 && rings[2].arc.sweep == 242)
         let painted = commands(r)
-        // Open: one stroked arc, the marker halo and dot; capacity: track + arc, no marker.
-        #expect(painted.filter { $0.contains("#FFFFFF") }.count == 2)
+        // Open: one stroked arc with the marker's surround cut out of it, and the dot; capacity: track + arc, no marker.
+        #expect(painted.filter { $0.contains("#FFFFFF") }.isEmpty)
+        #expect(painted.filter { $0.hasPrefix("clipPath") }.count == 2)
         #expect(painted.filter { $0.hasPrefix("strokePath") }.count == 4)
     }
 
