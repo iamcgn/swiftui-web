@@ -134,5 +134,37 @@ public enum RedactedFixtures {
         .probe("stack")
     })
 
-    public static let all: [Fixture] = [placeholder, privacy, widths, views, fonts]
+    /// Every control under a redaction: what each keeps and what it hides.
+    @MainActor @ViewBuilder public static func controlSamples() -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 16) {
+                Toggle("Toggle", isOn: .constant(true)).probe("toggleOn")
+                Toggle("Toggle", isOn: .constant(false)).probe("toggleOff")
+            }
+            Toggle("Switch", isOn: .constant(true)).toggleStyle(.switch).probe("switchOn")
+            Toggle("Switch", isOn: .constant(false)).toggleStyle(.switch).probe("switchOff")
+            HStack(spacing: 8) {
+                Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominent")
+                Button("Bordered") {}.buttonStyle(.bordered).probe("bordered")
+            }
+            Slider(value: .constant(0.5)).probe("slider")
+            Picker("Pick", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented).labelsHidden().probe("segmented")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.labelsHidden().probe("menu")
+            Stepper("Quantity: 3", value: .constant(3)).probe("stepper")
+            ProgressView(value: 0.5).probe("progress")
+            TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.roundedBorder).probe("field")
+        }
+        .padding(16)
+    }
+
+    public static let controls = Fixture("redacted/controls", size: CGSize(width: 320, height: 400)) { controlSamples().redacted(reason: .placeholder) }
+    public static let controlsPrivacy = Fixture("redacted/controls-privacy", size: CGSize(width: 320, height: 400)) {
+        controlSamples().privacySensitive().redacted(reason: .privacy)
+    }
+    public static let iOSControls = Fixture("ios/redacted/controls", size: CGSize(width: 320, height: 520)) { controlSamples().redacted(reason: .placeholder) }.platform(.iOS)
+    public static let iOSControlsPrivacy = Fixture("ios/redacted/controls-privacy", size: CGSize(width: 320, height: 520)) {
+        controlSamples().privacySensitive().redacted(reason: .privacy)
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [placeholder, privacy, widths, views, fonts, controls, controlsPrivacy, iOSControls, iOSControlsPrivacy]
 }

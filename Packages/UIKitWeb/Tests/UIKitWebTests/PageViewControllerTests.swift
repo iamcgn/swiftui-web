@@ -216,6 +216,18 @@ import UIKit
         #expect(turned == [true, true])
         #expect(pictures().isEmpty && (pager.viewControllers?.first as? Page)?.index == 2)
 
+        // A turn a completion starts as the change cuts its turn short ends too: nothing is
+        // left over the page, and every completion is heard.
+        pager.setViewControllers([source.pages[0]], direction: .reverse, animated: false)
+        var chained = false
+        pager.setViewControllers([source.pages[1]], direction: .forward, animated: true) { _ in
+            pager.setViewControllers([source.pages[0]], direction: .reverse, animated: true) { _ in chained = true }
+        }
+        pager.setViewControllers([source.pages[2]], direction: .forward, animated: true)
+        #expect(chained)
+        _ = scene.advanceFrame(elapsed: 0.6)
+        #expect(pictures().isEmpty && (pager.viewControllers?.first as? Page)?.index == 2)
+
         // A page folds towards its spine: the leading edge, or the trailing one for a spine at the end.
         #expect(pager.turnedToSpine(CGSize(width: 320, height: 400)).tx < 0)
         let rightToLeft = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal, options: [.spineLocation: UIPageViewController.SpineLocation.max])

@@ -155,4 +155,31 @@ import UIKit
         box.exerciseAmbiguityInLayout()
         #expect(box.frame == CGRect(x: 16, y: 8, width: 100, height: 40))
     }
+
+    /// Issue 1313: views tied to the exercised one move with it, so the required constraints
+    /// between them still hold; the frames read at once, before another layout pass.
+    @Test func exercisingMovesTiedViewsTogether() {
+        let root = root()
+        let a = constrained(in: root)
+        let b = constrained(in: root)
+        NSLayoutConstraint.activate([
+            a.leadingAnchor.constraint(equalTo: b.leadingAnchor),
+            a.topAnchor.constraint(equalTo: root.topAnchor),
+            b.topAnchor.constraint(equalTo: root.topAnchor, constant: 50),
+            a.widthAnchor.constraint(equalToConstant: 20),
+            b.widthAnchor.constraint(equalToConstant: 20),
+            a.heightAnchor.constraint(equalToConstant: 20),
+            b.heightAnchor.constraint(equalToConstant: 20),
+        ])
+        root.layoutIfNeeded()
+        #expect(a.hasAmbiguousLayout && b.hasAmbiguousLayout)
+        let solved = a.frame.minX
+        #expect(a.frame.minX == b.frame.minX)
+        a.exerciseAmbiguityInLayout()
+        #expect(a.frame.minX != solved)
+        #expect(a.frame.minX == b.frame.minX)
+        #expect(a.frame.minY == 0 && b.frame.minY == 50 && a.frame.size == CGSize(width: 20, height: 20) && b.frame.size == a.frame.size)
+        a.exerciseAmbiguityInLayout()
+        #expect(a.frame.minX == b.frame.minX)
+    }
 }

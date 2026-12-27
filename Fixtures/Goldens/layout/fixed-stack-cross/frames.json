@@ -1,0 +1,207 @@
+{
+  "fixture" : "layout\/fixed-stack-cross",
+  "frames" : {
+    "capped" : {
+      "height" : 25,
+      "width" : 10,
+      "x" : 123.5,
+      "y" : 157.5
+    },
+    "divider" : {
+      "height" : 40,
+      "width" : 1,
+      "x" : 118.5,
+      "y" : 150
+    },
+    "h1" : {
+      "height" : 40,
+      "width" : 20,
+      "x" : 251,
+      "y" : 95.5
+    },
+    "hstack" : {
+      "height" : 30,
+      "width" : 48,
+      "x" : 101,
+      "y" : 100.5
+    },
+    "hstackHorizontal" : {
+      "height" : 40,
+      "width" : 34,
+      "x" : 251,
+      "y" : 95.5
+    },
+    "hstackVertical" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 299,
+      "y" : 100.5
+    },
+    "hv1" : {
+      "height" : 30,
+      "width" : 46,
+      "x" : 299,
+      "y" : 100.5
+    },
+    "mixed" : {
+      "height" : 40,
+      "width" : 59,
+      "x" : 104.5,
+      "y" : 150
+    },
+    "nested" : {
+      "height" : 30,
+      "width" : 16,
+      "x" : 339.5,
+      "y" : 155
+    },
+    "nested1" : {
+      "height" : 22,
+      "width" : 16,
+      "x" : 339.5,
+      "y" : 155
+    },
+    "outer" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 325.5,
+      "y" : 155
+    },
+    "ratio" : {
+      "height" : 40,
+      "width" : 80,
+      "x" : 153.5,
+      "y" : 150
+    },
+    "s1" : {
+      "height" : 30,
+      "width" : 20,
+      "x" : 101,
+      "y" : 100.5
+    },
+    "s2" : {
+      "height" : 30,
+      "width" : 10,
+      "x" : 125,
+      "y" : 100.5
+    },
+    "s3" : {
+      "height" : 30,
+      "width" : 10,
+      "x" : 139,
+      "y" : 100.5
+    },
+    "scroll" : {
+      "height" : 60,
+      "width" : 200,
+      "x" : 130,
+      "y" : 204.5
+    },
+    "scrolled" : {
+      "height" : 24,
+      "width" : 167,
+      "x" : 144,
+      "y" : 204.5
+    },
+    "scrolledDivider" : {
+      "height" : 24,
+      "width" : 1,
+      "x" : 315,
+      "y" : 204.5
+    },
+    "scrollRow" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 130,
+      "y" : 204.5
+    },
+    "stack" : {
+      "height" : 169,
+      "width" : 258,
+      "x" : 101,
+      "y" : 95.5
+    },
+    "v1" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 163,
+      "y" : 96.5
+    },
+    "v3" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 163,
+      "y" : 124.5
+    },
+    "vDivider" : {
+      "height" : 1,
+      "width" : 60,
+      "x" : 177.5,
+      "y" : 163.5
+    },
+    "vMixed" : {
+      "height" : 41,
+      "width" : 60,
+      "x" : 177.5,
+      "y" : 149.5
+    },
+    "vRatio" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 177.5,
+      "y" : 180.5
+    },
+    "vstack" : {
+      "height" : 38,
+      "width" : 30,
+      "x" : 163,
+      "y" : 96.5
+    },
+    "vWide" : {
+      "height" : 8,
+      "width" : 60,
+      "x" : 177.5,
+      "y" : 168.5
+    },
+    "wide" : {
+      "height" : 40,
+      "width" : 12,
+      "x" : 137.5,
+      "y" : 150
+    },
+    "zCapped" : {
+      "height" : 30,
+      "width" : 20,
+      "x" : 251.5,
+      "y" : 155
+    },
+    "zMixed" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 251.5,
+      "y" : 155
+    },
+    "zs1" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 207,
+      "y" : 105.5
+    },
+    "zstackFixed" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 207,
+      "y" : 105.5
+    },
+    "zWide" : {
+      "height" : 6,
+      "width" : 60,
+      "x" : 251.5,
+      "y" : 155
+    }
+  },
+  "size" : {
+    "height" : 360,
+    "width" : 460
+  }
+}

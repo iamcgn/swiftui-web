@@ -290,7 +290,7 @@ open class CAEmitterLayer: CALayer {
                 // Oldest first: the particle ahead of what it has emitted already.
                 let slot = newborn.count
                 emitChildren(of: &particle, from: 0, to: min(age, particle.lifetime), into: &newborn, depth: 1)
-                newborn.insert(particle, at: slot)
+                if particle.age < particle.lifetime { newborn.insert(particle, at: slot) }
             }
         }
         particles.append(contentsOf: newborn)
@@ -313,7 +313,7 @@ open class CAEmitterLayer: CALayer {
                 guard var child = born(cell, at: Self.position(of: parent, ago: age), age: age) else { continue }
                 let slot = newborn.count
                 emitChildren(of: &child, from: 0, to: min(age, child.lifetime), into: &newborn, depth: depth + 1)
-                newborn.insert(child, at: slot)
+                if child.age < child.lifetime { newborn.insert(child, at: slot) }
             }
         }
     }
@@ -328,7 +328,9 @@ open class CAEmitterLayer: CALayer {
 
     private func born(_ cell: CAEmitterCell, at position: CGPoint, age: Double) -> Particle? {
         let life = Double(max(0, (cell.lifetime + cell.lifetimeRange * random.signed()) * lifetime))
-        guard life > age else { return nil }
+        // One that has already died by now still counts while it has cells of its own: what it
+        // emitted in its short life may be alive (the caller drops it after its children).
+        guard life > age || (life > 0 && cell.emitterCells?.contains(where: { $0.isEnabled }) == true) else { return nil }
         let direction = cell.emissionLongitude + cell.emissionRange * CGFloat(random.signed())
         let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity)
         let rgba = cell.color.flatMap { RGBA(cgColor: $0) } ?? RGBA(r: 255, g: 255, b: 255)
