@@ -120,10 +120,20 @@ rect comes back as the box around its projected corners. A layer that draws noth
 behind the eye, or showing its back with `isDoubleSided` off) takes no touch, which goes on to
 the view beneath. With no depth anywhere the conversions are the affine ones.
 
-Open: each layer flattens its sublayers into its own plane, as a plain `CALayer` does, so there
-is no `CATransformLayer` and no depth sorting by z; animations interpolate the affine part of a
-transform, so a 3D transform shows flat while one animates (and a view mid-animation is hit
-tested by that affine part). These are modelled on Core Animation's arithmetic, not measured against pictures.
+`CATransformLayer` (2026-12-27) keeps its sublayers in 3D: it draws nothing of its own (its
+background, border and contents are ignored, as Core Animation ignores them, and it takes no hit
+outside its sublayers), passes its whole transform and sublayer transform on to each sublayer so
+each meets the perspective above on its own, and draws them farthest first by the depth their
+position lands at (two faces 50 in front of and behind its middle swap order when it turns half
+round). A plain `CALayer` still flattens its sublayers into its own plane, sorted by
+`zPosition` only, as Core Animation's does.
+
+Open: a transform layer sorts its own sublayers, not the faces of transform layers nested in
+it (each nested one sorts its own), and sorts by each sublayer's position, not per pixel, so
+faces that cross are not cut; points and touches through a transform layer flatten at each
+layer as through a plain one; animations interpolate the affine part of a transform, so a 3D
+transform shows flat while one animates (and a view mid-animation is hit tested by that affine
+part). These are modelled on Core Animation's arithmetic, not measured against pictures.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
