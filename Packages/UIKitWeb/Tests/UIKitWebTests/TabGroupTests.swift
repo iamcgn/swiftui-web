@@ -64,6 +64,30 @@ import UIKit
         #expect(controller.selectedIndex == 1 && controller.selectedViewController === archive.viewController)
     }
 
+    @Test func aNestedGroupAddedOrTakenOutCarriesItsWholeSubtree() {
+        let window = window()
+        let home = tab("Home", "home"), inbox = tab("Inbox", "inbox"), leaf = tab("Leaf", "leaf")
+        let mail = UITabGroup(title: "Mail", image: nil, identifier: "mail", children: [inbox])
+        let controller = UITabBarController(tabs: [home, mail])
+        window.rootViewController = controller
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+        // A group added under an attached group brings its own children along.
+        let archive = UITabGroup(title: "Archive", image: nil, identifier: "archive", children: [leaf])
+        mail.children.append(archive)
+        #expect(leaf.parent === archive && archive.tabBarController === controller && leaf.tabBarController === controller)
+        // Taken out again, none of it claims the controller.
+        mail.children = [inbox]
+        #expect(archive.parent == nil && archive.tabBarController == nil && leaf.tabBarController == nil)
+        // The same for a nested group installed with the bar's tabs.
+        let deep = tab("Deep", "deep")
+        let older = UITabGroup(title: "Older", image: nil, identifier: "older", children: [deep])
+        mail.children = [inbox, older]
+        controller.setTabs([home, mail], animated: false)
+        #expect(deep.tabBarController === controller)
+        mail.children = [inbox]
+        #expect(older.tabBarController == nil && deep.tabBarController == nil)
+    }
+
     @Test func aManagingNavigationControllerShowsTheSelectedChild() {
         let window = window()
         let inbox = tab("Inbox", "inbox"), archive = tab("Archive", "archive")
