@@ -198,6 +198,20 @@ open class UIPasteboard {
         set { replace((newValue ?? []).map { [Self.typeListColor[0]: $0] }) }
     }
 
+    /// Each item's text for pattern detection: its string, else its URL's address (the first
+    /// item's string on the general pasteboard follows `string`).
+    var itemTexts: [String?] {
+        var texts = store.map { item -> String? in
+            for type in Self.typeListString { if let text = item[type] as? String { return text } }
+            for type in Self.typeListURL { if let url = item[type] as? URL { return url.absoluteString } }
+            return nil
+        }
+        if let text = string {
+            if texts.isEmpty { texts = [text] } else { texts[0] = text }
+        }
+        return texts
+    }
+
     public var hasStrings: Bool { string != nil }
     public var hasURLs: Bool { url != nil }
     public var hasImages: Bool { image != nil }

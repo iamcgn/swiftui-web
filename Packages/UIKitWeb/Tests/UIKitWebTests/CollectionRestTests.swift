@@ -297,6 +297,71 @@ import UIKit
         withExtendedLifetime(source) {}
     }
 
+    @Test func outlineReorderingMovesRowsBetweenParents() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let layout = UICollectionViewCompositionalLayout(section: fullWidthSection(height: .absolute(44)))
+        let collection = UICollectionView(frame: CGRect(x: 0, y: 0, width: 320, height: 400), collectionViewLayout: layout)
+        let registration = UICollectionView.CellRegistration<UICollectionViewCell, String> { _, _, _ in }
+        let source = UICollectionViewDiffableDataSource<Int, String>(collectionView: collection) { collection, path, item in
+            collection.dequeueConfiguredReusableCell(using: registration, for: path, item: item)
+        }
+        var outline = NSDiffableDataSourceSectionSnapshot<String>()
+        outline.append(["Fruit", "Vegetables", "Other"])
+        outline.append(["Apple", "Pear"], to: "Fruit")
+        outline.append(["Carrot"], to: "Vegetables")
+        outline.expand(["Fruit", "Vegetables"])
+        source.apply(outline, to: 0, animatingDifferences: false)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.addSubview(collection)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        var transactions: [NSDiffableDataSourceTransaction<Int, String>] = []
+        source.reorderingHandlers.canReorderItem = { _ in true }
+        source.reorderingHandlers.didReorder = { transactions.append($0) }
+        // Rows 52 apart: Fruit, Apple, Pear, Vegetables, Carrot, Other. Carrot dragged up onto
+        // Pear's row lands under Apple, a child of Fruit.
+        #expect(collection.beginInteractiveMovementForItem(at: IndexPath(item: 4, section: 0)))
+        collection.updateInteractiveMovementTargetPosition(CGPoint(x: 160, y: 22 + 2 * 52))
+        collection.endInteractiveMovement()
+        var moved = source.snapshot(for: 0)
+        #expect(moved.items == ["Fruit", "Apple", "Carrot", "Pear", "Vegetables", "Other"], "\(moved.items)")
+        #expect(moved.parent(of: "Carrot") == "Fruit" && moved.level(of: "Carrot") == 1)
+        #expect(!moved.hasChildren("Vegetables"))
+        #expect(source.snapshot().itemIdentifiers == ["Fruit", "Apple", "Carrot", "Pear", "Vegetables", "Other"])
+        let transaction = try! #require(transactions.last)
+        #expect(transaction.sectionTransactions.count == 1)
+        let section = try! #require(transaction.sectionTransactions.first)
+        #expect(section.sectionIdentifier == 0 && section.initialSnapshot.parent(of: "Carrot") == "Vegetables" && section.finalSnapshot.parent(of: "Carrot") == "Fruit")
+        #expect(section.initialSnapshot.items.applying(section.difference) == section.finalSnapshot.items)
+        #expect(transaction.initialSnapshot.itemIdentifiers.applying(transaction.difference) == transaction.finalSnapshot.itemIdentifiers)
+        // A parent takes its subtree along: Fruit dropped on the last row follows Other at the root.
+        source.collectionView(collection, moveItemAt: IndexPath(item: 0, section: 0), to: IndexPath(item: 5, section: 0))
+        moved = source.snapshot(for: 0)
+        #expect(moved.items == ["Vegetables", "Other", "Fruit", "Apple", "Carrot", "Pear"], "\(moved.items)")
+        #expect(moved.rootItems == ["Vegetables", "Other", "Fruit"] && moved.isExpanded("Fruit"))
+        #expect(source.snapshot().itemIdentifiers == moved.visibleItems)
+        // Dropped just below an expanded parent, a row becomes its first child.
+        source.collectionView(collection, moveItemAt: IndexPath(item: 1, section: 0), to: IndexPath(item: 2, section: 0))
+        moved = source.snapshot(for: 0)
+        #expect(moved.items == ["Vegetables", "Fruit", "Other", "Apple", "Carrot", "Pear"], "\(moved.items)")
+        #expect(moved.parent(of: "Other") == "Fruit" && moved.level(of: "Other") == 1)
+        // A parent can't go inside its own subtree: nothing changes.
+        let count = transactions.count
+        source.collectionView(collection, moveItemAt: IndexPath(item: 1, section: 0), to: IndexPath(item: 3, section: 0))
+        #expect(source.snapshot(for: 0).items == moved.items && transactions.count == count)
+        // Collapsed, Fruit's children leave the rows and move with it unseen.
+        var collapsed = source.snapshot(for: 0)
+        collapsed.collapse(["Fruit"])
+        source.apply(collapsed, to: 0, animatingDifferences: false)
+        #expect(source.snapshot().itemIdentifiers == ["Vegetables", "Fruit"])
+        source.collectionView(collection, moveItemAt: IndexPath(item: 1, section: 0), to: IndexPath(item: 0, section: 0))
+        #expect(source.snapshot(for: 0).items == ["Fruit", "Other", "Apple", "Carrot", "Pear", "Vegetables"])
+        #expect(source.snapshot().itemIdentifiers == ["Fruit", "Vegetables"])
+        withExtendedLifetime(source) {}
+    }
+
     @Test func outlineDisclosureOptions() {
         let scene = UIKitScene.shared
         scene.removeAllWindows()
