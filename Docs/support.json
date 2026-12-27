@@ -369,6 +369,7 @@
             "customlayout/flow",
             "customlayout/radial",
             "customlayout/guides",
+            "customlayout/properties",
             "customlayout/values",
             "customlayout/any",
             "layout/rtl-custom",

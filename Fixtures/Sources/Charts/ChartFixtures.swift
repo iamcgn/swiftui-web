@@ -457,9 +457,10 @@ public enum ChartFixtures {
         let from: (Int, Int, Int, Int)
         let to: (Int, Int, Int, Int)
         static func date(_ parts: (Int, Int, Int, Int)) -> Date {
-            Calendar.current.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3)) ?? Date(timeIntervalSinceReferenceDate: 0)
+            ChartFixtures.fixedCalendar.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3)) ?? Date(timeIntervalSinceReferenceDate: 0)
         }
-        var body: some View {
+        var body: some View { chart.fixedChartDates(ChartFixtures.fixedCalendar) }
+        @ViewBuilder private var chart: some View {
             let start = Self.date(from), end = Self.date(to)
             Chart {
                 LineMark(x: .value("When", start), y: .value("Y", 1))
@@ -476,18 +477,17 @@ public enum ChartFixtures {
     /// measured, not in the fixture, since ours formats dates in English as the US does.)
     public static let weekCalendar = Fixture("charts/week-calendar", size: CGSize(width: 560, height: 300)) {
         func calendar(_ first: Int) -> Calendar {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = Calendar.current.timeZone
+            var calendar = ChartFixtures.fixedCalendar
             calendar.firstWeekday = first
             return calendar
         }
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
-                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(2)).probe("monday")
-                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(7)).probe("saturday")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0), calendar: calendar(2)).probe("monday")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0), calendar: calendar(7)).probe("saturday")
             }
             HStack(spacing: 8) {
-                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(1)).probe("sunday")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0), calendar: calendar(1)).probe("sunday")
                 Color.clear
             }
         }
@@ -530,10 +530,13 @@ public enum ChartFixtures {
         let from: (Int, Int, Int, Int, Int, Int)
         let to: (Int, Int, Int, Int, Int, Int)
         var sideways = false
+        /// The environment's calendar for the chart (`charts/week-calendar` sets its own).
+        var calendar = ChartFixtures.fixedCalendar
         static func date(_ parts: (Int, Int, Int, Int, Int, Int)) -> Date {
-            Calendar.current.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3, minute: parts.4, second: parts.5)) ?? Date(timeIntervalSinceReferenceDate: 0)
+            ChartFixtures.fixedCalendar.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2, hour: parts.3, minute: parts.4, second: parts.5)) ?? Date(timeIntervalSinceReferenceDate: 0)
         }
-        var body: some View {
+        var body: some View { chart.fixedChartDates(calendar) }
+        @ViewBuilder private var chart: some View {
             let start = Self.date(from), end = Self.date(to)
             let middle = Date(timeIntervalSinceReferenceDate: (start.timeIntervalSinceReferenceDate + end.timeIntervalSinceReferenceDate) / 2)
             Chart {
@@ -553,7 +556,8 @@ public enum ChartFixtures {
     struct DateUnitBars: View {
         let unit: Calendar.Component
         let starts: [(Int, Int, Int)]
-        var body: some View {
+        var body: some View { chart.fixedChartDates(ChartFixtures.fixedCalendar) }
+        @ViewBuilder private var chart: some View {
             Chart {
                 ForEach(Array(starts.enumerated()), id: \.offset) { entry in
                     BarMark(x: .value("When", DateFormChart.date((entry.element.0, entry.element.1, entry.element.2, 0, 0, 0)), unit: unit),
@@ -621,7 +625,8 @@ public enum ChartFixtures {
 
     struct MoreMarkChart<Content: ChartContent>: View {
         @ChartContentBuilder var content: () -> Content
-        var body: some View {
+        var body: some View { chart.fixedChartDates(ChartFixtures.fixedCalendar) }
+        @ViewBuilder private var chart: some View {
             Chart { content() }
                 .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         }
@@ -758,7 +763,8 @@ public enum ChartFixtures {
         enum Kind { case bars, sideways, dates, stacked, rectangles, ranges }
         let xs: [Double]
         let kind: Kind
-        var body: some View {
+        var body: some View { chart.fixedChartDates(ChartFixtures.fixedCalendar) }
+        @ViewBuilder private var chart: some View {
             Chart(Array(xs.enumerated()), id: \.offset) { entry in
                 let height = Double(entry.offset % 3 + 1)
                 switch kind {
@@ -810,7 +816,8 @@ public enum ChartFixtures {
         enum Kind { case bars(MarkDimension), dates(MarkDimension, unit: Bool), rectangles(MarkDimension) }
         let xs: [Double]
         let kind: Kind
-        var body: some View {
+        var body: some View { chart.fixedChartDates(ChartFixtures.fixedCalendar) }
+        @ViewBuilder private var chart: some View {
             Chart(Array(xs.enumerated()), id: \.offset) { entry in
                 let height = Double(entry.offset % 3 + 1)
                 switch kind {
@@ -1492,6 +1499,21 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// The calendar every date in the chart fixtures is made and read in, so that a golden
+    /// reads the same whatever the host's calendar and locale are: Gregorian, weeks from
+    /// Sunday, US English. The time zone stays the host's: Swift Charts places its marks by
+    /// the environment's calendar but writes their labels in the system's time zone (measured
+    /// 2026-12-27: under a GMT calendar on a host six hours behind, the mark at 1 January
+    /// 2024 reads "2023"), so a zone set here would give labels that depend on the host. With
+    /// the host's zone the dates, the marks and the labels agree in any zone.
+    static let fixedCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        calendar.firstWeekday = 1
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }()
+
     public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
@@ -1983,6 +2005,13 @@ struct AnnotationDomainChart: View {
         }
     }
 }
+extension View {
+    /// Sets the calendar, time zone and locale a chart of dates reads (`ChartFixtures.fixedCalendar`).
+    func fixedChartDates(_ calendar: Calendar) -> some View {
+        environment(\.calendar, calendar).environment(\.timeZone, calendar.timeZone).environment(\.locale, calendar.locale ?? Locale(identifier: "en_US"))
+    }
+}
+
 #else
 public enum ChartFixtures {
     public static let all: [Fixture] = []

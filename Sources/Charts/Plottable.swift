@@ -57,7 +57,7 @@ public enum _PlotValue: Hashable, Sendable {
     /// (day, month, year and any time of day), so two dates never share one series.
     package var seriesName: String {
         guard case .date(let d) = self else { return label }
-        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
+        let c = _Scale.defaultCalendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
         var name = "\(_monthNames[max(0, min(11, (c.month ?? 1) - 1))]) \(c.day ?? 1), \(c.year ?? 0)"
         if (c.hour ?? 0) != 0 || (c.minute ?? 0) != 0 || (c.second ?? 0) != 0 {
             name += " " + _formatDate(d, unit: .minute)
@@ -173,8 +173,7 @@ func _grouped(_ n: Int) -> String {
 /// among them too ("7:00 AM"); `year` adds the year to a month ("Dec 2025") or a day
 /// ("Dec 21, 2025"), as Swift Charts does when an axis's marks fall in more than one year
 /// (measured, `charts/date-forms`).
-package func _formatDate(_ date: Date, unit: Calendar.Component?, year: Bool = false) -> String {
-    let calendar = Calendar.current
+package func _formatDate(_ date: Date, unit: Calendar.Component?, year: Bool = false, calendar: Calendar = _Scale.defaultCalendar) -> String {
     let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
     func two(_ n: Int) -> String { (n < 10 ? "0" : "") + String(n) }
     switch unit ?? .day {

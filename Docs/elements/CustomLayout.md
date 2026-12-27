@@ -70,6 +70,27 @@ switches and the subview proxies' priority, layout value and spacing. wasm js te
   centred in its span — the existing algorithm matched without change.
 - Right-to-left: a custom layout's placements mirror (sw-rtl, `layout/rtl-custom`).
 
+## A layout's own spacing and orientation (macOS 27.0.1, `customlayout/properties`, 2026-12-27)
+
+Captured twice, identical; 16 probes. Before 4 probes off and 0.19 % of pixels; now exact, 0.00 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A layout whose `spacing` returns `ViewSpacing()` as made, between texts in a column | 8 pt from the text above and from the text below | 8.15 and 4.74: the texts' own distances |
+| A layout whose `spacing` merges its views' (the default) | the first view's distances at the top, the last's at the bottom | the same |
+| A layout whose `spacing` returns `.zero` | touches both texts | the same |
+| A divider and a spacer in a layout with no `stackOrientation` | a level divider, a spacer taking both dimensions offered | the same |
+| The same in a layout that says vertical | a level divider, a spacer with no width | the same |
+| The same in a layout that says horizontal | an upright divider, a spacer with no height | the same |
+
+A spacing made with the public `ViewSpacing()` marks every edge as unset; an unset edge is the
+default distance from anything, and merging a view's spacing into an edge clears the mark
+(`ViewSpacing.Category.unset`). Inside the framework a plain view's spacing is `ViewSpacing.plain`,
+which is what `ViewSpacing()` was. Not measured: an unset spacing beside `.zero` or beside a
+control (ours gives 8), iOS. Measured, not fixed: a `Text` measured by a layout with
+`ProposedViewSize.zero` answers no height where ours answers the wrapped height (the text's
+files are held for another change).
+
 ## Not yet covered
 
 `LayoutSubview.dimensions` for custom alignment guides in layouts other than the stacks.

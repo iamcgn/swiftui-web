@@ -74,22 +74,26 @@ import Charts
 
     /// `charts/date-forms`: seconds and minutes, the year on marks in two years, a unit's
     /// span in the domain and in the stacks, dates down the y axis.
+    /// The calendar the date tests make and read their dates in, whatever the host's is:
+    /// Gregorian, weeks from Sunday unless a test asks otherwise, in the host's time zone
+    /// (labels are written in the system's zone, as Swift Charts writes them).
+    static func fixedCalendar(firstWeekday: Int = 1) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        calendar.firstWeekday = firstWeekday
+        return calendar
+    }
+
     @Test func dateAxisForms() {
         func date(_ y: Int, _ mo: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0, _ s: Int = 0) -> Date {
-            Calendar.current.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: s))!
+            Self.fixedCalendar().date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: s))!
         }
         func labels(_ from: Date, _ to: Date, marks: [AxisMarks]? = nil, firstWeekday: Int? = nil) -> [String] {
             let model = _ChartModel(records: records {
                 LineMark(x: .value("When", from), y: .value("Y", 1))
                 LineMark(x: .value("When", to), y: .value("Y", 2))
-            }, configuration: _ChartConfiguration())
+            }, configuration: _ChartConfiguration(), calendar: Self.fixedCalendar(firstWeekday: firstWeekday ?? 1))
             var x = model.x
-            if let firstWeekday {
-                var calendar = Calendar(identifier: .gregorian)
-                calendar.timeZone = Calendar.current.timeZone
-                calendar.firstWeekday = firstWeekday
-                x.calendar = calendar
-            }
             _ChartModel.finish(&x, length: 257, marks: marks, fixedDomain: false)
             return x.ticks.map(\.label)
         }
@@ -109,7 +113,7 @@ import Charts
             BarMark(x: .value("When", date(2025, 11, 1), unit: .month), y: .value("Y", 1))
             BarMark(x: .value("When", date(2025, 12, 1), unit: .month), y: .value("Y", 2))
             BarMark(x: .value("When", date(2026, 3, 1), unit: .month), y: .value("Y", 4))
-        }, configuration: _ChartConfiguration())
+        }, configuration: _ChartConfiguration(), calendar: Self.fixedCalendar())
         // Each month is a place of its own (the bars do not stack), and the axis runs to the
         // end of the last one.
         #expect(bars.y.domain.upperBound == 4)
@@ -118,7 +122,7 @@ import Charts
         let down = _ChartModel(records: records {
             LineMark(x: .value("X", 1), y: .value("When", date(2024, 1, 1)))
             LineMark(x: .value("X", 2), y: .value("When", date(2027, 1, 1)))
-        }, configuration: _ChartConfiguration())
+        }, configuration: _ChartConfiguration(), calendar: Self.fixedCalendar())
         #expect(down.y.fraction(of: .date(date(2024, 1, 1))) == 1 && down.y.fraction(of: .date(date(2027, 1, 1))) == 0)
     }
 
@@ -234,14 +238,14 @@ import Charts
     @Test func temporalScale() {
         var components = DateComponents()
         components.year = 2026; components.month = 1; components.day = 15
-        let calendar = Calendar.current
+        let calendar = Self.fixedCalendar()
         let jan = calendar.date(from: components)!
         components.month = 4
         let apr = calendar.date(from: components)!
         let model = _ChartModel(records: records {
             LineMark(x: .value("Day", jan), y: .value("v", 1))
             LineMark(x: .value("Day", apr), y: .value("v", 2))
-        }, configuration: _ChartConfiguration())
+        }, configuration: _ChartConfiguration(), calendar: calendar)
         var x = model.x
         _ChartModel.finish(&x, length: 300, marks: nil, fixedDomain: false)
         #expect(x.kind == .temporal && x.ticks.map(\.label) == ["Feb", "Mar", "Apr"])
@@ -363,13 +367,13 @@ import Charts
 
     @Test func dateAxesPickTheirStrideBySpan() {
         func labels(_ from: (Int, Int, Int, Int), _ to: (Int, Int, Int, Int)) -> [String] {
-            let calendar = Calendar.current
+            let calendar = Self.fixedCalendar()
             let start = calendar.date(from: DateComponents(year: from.0, month: from.1, day: from.2, hour: from.3))!
             let end = calendar.date(from: DateComponents(year: to.0, month: to.1, day: to.2, hour: to.3))!
             let model = _ChartModel(records: records {
                 LineMark(x: .value("When", start), y: .value("v", 1))
                 LineMark(x: .value("When", end), y: .value("v", 2))
-            }, configuration: _ChartConfiguration())
+            }, configuration: _ChartConfiguration(), calendar: calendar)
             var x = model.x
             _ChartModel.finish(&x, length: 257, marks: nil, fixedDomain: false)
             return x.ticks.map(\.label)
@@ -381,10 +385,8 @@ import Charts
         #expect(labels((2026, 1, 6, 7), (2026, 1, 7, 13)) == ["7\u{202F}AM", "7\u{202F}PM", "7\u{202F}AM"])
         #expect(labels((2026, 1, 6, 7), (2026, 1, 6, 12)).count == 6)
         // Weeks start on the calendar's first weekday.
-        if Calendar.current.firstWeekday == 1 {
-            #expect(labels((2026, 1, 6, 0), (2026, 2, 17, 0)) == ["Jan 18", "Feb 1", "Feb 15"])
-            #expect(labels((2026, 1, 6, 0), (2026, 1, 18, 0)) == ["Jan 11", "Jan 18"])
-        }
+        #expect(labels((2026, 1, 6, 0), (2026, 2, 17, 0)) == ["Jan 18", "Feb 1", "Feb 15"])
+        #expect(labels((2026, 1, 6, 0), (2026, 1, 18, 0)) == ["Jan 11", "Jan 18"])
     }
 
     /// `MarkStackingMethod` as Swift Charts applies it (measured, `charts/stacking`): shares out

@@ -544,6 +544,22 @@ Gregorian calendar starting on Sunday. Tier A exact, Tier C 0.25 %. Also measure
 fixture: under a British locale with the calendar left alone the weeks stay the calendar's and
 the labels read "21 Dec 2025" (ours formats dates as the US does). Not measured: iOS.
 
+### The calendar in fixtures and tests (2026-12-27)
+
+Every chart fixture that plots dates sets the environment's calendar, time zone and locale to
+one calendar (`ChartFixtures.fixedCalendar`: Gregorian, weeks from Sunday, US English), and the
+chart tests make their models with the same kind, so nothing compared follows the host's week
+or locale. Recaptured with the pin: `charts/date-axis`, `date-forms`, `week-calendar` and
+`axis-value-forms` are pixel for pixel the committed goldens. The time zone stays the host's on
+purpose. Captured with a GMT calendar and time zone on a host six hours behind, Swift Charts
+kept the marks where the GMT calendar puts them but wrote their labels in the system's zone
+(the mark at 1 January 2024 read "2023", "Jan" read "Dec"): so labels are written in the
+system's zone here too (`labelCalendar` in `_ChartModel.finish`), and a zone other than the
+host's in a fixture would make its labels depend on the host. With the host's zone the dates,
+the marks and the labels agree anywhere. The whole chart now reads its dates in the
+environment's calendar (unit starts, strides, bars of a calendar unit), where it read
+`Calendar.current`.
+
 ## More date axes (macOS 27.0.1, `charts/date-forms`, 2026-12-26)
 
 Ten charts 257 pt wide, captured twice with identical pixels. Before 8.23 % of pixels off,

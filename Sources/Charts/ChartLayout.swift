@@ -207,12 +207,18 @@ package struct _ChartModel {
     /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
 
-    package init(records: [_MarkRecord], configuration: _ChartConfiguration) {
+    /// The calendar the chart's dates are read in: the environment's in a view, else
+    /// `_Scale.defaultCalendar`.
+    package var calendar: Calendar
+
+    package init(records: [_MarkRecord], configuration: _ChartConfiguration, calendar: Calendar = _Scale.defaultCalendar) {
+        self.calendar = calendar
         self.records = Self.sampleFunctions(records, configured: configuration.xDomain)
         resolveSeries(configuration)
         stack()
-        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks)
-        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks)
+        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
+        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
+        x.calendar = calendar; y.calendar = calendar
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
         x.flipped = configuration.xReversed ?? false
@@ -423,7 +429,7 @@ package struct _ChartModel {
             // label is only the day's number: four months' first days are four places).
             func place(_ value: _PlotValue, _ unit: Calendar.Component?) -> String {
                 guard let date = value.date else { return value.label }
-                return _PlotValue.date(unit.flatMap { _unitStart(Calendar.current, $0, date) } ?? date).seriesName
+                return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
             }
             if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit), y, true) }
             if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit), x, false) }
@@ -507,7 +513,7 @@ package struct _ChartModel {
         }
     }
 
-    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, modify: (([_PlotValue]) -> [_PlotValue])? = nil, marks: [AxisMarks]?) -> _Scale {
+    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, modify: (([_PlotValue]) -> [_PlotValue])? = nil, marks: [AxisMarks]?, calendar: Calendar = _Scale.defaultCalendar) -> _Scale {
         var scale = _Scale()
         var values: [_PlotValue] = []
         var unit: Calendar.Component?
@@ -523,9 +529,9 @@ package struct _ChartModel {
             // A date with a calendar unit spans the unit: the domain runs from the first
             // unit's start to the last one's end (measured, `charts/date-forms`: bars by the
             // day on 6 to 10 January have an axis to the 11th).
-            if let u = axis == .horizontal ? r.xUnit : r.yUnit, let date = own[0]?.date, let start = _unitStart(Calendar.current, u, date) {
+            if let u = axis == .horizontal ? r.xUnit : r.yUnit, let date = own[0]?.date, let start = _unitStart(calendar, u, date) {
                 values.append(.date(start))
-                if let end = Calendar.current.date(byAdding: u, value: 1, to: start) { values.append(.date(end)) }
+                if let end = calendar.date(byAdding: u, value: 1, to: start) { values.append(.date(end)) }
             }
             // A quantitative scale includes zero (Swift Charts' default for every mark), unless
             // `chartYScale(domain: .automatic(includesZero: false))` says not to.
@@ -707,6 +713,11 @@ package struct _ChartModel {
             var component: Calendar.Component = .day
             var count = 1
             let calendar = scale.calendar
+            // Labels are written in the system's time zone whatever the calendar's is
+            // (measured 2026-12-27: under a GMT calendar on a host six hours behind, the mark
+            // at 1 January 2024 reads "2023").
+            var labelCalendar = calendar
+            labelCalendar.timeZone = TimeZone.current
             // The marks of a stride from the start of the unit holding the domain's start.
             // `seconds` is the stride's rough length: the walk stops without stepping past the
             // domain's end (a step of a century from today is past what a 32-bit calendar holds).
@@ -760,7 +771,7 @@ package struct _ChartModel {
             if case .values(let v) = values {
                 scale.ticks = v.compactMap { value in
                     guard let d = value.date else { return nil }
-                    return _Tick(value: value, label: _formatDate(d, unit: component), fraction: scale.fraction(of: value) ?? 0)
+                    return _Tick(value: value, label: _formatDate(d, unit: component, calendar: labelCalendar), fraction: scale.fraction(of: value) ?? 0)
                 }
                 return
             }
@@ -768,7 +779,7 @@ package struct _ChartModel {
             // Marks in more than one year carry the year.
             let years = Set(found.map { calendar.component(.year, from: $0) })
             let ticks = found.map { date in
-                _Tick(value: .date(date), label: _formatDate(date, unit: component, year: years.count > 1), fraction: scale.fraction(of: .date(date)) ?? 0)
+                _Tick(value: .date(date), label: _formatDate(date, unit: component, year: years.count > 1, calendar: labelCalendar), fraction: scale.fraction(of: .date(date)) ?? 0)
             }
             scale.ticks = ticks
         }
@@ -926,7 +937,7 @@ package struct _ChartGeometry {
         guard let c = scale.fraction(of: value).map({ start + $0 * length }) else { return nil }
         // A continuous axis: the unit's span, else 70 % of the smallest gap between values.
         if let unit = scale.unit, let date = value.date, scale.kind == .temporal {
-            let calendar = Calendar.current
+            let calendar = scale.calendar
             if let unitStart = _unitStart(calendar, unit, date), let unitEnd = calendar.date(byAdding: unit, value: 1, to: unitStart) {
                 let a = scale.fraction(of: .date(unitStart)).map { start + $0 * length } ?? c
                 let b = scale.fraction(of: .date(unitEnd)).map { start + $0 * length } ?? c
