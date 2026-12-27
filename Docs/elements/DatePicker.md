@@ -154,3 +154,19 @@ Tier C: `datepicker/looks` 2.69 % (4.05), `datepicker/clock` 1.24 % (1.63), `dat
 1.61 % (1.72). Open on the clock: Apple's numerals are larger and sit on a flatter oval, its hands
 are thicker, and the bezel's inner shadow is wider at the top (about 5 pt) than drawn; the dark
 appearance of the card is not re-measured.
+
+## iOS compact pills re-read (iOS 27.2, `ios/datepicker/compact`, 2026-12-26)
+
+From the committed 27.2 golden (the numbers in the code were iOS 26's):
+
+| | iOS 27.2 | before |
+|---|---|---|
+| Pill shape | a capsule: the 38.5 pt pill's edge runs 238, 224, 220.5, 218 … from its top (radius 19.25) | 8 pt corners |
+| Pill width | the date's 124 (215 … 339), the time's 97.5 (241.5 … 339): half a point more than the text and its paddings, before the text | 123.5, 97 |
+| Gap between the two pills | 4 (237.5 … 241.5) | 5 |
+| Text | 0.75 under the centred line (ink 63.5 … 78.5 in the pill at 50 … 88.5) | centred |
+
+Tier C `ios/datepicker/compact` 1.75 % → 1.49 %. What remains is the time text: Apple's
+"11:09 AM" is set about a point wider than ours with a narrower space before AM (text shaping,
+not measured here).
+

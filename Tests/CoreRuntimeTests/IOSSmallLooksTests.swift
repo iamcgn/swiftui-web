@@ -56,6 +56,9 @@ import SwiftUIWebHeadless
     @Test func theDatePillIsTighterThanTheTimePill() {
         #expect(PlatformProfile.iOS.metrics.datePillDatePadding == 11.75)
         #expect(PlatformProfile.iOS.metrics.datePillPadding == 13.5)
+        // iOS 27.2: capsules (the radius is capped at half the height), half a point wider, 4 apart.
+        #expect(PlatformProfile.iOS.metrics.datePillCornerRadius >= PlatformProfile.iOS.metrics.datePillHeight / 2)
+        #expect(PlatformProfile.iOS.metrics.datePillLeadingExtra == 0.5 && PlatformProfile.iOS.metrics.datePillGap == 4)
     }
 }
 #endif
