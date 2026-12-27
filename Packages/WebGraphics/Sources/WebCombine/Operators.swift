@@ -486,7 +486,7 @@ extension Publisher {
             let upstream = self._subscribeOnMain({ value in
                 pending.value?.cancel()
                 pending.value = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(Swift.max(0, interval) * 1_000_000_000))
                     if !Task.isCancelled { receive(value) }
                 }
             }, { completion in pending.value?.cancel(); complete(completion) })
@@ -499,12 +499,12 @@ extension Publisher {
             let tasks = _State<[Task<Void, Never>]>([])
             let upstream = self._subscribeOnMain({ value in
                 tasks.value.append(Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(Swift.max(0, interval) * 1_000_000_000))
                     if !Task.isCancelled { receive(value) }
                 })
             }, { completion in
                 tasks.value.append(Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(Swift.max(0, interval) * 1_000_000_000))
                     if !Task.isCancelled { complete(completion) }
                 })
             })
@@ -522,7 +522,7 @@ extension Publisher {
                 }
                 receive(value)
                 window.value = (Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(Swift.max(0, interval) * 1_000_000_000))
                     let held = window.value?.latest
                     window.value = nil
                     if !Task.isCancelled, let held { receive(held) }
@@ -541,7 +541,7 @@ extension Publisher {
             @MainActor func arm() {
                 timer.value?.cancel()
                 timer.value = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(max(0, interval) * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(Swift.max(0, interval) * 1_000_000_000))
                     guard !Task.isCancelled, !done.value else { return }
                     done.value = true
                     upstream.value?.cancel()

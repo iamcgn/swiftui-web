@@ -286,7 +286,11 @@ the lifted cell follows the target point above the rest; the cells between its p
 item under the finger shift by one (sliding over 0.2 s) and the drop tells the data source. A
 diffable data source moves through `reorderingHandlers` (`canReorderItem`, `willReorder` and
 `didReorder` with an `NSDiffableDataSourceTransaction`: the snapshots and the items'
-`CollectionDifference`), an outline item moving with its subtree (`insert(_ snapshot:before:/after:)`).
+`CollectionDifference`, plus an `NSDiffableDataSourceSectionTransaction` for each section the
+move touched). In an outline a dragged row takes its subtree along and lands by the row above
+the drop: the first child of that row when it is an expanded parent, otherwise beside it under
+the same parent, so rows move between parents and levels; a parent dropped inside its own
+subtree stays put, and a collapsed parent's hidden children move with it.
 The layout's animation hooks: `prepare(forCollectionViewUpdates:)` hears the batch's
 `UICollectionViewUpdateItem`s (deletes by old path, moves by both) and
 `finalizeCollectionViewUpdates` follows; an inserted cell starts from
@@ -295,5 +299,5 @@ a deleted cell ends at `finalLayoutAttributesForDisappearingItem`; without them 
 An item that changes section in an applied snapshot keeps its cell and slides (the retained
 mapping is by identifier). `CollectionRestTests`.
 
-Open: the scroll pocket blur (not painted), outline reordering across parents, the sidebar's
+Open: the scroll pocket blur (not painted), the sidebar's
 selected-row tint, orthogonal sections in horizontal layouts.
