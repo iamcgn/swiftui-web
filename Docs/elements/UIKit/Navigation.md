@@ -19,8 +19,16 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
   a 10 % veil; a pop reverses it; the leaving screen stays in the hierarchy until the slide
   ends (`NavigationTests`). The timing is SwiftUI's measured slide, not UIKit's own.
 - `UINavigationBar`: `items`, `topItem`, `backItem`, `prefersLargeTitles`, `isTranslucent`,
-  `barTintColor`, `titleTextAttributes`, the appearance objects (accepted; the iOS 26 look is
-  drawn as measured).
+  `barTintColor`, `titleTextAttributes`, the appearance objects (see Appearances below).
+- Appearances (2026-12-26, `Containers/BarAppearance.swift`, `BarAppearanceTests`): the whole
+  `UIBarAppearance` family, with `UIBarButtonItemAppearance` and `UITabBarItemAppearance` and
+  their per-state values, copies by `init(barAppearance:)`, and the `configureWith…` methods'
+  backgrounds. What reaches the bars: the titles' font, colour and `titlePositionAdjustment`
+  (the top item's appearance over the bar's, the scroll edge one while the content rests at the
+  top, the bar's own `titleTextAttributes` without one), bar button titles' font and colour from
+  `buttonAppearance` or `doneButtonAppearance` in the normal or disabled state, with the item's
+  `setTitleTextAttributes(_:for:)` on top. Backgrounds, effects, shadows and images are kept:
+  the iOS 26 bar is glass, drawn as measured.
 - `UINavigationItem`: `title`, `titleView`, `leftBarButtonItem(s)`, `rightBarButtonItem(s)`,
   `hidesBackButton`, `backButtonTitle`, `largeTitleDisplayMode`, `backBarButtonItem`.
   `UIViewController.navigationItem`, `navigationController`, `tabBarController`, `tabBarItem`,
@@ -97,8 +105,8 @@ on iOS 26 (`scripts/gen-goldens-sim.sh uikit --dump uikit/nav/` shows UIKit's ba
 - `NavigationPolishTests` cover each; no golden changes (the resting looks are the same).
 
 Open: the bar crossfading during an interactive pop, the title shrinking with the scroll, the
-tab bar sliding away with a push, tab bar badges and the More tab, appearance objects
-(accepted). (Toolbars and `UISearchController` in the bar landed: `Docs/elements/UIKit/Bars.md`,
+tab bar sliding away with a push, tab bar badges and the More tab, the appearances'
+backgrounds and back button looks. (Toolbars and `UISearchController` in the bar landed: `Docs/elements/UIKit/Bars.md`,
 `uikit/nav/toolbar`, `uikit/nav/search`.)
 
 ## UIPageViewController (`uikit/page/scroll`, `uikit/page/curl`, iPhone SE simulator, iOS 26, 2026-10-09)
@@ -149,10 +157,13 @@ Open: the curl of the paper and its shadow, a finger curling the page, two-page 
   10.75) whose centre sits 5.5 past the trailing edge of the 28 pt image box, 6 from the
   button's top, a 12 pt medium white label 4 in and 2 down; a count is round (21.5), text widens
   it (34 for "New"). The badge is the button's accessibility value.
-- `UITabBarAppearance` stays accepted without effect (the glass platter is drawn as it is).
+- `UITabBarAppearance` (2026-12-26): the stacked layout's normal, selected and disabled title
+  attributes and position, `iconColor`, `badgeBackgroundColor` and badge text attributes reach
+  the buttons (an item's own `badgeColor`, `titlePositionAdjustment` and badge attributes on
+  top); the background and selection indicator are kept (the glass platter is drawn as it is).
 
 Tier A exact, UIKit Tier C 1.75 %, Tier B within tolerance. `NavigationPolishTests.moreTabAndBadges`.
-Open: the Edit screen for reordering tabs, `UITabBarAppearance`'s colours, the badge in the
+Open: the Edit screen for reordering tabs, the inline layout appearances, the badge in the
 compact (landscape) bar.
 
 
@@ -196,7 +207,22 @@ top with a back button (the delegate's `topColumnForCollapsing…` returning `.p
 its column back. Frames exact in every state; UIKit Tier C ≤ 0.26 %, Tier B 11/11.
 `SplitViewControllerTests`.
 
-Open: the sidebar's pan gesture (`presentsWithGesture`), the inspector column,
+The sidebar pan (2026-12-27, `SplitViewSidebarPanTests`): with `presentsWithGesture` on and
+the split view expanded, a horizontal pan that starts within 20 pt of the primary's edge while
+a leading column is hidden reveals it, and a pan toward that edge that starts on a column
+laid over the secondary (dimming it) hides it; a tiled sidebar keeps its horizontal pans for
+its rows (swipe actions). On release, a pan past 40 % of the moving column's width or a flick
+faster than 500 pt/s commits through `show(_:)` / `hide(_:)` (so the delegate hears
+`willShow` / `willHide` and the mode follows the split behaviour); a shorter, slower one leaves
+the columns as they were. Three columns move one at a time: a reveal brings the supplementary,
+then the primary; a conceal hides the primary, then an overlaid supplementary. A pan that starts on the
+secondary, away from the edge or mostly vertical is not the split view's. A column whose stack
+has a screen to go back to keeps the edge for its back swipe, and a navigation controller's
+back swipe now begins only when there is a screen to go back to, as UIKit's does, so at a
+stack's root the edge reveals the sidebar. Not done: the column following the finger (it moves
+on release), a trailing primary's back-swipe interplay.
+
+Open: the inspector column,
 `twoDisplaceSecondary`'s slide (laid out as tiled), the mode transitions' animation, the
 sidebar background style, the primary's minimum and maximum from the width (automatic
 dimensions are the measured constants), three tiled columns' exact threshold.

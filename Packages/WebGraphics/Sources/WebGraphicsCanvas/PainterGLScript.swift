@@ -1653,8 +1653,10 @@ enum PainterGLScript {
         }
         let reach = 0;
         if (g.shadow) {
-          const sigma = g.shadow.radius * DPR;
-          const dx = g.shadow.dx * DPR, dy = g.shadow.dy * DPR;
+          // In device pixels under the transform the group opened in: the shadow turns, scales
+          // and mirrors with the view.
+          const sigma = g.shadow.radius * g.shadow.spread;
+          const dx = g.shadow.dx, dy = g.shadow.dy;
           reach = Math.ceil(sigma * 3) + Math.abs(dx) + Math.abs(dy);
           const sr = clampInts(r, W, H, Math.ceil(sigma * 3) + 1);
           const shadowSrc = sigma > 0 ? blur(src, sr, sigma) : src;
@@ -1808,7 +1810,8 @@ enum PainterGLScript {
             case 18: {
               const color = [buf[i++], buf[i++], buf[i++], buf[i++]];
               const radius = buf[i++], dx = buf[i++], dy = buf[i++];
-              pushLayer({ opacity: 1, shadow: { color, radius, dx, dy } });
+              const sm = layer.state.m;
+              pushLayer({ opacity: 1, shadow: { color, radius, dx: sm[0] * dx + sm[2] * dy, dy: sm[1] * dx + sm[3] * dy, spread: Math.max(Math.hypot(sm[0], sm[1]), Math.hypot(sm[2], sm[3])) } });
               break;
             }
             case 19: {

@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/dark\/hierarchy",
+  "frames" : {
+    "blue" : {
+      "height" : 20,
+      "width" : 232,
+      "x" : 16,
+      "y" : 40
+    },
+    "ofColor" : {
+      "height" : 20,
+      "width" : 232,
+      "x" : 16,
+      "y" : 96
+    },
+    "plain" : {
+      "height" : 20,
+      "width" : 232,
+      "x" : 16,
+      "y" : 68
+    },
+    "red" : {
+      "height" : 20,
+      "width" : 232,
+      "x" : 16,
+      "y" : 12
+    }
+  },
+  "size" : {
+    "height" : 128,
+    "width" : 264
+  }
+}
