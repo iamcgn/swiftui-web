@@ -111,5 +111,20 @@ and 7.86 % of pixels; now all exact, 0.00 %.
 | A flexible cell across two columns with `layoutPriority(1)`, beside a flexible column, in 180 | the span is served first with everything but the gap beside it (174): its 20 and 30 pt columns grow equally to 79 and 89, the flexible column keeps its cell's 20, the grid is 200 wide | the span stayed 56, the column took 118 |
 | The same span without a priority, the column with one | the column takes what is left | the same |
 
-Not measured: spacers of two priority levels above the default, a spacer and a flexible column
-of one raised priority, a spanning cell and a column of one raised priority, iOS.
+Priority pairs (`grid/priority-pairs`, macOS 27.0.1, 2026-12-27): eight grids, 38 probes,
+captured twice with identical frames and pixels. Before 8 probes off and 7.13 % of pixels; now
+all exact, 0.00 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| Spacers of priority 2, 1 and none, in 200 | the highest takes everything but the gaps (176), the others their 8 pt minimum | the same |
+| Spacers of 40 pt at least with priorities 1 and 2 | the higher takes 182, the lower its 40 | the same |
+| A spacer and a flexible column, both `layoutPriority(1)`, beside a 30 pt cell, in 200 | they share everything but the gaps: 94 each, the cell keeps its 30, the grid is 230 wide | 188 and 180 |
+| Two spacers of priority 1 around a 30 pt cell | 94 each | the same |
+| A flexible cell across two columns and a flexible column, both priority 1, in 180 | each column counts once: the column is 56, the span's 20 and 30 pt columns grow equally to 51 and 61 | the column took 168, the span stayed 56 |
+| A flexible column of priority -1 beside a plain one | 0 and everything left (158) | the same |
+| A priority on the first of three rows | it takes everything but the gaps and the fixed row (78), the flexible row 0 | the same |
+| A priority on one cell of a flexible column | the column takes everything, the other column its cell's 30 | the same |
+
+Not measured: a spacer of a raised priority beside a flexible column of a different raised
+priority, a span sharing a priority with one of the columns it covers, iOS.

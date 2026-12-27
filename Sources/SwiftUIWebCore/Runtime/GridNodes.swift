@@ -316,6 +316,9 @@ package struct _GridPlanner {
             for cell in row.cells where !cell.sizedHorizontally && cell.span == 1 && cell.flexibleWidth && !flexible[cell.column] && !cell.isSpacer { seemsFlexible[cell.column] = true }
         }
         var growsWide = false
+        let topSpacerPriority = widths.indices.filter { spacerColumn[$0] && !flexible[$0] }.map { spacerPriority[$0] }.max() ?? -Double.infinity
+        var topSpacers: [Int] = []
+        var spacerShare: CGFloat?
         if let available = proposal.width.flatMap({ $0.isFinite ? $0 - totalGaps : nil }) {
             let flexibleColumns = flexible.indices.filter { flexible[$0] }
             let squeezed = available < widths.reduce(0, +) - 0.0001 && widths.indices.contains { narrowest[$0] < widths[$0] }
@@ -335,6 +338,7 @@ package struct _GridPlanner {
                 // priority 1 over 20 and 30 pt columns in 168 makes them 79 and 89, and the
                 // flexible column beside it is left its cells' 20).
                 var claimed = Array(repeating: false, count: columns)
+                topSpacers = widths.indices.filter { spacerColumn[$0] && !flexible[$0] && spacerPriority[$0] == topSpacerPriority }
                 for level in Set(priority + flexibleSpans.map(\.priority)).sorted(by: >) {
                     if !widths.indices.contains(where: { priority[$0] == level }) {
                         for span in flexibleSpans where span.priority == level {
@@ -351,9 +355,23 @@ package struct _GridPlanner {
                         continue
                     }
                     let group = widths.indices.filter { priority[$0] == level && !claimed[$0] }
+                    let peers = level > 0 && level == topSpacerPriority ? topSpacers : []
                     let elastic = group.filter { flexible[$0] || seemsFlexible[$0] || narrowest[$0] < widths[$0] }
-                    var left = remaining - group.filter { !elastic.contains($0) }.reduce(0) { $0 + widths[$1] }
+                    var left = remaining - group.filter { !elastic.contains($0) && !peers.contains($0) }.reduce(0) { $0 + widths[$1] }
                     var count = elastic.count
+                    // Others of the same priority count in the sharing (measured,
+                    // `grid/priority-pairs`): each column a flexible cell of this priority
+                    // spans, which then takes what the columns leave (in 168 a flexible
+                    // column is 56 and a span over 20 and 30 pt columns makes them 51 and
+                    // 61), and each column of spacers of this priority when it is the
+                    // highest above the default (a spacer and a flexible column of priority
+                    // 1 in 188 are 94 each, beside a 30 pt cell that keeps its width).
+                    let spanned = Set(flexibleSpans.filter { $0.priority == level }.flatMap { Array($0.column..<($0.column + $0.span)) })
+                        .filter { !claimed[$0] && !group.contains($0) }
+                    if !elastic.isEmpty {
+                        count += spanned.count + peers.count
+                        if !peers.isEmpty { spacerShare = max(0, left / CGFloat(count)) }
+                    }
                     func stretch(_ c: Int) -> CGFloat { flexible[c] || seemsFlexible[c] ? .infinity : widths[c] - narrowest[c] }
                     func least(_ c: Int) -> CGFloat { seemsFlexible[c] ? .infinity : narrowest[c] }
                     for c in elastic.sorted(by: { stretch($0) != stretch($1) ? stretch($0) < stretch($1) : least($0) != least($1) ? least($0) < least($1) : $0 < $1 }) {
@@ -364,6 +382,17 @@ package struct _GridPlanner {
                         count -= 1
                     }
                     remaining = max(0, remaining - group.reduce(0) { $0 + widths[$1] })
+                    for span in flexibleSpans where span.priority == level && !elastic.isEmpty {
+                        let covered = Array(span.column..<(span.column + span.span)).filter { !claimed[$0] && !group.contains($0) }
+                        guard !covered.isEmpty else { continue }
+                        let extra = (remaining - covered.reduce(0) { $0 + widths[$1] }) / CGFloat(covered.count)
+                        for c in covered {
+                            if extra > 0 { widths[c] += extra }
+                            claimed[c] = true
+                            remaining -= widths[c]
+                        }
+                        remaining = max(0, remaining)
+                    }
                 }
             } else if let span = flexibleSpans.first {
                 // A flexible spanning cell fills the proposal; the extra spreads equally over its columns.
@@ -387,7 +416,7 @@ package struct _GridPlanner {
         let spacerColumns = widths.indices.filter { spacerColumn[$0] && !flexible[$0] }
         if let available = finiteAvailable, !spacerColumns.isEmpty {
             let shared = Self.spacerShares(spacerColumns, floors: spacerColumns.map { widths[$0] }, priorities: spacerColumns.map { spacerPriority[$0] },
-                                           leftover: available - withoutSpacers.reduce(0, +), available: available)
+                                           leftover: available - withoutSpacers.reduce(0, +), available: spacerShare.map { $0 * CGFloat(topSpacers.count) } ?? available)
             for (c, width) in zip(spacerColumns, shared) { widths[c] = width }
         }
         // A spacer across columns (one between rows) is offered the leftover and the gaps it

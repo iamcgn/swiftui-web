@@ -638,5 +638,117 @@ public enum GridFixtures {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities]
+    /// Priorities in the pairs `grid/spacer-priorities` left out: spacers of two raised levels
+    /// (and with minimums), a spacer and a flexible column of one raised level, two spacers of
+    /// one level, a spanning cell and a column of one level, a lowered priority, priorities
+    /// down a column of rows, and a priority on one cell of a flexible column.
+    public static let priorityPairs = Fixture("grid/priority-pairs", size: CGSize(width: 440, height: 400)) {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 16) {
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Cell(.red, 30, 20).probe("p1a")
+                        Spacer().layoutPriority(2).probe("p1two")
+                        Spacer().layoutPriority(1).probe("p1one")
+                        Spacer().probe("p1none")
+                        Cell(.blue, 30, 20).probe("p1b")
+                    }
+                }
+                .frame(width: 200, height: 40)
+                .border(.gray)
+                .probe("twoLevels")
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Cell(.red, 30, 20).probe("p2a")
+                        Spacer(minLength: 40).layoutPriority(1).probe("p2one")
+                        Spacer(minLength: 40).layoutPriority(2).probe("p2two")
+                        Cell(.blue, 30, 20).probe("p2b")
+                    }
+                }
+                .frame(width: 200, height: 40)
+                .border(.gray)
+                .probe("twoLevelMinimums")
+            }
+            HStack(alignment: .top, spacing: 16) {
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Cell(.red, 30, 20).probe("p3a")
+                        Spacer().layoutPriority(1).probe("p3spacer")
+                        Color.blue.layoutPriority(1).probe("p3colour")
+                    }
+                }
+                .frame(width: 200, height: 40)
+                .border(.gray)
+                .probe("spacerAndColumn")
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Spacer().layoutPriority(1).probe("p4first")
+                        Cell(.red, 30, 20).probe("p4a")
+                        Spacer().layoutPriority(1).probe("p4second")
+                    }
+                }
+                .frame(width: 200, height: 40)
+                .border(.gray)
+                .probe("equalSpacers")
+            }
+            HStack(alignment: .top, spacing: 16) {
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Color.red.gridCellColumns(2).layoutPriority(1).probe("p5span")
+                        Color.blue.layoutPriority(1).probe("p5b")
+                    }
+                    GridRow {
+                        Cell(.orange, 20, 14).probe("p5c")
+                        Cell(.purple, 30, 14).probe("p5d")
+                        Cell(.pink, 20, 14).probe("p5e")
+                    }
+                }
+                .frame(width: 180, height: 60)
+                .border(.gray)
+                .probe("spanAndColumn")
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Color.red.layoutPriority(-1).probe("p6low")
+                        Color.blue.probe("p6plain")
+                        Cell(.green, 30, 20).probe("p6c")
+                    }
+                }
+                .frame(width: 200, height: 40)
+                .border(.gray)
+                .probe("negativePriority")
+            }
+            HStack(alignment: .top, spacing: 16) {
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Color.red.layoutPriority(1).probe("p7top")
+                    }
+                    GridRow {
+                        Color.blue.probe("p7middle")
+                    }
+                    GridRow {
+                        Cell(.green, 30, 20).probe("p7bottom")
+                    }
+                }
+                .frame(width: 120, height: 90)
+                .border(.gray)
+                .probe("rowPriorities")
+                Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                    GridRow {
+                        Color.red.probe("p8a")
+                        Color.blue.probe("p8b")
+                    }
+                    GridRow {
+                        Color.green.layoutPriority(1).probe("p8c")
+                        Cell(.orange, 30, 20).probe("p8d")
+                    }
+                }
+                .frame(width: 200, height: 60)
+                .border(.gray)
+                .probe("priorityInColumn")
+            }
+        }
+        .padding(12)
+    }
+
+    public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans, forms, spacers, spacerPriorities, priorityPairs]
 }

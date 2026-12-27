@@ -151,6 +151,38 @@ import SwiftUIWebHeadless
         #expect(grid.size == CGSize(width: 150, height: 56), "\(grid)")
     }
 
+    /// Measured on macOS 27.0.1 (`grid/priority-pairs`): a spacer and a flexible column of one
+    /// raised priority share everything but the gaps; so do a flexible column and the columns
+    /// a flexible cell of its priority spans.
+    @Test func cellsOfOneRaisedPriorityShare() {
+        let r = Runtime()
+        r.mount(VStack(spacing: 0) {
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    Color.red.frame(width: 30, height: 20)._probe("fixed")
+                    Spacer().layoutPriority(1)._probe("spacer")
+                    Color.blue.layoutPriority(1)._probe("colour")
+                }
+            }.frame(width: 200, height: 40)
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    Color.red.gridCellColumns(2).layoutPriority(1)._probe("span")
+                    Color.blue.layoutPriority(1)._probe("column")
+                }
+                GridRow {
+                    Color.orange.frame(width: 20, height: 14)._probe("c")
+                    Color.purple.frame(width: 30, height: 14)._probe("d")
+                    Color.pink.frame(width: 20, height: 14)
+                }
+            }.frame(width: 180, height: 60)
+        })
+        r.layout(in: CGSize(width: 200, height: 100))
+        #expect(r.probeFrames["spacer"]!.width == 94 && r.probeFrames["colour"]!.width == 94 && r.probeFrames["fixed"]!.width == 30)
+        #expect(r.probeFrames["span"]!.width == 118 && r.probeFrames["column"]!.width == 56)
+        // The span's 20 and 30 pt columns grow equally, to 51 and 61.
+        #expect(abs(r.probeFrames["d"]!.midX - r.probeFrames["c"]!.midX - 62) < 0.001)
+    }
+
     @Test func aSpacerBesideAFlexibleColumnKeepsItsCellsWidth() {
         let r = Runtime()
         r.mount(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
