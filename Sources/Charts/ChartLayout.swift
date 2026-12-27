@@ -78,6 +78,11 @@ package struct _Scale {
     package var kind: _ScaleKind = .quantitative
     package var categories: [String] = []
     package var domain: ClosedRange<Double> = 0...1
+    /// A scrollable axis at rest shows a window of its domain: of the length given or a
+    /// third of the domain, from the domain's start or (a vertical axis) its end.
+    package var window: (length: Double?, fromEnd: Bool)?
+    /// The whole domain of a windowed scale, kept from its first finishing.
+    package var wholeDomain: ClosedRange<Double>?
     package var unit: Calendar.Component?
     package var ticks: [_Tick] = []
     package var customValues: [_PlotValue]?
@@ -222,6 +227,8 @@ package struct _ChartModel {
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
         y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
         x.calendar = calendar; y.calendar = calendar
+        if configuration.scrollableAxes.contains(.horizontal), x.kind == .quantitative { x.window = (configuration.xVisibleLength, false) }
+        if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true) }
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
         x.flipped = configuration.xReversed ?? false
@@ -588,6 +595,37 @@ package struct _ChartModel {
 
     /// Finalises a scale for an axis length: the nice domain and the ticks.
     package static func finish(_ scale: inout _Scale, length: CGFloat, marks: [AxisMarks]?, fixedDomain: Bool) {
+        // A scrollable axis at rest (measured, `charts/axis-styles`): without a visible domain
+        // it shows a third of its whole domain with the whole domain's marks (0 to 15 by 5
+        // shows 0 to 5); with one, that length marked as a domain of its own (4 of 0 to 15
+        // shows 0 to 4 by 1). A vertical axis shows its upper end.
+        if let window = scale.window, scale.kind == .quantitative, scale.transform == .linear {
+            var whole = scale
+            whole.window = nil
+            if let kept = scale.wholeDomain { whole.domain = kept }
+            finish(&whole, length: length, marks: marks, fixedDomain: fixedDomain && scale.wholeDomain == nil)
+            let low = whole.domain.lowerBound, high = whole.domain.upperBound
+            let shownLength = min(window.length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
+            if shownLength > 0 {
+                let shown = window.fromEnd ? (high - shownLength)...high : low...(low + shownLength)
+                var part = whole
+                part.domain = shown
+                if window.length != nil {
+                    finish(&part, length: length, marks: marks, fixedDomain: true)
+                } else {
+                    part.ticks = whole.ticks.compactMap { tick in
+                        guard let fraction = part.fraction(of: tick.value), fraction > -1e-6, fraction < 1 + 1e-6 else { return nil }
+                        var moved = tick
+                        moved.fraction = fraction
+                        return moved
+                    }
+                }
+                part.window = window
+                part.wholeDomain = whole.domain
+                scale = part
+                return
+            }
+        }
         let values = marks?.first?.values.kind ?? .automatic(desiredCount: nil)
         scale.length = length
         if scale.kind == .quantitative, scale.transform != .linear, finishTransformed(&scale, length: length, values: values, fixedDomain: fixedDomain) { return }

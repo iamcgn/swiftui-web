@@ -1141,7 +1141,7 @@ public enum ChartFixtures {
     /// The axes' own styles and a scrollable chart at rest (`charts/axis-styles`):
     /// `chartXAxisStyle` and `chartYAxisStyle` with a fill behind, a border and a height of
     /// their own, and `chartScrollableAxes` with a visible domain shorter than the data.
-    public static let axisStyles = Fixture("charts/axis-styles", size: CGSize(width: 520, height: 250)) {
+    public static let axisStyles = Fixture("charts/axis-styles", size: CGSize(width: 520, height: 360)) {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 PlotStyleChart().chartXAxisStyle { $0.background(Color.yellow.opacity(0.3)) }.frame(width: 160, height: 100).probe("xFilled")
@@ -1154,15 +1154,21 @@ public enum ChartFixtures {
                 ScrollableChart().chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 4).frame(width: 160, height: 100).probe("scrollable")
                 ScrollableChart().chartScrollableAxes(.horizontal).frame(width: 160, height: 100).probe("scrollableWhole")
             }
+            HStack(alignment: .top, spacing: 10) {
+                ScrollableChart(count: 8).chartScrollableAxes(.horizontal).frame(width: 160, height: 100).probe("scrollableEight")
+                ScrollableChart(count: 21).chartScrollableAxes(.horizontal).frame(width: 160, height: 100).probe("scrollableTwentyOne")
+                ScrollableChart(count: 12).chartScrollableAxes(.vertical).chartYVisibleDomain(length: 2).frame(width: 160, height: 100).probe("scrollableDown")
+            }
         }
         .padding(10)
         .probe("stack")
     }
 
     struct ScrollableChart: View {
+        var count = 12
         var body: some View {
             Chart {
-                ForEach(0..<12, id: \.self) { index in
+                ForEach(0..<count, id: \.self) { index in
                     LineMark(x: .value("X", Double(index)), y: .value("Y", Double(index % 4)))
                     PointMark(x: .value("X", Double(index)), y: .value("Y", Double(index % 4)))
                 }

@@ -419,6 +419,14 @@ package struct _ChartConfiguration {
     package var foregroundGradient: Gradient?
     package var foregroundGradientDomain: ClosedRange<Double>?
     package var plotStyle: ((ChartPlotContent) -> AnyView)?
+    /// `chartXAxisStyle` / `chartYAxisStyle`: a style around each axis's own view, which is
+    /// as large as the plot area.
+    package var xAxisStyle: ((ChartAxisContent) -> AnyView)?
+    package var yAxisStyle: ((ChartAxisContent) -> AnyView)?
+    /// `chartScrollableAxes` and the visible domains' lengths.
+    package var scrollableAxes: Axis.Set = []
+    package var xVisibleLength: Double?
+    package var yVisibleLength: Double?
     package var overlay: ((ChartProxy) -> AnyView)?
     package var background: ((ChartProxy) -> AnyView)?
     package var symbolScale: [(String, _SymbolShape)]?
@@ -476,15 +484,16 @@ extension View {
         _chart { $0.xAxis.visibility = visibility }
     }
 
-    /// Styles the x axis's own view (`.chartXAxisStyle { $0.frame(height: 40) }`): accepted, the
-    /// axis keeps its measured size.
+    /// Styles the x axis's own view. The view is as large as the plot area and lies under
+    /// the marks (measured, `charts/axis-styles`: a background fills the plot area, a border
+    /// runs around it). A size the style gives the axis is not followed.
     public func chartXAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
-        self
+        _chart { $0.xAxisStyle = { AnyView(content($0)) } }
     }
 
-    /// Styles the y axis's own view: accepted, as `chartXAxisStyle(content:)`.
+    /// Styles the y axis's own view, as `chartXAxisStyle(content:)`; it lies over the x axis's.
     public func chartYAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
-        self
+        _chart { $0.yAxisStyle = { AnyView(content($0)) } }
     }
 
     public func chartXAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View {
@@ -586,8 +595,14 @@ extension View {
     }
 
     /// Accepted; the scrolling, selection and gesture modifiers do nothing yet.
-    public func chartScrollableAxes(_ axes: Axis.Set) -> some View { self }
-    public func chartXVisibleDomain(length: some Numeric) -> some View { self }
+    /// The axes the chart scrolls along. At rest a scrollable axis of numbers shows the start
+    /// of its domain (the top of a vertical one): the visible domain's length, or a third of
+    /// the domain (measured, `charts/axis-styles`). Scrolling itself is not implemented.
+    public func chartScrollableAxes(_ axes: Axis.Set) -> some View { _chart { $0.scrollableAxes = axes } }
+    public func chartXVisibleDomain(length: some Numeric) -> some View {
+        let value = _chartLength(length)
+        return _chart { $0.xVisibleLength = value }
+    }
     public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View { self }
     public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View { self }
     public func chartScrollPosition(initialX: some Plottable) -> some View { self }
@@ -604,5 +619,12 @@ extension View {
 @MainActor @preconcurrency
 public struct ChartAxisContent: View {
     nonisolated init() {}
-    public var body: some View { EmptyView() }
+    public var body: some View { Color.clear }
+}
+
+/// A visible domain's length as a number.
+func _chartLength(_ length: some Numeric) -> Double? {
+    if let value = length as? any BinaryFloatingPoint { return Double(value) }
+    if let value = length as? any BinaryInteger { return Double(value) }
+    return nil
 }

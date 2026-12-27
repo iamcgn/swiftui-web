@@ -13,6 +13,24 @@
       "x" : 180,
       "y" : 130
     },
+    "scrollableDown" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 350,
+      "y" : 240
+    },
+    "scrollableEight" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 240
+    },
+    "scrollableTwentyOne" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 180,
+      "y" : 240
+    },
     "scrollableWhole" : {
       "height" : 100,
       "width" : 160,
@@ -20,7 +38,7 @@
       "y" : 130
     },
     "stack" : {
-      "height" : 230,
+      "height" : 340,
       "width" : 520,
       "x" : 0,
       "y" : 10
@@ -45,7 +63,7 @@
     }
   },
   "size" : {
-    "height" : 250,
+    "height" : 360,
     "width" : 520
   }
 }

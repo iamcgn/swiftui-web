@@ -126,8 +126,9 @@ struct _ChartBody: View {
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
-        let styled = configuration.plotStyle.map { style in model.isPie ? style(ChartPlotContent(content: AnyView(canvas))) : styledPlot(model, annotations: annotations, style: style) } ?? AnyView(canvas)
-        let ownsItsSize = configuration.plotStyle != nil && !model.isPie
+        let ownsItsSize = (configuration.plotStyle != nil || configuration.xAxisStyle != nil || configuration.yAxisStyle != nil) && !model.isPie
+        let styled = ownsItsSize ? styledPlot(model, annotations: annotations, style: configuration.plotStyle ?? { AnyView($0) })
+            : configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
@@ -207,7 +208,8 @@ struct _ChartBody: View {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
         let titles = annotations.filter { $0.id == "axis.x" || $0.id == "axis.y" }
-        let layout = _ChartPlotLayout(placed: placed, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
+        let under = [configuration.xAxisStyle, configuration.yAxisStyle].compactMap { $0 }
+        let layout = _ChartPlotLayout(placed: placed, underlays: under.count, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
             let recorder = _GraphicsRecorder(environment: environment, textEngine: Runtime.hostTextEngine ?? ZeroTextEngine(), scale: 1)
             var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: GraphicsContext(recorder: recorder), size: size)
             painter.layer = .none
@@ -216,6 +218,8 @@ struct _ChartBody: View {
             return painter.plot
         }
         return AnyView(layout {
+            // The axes' own styles, the x axis's under the y axis's, both under the axes.
+            ForEach(Array(under.enumerated()), id: \.offset) { entry in entry.element(ChartAxisContent()) }
             axes
             style(ChartPlotContent(content: AnyView(marks)))
             // The titles, to be measured only.
@@ -333,36 +337,40 @@ final class _ChartPlotPlace: @unchecked Sendable {
 /// then it is that and the axes' room around it.
 struct _ChartPlotLayout: Layout {
     let placed: _ChartPlotPlace
+    /// How many views come first that lie under the axes, each over the plot area.
+    var underlays = 0
     let hasXTitle: Bool, hasYTitle: Bool
     /// The plot's frame in a chart of a size, given the titles' sizes.
     let plot: @MainActor (CGSize, [Axis: CGSize]) -> CGRect
 
     private func titleSizes(_ subviews: Subviews) -> [Axis: CGSize] {
         var sizes: [Axis: CGSize] = [:]
-        var index = 2
+        var index = underlays + 2
         if hasXTitle, index < subviews.count { sizes[.horizontal] = subviews[index].sizeThatFits(.unspecified); index += 1 }
         if hasYTitle, index < subviews.count { sizes[.vertical] = subviews[index].sizeThatFits(.unspecified) }
         return sizes
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count >= 2 else { return .zero }
+        guard subviews.count >= underlays + 2 else { return .zero }
         let offered = CGSize(width: max(proposal.width ?? 100, 1), height: max(proposal.height ?? 100, 1))
         let finite = CGSize(width: offered.width.isFinite ? offered.width : 100, height: offered.height.isFinite ? offered.height : 100)
         let area = _runOnMainActor((plot, finite, titleSizes(subviews))) { $0.0($0.1, $0.2) }
         let across = finite.width - area.width, down = finite.height - area.height
-        let own = subviews[1].sizeThatFits(ProposedViewSize(width: offered.width.isFinite ? area.width : .infinity, height: offered.height.isFinite ? area.height : .infinity))
+        let own = subviews[underlays + 1].sizeThatFits(ProposedViewSize(width: offered.width.isFinite ? area.width : .infinity, height: offered.height.isFinite ? area.height : .infinity))
         return CGSize(width: own.width.isFinite ? max(own.width + across, 1) : .infinity, height: own.height.isFinite ? max(own.height + down, 1) : .infinity)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count >= 2 else { return }
+        guard subviews.count >= underlays + 2 else { return }
         let area = _runOnMainActor((plot, bounds.size, titleSizes(subviews))) { $0.0($0.1, $0.2) }
         placed.chart = bounds.size
         placed.plot = area
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        subviews[1].place(at: CGPoint(x: bounds.minX + area.minX, y: bounds.minY + area.minY), proposal: ProposedViewSize(area.size))
-        for subview in subviews.dropFirst(2) { subview.place(at: bounds.origin, proposal: .unspecified) }
+        let corner = CGPoint(x: bounds.minX + area.minX, y: bounds.minY + area.minY)
+        for subview in subviews.prefix(underlays) { subview.place(at: corner, proposal: ProposedViewSize(area.size)) }
+        subviews[underlays].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        subviews[underlays + 1].place(at: corner, proposal: ProposedViewSize(area.size))
+        for subview in subviews.dropFirst(underlays + 2) { subview.place(at: bounds.origin, proposal: .unspecified) }
     }
 }
 
@@ -534,7 +542,7 @@ package struct _ChartPainter {
     var model: _ChartModel
     let configuration: _ChartConfiguration
     let labelFont: Font
-    let context: GraphicsContext
+    var context: GraphicsContext
     let size: CGSize
     /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
     /// marks alone, or nothing (the geometry is found and kept in `plot`).
@@ -676,7 +684,20 @@ package struct _ChartPainter {
         // symbol covers the label behind it).
         self.plot = plot
         if !model.isPie, layer == .all || layer == .axes { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
-        if layer == .all || layer == .marks { paintMarks(geometry, annotating: true) }
+        if layer == .all || layer == .marks {
+            // Along a scrollable axis the marks end at the plot's edges (measured,
+            // `charts/axis-styles`: a point on the edge is cut in half; across it, a point on
+            // the plot's top is whole).
+            let across = model.x.window != nil, down = model.y.window != nil
+            let whole = context
+            if across || down {
+                let far: CGFloat = 100_000
+                context.clip(to: Path(CGRect(x: across ? plot.minX : -far, y: down ? plot.minY : -far,
+                                             width: across ? plot.width : 2 * far, height: down ? plot.height : 2 * far)))
+            }
+            paintMarks(geometry, annotating: true)
+            context = whole
+        }
     }
 
     /// How far the annotations that resolve their own overflow stick out of the plot along
@@ -995,14 +1016,28 @@ package struct _ChartPainter {
         return .color(_ChartModel.defaultColor)
     }
 
-    private func withOpacity(_ r: _MarkRecord, _ body: (GraphicsContext) -> Void) {
-        if r.opacity < 1 {
-            var faded = context
-            faded.opacity *= r.opacity
-            body(faded)
-        } else {
-            body(context)
+    /// Runs a mark's drawing with the mark's opacity, shadow, blur and, for a mark with a
+    /// frame, its clip shape (measured, `charts/mark-effects`).
+    private func withOpacity(_ r: _MarkRecord, frame: CGRect? = nil, _ body: (GraphicsContext) -> Void) {
+        guard r.opacity < 1 || r.shadow != nil || r.blur > 0 || (r.clipShape != nil && frame != nil) else { return body(context) }
+        var changed = context
+        if r.opacity < 1 { changed.opacity *= r.opacity }
+        if let shadow = r.shadow { changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
+        if r.blur > 0 { changed.addFilter(.blur(radius: r.blur)) }
+        if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
+        body(changed)
+    }
+
+    /// Fills a mark's outline with its style: across the outline's own box, or across the
+    /// plot area with `alignsMarkStylesWithPlotArea` (the outline is then a clip).
+    private func fillStyled(_ path: Path, for record: _MarkRecord, in context: GraphicsContext) {
+        guard record.alignsStyleWithPlot, record.style != nil, plot.width > 0, plot.height > 0 else {
+            context.fill(path, with: shading(record))
+            return
         }
+        var clipped = context
+        clipped.clip(to: path)
+        clipped.fill(Path(plot), with: shading(record))
     }
 
     /// A sector: its share of the sum of the sectors' angles, clockwise from the top in the
@@ -1036,7 +1071,7 @@ package struct _ChartPainter {
             guard let (x0, x1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: r.width, inside: false, records: model.records, axis: .horizontal),
                   let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: false, records: model.records, axis: .vertical) else { return nil }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect
         }
         else if model.x.isNominal, xValue != nil { horizontalBand = true }
@@ -1045,7 +1080,7 @@ package struct _ChartPainter {
             // A rectangle between four values.
             guard let x0 = geometry.x(model, r.xStart!), let x1 = geometry.x(model, r.xEnd!), let y0 = geometry.y(model, r.yStart!), let y1 = geometry.y(model, r.yEnd!) else { return nil }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect
         }
         else if r.kind == .rectangle, (r.xStart != nil && r.xEnd != nil && yValue == nil) || (r.yStart != nil && r.yEnd != nil && xValue == nil) {
@@ -1060,7 +1095,7 @@ package struct _ChartPainter {
                 y0 = a; y1 = b
             }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect
         }
         else if r.xStart != nil, r.xEnd != nil { horizontalBand = false }
@@ -1103,7 +1138,7 @@ package struct _ChartPainter {
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in fillBar(rect, for: r, towards: yEnd <= yStart ? .top : .bottom, in: ctx) }
+            withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: yEnd <= yStart ? .top : .bottom, in: ctx) }
         } else if let yv = yValue {
             guard let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical).map({ ($0.0, $0.1) }) else { return nil }
             var xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX
@@ -1126,7 +1161,7 @@ package struct _ChartPainter {
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in fillBar(rect, for: r, towards: xEnd >= xStart ? .trailing : .leading, in: ctx) }
+            withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: xEnd >= xStart ? .trailing : .leading, in: ctx) }
         } else {
             return nil
         }
@@ -1193,7 +1228,7 @@ package struct _ChartPainter {
         let path = barPath(rect, for: record, towards: edge)
         let sideways = edge == .leading || edge == .trailing
         guard sideways || record.sharesStack else {
-            context.fill(path, with: shading(record))
+            fillStyled(path, for: record, in: context)
             return
         }
         var outer = rect
@@ -1210,7 +1245,7 @@ package struct _ChartPainter {
         }
         var clipped = context
         clipped.clip(to: barPath(outer, for: record, towards: edge))
-        clipped.fill(path, with: shading(record))
+        fillStyled(path, for: record, in: clipped)
     }
 
     /// Bars round the corners at their value end only (measured: a 4 pt radius leaves the

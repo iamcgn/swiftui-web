@@ -99,6 +99,13 @@ public struct _MarkRecord {
     package var pointEnd: CGFloat?
     package var annotations: [_Annotation] = []
     package var zIndex: Double = 0
+    /// `shadow(color:radius:x:y:)`, `blur(radius:)` and `clipShape(_:style:)` on the mark, and
+    /// `alignsMarkStylesWithPlotArea(_:)`: the style laid out across the plot area.
+    package var shadow: (color: Color, radius: CGFloat, x: CGFloat, y: CGFloat)?
+    package var blur: CGFloat = 0
+    package var clipShape: (@Sendable (CGRect) -> Path)?
+    package var clipsEvenOdd = false
+    package var alignsStyleWithPlot = false
     /// A sector's share of the circle and its radii and inset (`SectorMark`).
     package var angle: _PlotValue?
     package var innerRadius: MarkDimension = .automatic
@@ -673,10 +680,20 @@ extension ChartContent {
     /// Leaves the mark out of what assistive technology reads.
     public func accessibilityHidden(_ hidden: Bool) -> some ChartContent { _modified { $0.accessibility.hidden = hidden } }
     public func accessibilityIdentifier(_ identifier: String) -> some ChartContent { _modified { $0.accessibility.identifier = identifier } }
-    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some ChartContent { _modified { _ in } }
-    public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { _modified { _ in } }
-    public func blur(radius: CGFloat) -> some ChartContent { _modified { _ in } }
-    public func alignsMarkStylesWithPlotArea(_ aligns: Bool = true) -> some ChartContent { _modified { _ in } }
+    /// Clips the mark to a shape in the mark's own frame (measured, `charts/mark-effects`: a
+    /// bar under a capsule has round ends, a square one is a circle).
+    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some ChartContent {
+        let outline = AnyShape(shape)
+        return _modified { $0.clipShape = { outline.path(in: $0) }; $0.clipsEvenOdd = style.isEOFilled }
+    }
+    /// A shadow under the mark.
+    public func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent {
+        _modified { $0.shadow = (color, radius, x, y) }
+    }
+    /// Blurs the mark.
+    public func blur(radius: CGFloat) -> some ChartContent { _modified { $0.blur = radius } }
+    /// Lays the mark's style out across the plot area instead of the mark's own frame.
+    public func alignsMarkStylesWithPlotArea(_ aligns: Bool = true) -> some ChartContent { _modified { $0.alignsStyleWithPlot = aligns } }
 }
 
 /// Passed to an annotation's content closure (the context's members are reserved).

@@ -172,6 +172,48 @@ import Charts
         #expect(firstLabel >= 0 && firstLabel < index, "labels \(firstLabel), fill \(index)")
     }
 
+    /// A scrollable axis at rest shows the start of its domain (`charts/axis-styles`): the
+    /// visible length marked as a domain of its own, or a third of the whole domain with the
+    /// whole domain's marks.
+    @Test func aScrollableAxisShowsItsStart() {
+        func labels(_ length: Int?) -> [String] {
+            let chart = Chart {
+                ForEach(0..<12, id: \.self) { index in LineMark(x: .value("X", Double(index)), y: .value("Y", Double(index % 4))) }
+            }.chartYAxis(.hidden).chartScrollableAxes(.horizontal)
+            let (_, commands) = length.map { render(chart.chartXVisibleDomain(length: $0), size: CGSize(width: 160, height: 100)) } ?? render(chart, size: CGSize(width: 160, height: 100))
+            return drawn(commands)
+        }
+        // 0...4 by 1; the label of the mark on the plot's end has no room.
+        #expect(labels(4) == ["0", "1", "2", "3"])
+        // A third of 0...15, marked by 5.
+        #expect(labels(nil) == ["0"])
+        var scale = _Scale()
+        scale.domain = 0...11
+        scale.window = (nil, true)
+        _ChartModel.finish(&scale, length: 100, marks: nil, fixedDomain: false)
+        #expect(scale.domain == 10...15 && scale.wholeDomain == 0...15 && scale.ticks.map(\.label) == ["10", "15"], "\(scale.domain) \(scale.ticks.map(\.label))")
+        // Finishing again starts from the whole domain.
+        _ChartModel.finish(&scale, length: 100, marks: nil, fixedDomain: false)
+        #expect(scale.domain == 10...15)
+    }
+
+    /// A mark's shadow, blur and clip shape reach the canvas, and a style aligned with the
+    /// plot area fills the plot through the mark's outline (`charts/mark-effects`).
+    @Test func marksTakeEffects() {
+        func kinds(_ content: some ChartContent) -> [String] {
+            let (_, commands) = render(Chart { content }.chartXAxis(.hidden).chartYAxis(.hidden), size: CGSize(width: 120, height: 100))
+            return commands.map { String(String(describing: $0).prefix { $0 != "(" && $0 != " " }) }
+        }
+        let bar = BarMark(x: .value("X", "a"), y: .value("Y", 1))
+        let plain = kinds(bar)
+        #expect(kinds(bar.shadow(radius: 3)).count > plain.count)
+        #expect(kinds(bar.blur(radius: 3)).count > plain.count)
+        #expect(kinds(bar.clipShape(Circle())).count > plain.count)
+        let aligned = kinds(bar.foregroundStyle(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)).alignsMarkStylesWithPlotArea())
+        let own = kinds(bar.foregroundStyle(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)))
+        #expect(aligned.count > own.count, "\(aligned) \(own)")
+    }
+
     /// A band's label keeps to its band, cut short with an ellipsis (`charts/band-labels`).
     @Test func aBandsLabelKeepsToItsBand() {
         func labels(width: CGFloat) -> [String] {

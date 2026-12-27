@@ -28,7 +28,8 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `AxisMarkValues.automatic(desiredCount:)` and `automatic(minimumStride:desiredCount:roundLowerBound:roundUpperBound:)` (marks at least the stride apart, an integer or fractional stride; a bound left unrounded stays at the data), `chartXScale` / `chartYScale(domain: .automatic(includesZero: false))` (a numeric scale fitted to the data), `AxisMarks` content with `if` / `switch` / loops, `AxisMarkPreset.inset`, `foregroundStyle` on grid lines, ticks and labels (colours) | implemented (`inset` is drawn as the default; `font` and `offset` on axis marks accepted) |
 | `chartXScale` / `chartYScale(range: .plotDimension(...))` | accepted, the padding is not applied |
 | Temporal axes: the domain is the data's extent; marks at the stride whose count is nearest four (minutes to centuries), labelled "2026", "Jan", "Jan 18", "7 AM" | implemented (measured, `charts/date-axis`; minutes, a year beside a month and other locales not measured) |
-| `chartScrollableAxes`, `chartXSelection`, `chartGesture`, `chartXVisibleDomain`, the accessibility modifiers, `clipShape`, `shadow`, `blur` on marks | accepted, no effect |
+| `chartXSelection`, `chartGesture`, `chartScrollPosition`, the accessibility modifiers | accepted, no effect |
+| `clipShape`, `shadow`, `blur` and `alignsMarkStylesWithPlotArea` on marks; `chartXAxisStyle` / `chartYAxisStyle`; `chartScrollableAxes` with `chartXVisibleDomain` / `chartYVisibleDomain` at rest | implemented as measured (`charts/mark-effects`, `charts/axis-styles`, below); scrolling itself is not |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
 | `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default x marks run their dashed line on through the labels' block, the default y marks draw no tick (`charts/bar`, `charts/stacking`) |
 | `MapKit`-style `chartPlotStyle` gestures, label collision strategies (`AxisValueLabelCollisionResolution`) beyond the measured dropping and cutting of labels | missing |
@@ -553,6 +554,42 @@ the whole chart and, where the plot is, the styled view holding the marks. The c
 is the styled plot's and the axes' room around it. Sector charts keep the style around the
 whole chart (not measured). Not measured: a plot style with a legend at a side, padding in a
 plot style, axis titles with a sized plot (the titles are measured for the room), iOS.
+
+Effects on marks (macOS 27.0.1, `charts/mark-effects`, 2026-12-27, six charts of bars,
+captured twice, identical; 9.08 % of pixels before, 0.19 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.shadow(color:radius:x:y:)` | each bar casts the shadow | none |
+| `.blur(radius:)` of 0, 2 and 4 | each bar blurred by its own radius | none |
+| `.clipShape(Capsule())` | each bar cut to the shape in its own frame (a square bar is a circle) | none |
+| `.zIndex(-1)` on the middle of three overlapping bars | under its neighbours | the same |
+| a `LinearGradient` style | across each bar's own box | the same |
+| the same with `.alignsMarkStylesWithPlotArea()` | across the plot area: each bar shows its part | across each bar |
+
+The effects are the canvas's filters and clip on the mark's drawing; an aligned style fills
+the plot area through the mark's outline. The clip shape and the aligned style are applied
+to bars and rectangles (the marks with a frame); shadow and blur to every mark. Not
+measured: the effects on lines, areas, points and sectors, a shadow together with a clip,
+iOS.
+
+The axes' own styles and scrollable axes at rest (macOS 27.0.1, `charts/axis-styles`,
+2026-12-27, nine charts, captured twice, identical; 0.78 % of pixels now; 18.65 % before on
+the first six charts, the last three were not compared before):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `chartXAxisStyle { $0.background(tint) }`, the same on y | the tint over the plot area: an axis's view is as large as the plot, under the marks | nothing |
+| a border on each | around the plot area, the y axis's over the x axis's, bars over both | nothing |
+| `chartXAxisStyle { $0.frame(height: 40) }` | a 40 pt view at the plot's top; the x labels are gone and the plot takes their room | the view the same, the labels kept (not reproduced) |
+| `chartScrollableAxes(.horizontal)`, `chartXVisibleDomain(length: 4)`, x from 0 to 11 | the axis shows 0 to 4 marked by 1; marks end at the plot's sides (a point on the edge is half), not at its top | the whole domain |
+| scrollable, no visible domain: 12, 8 and 21 values | a third of the whole domain (5 of 0...15, 2.67 of 0...8, 6.67 of 0...20) with the whole domain's marks | the whole domain |
+| `chartScrollableAxes(.vertical)`, `chartYVisibleDomain(length: 2)`, y from 0 to 3 | the upper end, 1.0 to 3.0 by 0.5; marks end at the plot's top and bottom | the whole domain |
+
+Not reproduced: the label on the lower edge of a vertically scrolled axis is cut by the
+edge (ours draws it whole); an axis style's own size. Not implemented: scrolling (the chart
+stays at rest), `chartScrollPosition`, scrollable band and date axes (shown whole). Not
+measured: iOS.
 
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 
