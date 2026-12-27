@@ -707,8 +707,38 @@ Seven charts of 288 × 90, captured twice with identical pixels. Before 20.47 % 
 | Colours by one value and symbols by another | one row: the colours' entries as dots, then the symbols' in the plain blue | the colours only |
 | Colours and `symbolSize(by:)` | one row: the colours' entries, then the sizes' circles; the row is as high as the largest | the sizes in a row of their own |
 
-Not measured: a legend with line styles of other values than the colours (placed after the
-symbols by the same rule), a side legend's columns when the chart's height is not fixed, iOS.
+Legends with line styles of other values are in `charts/legend-mixes`, below. Not measured:
+a side legend's columns when the chart's height is not fixed, iOS.
+
+## Legends of several scales, and symbols on lines (macOS 27.0.1, `charts/legend-mixes` and `charts/line-symbols`, 2026-12-27)
+
+Two fixtures of four charts each, 288 pt wide, each captured twice with identical pixels.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| Colours by one value, line styles by another | one row: the colours' dots, then the styles' strokes in the plain blue | the same |
+| Colours, symbols and line styles of three values | colours, symbols, line styles, in that order | the same |
+| A legend that wraps | rows break by the entries' own widths; then every column is as wide as its widest entry ("A" over "attic" is as wide as "attic"; "A" over a 41 pt circle and "40" likewise). A first row widened that way runs past the chart's edge (10 pt here) and the chart is not widened or moved for it | each row packed by itself |
+| `symbol(by:)` on lines | circle, square, triangle, diamond, pentagon, then the circle again (nine lines) | the points' order (circle, cross, triangle, plus …) |
+| The same value on lines and points of one chart | the lines take their five, the points the points' seven; the legend shows the lines' | one order for both |
+| A symbol on a line: circle, square, triangle, diamond, pentagon | an outline: 2 pt of the line's colour inside the symbol's edge (an 8 pt circle has a 4 pt hole, a 14.3 pt one a 10.3 pt hole), and the line is not drawn inside it: the hole is clear, not white | filled |
+| A cross given to a line | filled, over the line | the same |
+| The lines' symbols in the legend | filled | the same |
+| The pentagon | 9 pt wide and 8.6 pt high in the 8 pt box, its bounds centred | 7.6 pt wide, its centre in the middle |
+
+Ours now: `charts/legend-mixes` 0.47 % of pixels (4.89 % before), `charts/line-symbols` 1.81 %
+(2.49 % before), `charts/legend-wraps` 0.89 to 0.82 %. Tier A exact for both.
+
+What is left in `charts/line-symbols`, measured and not reproduced: in the charts with a legend
+Apple's lines sit up to 0.1 pt higher than ours, more the nearer the value is to zero (a line
+from 20 to 50 by 0.1 pt, one from 40 to 75 by 0.04 pt), as if the plot's bottom edge were
+0.13 pt higher while the grid lines, on whole pixels, agree. The chart without a legend has no
+such offset. Shallow lines turn that into edge pixels along their whole length, most of the
+1.81 %. The square's outline is a quarter of a point narrower in Apple's.
+
+Not measured: a plus or an asterisk given to a line (ours: filled, as the cross), a symbol
+scale of the chart's own on lines (ours: outlines of the shapes it gives), a line through
+another line's symbol (ours draws it; only a line's own symbols cut it), symbols on areas, iOS.
 
 ## Areas and rectangles, more forms (macOS 27.0.1, `charts/more-mark-forms`, 2026-12-27)
 

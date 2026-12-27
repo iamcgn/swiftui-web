@@ -386,7 +386,11 @@ package struct _LegendFlow: Layout {
 
     package init(column: Bool = false) { self.column = column }
 
-    private func rows(_ subviews: Subviews, width: CGFloat?) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
+    /// The entries break into rows by their own widths; then each column is as wide as its
+    /// widest entry, which can carry a row past the chart's edge (measured,
+    /// `charts/legend-mixes`: "A" over "attic" is as wide as "attic", and a row of six ends
+    /// 10 pt past the chart).
+    private func rows(_ subviews: Subviews, width: CGFloat?) -> (rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)], widths: [CGFloat]) {
         var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = []
         var x: CGFloat = 0
         for (index, subview) in subviews.enumerated() {
@@ -399,7 +403,9 @@ package struct _LegendFlow: Layout {
             rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
             x += size.width + Self.spacing
         }
-        return rows
+        let count = rows.map(\.items.count).max() ?? 0
+        let widths = (0..<count).map { column in rows.compactMap { $0.items.count > column ? $0.items[column].size.width : nil }.max() ?? 0 }
+        return (rows, widths)
     }
 
     private func columns(_ subviews: Subviews, height: CGFloat?) -> [(items: [(index: Int, size: CGSize)], width: CGFloat, height: CGFloat)] {
@@ -423,10 +429,12 @@ package struct _LegendFlow: Layout {
             let columns = columns(subviews, height: proposal.height.flatMap { $0.isFinite ? $0 : nil })
             return CGSize(width: columns.reduce(0) { $0 + $1.width } + Self.spacing * CGFloat(max(columns.count - 1, 0)), height: columns.map(\.height).max() ?? 0)
         }
-        let rows = rows(subviews, width: proposal.width)
-        let width = rows.map { $0.items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max($0.items.count - 1, 0)) }.max() ?? 0
+        let (rows, widths) = rows(subviews, width: proposal.width)
+        let width = rows.count == 1 ? rows[0].items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max(rows[0].items.count - 1, 0))
+            : widths.reduce(0, +) + Self.spacing * CGFloat(max(widths.count - 1, 0))
         let height = rows.reduce(0) { $0 + $1.height } + Self.spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
+        // A row that its columns carry past the chart's edge does not widen the chart.
+        return CGSize(width: proposal.width.map { min(width, max($0, 0)) } ?? width, height: height)
     }
 
     package func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -444,11 +452,12 @@ package struct _LegendFlow: Layout {
             return
         }
         var y = bounds.minY
-        for row in rows(subviews, width: bounds.width) {
+        let (rows, widths) = rows(subviews, width: bounds.width)
+        for row in rows {
             var x = bounds.minX
-            for item in row.items {
+            for (column, item) in row.items.enumerated() {
                 subviews[item.index].place(at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
-                x += item.size.width + Self.spacing
+                x += (rows.count == 1 ? item.size.width : widths[column]) + Self.spacing
             }
             y += row.height + Self.spacing
         }
@@ -518,9 +527,13 @@ func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
         let t = r * 0.625
         for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
     case .pentagon:
+        // 9 pt wide in the 8 pt box, its bounds centred on the box's centre (measured from the
+        // legend of `charts/line-symbols`).
+        let radius = r * 1.183
+        let middle = c.y + radius * 0.0955
         for i in 0..<5 {
             let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5
-            let p = CGPoint(x: c.x + r * CGFloat(_cos(Double(angle))), y: c.y + r * CGFloat(_sin(Double(angle))))
+            let p = CGPoint(x: c.x + radius * CGFloat(_cos(Double(angle))), y: middle + radius * CGFloat(_sin(Double(angle))))
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         path.closeSubpath()
@@ -1538,6 +1551,15 @@ package struct _ChartPainter {
         return rect
     }
 
+    /// Whether a line draws this record's symbol as an outline.
+    static func isHollowOnLine(_ r: _MarkRecord) -> Bool {
+        guard r.symbolView == nil, r.customSymbol == nil else { return false }
+        switch r.symbol {
+        case .circle, .square, .triangle, .diamond, .pentagon: return true
+        case .cross, .plus, .asterisk: return false
+        }
+    }
+
     /// A record's symbol in `rect`: its view, its own shape or a basic symbol.
     private func paintSymbol(_ r: _MarkRecord, in rect: CGRect) {
         if r.symbolView != nil {
@@ -1644,10 +1666,36 @@ package struct _ChartPainter {
         var frame = upper.boundingRect
         if kind == .line {
             let style = first.lineStyle ?? StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-            withOpacity(first) { ctx in ctx.stroke(upper, with: shading(first), style: style) }
+            // A line's symbols with an inside (circle, square, triangle, diamond, pentagon) are
+            // outlines, 2 pt drawn inside the symbol's edge, and the line is not drawn within
+            // them; a cross, a plus and an asterisk are filled over the line (measured,
+            // `charts/line-symbols`).
+            var symbols: [(record: _MarkRecord, rect: CGRect)] = []
             for (p, r) in zip(points, pointRecords) where r.symbolSize != nil || r.symbolView != nil {
                 let d = symbolDiameter(r)
-                paintSymbol(r, in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
+                symbols.append((r, CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)))
+            }
+            let hollow = symbols.filter { Self.isHollowOnLine($0.record) && $0.rect.width > 0 }
+            withOpacity(first) { ctx in
+                var ctx = ctx
+                if !hollow.isEmpty {
+                    var outside = Path(upper.boundingRect.union(geometry.plot).insetBy(dx: -style.lineWidth - 64, dy: -style.lineWidth - 64))
+                    for symbol in hollow { outside.addPath(_symbolPath(symbol.record.symbol, in: symbol.rect)) }
+                    ctx.clip(to: outside, style: FillStyle(eoFill: true))
+                }
+                ctx.stroke(upper, with: shading(first), style: style)
+            }
+            for symbol in symbols {
+                if Self.isHollowOnLine(symbol.record) {
+                    let path = _symbolPath(symbol.record.symbol, in: symbol.rect)
+                    withOpacity(symbol.record) { ctx in
+                        var ctx = ctx
+                        ctx.clip(to: path)
+                        ctx.stroke(path, with: shading(symbol.record), style: StrokeStyle(lineWidth: 4))
+                    }
+                } else {
+                    paintSymbol(symbol.record, in: symbol.rect)
+                }
             }
             frame = frame.insetBy(dx: -style.lineWidth / 2, dy: -style.lineWidth / 2)
         } else {

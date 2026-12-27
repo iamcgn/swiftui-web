@@ -310,6 +310,74 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// Legends of line styles with other scales (`charts/legend-mixes`): colours by one value
+    /// and line styles by another, line styles and symbols of different values, all three, and
+    /// line styles with sizes.
+    public static let legendMixes = Fixture("charts/legend-mixes", size: CGSize(width: 320, height: 640)) {
+        VStack(spacing: 12) {
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .lineStyle(by: .value("Wired", reading.sensor == "B" ? "wireless" : "wired"))
+            }
+            .probe("coloursAndStyles")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .lineStyle(by: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Wired", reading.sensor == "B" ? "wireless" : "wired"))
+            }
+            .probe("stylesAndSymbols")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Wired", reading.sensor == "B" ? "wireless" : "wired"))
+                    .lineStyle(by: .value("Room", reading.sensor == "C" ? "attic" : "hall"))
+            }
+            .probe("allThree")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .lineStyle(by: .value("Sensor", reading.sensor))
+                PointMark(x: .value("X", reading.x), y: .value("Y", reading.y))
+                    .symbolSize(by: .value("Weight", reading.weight))
+            }
+            .probe("stylesAndSizes")
+        }
+        .padding(16)
+    }
+
+    /// Symbols on lines (`charts/line-symbols`): nine lines with a symbol each by a value, a
+    /// line with a symbol given, lines and points sharing a symbol scale, and symbols by a
+    /// value on lines with a size.
+    public static let lineSymbols = Fixture("charts/line-symbols", size: CGSize(width: 320, height: 560)) {
+        VStack(spacing: 12) {
+            Chart(0..<18, id: \.self) { index in
+                LineMark(x: .value("X", index / 9), y: .value("Y", index % 9 + index / 9), series: .value("Kind", "K\(index % 9)"))
+                    .symbol(by: .value("Kind", "K\(index % 9)"))
+            }
+            .probe("order")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(reading.sensor == "A" ? BasicChartSymbolShape.circle : reading.sensor == "B" ? .square : .cross)
+            }
+            .probe("given")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+                PointMark(x: .value("X", reading.x + 0.5), y: .value("Y", reading.y))
+                    .symbol(by: .value("Sensor", reading.sensor))
+            }
+            .probe("withPoints")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+                    .symbolSize(160)
+            }
+            .probe("sized")
+        }
+        .padding(16)
+    }
+
     /// Two series of bars, for the legend's places.
     struct LegendChart: View {
         var body: some View {
@@ -2276,7 +2344,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

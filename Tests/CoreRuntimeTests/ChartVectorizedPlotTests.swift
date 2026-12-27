@@ -189,6 +189,55 @@ private let plotSales = [
         // 88 tall: four rows.
         #expect(runtime.probeFrames["flow"]?.size == CGSize(width: 76, height: 88), "\(String(describing: runtime.probeFrames["flow"]))")
     }
+    /// `charts/legend-mixes`: rows break by the entries' own widths, then every column is as
+    /// wide as its widest entry, and a row carried past the edge does not widen the legend.
+    @Test func aWrappedLegendsColumnsAreAsWideAsTheirWidestEntry() {
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        let widths: [CGFloat] = [10, 30, 30, 20, 50]
+        let flow = _LegendFlow {
+            ForEach(0..<5, id: \.self) { index in Color.red.frame(width: widths[index], height: 10)._probe("e\(index)") }
+        }
+        runtime.mount(flow._probe("flow").frame(width: 100, alignment: .leading))
+        runtime.layout(in: CGSize(width: 100, height: 300))
+        // 10 + 8 + 30 + 8 + 30 = 86 fit, 20 more do not: rows of three and two. The first
+        // column is 20 wide, the second 50: the third entry starts at 20 + 8 + 50 + 8.
+        let x = (0..<5).map { runtime.probeFrames["e\($0)"]?.minX ?? -1 }
+        #expect(x == [0, 28, 86, 0, 28], "\(x)")
+        #expect(runtime.probeFrames["flow"]?.size == CGSize(width: 100, height: 40), "\(String(describing: runtime.probeFrames["flow"]))")
+    }
+
+    /// `charts/line-symbols`: a line's symbols by a value are the five with an inside, drawn
+    /// as outlines inside their edge with the line cut out of them; points beside them keep
+    /// the points' symbols, and a cross is filled.
+    @Test func aLinesSymbolsAreOutlines() {
+        #expect(_ChartModel.lineSymbolOrder == [.circle, .square, .triangle, .diamond, .pentagon])
+        func drawn<C: ChartContent>(@ChartContentBuilder _ content: () -> C) -> [String] {
+            let runtime = Runtime()
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Chart { content() }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden))
+            runtime.layout(in: CGSize(width: 160, height: 100))
+            return runtime.render(scale: 1).commands.map(\.description)
+        }
+        let byValue = drawn {
+            ForEach(0..<4, id: \.self) { index in
+                LineMark(x: .value("X", index / 2), y: .value("Y", index), series: .value("S", "s\(index % 2)"))
+                    .symbol(by: .value("S", "s\(index % 2)"))
+            }
+        }
+        // Two lines, each clipped by its symbols' outlines; four outlines of 4 pt clipped to
+        // their own paths; nothing filled.
+        #expect(byValue.filter { $0.hasPrefix("strokePath(") && $0.contains("w=4") }.count == 4, "\(byValue)")
+        #expect(byValue.filter { $0.hasPrefix("strokePath(") && $0.contains("w=2") }.count == 2, "\(byValue)")
+        #expect(byValue.filter { $0.hasPrefix("fillPath(") }.isEmpty && byValue.filter { $0.hasPrefix("clipPath(") }.count == 6, "\(byValue)")
+        let crosses = drawn {
+            ForEach(0..<2, id: \.self) { index in
+                LineMark(x: .value("X", index), y: .value("Y", index)).symbol(.cross)
+            }
+        }
+        #expect(crosses.filter { $0.hasPrefix("fillPath(") }.count == 2 && crosses.filter { $0.hasPrefix("clipPath(") }.isEmpty, "\(crosses)")
+    }
+
     /// Measured on macOS 27.0.1 (`charts/annotations`, `charts/annotation-domains`).
     @Test func annotationsWidenAnAutomaticDomainAndSitAgainstTheMarksFrame() {
         func tag(_ height: CGFloat) -> some View { Color.red.frame(width: 10, height: height) }

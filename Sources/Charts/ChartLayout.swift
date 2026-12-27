@@ -205,6 +205,9 @@ package struct _ChartModel {
     /// The symbol scale's own symbols in order (measured, `charts/legend-scales`): seven, then
     /// they repeat.
     package static let symbolOrder: [_SymbolShape] = [.circle, .cross, .triangle, .plus, .square, .asterisk, .diamond]
+    /// On lines the symbols of `symbol(by:)` are the five with an inside, in this order
+    /// (measured, `charts/line-symbols`: nine lines repeat them from the sixth).
+    package static let lineSymbolOrder: [_SymbolShape] = [.circle, .square, .triangle, .diamond, .pentagon]
     /// A chart of sectors is a pie or donut: no axes or grid, the circle in the whole plot.
     package var isPie: Bool { records.contains { $0.kind == .sector } }
 
@@ -308,10 +311,22 @@ package struct _ChartModel {
         }
         // `symbol(by:)`: a symbol per value in order of appearance, unless the scale maps it.
         for record in records { if let s = record.symbolSeries, !symbolNames.contains(s) { symbolNames.append(s) } }
+        // A chart with lines among those marks shows the lines' symbols in its legend; its
+        // points keep the points' own (measured, `charts/line-symbols`).
+        let onLines = records.contains { $0.symbolSeries != nil && $0.kind == .line }
+        var unmapped: Set<String> = []
         for (index, name) in symbolNames.enumerated() where symbolsBySeries[name] == nil {
-            symbolsBySeries[name] = Self.symbolOrder[index % Self.symbolOrder.count]
+            unmapped.insert(name)
+            symbolsBySeries[name] = onLines ? Self.lineSymbolOrder[index % Self.lineSymbolOrder.count] : Self.symbolOrder[index % Self.symbolOrder.count]
         }
-        for i in records.indices { if let s = records[i].symbolSeries, let symbol = symbolsBySeries[s] { records[i].symbol = symbol } }
+        for i in records.indices {
+            guard let s = records[i].symbolSeries, let symbol = symbolsBySeries[s] else { continue }
+            if onLines, records[i].kind != .line, unmapped.contains(s), let index = symbolNames.firstIndex(of: s) {
+                records[i].symbol = Self.symbolOrder[index % Self.symbolOrder.count]
+            } else {
+                records[i].symbol = symbol
+            }
+        }
         for i in records.indices where records[i].style == nil {
             if let s = records[i].series, let entry = series.first(where: { $0.name == s }) { records[i].style = entry.style }
             if let s = records[i].series, let symbol = symbolsBySeries[s] { records[i].symbol = symbol }

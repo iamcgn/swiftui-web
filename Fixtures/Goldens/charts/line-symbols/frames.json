@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/line-symbols",
+  "frames" : {
+    "given" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 151
+    },
+    "order" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "sized" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 421
+    },
+    "withPoints" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 286
+    }
+  },
+  "size" : {
+    "height" : 560,
+    "width" : 320
+  }
+}
