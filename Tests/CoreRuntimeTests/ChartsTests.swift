@@ -78,12 +78,18 @@ import Charts
         func date(_ y: Int, _ mo: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0, _ s: Int = 0) -> Date {
             Calendar.current.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: s))!
         }
-        func labels(_ from: Date, _ to: Date, marks: [AxisMarks]? = nil) -> [String] {
+        func labels(_ from: Date, _ to: Date, marks: [AxisMarks]? = nil, firstWeekday: Int? = nil) -> [String] {
             let model = _ChartModel(records: records {
                 LineMark(x: .value("When", from), y: .value("Y", 1))
                 LineMark(x: .value("When", to), y: .value("Y", 2))
             }, configuration: _ChartConfiguration())
             var x = model.x
+            if let firstWeekday {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = Calendar.current.timeZone
+                calendar.firstWeekday = firstWeekday
+                x.calendar = calendar
+            }
             _ChartModel.finish(&x, length: 257, marks: marks, fixedDomain: false)
             return x.ticks.map(\.label)
         }
@@ -93,6 +99,11 @@ import Charts
         #expect(labels(date(2025, 12, 18), date(2026, 1, 12)) == ["Dec 21, 2025", "Dec 28, 2025", "Jan 4, 2026", "Jan 11, 2026"])
         #expect(labels(date(2025, 11, 10), date(2026, 3, 20), marks: [AxisMarks(values: .stride(by: .month))]) == ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"])
         #expect(labels(date(2026, 1, 6), date(2026, 1, 18)) == ["Jan 11", "Jan 18"])
+        // The weeks are the scale's calendar's, not the host's: the environment's in a view
+        // (`charts/week-calendar`), and outside one a calendar starting on Sunday.
+        #expect(labels(date(2025, 12, 18), date(2026, 1, 12), firstWeekday: 2) == ["Dec 22, 2025", "Dec 29, 2025", "Jan 5, 2026", "Jan 12, 2026"])
+        #expect(labels(date(2025, 12, 18), date(2026, 1, 12), firstWeekday: 7) == ["Dec 20, 2025", "Dec 27, 2025", "Jan 3, 2026", "Jan 10, 2026"])
+        #expect(labels(date(2025, 12, 18), date(2026, 1, 12), firstWeekday: 1) == ["Dec 21, 2025", "Dec 28, 2025", "Jan 4, 2026", "Jan 11, 2026"])
 
         let bars = _ChartModel(records: records {
             BarMark(x: .value("When", date(2025, 11, 1), unit: .month), y: .value("Y", 1))

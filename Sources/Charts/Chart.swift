@@ -94,7 +94,13 @@ struct _ChartBody: View {
     @Environment(\.platformProfile) private var platform
 
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
-    private var model: _ChartModel { _ChartModel(records: records, configuration: configuration) }
+    @Environment(\.calendar) private var calendar
+    private var model: _ChartModel {
+        var model = _ChartModel(records: records, configuration: configuration)
+        model.x.calendar = calendar
+        model.y.calendar = calendar
+        return model
+    }
 
     private var legendVisible: Bool {
         switch configuration.legend.visibility {

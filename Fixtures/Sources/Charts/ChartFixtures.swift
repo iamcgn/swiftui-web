@@ -469,6 +469,32 @@ public enum ChartFixtures {
         }
     }
 
+    /// Whose first weekday the weekly marks of a date axis start on (`charts/week-calendar`):
+    /// 18 December to 12 January under the environment's calendar set to a Gregorian one that
+    /// starts its weeks on Monday, on Saturday and on Sunday. (Under a British locale with the
+    /// calendar left alone the weeks stay the calendar's and the labels read "21 Dec 2025":
+    /// measured, not in the fixture, since ours formats dates in English as the US does.)
+    public static let weekCalendar = Fixture("charts/week-calendar", size: CGSize(width: 560, height: 300)) {
+        func calendar(_ first: Int) -> Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = Calendar.current.timeZone
+            calendar.firstWeekday = first
+            return calendar
+        }
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(2)).probe("monday")
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(7)).probe("saturday")
+            }
+            HStack(spacing: 8) {
+                DateFormChart(from: (2025, 12, 18, 0, 0, 0), to: (2026, 1, 12, 0, 0, 0)).environment(\.calendar, calendar(1)).probe("sunday")
+                Color.clear
+            }
+        }
+        .padding(8)
+        .probe("stack")
+    }
+
     /// More date axes (`charts/date-forms`): minutes and seconds, a span across a new year,
     /// calendar strides, dates up the y axis, and bars with a calendar unit.
     public static let dateForms = Fixture("charts/date-forms", size: CGSize(width: 560, height: 700)) {
@@ -1466,7 +1492,7 @@ public enum ChartFixtures {
         .padding(8)
     }
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One series through seven points, uneven in x, by an interpolation method.
 struct InterpolationChart: View {

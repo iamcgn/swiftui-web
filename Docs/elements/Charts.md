@@ -532,6 +532,18 @@ A stride's labels take the decimal places of the stride's leading digit (one for
 not measured. Not measured: a log domain inside a decade on the x axis (the same rule), a
 reversed x axis with dates or with labels long enough to meet, iOS.
 
+## Whose weeks a date axis marks (macOS 27.0.1, `charts/week-calendar`, 2026-12-27)
+
+Three charts of 18 December to 12 January, captured twice, identical. The weekly marks start on
+the first weekday of the environment's calendar: under a Gregorian calendar starting on Monday
+they are 22 and 29 December and 5 January, on Saturday 20 and 27 December and 3 January, on
+Sunday 21 and 28 December and 4 January. Ours read `Calendar.current`, so the marks followed
+the host (a Linux container starting on Monday gave Mondays whatever the view said). The
+scale now carries the environment's calendar (`_Scale.calendar`); outside a view it is a
+Gregorian calendar starting on Sunday. Tier A exact, Tier C 0.25 %. Also measured, not in the
+fixture: under a British locale with the calendar left alone the weeks stay the calendar's and
+the labels read "21 Dec 2025" (ours formats dates as the US does). Not measured: iOS.
+
 ## More date axes (macOS 27.0.1, `charts/date-forms`, 2026-12-26)
 
 Ten charts 257 pt wide, captured twice with identical pixels. Before 8.23 % of pixels off,

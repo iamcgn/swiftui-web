@@ -3060,6 +3060,7 @@
             "charts/auto-values",
             "charts/date-axis",
             "charts/date-forms",
+            "charts/week-calendar",
             "charts/axis-value-forms"
           ]
         },

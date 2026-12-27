@@ -66,6 +66,15 @@ package enum _ScaleTransform: Equatable {
 
 /// One axis's scale: its kind, categories or domain, and ticks.
 package struct _Scale {
+    /// The calendar whose weeks the weekly marks of a date axis start on: the environment's
+    /// (measured, `charts/week-calendar`: a calendar starting on Monday marks Mondays). Outside
+    /// a view it is a Gregorian calendar starting on Sunday, whatever the host's is.
+    package var calendar: Calendar = _Scale.defaultCalendar
+    package static let defaultCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 1
+        return calendar
+    }()
     package var kind: _ScaleKind = .quantitative
     package var categories: [String] = []
     package var domain: ClosedRange<Double> = 0...1
@@ -697,7 +706,7 @@ package struct _ChartModel {
             let span = hi - lo
             var component: Calendar.Component = .day
             var count = 1
-            let calendar = Calendar.current
+            let calendar = scale.calendar
             // The marks of a stride from the start of the unit holding the domain's start.
             // `seconds` is the stride's rough length: the walk stops without stepping past the
             // domain's end (a step of a century from today is past what a 32-bit calendar holds).
