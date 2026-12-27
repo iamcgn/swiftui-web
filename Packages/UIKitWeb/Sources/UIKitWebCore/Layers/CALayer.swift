@@ -234,7 +234,7 @@ open class CALayer: CALayerBase {
     open var transform = CATransform3DIdentity {
         didSet {
             if transform != oldValue {
-                UIViewAnimationContext.record(self, .transform, from: .transform(oldValue.affine), to: .transform(transform.affine))
+                UIViewAnimationContext.record(self, .transform, from: .layerTransform(oldValue), to: .layerTransform(transform))
                 setNeedsDisplay()
             }
         }
@@ -629,7 +629,7 @@ open class CALayer: CALayerBase {
     var presentedTransformToSuperlayer: CGAffineTransform {
         let shownPosition = presented(.position, model: .point(position)).point
         let shownBounds = presented(.bounds, model: .rect(bounds)).rect
-        let shownTransform = presented(.transform, model: .transform(transform.affine)).transform
+        let shownTransform = presented(.transform, model: modelValue(.transform)).transform
         let origin = CGPoint(x: shownPosition.x - shownBounds.width * anchorPoint.x - shownBounds.minX,
                              y: shownPosition.y - shownBounds.height * anchorPoint.y - shownBounds.minY)
         let translate = CGAffineTransform(translationX: origin.x, y: origin.y)

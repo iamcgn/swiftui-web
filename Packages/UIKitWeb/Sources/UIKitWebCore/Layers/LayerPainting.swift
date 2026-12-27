@@ -37,7 +37,8 @@ extension CALayer {
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
         let opacity = animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity
-        let affine = animating ? presented(.transform, model: .transform(self.transform.affine)).transform : self.transform.affine
+        // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
+        let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
         let cornerRadius = animating ? CGFloat(presented(.cornerRadius, model: .scalar(Double(self.cornerRadius))).scalar) : self.cornerRadius
         let borderWidth = animating ? CGFloat(presented(.borderWidth, model: .scalar(Double(self.borderWidth))).scalar) : self.borderWidth
         let shadowOpacity = animating ? Float(presented(.shadowOpacity, model: .scalar(Double(self.shadowOpacity))).scalar) : self.shadowOpacity
@@ -54,9 +55,9 @@ extension CALayer {
         // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
         // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
         // that depth a turn gives the layer meets the superlayer's perspective; then flattened
-        // onto the plane it is drawn on. A running animation's transform is affine and takes the model's place.
+        // onto the plane it is drawn on. A running animation's transform takes the model's place.
         let anchor = CGPoint(x: context.origin.x + position.x, y: context.origin.y + position.y)
-        var own = affine == self.transform.affine ? self.transform : CATransform3D(affine: affine)
+        var own = shown
         // zPosition places the layer along z after its own transform, as Core Animation's
         // frame transform does: under a superlayer's perspective it moves the layer towards
         // the eye or away (bigger or smaller); without one it changes nothing drawn.
