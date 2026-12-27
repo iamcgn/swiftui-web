@@ -56,6 +56,17 @@ private struct Watcher: View {
     }
 }
 
+/// A view that reads a focused value and publishes one itself below: updating it updates the
+/// publisher, which must not invalidate the reader again when the value is unchanged.
+private struct PublishingWatcher: View {
+    @FocusedValue(\.selectedName) private var name
+    let log: Log
+    var body: some View {
+        let _ = log.seen.append("name=\(name ?? "none")")
+        return Button("Own") {}.focusedValue(\.selectedName, "own")
+    }
+}
+
 /// An observable object published by type (OscarWeather's `@FocusedValue(NowPresentationCoordinator.self)`).
 @Observable private final class Coordinator { var tab = "forecast"; init(_ tab: String) { self.tab = tab } }
 
@@ -135,6 +146,17 @@ private struct CoordinatorWatcher: View {
         #expect(runtime.moveFocus(forward: true))
         runtime.layout(in: CGSize(width: 200, height: 100))
         #expect(log.seen.last == "name=two counter=none")
+    }
+
+    @Test func aReaderThatPublishesBelowSettles() {
+        let log = Log()
+        let runtime = runtime(PublishingWatcher(log: log))
+        #expect(runtime.moveFocus(forward: true))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(log.seen.last == "name=own")
+        let reads = log.seen.count
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(log.seen.count == reads)
     }
 
     @Test func focusedObjectsAreFoundByType() {
