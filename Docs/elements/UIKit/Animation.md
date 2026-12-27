@@ -131,9 +131,20 @@ round). A plain `CALayer` still flattens its sublayers into its own plane, sorte
 Open: a transform layer sorts its own sublayers, not the faces of transform layers nested in
 it (each nested one sorts its own), and sorts by each sublayer's position, not per pixel, so
 faces that cross are not cut; points and touches through a transform layer flatten at each
-layer as through a plain one; animations interpolate the affine part of a transform, so a 3D
-transform shows flat while one animates (and a view mid-animation is hit tested by that affine
-part). These are modelled on Core Animation's arithmetic, not measured against pictures.
+layer as through a plain one; a whole transform animates entry by entry rather than by
+Core Animation's decomposition (a turn given as two whole matrices narrows a little mid-way;
+the component key paths below don't); a view mid-animation is hit tested by the affine part of
+its transform. These are modelled on Core Animation's arithmetic, not measured against pictures.
+
+3D transforms animate in 3D (2026-12-27): a running animation's transform keeps its depth and
+perspective terms, from `CABasicAnimation(keyPath: "transform")`, keyframes, or a 3D transform
+set in an animation block. The component key paths `transform.rotation.z` (and
+`transform.rotation`), `.rotation.x`, `.rotation.y`, `.scale`, `.scale.x`, `.scale.y`,
+`.scale.z`, `.translation.x`, `.translation.y`, `.translation.z` and `.translation` (a size)
+animate their part as a number on the model's transform (scale, then the turns about x, y and
+z, then the translation, before the model): a spinner's `transform.rotation.z` from 0 to 2π
+stands at a quarter turn a quarter of the way in, and a flip about y from 0 to π is turned 45°
+(in depth, drawn through a projection under perspective) a quarter of the way.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
