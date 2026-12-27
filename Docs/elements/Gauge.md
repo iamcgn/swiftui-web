@@ -90,3 +90,10 @@ sub-pixel snapping of the ring labels.
 2026-12-26 (`button/disabled-more` `gauge`; macOS 27.0.1): an accessory linear capacity gauge with
 a label and no current value label is 36 tall on macOS, the gap for the value row kept under the
 bar (`gaugeAccessoryCapacityKeepsValueGap`); on iOS it is not kept (`ios/controls/disabled-more`).
+
+## The accessory capacity bar in dark (macOS 27.0.1, `dark/disabled-more`, 2026-12-27)
+
+The filled part is the progress bar's opaque (170, 170, 170) in dark as in light, on the
+progress bar's track (white at 20/255). Ours drew the ink at 85/255, which reads 170 over
+white and 85 over the dark window. `dark/disabled-more` 1.03 % → 0.21 %.
+

@@ -51,11 +51,14 @@ package final class GaugeBarNode: LeafNode<_GaugeBar> {
             let radius = bounds.height / 2
             // iOS draws the progress bar's colours: the accent (or the tint) on its track.
             let accent = PlatformMetrics.gaugeFillsWithAccent
-            list.append(.fillRRect(bounds, cornerRadius: radius, accent ? ProgressBarNode.trackColor(environment) : black(PlatformMetrics.progressTrackAlpha)))
+            // macOS draws the progress bar's opaque grey in both appearances (dark/disabled-more:
+            // (170, 170, 170) on a white track at 20/255; the ink at 85/255 only looked right in light).
+            let macFill = environment._isDark ? PlatformMetrics.progressFillDark : PlatformMetrics.progressFillLight ?? black(PlatformMetrics.progressFillAlpha)
+            list.append(.fillRRect(bounds, cornerRadius: radius, ProgressBarNode.trackColor(environment)))
             let width = bounds.width * fraction
             guard width > 0 else { return }
             list.append(.fillRRect(CGRect(x: bounds.minX, y: bounds.minY, width: max(width, bounds.height), height: bounds.height), cornerRadius: radius,
-                                   accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressFillAlpha)))
+                                   accent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : macFill))
         case .accessoryLinear:
             let radius = bounds.height / 2
             // The ring round the knob is a hole in the bar, not white paint: what is behind
