@@ -474,8 +474,8 @@ public enum EffectsFixtures {
                 ShadowStrokeCanvas(turn: 0, ellipse: false).probe("canvasStroke")
                 ShadowStrokeCanvas(turn: 30, ellipse: false).probe("canvasStrokeTurned")
                 ShadowStrokeCanvas(turn: 30, ellipse: true).probe("canvasEllipseTurned")
-                Image(systemName: "star.fill").font(.system(size: 32)).foregroundStyle(.red).shadow(color: .black, radius: 6).probe("symbol")
-                Image(systemName: "circle").font(.system(size: 32)).foregroundStyle(.red).shadow(color: .black, radius: 6).probe("symbolOutline")
+                Image(systemName: "star.fill").font(.system(size: 32)).foregroundStyle(.red).frame(width: 44, height: 44).shadow(color: .black, radius: 6).probe("symbol")
+                Image(systemName: "circle").font(.system(size: 32)).foregroundStyle(.red).frame(width: 44, height: 44).shadow(color: .black, radius: 6).probe("symbolOutline")
             }
         }
         .padding(30)

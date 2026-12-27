@@ -1464,6 +1464,7 @@
             "effects/shadow-group",
             "effects/nested",
             "effects/shadow-shapes",
+            "effects/shadow-strokes",
             "effects/mask-effects"
           ]
         },
@@ -3116,7 +3117,7 @@
             "charts/legend-sides",
             "charts/scale-ranges",
             "charts/legend-corners",
-            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
+            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
 
           ]
         },

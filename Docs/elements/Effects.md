@@ -243,7 +243,17 @@ outline is slanted, is 5.8: the radius. Ours drew the canvas one with the whole 
 the path was slanted by the time it reached the display list; now a simple shape filled under
 a shadow in a turned context is recorded untransformed under the context's matrix. Tier C
 0.64 % before, 0.17 % after. The fixture holds a title's shadow too (within tolerance, its
-sigma not fitted). Not measured: symbols inside a drawing group, a stroke in a turned context.
+sigma not fitted).
+
+Strokes and symbols (macOS 27.0.1, `effects/shadow-strokes`, 2026-12-27, ten probes, captured
+twice, identical): stroked rectangles, a stroked circle, canvases stroking upright and in a
+turned context, a filled ellipse in a turned context and two symbols, all of radius 6 in one
+drawing group. Tier A exact, Tier C 0.51 %, nothing changed for it. Open, read from the
+picture and not fitted: outside a stroked rectangle ours falls off as Apple's does (173, 185,
+200, 214 against 170, 183, 198, 212 over the first 5 pt), but inside the outline Apple's
+shadow stays at 244 where ours clears to 254; a stroked circle's shadow is lighter in Apple's
+(203 at the edge, ours 159, which draws it as one simple shape). Not measured: the sigma of
+either, symbols at other sizes.
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).

@@ -136,6 +136,23 @@ import Charts
         #expect(fixed.ticks.map(\.label) == ["0", "11"] && fixed.outsideLabels == ["-2", "24"])
     }
 
+    /// Dodged bars of a fixed width over numbers keep the width, 4 pt apart
+    /// (`charts/size-forms`).
+    @Test func dodgedBarsOfAFixedWidthOnAContinuousAxisKeepIt() {
+        let (_, commands) = render(Chart {
+            ForEach(0..<3, id: \.self) { index in
+                BarMark(x: .value("X", Double(index)), y: .value("Y", 2), width: .fixed(10)).foregroundStyle(Color(red: 0, green: 0, blue: 1)).position(by: .value("Kind", "a"))
+                BarMark(x: .value("X", Double(index)), y: .value("Y", 1), width: .fixed(10)).foregroundStyle(Color(red: 0, green: 1, blue: 0)).position(by: .value("Kind", "b"))
+            }
+        }.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden), size: CGSize(width: 200, height: 100))
+        let bars = commands.compactMap { command -> CGRect? in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect }
+            return nil
+        }.filter { abs($0.width - 10) < 0.01 }
+        #expect(bars.count == 6, "\(bars)")
+        if bars.count == 6 { #expect(abs(bars[1].midX - bars[0].midX - 4) < 0.01, "\(bars)") }
+    }
+
     /// The calendar the date tests make and read their dates in, whatever the host's is:
     /// Gregorian, weeks from Sunday unless a test asks otherwise, in the host's time zone
     /// (labels are written in the system's zone, as Swift Charts writes them).

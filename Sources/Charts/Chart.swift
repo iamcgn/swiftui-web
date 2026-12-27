@@ -976,8 +976,17 @@ package struct _ChartPainter {
                     // Each mark takes its share of its own sub-band, as a bar does of a band
                     // (measured, `charts/plots`: two bars in a 58.67 pt band are 14.4 pt wide,
                     // 6.2 pt apart).
-                    let w = rect.width / CGFloat(dodges.count)
-                    let own = r.width == nil || r.width == .automatic ? w * 0.7 : w
+                    var w = rect.width / CGFloat(dodges.count)
+                    var own = r.width == nil || r.width == .automatic ? w * 0.7 : w
+                    // On a continuous axis a bar of a fixed width keeps it, centred where its
+                    // share of the automatic extent is (measured, `charts/size-forms`: two
+                    // 10 pt bars 4 pt apart, over each other).
+                    if !model.x.isNominal, case .fixed(let fixed)? = r.width,
+                       let (a0, a1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: nil, inside: false, records: model.records, axis: .horizontal) {
+                        w = (a1 - a0) / CGFloat(dodges.count)
+                        own = fixed
+                        rect = CGRect(x: a0, y: rect.minY, width: a1 - a0, height: rect.height)
+                    }
                     rect = CGRect(x: rect.minX + CGFloat(index) * w + (w - own) / 2, y: rect.minY, width: own, height: rect.height)
                 }
             }

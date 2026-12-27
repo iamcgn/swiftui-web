@@ -472,7 +472,19 @@ hidden axes, captured twice with identical pixels):
 Ours took ratios and insets of the smallest gap between values, and ignored a size given on a
 date with a unit: 22.06 % of the picture off, now 0.16 %. A value on a continuous axis has no
 span of its own, which fits all of it (a ratio of nothing, an inset around nothing).
-Not measured: negative insets, sizes on a stacked or dodged continuous bar, iOS.
+More sizes (macOS 27.0.1, `charts/size-forms`, 2026-12-27, nine charts, captured twice,
+identical; 1.08 % of pixels before, 0.27 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.inset(-4)` on numbers, `.inset(-6)` on categories | the bar grows by the inset on each side (8 pt wide on a number; bands overlapping their neighbours) | the same |
+| Stacked bars over numbers with `.fixed(16)` and `.inset(6)` | each segment the given width | the same |
+| Dodged bars over numbers, automatic | two bars side by side in the automatic 8 pt | the same |
+| Dodged bars over numbers with `.fixed(10)` | each bar 10 pt wide, centred where its share of the automatic 8 pt is: 4 pt apart, the later over the earlier | 5 pt each, side by side in 10 |
+| A band scale with `chartXScale(range:)` inside the plot, past its end, and with a y range | the bands share the range, also past the plot | the same |
+
+Not measured: dodged bars of a fixed width on a band scale, ratio and inset sizes under a
+dodge, iOS.
 
 ## Legends with more in them (macOS 27.0.1, `charts/legend-wraps`, 2026-12-27)
 

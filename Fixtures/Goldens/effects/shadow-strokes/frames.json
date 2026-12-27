@@ -4,62 +4,62 @@
     "canvasEllipseTurned" : {
       "height" : 70,
       "width" : 90,
-      "x" : 245.5,
+      "x" : 241,
       "y" : 125
     },
     "canvasStroke" : {
       "height" : 70,
       "width" : 90,
-      "x" : 5.5,
+      "x" : 1,
       "y" : 125
     },
     "canvasStrokeTurned" : {
       "height" : 70,
       "width" : 90,
-      "x" : 125.5,
+      "x" : 121,
       "y" : 125
     },
     "group" : {
       "height" : 210,
-      "width" : 529.5,
-      "x" : -24.75,
+      "width" : 538,
+      "x" : -29,
       "y" : 15
     },
     "stroked" : {
       "height" : 30,
       "width" : 60,
-      "x" : 70.25,
+      "x" : 70,
       "y" : 50
     },
     "strokedCircle" : {
       "height" : 40,
       "width" : 40,
-      "x" : 270.25,
+      "x" : 270,
       "y" : 45
     },
     "strokedRounded" : {
       "height" : 30,
       "width" : 60,
-      "x" : 170.25,
+      "x" : 170,
       "y" : 50
     },
     "strokedTurned" : {
       "height" : 30,
       "width" : 60,
-      "x" : 350.25,
+      "x" : 350,
       "y" : 50
     },
     "symbol" : {
-      "height" : 39.5,
-      "width" : 41.5,
-      "x" : 365.5,
-      "y" : 140.25
+      "height" : 44,
+      "width" : 44,
+      "x" : 361,
+      "y" : 138
     },
     "symbolOutline" : {
-      "height" : 38,
-      "width" : 38,
-      "x" : 437,
-      "y" : 141
+      "height" : 44,
+      "width" : 44,
+      "x" : 435,
+      "y" : 138
     }
   },
   "size" : {
