@@ -215,8 +215,9 @@ in 16 pt insets), and its own content insets shrink it (8 sideways gives 304 wid
 Any layout's decorations (2026-12-26): a flow layout subclass (or any custom layout) that
 registers a decoration class, or a nib, with `register(_:forDecorationViewOfKind:)` and returns
 decoration attributes from `layoutAttributesForElements(in:)` gets those views at the attributes'
-frames. A zIndex of 0 or less puts the view behind the cells; a higher one puts it in front,
-higher values nearer the front, the dragged item's cell still on top. A decoration the layout
+frames. A zIndex of 0 or less puts the view behind the cells; a higher one puts it in front;
+either way higher values are nearer the front (ties in the layout's order), a decoration whose
+zIndex changes moves with it, and the dragged item's cell stays on top. A decoration the layout
 stops returning is removed.
 
 ## Pinned headers (2026-09-11, `uikit/collection/pinned`)
@@ -290,7 +291,8 @@ diffable data source moves through `reorderingHandlers` (`canReorderItem`, `will
 move touched). In an outline a dragged row takes its subtree along and lands by the row above
 the drop: the first child of that row when it is an expanded parent, otherwise beside it under
 the same parent, so rows move between parents and levels; a parent dropped inside its own
-subtree stays put, and a collapsed parent's hidden children move with it.
+subtree stays put, and a collapsed parent's hidden children move with it (into a flat section
+too, which then becomes an outline of its rows).
 The layout's animation hooks: `prepare(forCollectionViewUpdates:)` hears the batch's
 `UICollectionViewUpdateItem`s (deletes by old path, moves by both) and
 `finalizeCollectionViewUpdates` follows; an inserted cell starts from

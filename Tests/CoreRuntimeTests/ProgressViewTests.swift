@@ -30,10 +30,12 @@ import SwiftUIWebHeadless
         let r = runtime(ProgressView(value: 0.4)._probe("bar"))
         #expect(r.probeFrames["bar"] == CGRect(x: 0, y: 40, width: 200, height: 20))
         let bar = r.render(scale: 2).commands.map(\.description)
-        #expect(bar == ["fillRRect(0, 46, 200, 8) r=4 #000000@\(15.0 / 255)", "fillRRect(0, 46, 80, 8) r=4 #000000@\(85.0 / 255)"])
+        // macOS 27 (progress/basic): the track, a half-point line inside its edge, an opaque fill.
+        #expect(bar.count == 3 && bar[0] == "fillRRect(0, 46, 200, 8) r=4 #000000@\(15.0 / 255)" && bar[2] == "fillRRect(0, 46, 80, 8) r=4 #AAAAAA", "\(bar)")
+        #expect(bar[1].hasPrefix("strokePath") && bar[1].contains("w=0.5 #000000@\(18.0 / 255)"), "\(bar)")
         // `total` scales the value; a narrow frame narrows the bar; nothing is filled at zero.
-        #expect(commands(ProgressView(value: 25, total: 50).frame(width: 120)).last == "fillRRect(40, 46, 60, 8) r=4 #000000@\(85.0 / 255)")
-        #expect(commands(ProgressView(value: 0)).count == 1)
+        #expect(commands(ProgressView(value: 25, total: 50).frame(width: 120)).last == "fillRRect(40, 46, 60, 8) r=4 #AAAAAA")
+        #expect(commands(ProgressView(value: 0)).count == 2)
         // A label sits above the row, a current value label (secondary) under it.
         let labelled = runtime(ProgressView(value: 0.3) { Text("Loading")._probe("label") } currentValueLabel: { Text("30%")._probe("value") }._probe("whole"))
         #expect(labelled.probeFrames["whole"] == CGRect(x: 0, y: 24, width: 200, height: 52))
@@ -41,7 +43,7 @@ import SwiftUIWebHeadless
         #expect(labelled.probeFrames["value"] == CGRect(x: 0, y: 60, width: 26, height: 16))
         #expect(labelled.render(scale: 2).commands.map(\.description).contains { $0.hasPrefix("drawText(\"30%\"") && $0.hasSuffix("#000000@0.5)") })
         // An indeterminate bar shows a short segment at the start.
-        #expect(commands(ProgressView().progressViewStyle(.linear)).last == "fillRRect(0, 46, 8, 8) r=4 #000000@\(85.0 / 255)")
+        #expect(commands(ProgressView().progressViewStyle(.linear)).last == "fillRRect(0, 46, 8, 8) r=4 #AAAAAA")
     }
 
     @Test func ringsAndSpinners() {
@@ -49,10 +51,10 @@ import SwiftUIWebHeadless
         let r = runtime(ProgressView(value: 0.25).progressViewStyle(.circular)._probe("ring"))
         #expect(r.probeFrames["ring"] == CGRect(x: 84, y: 34, width: 32, height: 32))
         let ring = r.render(scale: 2).commands.map(\.description)
-        #expect(ring.count == 2 && ring[0].contains("w=5 #000000@\(13.0 / 255)") && ring[1].contains("w=5 cap=round #000000@\(70.0 / 255)"))
+        #expect(ring.count == 2 && ring[0].contains("w=5 #000000@\(13.0 / 255)") && ring[1].contains("w=5 cap=round #B9B9B9"), "\(ring)")
         // A full ring has no caps; a label below takes the stack's default spacing (8 with the
         // recorded test engine, which has no font spacing; the golden shows the font's 4.74).
-        #expect(commands(ProgressView(value: 1).progressViewStyle(.circular))[1].contains("w=5 #000000@"))
+        #expect(commands(ProgressView(value: 1).progressViewStyle(.circular))[1].contains("w=5 #B9B9B9"))
         let labelled = runtime(ProgressView("Loading", value: 0.5).progressViewStyle(.circular)._probe("whole"))
         #expect(abs((labelled.probeFrames["whole"]?.height ?? 0) - 56) < 1e-9)
         // The spinner: eight spokes, fading; the control size scales it.

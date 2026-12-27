@@ -11,6 +11,7 @@ import UIKit
 /// A shelf: a plank under each section's row, and a badge over the first item.
 @MainActor private final class Shelf: UICollectionViewFlowLayout {
     var showsBadge = true
+    var badgeZIndex = 1
     override init() {
         super.init()
         register(Plank.self, forDecorationViewOfKind: "plank")
@@ -28,8 +29,28 @@ import UIKit
         if showsBadge, let first = layoutAttributesForItem(at: IndexPath(item: 0, section: 0)) {
             let badge = UICollectionViewLayoutAttributes(forDecorationViewOfKind: "badge", with: IndexPath(item: 0, section: 0))
             badge.frame = CGRect(x: first.frame.maxX - 10, y: first.frame.minY - 10, width: 20, height: 20)
-            badge.zIndex = 1
+            badge.zIndex = badgeZIndex
             attributes.append(badge)
+        }
+        return attributes
+    }
+}
+
+/// Two decorations at the same place behind the cells, the lower one returned first.
+@MainActor private final class Overlap: UICollectionViewFlowLayout {
+    var lowZIndex = -2, highZIndex = -1
+    override init() {
+        super.init()
+        register(Plank.self, forDecorationViewOfKind: "low")
+        register(Badge.self, forDecorationViewOfKind: "high")
+    }
+    override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
+        var attributes = super.layoutAttributesForElements(in: rect) ?? []
+        for (kind, z) in [("low", lowZIndex), ("high", highZIndex)] {
+            let decoration = UICollectionViewLayoutAttributes(forDecorationViewOfKind: kind, with: IndexPath(item: 0, section: 0))
+            decoration.frame = CGRect(x: 0, y: 300, width: 100, height: 50)
+            decoration.zIndex = z
+            attributes.append(decoration)
         }
         return attributes
     }
@@ -87,5 +108,49 @@ import UIKit
         scene.layout(in: CGSize(width: 320, height: 400))
         #expect(collection.subviews.compactMap { $0 as? Badge }.isEmpty)
         #expect(collection.subviews.compactMap { $0 as? Plank }.count == 2)
+
+        // A decoration that comes down from above the cells to below the planks moves under them.
+        layout.showsBadge = true
+        layout.invalidateLayout()
+        collection.setNeedsLayout()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        layout.badgeZIndex = -2
+        layout.invalidateLayout()
+        collection.setNeedsLayout()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        let badge = try! #require(collection.subviews.compactMap { $0 as? Badge }.first)
+        #expect(index(badge) == 0)
+        let lowest = collection.subviews.compactMap { $0 as? UICollectionViewCell }.map(index).min() ?? 0
+        #expect(collection.subviews.compactMap { $0 as? Plank }.allSatisfy { index($0) < lowest })
+    }
+
+    @Test func decorationsBehindTheCellsStackByZIndex() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let layout = Overlap()
+        layout.itemSize = CGSize(width: 60, height: 60)
+        let collection = UICollectionView(frame: CGRect(x: 0, y: 0, width: 320, height: 400), collectionViewLayout: layout)
+        collection.register(UICollectionViewCell.self, forCellWithReuseIdentifier: "cell")
+        let books = Books()
+        collection.dataSource = books
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.addSubview(collection)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        func index(_ view: UIView?) -> Int { view.flatMap { v in collection.subviews.firstIndex { $0 === v } } ?? -1 }
+        // The higher zIndex is in front though the layout returned it second.
+        var low = collection.subviews.first { $0 is Plank }, high = collection.subviews.first { $0 is Badge }
+        #expect(index(low) == 0 && index(high) == 1)
+        #expect(collection.hitTest(CGPoint(x: 50, y: 325), with: nil) === high)
+        // Swapped, they swap places.
+        layout.lowZIndex = 0
+        layout.highZIndex = -3
+        layout.invalidateLayout()
+        collection.setNeedsLayout()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        low = collection.subviews.first { $0 is Plank }
+        high = collection.subviews.first { $0 is Badge }
+        #expect(index(high) == 0 && index(low) == 1)
     }
 }

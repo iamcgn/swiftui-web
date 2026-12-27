@@ -128,7 +128,8 @@ the particle's colour. Cells are timed as CAMediaTiming times them: a cell emits
 `autoreverses`; 0 is for ever), `timeOffset` starting it part way and `speed` scaling its
 clock. A top-level cell's clock is the layer's, from when it starts emitting; a cell's own
 `emitterCells` run on each particle's age, so each particle emits them from where it is (a
-rocket bursting into sparks), nested up to eight deep; particles do not take on their parent's
+rocket bursting into sparks), nested up to eight deep, even a particle born and dead within
+one frame emitting what it would have in its short life; particles do not take on their parent's
 velocity. Open: `emissionLatitude` and depth.
 
 ## CADisplayLink (2026-10-09)
