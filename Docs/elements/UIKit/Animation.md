@@ -34,8 +34,11 @@ end of the duration (ζ = damping, ω = 6.9 / ζ, the initial velocity as UIKit 
 
 Without `beginFromCurrentState` a new block on a running property starts from the model's
 value, as UIKit's does. Open: `layoutIfNeeded` inside a block animating Auto Layout changes
-(it does: the constraint pass sets frames inside the block), hit testing during an animation
-(the model's frame), the transition options' flips and curls.
+(it does: the constraint pass sets frames inside the block), hit testing during a block
+animation (the model's frame), the transition options' flips and curls. A property animator's
+views are hit-tested where they show and within the size they show (a view growing from 40 to
+240 wide takes a touch 180 in only once it has grown past it); with `isManualHitTestingEnabled`
+the model's frame counts.
 
 ## Core Animation (2026-09-11)
 
