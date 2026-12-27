@@ -223,6 +223,11 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                 list.append(.fillPath(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius)), color))
                 x += PlatformMetrics.secureBulletPitch
             }
+        } else if PlatformMetrics.textFieldRedactsText && environment._drawsPlaceholders {
+            // iOS (ios/redacted/controls): a redacted field's text is one placeholder bar.
+            let bar = _Placeholder.bar(lineX: baseline.x, baseline: baseline.y, width: min(_Placeholder.width(of: text, font: font), rect.width),
+                                       font: font, profile: environment.platformProfile)
+            list.append(.fillRRect(bar.rect, cornerRadius: bar.radius, environment._placeholderColor))
         } else {
             var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
             if !enabled && PlatformMetrics.textFieldDisabledDimsText { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }

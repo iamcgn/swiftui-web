@@ -298,11 +298,24 @@ struct _PlatformButtonBody: View {
     }
 }
 
-/// iOS: the label's tint, red for a destructive role, dimmed when disabled.
-func _iosButtonTint(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetricsTable) -> Color {
+/// iOS: the label's tint, red for a destructive role, dimmed when disabled. A borderless
+/// destructive button stays red under a tint; a bordered or prominent one takes the tint
+/// (`tintFirst`; ios/color/tint-states: destructive buttons under a green tint).
+func _iosButtonTint(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetricsTable, tint: Color? = nil, tintFirst: Bool = false) -> Color {
     guard enabled else { return Color.primary.opacity(metrics.disabledLabelOpacity) }
+    if tintFirst, let tint { return tint }
     let red = metrics.destructiveColor   // components already 0…1
-    return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+    return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : tint ?? Color.accentColor
+}
+
+/// A bordered button's fill under `tint(_:)`: the tint at the platform's alpha (paint/tint,
+/// ios/color/tint and their dark twins).
+func _tintedButtonFill(_ tint: Color, metrics: PlatformMetricsTable, scheme: ColorScheme) -> Color {
+    // iOS 27.2 (ios/color/tint-states, ios/dark/tint-states): 46/255, and 64/255 in dark, for
+    // blue, green, orange, purple and gray; red is 51/255 in dark and yellow 51/255 in light.
+    if scheme == .dark, tint == Color.red, let alpha = metrics.buttonTintedFillRedAlphaDark { return tint.opacity(alpha) }
+    if scheme != .dark, tint == Color.yellow, let alpha = metrics.buttonTintedFillYellowAlpha { return tint.opacity(alpha) }
+    return tint.opacity(scheme == .dark ? metrics.buttonTintedFillAlphaDark : metrics.buttonTintedFillAlpha)
 }
 
 /// The geometry a control size gives a bordered button (ios/button/looks, button/looks).
@@ -366,11 +379,13 @@ struct _IOSBorderlessButtonBody: View {
     let metrics: PlatformMetricsTable
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\._tint) private var ownTint
 
     var body: some View {
         configuration.label
             .font(_ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true).font)
-            .foregroundColor(_iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics).opacity(configuration.isPressed ? 0.5 : 1))
+            .foregroundColor(_iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint).opacity(configuration.isPressed ? 0.5 : 1))
+            .environment(\._placeholderInk, _iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint).opacity(metrics.placeholderTintedInkAlpha))
     }
 }
 
@@ -380,18 +395,22 @@ struct _IOSBorderedButtonBody: View {
     let prominent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\._tint) private var ownTint
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let tint = _iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics)
+        let tint = _iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint, tintFirst: true)
         let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true)
         // A disabled prominent button wears the bordered fill with a faint label (ios/button/looks).
         let label: Color = prominent ? (isEnabled ? Color.white : Color.primary.opacity(metrics.buttonProminentDisabledLabelAlpha)) : tint
         let fill: Color = prominent
             ? (isEnabled ? tint : (metrics.buttonProminentDisabledUsesPlainFill ? metrics.buttonFill : Color.primary.opacity(0.12)))
-            : metrics.buttonFill
+            : (isEnabled ? ownTint.map { _tintedButtonFill($0, metrics: metrics, scheme: colorScheme) } : nil) ?? metrics.buttonFill
         configuration.label
             .font(size.font)
             .foregroundColor(label)
+            // Redacted (ios/redacted/controls): the bar is the label's colour at 41/255.
+            .environment(\._placeholderInk, label.opacity(metrics.placeholderTintedInkAlpha))
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
@@ -424,17 +443,26 @@ struct _MacBorderedButtonBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
     @Environment(\.platformProfile) private var profile
+    @Environment(\._tint) private var ownTint
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let size = _ButtonSizeMetrics(controlSize, metrics: profile.metrics, isIOS: false)
-        let fill = configuration.isPressed ? PlatformMetrics.buttonPressedFill : PlatformMetrics.buttonFill
+        // Under a tint (paint/tint, macOS 27): the label in the tint over the tint at 13/255.
+        // The tint wins over a destructive role, and a disabled one keeps it: the label at
+        // 82/255 over the tint at 7/255 (paint/tint-states).
+        let metrics = profile.metrics
+        let disabledTint = isEnabled ? nil : metrics.buttonTintedDisabledFillAlpha.flatMap { alpha in ownTint.map { ($0.opacity(alpha), $0.opacity(metrics.buttonTintedDisabledLabelAlpha)) } }
+        let tinted = isEnabled ? ownTint : nil
+        let fill = disabledTint?.0 ?? (tinted.map { _tintedButtonFill($0, metrics: metrics, scheme: colorScheme) }
+            ?? (configuration.isPressed ? PlatformMetrics.buttonPressedFill : PlatformMetrics.buttonFill).opacity(isEnabled ? 1 : PlatformMetrics.buttonDisabledFillAlpha))
         configuration.label
             .font(size.font)
-            .foregroundColor(_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics))
+            .foregroundColor(disabledTint?.1 ?? tinted ?? _macButtonLabel(configuration.role, enabled: isEnabled, metrics: metrics))
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
-            .background(size.bezel(fill.opacity(isEnabled ? 1 : PlatformMetrics.buttonDisabledFillAlpha)))
+            .background(size.bezel(fill))
     }
 }
 
@@ -442,6 +470,7 @@ struct _MacProminentButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\._accentColor) private var ownAccent
+    @Environment(\._tint) private var ownTint
     @Environment(\.assetCatalog) private var catalog
     @Environment(\.assetIdiom) private var assetIdiom
     @Environment(\.colorScheme) private var colorScheme
@@ -455,8 +484,9 @@ struct _MacProminentButtonBody: View {
         // The platform's fill, (0, 123, 255) on macOS 27 beside an accent of (0, 122, 255)
         // (paint/accent), unless the app has an accent of its own.
         let own = ownAccent != nil || catalog.color(named: "AccentColor", scheme: colorScheme, idiom: assetIdiom) != nil
-        let accent: Color = own ? Color.accentColor : metrics.buttonProminentFill.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? Color.accentColor
-        let tint: Color = configuration.role == .destructive && metrics.buttonDestructiveTintsLabel
+        let accent: Color = ownTint ?? (own ? Color.accentColor : metrics.buttonProminentFill.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? Color.accentColor)
+        // A tint wins over the destructive red (paint/tint-states).
+        let tint: Color = configuration.role == .destructive && metrics.buttonDestructiveTintsLabel && ownTint == nil
             ? Color(red: red.red, green: red.green, blue: red.blue) : accent
         // Disabled (button/looks): the accent at 69 % under a white label at half strength.
         let disabledFill = metrics.buttonProminentDisabledKeepsTint
@@ -466,6 +496,8 @@ struct _MacProminentButtonBody: View {
         configuration.label
             .font(size.font)
             .foregroundStyle(isEnabled ? Color.white : disabledLabel)
+            // Redacted (redacted/controls): the bar is white at 41/255 over the fill.
+            .environment(\._placeholderInk, Color.white.opacity(metrics.placeholderTintedInkAlpha))
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
