@@ -58,7 +58,14 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
         if PlatformMetrics.progressFillsWithAccent || runtime.windowIsActive == true {
             return (environment._tint ?? Color.accentColor).resolve(in: environment)
         }
-        return environment._isDark ? PlatformMetrics.progressFillDark : environment._ink(PlatformMetrics.progressFillAlpha)
+        return environment._isDark ? PlatformMetrics.progressFillDark : PlatformMetrics.progressFillLight ?? environment._ink(PlatformMetrics.progressFillAlpha)
+    }
+
+    /// The bar's track: the platform's colour (iOS: its darker one in the dark appearance),
+    /// else the ink at `progressTrackAlpha`.
+    package static func trackColor(_ environment: EnvironmentValues) -> RGBA {
+        (environment._isDark ? PlatformMetrics.progressTrackColorDark : nil) ?? PlatformMetrics.progressTrackColor
+            ?? environment._ink(PlatformMetrics.progressTrackAlpha)
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -72,7 +79,13 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
         let bounds = absoluteBounds(context)
         let height = PlatformMetrics.progressBarHeight
         let track = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
-        list.append(.fillRRect(track, cornerRadius: height / 2, PlatformMetrics.progressTrackColor ?? environment._ink(PlatformMetrics.progressTrackAlpha)))
+        list.append(.fillRRect(track, cornerRadius: height / 2, Self.trackColor(environment)))
+        // macOS 27: a half-point line just inside the track's edge (progress/basic, dark/controls).
+        let edge = environment._isDark ? PlatformMetrics.progressTrackEdgeAlphaDark : PlatformMetrics.progressTrackEdgeAlpha
+        if edge > 0, track.width > 1, track.height > 1 {
+            let line = track.insetBy(dx: 0.25, dy: 0.25)
+            list.append(.strokePath(Path(roundedRect: line, cornerRadius: line.height / 2), style: StrokeStyle(lineWidth: 0.5), environment._ink(edge)))
+        }
         let fill = fillColor
         // Right to left: the bar fills from the trailing (right) end (sw-rtl, measured on
         // `layout/rtl-controls`).
@@ -173,7 +186,8 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             guard fraction > 0 else { return }
             var arc = Path()
             arc.addArc(center: center, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
-            let fillColor = runtime.windowIsActive == true ? (environment._tint ?? Color.accentColor).resolve(in: environment) : black(PlatformMetrics.progressRingFillAlpha)
+            let fillColor = runtime.windowIsActive == true ? (environment._tint ?? Color.accentColor).resolve(in: environment)
+                : (environment._isDark ? nil : PlatformMetrics.progressRingFillLight) ?? black(PlatformMetrics.progressRingFillAlpha)
             list.append(.strokePath(arc, style: StrokeStyle(lineWidth: stroke, lineCap: fraction < 1 ? .round : .butt), fillColor))
         } else {
             let scale = view.diameter / PlatformMetrics.progressRingDiameter(.regular)

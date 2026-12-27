@@ -284,13 +284,20 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         })
     }
 
-    /// Ends a turn in flight (as it finishes, or at once when the pages change again).
+    /// Ends a turn in flight (as it finishes, or at once when the pages change again). A turn
+    /// its completion starts is ended too, so none is left behind with its pictures over the
+    /// page (a completion that keeps starting turns is cut off after a few).
     private func finishTurn() {
-        guard let turn = activeTurn else { return }
-        activeTurn = nil
-        for picture in turn.pictures { picture.removeFromSuperview() }
-        turn.completion?(true)
+        var ended = 0
+        while let turn = activeTurn {
+            activeTurn = nil
+            for picture in turn.pictures { picture.removeFromSuperview() }
+            ended += 1
+            guard ended <= Self.chainedTurnLimit else { continue }
+            turn.completion?(true)
+        }
     }
+    static let chainedTurnLimit = 32
 
     // MARK: Slots
 

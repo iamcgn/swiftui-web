@@ -84,9 +84,89 @@ public enum PaintFixtures {
         .padding(16)
     }
 
+    /// The controls under `tint(.red)`: which of them take a tint on each platform.
+    @MainActor @ViewBuilder public static func tintSamples(radio: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                Color.accentColor.probe("accentColor")
+                Rectangle().fill(.tint).probe("tint")
+            }
+            .frame(height: 30)
+            HStack(spacing: 8) {
+                Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominent")
+                Button("Bordered") {}.buttonStyle(.bordered).probe("bordered")
+                Button("Plain") {}.probe("plain")
+            }
+            Toggle("Toggle", isOn: .constant(true)).probe("toggle")
+            Toggle("Switch", isOn: .constant(true)).toggleStyle(.switch).probe("switch")
+            Slider(value: .constant(0.5)).probe("slider")
+            Picker("Pick", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented).labelsHidden().probe("segmented")
+            if radio {
+                Picker("Radio", selection: .constant(1)) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.inline).labelsHidden().probe("radio")
+            }
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.labelsHidden().probe("menu")
+            ProgressView(value: 0.5).probe("progress")
+        }
+        .padding(16)
+        .tint(.red)
+    }
+
+    /// Disabled and destructive buttons under a tint, and one tinted itself inside it.
+    @MainActor @ViewBuilder public static func tintStateSamples(tintSpacing: CGFloat = 8) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominentDisabled")
+                Button("Bordered") {}.buttonStyle(.bordered).probe("borderedDisabled")
+                Button("Plain") {}.probe("plainDisabled")
+            }
+            .disabled(true)
+            // Destructive under a green tint, so the role's red and the tint tell apart.
+            HStack(spacing: 8) {
+                Button("Prominent", role: .destructive) {}.buttonStyle(.borderedProminent).probe("prominentDestructive")
+                Button("Bordered", role: .destructive) {}.buttonStyle(.bordered).probe("borderedDestructive")
+                Button("Plain", role: .destructive) {}.probe("plainDestructive")
+            }
+            .tint(.green)
+            HStack(spacing: 8) {
+                Button("Prominent", role: .destructive) {}.buttonStyle(.borderedProminent).probe("prominentDestructiveDisabled")
+                Button("Bordered", role: .destructive) {}.buttonStyle(.bordered).probe("borderedDestructiveDisabled")
+                Button("Plain", role: .destructive) {}.probe("plainDestructiveDisabled")
+            }
+            .tint(.green)
+            .disabled(true)
+            // The bordered fill for other tints (closer together on iOS, where five do not fit).
+            HStack(spacing: tintSpacing) {
+                Button("One") {}.tint(.blue).probe("blue")
+                Button("One") {}.tint(.orange).probe("orange")
+                Button("One") {}.tint(.yellow).probe("yellow")
+                Button("One") {}.tint(.purple).probe("purple")
+                Button("One") {}.tint(.gray).probe("gray")
+            }
+            .buttonStyle(.bordered)
+            HStack(spacing: 8) {
+                Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominentOwn")
+                Button("Bordered") {}.buttonStyle(.bordered).probe("borderedOwn")
+                Button("Plain") {}.probe("plainOwn")
+            }
+            .tint(.green)
+            Toggle("Toggle", isOn: .constant(true)).disabled(true).probe("toggleDisabled")
+            Slider(value: .constant(0.5)).disabled(true).probe("sliderDisabled")
+        }
+        .padding(16)
+        .tint(.red)
+    }
+
+    public static let tintStates = Fixture("paint/tint-states", size: CGSize(width: 320, height: 300)) { tintStateSamples() }
+    public static let darkTintStates = Fixture("dark/tint-states", size: CGSize(width: 320, height: 300)) { tintStateSamples() }.colorScheme(.dark)
+    public static let iOSTintStates = Fixture("ios/color/tint-states", size: CGSize(width: 320, height: 390)) { tintStateSamples(tintSpacing: 2) }.platform(.iOS)
+    public static let iOSDarkTintStates = Fixture("ios/dark/tint-states", size: CGSize(width: 320, height: 390)) { tintStateSamples(tintSpacing: 2) }
+        .platform(.iOS).colorScheme(.dark)
+
+    public static let tint = Fixture("paint/tint", size: CGSize(width: 320, height: 400)) { tintSamples(radio: true) }
+
     public static let accent = Fixture("paint/accent", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }
     /// The same in a window that is on screen and key (`capturesWindow`).
     public static let accentKey = Fixture("paint/accent-key", size: CGSize(width: 320, height: 380)) { accentSamples(radio: true) }.capturesWindow()
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey]
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates]
 }

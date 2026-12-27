@@ -50,7 +50,7 @@ import SwiftUIWebHeadless
     @Test func progressAndSliderFillFromTheTrailingEnd() {
         // The bar's 30 % sits at the right end of the 200 pt track.
         let bar = runtime(ProgressView(value: 0.3).frame(width: 200))
-        #expect(commands(bar).last == "fillRRect(190, 46, 60, 8) r=4 #000000@\(85.0 / 255)")
+        #expect(commands(bar).last == "fillRRect(190, 46, 60, 8) r=4 #AAAAAA")
         // The slider's knob mirrors its left-to-right position within the control, the filled
         // part runs from the knob to the right end.
         let slider = runtime(Slider(value: .constant(0.3)).frame(width: 200)._probe("slider"))

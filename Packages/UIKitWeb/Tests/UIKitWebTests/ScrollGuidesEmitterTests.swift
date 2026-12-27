@@ -276,6 +276,28 @@ import WebGraphics
 
     /// A cell's own cells run on each particle's age: a rocket bursts into sparks a second
     /// after it is born, from where it has climbed to.
+    @Test func aParentBornAndDeadInOneStepStillEmits() {
+        let layer = CAEmitterLayer()
+        let parent = CAEmitterCell()
+        parent.birthRate = 1
+        parent.lifetime = 0.125
+        let child = CAEmitterCell()
+        child.birthRate = 16
+        child.lifetime = 2
+        let grandchild = CAEmitterCell()
+        grandchild.birthRate = 16
+        grandchild.lifetime = 0.0625
+        child.emitterCells = [grandchild]
+        parent.emitterCells = [child]
+        layer.emitterCells = [parent]
+        // Born half way through the second and gone by its end: its two children live on,
+        // and so does nothing it couldn't have made.
+        layer.step(1)
+        #expect(layer.particles.filter { $0.cell === parent }.isEmpty)
+        #expect(layer.particles.filter { $0.cell === child }.count == 2)
+        #expect(layer.particles.allSatisfy { $0.age < $0.lifetime })
+    }
+
     @Test func particlesEmitTheirOwnCells() {
         let layer = CAEmitterLayer()
         layer.emitterPosition = CGPoint(x: 100, y: 200)

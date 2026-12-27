@@ -129,9 +129,9 @@ import SwiftUIWebHeadless
         // (48, 209, 88), as ios/dark/controls draws them.
         #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#EBEBF5@0.298") })
         #expect(commands(Toggle("Hi", isOn: .constant(true))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#30D158") })
-        // The selected segment is the measured translucent grey, not white.
+        // The selected segment is (235, 235, 245) at 30 % over the fill, not white.
         let segmented = commands(Picker("Hi", selection: .constant(1)) { Text("Hi").tag(1); Text("Hi").tag(2) }.pickerStyle(.segmented))
-        #expect(segmented.contains { $0.hasPrefix("fillRRect") && $0.contains("#BFBFCC@") })
+        #expect(segmented.contains { $0.hasPrefix("fillRRect") && $0.contains("#EBEBF5@0.3") })
         // A placeholder is the iOS placeholder text; the field's fill is black.
         let field = commands(TextField("Hi", text: .constant("")).textFieldStyle(.roundedBorder))
         #expect(field.contains { $0.hasPrefix("drawText(\"Hi\"") && $0.contains("#EBEBF5@0.3") })
