@@ -146,9 +146,11 @@ import UIKit
         // A pinch begun mid-bounce ends the old zoom before its own begins.
         scroll.setZoomScale(2, animated: false)
         bounce(at: 4)
+        // (The recognizer begins once the fingers have moved.)
         scene.pinch(.began, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.5)
-        #expect(!scroll.isZoomBouncing && scroll.isZooming && zoomer.ended.count == 3)
-        scene.pinch(.ended, scale: 1, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.6)
+        scene.pinch(.changed, scale: 0.9, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.55)
+        #expect(!scroll.isZoomBouncing && scroll.isZooming && zoomer.ended.count == 3, "\(scroll.isZoomBouncing) \(scroll.isZooming) \(zoomer.ended)")
+        scene.pinch(.ended, scale: 0.9, rotation: 0, at: CGPoint(x: 100, y: 75), time: 4.6)
     }
 
     @Test func animatedZoomsMoveThereOverFrames() {
