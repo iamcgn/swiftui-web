@@ -389,4 +389,27 @@ import WebGraphics
         #expect(abs(layer.emitTime - 101.05) < 1e-6)
         #expect(layer.particles.count == 20)
     }
+
+    @Test func aClockJumpKeepsParticlesTheCellsNoLongerMake() {
+        _ = window()
+        let layer = fountain()
+        layer.advance(elapsed: 0.5)
+        #expect(layer.particles.count == 5)
+        // With the cells gone, the five already living (each with more than a second left)
+        // still run on by a short jump rather than vanishing.
+        let ages = layer.particles.map(\.age)
+        layer.birthRate = 0
+        layer.emitterCells = []
+        layer.timeOffset += 0.1
+        #expect(layer.particles.count == 5)
+        #expect(zip(layer.particles.map(\.age), ages).allSatisfy { abs($0 - $1 - 0.1) < 0.01 })
+        // A shorter lifetime for the layer can't cut short the lives they were born with: the
+        // five run on through a jump longer than any new particle could live.
+        let shortened = fountain()
+        shortened.advance(elapsed: 0.5)
+        shortened.lifetime = 0.1
+        shortened.timeOffset += 0.5
+        #expect(shortened.particles.filter { $0.lifetime > 1 }.count == 5)
+        #expect(shortened.particles.filter { $0.lifetime > 1 }.allSatisfy { $0.age >= 0.5 })
+    }
 }
