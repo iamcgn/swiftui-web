@@ -102,7 +102,15 @@ at birth, since nothing older would still be alive). An animation's own negative
 a speed of -1 with a `timeOffset` of the duration plays it in reverse, and it ends when its time
 reaches the start (at once with no `timeOffset`), holding the start values only when it stays on
 the layer and fills backwards; while its time stands past the end it shows the end only when it
-fills forwards. Open: a layer's own negative speed.
+fills forwards. A layer's own negative speed (2026-12-28, modelled, not measured) runs its local
+time backwards, and its animations and its sublayers' with it: a running animation plays back
+towards its start, and one that finished and stayed on the layer holding its end
+(`isRemovedOnCompletion` false, filling forwards) plays back from its end, as does one whose
+layer's time moves back into its run by a `timeOffset` or `beginTime` change. Back before its
+start an animation shows the model, or its first frame when it fills backwards, and stays on the
+layer unfinished; its time stops there rather than running on down, so a layer turned forward
+again plays it from its start at once (Core Animation would first wait out the time spent before
+the start). Two negative speeds above one another run forwards.
 
 ## Perspective (2026-12-27)
 
