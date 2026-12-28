@@ -116,7 +116,7 @@ extension Runtime {
                 let elapsed = now - active.start
                 switch active.entry.criteria {
                 case .logicallyComplete: done = elapsed >= animation.delay + animation.logicalDuration / animation.speed
-                case .removed: done = animation.isFinished(at: elapsed)
+                case .removed: done = animation.isFinished(at: elapsed) && !stillAnimates(under: active.entry)
                 }
             } else {
                 done = true
@@ -124,7 +124,26 @@ extension Runtime {
             if done { due.append(active.entry) }
             return done
         }
-        for entry in due { entry.completion() }
+        for entry in due {
+            animationCompletionScopes[ObjectIdentifier(entry)] = nil
+            entry.completion()
+        }
+    }
+
+    /// Whether a view under the nodes the completion's transaction invalidated is still
+    /// animating, as it is when a later transaction retargeted the same property (#1029).
+    private func stillAnimates(under entry: _AnimationCompletion) -> Bool {
+        guard let scopes = animationCompletionScopes[ObjectIdentifier(entry)], !scopes.isEmpty else { return false }
+        let roots = scopes.compactMap(\.node)
+        for animating in animatingNodes {
+            guard var current = animating.node, current.isMounted, current.presentation != nil else { continue }
+            while true {
+                if roots.contains(where: { $0 === current }) { return true }
+                guard let parent = current.parent else { break }
+                current = parent
+            }
+        }
+        return false
     }
 
     package func register(animating node: ViewNode) {
