@@ -285,6 +285,21 @@ look the same and nothing seems to move.
 (0, 0), 1 and 2 are the bezier's own, 3 is (1, 1); the named curves give CSS's points for their
 keywords (`easeIn` 0.42, 0 and 1, 1; `default` 0.25, 0.1 and 0.25, 1).
 
+## Paths and shadows (2026-12-28)
+
+A shape layer's `path` animates, explicitly under the key `path` and implicitly when a
+committed standalone shape layer's path changes. When the two paths have the same elements
+(the same moves, lines, curves and closes in the same order), each point moves along a
+straight line to its new place, as Core Animation's paths interpolate. When they differ, the
+start shows until the animation ends and then the end shows; Core Animation leaves that case
+undefined. An animation's values can be the substrate's `Path` (what `UIBezierPath.cgPath`
+gives), a `UIBezierPath` or a `CGPath`. Keyframes through paths move from one to the next in
+straight lines, even in the cubic modes.
+
+A layer's `shadowRadius`, `shadowOffset` and `shadowColor` animate too, explicitly and
+implicitly, like `shadowOpacity`: the painted shadow takes the presented blur, offset and
+colour. An offset value can be a `CGSize` or a `CGPoint`.
+
 ## UIViewPropertyAnimator (2026-09-11)
 
 `Layers/PropertyAnimator.swift`. `init(duration:curve:animations:)`, `init(duration:controlPoint1:controlPoint2:)`,

@@ -517,6 +517,10 @@ struct LayerKeyPath {
         case "lineWidth": property = .lineWidth; component = .whole
         case "fillColor": property = .fillColor; component = .whole
         case "strokeColor": property = .strokeColor; component = .whole
+        case "path": property = .path; component = .whole
+        case "shadowRadius": property = .shadowRadius; component = .whole
+        case "shadowOffset": property = .shadowOffset; component = .whole
+        case "shadowColor": property = .shadowColor; component = .whole
         default: return nil
         }
     }
@@ -544,8 +548,13 @@ struct LayerKeyPath {
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius:
                 return number.map { .scalar($0) }
+            case .shadowOffset:
+                if let size = any as? CGSize { return .point(CGPoint(x: size.width, y: size.height)) }
+                return (any as? CGPoint).map { .point($0) }
+            case .path:
+                return Self.path(any).map { .path($0) }
             case .position:
                 return (any as? CGPoint).map { .point($0) }
             case .bounds:
@@ -553,7 +562,7 @@ struct LayerKeyPath {
             case .transform:
                 if let transform = any as? CATransform3D { return .layerTransform(transform) }
                 return (any as? CGAffineTransform).map { .transform($0) }
-            case .backgroundColor, .borderColor, .fillColor, .strokeColor:
+            case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor:
                 return Self.color(any).map { .color($0) }
             }
         case .x: return number.map { .point(CGPoint(x: CGFloat($0), y: model.point.y)) }
@@ -601,6 +610,21 @@ extension LayerKeyPath {
     }
 }
 
+extension LayerKeyPath {
+    /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
+    /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
+    @MainActor static func path(_ any: Any) -> Path? {
+        if let path = any as? Path { return path }
+        if let bezier = any as? UIBezierPath { return bezier.cgPath }
+        #if canImport(CoreGraphics) && !os(WASI)
+        if CFGetTypeID(any as CFTypeRef) == CGPath.typeID { return Path(cgPath: any as! CGPath) }
+        return nil
+        #else
+        return (any as? CGPath)?.path
+        #endif
+    }
+}
+
 extension AnimatableValue {
     /// `byValue`: the sum with another value of the same kind (transforms concatenate, a
     /// colour's components add).
@@ -628,6 +652,7 @@ extension AnimatableValue {
         case .transform: return .transform(.identity)
         case .transform3D: return .transform3D(LayerTransform(base: CATransform3DIdentity))
         case .color: return .color(RGBA(red: 0, green: 0, blue: 0, alpha: 0))
+        case .path: return .path(nil)
         }
     }
 }
