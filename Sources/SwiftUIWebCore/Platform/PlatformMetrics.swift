@@ -257,6 +257,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     ]
     // Picker: segmented control
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
+    package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)
     package var segmentedHeight: CGFloat = 24
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
@@ -1128,7 +1129,21 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBarItemHeight: CGFloat = 36
     package var navigationBarItemInset: CGFloat = 20
     package var navigationBarItemPadding: CGFloat = 12
-    package var navigationBarItemSpacing: CGFloat = 8                  // between two pills of a group (unmeasured)
+    package var navigationBarItemSpacing: CGFloat = 8                  // between two items' frames (unmeasured)
+    // iOS 27.2 (ios/nav/toolbar-items, -principal, -large): the glass under a bar button, the
+    // buttons of a group, the bottom bar's row, an inline title that cannot be centred.
+    package var navigationBarGlassOutset = CGSize(width: 4.5, height: 4)   // past the 36 pt frame: 44 high, 15.5 from the window's side
+    package var navigationBarItemWeight: Font.Weight = .medium             // stems 1.81 pt at 17 pt (regular 1.45, semibold 2.07)
+    package var navigationBarGroupSpacing: CGFloat = 16                    // between a group's buttons, which share one capsule
+    package var navigationBarGroupItemPadding: CGFloat = 6.75              // a symbol's width at the large scale and this either side (a plus: 37)
+    package var navigationBarGlassRimAlpha = 18.0 / 255                    // the rim along the flat sides (237 on white)
+    package var navigationBarGlassRimEndAlpha = 65.0 / 255                 // ... and where the edge is vertical (190 on white)
+    package var navigationBarGlassShadowAlpha = 0.03
+    package var navigationBarTitleGap: CGFloat = 11.5                      // an inline title that does not fit centred starts this far after the leading glass (80 after 68.5)
+    package var bottomBarItemInset: CGFloat = 32                           // the bottom bar's frames from the window's sides (glass at 27.5)
+    package var navigationBarGroupTitlePadding: CGFloat = 7                // a title sharing a capsule: 7 either side, the cell at least 36 wide
+    package var bottomBarGroupGlassOutset: CGFloat = 6.5                   // a bottom bar's shared capsule reaches 6.5 past its buttons' sides
+    package var bottomBarGlassOutset: CGFloat = 6                          // the bottom bar's glass is 48 high
     // A navigation stack inside a sheet (ios/sheet/nav): its bar, title and items sit 5.5 lower
     // than at the window's top (the row under an inline untitled bar at 104.5 from the card's
     // top, under the large title at 122; 99 and 116.5 at the window's top).
@@ -1139,7 +1154,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBackFillDark = RGBA(r: 70, g: 70, b: 70, a: 0.66)   // unmeasured
     package var navigationBackPressedAlpha = 0.1
     package var navigationBackChevronSize = CGSize(width: 8, height: 16)      // tip to tip; 11 × 19 with the stroke
-    package var navigationBackChevronOffset = CGPoint(x: -1.5, y: 0.5)        // its centre from the circle's
+    package var navigationBackChevronOffset = CGPoint(x: -1, y: 0)            // its centre from the circle's (iOS 27.2: ink 31 to 42, 22.5 to 41.5)
+    package var navigationBackChevronOffsetRTL: CGFloat = 0.5                 // right to left: ink 277.5 to 288.5 in a circle centred at 282.5
+    package var navigationBackButtonLeading: CGFloat = 15.5                   // the glass starts where a bar item's does
+    package var navigationBackChevronInk = RGBA(r: 15, g: 15, b: 15, a: 1)    // light: the label colour on the glass
     package var navigationBackChevronStroke: CGFloat = 3
     package var navigationPushDuration = 0.35
     package var navigationPushParallax: CGFloat = 0.3                         // the lower screen's travel, as a fraction of the width

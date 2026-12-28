@@ -276,6 +276,12 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(paragraph, .style("body"), width: 150, options: .init(lineSpacing: 4)))
         requests.append(TextMetricRequest(paragraph, .style("title"), width: 300))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 1)))
+        // customlayout/proposals: a text measured by a layout with small proposals.
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont))
+        for width: CGFloat in [20, 60] { requests.append(TextMetricRequest("A line of words to wrap", defaultFont, width: width)) }
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont, options: .init(lineLimit: 1)))
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont, width: 60, options: .init(lineLimit: 1)))
+        requests.append(TextMetricRequest("Fixed words to wrap", defaultFont))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 2, minimumLines: 2)))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 4, minimumLines: 2)))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(minimumLines: 3)))

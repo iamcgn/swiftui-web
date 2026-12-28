@@ -29,6 +29,32 @@ import SwiftUIWebHeadless
         }
     }
 
+    /// `customlayout/proposals`: offered nothing at all a text answers nothing; offered
+    /// nothing in one dimension only it still answers.
+    @Test func aTextOfferedNothingAnswersNothing() {
+        struct Measuring: Layout {
+            let offer: ProposedViewSize
+            func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+                let size = subviews[0].sizeThatFits(offer)
+                return CGSize(width: size.width + 1, height: size.height + 1)
+            }
+            func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {}
+        }
+        func answer(_ offer: ProposedViewSize, limit: Int? = nil) -> CGSize {
+            let r = Runtime()
+            r.textEngine = MetricsTextEngine()
+            r.mount(Measuring(offer: offer) { Text("A line of words to wrap").lineLimit(limit) }._probe("l").frame(width: 280, height: 300, alignment: .topLeading))
+            r.layout(in: CGSize(width: 280, height: 300))
+            let frame = r.probeFrames["l"]!
+            return CGSize(width: frame.width - 1, height: frame.height - 1)
+        }
+        #expect(answer(.zero) == .zero)
+        #expect(answer(.zero, limit: 1) == .zero)
+        // (The test engine does not wrap; the wrapped answers are in the golden.)
+        #expect(answer(ProposedViewSize(width: 0, height: nil)).height > 0)
+        #expect(answer(ProposedViewSize(width: nil, height: 0)).width > 100)
+    }
+
     @Test func anyLayoutSwitchesWithoutLosingState() {
         let model = Model()
         let r = Runtime()

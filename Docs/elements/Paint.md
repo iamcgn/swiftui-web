@@ -310,10 +310,41 @@ shape and the same moved, not one shadow of each over the other (which the first
 could not tell apart): it is drawn as a blurred group through a mask of the shape. The
 symbol cells are 1055 and 356 pixels off of the 0.49 %: the symbols' outlines are stand-ins.
 
-Not measured: a shadow style on text (ours: the base style), on a symbol in a rendering
+Not measured: a shadow style on a symbol in a rendering
 mode with several colours (canvas strokes and transforms are in `canvas/style-strokes`,
 Canvas.md; other bases and three shadows in `paint/shadow-bases`, below), either platform at
 1x or 3x.
+
+### On text (macOS 27.0.1, `paint/shadow-text`; iOS 27.2, `ios/drawing/shadow-text`; 2026-12-27)
+
+Eight texts ("Mask", bold at 40 pt) with `Text.foregroundStyle(_:)` given a style with
+shadows; each golden captured twice, identical. Before, ours drew the base style alone
+(13.85 % of the Mac picture off); now 0.36 % on the Mac and 0.15 % on the iPhone.
+
+| Case | macOS | iOS |
+|---|---|---|
+| `Color.blue.shadow(.drop(radius: 3, y: 4))` | the glyphs in **black**, their shadow at the radius, moved down | the glyphs in blue, the same shadow |
+| `Color.blue.opacity(0.4)` and `.secondary` under a drop | black at 40 %, the level's grey; the shadow as faint, not seen through the glyphs | the colour itself |
+| a gradient under a drop | the gradient, with the shadow | the same |
+| `.shadow(.inner(...))` on the foreground, on a colour | the foreground (a colour in black), dark or light inside the top edges | on the colour |
+| an inner shadow and a drop | both | both |
+
+A drop shadow of a text's style is moved the way a view's is on both platforms (a shape's
+own is moved up on a Mac). Left over: on the Mac the white inner shadow of the fifth cell
+stops about 7 pt above the baseline on Apple's side and runs on in ours (2,506 pixels of
+that cell); glyph edge pixels under inner shadows and beside translucent glyphs (600 to 850
+pixels a cell, by up to 36 levels). Not measured: a drop under an inner
+shadow, underlines, several lines, other sizes.
+
+From the view (macOS 27.0.1, `paint/shadow-text-view`, 2026-12-28, captured twice,
+identical): the same style given by the view's `foregroundStyle` casts the same shadows from
+the glyphs, and the colour is not black but the colour with every channel squared: grey 128
+is drawn 64, (51, 102, 153) is (10, 41, 92), blue (0, 73, 255), red (255, 12, 14), green
+(11, 155, 31), orange (255, 78, 6). A gradient under the shadow is drawn as given. Before,
+ours drew the base style with no shadow (11.33 % of the first four-cell capture off); now
+0.10 %. Six colour cells and the gradient cell are within 5 levels everywhere; the inner
+shadow cell differs at glyph edges as the text's own does. Not measured: an iPhone (ours:
+the shadows, the colour as given), a hierarchical level or material under the shadows.
 
 ### Other bases, and three shadows (macOS 27.0.1, `paint/shadow-bases`, 2026-12-27)
 
