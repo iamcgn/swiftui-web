@@ -87,9 +87,7 @@ A spacing made with the public `ViewSpacing()` marks every edge as unset; an uns
 default distance from anything, and merging a view's spacing into an edge clears the mark
 (`ViewSpacing.Category.unset`). Inside the framework a plain view's spacing is `ViewSpacing.plain`,
 which is what `ViewSpacing()` was. Not measured: an unset spacing beside `.zero` or beside a
-control (ours gives 8), iOS. Measured, not fixed: a `Text` measured by a layout with
-`ProposedViewSize.zero` answers no height where ours answers the wrapped height (the text's
-files are held for another change).
+control (ours gives 8), iOS. A `Text` measured by a layout with small proposals is below.
 
 ## Not yet covered
 
@@ -106,3 +104,23 @@ views set top guides sit unmoved. Two more cells of the first capture are left o
 fixture because they differ in the stack and frame code, which is being changed elsewhere:
 a `VStack` passes no leading guides of its views up (ours passes their mean), and a frame
 aligning a row does not see a top guide from it (ours does).
+
+## What a text answers a layout (macOS 27.0.1, `customlayout/proposals`, 2026-12-27)
+
+Captured twice, identical; eight layouts, each as wide as its text's answer and 6 pt taller.
+Before 3 probes off; now exact, 0.00 % of pixels. The text is "A line of words to wrap"
+at the body size (139 pt on one line, a 16 pt line).
+
+| Offered | Answered | Ours before |
+|---|---|---|
+| `.zero` | nothing: 0 by 0 | no width, every letter's line (288) |
+| `.zero`, with `lineLimit(1)` | nothing | one line (16) |
+| no width (0), no height given | no width, every line, a letter each (288) | the same |
+| no width given, no height (0) | the whole line, 139 by 16 | the same |
+| 60 pt, no height (0) | 60 by 16: one line, cut, as wide as offered | 56 wide (the widest wrapped line) |
+| 60 by 10 | 60 by 16 | the same |
+| 20 pt, no height given | 20 by 144 | the same |
+| `.zero`, fixed in its height | no width, every line | the same |
+
+Not measured: no width with a height that is not 0, a text between other views in a stack
+offered nothing (the stacks' own probes are unchanged), iOS.

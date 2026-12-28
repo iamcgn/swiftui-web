@@ -504,7 +504,74 @@ public enum PaintFixtures {
         }
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, shadowBases, iOSShadowTargets]
+    /// Shadow styles as a text's foreground (`paint/shadow-text`): drops, inner shadows, both,
+    /// a gradient under a drop, the foreground itself with a shadow, translucent bases.
+    public static let shadowText = Fixture("paint/shadow-text", size: CGSize(width: 520, height: 160)) {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) { shadowTextSamples(0..<4) }
+            HStack(spacing: 10) { shadowTextSamples(4..<8) }
+        }
+        .frame(width: 520, height: 160)
+        .background(Color.white)
+    }
+
+    /// Shadow styles a text takes from the view's foreground style (`paint/shadow-text-view`):
+    /// a drop under six colours, under a gradient, and an inner shadow.
+    public static let shadowTextView = Fixture("paint/shadow-text-view", size: CGSize(width: 520, height: 160)) {
+        let gradient = LinearGradient(colors: [.yellow, .red], startPoint: .leading, endPoint: .trailing)
+        let text = Group { Text("Mask").font(.system(size: 40, weight: .bold)) }
+        let colors: [Color] = [.blue, .red, .green, .orange, Color(white: 0.5), Color(red: 0.2, green: 0.4, blue: 0.6)]
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                ForEach(0..<4, id: \.self) { index in
+                    text.foregroundStyle(colors[index].shadow(.drop(radius: 3, y: 4))).frame(width: 120, height: 70).probe("drop\(index)")
+                }
+            }
+            HStack(spacing: 10) {
+                ForEach(4..<6, id: \.self) { index in
+                    text.foregroundStyle(colors[index].shadow(.drop(radius: 3, y: 4))).frame(width: 120, height: 70).probe("drop\(index)")
+                }
+                text.foregroundStyle(gradient.shadow(.drop(radius: 3, y: 4))).frame(width: 120, height: 70).probe("gradient")
+                text.foregroundStyle(Color.blue.shadow(.inner(color: .white, radius: 1, y: 2))).frame(width: 120, height: 70).probe("inner")
+            }
+        }
+        .frame(width: 520, height: 160)
+        .background(Color.white)
+    }
+
+    /// The same on an iPhone (`ios/drawing/shadow-text`).
+    public static let iOSShadowText = Fixture("ios/drawing/shadow-text", size: CGSize(width: 270, height: 330)) {
+        VStack(spacing: 10) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: 10) { shadowTextSamples(row * 2..<row * 2 + 2) }
+            }
+        }
+        .frame(width: 270, height: 330)
+        .background(Color.white)
+    }.platform(.iOS)
+
+    @MainActor @ViewBuilder static func shadowTextSamples(_ range: Range<Int>) -> some View {
+        let gradient = LinearGradient(colors: [.yellow, .red], startPoint: .leading, endPoint: .trailing)
+        let text = Text("Mask").font(.system(size: 40, weight: .bold))
+        ForEach(Array(range), id: \.self) { index in
+            Group {
+                switch index {
+                case 0: text.foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 4)))
+                case 1: text.foregroundStyle(Color.blue.shadow(.inner(radius: 2, y: 2)))
+                case 2: text.foregroundStyle(Color.blue.shadow(.drop(color: .red, radius: 0, x: 3, y: 3)))
+                case 3: text.foregroundStyle(gradient.shadow(.drop(radius: 3, y: 4)))
+                case 4: text.foregroundStyle(.shadow(.inner(color: .white, radius: 1, y: 2)))
+                case 5: text.foregroundStyle(Color.teal.shadow(.inner(radius: 2, y: 2)).shadow(.drop(radius: 3, y: 4)))
+                case 6: text.foregroundStyle(.secondary.shadow(.drop(radius: 3, y: 4)))
+                default: text.foregroundStyle(Color.blue.opacity(0.4).shadow(.drop(radius: 3, y: 4)))
+                }
+            }
+            .frame(width: 120, height: 70)
+            .probe("text\(index)")
+        }
+    }
+
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, shadowBases, shadowText, shadowTextView, iOSShadowTargets, iOSShadowText]
 }
 
 /// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.

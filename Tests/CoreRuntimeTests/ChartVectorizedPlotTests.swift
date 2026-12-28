@@ -210,6 +210,15 @@ private let plotSales = [
         #expect(plain.count == 2 && plain[0].height > plain[1].height * 2.9 && abs(plain[0].maxY - plain[1].maxY) < 0.01, "\(plain)")
     }
 
+    /// `charts/number-mixes`, `charts/axis-value-forms`: marks a stride apart are written
+    /// with the stride's own decimal places under 1 and with none from 1 up.
+    @Test func aStridesLabelsHaveItsDecimalPlaces() {
+        #expect([0.25, 0.5, 0.75].map { _formatNumber($0, stride: 0.25) } == ["0.25", "0.50", "0.75"])
+        #expect([0.5, 1, 1.5].map { _formatNumber($0, stride: 0.5) } == ["0.5", "1.0", "1.5"])
+        #expect([2.5, 5, 7.5, 10].map { _formatNumber($0, stride: 2.5) } == ["2", "5", "8", "10"])
+        #expect(_formatNumber(0, stride: 0.25) == "0")
+    }
+
     /// `charts/dodge-more`: on a continuous axis a ratio span leaves the bars undodged, an
     /// inset span turns them round, and a fixed span holds bars of a fixed width.
     @Test func spansOnAContinuousAxis() {

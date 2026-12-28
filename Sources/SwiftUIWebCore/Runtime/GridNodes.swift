@@ -407,6 +407,15 @@ package struct _GridPlanner {
             // (so a stack gives it the room its siblings leave: a `Divider` between rows).
             growsWide = flexible.contains(true) || !flexibleSpans.isEmpty || spacerColumn.contains(true) || !spacerSpans.isEmpty
         }
+        // Offered no width, a flexible column is as wide as its widest cell's ideal (measured,
+        // `grid/flexible-rows`: two columns of colours under `fixedSize()` are 10 each).
+        if proposal.width == nil {
+            for row in rows {
+                for cell in row.cells where cell.sizedHorizontally && cell.span == 1 && cell.flexibleWidth && !cell.isSpacer {
+                    widths[cell.column] = max(widths[cell.column], cell.ideal.width)
+                }
+            }
+        }
         // The spacers' turn: the columns of spacers share what the offer leaves once every
         // column has its width without them (a spacer under a 50 pt cell between two 30 pt
         // columns in 200 is 78 wide, not 128, and the grid 150), and a column is the wider of
@@ -444,6 +453,9 @@ package struct _GridPlanner {
         var rowFlexible = Array(repeating: false, count: rows.count)
         var rowSeemsFlexible = Array(repeating: false, count: rows.count)
         var rowRigid = Array(repeating: CGFloat(0), count: rows.count)
+        // The tallest a flexible row gets: that of its tallest growing cell, where every one of
+        // them stops growing (a `frame(maxHeight:)`).
+        var rowMost = Array(repeating: CGFloat.infinity, count: rows.count)
         var rowHeights = Array(repeating: CGFloat(0), count: rows.count)
         var rowPriority = Array(repeating: -Double.infinity, count: rows.count)
         var rowHasSpacer = Array(repeating: false, count: rows.count)
@@ -458,8 +470,13 @@ package struct _GridPlanner {
                 let cellWidth = width(of: cell)
                 let d = cell.node.dimensions(in: ProposedViewSize(width: cellWidth, height: nil))
                 dims.append(d)
-                let grow = cell.node.sizeThatFits(ProposedViewSize(width: cellWidth, height: d.height + 1000)).height > d.height + 0.5
+                let tall = cell.node.sizeThatFits(ProposedViewSize(width: cellWidth, height: d.height + 1000)).height
+                let grow = tall > d.height + 0.5
                 grows.append(cell.sizedVertically && grow && !cell.isSpacer)
+                if cell.sizedVertically && grow && !cell.isSpacer {
+                    let most = tall < d.height + 999.5 ? tall : .infinity
+                    rowMost[index] = rowMost[index] == .infinity && !grows.dropLast().contains(true) ? most : max(rowMost[index], most)
+                }
                 if grow && !cell.sizedVertically && !cell.isSpacer { rowSeemsFlexible[index] = true }
                 if cell.isSpacer && cell.sizedVertically {
                     rowHasSpacer[index] = true
@@ -480,6 +497,7 @@ package struct _GridPlanner {
             rowWithoutSpacers[index] = plainHeight
             rowRigid[index] = rigidHeight
             rowFlexible[index] = grows.contains(true)
+            rowMost[index] = max(rowMost[index], rigidHeight)
             if index > 0 {
                 if let explicit = verticalSpacing {
                     rowGaps[index] = explicit
@@ -515,8 +533,12 @@ package struct _GridPlanner {
                 // The row that needs least goes first (measured: a flexible row over a 30 pt cell
                 // and one over a 10 pt cell in 54 pt are 30 and 27, the grid 3 pt over).
                 func least(_ index: Int) -> CGFloat { rowFlexible[index] ? rowRigid[index] : .infinity }
-                for index in sharing.sorted(by: { least($0) != least($1) ? least($0) < least($1) : $0 < $1 }) {
-                    let height = rowFlexible[index] ? max(rowRigid[index], max(0, remaining) / CGFloat(left)) : rowHeights[index]
+                // One that stops growing goes before those that do not (measured,
+                // `grid/flexible-rows`: a colour capped at 15 over a colour in 60 with a 2 pt
+                // gap is 15 and leaves the other 43, not 29).
+                func stretch(_ index: Int) -> CGFloat { rowFlexible[index] ? rowMost[index] - rowRigid[index] : .infinity }
+                for index in sharing.sorted(by: { stretch($0) != stretch($1) ? stretch($0) < stretch($1) : least($0) != least($1) ? least($0) < least($1) : $0 < $1 }) {
+                    let height = rowFlexible[index] ? min(rowMost[index], max(rowRigid[index], max(0, remaining) / CGFloat(left))) : rowHeights[index]
                     rowHeights[index] = height
                     fixedHeight[index] = true
                     remaining -= height
