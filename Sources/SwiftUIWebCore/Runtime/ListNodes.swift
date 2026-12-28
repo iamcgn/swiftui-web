@@ -383,7 +383,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if let leading = dimensions[explicit: .listRowSeparatorLeading] {
                 elements[index].separatorLeading = leading
             } else if PlatformMetrics.listSeparatorStartsAtText, let text = element.node.descendants(where: { $0 is TextNode }).first {
-                elements[index].separatorLeading = text.frameInRoot.minX - element.node.frameInRoot.minX
+                // A distance from the row's leading edge, which is its right edge in a
+                // right-to-left list (#1329): the rows are placed mirrored, so measure the
+                // placed frames from that side.
+                let row = element.node.frameInRoot, first = text.frameInRoot
+                elements[index].separatorLeading = mirrorsPlacements ? row.maxX - first.maxX : first.minX - row.minX
             }
         }
     }
@@ -522,6 +526,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         return cards.map { $0.insetBy(dx: profile.margin, dy: 0) }
     }
 
+    /// A line laid out left to right, where a right-to-left list draws it: mirrored within the
+    /// list, as its rows are placed (#1329).
+    private func placedLine(_ line: CGRect) -> CGRect {
+        guard mirrorsPlacements else { return line }
+        var mirrored = line
+        mirrored.origin.x = frame.width - line.maxX
+        return mirrored
+    }
+
     override package func paint(into list: inout DisplayList, context: PaintContext) {
         let selected = elements.map(isSelected)
         let cards = profile.cards ? cardFrames : []
@@ -541,7 +554,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
-            list.append(.fillRect(context.absoluteRect(line), color))
+            list.append(.fillRect(context.absoluteRect(placedLine(line)), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
@@ -549,7 +562,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let x = profile.cards ? layoutMinX + profile.margin : element.contentFrame.minX
             let trailing = profile.cards ? profile.margin : profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.minY, width: max(0, layoutMaxX - trailing - x), height: PlatformMetrics.listSeparatorThickness)
-            list.append(.fillRect(context.absoluteRect(line), color))
+            list.append(.fillRect(context.absoluteRect(placedLine(line)), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
         if profile.alternatesRowBackgrounds {
