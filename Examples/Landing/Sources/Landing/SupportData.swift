@@ -162,7 +162,7 @@ SwiftUI	full	labelsHidden()
 SwiftUI	partial	disabled(_:) / EnvironmentValues.isEnabled
 SwiftUI	partial	onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)
 SwiftUI	partial	autocorrectionDisabled(_:)
-SwiftUI	partial	listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint
+SwiftUI	partial	listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint / HorizontalAlignment.listRowSeparatorLeading / listRowSeparatorTrailing
 SwiftUI	partial	listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility
 SwiftUI	partial	navigationDestination(for:) / navigationDestination(isPresented:) / navigationTitle / navigationTitle(Binding<String>)
 SwiftUI	partial	navigationSubtitle / navigationBarBackButtonHidden
@@ -347,7 +347,7 @@ Interop	partial	Keychain internet passwords (kSecAttrProtocol, Port, Path, Secur
 Interop	full	CFURLCreateWithString / CFURLGetString / CFURLCopyAbsoluteURL
 Interop	partial	URLSession / URLRequest / HTTPURLResponse / URLError / URLSessionConfiguration
 Interop	partial	SwiftData: @Model / @Attribute(.unique) / @Relationship(inverse:) / #Predicate / @ModelActor / @Query / ModelContainer / ModelContext / FetchDescriptor
-Interop	partial	SwiftData documents: ModelDocument / DocumentGroup(editing:contentType:editor:prepareDocument:) (a type, types, a schema with a migration plan) / DocumentGroup(viewing:contentType:viewer:)
+Interop	partial	SwiftData documents: ModelDocument / DocumentGroup(editing:contentType:editor:prepareDocument:) (a type, types, a schema with a migration plan) / DocumentGroup(editing:migrationPlan:editor:prepareDocument:) / DocumentGroup(viewing:contentType:viewer:) / DocumentGroup(viewing:migrationPlan:viewer:)
 Interop	partial	SwiftData custom stores: DataStore / DataStoreConfiguration / DataStoreFetchRequest / DataStoreFetchResult / DataStoreSaveChangesRequest / DataStoreSaveChangesResult / DataStoreSnapshot / DefaultSnapshot / DataStoreSnapshotCodingKey / DataStoreError / EditingState / DataStoreBatching / HistoryProviding / PersistentIdentifier.identifier(for:entityName:primaryKey:) / ModelContainer(for:migrationPlan:configurations:) with a custom configuration
 Interop	partial	CoreData: NSPersistentContainer / NSManagedObjectContext / NSManagedObject / NSFetchRequest / NSPredicate / NSSortDescriptor / NSBatchDeleteRequest / @FetchRequest / @SectionedFetchRequest / .xcdatamodeld codegen / persistent history
 Interop	partial	JSONEncoder / JSONDecoder

@@ -106,7 +106,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
                     let unwrap = property.isOptional ? " ?? []" : ""
                     readModels = "{ model in ((model as! \(name)).\(property.name)\(unwrap)).map { $0 as any PersistentModel } }"
                     setModels = "{ model, related in (model as! \(name))._\(property.name) = related.compactMap { $0 as? \(property.elementType) } }"
-                    read = "{ model in .references(((model as! \(name)).\(property.name)\(unwrap)).map { $0.persistentModelID }) }"
+                    read = "{ model in .references(((model as! \(name)).\(property.name)\(unwrap)).map { $0._storage.identifier }) }"
                     write = """
                     { model, value, context in
                         guard case .references(let ids) = value else { return }
@@ -116,7 +116,7 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
                 } else {
                     readModels = "{ model in ((model as! \(name)).\(property.name)).map { [$0 as any PersistentModel] } ?? [] }"
                     setModels = "{ model, related in (model as! \(name))._\(property.name) = related.first as? \(property.elementType) }"
-                    read = "{ model in (model as! \(name)).\(property.name).map { .reference($0.persistentModelID) } ?? .null }"
+                    read = "{ model in (model as! \(name)).\(property.name).map { .reference($0._storage.identifier) } ?? .null }"
                     write = """
                     { model, value, context in
                         if case .reference(let id) = value { (model as! \(name))._\(property.name) = context?._resolve(id) as? \(property.elementType) }

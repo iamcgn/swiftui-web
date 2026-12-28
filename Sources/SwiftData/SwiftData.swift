@@ -321,7 +321,7 @@ struct _SendableKeyPath<M: PersistentModel>: @unchecked Sendable {
 extension _PersistedProperty {
     public static func _inferred<M: PersistentModel, R: PersistentModel>(_ name: String, _ path: ReferenceWritableKeyPath<M, R?>, isUnique: Bool = false) -> _PersistedProperty {
         _PersistedProperty(name: name, kind: .toOne, relatedEntity: R._entityName,
-                           read: { model in (model as! M)[keyPath: path].map { .reference($0.persistentModelID) } ?? .null },
+                           read: { model in (model as! M)[keyPath: path].map { .reference($0._storage.identifier) } ?? .null },
                            write: { model, value, context in
                                if case .reference(let id) = value { (model as! M)[keyPath: path] = context?._resolve(id) as? R }
                                else { (model as! M)[keyPath: path] = nil }
@@ -360,7 +360,7 @@ extension _PersistedProperty {
     private static func _toMany<R: PersistentModel>(_ name: String, _ related: R.Type, get: @escaping (any PersistentModel) -> [R],
                                                     set: @escaping (any PersistentModel, [R]) -> Void) -> _PersistedProperty {
         _PersistedProperty(name: name, kind: .toMany, relatedEntity: R._entityName,
-                           read: { model in .references(get(model).map { $0.persistentModelID }) },
+                           read: { model in .references(get(model).map { $0._storage.identifier }) },
                            write: { model, value, context in
                                guard case .references(let ids) = value else { return }
                                set(model, ids.compactMap { context?._resolve($0) as? R })
@@ -401,7 +401,7 @@ extension PersistentModel {
     public var id: PersistentIdentifier { persistentModelID }
     nonisolated public static func == (lhs: Self, rhs: Self) -> Bool { lhs === rhs }
     nonisolated public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
-    public var persistentModelID: PersistentIdentifier { _storage.identifier }
+    public var persistentModelID: PersistentIdentifier { _storage.publicIdentifier }
     public var modelContext: ModelContext? { _storage.context }
     public var hasChanges: Bool { _storage.hasChanges }
     public var isDeleted: Bool { _storage.isDeleted }
@@ -419,6 +419,11 @@ public final class _ModelStorage: @unchecked Sendable {
     public init(entityName: String) {
         identifier = PersistentIdentifier(entityName: entityName, number: Self.nextTemporary, store: nil)
         Self.nextTemporary += 1
+    }
+    /// The identifier the model shows: the one a custom data store gave it when it saved it
+    /// (`DataStoreSaveChangesResult.remappedIdentifiers`), the container's own otherwise (#1230).
+    public var publicIdentifier: PersistentIdentifier {
+        context?.container.store.backing?.publicIdentifier(identifier) ?? identifier
     }
     /// Called by a `@Model`'s setters: the change reaches the context's autosave.
     public func didChange() {
@@ -941,11 +946,16 @@ public final class ModelContext: @unchecked Sendable {
     /// The model with this identifier, read from the store if this context has not met it yet
     /// (a dragged identifier, an identifier kept across launches).
     public func model(for identifier: PersistentIdentifier) -> any PersistentModel {
+        let identifier = _local(identifier)
         if models[identifier] == nil { container.store.sync(into: self) }
         guard let model = models[identifier] else { fatalError("ModelContext: no model with identifier \(identifier)") }
         return model
     }
-    public func registeredModel<T: PersistentModel>(for identifier: PersistentIdentifier) -> T? { models[identifier] as? T }
+    public func registeredModel<T: PersistentModel>(for identifier: PersistentIdentifier) -> T? { models[_local(identifier)] as? T }
+    /// The container's identifier for one a model shows (a custom data store's own, #1230).
+    func _local(_ identifier: PersistentIdentifier) -> PersistentIdentifier {
+        container.store.backing?.localIdentifier(identifier) ?? identifier
+    }
     func registeredModelAny(for identifier: PersistentIdentifier) -> (any PersistentModel)? { models[identifier] }
 
     /// Runs `block` as one change: autosave waits until it returns, then saves once.
