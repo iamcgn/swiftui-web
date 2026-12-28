@@ -180,6 +180,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // List (macOS 26.2: fixtures list/*, pixels sampled, Docs/elements/List.md)
     package var listInsetMargin: CGFloat = 16
     package var listPlainMargin: CGFloat = 8
+    package var listPlainLeadingExtraRTL: CGFloat = 1                         // macOS: right to left a plain row starts 9 from the right edge (layout/rtl-list-styles)
     package var listBorderedMargin: CGFloat = 7
     package var listBorderWidth: CGFloat = 1
     package var listBorderColor = Color(storage: .system(.controlInk), opacityMultiplier: 63.0 / 255)

@@ -330,6 +330,19 @@ public enum RTLFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// `list/styles` right to left: the inset, plain, bordered and sidebar styles.
+    /// Under them a plain and an inset list whose row runs from edge to edge, for the far end.
+    public static let listStyles = Fixture("layout/rtl-list-styles", size: CGSize(width: 320, height: 420)) {
+        VStack(spacing: 8) {
+            ListFixtures.stylesBody()
+            List { HStack { Text("Apple").probe("plainNear"); Spacer(); Text("Banana").probe("plainFar") } }
+                .listStyle(.plain).frame(height: 40).probe("plainWide")
+            List { HStack { Text("Apple").probe("insetNear"); Spacer(); Text("Banana").probe("insetFar") } }
+                .listStyle(.inset).frame(height: 40).probe("insetWide")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
     /// `ios/nav/subtitle` right to left: the subtitle under the large title.
     public static let iOSSubtitle = Fixture("ios/nav/rtl-subtitle", size: CGSize(width: 320, height: 480)) {
         NavigationStack {
@@ -437,7 +450,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline, listStyles]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

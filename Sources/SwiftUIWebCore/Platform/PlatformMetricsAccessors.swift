@@ -122,6 +122,7 @@ extension PlatformMetrics {
     package static var menuHighlightCornerRadius: CGFloat { current.menuHighlightCornerRadius }
     package static var listInsetMargin: CGFloat { current.listInsetMargin }
     package static var listPlainMargin: CGFloat { current.listPlainMargin }
+    package static var listPlainLeadingExtraRTL: CGFloat { current.listPlainLeadingExtraRTL }
     package static var listBorderedMargin: CGFloat { current.listBorderedMargin }
     package static var listBorderWidth: CGFloat { current.listBorderWidth }
     package static var listBorderColor: Color { current.listBorderColor }

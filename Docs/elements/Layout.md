@@ -437,3 +437,19 @@ laid out in, not the window: in the medium card (359 by 344 on screen, its conte
 where ours was 159.5 (a quarter of the window), and half the width is 179.5 on screen.
 `present` 7.79 % to 0.34 %; the large detent's 0.27 %. A scroll view inside the sheet is
 still the container along its own axis.
+
+## The macOS list styles right to left (macOS 27.0.1, 2026-12-28)
+
+`layout/rtl-list-styles` (`list/styles` under a right-to-left direction, with a plain and an
+inset row that run edge to edge; two identical captures, 21 probes).
+
+| Style | Apple | Ours before |
+|---|---|---|
+| inset, bordered, sidebar | rows mirror: text ends 16, 7 and 16 from the right edge | same |
+| plain: the row | starts 9 from the right edge and ends 8 from the left (311 and 8) | 8 and 8 (312 and 8) |
+| plain: the lines | 8 to 320, as left to right | 0 to 320 |
+| inset: a row edge to edge | 304 to 16 | same |
+
+So a line right to left is where a top-level row's line is left to right, from the list's
+margin on the left to the line's usual end on the right, which for the inset style is the
+margin-to-margin line measured in `layout/rtl-list`. 0.54 % to 0.30 %.
