@@ -90,11 +90,41 @@ public struct ChartProxy {
 /// The chart's body: the plot canvas and the legend.
 struct _ChartBody: View {
     let records: [_MarkRecord]
-    @Environment(\._chartConfiguration) private var configuration
+    @Environment(\._chartConfiguration) private var givenConfiguration
+    /// The chart's configuration, an axis hidden when the marks are rules with no value along it and
+    /// the app gave it no domain: rules across the plot at y values alone have no x axis, and the
+    /// plot runs down to where its labels would end (`charts/plot-axes-more`).
+    private var configuration: _ChartConfiguration {
+        var configuration = givenConfiguration
+        let marks = records.filter { $0.kind != .sector }
+        // Only rules are measured; the other marks keep both axes.
+        guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
+        if configuration.xDomain == nil, !marks.contains(where: { $0.x != nil || $0.xStart != nil || $0.xEnd != nil }) { configuration.xAxis.visibility = .hidden }
+        if configuration.yDomain == nil, !marks.contains(where: { $0.y != nil || $0.yStart != nil || $0.yEnd != nil }) { configuration.yAxis.visibility = .hidden }
+        return configuration
+    }
     @Environment(\.platformProfile) private var platform
 
-    private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
-    private var model: _ChartModel { _ChartModel(records: records, configuration: configuration) }
+    /// The labels' font: 11 pt on a Mac and on an iPhone alike (`ios/charts/bar`).
+    private var labelFont: Font { Font.system(size: 11) }
+    private var labelRoom: CGFloat { _axisLabelLineHeight(platform) }
+    /// An axis title's font: the subheadline style on a Mac and the second caption style on
+    /// an iPhone, 11 pt both. The strip a title takes is its text's own line (16 pt and
+    /// 16.5 pt for these; 25.5 pt for a `title2` text on a Mac, `charts/title-fonts`, and
+    /// 32.5 pt on an iPhone, `ios/charts/titles`), counted in whole points.
+    private var titleFont: Font { platform.name == "iOS" ? .caption2 : .subheadline }
+    @Environment(\.calendar) private var environmentCalendar
+    @Environment(\.locale) private var locale
+    @Environment(\.self) private var environment
+    /// The environment's calendar, carrying the environment's locale for the labels.
+    private var calendar: Calendar {
+        var calendar = environmentCalendar
+        calendar.locale = locale
+        return calendar
+    }
+    private var model: _ChartModel {
+        _ChartModel(records: records, configuration: configuration, calendar: calendar)
+    }
 
     private var legendVisible: Bool {
         switch configuration.legend.visibility {
@@ -110,12 +140,14 @@ struct _ChartBody: View {
         let model = self.model
         let annotations = symbolEntries(model)
         let canvas = Canvas { context, size in
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: context, size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, phone: platform.name == "iOS", context: context, size: size)
             painter.paint()
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
-        let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let ownsItsSize = (configuration.plotStyle != nil || configuration.xAxisStyle != nil || configuration.yAxisStyle != nil) && !model.isPie
+        let styled = ownsItsSize ? styledPlot(model, annotations: annotations, style: configuration.plotStyle ?? { AnyView($0) })
+            : configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
         let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         // The legend's places (measured, `charts/line`, `charts/legend-scales`,
@@ -131,7 +163,7 @@ struct _ChartBody: View {
         let below = legendVisible && (legend.position == .bottom || legend.position == .automatic)
         let corners: [AnnotationPosition] = [.topLeading, .topTrailing, .bottomLeading, .bottomTrailing]
         let over: Alignment? = legend.position == .overlay ? .topTrailing : corners.contains(legend.position) ? .topLeading : nil
-        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? 5.5 : 4)) {
+        VStack(alignment: legend.alignment?.horizontal ?? .leading, spacing: legend.spacing ?? (legend.content == nil ? (platform.name == "iOS" ? 5.9375 : 5.5) : 4)) {
             if above { legendView(model, column: false) }
             HStack(alignment: legend.alignment?.vertical ?? .top, spacing: legend.spacing ?? 8) {
                 if legendVisible && legend.position == .leading { legendView(model, column: true) }
@@ -148,8 +180,10 @@ struct _ChartBody: View {
                     plot.overlay {
                         GeometryReader { geometry in
                             let area = proxy(model, size: geometry.size, origin: .zero).geometry.plot
+                            // The spacing given is the room kept inside the plot's edges
+                            // (measured, `charts/legend-alignments`: 20 from the top at 20).
                             legendView(model, column: false)
-                                .padding(8)
+                                .padding(legend.spacing ?? 8)
                                 .frame(width: area.width, height: area.height, alignment: legend.alignment ?? over)
                                 .offset(x: area.minX, y: area.minY)
                         }
@@ -161,6 +195,55 @@ struct _ChartBody: View {
             }
             if below { legendView(model, column: false) }
         }
+        // A chart takes what it is offered, 100 pt a side when offered nothing and 1 pt at
+        // least, whatever it holds: axes, a legend, sectors (measured on macOS 27.0.1,
+        // `charts/chart-sizes`).
+        .frame(minWidth: ownsItsSize ? nil : 1, idealWidth: ownsItsSize ? nil : 100, maxWidth: ownsItsSize ? nil : .infinity,
+               minHeight: ownsItsSize ? nil : 1, idealHeight: ownsItsSize ? nil : 100, maxHeight: ownsItsSize ? nil : .infinity)
+    }
+
+    /// The chart with a plot style (`chartPlotStyle`): the style is around the plot area
+    /// alone, which holds the marks; the axes are under it, so a fill behind the plot covers
+    /// the grid lines and a clip cuts the marks only. A size the style gives the plot is the
+    /// chart's less its axes (measured, `charts/plot-styles`: a 50 pt plot makes a 70 pt
+    /// chart, an 80 pt one a 91 pt chart).
+    private func styledPlot(_ model: _ChartModel, annotations: [_SymbolEntry], style: (ChartPlotContent) -> AnyView) -> AnyView {
+        let configuration = configuration, labelFont = labelFont, environment = environment
+        let placed = _ChartPlotPlace()
+        let axes = Canvas { context, size in
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, phone: platform.name == "iOS", context: context, size: size)
+            painter.layer = .axes
+            painter.paint()
+        } symbols: {
+            ForEach(annotations) { entry in entry.view.tag(entry.id) }
+        }._unclipped()
+        let marks = Canvas { context, size in
+            var moved = context
+            moved.translateBy(x: -placed.plot.minX, y: -placed.plot.minY)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, phone: platform.name == "iOS", context: moved, size: placed.chart)
+            painter.layer = .marks
+            painter.paint()
+        } symbols: {
+            ForEach(annotations) { entry in entry.view.tag(entry.id) }
+        }._unclipped()
+        let titles = annotations.filter { $0.id == "axis.x" || $0.id == "axis.y" }
+        let under = [configuration.xAxisStyle, configuration.yAxisStyle].compactMap { $0 }
+        let layout = _ChartPlotLayout(placed: placed, underlays: under.count, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
+            let recorder = _GraphicsRecorder(environment: environment, textEngine: Runtime.hostTextEngine ?? ZeroTextEngine(), scale: 1)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, phone: platform.name == "iOS", context: GraphicsContext(recorder: recorder), size: size)
+            painter.layer = .none
+            painter.titleSizes = titleSizes
+            painter.paint()
+            return painter.plot
+        }
+        return AnyView(layout {
+            // The axes' own styles, the x axis's under the y axis's, both under the axes.
+            ForEach(Array(under.enumerated()), id: \.offset) { entry in entry.element(ChartAxisContent()) }
+            axes
+            style(ChartPlotContent(content: AnyView(marks)))
+            // The titles, to be measured only.
+            ForEach(titles) { entry in entry.view.hidden() }
+        })
     }
 
     /// The legend to show: the app's own, or the chart's in rows or (at a side) in a column.
@@ -173,7 +256,8 @@ struct _ChartBody: View {
     /// finished for it.
     private func proxy(_ model: _ChartModel, size: CGSize, origin: CGPoint) -> ChartProxy {
         var finished = model
-        let geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
+        var geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
+        if platform.name == "iOS" { geometry.insideBlock = 20.5 }
         return ChartProxy(model: finished, geometry: geometry, origin: origin)
     }
 
@@ -202,48 +286,48 @@ struct _ChartBody: View {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
         // A title is the axis labels' text unless it styles itself (`charts/titles`).
-        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
-        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
         return entries
     }
 
     /// A label's width without the engine: an average glyph of 0.56 em.
     private func estimatedWidth(_ text: String) -> CGFloat {
-        CGFloat(text.count) * (platform.name == "iOS" ? 12 : 11) * 0.56
+        CGFloat(text.count) * 11 * 0.56
     }
 
     /// The legend (`charts/legend-scales`): an entry per colour series, or per line style or
     /// symbol value where no colour tells the marks apart, in rows 16 pt high that wrap 8 pt
     /// apart; a value drawn in a line style of its own shows a 16 pt stroke of it, any other
     /// its symbol. Sizes follow as circles of each round value's area.
+    ///
+    /// One legend holds every scale (measured, `charts/legend-wraps`): the colour entries, then
+    /// the symbols' and the line styles' where they name other values than the colours do, in
+    /// the plain colour, then the sizes, all in one run of rows.
     @ViewBuilder
     private func legend(_ model: _ChartModel, column: Bool) -> some View {
-        let plain = AnyShapeStyle(_ChartModel.defaultColor)
-        let entries: [(name: String, style: AnyShapeStyle)] = !model.series.isEmpty ? model.series
-            : !model.styleNames.isEmpty ? model.styleNames.map { ($0, plain) } : model.symbolNames.map { ($0, plain) }
-        VStack(alignment: .leading, spacing: 8) {
-            if !entries.isEmpty {
-                _LegendFlow(column: column) {
-                    ForEach(Array(entries.enumerated()), id: \.offset) { entry in
-                        HStack(spacing: 5) {
-                            if let stroke = model.lineStylesBySeries[entry.element.name] {
-                                _LegendStroke().stroke(entry.element.style, style: stroke).frame(width: 16, height: 8)
-                            } else {
-                                _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
-                            }
-                            Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
+        let plain = AnyShapeStyle(_ChartModel.defaultColor(in: environment))
+        let named = Set(model.series.map(\.name))
+        let symbols = model.symbolNames.filter { !named.contains($0) }
+        let styles = model.styleNames.filter { !named.contains($0) && !symbols.contains($0) }
+        let entries: [(name: String, style: AnyShapeStyle)] = model.series + symbols.map { ($0, plain) } + styles.map { ($0, plain) }
+        if !entries.isEmpty || !model.sizeLegend.isEmpty {
+            _LegendFlow(rowHeight: platform.name == "iOS" ? 16.5 : 16, column: column) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { entry in
+                    HStack(spacing: 5) {
+                        if let stroke = model.lineStylesBySeries[entry.element.name] {
+                            _LegendStroke().stroke(entry.element.style, style: stroke).frame(width: 16, height: 8)
+                        } else {
+                            _LegendSwatch(style: entry.element.style, symbol: model.symbolsBySeries[entry.element.name] ?? .circle)
                         }
+                        Text(entry.element.name).font(labelFont).foregroundStyle(.secondary)
                     }
                 }
-            }
-            if !model.sizeLegend.isEmpty {
-                _LegendFlow {
-                    ForEach(Array(model.sizeLegend.enumerated()), id: \.offset) { entry in
-                        let diameter = 2 * (entry.element.area / .pi).squareRoot()
-                        HStack(spacing: 5) {
-                            Circle().fill(plain).frame(width: diameter, height: diameter)
-                            Text(entry.element.label).font(labelFont).foregroundStyle(.secondary)
-                        }
+                ForEach(Array(model.sizeLegend.enumerated()), id: \.offset) { entry in
+                    let diameter = 2 * (entry.element.area / .pi).squareRoot()
+                    HStack(spacing: 5) {
+                        Circle().fill(plain).frame(width: diameter, height: diameter)
+                        Text(entry.element.label).font(labelFont).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -261,43 +345,142 @@ struct _LegendStroke: Shape {
     }
 }
 
-/// A legend's entries: left to right 8 pt apart in rows at least 16 pt high, a new row 8 pt
+/// Where a chart with a plot style put its plot, for the marks' canvas to read.
+final class _ChartPlotPlace: @unchecked Sendable {
+    var chart = CGSize(width: 100, height: 100)
+    var plot = CGRect(x: 0, y: 0, width: 100, height: 100)
+}
+
+/// A chart whose plot area has a style: the axes' canvas over the whole chart, the styled
+/// plot where the plot is, and the axis titles (measured, not placed). The chart takes what it
+/// is offered (100 pt offered nothing, 1 pt at least) unless the plot has a size of its own:
+/// then it is that and the axes' room around it.
+struct _ChartPlotLayout: Layout {
+    let placed: _ChartPlotPlace
+    /// How many views come first that lie under the axes, each over the plot area.
+    var underlays = 0
+    let hasXTitle: Bool, hasYTitle: Bool
+    /// The plot's frame in a chart of a size, given the titles' sizes.
+    let plot: @MainActor (CGSize, [Axis: CGSize]) -> CGRect
+
+    private func titleSizes(_ subviews: Subviews) -> [Axis: CGSize] {
+        var sizes: [Axis: CGSize] = [:]
+        var index = underlays + 2
+        if hasXTitle, index < subviews.count { sizes[.horizontal] = subviews[index].sizeThatFits(.unspecified); index += 1 }
+        if hasYTitle, index < subviews.count { sizes[.vertical] = subviews[index].sizeThatFits(.unspecified) }
+        return sizes
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count >= underlays + 2 else { return .zero }
+        let offered = CGSize(width: max(proposal.width ?? 100, 1), height: max(proposal.height ?? 100, 1))
+        let finite = CGSize(width: offered.width.isFinite ? offered.width : 100, height: offered.height.isFinite ? offered.height : 100)
+        let area = _runOnMainActor((plot, finite, titleSizes(subviews))) { $0.0($0.1, $0.2) }
+        let across = finite.width - area.width, down = finite.height - area.height
+        let own = subviews[underlays + 1].sizeThatFits(ProposedViewSize(width: offered.width.isFinite ? area.width : .infinity, height: offered.height.isFinite ? area.height : .infinity))
+        return CGSize(width: own.width.isFinite ? max(own.width + across, 1) : .infinity, height: own.height.isFinite ? max(own.height + down, 1) : .infinity)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count >= underlays + 2 else { return }
+        let area = _runOnMainActor((plot, bounds.size, titleSizes(subviews))) { $0.0($0.1, $0.2) }
+        placed.chart = bounds.size
+        placed.plot = area
+        let corner = CGPoint(x: bounds.minX + area.minX, y: bounds.minY + area.minY)
+        for subview in subviews.prefix(underlays) { subview.place(at: corner, proposal: ProposedViewSize(area.size)) }
+        subviews[underlays].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        subviews[underlays + 1].place(at: corner, proposal: ProposedViewSize(area.size))
+        for subview in subviews.dropFirst(underlays + 2) { subview.place(at: bounds.origin, proposal: .unspecified) }
+    }
+}
+
+/// A legend's entries: left to right 8 pt apart in rows at least 16 pt high (16.5 on an iPhone), a new row 8 pt
 /// below where the next entry does not fit (measured, `charts/legend-scales`).
-struct _LegendFlow: Layout {
-    static let spacing: CGFloat = 8, rowHeight: CGFloat = 16
-    /// At a chart's side every entry has a row of its own.
+package struct _LegendFlow: Layout {
+    static let spacing: CGFloat = 8
+    /// A row's least height: the text's line and 3 pt, 16 pt on a Mac and 16.5 on an iPhone,
+    /// where rows down a side are 24.5 pt apart (measured, `ios/charts/legends`).
+    var rowHeight: CGFloat = 16
+    /// At a chart's side the entries run down, each in a row of its own, and go on in a new
+    /// column 8 pt after the widest entry where the next does not fit in the height (measured,
+    /// `charts/legend-wraps`: nine entries beside a 90 pt chart are columns of four, four and
+    /// one).
     var column = false
 
-    private func rows(_ subviews: Subviews, width: CGFloat?) -> [(items: [(index: Int, size: CGSize)], height: CGFloat)] {
+    package init(rowHeight: CGFloat = 16, column: Bool = false) { self.rowHeight = rowHeight; self.column = column }
+
+    /// The entries break into rows by their own widths; then each column is as wide as its
+    /// widest entry, which can carry a row past the chart's edge (measured,
+    /// `charts/legend-mixes`: "A" over "attic" is as wide as "attic", and a row of six ends
+    /// 10 pt past the chart).
+    private func rows(_ subviews: Subviews, width: CGFloat?) -> (rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)], widths: [CGFloat]) {
         var rows: [(items: [(index: Int, size: CGSize)], height: CGFloat)] = []
         var x: CGFloat = 0
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
-            if rows.isEmpty || column || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
-                rows.append(([], Self.rowHeight))
+            if rows.isEmpty || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
+                rows.append(([], rowHeight))
                 x = 0
             }
             rows[rows.count - 1].items.append((index, size))
             rows[rows.count - 1].height = max(rows[rows.count - 1].height, size.height)
             x += size.width + Self.spacing
         }
-        return rows
+        let count = rows.map(\.items.count).max() ?? 0
+        let widths = (0..<count).map { column in rows.compactMap { $0.items.count > column ? $0.items[column].size.width : nil }.max() ?? 0 }
+        return (rows, widths)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(subviews, width: proposal.width)
-        let width = rows.map { $0.items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max($0.items.count - 1, 0)) }.max() ?? 0
-        let height = rows.reduce(0) { $0 + $1.height } + Self.spacing * CGFloat(max(rows.count - 1, 0))
-        return CGSize(width: width, height: height)
+    private func columns(_ subviews: Subviews, height: CGFloat?) -> [(items: [(index: Int, size: CGSize)], width: CGFloat, height: CGFloat)] {
+        var columns: [(items: [(index: Int, size: CGSize)], width: CGFloat, height: CGFloat)] = []
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            let row = max(rowHeight, size.height)
+            if columns.isEmpty || (height.map { columns[columns.count - 1].height + Self.spacing + row > $0 + 0.01 } ?? false) {
+                columns.append(([], 0, 0))
+            }
+            let last = columns.count - 1
+            columns[last].height += (columns[last].items.isEmpty ? 0 : Self.spacing) + row
+            columns[last].width = max(columns[last].width, size.width)
+            columns[last].items.append((index, size))
+        }
+        return columns
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(subviews, width: bounds.width) {
+    package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        if column {
+            let columns = columns(subviews, height: proposal.height.flatMap { $0.isFinite ? $0 : nil })
+            return CGSize(width: columns.reduce(0) { $0 + $1.width } + Self.spacing * CGFloat(max(columns.count - 1, 0)), height: columns.map(\.height).max() ?? 0)
+        }
+        let (rows, widths) = rows(subviews, width: proposal.width)
+        let width = rows.count == 1 ? rows[0].items.reduce(0) { $0 + $1.size.width } + Self.spacing * CGFloat(max(rows[0].items.count - 1, 0))
+            : widths.reduce(0, +) + Self.spacing * CGFloat(max(widths.count - 1, 0))
+        let height = (rows.reduce(0) { $0 + $1.height } + Self.spacing * CGFloat(max(rows.count - 1, 0)))
+        // A row that its columns carry past the chart's edge does not widen the chart.
+        return CGSize(width: proposal.width.map { min(width, max($0, 0)) } ?? width, height: height)
+    }
+
+    package func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if column {
             var x = bounds.minX
-            for item in row.items {
+            for column in columns(subviews, height: bounds.height) {
+                var y = bounds.minY
+                for item in column.items {
+                    let row = max(rowHeight, item.size.height)
+                    subviews[item.index].place(at: CGPoint(x: x, y: y + (row - item.size.height) / 2), proposal: ProposedViewSize(item.size))
+                    y += row + Self.spacing
+                }
+                x += column.width + Self.spacing
+            }
+            return
+        }
+        let (rows, widths) = rows(subviews, width: bounds.width)
+        var y = bounds.minY
+        for row in rows {
+            var x = bounds.minX
+            for (column, item) in row.items.enumerated() {
                 subviews[item.index].place(at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
-                x += item.size.width + Self.spacing
+                x += (rows.count == 1 ? item.size.width : widths[column]) + Self.spacing
             }
             y += row.height + Self.spacing
         }
@@ -367,9 +550,13 @@ func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
         let t = r * 0.625
         for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
     case .pentagon:
+        // 9 pt wide in the 8 pt box, its bounds centred on the box's centre (measured from the
+        // legend of `charts/line-symbols`).
+        let radius = r * 1.183
+        let middle = c.y + radius * 0.0955
         for i in 0..<5 {
             let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5
-            let p = CGPoint(x: c.x + r * CGFloat(_cos(Double(angle))), y: c.y + r * CGFloat(_sin(Double(angle))))
+            let p = CGPoint(x: c.x + radius * CGFloat(_cos(Double(angle))), y: middle + radius * CGFloat(_sin(Double(angle))))
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         path.closeSubpath()
@@ -387,18 +574,79 @@ func _axisLabelLineHeight(_ platform: PlatformProfile) -> CGFloat {
 
 /// Paints one chart into a canvas context.
 @MainActor
-struct _ChartPainter {
+package struct _ChartPainter {
     var model: _ChartModel
     let configuration: _ChartConfiguration
     let labelFont: Font
-    let context: GraphicsContext
+    /// The least room a line of labels takes (`_axisLabelLineHeight`).
+    var labelRoom: CGFloat = 14
+    /// The grid's and the ticks' dashes: 3 pt on and 3 off on a Mac, 2 and 2 on an iPhone
+    /// (`ios/charts/bar`).
+    var gridDash: CGFloat = 3
+    /// An iPhone's chart: a band's label inside the plot is centred on the band's first line
+    /// and takes 20.5 pt of the band (measured, `ios/charts/sideways-bands`).
+    var phone = false
+    /// How far the x labels are set down for a line shorter than 14 pt, found by `paint()`.
+    var labelDrop: CGFloat = 0
+    var context: GraphicsContext
     let size: CGSize
+    /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
+    /// marks alone, or nothing (the geometry is found and kept in `plot`).
+    enum Layer { case all, axes, marks, none }
+    var layer: Layer = .all
+    /// The axis titles' sizes where the context has no symbols to ask.
+    var titleSizes: [Axis: CGSize]?
+    /// The plot's frame in the chart, found by `paint()`.
+    private(set) var plot: CGRect = .zero
 
-    static let gridColor = Color.primary.opacity(0.13)
+    /// A grid line's own colour and width: black at 26 %, half a point wide, as a tick's. On a
+    /// whole point it covers two pixels at 13 % each, which reads as a 1 pt line at 13 %; a third
+    /// of a point off it covers one pixel at 22 % and the next at 4 % (`charts/sideways-bands`).
+    static let gridColor = Color.primary.opacity(0.305)
     /// A tick's own colour: black at 26 % in the light appearance (`charts/tick-forms`).
     static let tickColor = Color.primary.opacity(0.305)
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
+
+    /// What an axis's marks ask of their labels: the preset, a turn and spacings of the
+    /// label's own (measured, `charts/label-options`).
+    package struct LabelOptions {
+        package var preset: AxisMarkPreset
+        package var turn: Int
+        package var across: CGFloat?
+        package var down: CGFloat?
+        /// `AxisValueLabel(anchor: .topLeading)`: a y label hangs below its mark.
+        package var below = false
+        /// `AxisValueLabel(anchor: .bottomTrailing)`: the label is in the plot, over its mark's
+        /// line and before the mark or the plot's end.
+        package var inside = false
+        /// `AxisValueLabel(centered: true)`: an x label is centred in the span to the next mark.
+        package var centered = false
+        package init(preset: AxisMarkPreset = .automatic, turn: Int = 0, across: CGFloat? = nil, down: CGFloat? = nil) {
+            self.preset = preset; self.turn = turn; self.across = across; self.down = down
+        }
+    }
+    package static func labelOptions(_ axis: _AxisConfiguration) -> LabelOptions {
+        guard let marks = axis.marks?.first else { return LabelOptions() }
+        let parts = marks.partsForValue?(AxisValue(index: 0, count: 1, value: .number(0))) ?? marks.parts
+        let label = parts.first { $0.kind == .label }
+        var options = LabelOptions(preset: marks.preset, turn: label?.turn ?? 0, across: label?.horizontalSpacing, down: label?.verticalSpacing)
+        // The label's anchor is the point of it at its mark: by its bottom trailing corner a
+        // label is inside the plot, as an inset mark's is; by its top leading corner a y
+        // label hangs below its mark, where an x label is anyway. The centre changes nothing
+        // (measured, `charts/label-anchors`; the other anchors are not measured and do nothing).
+        // (The room the labels had outside the plot stays.)
+        if label?.anchor == .bottomTrailing, options.preset == .automatic { options.inside = true }
+        options.below = label?.anchor == .topLeading
+        options.centered = label?.centered ?? false
+        return options
+    }
+    /// The height of the x labels' block below the plot: a label's box, or the longest
+    /// turned label, and the spacing (4 pt unless given). Nothing for inset marks.
+    package static func xLabelBlock(_ options: LabelOptions, labelHeight: CGFloat, longest: CGFloat) -> CGFloat {
+        if options.preset == .inset { return 0 }
+        return (options.turn != 0 ? longest.rounded(.up) : labelHeight + 2) + (options.down ?? _ChartGeometry.labelGap)
+    }
 
     /// The geometry for a size, given a way to measure labels.
     package static func geometry(model: _ChartModel, configuration: _ChartConfiguration, size: CGSize, labelHeight: CGFloat, labelWidth: (String) -> CGFloat, titleSize: (Axis) -> CGSize? = { _ in nil }) -> _ChartGeometry {
@@ -420,25 +668,48 @@ struct _ChartPainter {
         let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
         // The axis titles take strips off the chart's edges, the x axis's first.
+        // A title's strip is its own line, a text's too (`charts/title-fonts`).
+        let paddedTitles = false
         var titles: [_AxisTitleSlot] = []
         if configuration.xAxisLabel != nil {
-            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, taking: &plot))
+            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.xAxisLabelIsText, taking: &plot))
         }
         if configuration.yAxisLabel != nil {
-            titles.append(_AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, sharing: titles.first, taking: &plot))
+            let slot = _AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.yAxisLabelIsText, sharing: titles.first, taking: &plot)
+            if !titles.isEmpty { titles[0].settle(with: slot) }
+            titles.append(slot)
         }
+        // A corner title's column on the y labels' side holds the labels too: the plot keeps
+        // the wider of the two away (`charts/title-sides`).
+        var cornerColumn: CGFloat = 0
+        for title in titles where title.corner == (yLeading ? .leading : .trailing) { cornerColumn = max(cornerColumn, title.column) }
         // The x labels take a block below the plot.
         let xHasLabels = xVisible && (configuration.xAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
-        if xHasLabels { plot.size.height -= labelHeight + _ChartGeometry.xAxisExtra }
+        let xOptions = labelOptions(configuration.xAxis), yOptions = labelOptions(configuration.yAxis)
+        var xBlock: CGFloat = 0
+        if xHasLabels {
+            var longest: CGFloat = 0
+            if xOptions.turn != 0 {
+                // The labels are known once the axis is finished: for a length near the final one.
+                var probe = model.x
+                _ChartModel.finish(&probe, length: max(size.width - 24, 1), marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
+                longest = probe.ticks.map { labelWidth($0.label) }.max() ?? 0
+            }
+            xBlock = xLabelBlock(xOptions, labelHeight: labelHeight, longest: longest)
+            plot.size.height -= xBlock
+        }
         // A tick of a fixed length adds it below the labels' block; the labels stay where they
         // are, and an automatic tick takes no room (`charts/ticks`).
         if xVisible, case .fixed(let length)? = configuration.xAxis.marks?.first?.tickLength { plot.size.height -= length }
         // The y labels a column beside it (unless drawn inside the bands).
-        _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil)
+        _ChartModel.finish(&model.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil || !yVisible)
         let yHasLabels = yVisible && (configuration.yAxis.marks?.first.map { $0.parts.contains { $0.kind == .label } || $0.partsForValue != nil } ?? true)
-        if yHasLabels && !yInside {
-            let widest = model.y.ticks.map { labelWidth($0.label) }.max() ?? 0
-            let column = widest.rounded(.up) + _ChartGeometry.labelGap
+        if yHasLabels && !yInside && !model.y.ticks.isEmpty && yOptions.preset != .inset {
+            let widest = (model.y.ticks.map(\.label) + model.y.outsideLabels).map { labelWidth($0) }.max() ?? 0
+            // A turned label's column is its box; the spacing is the label's own or 4 pt.
+            let whole = (yOptions.turn != 0 && !model.y.isNominal ? _ChartGeometry.labelBox : widest.rounded(.up)) + (model.y.isNominal ? _ChartGeometry.labelGap : yOptions.across ?? _ChartGeometry.labelGap)
+            let column = max(0, whole - cornerColumn)
+            cornerColumn = max(0, cornerColumn - whole)
             if yLeading { plot.origin.x += column }
             plot.size.width -= column
         }
@@ -453,37 +724,162 @@ struct _ChartPainter {
             // draws outside the chart (`charts/tick-forms`).
             case .label, .longestLabel: extra = 0
             }
-            if yLeading { plot.origin.x += extra }
-            plot.size.width -= extra
+            let more = max(0, extra - cornerColumn)
+            if yLeading { plot.origin.x += more }
+            plot.size.width -= more
         }
-        _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil)
-        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside)
+        _ChartModel.finish(&model.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
+        var geometry = _ChartGeometry(plot: plot, labelHeight: labelHeight, xLabelsVisible: xHasLabels, yLabelsVisible: yHasLabels, yAxisLeading: yLeading, yLabelsInside: yInside && yHasLabels)
         geometry.titles = titles
+        geometry.xLabelBlock = xBlock
+        // Under extended or inset marks, or turned labels, Swift Charts draws the plot a
+        // quarter point lower in its chart, and the labels below it a quarter more (measured,
+        // `charts/label-options`, on whole and on half points alike; not explained).
+        let lowered = { (options: LabelOptions) in options.preset == .extended || options.preset == .inset || options.turn != 0 }
+        // Inset marks on a band x axis keep the labels inside the bands: the widest label and
+        // its spacing come off each band's start, and the bar takes its 70 % of the rest, or
+        // of what the room overshoots the band by, past the band's end, as a sideways band
+        // shorter than its label does (measured, `charts/band-label-options`: 40 pt bands
+        // under "Gamma", 39.8 pt, draw 3 pt bars at the start of the next band).
+        if xHasLabels, model.x.isNominal, xOptions.preset == .inset {
+            geometry.xInsideBlock = (model.x.ticks.map { labelWidth($0.label) }.max() ?? 0).rounded(.up) + (xOptions.across ?? _ChartGeometry.labelGap)
+        }
+        // A band axis does not lower the plot (`charts/band-label-options`).
+        if (xVisible && lowered(xOptions) && !model.x.isNominal) || (yVisible && lowered(yOptions) && !model.y.isNominal) {
+            geometry.plot.origin.y += 0.25
+            geometry.lowered = true
+        }
         return geometry
     }
 
     mutating func paint() {
         let sample = context.resolve(label("0"))
-        let labelHeight = sample.measure(in: CGSize(width: 1000, height: 1000)).height
-        var finished = model
-        let geometry = Self.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
-            context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 1000)).width
-        }, titleSize: { axis in
-            context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
-        })
+        // An iPhone's labels are the Mac's 11 pt in a 15 pt room (`ios/charts/bar`: the plot
+        // ends a point higher than `charts/bar`'s).
+        let ownLine = sample.measure(in: CGSize(width: 1000, height: 1000)).height
+        let labelHeight = max(ownLine, labelRoom)
+        // A shorter line's text stands where a 14 pt line's would (the x labels of
+        // `ios/charts/bar`, whose line is 13.5 pt).
+        labelDrop = max(0, 14 - ownLine)
+        let raw = model
+        func measured(_ model: inout _ChartModel) -> _ChartGeometry {
+            var found = unblocked(&model)
+            if phone { found.insideBlock = 20.5 }
+            return found
+        }
+        func unblocked(_ model: inout _ChartModel) -> _ChartGeometry {
+            Self.geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
+                context.resolve(label(text)).measure(in: CGSize(width: 1000, height: 1000)).width
+            }, titleSize: { axis in
+                if let titleSizes { return titleSizes[axis] }
+                return context.resolveSymbol(id: axis == .horizontal ? "axis.x" : "axis.y")?.size
+            })
+        }
+        var finished = raw
+        let geometry = measured(&finished)
         model = finished
+        guard geometry.plot.width > 0, geometry.plot.height > 0 else { return }
+        // Annotations left to resolve their own overflow widen an automatic domain until they
+        // fit in the plot (measured, `charts/annotations`: bars to 6 with a 6 pt annotation
+        // 4 pt above them get an axis to 8, with a 24 pt one an axis to 10; a fixed domain
+        // stays and the annotation draws past the plot). The domain grows by what sticks out,
+        // and is rounded to the axis's step as any other, so one pass usually settles it. A
+        // point counts as its centre here: a 24 pt reach above a point at 6 in 98 pt makes the
+        // axis 8, not 10, and the annotation is drawn 2.5 pt past the plot.
+        if !model.isPie, model.records.contains(where: { !$0.annotations.isEmpty }) {
+            var widened = raw
+            for _ in 0..<8 {
+                let over = annotationOverflow(geometry)
+                guard over.top > 0.01 || over.bottom > 0.01 || over.leading > 0.01 || over.trailing > 0.01 else { break }
+                let plot = geometry.plot
+                let x = model.x.domain, y = model.y.domain
+                let perPointX = (x.upperBound - x.lowerBound) / Double(plot.width), perPointY = (y.upperBound - y.lowerBound) / Double(plot.height)
+                let wantX = (x.lowerBound - Double(over.leading) * perPointX)...(x.upperBound + Double(over.trailing) * perPointX)
+                let wantY = (y.lowerBound - Double(over.bottom) * perPointY)...(y.upperBound + Double(over.top) * perPointY)
+                if over.leading > 0.01 || over.trailing > 0.01 { widened.x.domain = min(widened.x.domain.lowerBound, wantX.lowerBound)...max(widened.x.domain.upperBound, wantX.upperBound) }
+                if over.top > 0.01 || over.bottom > 0.01 { widened.y.domain = min(widened.y.domain.lowerBound, wantY.lowerBound)...max(widened.y.domain.upperBound, wantY.upperBound) }
+                // The plot keeps the place it had: the labels' column is not measured again
+                // (an axis that grows from 6 to 10 keeps the column of its one-digit labels).
+                finished = widened
+                let xVisible = configuration.xAxis.visibility != .hidden, yVisible = configuration.yAxis.visibility != .hidden
+                _ChartModel.finish(&finished.y, length: plot.height, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil || !yVisible)
+                _ChartModel.finish(&finished.x, length: plot.width, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil || !xVisible)
+                model = finished
+            }
+        }
         let plot = geometry.plot
         guard plot.width > 0, plot.height > 0 else { return }
 
         // The marks paint over the axes' labels and titles (`charts/symbol-scales`: a large
         // symbol covers the label behind it).
-        if !model.isPie { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
+        self.plot = plot
+        if !model.isPie, layer == .all || layer == .axes { paintGrid(geometry); paintTicks(geometry); paintLabels(geometry) }
+        if layer == .all || layer == .marks {
+            // Along a scrollable axis the marks end at the plot's edges (measured,
+            // `charts/axis-styles`: a point on the edge is cut in half; across it, a point on
+            // the plot's top is whole).
+            let across = model.x.window != nil, down = model.y.window != nil
+            let whole = context
+            if across || down {
+                let far: CGFloat = 100_000
+                context.clip(to: Path(CGRect(x: across ? plot.minX : -far, y: down ? plot.minY : -far,
+                                             width: across ? plot.width : 2 * far, height: down ? plot.height : 2 * far)))
+            }
+            paintMarks(geometry, annotating: true)
+            context = whole
+        }
+    }
+
+    /// How far the annotations that resolve their own overflow stick out of the plot along
+    /// the axes whose domains are the chart's to choose. The marks are painted to find their
+    /// frames and the painting is thrown away.
+    private func annotationOverflow(_ geometry: _ChartGeometry) -> (top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat) {
+        func grows(_ scale: _Scale, _ configured: _ScaleDomain?) -> Bool { configured == nil && scale.kind == .quantitative && scale.transform == .linear }
+        let growsX = grows(model.x, configuration.xDomain), growsY = grows(model.y, configuration.yDomain)
+        var over: (top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat) = (0, 0, 0, 0)
+        guard growsX || growsY else { return over }
+        let recorder = context.recorder
+        let saved = (recorder.list, recorder.extent, recorder.blendsWithOwnLayer)
+        let frames = paintMarks(geometry, annotating: false)
+        (recorder.list, recorder.extent, recorder.blendsWithOwnLayer) = saved
+        let plot = geometry.plot
+        func automatic(_ strategy: AnnotationOverflowResolution.Strategy) -> Bool { strategy.kind == .automatic || strategy.kind == .padScale }
+        for (i, r) in model.records.enumerated() where !r.annotations.isEmpty {
+            // A line's or an area's mark counts where its own point is, though its annotation
+            // is drawn at the series' first (the measured plot leaves room at both ends).
+            guard var frame = (r.kind == .line || r.kind == .area ? pointAnchor(r, kind: r.kind, geometry: geometry) : nil) ?? frames[i] else { continue }
+            if r.kind == .point { frame = CGRect(x: frame.midX, y: frame.midY, width: 0, height: 0) }
+            for (j, annotation) in r.annotations.enumerated() {
+                guard let rect = annotationRect(annotation, id: "\(r.index).\(j)", record: r, frame: frame, geometry: geometry)?.rect else { continue }
+                if growsX, automatic(annotation.overflow.x) { over.leading = max(over.leading, plot.minX - rect.minX); over.trailing = max(over.trailing, rect.maxX - plot.maxX) }
+                if growsY, automatic(annotation.overflow.y) { over.top = max(over.top, plot.minY - rect.minY); over.bottom = max(over.bottom, rect.maxY - plot.maxY) }
+            }
+        }
+        return over
+    }
+
+    /// Paints the marks in their order, each with its annotations, and returns the frames the
+    /// annotations sit against.
+    @discardableResult
+    private func paintMarks(_ geometry: _ChartGeometry, annotating: Bool) -> [Int: CGRect] {
         var frames: [Int: CGRect] = [:]
         let ordered = model.records.indices.sorted { (model.records[$0].zIndex, $0) < (model.records[$1].zIndex, $1) }
         // Lines and areas join the records of a series; the others paint one by one.
         var painted = Set<Int>()
+        // A mark's annotations are drawn with it, so a later mark covers them (measured,
+        // `charts/annotations`).
+        func annotate(_ indices: [Int]) {
+            for i in indices where annotating {
+                let r = model.records[i]
+                guard !r.annotations.isEmpty, let frame = frames[i] else { continue }
+                for (j, annotation) in r.annotations.enumerated() {
+                    paintAnnotation(annotation, id: "\(r.index).\(j)", record: r, frame: frame, geometry: geometry)
+                }
+            }
+        }
         for i in ordered where !painted.contains(i) {
             let r = model.records[i]
+            defer { if r.kind != .line && r.kind != .area { annotate([i]) } }
             switch r.kind {
             case .line, .area:
                 let members = ordered.filter { j in
@@ -491,7 +887,11 @@ struct _ChartPainter {
                     return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.styleSeries == r.styleSeries && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
-                for m in members { painted.insert(m); frames[m] = frame }
+                // Every mark of a line or an area is annotated at the series' first point: a
+                // line's at the point, an area's along the point's drop to its lower edge.
+                let anchor = frame.flatMap { _ in seriesAnchor(members, kind: r.kind, geometry: geometry) } ?? frame
+                for m in members { painted.insert(m); frames[m] = anchor }
+                annotate(members)
             case .bar, .rectangle:
                 frames[i] = paintBar(r, geometry: geometry); painted.insert(i)
             case .point:
@@ -502,19 +902,14 @@ struct _ChartPainter {
                 frames[i] = paintSector(r, geometry: geometry); painted.insert(i)
             }
         }
-        for (i, r) in model.records.enumerated() where !r.annotations.isEmpty {
-            guard let frame = frames[i] else { continue }
-            for (j, annotation) in r.annotations.enumerated() {
-                paintAnnotation(annotation, id: "\(r.index).\(j)", frame: frame, geometry: geometry)
-            }
-        }
+        return frames
     }
 
     // MARK: Grid and labels
 
     private func gridStroke(dashed: Bool, custom: StrokeStyle?) -> StrokeStyle {
         if let custom { return custom }
-        return StrokeStyle(lineWidth: 1, dash: dashed ? [3, 3] : [])
+        return StrokeStyle(lineWidth: 0.5, dash: dashed ? [gridDash, gridDash] : [])
     }
 
     private func xParts(for tick: _Tick, index: Int, count: Int) -> [_AxisPart] {
@@ -540,7 +935,13 @@ struct _ChartPainter {
             }
             // The default marks' line runs on below the plot through the labels' block, in the
             // same dashes (measured, `charts/bar` and `charts/stacking`).
-            let below = configuration.xAxis.marks == nil && geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            var below = configuration.xAxis.marks == nil && geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            // Inset marks' lines end above the labels inside the plot (`charts/label-options`:
+            // 17 pt above its bottom edge).
+            if Self.labelOptions(configuration.xAxis).preset == .inset, geometry.xLabelsVisible, !model.x.isNominal { below = -17 }
+            // Extended marks' lines on a band axis run on to the chart's bottom edge
+            // (`charts/band-label-options`).
+            if Self.labelOptions(configuration.xAxis).preset == .extended, geometry.xLabelsVisible, model.x.isNominal { below = size.height - plot.maxY }
             for (x, part) in positions {
                 guard let part else { continue }
                 var line = Path()
@@ -557,11 +958,13 @@ struct _ChartPainter {
             } else {
                 positions = model.y.ticks.enumerated().map { (plot.maxY - $0.element.fraction * plot.height, gridPart(yParts(for: $0.element, index: $0.offset, count: model.y.ticks.count))) }
             }
+            // Extended marks' lines run on under their labels to the chart's edge.
+            let extended = Self.labelOptions(configuration.yAxis).preset == .extended && geometry.yLabelsVisible && !model.y.isNominal
             for (y, part) in positions {
                 guard let part else { continue }
                 var line = Path()
-                line.move(to: CGPoint(x: plot.minX, y: y))
-                line.addLine(to: CGPoint(x: plot.maxX, y: y))
+                line.move(to: CGPoint(x: extended && geometry.yAxisLeading ? 0 : plot.minX, y: y))
+                line.addLine(to: CGPoint(x: extended && !geometry.yAxisLeading ? size.width : plot.maxX, y: y))
                 context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
             }
         }
@@ -578,10 +981,11 @@ struct _ChartPainter {
         let plot = geometry.plot
         // A tick as it comes is half a point of a darker grey than the grid's, and an x axis's
         // is dashed like its grid lines (measured, `charts/tick-forms`).
-        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : []) }
+        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [gridDash, gridDash] : []) }
         if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
             let count = model.x.ticks.count
-            let block = geometry.xLabelsVisible ? geometry.labelHeight + _ChartGeometry.xAxisExtra : 0
+            let block = geometry.xLabelsVisible ? geometry.xLabelBlock : 0
+            let preset = Self.labelOptions(configuration.xAxis).preset
             var positions: [(CGFloat, Int)] = []
             if model.x.isNominal {
                 guard count > 0 else { return }
@@ -595,13 +999,20 @@ struct _ChartPainter {
                 let length: CGFloat
                 switch kind {
                 case .fixed(let fixed): length = fixed
-                case .automatic: length = geometry.xLabelsVisible ? block : _ChartGeometry.automaticTick
+                // Aligned and extended marks' ticks are 4 pt, not the labels' block; inset
+                // marks have none below the plot (`charts/label-options`).
+                case .automatic: length = preset == .inset ? 0 : geometry.xLabelsVisible && preset == .automatic ? block : _ChartGeometry.automaticTick
                 case .label(let past), .longestLabel(let past): length = block + past
                 }
+                guard length > 0 else { continue }
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.maxY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + length))
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: true))
+                // The tick's dashes carry on from the grid line's, counted from the plot's top
+                // (`charts/band-label-options`).
+                var style = stroke(part, dashed: true)
+                if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 2 * gridDash) }
+                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: style)
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -648,18 +1059,126 @@ struct _ChartPainter {
         let plot = geometry.plot
         if geometry.xLabelsVisible {
             let count = model.x.ticks.count
+            var greedyEnd: CGFloat?
             for (i, tick) in model.x.ticks.enumerated() {
                 guard let part = labelPart(xParts(for: tick, index: i, count: count)) else { continue }
                 let text = context.resolve(label(labelText(for: tick, part: part)))
                 let width = text.measure(in: CGSize(width: 1000, height: 1000)).width
-                let y = plot.maxY + _ChartGeometry.labelBelow
+                let options = Self.labelOptions(configuration.xAxis)
+                // The labels' own spacing down is the room over them (4 pt unless given); inset
+                // marks' labels are inside the plot, their middle 11.5 pt above its bottom edge
+                // (measured, `charts/label-options`).
+                let y = options.preset == .inset && !model.x.isNominal ? plot.maxY - 11.75 - geometry.labelHeight / 2
+                    : labelDrop > 0 ? ((plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0) + labelDrop) * 2).rounded(.up) / 2
+                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0)
+                if !model.x.isNominal, !model.x.flipped, options.preset == .aligned || options.turn != 0 {
+                    let tickX = plot.minX + tick.fraction * plot.width
+                    if options.turn != 0 {
+                        // A turned label starts under the plot and reads down or up, its box's
+                        // middle 8 pt and the spacing after the mark; one that starts past the
+                        // plot's end is dropped as a level one is.
+                        let start = tickX + (options.across ?? _ChartGeometry.labelGap)
+                        guard start <= plot.maxX + 0.5 else { continue }
+                        var turned = context
+                        turned.translateBy(x: start + _ChartGeometry.labelBox / 2, y: y - 1)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: options.turn > 0 ? .leading : .trailing)
+                    } else {
+                        // Aligned marks' labels are centred under their marks, the last one too.
+                        context.draw(text, at: CGPoint(x: tickX, y: y), anchor: .top)
+                    }
+                    continue
+                }
                 if model.x.isNominal {
                     let center = plot.minX + tick.fraction * plot.width
+                    // On a band axis a turned label is centred under its band, an aligned one
+                    // is never cut short, and inset marks' labels are inside the plot, 24 pt
+                    // higher (measured, `charts/band-label-options`).
+                    if options.turn != 0 {
+                        var turned = context
+                        turned.translateBy(x: center, y: y - 1)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: options.turn > 0 ? .leading : .trailing)
+                        continue
+                    }
+                    let y = options.preset == .inset ? y - 24 : y
+                    if options.preset == .aligned {
+                        context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
+                        continue
+                    }
+                    // A band's label keeps to its band less 2 pt, cut short with an ellipsis
+                    // (measured, `charts/band-labels`: in 15 pt bands "K1", 12.4 pt, is whole
+                    // and "K0", 14.1 pt, is "…"; in 22.5 pt bands "Friday" is "Fr…", 18.8 pt,
+                    // "Fri…" being 22.3; in 10 pt bands, where the ellipsis has no room
+                    // either, "K" alone. The 2 pt are between 1.1 and 2.6).
+                    let band = count > 1 ? abs(model.x.ticks[i == 0 ? 1 : i].fraction - model.x.ticks[i == 0 ? 0 : i - 1].fraction) * plot.width : plot.width
+                    let room = band - 2
+                    if room > 0, width > room {
+                        if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: center, y: y), anchor: .top) }
+                        continue
+                    }
                     context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
                 } else {
-                    // Leading of the tick, 4 pt after it; a label past the plot's end is dropped.
-                    let x = plot.minX + tick.fraction * plot.width + _ChartGeometry.labelGap
-                    guard x + width <= plot.maxX + 0.5 else { continue }
+                    // Leading of the tick, 4 pt after it. A label is dropped when it starts past
+                    // the plot's end or runs past the chart's (measured, `charts/date-axis`:
+                    // "Jan 9" 7 pt past the plot stays, "2027" past the chart's edge goes, as
+                    // does the label of a mark on the plot's end).
+                    let x = plot.minX + tick.fraction * plot.width + (options.across ?? _ChartGeometry.labelGap)
+                    // A centred label is in the middle of the span to the next mark; the last
+                    // mark's has no span (measured, `charts/label-anchors`).
+                    if options.inside {
+                        context.draw(text, at: CGPoint(x: plot.minX + tick.fraction * plot.width - _ChartGeometry.labelGap, y: plot.maxY - 12), anchor: .trailing)
+                        continue
+                    }
+                    if options.centered {
+                        guard i + 1 < count else { continue }
+                        let middle = plot.minX + (tick.fraction + model.x.ticks[i + 1].fraction) / 2 * plot.width
+                        context.draw(text, at: CGPoint(x: middle, y: y), anchor: .top)
+                        continue
+                    }
+                    // On a reversed axis a label sits before its mark, ending 4 pt from it, and
+                    // none is dropped (measured, `charts/axis-value-forms`: the last value's
+                    // label hangs out of the chart's leading edge).
+                    if model.x.flipped {
+                        context.draw(text, at: CGPoint(x: x - 2 * _ChartGeometry.labelGap, y: y), anchor: .topTrailing)
+                        continue
+                    }
+                    // A label ends a point before the next mark at the latest, cut short with an
+                    // ellipsis (measured, `charts/date-forms`: "Dec 21, 20…" between marks 72 pt
+                    // apart, "Feb 2026", 50.2 pt, whole between marks 55.5 apart;
+                    // `charts/small-forms`: between marks 19.7 pt apart "1.0", 14.8 pt, is
+                    // "1…", 13.8 pt, and "0.5" is "…" alone, "0…" being 15.5).
+                    // The labels' collision resolution decides what happens to one that does not
+                    // fit (measured, `charts/label-collisions`, eleven five-digit labels 24.6 pt
+                    // apart): `.automatic` and `.truncate` cut it short as above; `.disabled`
+                    // draws every label whole, one over the next; `.greedy` draws a label whole
+                    // when it starts at or after the end of the last one drawn plus the minimum
+                    // spacing, and leaves it out otherwise ("0", "10,000", "30,000"…; with a
+                    // minimum spacing of 24, "0", "20,000", "50,000", "80,000").
+                    var cuts = true
+                    switch part.collisionResolution.kind {
+                    case .automatic, .truncate: break
+                    case .disabled: cuts = false
+                    case .greedy(_, let spacing):
+                        cuts = false
+                        guard x <= plot.maxX + 0.5 else { continue }
+                        if let end = greedyEnd, x < end + (spacing ?? 0) { continue }
+                        greedyEnd = x + width
+                    }
+                    if cuts, i + 1 < count, !model.x.flipped {
+                        let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
+                        if room > 0, width > room {
+                            guard x <= plot.maxX + 0.5 else { continue }
+                            if let short = shortened(labelText(for: tick, part: part), room: room) { context.draw(short, at: CGPoint(x: x, y: y), anchor: .topLeading) }
+                            continue
+                        }
+                    }
+                    // Marks given with `AxisMarks` keep a label that runs past the chart's edge
+                    // while its middle is still over the plot (measured, `charts/label-overflow`:
+                    // "Feb 2026", 52 pt wide, goes when it starts 23.6 pt before the plot's end
+                    // and stays, hanging out of the chart, when it starts 26.1 pt before it).
+                    let given = configuration.xAxis.marks != nil
+                    guard x <= plot.maxX + 0.5, given ? x + width / 2 <= plot.maxX + 0.5 : x + width <= size.width + 0.5 else { continue }
                     context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
@@ -685,7 +1204,11 @@ struct _ChartPainter {
                 if geometry.yLabelsInside {
                     // Inside the band's top, leading (horizontal bar charts).
                     let top = plot.maxY - tick.bandEnd * plot.height
-                    context.draw(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
+                    if phone {
+                        context.draw(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top), anchor: .leading)
+                    } else {
+                        context.draw(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
+                    }
                 } else if model.y.isNominal {
                     let center = plot.maxY - tick.fraction * plot.height
                     if geometry.yAxisLeading {
@@ -694,11 +1217,37 @@ struct _ChartPainter {
                         context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: center), anchor: .leading)
                     }
                 } else {
-                    let y = plot.maxY - tick.fraction * plot.height
-                    if geometry.yAxisLeading {
-                        context.draw(text, at: CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: y), anchor: .trailing)
+                    var y = plot.maxY - tick.fraction * plot.height
+                    let options = Self.labelOptions(configuration.yAxis)
+                    let gap = options.across ?? _ChartGeometry.labelGap
+                    // Extended and inset marks' labels sit over their lines, the middle
+                    // 12 pt up, and one that would start above the plot is left out; inset
+                    // ones are inside the plot, ending 4.5 pt from its edge (measured,
+                    // `charts/label-options`).
+                    if options.preset == .extended || options.preset == .inset || options.inside {
+                        y -= 12
+                        guard y - _ChartGeometry.labelBox / 2 >= plot.minY - 0.5 else { continue }
+                    } else if options.below {
+                        y += 12
+                        guard y + _ChartGeometry.labelBox / 2 <= plot.maxY + 0.5 else { continue }
+                    }
+                    if options.preset == .inset || options.inside {
+                        if geometry.yAxisLeading {
+                            context.draw(text, at: CGPoint(x: plot.minX + 4.5, y: y), anchor: .leading)
+                        } else {
+                            context.draw(text, at: CGPoint(x: plot.maxX - 4.5, y: y), anchor: .trailing)
+                        }
+                    } else if options.turn != 0 {
+                        // A turned label is centred on its mark, its box's middle 8 pt and the
+                        // spacing from the plot.
+                        var turned = context
+                        turned.translateBy(x: geometry.yAxisLeading ? plot.minX - gap - _ChartGeometry.labelBox / 2 : plot.maxX + gap + _ChartGeometry.labelBox / 2, y: y)
+                        turned.rotate(by: .degrees(options.turn > 0 ? 90 : -90))
+                        turned.draw(text, at: .zero, anchor: .center)
+                    } else if geometry.yAxisLeading {
+                        context.draw(text, at: CGPoint(x: plot.minX - gap, y: y), anchor: .trailing)
                     } else {
-                        context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: y), anchor: .leading)
+                        context.draw(text, at: CGPoint(x: plot.maxX + gap, y: y), anchor: .leading)
                     }
                 }
             }
@@ -709,17 +1258,31 @@ struct _ChartPainter {
 
     private func shading(_ r: _MarkRecord) -> GraphicsContext.Shading {
         if let style = r.style { return .style(style) }
-        return .color(_ChartModel.defaultColor)
+        return .color(_ChartModel.defaultColor(in: context.environment))
     }
 
-    private func withOpacity(_ r: _MarkRecord, _ body: (GraphicsContext) -> Void) {
-        if r.opacity < 1 {
-            var faded = context
-            faded.opacity *= r.opacity
-            body(faded)
-        } else {
-            body(context)
+    /// Runs a mark's drawing with the mark's opacity, shadow, blur and, for a mark with a
+    /// frame, its clip shape (measured, `charts/mark-effects`).
+    private func withOpacity(_ r: _MarkRecord, frame: CGRect? = nil, _ body: (GraphicsContext) -> Void) {
+        guard r.opacity < 1 || r.shadow != nil || r.blur > 0 || (r.clipShape != nil && frame != nil) else { return body(context) }
+        var changed = context
+        if r.opacity < 1 { changed.opacity *= r.opacity }
+        if let shadow = r.shadow { changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
+        if r.blur > 0 { changed.addFilter(.blur(radius: r.blur)) }
+        if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
+        body(changed)
+    }
+
+    /// Fills a mark's outline with its style: across the outline's own box, or across the
+    /// plot area with `alignsMarkStylesWithPlotArea` (the outline is then a clip).
+    private func fillStyled(_ path: Path, for record: _MarkRecord, in context: GraphicsContext) {
+        guard record.alignsStyleWithPlot, record.style != nil, plot.width > 0, plot.height > 0 else {
+            context.fill(path, with: shading(record))
+            return
         }
+        var clipped = context
+        clipped.clip(to: path)
+        clipped.fill(Path(plot), with: shading(record))
     }
 
     /// A sector: its share of the sum of the sectors' angles, clockwise from the top in the
@@ -746,13 +1309,23 @@ struct _ChartPainter {
         let yValue = r.y ?? r.yStart
         // Which axis holds the band: the nominal one, else the one with a single value.
         let horizontalBand: Bool
-        if model.x.isNominal, xValue != nil { horizontalBand = true }
+        if r.kind == .rectangle, let xv = r.x, let yv = r.y, r.xStart == nil, r.yStart == nil {
+            // A rectangle placed by one value on each axis (`charts/mark-forms`): on a band axis
+            // it takes its dimension of the band (70 % unless given), a heat map's cell; on a
+            // continuous one it is centred on the value.
+            guard let (x0, x1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: r.width, inside: false, records: model.records, axis: .horizontal),
+                  let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
+            let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
+            return rect
+        }
+        else if model.x.isNominal, xValue != nil { horizontalBand = true }
         else if model.y.isNominal, yValue != nil { horizontalBand = false }
         else if r.xStart != nil, r.xEnd != nil, r.yStart != nil, r.yEnd != nil {
             // A rectangle between four values.
             guard let x0 = geometry.x(model, r.xStart!), let x1 = geometry.x(model, r.xEnd!), let y0 = geometry.y(model, r.yStart!), let y1 = geometry.y(model, r.yEnd!) else { return nil }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect
         }
         else if r.kind == .rectangle, (r.xStart != nil && r.xEnd != nil && yValue == nil) || (r.yStart != nil && r.yEnd != nil && xValue == nil) {
@@ -767,7 +1340,7 @@ struct _ChartPainter {
                 y0 = a; y1 = b
             }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect
         }
         else if r.xStart != nil, r.xEnd != nil { horizontalBand = false }
@@ -786,12 +1359,63 @@ struct _ChartPainter {
             if let dodge = r.dodge, !model.y.isNominal {
                 let dodges = dodgeValues(for: r)
                 if let index = dodges.firstIndex(of: dodge), dodges.count > 1 {
-                    let w = rect.width / CGFloat(dodges.count)
-                    rect = CGRect(x: rect.minX + CGFloat(index) * w, y: rect.minY, width: w, height: rect.height)
+                    // Each mark takes its share of its own sub-band, as a bar does of a band
+                    // (measured, `charts/plots`: two bars in a 58.67 pt band are 14.4 pt wide,
+                    // 6.2 pt apart).
+                    // A span given with the dodge is the room the marks share, of the band
+                    // (measured, `charts/mark-odds`: a 30 pt span holds two 10.5 pt bars 15 pt
+                    // apart; half of a 58.67 pt band, two 10.3 pt bars).
+                    // On a continuous axis there is no band for a span to be of: a ratio is of
+                    // nothing and an inset comes off nothing, so the bars of a ratio span are
+                    // undodged at their automatic extent, over each other, and those of an inset
+                    // span share twice the inset the other way round, the first value's bar
+                    // after the second's; a fixed span holds bars of a fixed width in its shares
+                    // (measured, `charts/dodge-more`: `.ratio(0.5)`, two 8 pt bars at the
+                    // value; `.inset(2)`, 1.4 pt bars centred a point after and before it;
+                    // `.fixed(24)` with `width: .fixed(4)`, 4 pt bars 6 pt before and after).
+                    if !model.x.isNominal, r.dodgeSpan != .automatic, let middle = geometry.x(model, xv) {
+                        let span: CGFloat
+                        switch r.dodgeSpan {
+                        case .fixed(let points): span = points
+                        case .inset(let inset): span = -2 * inset
+                        case .automatic, .ratio: span = 0
+                        }
+                        let share = span / CGFloat(dodges.count)
+                        let own: CGFloat
+                        if case .fixed(let fixed)? = r.width { own = fixed }
+                        else if share == 0 { own = rect.width }
+                        else { own = Self.dodgedSize(r.width, share: abs(share), nominal: true) }
+                        let centre = middle - span / 2 + (CGFloat(index) + 0.5) * share
+                        rect = r.edges.applied(to: CGRect(x: centre - own / 2, y: rect.minY, width: own, height: rect.height).offsetBy(dx: r.offset.width, dy: r.offset.height))
+                        withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: yEnd <= yStart ? .top : .bottom, in: ctx) }
+                        return rect
+                    }
+                    if let shared = dodgeSpan(r, geometry: geometry, scale: model.x, along: plot.width, start: plot.minX, value: xv, axis: .horizontal) {
+                        rect = CGRect(x: shared.lowerBound, y: rect.minY, width: shared.upperBound - shared.lowerBound, height: rect.height)
+                    }
+                    // A width of the bars' own leaves the room they share as it is, a bar's 70 %
+                    // of the band, and sizes each bar within its share (measured,
+                    // `charts/dodge-forms`).
+                    else if r.width != nil, r.width != .automatic,
+                            let (a0, a1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: nil, inside: false, records: model.records, axis: .horizontal) {
+                        rect = CGRect(x: a0, y: rect.minY, width: a1 - a0, height: rect.height)
+                    }
+                    var w = rect.width / CGFloat(dodges.count)
+                    var own = Self.dodgedSize(r.width, share: w, nominal: model.x.isNominal)
+                    // On a continuous axis a bar of a fixed width keeps it, centred where its
+                    // share of the automatic extent is (measured, `charts/size-forms`: two
+                    // 10 pt bars 4 pt apart, over each other).
+                    if !model.x.isNominal, case .fixed(let fixed)? = r.width,
+                       let (a0, a1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: nil, inside: false, records: model.records, axis: .horizontal) {
+                        w = (a1 - a0) / CGFloat(dodges.count)
+                        own = fixed
+                        rect = CGRect(x: a0, y: rect.minY, width: a1 - a0, height: rect.height)
+                    }
+                    rect = CGRect(x: rect.minX + CGFloat(index) * w + (w - own) / 2, y: rect.minY, width: own, height: rect.height)
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(barPath(rect, for: r, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: yEnd <= yStart ? .top : .bottom, in: ctx) }
         } else if let yv = yValue {
             guard let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical).map({ ($0.0, $0.1) }) else { return nil }
             var xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX
@@ -805,16 +1429,91 @@ struct _ChartPainter {
             if let dodge = r.dodge {
                 let dodges = dodgeValues(for: r)
                 if let index = dodges.firstIndex(of: dodge), dodges.count > 1 {
+                    if let shared = dodgeSpan(r, geometry: geometry, scale: model.y, along: -plot.height, start: plot.maxY, value: yv, axis: .vertical) {
+                        rect = CGRect(x: rect.minX, y: shared.lowerBound, width: rect.width, height: shared.upperBound - shared.lowerBound)
+                    }
+                    else if r.height != nil, r.height != .automatic,
+                            let (b1, b0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) {
+                        rect = CGRect(x: rect.minX, y: min(b0, b1), width: rect.width, height: abs(b1 - b0))
+                    }
                     let h = rect.height / CGFloat(dodges.count)
-                    rect = CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * h, width: rect.width, height: h)
+                    let own = Self.dodgedSize(r.height, share: h, nominal: model.y.isNominal)
+                    rect = CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * h + (h - own) / 2, width: rect.width, height: own)
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(barPath(rect, for: r, towards: xEnd >= xStart ? .trailing : .leading), with: shading(r)) }
+            withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: xEnd >= xStart ? .trailing : .leading, in: ctx) }
         } else {
             return nil
         }
         return rect
+    }
+
+    /// The room dodged marks share within their band when `position(by:span:)` gives one: the
+    /// span centred in the whole band. Nil for an automatic span or an axis without bands.
+    /// A label cut to `room`: the longest start that fits with an ellipsis after it, the
+    /// ellipsis alone, or, where that has no room either, the longest start that fits
+    /// without one (`charts/small-forms`, `charts/band-labels`). Nil when nothing fits.
+    private func shortened(_ string: String, room: CGFloat) -> GraphicsContext.ResolvedText? {
+        func fitting(_ candidate: String) -> GraphicsContext.ResolvedText? {
+            let text = context.resolve(label(candidate))
+            return text.measure(in: CGSize(width: 1000, height: 1000)).width <= room ? text : nil
+        }
+        var cut = Array(string)
+        while !cut.isEmpty {
+            cut.removeLast()
+            while cut.last == " " { cut.removeLast() }
+            if let text = fitting(String(cut) + "…") { return text }
+        }
+        cut = Array(string)
+        while !cut.isEmpty {
+            cut.removeLast()
+            while cut.last == " " { cut.removeLast() }
+            if !cut.isEmpty, let text = fitting(String(cut)) { return text }
+        }
+        return nil
+    }
+
+    /// A dodged bar's extent within its share of the room: 70 % of it by default; on a band
+    /// scale a fixed size, a ratio of the share, or the share less an inset at each side
+    /// (measured, `charts/dodge-forms`: in a 53.33 pt band the shares are 18.67 pt, and the
+    /// bars 8 pt for `.fixed(8)`, 9.33 pt for `.ratio(0.5)`, 12.67 pt for `.inset(3)`).
+    package static func dodgedSize(_ dimension: MarkDimension?, share: CGFloat, nominal: Bool) -> CGFloat {
+        switch dimension ?? .automatic {
+        case .automatic: return share * 0.7
+        case .fixed(let points): return nominal ? points : share
+        case .ratio(let ratio): return share * ratio
+        case .inset(let inset): return max(share - 2 * inset, 0)
+        }
+    }
+
+    /// Where a dodged point sits in its band, from the band's middle: the middle of its
+    /// share of a bar's 70 % of the band (measured, `charts/dodge-forms`).
+    private func dodgedOffset(_ r: _MarkRecord, scale: _Scale, value: _PlotValue, along: CGFloat) -> CGFloat {
+        guard let dodge = r.dodge, let fractions = scale.band(of: value) else { return 0 }
+        let dodges = dodgeValues(for: r)
+        guard dodges.count > 1, let index = dodges.firstIndex(of: dodge) else { return 0 }
+        let band = abs(fractions.upperBound - fractions.lowerBound) * along
+        let room = band * 0.7, share = room / CGFloat(dodges.count)
+        return -room / 2 + (CGFloat(index) + 0.5) * share
+    }
+
+    private func dodgeSpan(_ r: _MarkRecord, geometry: _ChartGeometry, scale: _Scale, along: CGFloat, start: CGFloat, value: _PlotValue, axis: Axis) -> ClosedRange<CGFloat>? {
+        // On a continuous axis the room is about the value (measured, `charts/dodge-spans`:
+        // a 24 pt span holds two 8.4 pt bars 12 pt apart). Bars across a continuous x axis
+        // with a span do not come here (`charts/dodge-more`); for bars along a continuous y
+        // axis a ratio or an inset is of the automatic extent (not measured).
+        guard r.dodgeSpan != .automatic,
+              let (a, b) = geometry.bandExtent(scale, along: along, start: start, value: value, dimension: scale.isNominal ? .ratio(1) : nil, inside: false, records: model.records, axis: axis) else { return nil }
+        let band = abs(b - a), middle = (a + b) / 2
+        let size: CGFloat
+        switch r.dodgeSpan {
+        case .automatic: return nil
+        case .fixed(let points): size = points
+        case .ratio(let ratio): size = band * ratio
+        case .inset(let inset): size = max(band - 2 * inset, 0)
+        }
+        return (middle - size / 2)...(middle + size / 2)
     }
 
     private func dodgeValues(for r: _MarkRecord) -> [String] {
@@ -825,23 +1524,64 @@ struct _ChartPainter {
         return values
     }
 
+    /// Fills a bar. A sideways bar, and an upright one that shares its stack, is filled
+    /// inside a clip of the same outline, so an edge between pixels is covered by the square
+    /// of its share of the pixel rather than the share (a third of a pixel reads 11 %, two
+    /// thirds 44 %: `charts/sideways-bands`, and over the earlier chart goldens `charts/scales`
+    /// 0.60 to 0.02 % and `charts/stacking-signs` 1.35 to 0.28 %). An upright bar alone in
+    /// its stack is filled plainly (`charts/bar` reads 0.00 % that way and 0.93 % clipped).
+    /// The clip runs past the bar's square ends, where it meets its neighbour or the baseline.
+    private func fillBar(_ rect: CGRect, for record: _MarkRecord, towards edge: Edge, in context: GraphicsContext) {
+        // A bar with no width or height is not drawn (a ratio on a continuous axis).
+        guard rect.width > 0, rect.height > 0 else { return }
+        let path = barPath(rect, for: record, towards: edge)
+        let sideways = edge == .leading || edge == .trailing
+        guard sideways || record.sharesStack else {
+            fillStyled(path, for: record, in: context)
+            return
+        }
+        var outer = rect
+        let past: CGFloat = 2
+        let endIsFar = edge == .top || edge == .leading   // the value end is the rect's min edge
+        let squareMin = endIsFar ? !record.roundsEnd : !record.roundsStart
+        let squareMax = endIsFar ? !record.roundsStart : !record.roundsEnd
+        if sideways {
+            if squareMin { outer.origin.x -= past; outer.size.width += past }
+            if squareMax { outer.size.width += past }
+        } else {
+            if squareMin { outer.origin.y -= past; outer.size.height += past }
+            if squareMax { outer.size.height += past }
+        }
+        var clipped = context
+        clipped.clip(to: barPath(outer, for: record, towards: edge))
+        fillStyled(path, for: record, in: clipped)
+    }
+
     /// Bars round the corners at their value end only (measured: a 4 pt radius leaves the
     /// baseline end square).
     /// Swift Charts' own rounding of a bar's outer ends (measured on macOS 27, `charts/stacking`).
     static let barCornerRadius: CGFloat = 2
 
-    /// A bar's outline. With `cornerRadius(_:)` its value end is rounded by that radius; without,
-    /// the ends that are its stack's outer ends are rounded by 2 pt: the value end of a bar on
-    /// its own or the last of a stack, and both ends of a centred stack (measured,
-    /// `charts/stacking`: bars inside a stack meet square).
+    /// A bar's outline. The ends that are its stack's outer ends are rounded, by the bar's
+    /// `cornerRadius(_:)` or else by 2 pt: the value end of a bar on its own or the last of a
+    /// stack, and both ends of a centred stack; bars inside a stack meet square whatever their
+    /// radius (measured, `charts/stacking` and `charts/bar-corners`). A bar or rectangle
+    /// between two given values rounds all four corners by its `cornerRadius(_:)`.
     private func barPath(_ rect: CGRect, for record: _MarkRecord, towards edge: Edge) -> Path {
-        if record.hasCornerRadius { return barPath(rect, radius: record.cornerRadius, towards: edge) }
+        let radius = record.hasCornerRadius ? record.cornerRadius : Self.barCornerRadius
+        // A rectangle has square corners unless it is given a radius (`charts/more-mark-forms`).
+        if record.kind == .rectangle, !record.hasCornerRadius { return Path(rect) }
+        if record.hasCornerRadius, !record.stacked,
+           record.kind == .rectangle || (record.yStart != nil && record.yEnd != nil) || (record.xStart != nil && record.xEnd != nil) {
+            let r = min(max(radius, 0), rect.width / 2, rect.height / 2)
+            return r > 0 ? Path(roundedRect: rect, cornerRadius: r, style: .circular) : Path(rect)
+        }
         switch (record.roundsStart, record.roundsEnd) {
         case (false, false): return Path(rect)
         case (true, true):
-            let r = min(Self.barCornerRadius, rect.width / 2, rect.height / 2)
-            return Path(roundedRect: rect, cornerRadius: r, style: .circular)
-        case (false, true): return barPath(rect, radius: Self.barCornerRadius, towards: edge)
+            let r = min(max(radius, 0), rect.width / 2, rect.height / 2)
+            return r > 0 ? Path(roundedRect: rect, cornerRadius: r, style: .circular) : Path(rect)
+        case (false, true): return barPath(rect, radius: radius, towards: edge)
         case (true, false):
             let opposite: Edge = switch edge {
             case .top: .bottom
@@ -849,7 +1589,7 @@ struct _ChartPainter {
             case .leading: .trailing
             case .trailing: .leading
             }
-            return barPath(rect, radius: Self.barCornerRadius, towards: opposite)
+            return barPath(rect, radius: radius, towards: opposite)
         }
     }
 
@@ -899,9 +1639,20 @@ struct _ChartPainter {
     private func paintPoint(_ r: _MarkRecord, geometry: _ChartGeometry) -> CGRect? {
         guard let xv = r.x, let yv = r.y, let x = geometry.x(model, xv), let y = geometry.y(model, yv) else { return nil }
         let d = symbolDiameter(r)
-        let rect = CGRect(x: x - d / 2 + r.offset.width, y: y - d / 2 + r.offset.height, width: d, height: d)
+        let dx = dodgedOffset(r, scale: model.x, value: xv, along: geometry.plot.width)
+        let dy = model.x.isNominal ? 0 : dodgedOffset(r, scale: model.y, value: yv, along: geometry.plot.height)
+        let rect = CGRect(x: x + dx - d / 2 + r.offset.width, y: y + dy - d / 2 + r.offset.height, width: d, height: d)
         paintSymbol(r, in: rect)
         return rect
+    }
+
+    /// Whether a line draws this record's symbol as an outline.
+    static func isHollowOnLine(_ r: _MarkRecord) -> Bool {
+        guard r.symbolView == nil, r.customSymbol == nil else { return false }
+        switch r.symbol {
+        case .circle, .square, .triangle, .diamond, .pentagon: return true
+        case .cross, .plus, .asterisk: return false
+        }
     }
 
     /// A record's symbol in `rect`: its view, its own shape or a basic symbol.
@@ -939,11 +1690,14 @@ struct _ChartPainter {
             path.move(to: CGPoint(x: x, y: y0)); path.addLine(to: CGPoint(x: x, y: y1))
             frame = CGRect(x: x - style.lineWidth / 2, y: min(y0, y1), width: style.lineWidth, height: abs(y1 - y0))
         } else if let xv = r.x, let y0v = r.yStart, let y1v = r.yEnd {
-            guard let x = geometry.x(model, xv), let y0 = geometry.y(model, y0v), let y1 = geometry.y(model, y1v) else { return nil }
+            guard var x = geometry.x(model, xv), let y0 = geometry.y(model, y0v), let y1 = geometry.y(model, y1v) else { return nil }
+            // A dodged rule is in the middle of its share, as a point is (`charts/dodge-spans`).
+            x += dodgedOffset(r, scale: model.x, value: xv, along: plot.width)
             path.move(to: CGPoint(x: x, y: y0)); path.addLine(to: CGPoint(x: x, y: y1))
             frame = CGRect(x: x - style.lineWidth / 2, y: min(y0, y1), width: style.lineWidth, height: abs(y1 - y0))
         } else if let yv = r.y, let x0v = r.xStart, let x1v = r.xEnd {
-            guard let y = geometry.y(model, yv), let x0 = geometry.x(model, x0v), let x1 = geometry.x(model, x1v) else { return nil }
+            guard var y = geometry.y(model, yv), let x0 = geometry.x(model, x0v), let x1 = geometry.x(model, x1v) else { return nil }
+            y += dodgedOffset(r, scale: model.y, value: yv, along: plot.height)
             path.move(to: CGPoint(x: x0, y: y)); path.addLine(to: CGPoint(x: x1, y: y))
             frame = CGRect(x: min(x0, x1), y: y - style.lineWidth / 2, width: abs(x1 - x0), height: style.lineWidth)
         } else if let x0v = r.xStart, let x1v = r.xEnd, let y0v = r.yStart, let y1v = r.yEnd {
@@ -986,26 +1740,75 @@ struct _ChartPainter {
             guard let xv = r.x, let x = geometry.x(model, xv) else { continue }
             let top = (r.yEnd ?? r.y).flatMap { geometry.y(model, $0) }
             guard let y = top else { continue }
-            points.append(CGPoint(x: x + r.offset.width, y: y + r.offset.height))
+            // A dodged line runs through the middles of its shares (`charts/dodge-spans`).
+            // So does a dodged area, its lower edge with it (`charts/dodge-more`: two areas in
+            // 53.33 pt bands start 9.33 pt before and after the bands' middles).
+            let dodged = (kind == .line || kind == .area) && r.positioned ? dodgedOffset(r, scale: model.x, value: xv, along: plot.width) : 0
+            points.append(CGPoint(x: x + dodged + r.offset.width, y: y + r.offset.height))
             pointRecords.append(r)
             let low = r.yStart.flatMap { geometry.y(model, $0) } ?? (model.y.isNominal ? plot.maxY : (geometry.y(model, .number(0)) ?? plot.maxY))
-            lows.append(CGPoint(x: x + r.offset.width, y: min(max(low, plot.minY), plot.maxY) + r.offset.height))
+            lows.append(CGPoint(x: x + dodged + r.offset.width, y: min(max(low, plot.minY), plot.maxY) + r.offset.height))
         }
         guard !points.isEmpty else { return nil }
-        let upper = _interpolated(points, method: first.interpolation)
+        // A band across x is curved along y: both its edges are the method's curve with the
+        // axes exchanged (measured, `charts/more-mark-forms`: a monotone band is an S).
+        let exchange = CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0)
+        func exchanged(_ p: CGPoint) -> CGPoint { CGPoint(x: p.y, y: p.x) }
+        // Its steps are not: they stay steps along x, each edge held or met at the middle
+        // between two x values (measured, `charts/across-forms`).
+        let stepped: Bool = { switch first.interpolation.kind { case .stepStart, .stepCenter, .stepEnd: return true; default: return false } }()
+        let across = acrossX && kind == .area && !stepped
+        let drawn = across ? _interpolated(points.map(exchanged), method: first.interpolation) : _interpolated(points, method: first.interpolation)
+        let upper = across ? drawn.applying(exchange) : drawn
         var frame = upper.boundingRect
         if kind == .line {
             let style = first.lineStyle ?? StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-            withOpacity(first) { ctx in ctx.stroke(upper, with: shading(first), style: style) }
+            // A line's symbols with an inside (circle, square, triangle, diamond, pentagon) are
+            // outlines, 2 pt drawn inside the symbol's edge, and the line is not drawn within
+            // them; a cross, a plus and an asterisk are filled over the line (measured,
+            // `charts/line-symbols`).
+            var symbols: [(record: _MarkRecord, rect: CGRect)] = []
             for (p, r) in zip(points, pointRecords) where r.symbolSize != nil || r.symbolView != nil {
                 let d = symbolDiameter(r)
-                paintSymbol(r, in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
+                symbols.append((r, CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)))
+            }
+            let hollow = symbols.filter { Self.isHollowOnLine($0.record) && $0.rect.width > 0 }
+            withOpacity(first) { ctx in
+                var ctx = ctx
+                if !hollow.isEmpty {
+                    var outside = Path(upper.boundingRect.union(geometry.plot).insetBy(dx: -style.lineWidth - 64, dy: -style.lineWidth - 64))
+                    for symbol in hollow { outside.addPath(_symbolPath(symbol.record.symbol, in: symbol.rect)) }
+                    ctx.clip(to: outside, style: FillStyle(eoFill: true))
+                }
+                ctx.stroke(upper, with: shading(first), style: style)
+            }
+            for symbol in symbols {
+                if Self.isHollowOnLine(symbol.record) {
+                    let path = _symbolPath(symbol.record.symbol, in: symbol.rect)
+                    withOpacity(symbol.record) { ctx in
+                        var ctx = ctx
+                        ctx.clip(to: path)
+                        ctx.stroke(path, with: shading(symbol.record), style: StrokeStyle(lineWidth: 4))
+                    }
+                } else {
+                    paintSymbol(symbol.record, in: symbol.rect)
+                }
             }
             frame = frame.insetBy(dx: -style.lineWidth / 2, dy: -style.lineWidth / 2)
         } else {
-            var area = upper
-            for p in lows.reversed() { area.addLine(to: p) }
+            // The lower edge is the same kind of curve as the upper one (`charts/area-forms`: a
+            // stacked area sits on the curve or the steps of the one below it), walked back:
+            // a step taken at a span's start is, backwards, one taken at its end.
+            var area = drawn
+            var back = first.interpolation
+            switch back.kind {
+            case .stepStart: back = .stepEnd
+            case .stepEnd: back = .stepStart
+            default: break
+            }
+            _interpolate(across ? lows.reversed().map(exchanged) : lows.reversed(), method: back, into: &area, continuing: true)
             area.closeSubpath()
+            if across { area = area.applying(exchange) }
             withOpacity(first) { ctx in ctx.fill(area, with: shading(first)) }
             frame = area.boundingRect
         }
@@ -1014,24 +1817,66 @@ struct _ChartPainter {
 
     // MARK: Annotations
 
-    private func paintAnnotation(_ annotation: _Annotation, id: String, frame: CGRect, geometry: _ChartGeometry) {
-        guard let symbol = context.resolveSymbol(id: id) else { return }
+    /// Where a line's or an area's annotations sit: the first point of the series.
+    private func seriesAnchor(_ members: [Int], kind: _MarkKind, geometry: _ChartGeometry) -> CGRect? {
+        for r in members.map({ model.records[$0] }) {
+            if let anchor = pointAnchor(r, kind: kind, geometry: geometry) { return anchor }
+        }
+        return nil
+    }
+
+    /// A line mark's point, or an area mark's drop from its point to its lower edge.
+    private func pointAnchor(_ r: _MarkRecord, kind: _MarkKind, geometry: _ChartGeometry) -> CGRect? {
+        let plot = geometry.plot
+        guard !Self.isBandAcrossX(r), let xv = r.x, let x = geometry.x(model, xv), let y = (r.yEnd ?? r.y).flatMap({ geometry.y(model, $0) }) else { return nil }
+        let origin = CGPoint(x: x + r.offset.width, y: y + r.offset.height)
+        guard kind == .area else { return CGRect(origin: origin, size: .zero) }
+        let low = r.yStart.flatMap { geometry.y(model, $0) } ?? (model.y.isNominal ? plot.maxY : (geometry.y(model, .number(0)) ?? plot.maxY))
+        let bottom = min(max(low, plot.minY), plot.maxY) + r.offset.height
+        return CGRect(x: origin.x, y: min(origin.y, bottom), width: 0, height: abs(bottom - origin.y))
+    }
+
+    /// As measured on macOS 27 (`charts/annotations`): an annotation sits its spacing (4 pt)
+    /// outside the mark's frame, or, as an overlay, at its centre or its spacing inside the
+    /// edges it is aligned to. A rule's frame is its centre line whatever its width; a sector's
+    /// overlay sits on the sector's middle angle, 62 % of the way from its inner radius to its
+    /// outer one. `fit` moves an annotation back inside the plot or the chart; left alone, it
+    /// is drawn where it falls, outside the chart too.
+    private func paintAnnotation(_ annotation: _Annotation, id: String, record: _MarkRecord, frame: CGRect, geometry: _ChartGeometry) {
+        guard let placed = annotationRect(annotation, id: id, record: record, frame: frame, geometry: geometry) else { return }
+        context.draw(placed.symbol, in: placed.rect)
+    }
+
+    private func annotationRect(_ annotation: _Annotation, id: String, record: _MarkRecord, frame markFrame: CGRect, geometry: _ChartGeometry) -> (symbol: GraphicsContext.ResolvedSymbol, rect: CGRect)? {
+        guard let symbol = context.resolveSymbol(id: id) else { return nil }
         let size = symbol.size
         let spacing = annotation.spacing ?? 4
         var position = annotation.position
         if position == .automatic { position = .top }
         let alignment = annotation.alignment
+        var frame = markFrame
+        if record.kind == .rule {
+            if record.y != nil, record.yStart == nil { frame = CGRect(x: frame.minX, y: frame.midY, width: frame.width, height: 0) }
+            else if record.x != nil, record.xStart == nil { frame = CGRect(x: frame.midX, y: frame.minY, width: 0, height: frame.height) }
+        }
+        if record.kind == .sector, position == .overlay, let span = _sectorSpan(record, records: model.records) {
+            let plot = geometry.plot
+            let (inner, outer) = _sectorRadii(inner: record.innerRadius, outer: record.outerRadius, full: min(plot.width, plot.height) / 2)
+            let radius = inner + 0.62 * (outer - inner), mid = (span.lowerBound + span.upperBound) / 2
+            frame = CGRect(x: plot.midX + radius * CGFloat(_cos(mid)) + record.offset.width, y: plot.midY + radius * CGFloat(_sin(mid)) + record.offset.height, width: 0, height: 0)
+        }
+        let inset = position == .overlay ? spacing : 0
         func alignedX() -> CGFloat {
             switch alignment.horizontal {
-            case .leading: return frame.minX
-            case .trailing: return frame.maxX - size.width
+            case .leading: return frame.minX + inset
+            case .trailing: return frame.maxX - size.width - inset
             default: return frame.midX - size.width / 2
             }
         }
         func alignedY() -> CGFloat {
             switch alignment.vertical {
-            case .top: return frame.minY
-            case .bottom: return frame.maxY - size.height
+            case .top: return frame.minY + inset
+            case .bottom: return frame.maxY - size.height - inset
             default: return frame.midY - size.height / 2
             }
         }
@@ -1047,17 +1892,30 @@ struct _ChartPainter {
         case .bottomTrailing: origin = CGPoint(x: frame.maxX + spacing, y: frame.maxY + spacing)
         case .overlay, .automatic: origin = CGPoint(x: alignedX(), y: alignedY())
         }
-        context.draw(symbol, in: CGRect(origin: origin, size: size))
+        func bounds(_ strategy: AnnotationOverflowResolution.Strategy) -> CGRect? {
+            guard case .fit(let boundary) = strategy.kind else { return nil }
+            return boundary.kind == .chart ? CGRect(origin: .zero, size: self.size) : geometry.plot
+        }
+        if let within = bounds(annotation.overflow.x) { origin.x = max(within.minX, min(origin.x, within.maxX - size.width)) }
+        if let within = bounds(annotation.overflow.y) { origin.y = max(within.minY, min(origin.y, within.maxY - size.height)) }
+        return (symbol, CGRect(origin: origin, size: size))
     }
 }
 
 /// A path through points by an interpolation method.
-func _interpolated(_ points: [CGPoint], method: InterpolationMethod) -> Path {
+package func _interpolated(_ points: [CGPoint], method: InterpolationMethod) -> Path {
     var path = Path()
-    guard let first = points.first else { return path }
-    path.move(to: first)
-    guard points.count > 1 else { return path }
-    switch method {
+    _interpolate(points, method: method, into: &path, continuing: false)
+    return path
+}
+
+/// Adds the curve through `points` to `path`: from a move to the first point, or, `continuing`,
+/// from a line to it (an area's lower edge, walked back from its last point).
+package func _interpolate(_ points: [CGPoint], method: InterpolationMethod, into path: inout Path, continuing: Bool) {
+    guard let first = points.first else { return }
+    if continuing { path.addLine(to: first) } else { path.move(to: first) }
+    guard points.count > 1 else { return }
+    switch method.kind {
     case .linear:
         for p in points.dropFirst() { path.addLine(to: p) }
     case .stepStart:
@@ -1066,20 +1924,78 @@ func _interpolated(_ points: [CGPoint], method: InterpolationMethod) -> Path {
         for (a, b) in zip(points, points.dropFirst()) { path.addLine(to: CGPoint(x: b.x, y: a.y)); path.addLine(to: b) }
     case .stepCenter:
         for (a, b) in zip(points, points.dropFirst()) {
+            // Not on to `b`: where x turns back the path would run out to the point and
+            // return (measured, `charts/across-forms`: a line given by y has no such spurs).
             let mid = (a.x + b.x) / 2
-            path.addLine(to: CGPoint(x: mid, y: a.y)); path.addLine(to: CGPoint(x: mid, y: b.y)); path.addLine(to: b)
+            path.addLine(to: CGPoint(x: mid, y: a.y)); path.addLine(to: CGPoint(x: mid, y: b.y))
         }
-    case .catmullRom, .cardinal, .monotone:
-        // Catmull-Rom as cubic Béziers (tension 0.5; monotone clamps overshoot by halving the tangents).
-        let tension: CGFloat = method == .monotone ? 0.25 : 0.5
-        for i in 0..<(points.count - 1) {
+        if let last = points.last { path.addLine(to: last) }
+    case .cardinal:
+        // A cardinal spline: each tangent a sixth of the chord between the neighbours at
+        // tension 0, less by the tension, nothing at 1 (straight segments). The curve leaves
+        // its first point and reaches its last with no tangent, as the Catmull-Rom one does
+        // (measured on `charts/interpolation`: the end spans follow this, not a tangent
+        // towards the one neighbour).
+        let k = CGFloat(1 - method.parameter) / 6
+        let last = points.count - 2
+        for i in 0...last {
             let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
-            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) * tension / 3, y: p1.y + (p2.y - p0.y) * tension / 3)
-            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) * tension / 3, y: p2.y - (p3.y - p1.y) * tension / 3)
+            let c1 = i == 0 ? p1 : CGPoint(x: p1.x + (p2.x - p0.x) * k, y: p1.y + (p2.y - p0.y) * k)
+            let c2 = i == last ? p2 : CGPoint(x: p2.x - (p3.x - p1.x) * k, y: p2.y - (p3.y - p1.y) * k)
             path.addCurve(to: p2, control1: c1, control2: c2)
         }
+    case .catmullRom:
+        // A Catmull-Rom spline, centripetal at alpha 0.5: the tangents weigh the neighbours
+        // by their distances to the power alpha, so a short span next to a long one does not
+        // overshoot as the uniform spline (alpha 0) does. At alpha 0 it is the cardinal
+        // spline of tension 0.
+        let alpha = method.parameter
+        func root(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+            let dx = b.x - a.x, dy = b.y - a.y, d2 = Double(dx * dx + dy * dy)
+            if d2 <= 0 { return 0 }
+            if alpha == 0.5 { return CGFloat(d2.squareRoot().squareRoot()) }
+            return alpha == 0 ? 1 : CGFloat(_pow(d2, alpha / 2))
+        }
+        for i in 0..<(points.count - 1) {
+            let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
+            let l01 = root(p0, p1), l12 = root(p1, p2), l23 = root(p2, p3)
+            var c1 = p1, c2 = p2
+            if l01 > 1e-12 {
+                let a = 2 * l01 * l01 + 3 * l01 * l12 + l12 * l12, n = 3 * l01 * (l01 + l12)
+                c1 = CGPoint(x: (p1.x * a - p0.x * l12 * l12 + p2.x * l01 * l01) / n, y: (p1.y * a - p0.y * l12 * l12 + p2.y * l01 * l01) / n)
+            }
+            if l23 > 1e-12 {
+                let b = 2 * l23 * l23 + 3 * l23 * l12 + l12 * l12, m = 3 * l23 * (l23 + l12)
+                c2 = CGPoint(x: (p2.x * b + p1.x * l23 * l23 - p3.x * l12 * l12) / m, y: (p2.y * b + p1.y * l23 * l23 - p3.y * l12 * l12) / m)
+            }
+            path.addCurve(to: p2, control1: c1, control2: c2)
+        }
+    case .monotone:
+        // A monotone cubic in x (Steffen's slopes): between two points the curve never leaves
+        // their range, and it is flat through equal neighbours.
+        guard points.count > 2 else { path.addLine(to: points[1]); break }
+        func sign(_ v: CGFloat) -> CGFloat { v < 0 ? -1 : 1 }
+        var slopes = [CGFloat](repeating: 0, count: points.count)
+        for i in 1..<(points.count - 1) {
+            let h0 = points[i].x - points[i - 1].x, h1 = points[i + 1].x - points[i].x
+            guard h0 != 0, h1 != 0, h0 + h1 != 0 else { continue }
+            let s0 = (points[i].y - points[i - 1].y) / h0, s1 = (points[i + 1].y - points[i].y) / h1
+            let p = (s0 * h1 + s1 * h0) / (h0 + h1)
+            let t = (sign(s0) + sign(s1)) * min(abs(s0), abs(s1), 0.5 * abs(p))
+            slopes[i] = t.isFinite ? t : 0
+        }
+        func endSlope(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGFloat {
+            let h = b.x - a.x
+            return h != 0 ? (3 * (b.y - a.y) / h - t) / 2 : t
+        }
+        let last = points.count - 1
+        slopes[0] = endSlope(points[0], points[1], slopes[1])
+        slopes[last] = endSlope(points[last - 1], points[last], slopes[last - 1])
+        for i in 0..<last {
+            let a = points[i], b = points[i + 1], dx = (b.x - a.x) / 3
+            path.addCurve(to: b, control1: CGPoint(x: a.x + dx, y: a.y + dx * slopes[i]), control2: CGPoint(x: b.x - dx, y: b.y - dx * slopes[i + 1]))
+        }
     }
-    return path
 }
 
 // MARK: - Sectors
@@ -1196,7 +2112,9 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
     path.addRelativeArc(center: center, radius: outer, startAngle: .radians(outerStart), delta: .radians(outerEnd - outerStart))
     path.addRelativeArc(center: point(outerCentre, outerEnd), radius: CGFloat(outerCorner), startAngle: .radians(outerEnd), delta: .radians(.pi / 2 + outerTurn))
     if inner > 0 {
-        var innerCorner = min(limit, ring / 2)
+        // A small hole has smaller corners: about three tenths of the inner radius, fitted
+        // to `charts/sector-radii` (holes of 10 and 20 pt; tried from a tenth to a half).
+        var innerCorner = min(limit, ring / 2, Double(inner) * 0.3)
         var innerTurn = turn(innerCorner, at: Double(inner) + innerCorner)
         tries = 0
         while tries < 40, innerCorner > 0.01, (innerTurn.map { 2 * $0 > sweep } ?? true) {

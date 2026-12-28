@@ -1,0 +1,10 @@
+{
+  "fixture" : "ios\/drawing\/gradient-strokes",
+  "frames" : {
+
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 440
+  }
+}

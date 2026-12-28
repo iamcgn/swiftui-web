@@ -75,6 +75,10 @@ public struct _AxisPart {
     package var anchor: UnitPoint?
     package var centered = false
     package var collisionResolution: AxisValueLabelCollisionResolution = .automatic
+    /// A label's turn (0 level, 1 reading down, -1 reading up) and its own spacings.
+    package var turn = 0
+    package var horizontalSpacing: CGFloat?
+    package var verticalSpacing: CGFloat?
     package var format: ((_PlotValue) -> String)?
     package var content: ((_PlotValue) -> AnyView)?
 }
@@ -129,31 +133,32 @@ public struct AxisValueLabel: AxisMark {
     public let _part: _AxisPart
 
     /// Labels showing each value as the axis formats it. The multi-line alignment, offset,
-    /// orientation and spacing are accepted; labels draw horizontally beside their marks.
+    /// The orientation and the spacings are followed on continuous axes (measured,
+    /// `charts/label-options`).
     public init(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-        _part = Self.part(centered, anchor, collisionResolution)
+        _part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
     }
 
     /// A label with a fixed text for every value.
     public init(_ key: LocalizedStringKey, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
         let text = Text(key).resolvedString
-        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing); part.format = { _ in text }; _part = part
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ label: S, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                                    offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
         let text = String(label)
-        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing); part.format = { _ in text }; _part = part
     }
 
     /// A label formatted with a format style (dates and numbers).
     public init<F: FormatStyle>(format: F, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                                 offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil)
         where F.FormatInput: Plottable, F.FormatOutput == String {
-        var part = Self.part(centered, anchor, collisionResolution)
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
         part.format = { value in
             if let typed = _plottable(F.FormatInput.self, from: value) { return format.format(typed) }
             return value.label
@@ -165,14 +170,17 @@ public struct AxisValueLabel: AxisMark {
     public init<V: View>(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
                          offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil,
                          @ViewBuilder content: () -> V) {
-        var part = Self.part(centered, anchor, collisionResolution)
+        var part = Self.part(centered, anchor, collisionResolution, orientation, horizontalSpacing, verticalSpacing)
         let view = AnyView(content())
         part.content = { _ in view }
         _part = part
     }
 
-    private static func part(_ centered: Bool?, _ anchor: UnitPoint?, _ collisionResolution: AxisValueLabelCollisionResolution) -> _AxisPart {
+    private static func part(_ centered: Bool?, _ anchor: UnitPoint?, _ collisionResolution: AxisValueLabelCollisionResolution,
+                             _ orientation: AxisValueLabelOrientation = .automatic, _ horizontalSpacing: CGFloat? = nil, _ verticalSpacing: CGFloat? = nil) -> _AxisPart {
         var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false; part.collisionResolution = collisionResolution
+        part.turn = orientation.kind == .vertical ? 1 : orientation.kind == .verticalReversed ? -1 : 0
+        part.horizontalSpacing = horizontalSpacing; part.verticalSpacing = verticalSpacing
         return part
     }
 }
@@ -419,6 +427,14 @@ package struct _ChartConfiguration {
     package var foregroundGradient: Gradient?
     package var foregroundGradientDomain: ClosedRange<Double>?
     package var plotStyle: ((ChartPlotContent) -> AnyView)?
+    /// `chartXAxisStyle` / `chartYAxisStyle`: a style around each axis's own view, which is
+    /// as large as the plot area.
+    package var xAxisStyle: ((ChartAxisContent) -> AnyView)?
+    package var yAxisStyle: ((ChartAxisContent) -> AnyView)?
+    /// `chartScrollableAxes` and the visible domains' lengths.
+    package var scrollableAxes: Axis.Set = []
+    package var xVisibleLength: Double?
+    package var yVisibleLength: Double?
     package var overlay: ((ChartProxy) -> AnyView)?
     package var background: ((ChartProxy) -> AnyView)?
     package var symbolScale: [(String, _SymbolShape)]?
@@ -434,6 +450,9 @@ package struct _ChartConfiguration {
     package var lineStyleMapping: ((_PlotValue) -> StrokeStyle?)?
     package var xAxisLabel: AnyView?
     package var yAxisLabel: AnyView?
+    /// Whether the title is a `Text` (padded a point above and below in its strip).
+    package var xAxisLabelIsText = true
+    package var yAxisLabelIsText = true
 
     package init() {}
 }
@@ -473,15 +492,16 @@ extension View {
         _chart { $0.xAxis.visibility = visibility }
     }
 
-    /// Styles the x axis's own view (`.chartXAxisStyle { $0.frame(height: 40) }`): accepted, the
-    /// axis keeps its measured size.
+    /// Styles the x axis's own view. The view is as large as the plot area and lies under
+    /// the marks (measured, `charts/axis-styles`: a background fills the plot area, a border
+    /// runs around it). A size the style gives the axis is not followed.
     public func chartXAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
-        self
+        _chart { $0.xAxisStyle = { AnyView(content($0)) } }
     }
 
-    /// Styles the y axis's own view: accepted, as `chartXAxisStyle(content:)`.
+    /// Styles the y axis's own view, as `chartXAxisStyle(content:)`; it lies over the x axis's.
     public func chartYAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
-        self
+        _chart { $0.yAxisStyle = { AnyView(content($0)) } }
     }
 
     public func chartXAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View {
@@ -502,22 +522,22 @@ extension View {
     /// above the axis, as GoCycling's speed unit is).
     public func chartXAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
+        return _chart { $0.xAxisLabelIsText = true; $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartXAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        let view = AnyView(content())
-        return _chart { $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
+        let view = AnyView(content()), isText = V.self == Text.self
+        return _chart { $0.xAxisLabelIsText = isText; $0.xAxisLabel = view; $0.xAxis.labelPosition = position; $0.xAxis.labelAlignment = alignment; $0.xAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel(_ label: String, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
         let view = AnyView(Text(label))
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
+        return _chart { $0.yAxisLabelIsText = true; $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     public func chartYAxisLabel<V: View>(position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        let view = AnyView(content())
-        return _chart { $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
+        let view = AnyView(content()), isText = V.self == Text.self
+        return _chart { $0.yAxisLabelIsText = isText; $0.yAxisLabel = view; $0.yAxis.labelPosition = position; $0.yAxis.labelAlignment = alignment; $0.yAxis.labelSpacing = spacing }
     }
 
     /// The legend's visibility and placement.
@@ -583,8 +603,14 @@ extension View {
     }
 
     /// Accepted; the scrolling, selection and gesture modifiers do nothing yet.
-    public func chartScrollableAxes(_ axes: Axis.Set) -> some View { self }
-    public func chartXVisibleDomain(length: some Numeric) -> some View { self }
+    /// The axes the chart scrolls along. At rest a scrollable axis of numbers shows the start
+    /// of its domain (the top of a vertical one): the visible domain's length, or a third of
+    /// the domain (measured, `charts/axis-styles`). Scrolling itself is not implemented.
+    public func chartScrollableAxes(_ axes: Axis.Set) -> some View { _chart { $0.scrollableAxes = axes } }
+    public func chartXVisibleDomain(length: some Numeric) -> some View {
+        let value = _chartLength(length)
+        return _chart { $0.xVisibleLength = value }
+    }
     public func chartScrollPosition<V: Plottable>(x: Binding<V>) -> some View { self }
     public func chartScrollPosition<V: Plottable>(y: Binding<V>) -> some View { self }
     public func chartScrollPosition(initialX: some Plottable) -> some View { self }
@@ -601,5 +627,12 @@ extension View {
 @MainActor @preconcurrency
 public struct ChartAxisContent: View {
     nonisolated init() {}
-    public var body: some View { EmptyView() }
+    public var body: some View { Color.clear }
+}
+
+/// A visible domain's length as a number.
+func _chartLength(_ length: some Numeric) -> Double? {
+    if let value = length as? any BinaryFloatingPoint { return Double(value) }
+    if let value = length as? any BinaryInteger { return Double(value) }
+    return nil
 }

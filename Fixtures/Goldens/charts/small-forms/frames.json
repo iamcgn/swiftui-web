@@ -1,0 +1,99 @@
+{
+  "fixture" : "charts\/small-forms",
+  "frames" : {
+    "lineStyles" : {
+      "height" : 100,
+      "width" : 268,
+      "x" : 8,
+      "y" : 9
+    },
+    "stack" : {
+      "height" : 548,
+      "width" : 560,
+      "x" : 0,
+      "y" : 1
+    },
+    "symbols" : {
+      "height" : 100,
+      "width" : 268,
+      "x" : 284,
+      "y" : 9
+    },
+    "xAtEnd" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 356,
+      "y" : 117
+    },
+    "xHalves" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 68,
+      "y" : 333
+    },
+    "xMixed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 212,
+      "y" : 441
+    },
+    "xPast" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 68,
+      "y" : 225
+    },
+    "xQuarters" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 212,
+      "y" : 333
+    },
+    "xTwoHalves" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 356,
+      "y" : 333
+    },
+    "xWide" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 212,
+      "y" : 225
+    },
+    "yAtEnd" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 68,
+      "y" : 117
+    },
+    "yHalves" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 68,
+      "y" : 441
+    },
+    "yLeading" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 356,
+      "y" : 225
+    },
+    "yMixed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 356,
+      "y" : 441
+    },
+    "yPast" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 212,
+      "y" : 117
+    }
+  },
+  "size" : {
+    "height" : 550,
+    "width" : 560
+  }
+}

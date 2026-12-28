@@ -118,3 +118,23 @@ private struct BoundsKey: PreferenceKey {
         #endif
     }
 }
+
+#if !os(WASI)
+/// `containerRelativeFrame` finds its container by axis (`layout/container-relative-frame`).
+@Suite @MainActor struct ContainerRelativeFrameAxisTests {
+    @Test func aScrollViewIsTheContainerAlongItsOwnAxesOnly() throws {
+        let runtime = Runtime()
+        runtime.mount(ScrollView {
+            Color.red.frame(height: 10).containerRelativeFrame(.horizontal)._probe("across")
+            Color.blue.containerRelativeFrame([.horizontal, .vertical]) { length, _ in length / 2 }._probe("both")
+            Color.green.frame(width: 10).containerRelativeFrame(.vertical)._probe("along")
+        }.frame(width: 120, height: 80))
+        runtime.layout(in: CGSize(width: 400, height: 300))
+        // Across a vertical scroll view the window is the container; with both axes the scroll
+        // view is, and its length across is zero.
+        #expect(try #require(runtime.probeFrames["across"]).width == 400)
+        #expect(try #require(runtime.probeFrames["both"]).size == CGSize(width: 0, height: 40))
+        #expect(try #require(runtime.probeFrames["along"]).height == 80)
+    }
+}
+#endif

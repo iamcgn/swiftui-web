@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/drawing\/shadow-bases",
+  "frames" : {
+    "canvasGradientDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "canvasGradientInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "gradientDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "gradientInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "gradientStroke" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 20
+    },
+    "levelDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 100
+    },
+    "three" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 20
+    },
+    "translucentDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 100
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 420
+  }
+}

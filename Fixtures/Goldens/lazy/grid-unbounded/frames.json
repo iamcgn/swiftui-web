@@ -1,0 +1,369 @@
+{
+  "fixture" : "lazy\/grid-unbounded",
+  "frames" : {
+    "a0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 86,
+      "y" : 13
+    },
+    "a1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 86,
+      "y" : 41
+    },
+    "a2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 110,
+      "y" : 13
+    },
+    "a3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 110,
+      "y" : 41
+    },
+    "a4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 134,
+      "y" : 13
+    },
+    "adaptiveFixed" : {
+      "height" : 86,
+      "width" : 12,
+      "x" : 240,
+      "y" : 300
+    },
+    "b0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 166,
+      "y" : 13
+    },
+    "b1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 166,
+      "y" : 41
+    },
+    "b2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 190,
+      "y" : 13
+    },
+    "b3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 190,
+      "y" : 41
+    },
+    "b4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 214,
+      "y" : 13
+    },
+    "c0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 255,
+      "y" : 8
+    },
+    "c1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 293,
+      "y" : 8
+    },
+    "c2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 255,
+      "y" : 26
+    },
+    "c3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 293,
+      "y" : 26
+    },
+    "c4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 255,
+      "y" : 44
+    },
+    "columnsFixed" : {
+      "height" : 50,
+      "width" : 68,
+      "x" : 246,
+      "y" : 8
+    },
+    "columnsInScroll" : {
+      "height" : 50,
+      "width" : 68,
+      "x" : 50,
+      "y" : 154
+    },
+    "d0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 166,
+      "y" : 70
+    },
+    "d1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 166,
+      "y" : 98
+    },
+    "d2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 190,
+      "y" : 70
+    },
+    "d3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 190,
+      "y" : 98
+    },
+    "d4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 214,
+      "y" : 70
+    },
+    "e0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 59,
+      "y" : 154
+    },
+    "e1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 97,
+      "y" : 154
+    },
+    "e2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 59,
+      "y" : 172
+    },
+    "e3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 97,
+      "y" : 172
+    },
+    "e4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 59,
+      "y" : 190
+    },
+    "f0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 57,
+      "y" : 232
+    },
+    "f1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 98,
+      "y" : 232
+    },
+    "f2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 57,
+      "y" : 250
+    },
+    "f3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 98,
+      "y" : 250
+    },
+    "f4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 57,
+      "y" : 268
+    },
+    "fixedBoth" : {
+      "height" : 48,
+      "width" : 68,
+      "x" : 86,
+      "y" : 9
+    },
+    "fixedRow" : {
+      "height" : 50,
+      "width" : 228,
+      "x" : 86,
+      "y" : 8
+    },
+    "fixedTall" : {
+      "height" : 48,
+      "width" : 68,
+      "x" : 166,
+      "y" : 9
+    },
+    "flexibleFixed" : {
+      "height" : 44,
+      "width" : 68,
+      "x" : 264,
+      "y" : 321
+    },
+    "flexibleInScroll" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 50,
+      "y" : 232
+    },
+    "flexibleScroll" : {
+      "height" : 70,
+      "width" : 300,
+      "x" : 50,
+      "y" : 222
+    },
+    "g0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 114,
+      "y" : 323
+    },
+    "g1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 114,
+      "y" : 351
+    },
+    "g2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 138,
+      "y" : 323
+    },
+    "g3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 138,
+      "y" : 351
+    },
+    "g4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 162,
+      "y" : 323
+    },
+    "h0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 240,
+      "y" : 300
+    },
+    "h1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 240,
+      "y" : 318
+    },
+    "h2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 240,
+      "y" : 336
+    },
+    "h3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 240,
+      "y" : 354
+    },
+    "h4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 240,
+      "y" : 372
+    },
+    "horizontalScroll" : {
+      "height" : 70,
+      "width" : 300,
+      "x" : 50,
+      "y" : 144
+    },
+    "i0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 264,
+      "y" : 324
+    },
+    "i1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 264,
+      "y" : 353
+    },
+    "i2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 288,
+      "y" : 324
+    },
+    "i3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 288,
+      "y" : 353
+    },
+    "i4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 312,
+      "y" : 324
+    },
+    "inOverlay" : {
+      "height" : 70,
+      "width" : 68,
+      "x" : 114,
+      "y" : 308
+    },
+    "lastRow" : {
+      "height" : 86,
+      "width" : 264,
+      "x" : 68,
+      "y" : 300
+    },
+    "overlayBox" : {
+      "height" : 70,
+      "width" : 160,
+      "x" : 68,
+      "y" : 308
+    },
+    "rowsInScroll" : {
+      "height" : 48,
+      "width" : 68,
+      "x" : 166,
+      "y" : 66
+    },
+    "verticalScroll" : {
+      "height" : 70,
+      "width" : 300,
+      "x" : 50,
+      "y" : 66
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 400
+  }
+}

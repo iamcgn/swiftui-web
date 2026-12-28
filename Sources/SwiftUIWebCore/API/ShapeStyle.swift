@@ -40,6 +40,12 @@ package struct ForegroundStyleKey: EnvironmentKey {
     package static let defaultValue: Color? = nil
 }
 
+/// A foreground style that draws with a blend mode or a shadow: shapes painted in the
+/// foreground style draw through it; text and images take its colour.
+package struct ForegroundEffectStyleKey: EnvironmentKey {
+    package static let defaultValue: (any _GradientStyle)? = nil
+}
+
 package struct ForegroundGradientKey: EnvironmentKey {
     package static let defaultValue: (any _GradientStyle)? = nil
 }
@@ -49,6 +55,11 @@ extension EnvironmentValues {
     package var foregroundColor: Color? {
         get { self[ForegroundStyleKey.self] }
         set { self[ForegroundStyleKey.self] = newValue }
+    }
+
+    package var _foregroundEffectStyle: (any _GradientStyle)? {
+        get { self[ForegroundEffectStyleKey.self] }
+        set { self[ForegroundEffectStyleKey.self] = newValue }
     }
 
     /// A gradient set by `foregroundStyle`: text draws with it (Docs/elements/Gradient.md); a
@@ -177,6 +188,10 @@ extension View {
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View {
         transformEnvironment(\.self) { environment in
             if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
+            // A style with a blend mode or a shadow keeps them for the shapes drawn in the
+            // foreground style (measured, `paint/style-blends`).
+            let effect: (any _GradientStyle)? = style is any _BlendedStyle || style is any _ShadowedStyle ? MainActor.assumeIsolated { style as? any _GradientStyle } : nil
+            if effect != nil || environment._foregroundEffectStyle != nil { environment._foregroundEffectStyle = effect }
             if let color = style._asColor {
                 environment.foregroundColor = color
                 environment.foregroundGradient = nil
@@ -198,6 +213,7 @@ extension View {
     nonisolated public func foregroundColor(_ color: Color?) -> some View {
         transformEnvironment(\.self) { environment in
             if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
+            if environment._foregroundEffectStyle != nil { environment._foregroundEffectStyle = nil }
             environment.foregroundColor = color
             environment.foregroundGradient = nil
         }
@@ -305,7 +321,7 @@ extension ShapeStyle where Self == LinkShapeStyle {
 }
 
 /// A style appropriate for placeholder text (iOS `placeholderText`: (60, 60, 67) at 30 % in the
-/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the ink at 25 %).
+/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the secondary label colour).
 public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
     /// A primitive style: it paints itself.
@@ -315,7 +331,9 @@ public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
         if environment.platformProfile.isIOS {
             return environment._isDark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3)
         }
-        return environment._ink(0.25)
+        // Measured (paint/semantic-styles): the secondary label colour, 128 over white and
+        // 140 over black.
+        return Color.secondary.resolve(in: environment)
     }
 }
 
@@ -376,13 +394,180 @@ public struct ShadowStyle: Equatable, Sendable {
     }
 }
 
-/// A style with a shadow (`.white.shadow(.drop(radius: 2))`). The shape paints in the base
-/// style; the shadow is kept for the painter but not drawn yet (Docs/elements/Shape.md).
+/// A style with a shadow (`.white.shadow(.drop(radius: 2))`): a shape it fills or strokes
+/// casts the shadow behind itself, or inside its own edge, and so do the glyphs of a text
+/// given it as its own style; as a colour (a resolved tint, a view's foreground on text) it
+/// is its base (Docs/elements/Paint.md, "Shadows of a style").
 public struct _ShadowShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
     package let base: Base
     package let shadow: ShadowStyle
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { base.resolveColor(in: environment) }
+}
+
+/// A style that takes part in a chain of shadow styles.
+package protocol _ShadowedStyle {
+    var _shadowBase: any ShapeStyle { get }
+    /// Whether this style or one under it has a drop shadow.
+    var _castsDrop: Bool { get }
+    var _isDrop: Bool { get }
+    /// This style's own shadow.
+    var _ownShadow: ShadowStyle { get }
+    func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
+}
+
+extension _ShadowShapeStyle: _ShadowedStyle {
+    package var _shadowBase: any ShapeStyle { base }
+    package var _ownShadow: ShadowStyle { shadow }
+    package var _castsDrop: Bool {
+        if case .drop = shadow.kind { return true }
+        return (base as? any _ShadowedStyle)?._castsDrop ?? false
+    }
+    package var _isDrop: Bool {
+        if case .drop = shadow.kind { return true }
+        return false
+    }
+    /// Paints `outline` (the filled path, or a stroke's outline) through `paint` with this
+    /// style's shadow.
+    ///
+    /// Measured on macOS 27.0.1 (`paint/shadow-styles`) and iOS 27.2
+    /// (`ios/drawing/shadow-styles`), both at 2x:
+    /// - A drop shadow painted by itself blurs as a view's `shadow` of its radius does. On
+    ///   a Mac it is moved up by a positive `y`, the opposite of a view's; on an iPhone down.
+    /// - An inner shadow, and a drop shadow under another shadow style, are moved down by a
+    ///   positive `y` on both; on a Mac they blur as a view's shadow of half their radius
+    ///   does, on an iPhone at their radius.
+    /// - On a Mac a moved inner shadow keeps the unmoved one along the far edges: the shape
+    ///   is shadowed by what is outside it and by that moved. On an iPhone only by that moved.
+    package func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void) {
+        let color = shadow.color.resolveColor(in: environment)
+        // The Mac's halved radius; an iPhone keeps the radius (`ios/drawing/shadow-styles`).
+        let isIOS = environment.platformProfile.isIOS
+        let inside = isIOS ? shadow.radius : shadow.radius / 2
+        func inner(_ list: inout DisplayList) {
+            if let chained = base as? any _ShadowedStyle {
+                chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: true, stroked: stroked, coverage: coverage, environment: environment, into: &list, base: paint)
+            } else if let blended = base as? any _BlendedStyle {
+                // The blend is the whole picture's, shadow and all (`_fill`, `_stroke`).
+                paint(&list, blended._blendBase)
+            } else {
+                paint(&list, base)
+            }
+        }
+        if !environment.platformProfile.isIOS, case .drop = shadow.kind, let chained = base as? any _ShadowedStyle, chained._isDrop {
+            // On a Mac a drop shadow directly over another is not drawn, and the first is as if
+            // it were not there (`paint/shadow-targets`); with an inner shadow between them
+            // both are (`paint/shadow-bases`). An iPhone draws both (`ios/drawing/shadow-targets`).
+            chained._paintShadowed(outline, eoFill: eoFill, bounds: bounds, nested: nested, stroked: stroked, coverage: coverage, environment: environment, into: &list, base: paint)
+            return
+        }
+        // One of several shadows is drawn as a nested one, whichever it is.
+        let nested = nested || base is any _ShadowedStyle
+        switch shadow.kind {
+        case .drop:
+            if !nested, !isIOS, coverage == nil, !(base is any _GradientStyle), !(base is any _BlendedStyle), base.resolveColor(in: environment).alpha < 1 {
+                // A base that is not opaque (a colour with an opacity, a hierarchical level):
+                // its shadow is a nested one's, moved down and at half the radius, as faint as
+                // the base, and not seen through the shape (`paint/shadow-bases`).
+                let reach = 3 * inside + abs(shadow.x) + abs(shadow.y) + 2
+                let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
+                var outside = Path(box)
+                outside.addPath(outline)
+                list.append(.beginMask(bounds: box))
+                list.append(.fillPath(outside, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: true))
+                list.append(.beginMasked)
+                list.append(.beginShadow(color, radius: inside, offset: CGSize(width: shadow.x, height: shadow.y)))
+                inner(&list)
+                list.append(.endGroup)
+                list.append(.endGroup)
+                inner(&list)
+                return
+            }
+            if nested {
+                list.append(.beginShadow(color, radius: inside, offset: CGSize(width: shadow.x, height: shadow.y)))
+            } else {
+                let flipped = !isIOS
+                list.append(.beginShadow(color, radius: shadow.radius, offset: CGSize(width: shadow.x, height: flipped ? -shadow.y : shadow.y)))
+            }
+            inner(&list)
+            list.append(.endGroup)
+        case .inner:
+            inner(&list)
+            // The shadow of everything outside the outline, seen inside it.
+            // A stroke's inner shadow keeps its radius (`paint/shadow-targets`, a border).
+            let radius = stroked ? shadow.radius : inside, x = shadow.x, y = shadow.y
+            let reach = 3 * radius + abs(x) + abs(y) + 2
+            // Through a mask rather than a clip: a painter's group is no larger than the clip
+            // it opens under, which would cut the casters off. They end where the blur's
+            // bounds do, three sigmas and the move out: nothing is drawn outside those.
+            let box = outline.boundingRect.insetBy(dx: -reach, dy: -reach)
+            var outside = Path(box)
+            outside.addPath(outline)
+            list.append(.beginMask(bounds: box))
+            if let coverage { coverage(&list) } else { list.append(.fillPath(outline, RGBA(red: 0, green: 0, blue: 0, alpha: 1), eoFill: eoFill)) }
+            list.append(.beginMasked)
+            // One shadow of both casters, not one of each over the other: along an edge the
+            // move leaves alone it is as dark as an unmoved shadow (`paint/shadow-targets`).
+            let opaque = RGBA(red: color.red, green: color.green, blue: color.blue, alpha: 1)
+            list.append(.beginGroup(opacity: color.alpha))
+            list.append(.beginFilter(.blur(radius: radius, opaque: false), bounds: box))
+            // (A stroke's is the moved one alone, as it keeps its radius.)
+            let both = !isIOS && !stroked && (x != 0 || y != 0)
+            if let coverage {
+                // What is drawn has no one outline (a symbol's fill and stroke): the casters
+                // are everything less what both the drawing and the moved drawing cover.
+                list.append(.fillRect(box, opaque))
+                list.append(.beginBlend(.destinationOut, bounds: box))
+                if both {
+                    list.append(.beginMask(bounds: box))
+                    coverage(&list)
+                    list.append(.beginMasked)
+                }
+                list.append(.save)
+                list.append(.concat(CGAffineTransform(translationX: x, y: y)))
+                coverage(&list)
+                list.append(.restore)
+                if both { list.append(.endGroup) }
+                list.append(.endGroup)
+            } else {
+                if both { list.append(.fillPath(outside, opaque, eoFill: true)) }
+                var moved = Path(box)
+                moved.addPath(outline.offsetBy(dx: x, dy: y))
+                list.append(.fillPath(moved, opaque, eoFill: true))
+            }
+            list.append(.endGroup)
+            list.append(.endGroup)
+            list.append(.endGroup)
+        }
+    }
+}
+
+extension _ShadowShapeStyle: _GradientStyle {
+    package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient {
+        AnyShapeStyle(base)._resolveGradient(in: bounds, environment: environment)
+    }
+    /// The blend mode of the style the shadows are on, if it has one.
+    private var blend: BlendMode? {
+        var style: any ShapeStyle = base
+        while let shadowed = style as? any _ShadowedStyle { style = shadowed._shadowBase }
+        return (style as? any _BlendedStyle)?._blendMode
+    }
+    package func _fill(_ path: Path, in bounds: CGRect, eoFill: Bool, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2
+        if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
+        _paintShadowed(path, eoFill: eoFill, bounds: bounds, nested: false, stroked: false, coverage: nil, environment: environment, into: &list) { list, style in
+            AnyShapeStyle(style)._fill(path, in: bounds, eoFill: eoFill, environment: environment, scale: scale, into: &list)
+        }
+        if blend != nil { list.append(.endGroup) }
+    }
+    package func _stroke(_ path: Path, style: StrokeStyle, in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
+        let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2 + style.lineWidth
+        if let blend { list.append(.beginBlend(blend, bounds: path.boundingRect.union(bounds).insetBy(dx: -reach, dy: -reach))) }
+        _paintShadowed(path.strokedPath(style), eoFill: false, bounds: bounds, nested: false, stroked: true, coverage: nil, environment: environment, into: &list) { list, base in
+            AnyShapeStyle(base)._stroke(path, style: style, in: bounds, environment: environment, scale: scale, into: &list)
+        }
+        if blend != nil { list.append(.endGroup) }
+    }
 }
 
 extension ShapeStyle {
@@ -416,10 +601,12 @@ public struct _BlendModeShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle
 /// A style that is another drawn with a blend mode; seen through where a colour is wanted.
 package protocol _BlendedStyle {
     var _blendBase: any ShapeStyle { get }
+    var _blendMode: BlendMode { get }
 }
 
 extension _BlendModeShapeStyle: _BlendedStyle {
     package var _blendBase: any ShapeStyle { base }
+    package var _blendMode: BlendMode { blendMode }
 }
 
 extension _BlendModeShapeStyle: _GradientStyle {
@@ -465,4 +652,60 @@ extension ShapeStyle {
     /// The style with the given look in an active or inactive window. A page's windows are all
     /// drawn active, so the style is the same.
     public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some ShapeStyle { self }
+}
+
+// MARK: - Levels of the semantic styles
+
+/// Measured on macOS 27.0.1 (`paint/semantic-styles`, light over white and dark over black).
+/// An iPhone's are not measured: there a level stays a share of the style's alpha.
+extension ForegroundStyle: _LeveledStyle {
+    /// `.foreground.secondary` is `.secondary`: the label colours, or the levels of a
+    /// foreground colour set above.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        HierarchicalShapeStyle(level: level).resolveColor(in: environment)
+    }
+}
+
+extension SeparatorShapeStyle: _LeveledStyle {
+    /// A separator's levels are the label's (128 over white and 140 over black at the second).
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: false).resolve(in: environment)
+    }
+}
+
+extension PlaceholderTextShapeStyle: _LeveledStyle {
+    /// The placeholder colour's levels are the label's: its second is the colour itself (the
+    /// secondary label colour), its third the tertiary label colour (189 over white, 63
+    /// over black; `paint/style-levels`). Its fourth and fifth are not measured.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : HierarchicalShapeStyle(level: level).color(foreground: nil, isIOS: false).resolve(in: environment)
+    }
+}
+
+extension WindowBackgroundShapeStyle: _LeveledStyle {
+    /// The window's ground has no levels either.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : _resolveBaseColor(in: environment)
+    }
+}
+
+extension FillShapeStyle: _LeveledStyle {
+    /// The fill's ladder: the ink at 10 %, then 8 %, 5 % and 3 % (230, 235, 243 and 248 over
+    /// white; 25, 20, 12 and 7 over black). The fifth is all but clear: 253 over white and 2 over black
+    /// (`paint/style-levels`), the ink at just under 1 %.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        environment.platformProfile.isIOS ? nil : environment._ink([0.1, 0.08, 0.05, 0.03, 0.009][min(level, 4)])
+    }
+}
+
+extension BackgroundStyle: _LeveledStyle {
+    /// The background's levels are grounds of their own: 248 and then white again in the light
+    /// appearance, 36 and 42 over the dark one's 30; the fourth and the fifth are 248 again
+    /// and 48 (`paint/style-levels`). A `backgroundStyle(_:)` set above keeps the share of
+    /// its alpha.
+    package func _resolveColor(level: Int, in environment: EnvironmentValues) -> RGBA? {
+        guard !environment.platformProfile.isIOS, environment._backgroundStyle == nil else { return nil }
+        let value = environment._isDark ? (level == 1 ? 36 : level == 2 ? 42 : 48) : (level == 2 ? 255 : 248)
+        return RGBA(r: value, g: value, b: value)
+    }
 }

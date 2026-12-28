@@ -70,6 +70,57 @@ switches and the subview proxies' priority, layout value and spacing. wasm js te
   centred in its span — the existing algorithm matched without change.
 - Right-to-left: a custom layout's placements mirror (sw-rtl, `layout/rtl-custom`).
 
+## A layout's own spacing and orientation (macOS 27.0.1, `customlayout/properties`, 2026-12-27)
+
+Captured twice, identical; 16 probes. Before 4 probes off and 0.19 % of pixels; now exact, 0.00 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A layout whose `spacing` returns `ViewSpacing()` as made, between texts in a column | 8 pt from the text above and from the text below | 8.15 and 4.74: the texts' own distances |
+| A layout whose `spacing` merges its views' (the default) | the first view's distances at the top, the last's at the bottom | the same |
+| A layout whose `spacing` returns `.zero` | touches both texts | the same |
+| A divider and a spacer in a layout with no `stackOrientation` | a level divider, a spacer taking both dimensions offered | the same |
+| The same in a layout that says vertical | a level divider, a spacer with no width | the same |
+| The same in a layout that says horizontal | an upright divider, a spacer with no height | the same |
+
+A spacing made with the public `ViewSpacing()` marks every edge as unset; an unset edge is the
+default distance from anything, and merging a view's spacing into an edge clears the mark
+(`ViewSpacing.Category.unset`). Inside the framework a plain view's spacing is `ViewSpacing.plain`,
+which is what `ViewSpacing()` was. Not measured: an unset spacing beside `.zero` or beside a
+control (ours gives 8), iOS. A `Text` measured by a layout with small proposals is below.
+
 ## Not yet covered
 
 `LayoutSubview.dimensions` for custom alignment guides in layouts other than the stacks.
+
+## Alignment guides through containers (macOS 27.0.1, `customlayout/guides`, 2026-12-26)
+
+Captured twice, identical; each container sits in an overlay aligned to the top (or the top
+leading corner), so a guide it passes up moves it. Matched as they were (Tier A exact, Tier C
+0.00 %): a custom layout that does not implement `explicitAlignment` passes none of its
+subviews' guides up, whether it has one subview or two (the default answer is `nil`, not a
+merge); one that implements it is placed by its answer; a `ZStack` and an `HStack` whose
+views set top guides sit unmoved. Two more cells of the first capture are left out of the
+fixture because they differ in the stack and frame code, which is being changed elsewhere:
+a `VStack` passes no leading guides of its views up (ours passes their mean), and a frame
+aligning a row does not see a top guide from it (ours does).
+
+## What a text answers a layout (macOS 27.0.1, `customlayout/proposals`, 2026-12-27)
+
+Captured twice, identical; eight layouts, each as wide as its text's answer and 6 pt taller.
+Before 3 probes off; now exact, 0.00 % of pixels. The text is "A line of words to wrap"
+at the body size (139 pt on one line, a 16 pt line).
+
+| Offered | Answered | Ours before |
+|---|---|---|
+| `.zero` | nothing: 0 by 0 | no width, every letter's line (288) |
+| `.zero`, with `lineLimit(1)` | nothing | one line (16) |
+| no width (0), no height given | no width, every line, a letter each (288) | the same |
+| no width given, no height (0) | the whole line, 139 by 16 | the same |
+| 60 pt, no height (0) | 60 by 16: one line, cut, as wide as offered | 56 wide (the widest wrapped line) |
+| 60 by 10 | 60 by 16 | the same |
+| 20 pt, no height given | 20 by 144 | the same |
+| `.zero`, fixed in its height | no width, every line | the same |
+
+Not measured: no width with a height that is not 0, a text between other views in a stack
+offered nothing (the stacks' own probes are unchanged), iOS.

@@ -14,3 +14,8 @@ Playwright/test-results/
 Playwright/.speech-profile/
 __pycache__/
 Apps/ios-sources/
+# Written by scripts/gen-progress.py when the pages build (decision 0016): not committed, so pull
+# requests that change neighbouring rows of Docs/support.json do not conflict in them.
+Examples/Landing/Sources/Landing/SupportData.swift
+Examples/Progress/Sources/Progress/ProgressData.swift
+Docs/support-matrix.full.md

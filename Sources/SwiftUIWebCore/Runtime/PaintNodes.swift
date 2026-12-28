@@ -131,13 +131,35 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
         super.placeTarget(target, in: bounds, proposal: proposal, by: placer)
         // The layer is proposed the content's size and aligned within it.
         let alignment = view[keyPath: alignmentPath]
-        let container = ViewDimensions(size: bounds.size)
-        let layerProposal = ProposedViewSize(bounds.size)
-        for node in layer(for: target).layoutChildren {
-            let dims = node.dimensions(in: layerProposal)
-            let origin = CGPoint(x: bounds.minX + container[alignment.horizontal] - dims[alignment.horizontal],
-                                 y: bounds.minY + container[alignment.vertical] - dims[alignment.vertical])
-            node.place(at: origin, anchor: .topLeading, proposal: layerProposal, by: placer)
+        // The content answers with the guides it sets itself (a view with a centre guide of its
+        // own has its background hung from that guide, not from its middle).
+        let own = target.dimensions(in: proposal)
+        let container = ViewDimensions(size: bounds.size, explicit: own.explicit, resolver: own.resolver)
+        let nodes = layer(for: target).layoutChildren
+        if mode == .mask, nodes.count > 1 {
+            placeMaskStack(nodes, in: bounds, container: container, alignment: alignment, by: placer)
+        } else {
+            placer.placeLayerGroup(nodes, in: bounds, container: container, alignment: alignment)
+        }
+    }
+
+    /// Several views in one mask are a column, not a pile: one under the other at the default
+    /// spacing, centred on each other, sharing the content's height as a `VStack`'s children
+    /// do, and the column's box is what is aligned (measured, effects/mask-forms).
+    private func placeMaskStack(_ nodes: [ViewNode], in bounds: CGRect, container: ViewDimensions, alignment: Alignment, by placer: ViewNode) {
+        for node in nodes { node.stackOrientation = .vertical }
+        let subviews = LayoutSubviews(nodes.enumerated().map { LayoutSubview(node: $1, container: placer, index: $0) })
+        let gaps = StackLayoutEngine.spacings(subviews, axis: .vertical, explicit: nil)
+        let sizes = StackLayoutEngine.distribute(subviews, axis: .vertical, available: bounds.height - gaps.reduce(0, +), crossProposal: bounds.width)
+        let proposals = sizes.map { ProposedViewSize(width: bounds.width, height: $0.height) }
+        let all = zip(nodes, proposals).map { $0.dimensions(in: $1) }
+        let column = CGSize(width: all.map(\.width).max() ?? 0, height: all.reduce(0) { $0 + $1.height } + gaps.reduce(0, +))
+        let columnDimensions = ViewDimensions(size: column)
+        var y = bounds.minY + container[alignment.vertical] - columnDimensions[alignment.vertical]
+        let x = bounds.minX + container[alignment.horizontal] - columnDimensions[alignment.horizontal]
+        for (index, node) in nodes.enumerated() {
+            node.place(at: CGPoint(x: x + (column.width - all[index].width) / 2, y: y), anchor: .topLeading, proposal: proposals[index], by: placer)
+            y += all[index].height + (index < gaps.count ? gaps[index] : 0)
         }
     }
 
@@ -169,11 +191,35 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
             // the content keeps them.
             var maskContext = context
             maskContext.effects = []
-            list.append(.beginMask(bounds: context.absoluteRect(target.presentedFrame)))
-            for layerNode in layerNodes { layerNode.paint(into: &list, context: maskContext.child(at: layerNode.presentedFrame)) }
-            list.append(.beginMasked)
-            super.paintTarget(target, in: node, into: &list, context: context)
-            list.append(.endGroup)
+            maskContext.elementMasks = []
+            maskContext.elementClips = []
+            // A shadow or a blur set outside the mask works on the masked view (measured,
+            // effects/mask-forms): opened around the content inside the mask, the mask would
+            // cut the shadow off.
+            let spreads = context.effects.contains {
+                switch $0 {
+                case .shadow: return true
+                case .filter(let filter): if case .blur = filter { return true } else { return false }
+                default: return false
+                }
+            }
+            let bounds = context.absoluteRect(target.presentedFrame)
+            if spreads {
+                // Each element of the content is masked on its own, inside its effects: the
+                // halves of a masked stack each cast a shadow, the later one's over the
+                // earlier half (measured, `effects/mask-effects`).
+                var mask = DisplayList()
+                for layerNode in layerNodes { layerNode.paint(into: &mask, context: maskContext.child(at: layerNode.presentedFrame)) }
+                var inner = context
+                inner.elementMasks.append(ElementMask(bounds: bounds, commands: mask.commands))
+                super.paintTarget(target, in: node, into: &list, context: inner)
+            } else {
+                list.append(.beginMask(bounds: bounds))
+                for layerNode in layerNodes { layerNode.paint(into: &list, context: maskContext.child(at: layerNode.presentedFrame)) }
+                list.append(.beginMasked)
+                super.paintTarget(target, in: node, into: &list, context: context)
+                list.append(.endGroup)
+            }
         }
     }
 
@@ -183,6 +229,31 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
         case .background: return "Background"
         case .overlay: return "Overlay"
         case .mask: return "Mask"
+        }
+    }
+}
+
+extension ViewNode {
+    /// Places a background's or overlay's views against `bounds`, as their placer: the views
+    /// are one group, centred on each other whatever the alignment, and the group is what is
+    /// aligned to the content's guides (measured, paint/layer-forms, position/anchor-forms). A
+    /// lone view's guides are the group's; a group of several answers with its box.
+    package func placeLayerGroup(_ nodes: [ViewNode], in bounds: CGRect, container: ViewDimensions, alignment: Alignment) {
+        let layerProposal = ProposedViewSize(bounds.size)
+        let all = nodes.map { $0.dimensions(in: layerProposal) }
+        // Several views pile up as a `ZStack`'s do, on their centre guides (a view whose centre
+        // guide is its leading edge starts at the others' middle), and the pile's box is what
+        // is aligned (measured, paint/layer-guides).
+        let lefts = all.map { -$0[HorizontalAlignment.center] }, tops = all.map { -$0[VerticalAlignment.center] }
+        let minX = lefts.min() ?? 0, minY = tops.min() ?? 0
+        let maxX = zip(lefts, all).map { $0 + $1.width }.max() ?? 0, maxY = zip(tops, all).map { $0 + $1.height }.max() ?? 0
+        let groupDimensions = ViewDimensions(size: CGSize(width: maxX - minX, height: maxY - minY))
+        func guide(_ key: AlignmentKey) -> CGFloat { all.count == 1 ? all[0][key] : groupDimensions[key] }
+        let groupOrigin = CGPoint(x: bounds.minX + container[alignment.horizontal] - guide(alignment.horizontal.key),
+                                  y: bounds.minY + container[alignment.vertical] - guide(alignment.vertical.key))
+        for index in nodes.indices {
+            let origin = all.count == 1 ? groupOrigin : CGPoint(x: groupOrigin.x + lefts[index] - minX, y: groupOrigin.y + tops[index] - minY)
+            nodes[index].place(at: origin, anchor: .topLeading, proposal: layerProposal, by: self)
         }
     }
 }
@@ -393,13 +464,17 @@ package final class CompositingGroupNode<Content: View>: UnaryLayoutModifierNode
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
         var inner = context
         inner.effects = []
+        inner.elementMasks = []
+        inner.elementClips = []
         let bounds = context.absoluteRect(target.presentedFrame)
         guard modifier.rasterizes else {
             return context.withEffects(bounds, into: &list, composite: true) { list in super.paintTarget(target, in: node, into: &list, context: inner) }
         }
         // A drawing group is an image of the view's bounds, drawn by SwiftUI's renderer: the
         // content is cut off there.
-        inner.rasterized = true
+        // (The Mac's renderer blurs a simple shape's shadow half as wide; an iPhone's does
+        // not: iOS 27.2, `ios/drawing/shadow-rings`, `ios/drawing/canvas-shadow`.)
+        inner.rasterized = !environment.platformProfile.isIOS
         context.withEffects(bounds, into: &list, composite: true) { list in
             let mark = list.commands.count
             list.append(.save)
@@ -427,6 +502,25 @@ package final class HiddenNode<Content: View>: UnaryLayoutModifierNode<Content, 
 @MainActor
 package final class ClipNode<Content: View, S: Shape>: UnaryLayoutModifierNode<Content, _ClipEffect<S>> {
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
+        // A shadow or a blur set outside the clip is each element's own, clipped inside it: the
+        // halves of a clipped stack each cast a shadow, the later one's over the earlier half,
+        // and each blurs on its own (measured, `effects/mask-effects`; a lone element's shadow
+        // is the clip shape's, `paint/clipping-forms`). Opened around each element inside one
+        // clip, the clip would cut the shadow off.
+        let spreads = context.effects.contains {
+            switch $0 {
+            case .shadow: return true
+            case .filter(let filter): if case .blur = filter { return true } else { return false }
+            default: return false
+            }
+        }
+        if spreads {
+            var inner = context
+            let bounds = context.absoluteRect(CGRect(origin: .zero, size: node.frame.size))
+            inner.elementClips.append(_withContainerShape(for: node) { _clipCommand(modifier.shape, in: bounds, fillStyle: modifier.style, direction: node.environment.layoutDirection) })
+            super.paintTarget(target, in: node, into: &list, context: inner)
+            return
+        }
         list.append(.save)
         list.append(_withContainerShape(for: node) { _clipCommand(modifier.shape, in: context.absoluteRect(CGRect(origin: .zero, size: node.frame.size)), fillStyle: modifier.style, direction: node.environment.layoutDirection) })
         super.paintTarget(target, in: node, into: &list, context: context)

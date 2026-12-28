@@ -1758,6 +1758,9 @@ enum PainterGLScript {
           const dx = g.shadow.dx, dy = g.shadow.dy;
           reach = Math.ceil(sigma * 3) + Math.abs(dx) + Math.abs(dy);
           const sr = clampInts(r, W, H, Math.ceil(sigma * 3) + 1);
+          // The blur reads past what the group drew: resolve that margin too, or it holds
+          // whatever an earlier group left in the pooled target's texture.
+          if (sigma > 0) resolve(g.target, sr);
           const shadowSrc = sigma > 0 ? blur(src, sr, sigma) : src;
           const c = g.shadow.color;
           const tint = [c[0] / 255 * c[3], c[1] / 255 * c[3], c[2] / 255 * c[3], c[3]];

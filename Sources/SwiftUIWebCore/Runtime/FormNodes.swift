@@ -92,7 +92,9 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
                 return Plan(labelSize: .zero, contentSize: contentSize, contentProposal: contentProposal, labelOrigin: .zero, contentOrigin: .zero,
                             size: CGSize(width: width, height: contentSize.height))
             }
-            let trackProposal = ProposedViewSize(width: width * PlatformMetrics.formGroupedSliderFraction, height: nil)
+            // 55 % of the row, but never under the label: a wide label leaves the track the room
+            // after it and the gap (#1260).
+            let trackProposal = ProposedViewSize(width: min(width * PlatformMetrics.formGroupedSliderFraction, max(0, width - labelWidth)), height: nil)
             let trackSize = contentTarget?.sizeThatFits(trackProposal) ?? .zero
             return Plan(labelSize: labelSize, contentSize: trackSize, contentProposal: trackProposal,
                         labelOrigin: .zero, contentOrigin: CGPoint(x: width - trackSize.width, y: 0),
@@ -138,7 +140,7 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } }
     /// The control decides the row's spacing to its neighbours.
     override package var layoutSpacing: ViewSpacing {
-        guard var spacing = contentTarget?.layoutSpacing else { return ViewSpacing() }
+        guard var spacing = contentTarget?.layoutSpacing else { return ViewSpacing.plain }
         // macOS 27 (form/toggle-rows): a labelled pop-up or stepper row keeps a text's distances
         // from a checkbox (4.74 under it, 8.15 above it) where the bare control would get the
         // checkbox's 6; a labelled field or slider row gets the 6.

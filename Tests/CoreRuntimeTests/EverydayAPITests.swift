@@ -114,9 +114,91 @@ private struct RawStored: View {
         if case .linear(let start, let end) = gradient.kind {
             #expect(start == CGPoint(x: 100, y: 20) && end == CGPoint(x: 100, y: 80))
         } else { Issue.record("expected a linear gradient") }
-        // Lighter at the top, the colour itself at the bottom.
-        #expect(gradient.stops.count == 2 && gradient.stops[0].color.green > gradient.stops[1].color.green)
+        // Lighter at the top, the colour itself from 70 % down (gradient/color-gradient).
+        #expect(gradient.stops.count == 3 && gradient.stops[0].color.green > gradient.stops[1].color.green)
+        #expect(gradient.stops[1].location == 0.7 && gradient.stops[1].color == gradient.stops[2].color)
         #expect(AnyGradient(Gradient(colors: [.red, .blue])) != Color.red.gradient)
+    }
+
+    /// An angular gradient over part of a turn halves the rest between its end and its start
+    /// colour, one that ends before it starts is the reversed sweep from its end, and over
+    /// more than a turn the last turn shows (`gradient/forms`).
+    @Test func angularGradientsOverPartOfATurnAndMore() {
+        func angular(_ start: Double, _ end: Double) -> (Double, [DisplayGradient.Stop]) {
+            let renderer = HeadlessRenderer(size: CGSize(width: 100, height: 100))
+            renderer.mount(Rectangle().fill(AngularGradient(gradient: Gradient(colors: [Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 0, blue: 1)]), center: .center,
+                                                            startAngle: .degrees(start), endAngle: .degrees(end))))
+            for command in renderer.renderFrame().commands {
+                if case .fillGradient(_, let g, _) = command, case .angular(_, let angle) = g.kind { return (angle * 180 / .pi, g.stops) }
+            }
+            return (0, [])
+        }
+        let half = angular(0, 180)
+        #expect(half.0 == 0 && half.1.last?.color == half.1.first?.color)
+        #expect(half.1.filter { $0.location == 0.75 }.count == 2, "\(half.1)")
+        let back = angular(180, 90)
+        #expect(abs(back.0 - 90) < 1e-9 && back.1.first!.color.blue > 0.9 && back.1.filter { abs($0.location - 0.625) < 1e-9 }.count == 2, "\(back)")
+        let more = angular(0, 540)
+        #expect(abs(more.0 - 180) < 1e-9 && more.1.first!.location == 0 && more.1.last!.location == 1, "\(more)")
+        #expect(more.1.first!.color.blue > 0.02 && more.1.first!.color.blue < more.1.last!.color.blue - 0.2 && more.1.first!.color.red > 0.2, "\(more.1)")
+        // Measured (`gradient/angular-sweeps`): backwards over more than a turn the last turn
+        // before the end shows too, here from -90 degrees back to -450 with the end's blue
+        // just after the seam; a start and an end at one angle are two flat halves.
+        let backMore = angular(0, -450)
+        #expect(abs(backMore.0 + 450) < 1e-9 && backMore.1.first!.color.blue > 0.9 && backMore.1.last!.color.red > 0.5, "\(backMore)")
+        let none = angular(90, 90)
+        #expect(abs(none.0 - 90) < 1e-9 && none.1.map(\.location) == [0, 0.5, 0.5, 1] && none.1[1].color.red > 0.9 && none.1[2].color.blue > 0.9, "\(none)")
+    }
+
+    /// On an iPhone (iOS 27.2, `ios/drawing/angular-sweeps`, `ios/drawing/gradient-forms`): an
+    /// end before the start draws no gradient, a start and an end at one angle put the last
+    /// colour after it, the sweep is stretched with the shape, stops out of order keep their
+    /// order, and a linear gradient between two points at one place is the last colour.
+    @Test func gradientsOutOfTheOrdinaryOnAnIPhone() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let red = Color(red: 1, green: 0, blue: 0), blue = Color(red: 0, green: 0, blue: 1)
+        func angular(_ start: Double, _ end: Double, in size: CGSize = CGSize(width: 100, height: 100)) -> (Double, [DisplayGradient.Stop]) {
+            let gradient = AngularGradient(gradient: Gradient(colors: [red, blue]), center: .center, startAngle: .degrees(start), endAngle: .degrees(end))
+                ._resolveGradient(in: CGRect(origin: .zero, size: size), environment: environment)
+            if case .angular(_, let angle) = gradient.kind { return (angle * 180 / .pi, gradient.stops) }
+            return (.nan, [])
+        }
+        let back = angular(180, 90)
+        #expect(abs(back.0 - 90) < 1e-9 && back.1.map(\.location) == [0, 0.25, 0.25, 0.625, 0.625, 1], "\(back)")
+        #expect(back.1[0].color.red > 0.9 && back.1[2].color.blue > 0.9 && back.1[5].color.red > 0.9)
+        let turn = angular(360, 0)
+        #expect(turn.1.allSatisfy { $0.color.red > 0.9 }, "\(turn)")
+        let none = angular(90, 90)
+        #expect(none.1.suffix(4).map(\.location) == [0, 0.5, 0.5, 1] && none.1[3].color.blue > 0.9 && none.1[4].color.red > 0.9, "\(none)")
+        // 45 degrees in a 60 x 44 shape points at its corner.
+        let wide = angular(45, 405, in: CGSize(width: 60, height: 44))
+        #expect(abs(wide.0 - atan2(44.0, 60.0) * 180 / .pi) < 1e-6 && wide.1.first?.location == 0 && wide.1.last?.location == 1, "\(wide.0)")
+        #expect(zip(wide.1, wide.1.dropFirst()).allSatisfy { $0.location <= $1.location })
+        let stops = Gradient(stops: [.init(color: red, location: 0.8), .init(color: .yellow, location: 0.2), .init(color: blue, location: 0.5)]).resolvedStops(in: environment)
+        #expect(stops.allSatisfy { $0.location == 0.8 } && stops.first?.color.red == 1 && stops.last?.color.blue == 1, "\(stops)")
+        let point = LinearGradient(colors: [red, blue], startPoint: .center, endPoint: .center)._resolveGradient(in: CGRect(x: 0, y: 0, width: 60, height: 44), environment: environment)
+        #expect(point.stops.count == 2 && point.stops.allSatisfy { $0.color.blue > 0.9 })
+    }
+
+    /// A colour's gradient in a gradient of another kind runs through the colour's own stops
+    /// (`gradient/color-gradient-kinds`), not the flat colour.
+    @Test func colorGradientKeepsItsStopsInOtherKinds() {
+        let renderer = HeadlessRenderer(size: CGSize(width: 200, height: 100))
+        renderer.mount(VStack(spacing: 0) {
+            Rectangle().fill(.radialGradient(Color.red.gradient, endRadius: 20)).frame(width: 40, height: 40)
+            Rectangle().fill(.linearGradient(Color.red.gradient, startPoint: .leading, endPoint: .trailing)).frame(width: 40, height: 40)
+        })
+        var gradients: [DisplayGradient] = []
+        for command in renderer.renderFrame().commands {
+            if case .fillGradient(_, let g, _) = command { gradients.append(g) }
+        }
+        #expect(gradients.count == 2)
+        for gradient in gradients {
+            #expect(gradient.stops.count == 3 && gradient.stops[0].color.green > gradient.stops[1].color.green)
+            #expect(gradient.stops[1].location == 0.7 && gradient.stops[1].color == gradient.stops[2].color)
+        }
+        if case .radial = gradients.first?.kind {} else { Issue.record("expected a radial gradient") }
     }
 
     @Test func glassDrawsAMaterialAndStylesCompile() {

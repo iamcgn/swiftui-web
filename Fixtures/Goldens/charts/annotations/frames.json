@@ -1,0 +1,81 @@
+{
+  "fixture" : "charts\/annotations",
+  "frames" : {
+    "alignments" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "areas" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 377
+    },
+    "automaticBars" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 131
+    },
+    "automaticSideways" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 131
+    },
+    "lines" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 254
+    },
+    "overflow" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 254
+    },
+    "points" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 131
+    },
+    "positions" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "rectangles" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 377
+    },
+    "rules" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 254
+    },
+    "sectors" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 377
+    },
+    "spacings" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 500,
+    "width" : 560
+  }
+}

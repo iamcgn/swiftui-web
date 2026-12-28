@@ -93,3 +93,54 @@ views. `ScrollNode`'s indicator margins add the overlap.
 
 Tier A exact, Tier C `position/safe-area-geometry` 0.00 %, `position/safe-area-elements` within
 tolerance (text), Tier B Chromium 5/5 with exact frames.
+
+## Geometry reader forms (macOS 27.0.1, `position/geometry-forms`, 2026-12-26)
+
+Captured twice, identical; each reading is drawn as a bar's size. Changed to follow it:
+`frame(in:)` in the global space or in a space named on an ancestor reads through the
+geometry effects between the two. An `offset` moves the frame (20, 10 for an offset of
+that), a `scaleEffect` scales its origin and its size (a reader 10 in under a 1.5 scale
+about the top leading corner reads 15; a 30 × 20 reader under a scale of 2 reads 60 × 40), and
+a turned view reads the box around where it is drawn (a quarter turn: 10, 10). A space named
+inside the effect reads the plain frame. Ours read the layout frame in every case
+(`ViewNode.transformToRoot`; a node's own effect does not count, and a projection with
+perspective is left out, not measured). The fixture's probes are readers too, so five of its
+frames were off before and all are exact now.
+
+Matched as they were: several views in a reader (each at the top leading corner), a view
+larger than the reader, a reader in a background and in an overlay, `position` inside a
+reader, the local frame under padding, the global frame, and a name no ancestor has (the
+global frame). Tier A exact; Tier C 0.00 %.
+
+## Anchors under geometry effects (macOS 27.0.1, `position/anchor-forms`, 2026-12-26)
+
+Captured twice, identical; an overlay draws an outline where the anchor says. Changed to
+follow it: an anchor carries its view's geometry through the effects above the view. Under
+an offset the bounds move, under a scale of 1.5 a 30 × 20 view's bounds are 45 × 30, under a
+quarter turn 20 × 30, and under a 30° turn then a 1.5 scale along x the box around the
+result (53.97 × 32.32); point anchors (`center`, `bottomTrailing`, `point(_:)`) go through
+the same transform. A reader that is itself under an effect reads the anchor in its own
+coordinates (scaled by 1.5, it reads 20 × 13.33 for the 30 × 20 view). Ours carried the layout
+frame and only moved it by the reader's origin (`Anchor.transform`, `Anchor.value(in:)`,
+`Anchor.Source.make(_:_:)`).
+
+The fixture's third row measures the layers `overlayPreferenceValue` and
+`backgroundPreferenceValue` build: they are placed as a background's or an overlay's views
+are (`paint/layer-forms`): several views are a group centred on each other and aligned as
+one box, a lone view's guides place it, and the content's own guide is where the layer hangs.
+Ours aligned each view on its own and ignored the content's guides (`ViewNode.placeLayerGroup`,
+now shared by both kinds of layer).
+
+Tier A exact; Tier C 2.55 % before, 0.07 % after (2.30 % to 0.10 % on the anchor rows alone).
+Not measured: anchors under a projection with perspective (left out), a text layout's origin
+anchor.
+
+## `bounds(of:)` (macOS 27.0.1, `position/bounds-of`, 2026-12-26)
+
+Captured twice, identical; the reader draws an outline where `bounds(of:)` says the named
+space is. Changed to follow it: the bounds go back through the reader's own effects. A
+reader scaled by 1.5 reads the 80 × 70 space as 53.33 × 46.67 around itself (ours read 80 × 70),
+and a turned reader reads `nil` (ours read the unturned rectangle). Matched as they were: a
+padded reader, a moved one, and a name no ancestor has (`nil`). Tier A exact; Tier C 6.92 %
+before, 0.78 % after: under the scale Apple's outline lies about a point further out than
+ours, inside the tolerance and not explained.

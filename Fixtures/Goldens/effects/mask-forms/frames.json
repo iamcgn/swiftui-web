@@ -1,0 +1,75 @@
+{
+  "fixture" : "effects\/mask-forms",
+  "frames" : {
+    "guided" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 135,
+      "y" : 30
+    },
+    "guidedGroup" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 225,
+      "y" : 30
+    },
+    "larger" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 315,
+      "y" : 30
+    },
+    "offsetMask" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 405,
+      "y" : 100
+    },
+    "overlapping" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 315,
+      "y" : 100
+    },
+    "overOverlay" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 135,
+      "y" : 100
+    },
+    "several" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 45,
+      "y" : 30
+    },
+    "shadowed" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 45,
+      "y" : 100
+    },
+    "stack" : {
+      "height" : 120,
+      "width" : 430,
+      "x" : 45,
+      "y" : 30
+    },
+    "twice" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 405,
+      "y" : 30
+    },
+    "underOverlay" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 225,
+      "y" : 100
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 520
+  }
+}

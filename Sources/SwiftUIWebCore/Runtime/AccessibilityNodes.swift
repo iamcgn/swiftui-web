@@ -104,7 +104,7 @@ package final class AccessibilityReplacementNode<Content: View>: LayoutNode<Modi
             node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(size), by: self)
         }
     }
-    override package var layoutSpacing: ViewSpacing { target?.layoutSpacing ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing { target?.layoutSpacing ?? ViewSpacing.plain }
     override package var paintedChildren: [ViewNode] { target.map { [$0] } ?? [] }
     override package var structuralChildren: [ViewNode] { [child, replacement] }
     override package var nodeDescription: String { view.modifier.container ? "AccessibilityChildren" : "AccessibilityRepresentation" }

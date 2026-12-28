@@ -46,6 +46,27 @@ import SwiftUIWebHeadless
         #expect(blurred.first == "beginGroup(opacity: 0.5)", "\(blurred)")
     }
 
+    /// A shadow or a blur outside a clip works on the clipped view: the clip is inside the
+    /// effect's group, not around it (measured, `paint/clipping-forms`). An opacity alone
+    /// stays on each element, inside the clip.
+    @Test func aShadowOutsideAClipIsTheClippedViews() {
+        let box = Color.red.frame(width: 20, height: 10)
+        let shadowed = render(box.clipShape(Circle()).shadow(color: .black, radius: 4, x: 2))
+        #expect(shadowed.first == "beginShadow(#000000 r=4 dx=2 dy=0)" && shadowed.dropFirst().first == "save" && shadowed.last == "endGroup", "\(shadowed)")
+        let blurred = render(box.clipped().blur(radius: 2))
+        #expect(blurred.first?.hasPrefix("beginFilter(") == true && blurred.dropFirst().first == "save", "\(blurred)")
+        let faded = render(box.clipped().opacity(0.5))
+        #expect(faded.first == "save" && faded.contains("beginGroup(opacity: 0.5)"), "\(faded)")
+    }
+
+    /// A shadow outside a mask is the masked view's: the mask is inside the shadow's group
+    /// (measured, `effects/mask-forms`).
+    @Test func aShadowOutsideAMaskIsTheMaskedViews() {
+        let shadowed = render(Color.red.frame(width: 20, height: 10).mask { Circle() }.shadow(color: .black, radius: 4, x: 2))
+        #expect(shadowed.first == "beginShadow(#000000 r=4 dx=2 dy=0)" && shadowed.dropFirst().first?.hasPrefix("beginMask") == true, "\(shadowed)")
+        #expect(shadowed.filter { $0.hasPrefix("beginShadow") }.count == 1, "\(shadowed)")
+    }
+
     /// SwiftUI's own renderer, which draws a canvas and the inside of a `drawingGroup`, blurs
     /// the shadow of a filled rectangle, rounded rectangle or circle and of a circle's solid
     /// stroke half as wide as any other drawing's (measured, `canvas/shadow`,
@@ -427,6 +448,282 @@ import SwiftUIWebHeadless
         renderer.runtime.pointerDown(at: CGPoint(x: 100, y: 50))
         renderer.runtime.pointerUp(at: CGPoint(x: 100, y: 50))
         #expect(counter.taps == 1)
+    }
+    /// A rectangle filled in a turned canvas context is still one simple shape to its shadow:
+    /// the renderer blurs it half as wide (`effects/shadow-shapes`).
+    @Test func aTurnedCanvasRectangleKeepsTheNarrowShadow() {
+        func shadows(turn: Double) -> [String] {
+            render(Canvas { context, size in
+                context.translateBy(x: 50, y: 50)
+                context.rotate(by: .degrees(turn))
+                context.addFilter(.shadow(color: .black, radius: 6))
+                context.fill(Path(CGRect(x: -30, y: -15, width: 60, height: 30)), with: .color(.red))
+            }.frame(width: 100, height: 100)).filter { $0.hasPrefix("beginShadow") }
+        }
+        #expect(shadows(turn: 0) == shadows(turn: 30))
+        #expect(shadows(turn: 30).count == 1 && shadows(turn: 30)[0].contains("r=3"))
+    }
+    /// A stroke under a scale that differs by axis is the stroke's outline, transformed and
+    /// filled, and a radial gradient there is an ellipse (`canvas/stroke-forms`).
+    @Test func aCanvasStrokeScalesWithItsAxes() {
+        func commands(x: CGFloat) -> [String] {
+            render(Canvas { context, size in
+                context.scaleBy(x: x, y: 2)
+                context.stroke(Path(CGRect(x: 4, y: 4, width: 10, height: 10)), with: .color(.red), lineWidth: 4)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: .radialGradient(Gradient(colors: [.red, .blue]), center: CGPoint(x: 25, y: 9), startRadius: 0, endRadius: 5))
+            }.frame(width: 100, height: 100))
+        }
+        let even = commands(x: 2), uneven = commands(x: 1)
+        #expect(even.contains { $0.hasPrefix("strokePath") } && !uneven.contains { $0.hasPrefix("strokePath") }, "\(even) \(uneven)")
+        #expect(uneven.contains { $0.hasPrefix("fillPath") }, "\(uneven)")
+        #expect(uneven.contains { $0.contains("elliptical") } && !even.contains { $0.contains("elliptical") }, "\(uneven)")
+    }
+    /// A gradient shading follows the context: under a shear it is drawn in the context's
+    /// space, under a turn in the canvas's (`canvas/gradient-transforms`).
+    @Test func aCanvasGradientFollowsASlantedContext() {
+        func commands(_ matrix: CGAffineTransform) -> [String] {
+            render(Canvas { context, size in
+                context.concatenate(matrix)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: .linearGradient(Gradient(colors: [.red, .blue]), startPoint: CGPoint(x: 20, y: 4), endPoint: CGPoint(x: 30, y: 14)))
+                context.fill(Path(CGRect(x: 40, y: 4, width: 10, height: 10)), with: .conicGradient(Gradient(colors: [.red, .blue]), center: CGPoint(x: 45, y: 9)))
+            }.frame(width: 100, height: 100))
+        }
+        let sheared = commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)), turned = commands(CGAffineTransform(rotationAngle: 0.5))
+        let mirrored = commands(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 90, ty: 0))
+        #expect(sheared.filter { $0.hasPrefix("concat") }.count == 2 && !turned.contains { $0.hasPrefix("concat") }, "\(sheared) \(turned)")
+        // A mirror turns a sweep the other way; a line between two points is the same line.
+        #expect(mirrored.filter { $0.hasPrefix("concat") }.count == 1, "\(mirrored)")
+    }
+    /// A gradient style follows the context too, laid out in the path's own box: under a
+    /// shear or a turn it is drawn in the context's space, under a move or an even scale in
+    /// the canvas's (`canvas/gradient-strokes`).
+    @Test func aCanvasGradientStyleFollowsTheContext() {
+        func commands(_ matrix: CGAffineTransform, flat: Bool = false) -> [String] {
+            render(Canvas { context, size in
+                context.concatenate(matrix)
+                context.fill(Path(CGRect(x: 20, y: 4, width: 10, height: 10)),
+                             with: flat ? .style(Color.red) : .style(RadialGradient(colors: [.red, .blue], center: .center, startRadius: 1, endRadius: 6)))
+            }.frame(width: 100, height: 100))
+        }
+        func concats(_ list: [String]) -> Int { list.filter { $0.hasPrefix("concat") }.count }
+        let sheared = commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)), turned = commands(CGAffineTransform(rotationAngle: 0.5))
+        let moved = commands(CGAffineTransform(translationX: 5, y: 5)), doubled = commands(CGAffineTransform(scaleX: 2, y: 2))
+        #expect(concats(sheared) == 1 && concats(turned) == 1 && concats(moved) == 0 && concats(doubled) == 0, "\(sheared) \(turned) \(moved) \(doubled)")
+        #expect(concats(commands(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0), flat: true)) == 0)
+    }
+    /// A style's shadow is drawn with the shape (`paint/shadow-styles`,
+    /// `paint/shadow-targets`): a drop shadow by itself at its radius and moved up by a
+    /// positive y on a Mac; an inner shadow at half its radius, through a mask of the shape,
+    /// as one blur of what is outside the shape and of that moved; a drop shadow with
+    /// another shadow at half its radius, moved down; a second drop shadow not at all.
+    @Test func aStylesShadowIsDrawnWithItsShape() {
+        func all(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)) }
+        func shadows(_ view: some View) -> [String] { all(view).filter { $0.hasPrefix("beginShadow") } }
+        func blurs(_ view: some View) -> [String] { all(view).filter { $0.hasPrefix("beginFilter") } }
+        func casters(_ view: some View) -> Int {
+            let list = all(view)
+            guard let start = list.firstIndex(where: { $0.hasPrefix("beginFilter") }) else { return 0 }
+            return list[start...].prefix { !$0.hasPrefix("endGroup") }.filter { $0.hasPrefix("fillPath") }.count
+        }
+        let drop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))))
+        #expect(drop.count == 1 && drop[0].contains("4") && drop[0].contains("-3"), "\(drop)")
+        let inner = blurs(Rectangle().fill(Color.blue.shadow(.inner(radius: 4))))
+        #expect(inner.count == 1 && inner[0].contains("2") && !inner[0].contains("4"), "\(inner)")
+        #expect(casters(Rectangle().fill(Color.blue.shadow(.inner(radius: 4)))) == 1)
+        #expect(casters(Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3)))) == 2)
+        let both = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 6, y: 2)).shadow(.inner(radius: 4))))
+        #expect(both.count == 1 && both[0].contains("3") && !both[0].contains("-2"), "\(both)")
+        // A drop shadow over an inner one is as one under it; a second drop shadow is not
+        // drawn, and the first is as if alone.
+        let over = shadows(Rectangle().fill(Color.blue.shadow(.inner(radius: 4)).shadow(.drop(radius: 6, y: 2))))
+        #expect(over.count == 1 && over[0].contains("r=3") && !over[0].contains("-2"), "\(over)")
+        let two = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3)).shadow(.drop(radius: 6, y: 2))))
+        #expect(two.count == 1 && two[0].contains("r=4") && two[0].contains("-3"), "\(two)")
+        // A stroke's inner shadow keeps its radius and is the moved one alone.
+        let stroked = Circle().stroke(Color.blue.shadow(.inner(radius: 2, y: 2)), lineWidth: 6)
+        #expect(blurs(stroked).count == 1 && blurs(stroked)[0].contains("2") && casters(stroked) == 1, "\(all(stroked))")
+        #expect(all(stroked).contains { $0.hasPrefix("beginMask") })
+        // A canvas shading's shadows are as those of one of several: half the radius, down.
+        let canvas = shadows(Canvas { context, size in
+            context.fill(Path(CGRect(x: 5, y: 5, width: 20, height: 20)), with: .style(Color.teal.shadow(.drop(radius: 6, y: 4))))
+        })
+        #expect(canvas.count == 1 && canvas[0].contains("r=3") && canvas[0].contains("dy=4"), "\(canvas)")
+        // A symbol casts its foreground style's shadows.
+        #expect(shadows(Image(systemName: "star.fill").foregroundStyle(Color.blue.shadow(.drop(radius: 3)))).count == 1)
+        #expect(blurs(Image(systemName: "star.fill").foregroundStyle(Color.blue.shadow(.inner(radius: 3)))).count == 1)
+        // An iPhone moves a drop shadow down, keeps the radius, draws a moved inner shadow
+        // from the moved outside alone and draws two drop shadows
+        // (`ios/drawing/shadow-styles`, `ios/drawing/shadow-targets`).
+        let phoneDrop = shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, x: 1, y: 3))).environment(\.platformProfile, .iOS))
+        #expect(phoneDrop.count == 1 && !phoneDrop[0].contains("-3"), "\(phoneDrop)")
+        let phoneInner = Rectangle().fill(Color.blue.shadow(.inner(radius: 4, x: 3, y: 3))).environment(\.platformProfile, .iOS)
+        #expect(blurs(phoneInner).count == 1 && blurs(phoneInner)[0].contains("4") && casters(phoneInner) == 1, "\(all(phoneInner))")
+        #expect(shadows(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3)).shadow(.drop(radius: 6, y: 2))).environment(\.platformProfile, .iOS)).count == 2)
+    }
+    /// A style's blend mode stays with it under an opacity, as the foreground style and
+    /// under a shadow, where the shadow is blended too (`paint/style-blends`).
+    @Test func aStylesBlendModeOutlastsItsModifiers() {
+        func kinds(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)).map { String($0.prefix { $0 != "(" && $0 != " " }) } }
+        #expect(kinds(Circle().fill(Color.red.blendMode(.multiply).opacity(0.5))).contains("beginBlend"))
+        #expect(kinds(Circle().foregroundStyle(Color.red.blendMode(.multiply))).contains("beginBlend"))
+        #expect(!kinds(Circle().foregroundStyle(Color.red.blendMode(.multiply)).foregroundStyle(Color.blue)).isEmpty)
+        #expect(!kinds(Circle().foregroundStyle(Color.blue).foregroundStyle(Color.red.blendMode(.multiply))).contains("beginBlend"))
+        let shadowed = kinds(Circle().fill(Color.red.blendMode(.multiply).shadow(.drop(radius: 3))))
+        #expect(shadowed.filter { $0 == "beginBlend" }.count == 1, "\(shadowed)")
+        if let blend = shadowed.firstIndex(of: "beginBlend"), let shadow = shadowed.firstIndex(of: "beginShadow") { #expect(blend < shadow) } else { Issue.record("\(shadowed)") }
+    }
+
+    /// Styles on canvas strokes (`canvas/style-strokes`): a gradient style is laid out in the
+    /// path's box and turned with the context; a style with shadows casts them from the
+    /// stroke's outline, and under a turn or a scale in the context's space.
+    /// `paint/shadow-bases` (macOS 27.0.1): a base that is not opaque casts a nested shadow
+    /// kept outside the shape; drop shadows with an inner one between them are both drawn;
+    /// a canvas paints a gradient under a drop shadow and draws no inner shadow on one.
+    @Test func shadowStylesOnOtherBases() {
+        func all(_ view: some View) -> [String] { render(view.frame(width: 40, height: 40)) }
+        let faint = all(Rectangle().fill(Color.blue.opacity(0.4).shadow(.drop(radius: 4, y: 3))))
+        let shadow = faint.firstIndex { $0.hasPrefix("beginShadow") }, mask = faint.firstIndex { $0.hasPrefix("beginMask(") }
+        #expect(mask != nil && shadow != nil && mask! < shadow! && faint[shadow!].contains("r=2") && faint[shadow!].contains("dy=3"), "\(faint)")
+        let level = all(Rectangle().fill(.secondary.shadow(.drop(radius: 4, y: 3))))
+        #expect(level.contains { $0.hasPrefix("beginMask(") } && level.contains { $0.hasPrefix("beginShadow") && $0.contains("r=2") }, "\(level)")
+        let opaque = all(Rectangle().fill(Color.blue.shadow(.drop(radius: 4, y: 3))))
+        #expect(!opaque.contains { $0.hasPrefix("beginMask(") }, "\(opaque)")
+        let three = all(Rectangle().fill(Color.teal.shadow(.drop(radius: 2, x: -5)).shadow(.inner(radius: 2, y: 3)).shadow(.drop(radius: 2, x: 5))))
+        let drops = three.filter { $0.hasPrefix("beginShadow") }
+        #expect(drops.count == 2 && drops.allSatisfy { $0.contains("r=1") } && three.contains { $0.hasPrefix("beginFilter") }, "\(three)")
+        func canvas(_ style: some ShapeStyle) -> [String] {
+            render(Canvas { context, _ in context.fill(Path(CGRect(x: 10, y: 10, width: 40, height: 20)), with: .style(style)) }.frame(width: 100, height: 100))
+        }
+        let gradient = LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+        let dropped = canvas(gradient.shadow(.drop(radius: 4, y: 3)))
+        #expect(dropped.contains { $0.hasPrefix("beginShadow") } && dropped.contains { $0.contains("radient") } && !dropped.contains { $0.hasPrefix("fillPath(") && $0.contains("#000000") }, "\(dropped)")
+        let inner = canvas(gradient.shadow(.inner(radius: 4, y: 3)))
+        #expect(!inner.contains { $0.hasPrefix("beginFilter") || $0.hasPrefix("beginMask(") } && inner.contains { $0.contains("radient") }, "\(inner)")
+    }
+
+    /// `paint/shadow-text`, `ios/drawing/shadow-text`: a text's own style with shadows casts
+    /// them from the glyphs; a colour under them is black on a Mac and itself on an iPhone.
+    @Test func aTextsStyleWithShadows() {
+        func drawn(_ profile: PlatformProfile) -> [String] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = profile
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Text("Mask").foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 4))))
+            runtime.layout(in: CGSize(width: 200, height: 60))
+            return runtime.render(scale: 2).commands.map(\.description)
+        }
+        let mac = drawn(.macOS), phone = drawn(.iOS)
+        for list in [mac, phone] {
+            let shadow = list.firstIndex { $0.hasPrefix("beginShadow") }, text = list.firstIndex { $0.hasPrefix("drawText") }
+            #expect(shadow != nil && text != nil && shadow! < text! && list[shadow!].contains("r=3") && list[shadow!].contains("dy=4"), "\(list)")
+        }
+        #expect(mac.contains { $0.hasPrefix("drawText") && $0.contains("#000000") }, "\(mac)")
+        #expect(!phone.contains { $0.hasPrefix("drawText") && $0.contains("#000000") }, "\(phone)")
+    }
+
+    /// `paint/shadow-text-view` (macOS 27.0.1): from the view's style the glyphs cast the same
+    /// shadows and the colour is drawn with every channel squared (grey 128 is 64).
+    @Test func aViewsStyleWithShadowsOnAText() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .macOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Group { Text("Mask") }.foregroundStyle(Color(white: 0.5).shadow(.drop(radius: 3, y: 4))))
+        runtime.layout(in: CGSize(width: 200, height: 60))
+        let list = runtime.render(scale: 2).commands.map(\.description)
+        let shadow = list.firstIndex { $0.hasPrefix("beginShadow") }, text = list.firstIndex { $0.hasPrefix("drawText") }
+        #expect(shadow != nil && text != nil && shadow! < text! && list[shadow!].contains("r=3") && list[shadow!].contains("dy=4"), "\(list)")
+        #expect(list.contains { $0.hasPrefix("drawText") && $0.contains("#404040") }, "\(list)")
+    }
+
+    /// `effects/shadow-rings` (macOS 27.0.1): in a drawing group a stroked circle's shadow
+    /// blurs half as wide, as a simple shape's, and is fainter the thinner the stroke is.
+    @Test func aStrokedCirclesShadowIsFainterTheThinnerItIs() {
+        for (width, radius, measured) in [(2.0, 6.0, 0.246), (6, 6, 0.575), (12, 6, 0.86), (6, 3, 0.86), (6, 12, 0.347)] {
+            #expect(abs(PaintContext.strokeShadowStrength(lineWidth: width, radius: radius) - measured) < 0.006, "\(width) \(radius)")
+        }
+        func shadow(_ view: some View) -> String {
+            render(view.frame(width: 40, height: 40).shadow(color: .black, radius: 6).drawingGroup()).first { $0.hasPrefix("beginShadow") } ?? ""
+        }
+        let ring = shadow(Circle().stroke(Color.red, lineWidth: 6))
+        #expect(ring.contains("r=3") && ring.contains("@0.57"), "\(ring)")
+        let disc = shadow(Circle().fill(Color.red))
+        #expect(disc.contains("r=3") && !disc.contains("@0."), "\(disc)")
+        let dashed = shadow(Circle().stroke(Color.red, style: StrokeStyle(lineWidth: 6, dash: [8, 6])))
+        #expect(dashed.contains("r=6") && !dashed.contains("@0."), "\(dashed)")
+    }
+
+    @Test func canvasStrokesTakeStylesAsFillsDo() {
+        func commands(_ draw: @escaping (inout GraphicsContext) -> Void) -> [String] {
+            render(Canvas { context, _ in draw(&context) }.frame(width: 100, height: 100))
+        }
+        let gradient = LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing)
+        let box = Path(CGRect(x: 10, y: 10, width: 40, height: 20))
+        let turned = commands { $0.rotate(by: .degrees(30)); $0.stroke(box, with: .style(gradient), lineWidth: 4) }
+        #expect(turned.contains { $0.hasPrefix("concat") } && turned.contains { $0.hasPrefix("strokeGradient") }, "\(turned)")
+        let level = commands { $0.stroke(box, with: .style(gradient), lineWidth: 4) }
+        #expect(!level.contains { $0.hasPrefix("concat") } && level.contains { $0.hasPrefix("strokeGradient") }, "\(level)")
+        let dropped = commands { $0.stroke(box, with: .style(Color.teal.shadow(.drop(radius: 4, y: 3))), lineWidth: 4) }
+        #expect(dropped.contains { $0.hasPrefix("beginShadow") && $0.contains("r=2") && $0.contains("dy=3") } && !dropped.contains { $0.hasPrefix("concat") }, "\(dropped)")
+        let quarter = commands { $0.rotate(by: .degrees(90)); $0.fill(box, with: .style(Color.teal.shadow(.drop(radius: 4, x: 6)))) }
+        let concat = quarter.firstIndex { $0.hasPrefix("concat") }, shadow = quarter.firstIndex { $0.hasPrefix("beginShadow") }
+        #expect(concat != nil && shadow != nil && concat! < shadow! && quarter[shadow!].contains("dx=6"), "\(quarter)")
+    }
+
+    /// A transform assigned to a canvas's context replaces what was built up, and counts
+    /// from the canvas's own corner wherever the canvas is; a projection filter is about that
+    /// corner too (`canvas/shading-forms`).
+    @Test func aCanvasContextsTransformIsItsOwn() {
+        var read = CGAffineTransform.identity
+        let runtime = Runtime()
+        runtime.mount(Canvas { context, size in
+            context.translateBy(x: 100, y: 100)
+            context.transform = CGAffineTransform(translationX: 24, y: 6)
+            read = context.transform
+            context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(.red))
+        }.frame(width: 80, height: 60))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        // The canvas is at (60, 20).
+        let fills = runtime.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect } else { return nil }
+        }
+        #expect(fills == [CGRect(x: 84, y: 26, width: 10, height: 10)], "\(fills)")
+        #expect(read == CGAffineTransform(translationX: 24, y: 6))
+        let sheared = render(Canvas { context, size in
+            context.addFilter(.projectionTransform(ProjectionTransform(CGAffineTransform(a: 1, b: 0.5, c: 0, d: 1, tx: 0, ty: 0))))
+            context.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(.red))
+        }.frame(width: 80, height: 60))
+        // y' = y + 0.5 (x − 60): the canvas's corner, at x 60 here, stays where it is.
+        #expect(sheared.contains { $0 == "concat(1, 0.5, 0, 1, 0, -30)" }, "\(sheared)")
+    }
+
+    /// A shadow outside a mask is each element's own, masked inside it: the halves of a
+    /// masked stack each cast a shadow (`effects/mask-effects`).
+    @Test func aShadowOutsideAMaskIsEachElements() {
+        let commands = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .mask { Circle().frame(width: 44, height: 44) }
+            .shadow(color: .black, radius: 4))
+        let kinds = commands.map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(kinds.filter { $0 == "beginShadow" }.count == 2 && kinds.filter { $0 == "beginMask" }.count == 2, "\(kinds)")
+        // Each shadow group holds its own mask.
+        #expect(kinds.first == "beginShadow" && kinds.dropFirst().first == "beginMask", "\(kinds)")
+        // Without an effect that spreads the mask stays one group around the content.
+        let plain = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .mask { Circle().frame(width: 44, height: 44) }
+            .opacity(0.5)).map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(plain.filter { $0 == "beginMask" }.count == 1, "\(plain)")
+    }
+
+    /// The same for a clip: each element is clipped inside its own shadow.
+    @Test func aShadowOutsideAClipIsEachElements() {
+        let commands = render(HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+            .clipShape(Circle())
+            .shadow(color: .black, radius: 4))
+        let kinds = commands.map { String($0.prefix { $0 != "(" && $0 != " " }) }
+        #expect(kinds == ["beginShadow", "save", "clipPath", "fillRect", "restore", "endGroup", "beginShadow", "save", "clipPath", "fillRect", "restore", "endGroup"], "\(kinds)")
     }
 }
 #endif

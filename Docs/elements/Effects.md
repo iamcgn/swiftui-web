@@ -30,7 +30,7 @@ Apple docs: [shadow(color:radius:x:y:)](https://developer.apple.com/documentatio
 | `blendMode(_:)` with every `BlendMode` | implemented (`plusDarker` is composited by hand in the browser) |
 | `mask(alignment:_:)`, `mask(_:)` | implemented (the mask's alpha; laid out like an overlay) |
 | `compositingGroup()`, `drawingGroup(opaque:colorMode:)` | implemented (one group for the distributed effects; `opaque`/`colorMode` accepted: measured without visible effect, see Corners) |
-| `position` | missing |
+| `position` | implemented (Docs/elements/Position.md) |
 
 ## Behaviour
 
@@ -231,10 +231,66 @@ harness mounts it.
 
 Not reproduced: the renderer's fast shadows are not exactly Gaussian. Their corners are
 rounder (10 pt radius: 4 % of the colour at the corner point against a Gaussian's 23 %) and a
-6 pt ring's shadow is fainter (25 % at the ring's edge against 45 %). Not measured: a capsule
-longer than it is tall, a rectangle in a context turned by an angle that is not a quarter
-turn (drawn here with the whole radius, since its sides are slanted in the display list), and
-text or symbols inside a drawing group.
+6 pt ring's shadow is fainter (25 % at the ring's edge against 45 %).
+
+More shapes (macOS 27.0.1, `effects/shadow-shapes`, 2026-12-27, captured twice, identical; all
+of radius 6 in one drawing group, sigma read where the shadow falls to 16 %): a capsule longer
+than tall, a tall one and a circular one are 3.0 along their sides and 2.7 to 2.8 at their
+ends, the same as the rounded rectangle of their size (ours: the same, as it was). A
+rectangle under `rotationEffect(.degrees(30))` and a rectangle filled in a canvas context
+turned 30° are 3.1: half the radius at any angle. `Rectangle().rotation(.degrees(30))`, whose
+outline is slanted, is 5.8: the radius. Ours drew the canvas one with the whole radius, since
+the path was slanted by the time it reached the display list; now a simple shape filled under
+a shadow in a turned context is recorded untransformed under the context's matrix. Tier C
+0.64 % before, 0.17 % after. The fixture holds a title's shadow too (within tolerance, its
+sigma not fitted).
+
+Strokes and symbols (macOS 27.0.1, `effects/shadow-strokes`, 2026-12-27, ten probes, captured
+twice, identical): stroked rectangles, a stroked circle, canvases stroking upright and in a
+turned context, a filled ellipse in a turned context and two symbols, all of radius 6 in one
+drawing group. Tier A exact, Tier C 0.51 %, nothing changed for it then. Outside a stroked
+rectangle ours falls off as Apple's does (173, 185, 200, 214 against 170, 183, 198, 212 over
+the first 5 pt); inside the outline Apple's shadow stays at 244 where the CoreGraphics
+painter's clears to 254: Apple's is a Gaussian of sigma 6 there (2.2 % from each long side at
+12 pt), CoreGraphics' shadow kernel ends sooner. Not changed.
+
+Stroked circles (macOS 27.0.1, `effects/shadow-rings`, 2026-12-28, ten probes, captured twice,
+identical). A stroked circle's shadow was lighter in Apple's than ours (203 at the edge
+against 159). Each measured profile is a Gaussian blur of the ring at half the radius, as a
+simple shape's, times one factor (fit error under 0.001 in summed squares, where a blur at
+the whole radius is off by 0.07 or more):
+
+| Circle of 40, stroke | Shadow radius | Sigma | Factor |
+|---|---|---|---|
+| 2 | 6 | 3 | 0.246 |
+| 6 | 6 | 3 | 0.575 (a stroked border of 6: 0.577) |
+| 12 | 6 | 3 | 0.863 |
+| 6 | 3 | 1.5 | 0.860 |
+| 6 | 12 | 6 | 0.347 |
+| filled | 6 | 3 | 0.984 |
+
+The factor goes by the stroke's width over the sigma (2/3, 2, 4, 4, 1). Ours now multiplies
+the shadow's colour by 1 − exp(−(0.426 x + 0.065 max(0, x − 2)²)), a curve fitted through
+those points and not derived; why the renderer's shadow of a ring is fainter is not known.
+A stroked ellipse, a dashed circle and a stroked capsule blur at the whole radius at full
+strength, as ours drew them. `effects/shadow-rings` 0.00 % of pixels, `effects/shadow-strokes`
+0.51 to 0.20 %; a circle stroked in a canvas under a shadow filter takes the same factor
+(`canvas/shadow` 0.65 to 0.31 %). The two symbols of `effects/shadow-strokes` fit a blur at the
+whole radius at full strength (sigma 6, factors 0.98 and 0.97), as ours draws them: what is
+left there is the stand-in outlines. 
+
+More rings (macOS 27.0.1, `effects/shadow-ring-styles`, 2026-12-28, eight circles of 40 in a
+drawing group, captured twice, identical): a stroke with a gradient, a half-clear stroke, a
+half-clear shadow colour and a shadow moved by an offset take the same factor, and widths
+over sigma of a sixth, a half, 12 and 16 follow the fitted curve. Ours: 0.00 % of pixels with
+nothing changed. Not measured: symbols at other sizes.
+
+On an iPhone (iOS 27.2, `ios/drawing/canvas-shadow`, `ios/drawing/shadow-rings`,
+`ios/drawing/shadow-strokes`, the same views, 2026-12-28, each captured twice, identical) the
+renderer has no faster way: the shadow of a filled rectangle, rounded rectangle or circle and
+of a circle's stroke, in a `Canvas` and in a `drawingGroup`, blurs at its radius like any
+other drawing's. Ours kept the Mac's halved blur there: canvas-shadow 3.05 to 0.00 % of
+pixels, shadow-rings 1.97 to 0.58 %; shadow-strokes 0.22 % (0.20 before).
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
@@ -261,6 +317,39 @@ shadow opens inside it (`PaintContext.layered`), so the faded view casts the sha
 3.60 % of pixels off before (7.90 % with vertical offsets, which the capture cannot show),
 0.00 % now. Not measured: a shadow with a vertical offset under a turn (the capture's offset
 artefact), and the Cairo painter, which is unchanged.
+
+## Mask forms (macOS 27.0.1, `effects/mask-forms`, 2026-12-26)
+
+Captured twice, identical, through SwiftUI's rasteriser. Changed to follow it:
+
+- Several views in one mask are a column, not a pile: one under the other at the default
+  spacing (8 between shapes), centred on each other, sharing the content's height as a
+  `VStack`'s children do (a colour above a 30 pt circle in a 50 pt mask is a 12 pt strip), and
+  the column's box is what `alignment` places; guides set on its views do not move it. A
+  background's or an overlay's views are a pile (`paint/layer-forms`); ours piled a mask's too.
+- A shadow or a blur set outside a mask is the masked view's (a capsule-masked rectangle casts
+  a capsule's shadow). Ours opened the shadow inside the mask, which cut it off.
+
+Matched as they were: a guide on a mask's only view, a mask larger than its content (the
+content's own extent is all there is to show), a mask on a mask, a mask over and under an
+overlay, and the view form with an offset shape. Tier A exact; Tier C 4.52 % before, 0.17 %
+after. On an iPhone (iOS 27.2, `ios/drawing/layer-forms`, the same views, 2026-12-28,
+captured twice, identical) the same: exact frames, 0.01 % of pixels with nothing changed.
+
+Effects around a mask over two elements (macOS 27.0.1, `effects/mask-effects`, 2026-12-27,
+captured twice, identical): a shadow set outside a mask is each element's own. A red and a
+blue half under one circle mask each cast a shadow, and the blue half's falls over the red
+half along the seam. So the mask does not make a group: every element is masked on its own,
+inside its shadow. Ours cast one shadow around the masked whole (0.68 % of pixels off); now
+a mask under a shadow or a blur is carried to each element (`PaintContext.elementMasks`), and
+`clipShape` and `clipped` are the same (two elements under one clip each cast a shadow, and
+under a blur each blurs on its own, which leaves the seam between them lighter): a clip under
+a shadow or a blur is carried to each element too (`PaintContext.elementClips`), and such an
+element's shadow is not the renderer's narrow one. A `compositingGroup` between the mask and
+the shadow makes one shadow, as before. The fixture: 0.68 % before with its first two rows,
+0.00 % now with all three. A blur outside the mask, a blur inside it, a blurred mask, opacity
+and colour effects outside, a gradient mask and the same under a scale matched as they were.
+A lone element's results are unchanged (`paint/clipping-forms`, `effects/mask-forms`).
 
 ## Not yet covered
 

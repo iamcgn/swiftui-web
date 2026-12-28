@@ -37,7 +37,7 @@ package final class ToggleHostNode: LayoutNode<_ToggleHost>, _Interactive, _Focu
     /// (groupbox/basic `content`), which the text-to-text category expresses (the lower
     /// neighbour's value applies), unlike text fields, which keep the text's distance.
     override package var layoutSpacing: ViewSpacing {
-        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing() }
+        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing.plain }
         // macOS 27 (toggle/spacing): 6 from any control on either side, whatever that control
         // declares (a button's 8, a pop-up button's 8.15); a text keeps its own distance (8.15
         // above the box, 4.74 below it).

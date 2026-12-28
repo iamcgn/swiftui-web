@@ -4,6 +4,32 @@ import SwiftUI
 import FixtureKit
 
 /// Wraps subviews into rows of at most `width`, 8 pt apart, rows 6 pt apart; caches the rows.
+/// Places each subview 12 points below the one before, at the leading edge; answers the top
+/// guide itself when `top` is set (`customlayout/guides`).
+struct StepLayout: Layout {
+    var top: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        var size = CGSize.zero
+        for (index, subview) in subviews.enumerated() {
+            let fit = subview.sizeThatFits(.unspecified)
+            size.width = max(size.width, fit.width)
+            size.height = max(size.height, CGFloat(index) * 12 + fit.height)
+        }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + CGFloat(index) * 12), anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGFloat? {
+        guide == .top ? top.map { bounds.minY + $0 } : nil
+    }
+}
+
 struct FlowLayout: Layout {
     struct Cache { var rows: [[Int]] = []; var width: CGFloat = 0 }
 
@@ -198,5 +224,213 @@ public enum CustomLayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [flow, radial, values, any, gridLayout]
+    /// Alignment guides through containers, read by an overlay's alignment: what a custom
+    /// layout answers without and with `explicitAlignment`, and what a `ZStack` and an `HStack`
+    /// answer for their views' top guides.
+    public static let guides = Fixture("customlayout/guides", size: CGSize(width: 520, height: 200)) {
+        VStack(spacing: 20) {
+            HStack(spacing: 16) {
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) { StepLayout { Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -6 }.probe("loneStep") }.probe("lone") }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        StepLayout {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20).alignmentGuide(.top) { _ in -12 }
+                        }
+                        .probe("pair")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        StepLayout(top: 5) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("answered")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .topLeading) {
+                        StepLayout {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.leading) { _ in -8 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("oneOfTwo")
+                    }
+            }
+            HStack(spacing: 16) {
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        ZStack(alignment: .leading) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -4 }
+                            Color.green.frame(width: 10, height: 20).alignmentGuide(.top) { _ in -12 }
+                        }
+                        .probe("zstack")
+                    }
+                Color.orange.frame(width: 80, height: 50)
+                    .overlay(alignment: .top) {
+                        HStack(spacing: 2) {
+                            Color.blue.frame(width: 30, height: 10).alignmentGuide(.top) { _ in -6 }
+                            Color.green.frame(width: 10, height: 20)
+                        }
+                        .probe("hstack")
+                    }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// A layout's properties and spacing (`customlayout/properties`). Column 0: a divider and
+    /// a spacer in a layout with no orientation, a vertical one and a horizontal one (the
+    /// layout stacks its views downwards in each). Column 1: what a column gives a layout
+    /// whose `spacing` is its views' merged, none, or an empty `ViewSpacing()`; between
+    /// texts.
+    public static let properties = Fixture("customlayout/properties", size: CGSize(width: 300, height: 260)) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { kind in
+                    Oriented(orientation: kind == 0 ? nil : (kind == 1 ? .vertical : .horizontal)) {
+                        Color.red.frame(width: 30, height: 10)
+                        Divider().probe("divider\(kind)")
+                        Spacer().border(Color.blue).probe("spacer\(kind)")
+                        Color.red.frame(width: 30, height: 10)
+                    }
+                    .frame(width: 100, height: 70)
+                    .border(Color.gray)
+                    .probe("oriented\(kind)")
+                }
+            }
+            VStack(spacing: nil) {
+                Text("Above").probe("above")
+                SpacedLayout(mode: 0) { Text("First").probe("merged"); Color.green.frame(width: 40, height: 10) }
+                Text("Between").probe("between1")
+                SpacedLayout(mode: 1) { Text("Second").probe("none"); Color.green.frame(width: 40, height: 10) }
+                Text("Between").probe("between2")
+                SpacedLayout(mode: 2) { Text("Third").probe("empty"); Color.green.frame(width: 40, height: 10) }
+                Text("Below").probe("below")
+            }
+            .probe("spaced")
+        }
+        .padding(10)
+        .probe("stack")
+    }
+
+    /// What a text answers a layout that offers it little (`customlayout/proposals`): each
+    /// layout is as wide as its text's answer (4 pt at least) and 6 pt taller, with the text
+    /// drawn at its ideal size under a bar of the answered width.
+    public static let proposals = Fixture("customlayout/proposals", size: CGSize(width: 300, height: 400)) {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<8, id: \.self) { kind in
+                MeasuredProposalLayout(kind: kind) {
+                    if kind == 6 { Text("A line of words to wrap").lineLimit(1) }
+                    else if kind == 7 { Text("Fixed words to wrap").fixedSize(horizontal: false, vertical: true) }
+                    else { Text("A line of words to wrap") }
+                    Color.purple
+                }
+                .border(Color.orange)
+                .probe("layout\(kind)")
+                .frame(width: 280, height: 48, alignment: .topLeading)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides, properties, proposals]
+}
+
+/// Stacks its views downwards with no spacing and says which orientation it has
+/// (`customlayout/properties`).
+struct OrientedLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 100, height: 70))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: 20))
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: 20))
+            y += size.height + 2
+        }
+    }
+}
+
+/// The three orientations of `OrientedLayout` as types, since `layoutProperties` is static.
+struct VerticalOrientedLayout: Layout {
+    static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .vertical; return p }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { OrientedLayout().sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) { OrientedLayout().placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache) }
+}
+
+struct HorizontalOrientedLayout: Layout {
+    static var layoutProperties: LayoutProperties { var p = LayoutProperties(); p.stackOrientation = .horizontal; return p }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize { OrientedLayout().sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) { OrientedLayout().placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &cache) }
+}
+
+/// One of the three by its orientation.
+struct Oriented<Content: View>: View {
+    var orientation: Axis?
+    @ViewBuilder var content: Content
+    var body: some View {
+        switch orientation {
+        case .vertical?: VerticalOrientedLayout() { content }
+        case .horizontal?: HorizontalOrientedLayout() { content }
+        default: OrientedLayout() { content }
+        }
+    }
+}
+
+/// A column of its views with no gaps whose own spacing is the default (mode 0), none
+/// (mode 1) or an empty `ViewSpacing()` (mode 2).
+struct SpacedLayout: Layout {
+    var mode: Int
+    func spacing(subviews: Subviews, cache: inout Void) -> ViewSpacing {
+        switch mode {
+        case 1: return ViewSpacing.zero
+        case 2: return ViewSpacing()
+        default:
+            var merged = ViewSpacing()
+            for subview in subviews { merged.formUnion(subview.spacing) }
+            return merged
+        }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(0, +))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        var y = bounds.minY
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            subview.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: .unspecified)
+            y += size.height
+        }
+    }
+}
+
+/// Measures its first view with one proposal (0: zero; 1: no width; 2: no height; 3: 60 pt
+/// wide and no height; 4: 60 by 0; 5: 20 pt wide, nothing given for the height; 6 and 7: zero
+/// again) and answers that size, 4 pt wide at least and 6 pt taller. The text is placed at its
+/// ideal size, 6 pt down, under the second view as a bar of the answered width.
+struct MeasuredProposalLayout: Layout {
+    var kind: Int
+    private var offer: ProposedViewSize {
+        switch kind {
+        case 1: return ProposedViewSize(width: 0, height: nil)
+        case 2: return ProposedViewSize(width: nil, height: 0)
+        case 3: return ProposedViewSize(width: 60, height: 0)
+        case 4: return ProposedViewSize(width: 60, height: 10)
+        case 5: return ProposedViewSize(width: 20, height: nil)
+        default: return .zero
+        }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let size = subviews[0].sizeThatFits(offer)
+        return CGSize(width: max(size.width, 4), height: size.height + 6)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let size = subviews[0].sizeThatFits(offer)
+        subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: max(size.width, 4), height: 4))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + 6), proposal: .unspecified)
+    }
 }

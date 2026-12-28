@@ -157,6 +157,29 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// The palette style outside a menu (iOS 27.2), beside the segmented style with the same options.
+    public static let pickerPalette = Fixture("ios/picker/palette", size: CGSize(width: 320, height: 200)) {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Size", selection: .constant(2)) {
+                Text("Small").tag(1); Text("Medium").tag(2); Text("Large").tag(3)
+            }
+            .pickerStyle(.palette)
+            .probe("palette")
+            Picker("Size", selection: .constant(1)) {
+                Text("Small").tag(1); Text("Medium").tag(2)
+            }
+            .pickerStyle(.palette)
+            .frame(width: 160)
+            .probe("paletteNarrow")
+            Picker("Size", selection: .constant(2)) {
+                Text("Small").tag(1); Text("Medium").tag(2); Text("Large").tag(3)
+            }
+            .pickerStyle(.segmented)
+            .probe("segmented")
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     /// Picker: the menu default, segmented, hidden label.
     public static let picker = Fixture("ios/picker/basic", size: CGSize(width: 320, height: 240)) {
         VStack(alignment: .leading, spacing: 12) {
@@ -738,6 +761,16 @@ public enum IOSFixtures {
         LayoutFixtures.flexFrameUnsizedBody()
     }.platform(.iOS)
 
+    /// `layout/stack-flex-order` on iOS: the same order.
+    public static let stackFlexOrder = Fixture("ios/layout/stack-flex-order", size: CGSize(width: 520, height: 240)) {
+        LayoutFixtures.stackFlexOrderBody()
+    }.platform(.iOS)
+
+    /// `grid/flexible-rows` on iOS.
+    public static let gridFlexibleRows = Fixture("ios/layout/grid-flexible-rows", size: CGSize(width: 420, height: 300)) {
+        GridFixtures.flexibleRowsBody()
+    }.platform(.iOS)
+
     /// `layout/stack-offer` on iOS: the same offers.
     public static let stackOffer = Fixture("ios/layout/stack-offer", size: CGSize(width: 440, height: 420)) {
         LayoutFixtures.stackOfferBody()
@@ -1126,7 +1159,110 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Toolbar items by placement under an inline title: a text button leading, two symbol
+    /// A confirmation action beside another trailing item (iOS 27.2): whether it shares the
+    /// neighbour's capsule, and how it is drawn.
+    public static let toolbarConfirm = Fixture("ios/nav/toolbar-confirm", size: CGSize(width: 320, height: 200)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("All") {} }
+                    ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "plus") } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Bold") {} }
+                }
+                #endif
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// Bar items that share a group or stand side by side (iOS 27.2): titles in one group,
+    /// separate items next to each other, and a bottom bar's group without a spacer.
+    public static let toolbarGroups = Fixture("ios/nav/toolbar-groups", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button("All") {}
+                        Button("Red") {}
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Bold") {} }
+                    ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "plus") } }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("First") {}
+                        Button("Second") {}
+                    }
+                }
+                #endif
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// buttons trailing, and a bottom bar with a button at either end.
+    public static let toolbarItems = Fixture("ios/nav/toolbar-items", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                .navigationTitle("Settings")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("All") {} }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {} label: { Image(systemName: "plus") }
+                        Button {} label: { Image(systemName: "gear") }
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("First") {}
+                        Spacer()
+                        Button("Second") {}
+                    }
+                }
+                #endif
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// A principal item in place of the title, a symbol leading and a text button trailing.
+    public static let toolbarPrincipal = Fixture("ios/nav/toolbar-principal", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) { Text("Settings").font(.headline) }
+                    ToolbarItem(placement: .topBarLeading) { Button {} label: { Image(systemName: "gear") } }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Fixed") {} }
+                }
+                #endif
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// Items over a large title: the bar's row keeps them and the title sits below; three
+    /// symbol buttons share the trailing group's capsule.
+    public static let toolbarLarge = Fixture("ios/nav/toolbar-large", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            List { Text("Row").probe("row") }
+                .navigationTitle("Settings")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("All") {} }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {} label: { Image(systemName: "plus") }
+                        Button {} label: { Image(systemName: "minus") }
+                        Button {} label: { Image(systemName: "plus") }
+                    }
+                }
+                #endif
+                .probe("list")
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [stackFlexOrder, gridFlexibleRows, pickerPalette, toolbarConfirm, toolbarGroups, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

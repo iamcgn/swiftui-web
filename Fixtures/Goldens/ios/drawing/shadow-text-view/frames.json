@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/drawing\/shadow-text-view",
+  "frames" : {
+    "drop0" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 10
+    },
+    "drop1" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 10
+    },
+    "drop2" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 90
+    },
+    "drop3" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 90
+    },
+    "drop4" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 170
+    },
+    "drop5" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 170
+    },
+    "gradient" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 250
+    },
+    "inner" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 250
+    }
+  },
+  "size" : {
+    "height" : 330,
+    "width" : 270
+  }
+}

@@ -275,8 +275,13 @@ public struct _AnchoredSizedShape<Content: Shape> {
 extension _AnchoredSizedShape: Shape {
     nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
-        let origin = CGPoint(x: rect.minX + (rect.width - size.width) * anchor.x, y: rect.minY + (rect.height - size.height) * anchor.y)
-        return shape.path(in: CGRect(origin: origin, size: size))
+        // The path made for the size is placed by its own bounds, not the size's rect: a
+        // circle sized 40 by 30 at the bottom trailing corner touches both edges, and at the
+        // top leading corner starts at the leading edge (measured, `shape/composed-forms`).
+        let path = shape.path(in: CGRect(origin: .zero, size: size))
+        let box = path.isEmpty ? CGRect(origin: .zero, size: size) : path.boundingRect
+        return path.offsetBy(dx: rect.minX + (rect.width - box.width) * anchor.x - box.minX,
+                             dy: rect.minY + (rect.height - box.height) * anchor.y - box.minY)
     }
 
     public typealias AnimatableData = AnimatablePair<Content.AnimatableData, CGSize.AnimatableData>

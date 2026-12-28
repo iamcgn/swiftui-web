@@ -90,5 +90,40 @@ public enum CanvasBlendFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [porterDuff, withEffects]
+    /// The Porter-Duff modes with sources that are not flat fills (`canvas/blend-sources`). The
+    /// whole canvas is first tiled with blue and green cells, so what a mode erases around its
+    /// source shows; then each cell draws its source with clear, copy, sourceIn, destinationOut
+    /// and destinationIn (the columns): a circle filled with a gradient from red to clear (row
+    /// 0), a template image with clear parts (row 1) and a line of text (row 2).
+    public static let sources = Fixture("canvas/blend-sources", size: CGSize(width: 330, height: 172)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int) -> CGRect { CGRect(x: 5 + CGFloat(column) * 64, y: 5 + CGFloat(row) * 54, width: 64, height: 54) }
+            let modes: [GraphicsContext.BlendMode] = [.clear, .copy, .sourceIn, .destinationOut, .destinationIn]
+            for column in 0..<5 {
+                for row in 0..<3 {
+                    context.fill(Path(cell(column, row)), with: .color((column + row) % 2 == 0 ? .blue : .green))
+                }
+            }
+            for (column, mode) in modes.enumerated() {
+                for row in 0..<3 {
+                    let box = cell(column, row)
+                    var blended = context
+                    blended.blendMode = mode
+                    let source = box.insetBy(dx: 14, dy: 9)
+                    switch row {
+                    case 0:
+                        blended.fill(Path(ellipseIn: source), with: .linearGradient(Gradient(colors: [.red, .red.opacity(0)]),
+                                                                                    startPoint: CGPoint(x: source.minX, y: source.midY), endPoint: CGPoint(x: source.maxX, y: source.midY)))
+                    case 1:
+                        blended.draw(Image(systemName: "star.fill"), in: source)
+                    default:
+                        blended.draw(Text("Hg").font(.system(size: 24, weight: .bold)).foregroundStyle(.red), at: CGPoint(x: source.midX, y: source.midY))
+                    }
+                }
+            }
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [porterDuff, withEffects, sources]
 }

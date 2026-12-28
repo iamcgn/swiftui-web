@@ -26,6 +26,52 @@ import SwiftUIWebHeadless
         #expect(adaptive.resolvedTracks(in: 240).map(\.spacingAfter) == [10, 10, 10, 0])
         // Without a proposal flexible tracks take their minimum.
         #expect(layout.resolvedTracks(in: nil).map(\.size) == [60, 10, 20])
+        // An adaptive item given less than its minimum is one track of that (`lazy/grid-unbounded`).
+        let narrow = _LazyGridLayout(axis: .vertical, tracks: [GridItem(.adaptive(minimum: 30))], alignment: .center, spacing: nil)
+        #expect(narrow.resolvedTracks(in: 12).map(\.size) == [12])
+    }
+
+    /// Offered no width, a lazy grid is as wide as its first views ask for side by side, a
+    /// section's header counted as one, or as its tracks if they need more
+    /// (`lazy/grid-unbounded-sections`).
+    @Test func aGridOfferedNoSizeGoesByItsFirstViews() {
+        func frames<V: View>(_ view: V) -> [String: CGRect] {
+            let runtime = Runtime()
+            runtime.mount(view.frame(width: 300, height: 200, alignment: .topLeading))
+            runtime.layout(in: CGSize(width: 300, height: 200))
+            return runtime.probeFrames
+        }
+        let flexible = [GridItem(.flexible()), GridItem(.flexible())]
+        // Cells of 40 and 12: 60 wide, two columns of 26.
+        var f = frames(LazyVGrid(columns: flexible, spacing: 4) {
+            Color.blue.frame(width: 40, height: 14)._probe("a")
+            Color.green.frame(width: 12, height: 14)._probe("b")
+            Color.blue.frame(width: 50, height: 14)
+        }.fixedSize()._probe("grid"))
+        #expect(f["grid"]?.width == 60)
+        #expect(f["a"]?.minX == -7 && f["b"]?.minX == 41)
+        // A 110 pt header and a 12 pt cell: 130 wide, with flexible columns and with fixed ones.
+        f = frames(LazyVGrid(columns: flexible, spacing: 4) {
+            Section {
+                Color.blue.frame(width: 12, height: 14)._probe("a")
+                Color.blue.frame(width: 12, height: 14)._probe("b")
+            } header: { Color.orange.frame(width: 110, height: 10)._probe("header") }
+        }.fixedSize()._probe("grid"))
+        #expect(f["grid"]?.width == 130 && f["header"]?.minX == 10)
+        #expect(f["a"]?.minX == 24.5 && f["b"]?.minX == 93.5)
+        f = frames(LazyVGrid(columns: [GridItem(.fixed(30)), GridItem(.fixed(30))], spacing: 4) {
+            Section {
+                Color.blue.frame(width: 12, height: 14)._probe("a")
+                Color.blue.frame(width: 12, height: 14)._probe("b")
+            } header: { Color.orange.frame(width: 110, height: 10)._probe("header") }
+        }.fixedSize()._probe("grid"))
+        #expect(f["grid"]?.width == 130 && f["a"]?.minX == 40 && f["b"]?.minX == 78)
+        // Fixed columns without a header are their own total.
+        f = frames(LazyVGrid(columns: [GridItem(.fixed(30)), GridItem(.fixed(30))], spacing: 4) {
+            Color.blue.frame(width: 12, height: 14)
+            Color.blue.frame(width: 12, height: 14)
+        }.fixedSize()._probe("grid"))
+        #expect(f["grid"]?.width == 68)
     }
 
     /// Tracks share the width one after another (measured on macOS 27, lazy/grid-tracks).

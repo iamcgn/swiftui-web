@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/plot-axes-more",
+  "frames" : {
+    "band" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 376,
+      "y" : 172
+    },
+    "cells" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "functionArea" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 192,
+      "y" : 172
+    },
+    "groupedBars" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "rules" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "sectors" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 8,
+      "y" : 172
+    }
+  },
+  "size" : {
+    "height" : 336,
+    "width" : 560
+  }
+}

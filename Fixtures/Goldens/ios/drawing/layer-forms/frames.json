@@ -1,0 +1,111 @@
+{
+  "fixture" : "ios\/drawing\/layer-forms",
+  "frames" : {
+    "bigTopLeading" : {
+      "height" : 40,
+      "width" : 70,
+      "x" : 240,
+      "y" : 39
+    },
+    "grown" : {
+      "height" : 24,
+      "width" : 50,
+      "x" : 403,
+      "y" : 37
+    },
+    "guided" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 334,
+      "y" : 35
+    },
+    "guidedCenter" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 418,
+      "y" : 206
+    },
+    "guidedLeading" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 149,
+      "y" : 191
+    },
+    "guidedView" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 82,
+      "y" : 191
+    },
+    "many" : {
+      "height" : 40,
+      "width" : 70,
+      "x" : 57,
+      "y" : 29
+    },
+    "manyTall" : {
+      "height" : 50,
+      "width" : 20,
+      "x" : 72,
+      "y" : 19
+    },
+    "manyWide" : {
+      "height" : 30,
+      "width" : 90,
+      "x" : 37,
+      "y" : 29
+    },
+    "mergeA" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 245,
+      "y" : 196
+    },
+    "mergeB" : {
+      "height" : 20,
+      "width" : 10,
+      "x" : 255,
+      "y" : 191
+    },
+    "oneGuideA" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 309,
+      "y" : 216
+    },
+    "oneGuideB" : {
+      "height" : 20,
+      "width" : 10,
+      "x" : 319,
+      "y" : 211
+    },
+    "overA" : {
+      "height" : 10,
+      "width" : 30,
+      "x" : 141,
+      "y" : 39
+    },
+    "overB" : {
+      "height" : 30,
+      "width" : 10,
+      "x" : 151,
+      "y" : 29
+    },
+    "small" : {
+      "height" : 20,
+      "width" : 40,
+      "x" : 240,
+      "y" : 39
+    },
+    "stack" : {
+      "height" : 202,
+      "width" : 490,
+      "x" : 15,
+      "y" : 29
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 520
+  }
+}

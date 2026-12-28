@@ -1,0 +1,81 @@
+{
+  "fixture" : "ios\/divider\/styled",
+  "frames" : {
+    "background" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 103.25
+    },
+    "foregroundColor" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 74.25
+    },
+    "foregroundStyle" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 59.75
+    },
+    "opacity" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 132.25
+    },
+    "overlay" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 117.75
+    },
+    "plain" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 45.25
+    },
+    "stack" : {
+      "height" : 189.5,
+      "width" : 200,
+      "x" : 0,
+      "y" : 25.25
+    },
+    "tall" : {
+      "height" : 4,
+      "width" : 160,
+      "x" : 20,
+      "y" : 146.75
+    },
+    "tint" : {
+      "height" : 0.5,
+      "width" : 160,
+      "x" : 20,
+      "y" : 88.75
+    },
+    "vertical" : {
+      "height" : 30,
+      "width" : 0.5,
+      "x" : 85.25,
+      "y" : 164.75
+    },
+    "verticalOverlay" : {
+      "height" : 30,
+      "width" : 0.5,
+      "x" : 114.25,
+      "y" : 164.75
+    },
+    "verticalStyle" : {
+      "height" : 30,
+      "width" : 0.5,
+      "x" : 99.75,
+      "y" : 164.75
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 200
+  }
+}

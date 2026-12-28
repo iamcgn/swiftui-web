@@ -1093,7 +1093,8 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     package func inlineSymbol(for image: Image, font: ResolvedFont) -> (glyph: (glyph: SymbolGlyph, outline: SymbolGlyphOutline)?, size: SystemSymbolMetrics.Size)? {
         guard case .system(let base) = image.source else { return nil }
         let candidates = environment.symbolVariants.names(for: base)
-        let legacy = environment.platformProfile.isIOS
+        // Both profiles read the OS 27 table, as an `Image` does (`ios/symbol/classes`).
+        let legacy = false
         func measure(_ name: String) -> SystemSymbolMetrics.Size? {
             SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: legacy, extended: runtime.extendedSymbolMetrics)
         }
@@ -1171,6 +1172,9 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                 trimmed.lastBaseline = trimmed.lines.last?.baseline ?? natural.firstBaseline
             }
             trimmed.size.height = natural.size.height - CGFloat(lines - kept) * pitch
+            // A text cut to fewer lines fills the width it was offered, as the cut layout
+            // below answers (`customlayout/proposals`: 60 wide offered 60 by 0, and by 10).
+            if height == 0, let width, width.isFinite, width > trimmed.size.width { trimmed.size.width = width }
             return trimmed
         }
         var options = layoutOptions
@@ -1265,6 +1269,10 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// The size the text lays out at: it wraps at the proposed width, and an unspecified or
     /// infinite width means one line.
     private func naturalSize(_ proposal: ProposedViewSize) -> CGSize {
+        // Offered nothing at all, a text answers nothing (measured, `customlayout/proposals`:
+        // a layout measuring its text with `.zero` gets 0 by 0, with a line limit too; offered
+        // no width and any height it still answers every line, a letter each).
+        if proposal.width == 0, proposal.height == 0 { return .zero }
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         var size = textLayout(width: width, height: proposal.height).size
         let shift = baselineShift
@@ -1282,7 +1290,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         let layout = textLayout(width: width, height: proposal.height)
         let shift = baselineShift
-        let size = rendererSize(proposal) ?? CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down)
+        let size = rendererSize(proposal) ?? (proposal.width == 0 && proposal.height == 0 ? .zero : CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down))
         return ViewDimensions(size: size, explicit: [
             VerticalAlignment.firstTextBaseline.key: layout.firstBaseline + shift.up,
             VerticalAlignment.lastTextBaseline.key: layout.lastBaseline + shift.up,
@@ -1307,6 +1315,70 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         view = current.0; environment = current.1
         forgetParts()
         paintText(alpha: progress, dy: roll * CGFloat(1 - progress), into: &list, context: context)
+    }
+
+    /// A run whose own foreground style has shadows (`Text.foregroundStyle(_:)` with
+    /// `.shadow(_:)` styles). Measured on macOS 27.0.1 (`paint/shadow-text`):
+    /// - What is under the shadows is drawn in black at its opacity when it is a colour (blue
+    ///   is black, blue at 40 % is black at 40 %), as itself when it is the foreground, a
+    ///   hierarchical level or a gradient.
+    /// - A drop shadow is the glyphs', at its radius and moved down by a positive `y` (a
+    ///   shape's own is moved up on a Mac); under glyphs that are not opaque it is not seen
+    ///   through them.
+    /// - An inner shadow is a symbol's: at its radius, of the moved outside alone.
+    /// - A style the text takes from the view (`own` false) casts the same shadows; on a Mac
+    ///   its colour is drawn with every channel squared (`paint/shadow-text-view`).
+    private func paintShadowed(_ text: String, font: DisplayFont, origin: CGPoint, style: any _ShadowedStyle, own: Bool, bounds: CGRect, inherited: RGBA, into list: inout DisplayList) {
+        let environment = environment
+        let black = RGBA(red: 0, green: 0, blue: 0, alpha: 1)
+        var root: any ShapeStyle = style._shadowBase
+        while let shadowed = root as? any _ShadowedStyle { root = shadowed._shadowBase }
+        let gradient = root is ForegroundStyle || root is HierarchicalShapeStyle || root._asColor != nil ? nil
+            : MainActor.assumeIsolated({ root as? any _GradientStyle })?._resolveGradient(in: bounds, environment: environment)
+        let fill: RGBA = root is ForegroundStyle ? inherited : root is HierarchicalShapeStyle ? root.resolveColor(in: environment)
+            : root._asColor.map { color in
+                let resolved = color.resolve(in: environment)
+                if environment.platformProfile.isIOS { return resolved }
+                // The view's style keeps its colour with every channel squared (measured:
+                // grey 128 is 64, (51, 102, 153) is (10, 41, 92), system red (255, 12, 14)).
+                return own ? RGBA(red: 0, green: 0, blue: 0, alpha: resolved.alpha)
+                    : RGBA(red: resolved.red * resolved.red, green: resolved.green * resolved.green, blue: resolved.blue * resolved.blue, alpha: resolved.alpha)
+            } ?? inherited
+        func glyphs(_ list: inout DisplayList) {
+            if let gradient { list.append(.drawTextGradient(text, font, origin: origin, gradient)) } else { list.append(.drawText(text, font, origin: origin, fill)) }
+        }
+        func under(_ shadowed: any _ShadowedStyle, _ list: inout DisplayList) {
+            if let next = shadowed._shadowBase as? any _ShadowedStyle { paint(next, &list) } else { glyphs(&list) }
+        }
+        func paint(_ shadowed: any _ShadowedStyle, _ list: inout DisplayList) {
+            let shadow = shadowed._ownShadow
+            guard shadowed._isDrop else {
+                shadowed._paintShadowed(Path(bounds), eoFill: false, bounds: bounds, nested: true, stroked: true,
+                                        coverage: { $0.append(.drawText(text, font, origin: origin, black)) },
+                                        environment: environment, into: &list) { list, _ in glyphs(&list) }
+                return
+            }
+            let color = shadow.color.resolveColor(in: environment)
+            let seenThrough = gradient == nil && fill.alpha < 1
+            if seenThrough {
+                let reach = 3 * shadow.radius + abs(shadow.x) + abs(shadow.y) + 2
+                let box = bounds.insetBy(dx: -reach, dy: -reach)
+                list.append(.beginMask(bounds: box))
+                list.append(.fillRect(box, black))
+                list.append(.beginBlend(.destinationOut, bounds: box))
+                list.append(.drawText(text, font, origin: origin, black))
+                list.append(.endGroup)
+                list.append(.beginMasked)
+            }
+            list.append(.beginShadow(color, radius: shadow.radius, offset: CGSize(width: shadow.x, height: shadow.y)))
+            under(shadowed, &list)
+            list.append(.endGroup)
+            if seenThrough {
+                list.append(.endGroup)
+                under(shadowed, &list)
+            }
+        }
+        paint(style, &list)
     }
 
     /// Paints the text at `alpha`, shifted down by `dy`.
@@ -1378,7 +1450,15 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                     }
                     continue
                 }
-                if let gradient = own ?? inheritedGradient, colors.indices.contains(run) ? colors[run] == nil : true {
+                if let shadowed = (runGradients.indices.contains(run) ? runGradients[run] : nil) as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
+                    // The text's own style with shadows: the glyphs cast them, and a colour
+                    // under them is black at its opacity (`paint/shadow-text`).
+                    paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: true, bounds: bounds, inherited: color, into: &runList)
+                } else if own == nil, context.foregroundOverride == nil, let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
+                    // The view's foreground style with shadows: the glyphs cast them too, in the
+                    // style's own colour (`paint/shadow-text-view`).
+                    paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: false, bounds: bounds, inherited: color, into: &runList)
+                } else if let gradient = own ?? inheritedGradient, colors.indices.contains(run) ? colors[run] == nil : true {
                     runList.append(.drawTextGradient(fragment.text, font, origin: origin, gradient))
                 } else {
                     runList.append(.drawText(fragment.text, font, origin: origin, color))

@@ -1,0 +1,10 @@
+{
+  "fixture" : "canvas\/gradient-strokes",
+  "frames" : {
+
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 440
+  }
+}

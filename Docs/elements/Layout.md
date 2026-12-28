@@ -16,7 +16,9 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | Spacing between a `Spacer` and its neighbours | 0 (no categories in common) | `layout/spacer` |
 | `Divider` thickness | 1 pt; fills the cross axis | `layout/divider` |
 | `Divider` colour (macOS 27.0.1) | black at 25/255, white at 25/255 in dark; it fills its frame | `layout/divider`, `dark/divider` |
+| `Divider` forms (macOS 27.0.1, captured twice, identical) | under `foregroundStyle(.red)` the line is the red at 18 % (the style's fourth level); `tint` does not colour it; in a taller frame the 1 pt line stays centred; padding, a background (behind), an overlay (over), `opacity`, a `ZStack` and `scaleEffect` matched as they were. Not measured on iOS | `layout/divider-forms` |
 | `Divider` on iOS 27.2 | 0.5 pt of (60, 60, 67) at 74/255, (84, 84, 88) at 153/255 in dark: UIKit's separator, not a list's line | `ios/divider/basic`, `ios/dark/divider` |
+| `Divider` under a foreground style or tint on iOS 27.2 | neither changes the line (macOS colours it with a foreground style: `layout/divider-forms`); a background or overlay covers it, an opacity multiplies it, and in a taller frame the line stays 0.5 pt, centred. Two identical captures, 2026-12-27, 0.00 % | `ios/divider/styled` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
 
 ## What a stack and a frame ask of their neighbours (macOS 27.0.1 and iOS 27.2, 2026-12-25)
@@ -189,8 +191,8 @@ maxHeight: 20`); ours clamped it to 20.
     control column crosses a `GroupBox` this way (`groupbox/form`).
   - Text baselines cross as before (the topmost first and bottommost last baseline in a row,
     the first child's first and last child's last in a column).
-  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack,
-    right-to-left.
+  - A custom guide asked for by an overlay or a background is in `paint/layer-guides`
+    (Paint.md). Not measured: one asked for by a frame, right-to-left.
 
 ## Right-to-left layout (sw-rtl, measured 2026-10-09 on macOS 26.6, `layout/rtl-*`)
 
@@ -228,6 +230,10 @@ composing the mirrors down the tree gives the measured result. The root and the 
 | `DisclosureGroup` | The chevron is right of the label and points left when closed | `layout/rtl-controls` |
 | A columns `Form` | The labels' column is on the right, the controls left of it | `layout/rtl-form` |
 | `stroke(style:)`, `stroke(lineWidth:)` (the shape), filled | Mirrored as the base shape is | `layout/rtl-stroked` |
+| `List` on macOS | Rows end 25 from the right edge; every separator runs margin to margin (16 to 304 of 320), also under an outline's rows, where left to right they start at the row's text; a disclosure group's chevron is right of its label (collapsed ink 299 to 304, pointing left; expanded 297 to 305), its content 13 further in | `layout/rtl-list` |
+| `List` on iOS (inset grouped) | The left-to-right list mirrored: separators from the card's left inset (36) to the row's text (284, or 264 under a disclosure group's content); the disclosure chevron at the row's left end, pointing left when closed | `ios/list/rtl` |
+| iOS navigation stack | The large title ends at the trailing inset (right-aligned, 16 from the right edge); a navigation link row's chevron is at the row's left end, pointing left | `ios/nav/rtl` |
+| iOS bar items | Leading items on the right, trailing on the left, the bottom bar mirrored; an inline title that cannot be centred ends 12 before the leading items' glass (it ends at 239.5, the glass starts at 251.5) | `ios/nav/rtl-toolbar` |
 | iOS switch | The 63 pt capsule starts at the 61 pt frame's left edge in both directions (20 … 83 on a frame at 20 … 81); only the knob changes ends | `ios/dark/rtl-controls` |
 | iOS rounded text field | Latin text stays at the left edge | `ios/dark/rtl-controls` |
 
@@ -241,9 +247,105 @@ captures each). Frames are exact; Tier C `layout/rtl-controls` 0.48 % (1.29 % be
 and the disclosure chevron mirrored), `layout/rtl-form` 0.43 %, `layout/rtl-radio` 0.65 %,
 `layout/rtl-stroked` 0.00 %, `ios/dark/rtl-controls` 0.20 % (0.54 %).
 
+Lists (2026-12-27, two identical captures each on macOS 27.0.1 and iOS 27.2): a list paints its
+separators and outline chevrons itself, so it mirrors them itself. `ios/list/rtl` 0.51 % to
+0.46 % with exact frames (the separators and chevrons were on the left-to-right sides);
+`layout/rtl-list` 0.88 % with exact frames (the count is text and chevron ink; the separators
+are too light to count and are checked by their runs: 16 to 304 on every row). A probe on a
+closed disclosure group in a list reports its label, as Apple's does (it reported an empty
+frame). Not matched: on macOS Apple's collapsed chevron is half a point right of the mirror
+image of the left-to-right one and the expanded one a point left of it; ours are the plain
+mirror image. Not measured: explicit `listRowSeparatorLeading` guides right to left, a
+swipe actions, the sidebar style.
+
+iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl` 2.23 % to
+0.11 % (the large title was left-aligned and the link chevron stayed on the right);
+`ios/nav/rtl-toolbar` 1.27 % to 0.55 % (the inline title went to the wrong side of the bar;
+what remains is the gear's drawing and the glass). Not measured right to left: a large title's
+subtitle (left where it was), the search field.
+
+The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
+circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and
+its chevron is the label colour on it ((15, 15, 15); it was the accent colour), ink 31 to 42 by
+22.5 to 41.5. Right to left it is at the right end of the bar (260.5 to 304.5) and points
+right, ink 277.5 to 288.5: half a point right of the circle's centre where left to right it
+is a point left. `ios/nav/push/push` and `push-inline/push` 0.11 % to 0.03 %,
+`ios/nav/rtl-push/push` 0.20 % to 0.11 %, `ios/dark/nav/push` 0.40 % to 0.07 % (its place;
+the dark chevron's colour is not measured and stays the accent). Not drawn: the glass's rim
+and shadow round the back button (190/255 at its sides in the golden).
+
 ## Not yet covered
 
 `Layout.updateCache` reuse across passes, `GeometryReader`, text spacing categories (step 6).
+
+## Padding forms (macOS 27.0.1, `layout/padding-forms`, 2026-12-26)
+
+32 probes, exact; pixels 0.00 %. One rule was missing: a size under negative padding stops at
+zero (a 20 pt square under -15 is an empty view; the square keeps its -15 inset, so the empty
+view sits at its centre). Ours answered 10 by 10 before (2 probes and the row off). Matching
+as they were: negative padding draws the content past the frame (40 by 30 under -8 is 24 by
+14), insets of mixed signs, a nil length on named edges (the default 16), no edges and zero;
+padding larger than the room offers the content zero and overflows the frame (30 on each side
+in 40: the content is empty, the padded view 60); a minimum inside padding overflows likewise;
+negative padding offers the content more (60 in a 40 frame); the bottom guide of a padded view
+is its padded bottom, and an explicit guide set inside padding is still read through it (moved
+by the padding, on either edge, and by negative padding), one set outside is read as set.
+
+Not measured: padding on iOS, `padding3D`.
+
+## Padding around text (macOS 27.0.1, `layout/padding-text`, 2026-12-26)
+
+36 probes, exact as they were; pixels 0.00 % (captured twice, the captures agree). No change
+was needed: a paragraph wraps in what horizontal padding leaves (137 wide in 200 less 25 on
+each side, 134 beside 66 of leading padding, 196.5 by 32 inside 30 all round in 260);
+negative padding offers it more (137 wide in a 100 pt frame under -25); a text's first and
+last baselines are read through vertical padding on either side, through negative padding,
+and through a padded background, in a row aligned on the first or the last baseline, also for
+paragraphs of several lines.
+
+The fixture is 520 wide so that nothing overflows its `frame(maxWidth: .infinity)`: a
+one-sided flexible frame around content wider than the offer follows the rule measured with
+the frame row (see the flexible frame's section).
+
+## Alignment guide forms (macOS 27.0.1, `layout/guide-forms`, 2026-12-26)
+
+27 probes, exact; pixels 0.00 %; no code change. Matching: explicit guides on both axes in
+overlays, backgrounds, a ZStack (which grows to hold what the guides move out) and a fixed or
+flexible frame; a guide for an alignment the container does not use changes nothing; of two
+guides for one alignment the outer wins, and it can read the inner through `$0[.leading]` or
+`$0[explicit:]` (nil when none is set); a guide read for another axis's closure; an explicit
+guide passes through padding, an offset, a fixed size and a background, and stops at a frame
+(the frame places its content by the guide and answers with its own).
+
+## fixedSize forms (macOS 27.0.1, `layout/fixed-size-forms`, 2026-12-26)
+
+14 probes, exact; pixels 0.00 %; no code change. Matching: a frame's ideal under `fixedSize()`
+(with and without limits around it), one axis fixed at a time, neither, a fixed size larger
+than its frame (centred, or by the frame's alignment, drawn past it), padding inside, an
+aspect ratio with and without an ideal on either side of it, a plain colour (10 by 10).
+
+Two differences were seen while measuring and are not in the fixture, both outside this row's
+code: flexible children of a stack that is offered no size do not take the stack's cross size
+(stack layout), and the content of a flexible frame offered no size is not placed at the
+frame's resolved size (`frame(minWidth: 50).fixedSize()` around a colour: the frame is 50, the
+colour stays 10 where SwiftUI's fills it).
+
+## containerRelativeFrame (macOS 27.0.1, `layout/container-relative-frame`, 2026-12-26)
+
+36 frames, captured twice, identical.
+
+| What | SwiftUI |
+|---|---|
+| No scroll view around it | the window's length, whatever the parent's width: half of 400 is 200, and a span of 3 of 4 columns with 8 between is 298 inside a 200 wide stack |
+| In a horizontal scroll view 320 wide, `count: 3, spacing: 10` | 100 each; `count: 4, span: 2` 155 |
+| The whole length, a closure | 320; the closure's result (0.4 of 320) |
+| `contentMargins(.horizontal, 20)` or `safeAreaPadding(.horizontal, 20)` on the scroll view | the length is what is left inside: two columns of 280 are 135 |
+| `.horizontal` inside a vertical scroll view | the window's 400, not the scroll view's 120: a scroll view is the container only along the axes it scrolls |
+| Both axes inside a vertical scroll view, half the length | 40 tall (half of 80) and 0 wide: the scroll view is the container, and its length across is zero |
+| Both axes in a scroll view of both axes | its visible size |
+| The alignment | places the view in the length taken |
+
+Ours took the nearest scroll view for both axes; the two axis rules are new.
 
 ## ViewThatFits (macOS 26.6, `layout/view-that-fits`, 2026-10-04)
 
@@ -256,3 +358,48 @@ last. The fixture: a three-text `HStack` (101.5 wide) over a `Text("One")` fallb
 `VStack` (32 tall) over a text in frames 60 (the stack) and 20 (the text); `in: .horizontal`
 the stack in a 100 × 8 frame (the height is not consulted). Tier A exact, Tier C 0.00 %;
 `ViewThatFitsTests` cover the choice following a changing frame and the axes.
+
+## A stack offered nothing across: children that answer the re-offer differently (macOS 27.0.1, 2026-12-27)
+
+`layout/fixed-stack-cross-layouts` (two identical captures) puts self-sizing children beside a
+rigid sibling in such a stack: a custom layout that answers half of its offer plus 30, a
+`Grid` of colours, `ViewThatFits`, flexible frames (minimum, maximum, both), lazy stacks, a
+nested stack with a `Spacer`, a text wider than its sibling, and the same in the implicit
+column of a horizontal `ScrollView`.
+
+| Case | Apple | Ours before |
+|---|---|---|
+| `HStack { 10 x 60; half-plus-30 layout }.fixedSize()` | stack 94 x 80; the layout is 80 x 70 (it asked for 80 of nothing, and takes 70 of the 80 it is then offered); the two children are centred on each other from the stack's top | stack 94 x 70 |
+| the same beside 10 x 120 | stack 94 x 120, layout 80 x 90 | same |
+| `VStack { 60 x 10; half-plus-30 layout }.fixedSize()` | stack 80 x 94, layout 70 x 80 at the leading edge | stack 70 x 94 |
+| `HStack { 10 x 40; Grid of 2 x 2 colours, gaps 2 }.fixedSize()` | grid 22 x 40, cells 10 x 19 | grid 2 x 40, cells 0 x 19 |
+| `ViewThatFits(in: .vertical)`, flexible frames, `LazyVStack`/`LazyHStack`, nested `VStack` with a `Spacer`, text | as ours | same |
+
+The stack's own size across is the extent of its first pass: what the children answer to the
+size it then offers them moves them, not the stack. The `Grid` difference is the grid's own
+(Docs/elements/Grid.md: a flexible column offered no width). Lazy grids are measured in `lazygrid/` (their answer to
+a size they asked for is theirs to keep, #1321).
+
+## Children of equal flexibility (macOS 27.0.1 and iOS 27.2, 2026-12-27)
+
+`layout/stack-flex-order` and `ios/layout/stack-flex-order` (two identical captures each; iOS 27.2
+gives the same sizes for all 50 probes). A stack serves its children from the least
+flexible to the most, flexibility being the size at an infinite offer less the size at zero.
+Found by agent 2b with charts in rows; measured here with colours and a layout of chosen bounds.
+
+| Case (spacing 0) | Apple | Ours before |
+|---|---|---|
+| `VStack { Color; Color; Color.frame(minHeight: 40) }` in 90 | 25, 25, 40 | 30, 30, 40 (10 over) |
+| the same with the 40 first | 40, 25, 25 | same |
+| minimums 40, 28 and none, in either order | 40, 28, 22 | 40, 28, 22 one way; 30, 30, 40 the other |
+| two of 40 at least and a colour | 40, 40, 10 | same |
+| a row of a 40 pt box and a colour under two colours | 25, 25, 40; the row's colour is 30 | 30, 30, 40 |
+| layouts bounded 10...50 then 45...85 (both 40 flexible) in 70 | 35, 45: in order, 10 over | same |
+| 45...85 then 10...50 | 45, 25 | same |
+| a layout bounded 0...1000 and `Color.frame(minHeight: 50)` in 90, either order | 45 and 50, 5 over: the bounded one first | same |
+| `HStack` with minimum widths none, 28, 40 in 90 | 22, 28, 40 | 30, 30, 40 |
+
+Among children that grow without end the one with the larger least size is served first,
+wherever it stands, as though "without end" were one large length the least size is taken from.
+Children of the same bounded flexibility are served in order, whatever their least sizes.
+`StackLayoutEngine.distributeWithOffers` breaks the tie that way.

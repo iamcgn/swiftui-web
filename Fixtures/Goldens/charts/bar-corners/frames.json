@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/bar-corners",
+  "frames" : {
+    "alone" : {
+      "height" : 198,
+      "width" : 268,
+      "x" : 8,
+      "y" : 8
+    },
+    "limits" : {
+      "height" : 198,
+      "width" : 268,
+      "x" : 284,
+      "y" : 214
+    },
+    "sideways" : {
+      "height" : 198,
+      "width" : 268,
+      "x" : 8,
+      "y" : 214
+    },
+    "stacked" : {
+      "height" : 198,
+      "width" : 268,
+      "x" : 284,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 560
+  }
+}

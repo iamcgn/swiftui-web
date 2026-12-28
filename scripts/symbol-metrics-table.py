@@ -18,6 +18,8 @@ OUT = ROOT / "Packages/WebGraphics/Sources/WebGraphics/Text/SystemSymbolMetricsT
 
 POINT_SIZES = [10, 11, 12, 13, 15, 17, 22, 26]
 VARIANTS = [str(s) for s in POINT_SIZES] + ["13-semibold", "13-bold", "13-small", "13-large"]
+# Added for iOS's text styles and the 17 pt body: columns after the first twelve.
+EXTENDED = ["20", "28", "34", "17-light", "17-medium", "17-semibold", "17-bold", "17-heavy", "17-small", "17-large", "36"]
 
 
 def fmt(v):
@@ -33,7 +35,7 @@ def main():
     full = {}
     for line in (GOLDENS / "metrics-full.txt").read_text().split("\n"):
         parts = line.split()
-        if len(parts) == 1 + 3 * len(VARIANTS): full[parts[0]] = parts[1:]
+        if len(parts) == 1 + 3 * (len(VARIANTS) + len(EXTENDED)): full[parts[0]] = parts[1:]
     source = (ROOT / "Fixtures/Sources/Symbol/SymbolFixtures.swift").read_text()
     start = source.index("catalogNames: [String] = [") + len("catalogNames: [String] = [")
     body = source[start : source.index("\n    ]", start)]
@@ -52,7 +54,10 @@ def main():
 // The layout size of `Image(systemName:)` for each built-in symbol: width, height and descent
 // (how far the frame's bottom sits below the text baseline) triples at
 // the point sizes {POINT_SIZES} (regular weight, medium image scale), then at 13 pt semibold,
-// 13 pt bold, 13 pt with the small image scale and 13 pt with the large image scale. Every other
+// 13 pt bold, 13 pt with the small image scale and 13 pt with the large image scale; then at
+// 20, 28 and 34 pt (iOS's title 3, title and large title), at 17 pt light, medium, semibold,
+// bold and heavy, at 17 pt with the small and the large image scale, and at 36 pt (the icon of macOS's
+// ContentUnavailableView). Every other
 // symbol of the catalog is in the `symbol-metrics.txt` asset (loaded by the hosts into their scene).
 
 public enum SystemSymbolMetricsTable {{
@@ -60,6 +65,8 @@ public enum SystemSymbolMetricsTable {{
     public static let count = {len(names)}
     /// Values per line after the name.
     public static let valueCount = {3 * len(VARIANTS)}
+    /// Values per line of the OS 27 table, which has the columns added after the first twelve.
+    public static let extendedValueCount = {3 * (len(VARIANTS) + len(EXTENDED))}
 
     /// Parsed from `blob` on first use (a literal this large would compile into code).
     public static let sizes: [String: [Double]] = parse(blob)
@@ -79,7 +86,7 @@ public enum SystemSymbolMetricsTable {{
         var sizes: [String: [Double]] = [:]
         for line in text.split(separator: "\\n") {{
             let parts = line.split(separator: " ")
-            guard parts.count == 1 + valueCount else {{ continue }}
+            guard parts.count == 1 + valueCount || parts.count == 1 + extendedValueCount else {{ continue }}
             sizes[String(parts[0])] = parts.dropFirst().compactMap {{ Double($0) }}
         }}
         return sizes
@@ -89,7 +96,7 @@ public enum SystemSymbolMetricsTable {{
     private static let blob = """
 '''
     OUT.write_text(body + "\n".join(lines) + "\n\"\"\"\n\n    private static let legacyBlob = \"\"\"\n" + legacy + "\n\"\"\"\n}\n")
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(names)} symbols, {len(VARIANTS)} variants")
+    print(f"wrote {OUT.relative_to(ROOT)}: {len(names)} symbols, {len(VARIANTS) + len(EXTENDED)} variants")
 
 
 if __name__ == "__main__":

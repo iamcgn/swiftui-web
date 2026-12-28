@@ -48,8 +48,21 @@ import SwiftUIWebHeadless
         #expect(g.stops.map(\.location) == [0, 0.5, 1])
         let partial = AngularGradient(colors: [.red, .blue], center: .center, startAngle: .zero, endAngle: .degrees(180))
         let resolved = partial._resolveGradient(in: CGRect(x: 0, y: 0, width: 10, height: 10), environment: EnvironmentValues())
-        // Half a turn: the stops end at 0.5 and the end colour holds to 1.
-        #expect(abs(resolved.stops[resolved.stops.count - 2].location - 0.5) < 1e-9 && resolved.stops.last?.location == 1)
+        // Half a turn: the stops end at 0.5, the end colour holds to 0.75 and the start colour
+        // from there to 1 (`gradient/forms`).
+        let tail = resolved.stops.suffix(4)
+        #expect(tail.map(\.location) == [0.5, 0.75, 0.75, 1])
+        #expect(tail.map(\.color) == [tail.first!.color, tail.first!.color, resolved.stops[0].color, resolved.stops[0].color])
+        // Stops out of order are taken by location; equal points and equal radii still paint.
+        let sorted = DisplayGradient(kind: .linear(start: .zero, end: CGPoint(x: 1, y: 0)),
+                                     stops: [.init(location: 0.8, color: RGBA(r: 255, g: 0, b: 0)), .init(location: 0.2, color: RGBA(r: 0, g: 255, b: 0))])
+        #expect(sorted.stops.map(\.location) == [0.2, 0.8])
+        let point = LinearGradient(colors: [.red, .blue], startPoint: .center, endPoint: .center)
+            ._resolveGradient(in: CGRect(x: 0, y: 0, width: 10, height: 10), environment: EnvironmentValues())
+        if case .linear(let start, let end) = point.kind { #expect(end.x > start.x && end.y == start.y) } else { Issue.record("not linear") }
+        let none = RadialGradient(colors: [.red, .blue], center: .center, startRadius: 0, endRadius: 0)
+            ._resolveGradient(in: CGRect(x: 0, y: 0, width: 10, height: 10), environment: EnvironmentValues())
+        if case .radial(_, let r0, let r1) = none.kind { #expect(r1 > r0) } else { Issue.record("not radial") }
     }
 
     @Test func textAndCanvasGradients() {

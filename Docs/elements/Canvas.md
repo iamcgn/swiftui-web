@@ -87,6 +87,24 @@ under it are not its destination. Tier A exact; Tier C 0.00 %; Tier B in Chromiu
 the Canvas2D painter and 0.15 % with the WebGL painter; the Cairo painter's groups are checked
 by pixels in `CairoPorterDuffTests`.
 
+## Blend modes on gradients, images and text (macOS 27.0.1, `canvas/blend-sources`, 2026-12-25)
+
+The canvas is tiled with blue and green cells, then each cell draws a source with `clear`,
+`copy`, `sourceIn`, `destinationOut` and `destinationIn`. Captured twice, identical.
+
+| Source | Measured |
+|---|---|
+| A circle filled with a gradient from red to clear | `clear` erases the whole circle, whatever the gradient's alpha; the others take the gradient's alpha point by point, inside the circle only |
+| A template symbol drawn `in:` a rectangle | `clear` erases the whole rectangle; `copy`, `sourceIn` and `destinationIn` work on the rectangle (its corners become clear); `destinationOut` erases by the symbol's alpha; a copied symbol keeps the label colour's alpha (216 of 255) |
+| A line of text drawn `at:` a point | the modes that change the canvas where the source is clear work on a box much larger than the text: per line, two font sizes above and below the baseline (a square of four sizes for a short word: 40, 68, 96 and 160 pt at 10, 17, 24 and 40 pt), one size before the first glyph and 2.23 sizes past the last glyph's origin (a probe with a long line and two lines); `clear` erases that whole box; `destinationOut` erases by the glyphs |
+
+Ours follows each row. The text's far edge is taken 1.66 sizes past the line's end (the
+advance of a middling glyph), so it is off by the difference for a narrow or wide last glyph;
+with the probe's texts the box agreed within a point. Found on the way: a filled symbol in a
+translucent colour (macOS's label colour) drew its edge darker than its inside, the stand-in's
+fill and stroke overlapping; they are now drawn opaque in one layer faded together. Tier A
+exact; Tier C 1.17 % (the symbol stand-in's shape; 9.26 % before).
+
 ## A blend mode with opacity, filters and masks (macOS 27.0.1, `canvas/blend-effects`, 2026-12-23)
 
 Yellow drawn with `multiply` over a cyan square (row 0) and other modes over a blue one (row 1).
@@ -232,9 +250,92 @@ the Canvas2D and the WebGL painter (an ellipse's antialiased edge comes out step
 SwiftUI's stays smooth, and SwiftUI's cut through a dithered fade is ragged by a pixel). The
 Cairo painter leaves filter groups as they are, so under GTK the threshold does not cut yet.
 
+## Strokes, clips and gradients under transforms (macOS 27.0.1, `canvas/stroke-forms`, 2026-12-27)
+
+Eighteen drawings in one canvas, captured twice, identical. Tier C 2.31 % before, 0.09 % after.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A 4 pt stroke in a context scaled 2 × 1 | 8 pt on the upright sides, 4 pt on the level ones: the stroke is made in the context's space and transformed | 8 pt all round (the width times the x scale) |
+| A dashed 4 pt stroke in a context scaled 1 × 0.5 | 2 pt at the top and bottom, 4 pt at the sides, dashes shortened where they run upright | 4 pt all round |
+| A stroke under translate, rotate and a 1.5 × 0.75 scale | 1.5 pt and 3 pt | 3 pt |
+| A radial gradient under a 1 × 0.5 scale | an ellipse, as the shape | a circle |
+| A stroke under a shear | the same as ours had it on the level and upright sides (4 pt, 5 pt across the slant) | the same |
+| Round caps and joins, even-odd fills and clips, a clip in a clip, `concatenate`, a transform set whole, opacity on a copy inside a layer, an inverse clip, gradient strokes, a linear gradient under a scale, a fill that is not antialiased, a stroke of no width | as ours | the same |
+
+Under a scale that differs by axis or a shear, the stroke's outline is transformed and filled
+(`GraphicsContext._stroke`); a line width has one value. A radial gradient under an
+axis-aligned uneven scale is an elliptical one.
+
+Gradient shadings under transforms (macOS 27.0.1, `canvas/gradient-transforms`, 2026-12-27,
+captured twice, identical): radial, conic and linear shadings under a shear across, a shear
+down, an uneven scale then a turn, a turn then an uneven scale, a mirror and a plain turn.
+The gradient is laid out in the context's space and transformed with it: under a shear or an
+uneven scale a radial one's circles are ellipses, a conic one's sweep is slanted, and a
+linear one's lines of one colour stay along the context's axes; under a mirror a conic one
+sweeps the other way. Ours kept the circle, turned the sweep only, and drew the linear one
+between the two transformed points with its lines square to them: 8.39 % of pixels, now
+0.30 %. There the fill is drawn inside a `concat` of the context's matrix
+(`Shading.followsContext`); under a turn or an even scale it is drawn as before.
+
+Gradient strokes and gradient styles under transforms (macOS 27.0.1, `canvas/gradient-strokes`,
+2026-12-27, captured twice, identical): a 6 pt stroke with a linear, a radial and a conic
+shading, and a fill with `.style(LinearGradient)`, `.style(RadialGradient)` and
+`.style(AngularGradient)`, each under no transform, a shear across, and an uneven scale then
+a turn. The strokes already followed the context (the outline of the stroke is filled). A
+gradient style is laid out in the path's own box, before the transform, and transformed with
+the context like a gradient shading: its circles become slanted ellipses. Ours laid it out
+in the transformed path's box: 2.14 % of pixels, now 0.19 % (`Shading.followsContext`; a
+move and an even scale are drawn as before).
+
+Not measured: a fill that is not antialiased at an edge off the pixel grid. On an iPhone
+(iOS 27.2, `ios/drawing/gradient-strokes`, the same canvas, 2026-12-28, captured twice,
+identical) the same: 0.25 % of pixels with nothing changed. A gradient
+style under a plain turn and on strokes is in `canvas/style-strokes`, below.
+
+## Shadings, filters and the context's transform (macOS 27.0.1, `canvas/shading-forms`, 2026-12-27)
+
+Eight canvases of 80 by 60, captured twice, identical; 2.00 % of pixels with the projection
+alone wrong (the assigned transform drew nothing before that), 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.foreground` under `foregroundStyle(.red)`, and with nothing set | red; the label colour | the same |
+| `.style(.background)` under `backgroundStyle(.blue)` | blue | the same |
+| `.palette([.color(.green), .color(.orange)])` on a fill and a stroke | the first shading | the same |
+| `.colorMatrix` swapping red and blue; `.colorMultiply(.yellow)` then `.hueRotation(.degrees(120))` | as the view modifiers | the same |
+| `context.transform = matrix` after a `translateBy` | the matrix replaces what was built up, counted from the canvas's own corner | the canvas's place in the window was replaced too: the drawing left the canvas |
+| `.projectionTransform` with a shear | about the canvas's corner | about the window's corner |
+
+Measured and not reproduced: a projection with perspective (`m13 = 0.004` on a 50 by 40
+rectangle moved by 10 and 4). SwiftUI draws a clipped quadrilateral: a level top at 3.5 pt, a
+left edge at 10 pt, a right edge at 39.5 pt and a bottom rising from 40 pt to 30 pt, which
+is neither the projected rectangle (bottom 44 to 36.7, right 50) nor that clipped to the
+operation's box; ours applies the affine part only. `Shading.backgroundStyle` is ours alone:
+SwiftUI has no such member (`.style(.background)` is the spelling).
+
+## Styles on strokes and under transforms (macOS 27.0.1, `canvas/style-strokes`, 2026-12-27)
+
+Eight canvases of 80 by 60, captured twice, identical; 2.98 % of pixels before, 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A fill with `.style(LinearGradient)` under a turn of 30 degrees | the gradient laid out in the path's box and turned with it | the same |
+| A stroke with it under the turn | the same: red along one short side, blue along the other | laid out level, in the turned path's box |
+| A stroke with it under a shear | in the path's box (not the stroke's outline's), sheared | in the outline's box |
+| A fill with `.style(Color.red.blendMode(.multiply))` over yellow | plain red: a canvas shading does not carry the style's blend mode | the same |
+| A stroke with `.style(Color.teal.shadow(.drop(radius: 3, y: 4)))` | the stroke's outline casts it, at half the radius, moved down | no shadow |
+| A stroke with `.style(Color.orange.shadow(.inner(radius: 2, y: 2)))` | as a shape's stroke: at the radius, from the moved outside alone | no shadow |
+| A fill with a drop shadow style under a scale of 1.5 | the move and the blur scaled with the context | neither scaled |
+| The same under a quarter turn, the shadow moved along x | the shadow falls down the page: the move is turned with the context | to the right |
+
+A shadow style with a gradient base is in `paint/shadow-bases` (Paint.md): the gradient over
+a drop shadow, and no inner shadow at all. Not measured: an inner shadow under a scale, iOS.
+
 ## Not yet covered
 
 Perspective in
-projection filters, the Porter-Duff blend modes on text (confined to the text's box, not its
-glyphs) and `clear` on images and gradients (they erase by their own alpha), a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
+projection filters, the exact box of a Porter-Duff blend mode on text (see "Blend modes on gradients, images and
+text": the far edge is 1.66 font sizes past the line's end, not 2.23 past the last glyph's
+origin), a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.

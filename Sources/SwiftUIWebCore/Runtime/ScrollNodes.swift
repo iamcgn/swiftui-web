@@ -183,6 +183,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     }
 
     package var axes: Axis.Set { view.axes }
+    package var relativeFrameAxes: Axis.Set { view.axes }
     package var isScrollEnabled: Bool { environment.isScrollEnabled }
     override package var extendsIntoSafeArea: Bool { true }
 

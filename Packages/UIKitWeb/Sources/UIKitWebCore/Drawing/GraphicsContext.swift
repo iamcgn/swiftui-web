@@ -26,6 +26,8 @@ public final class UIGraphicsRecordingContext {
         /// For a context over caller memory: which of its pixels the clip leaves paintable
         /// (row-major, a pixel paints when its centre is inside every clip); nil when unclipped.
         var memoryClip: [Bool]?
+        /// The clip's bounding box in the recording's space; nil when unclipped.
+        var clipBox: CGRect?
     }
 
     /// The recorded commands (absolute coordinates through the origin the context was made for).
@@ -289,6 +291,22 @@ public final class UIGraphicsRecordingContext {
         commands.append(.save)
         commands.append(.clipPath(path.applying(state.ctm), eoFill: evenOdd))
         clipsInState += 1
+        narrowClipBox(to: path.applying(state.ctm).boundingRect)
+    }
+
+    private func narrowClipBox(to box: CGRect) {
+        state.clipBox = state.clipBox.map { $0.intersection(box) } ?? box
+    }
+
+    /// The clip's bounding box in user space: a tiled layer's tile while it draws, the rect a
+    /// `clip(to:)` set. Without a clip it is an image context's canvas, else unbounded.
+    public var boundingBoxOfClipPath: CGRect {
+        guard let box = state.clipBox else {
+            guard let canvasSize else { return .infinite }
+            return CGRect(origin: .zero, size: canvasSize)
+        }
+        guard !box.isNull, !box.isEmpty else { return .zero }
+        return box.applying(state.ctm.inverted())
     }
 
     /// Masks what follows, until the state is restored, by the alpha of what `mask` paints
@@ -303,6 +321,7 @@ public final class UIGraphicsRecordingContext {
         commands.append(.restore)
         commands.append(.beginMasked)
         groupsInState += 1
+        narrowClipBox(to: bounds.applying(ctm))
     }
 
     // MARK: Transparency layers
@@ -475,6 +494,7 @@ extension UIView {
     /// is cached for this scale and appearance: a view that does not override it draws nothing
     /// and costs one empty context once.
     func drawingRecorded(scale: CGFloat) -> DrawingCache {
+        if let tiled = layer as? CATiledLayer { return tiledDrawingRecorded(tiled, scale: scale) }
         let style = traitCollection.userInterfaceStyle
         if let cache = drawingCache, cache.scale == scale, cache.style == style { return cache }
         let recorder = UIGraphicsRecordingContext(origin: .zero, scale: scale)

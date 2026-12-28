@@ -66,15 +66,34 @@ package enum _ScaleTransform: Equatable {
 
 /// One axis's scale: its kind, categories or domain, and ticks.
 package struct _Scale {
+    /// The calendar whose weeks the weekly marks of a date axis start on: the environment's
+    /// (measured, `charts/week-calendar`: a calendar starting on Monday marks Mondays). Outside
+    /// a view it is a Gregorian calendar starting on Sunday, whatever the host's is.
+    package var calendar: Calendar = _Scale.defaultCalendar
+    package static let defaultCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 1
+        return calendar
+    }()
     package var kind: _ScaleKind = .quantitative
     package var categories: [String] = []
     package var domain: ClosedRange<Double> = 0...1
+    /// A scrollable axis at rest shows a window of its domain: of the length given or a
+    /// third of the domain, from the domain's start or (a vertical axis) its end.
+    package var window: (length: Double?, fromEnd: Bool)?
+    /// The whole domain of a windowed scale, kept from its first finishing.
+    package var wholeDomain: ClosedRange<Double>?
     package var unit: Calendar.Component?
     package var ticks: [_Tick] = []
     package var customValues: [_PlotValue]?
+    /// The labels of given values outside a fixed domain: not drawn, but the labels' column
+    /// is as wide as they need (measured, `charts/small-forms`).
+    package var outsideLabels: [String] = []
     /// Nominal bands on the y axis run top to bottom.
     package var reversed = false
     package var transform = _ScaleTransform.linear
+    /// The axis's data are whole numbers (`Int`): automatic marks never fall between them.
+    package var whole = false
     /// `.automatic(reversed: true)`: a continuous domain runs from its upper bound.
     package var flipped = false
     /// A position range's padding at the axis's start (leading, or the bottom) and end, in
@@ -186,23 +205,45 @@ package struct _ChartModel {
     /// The symbol scale's own symbols in order (measured, `charts/legend-scales`): seven, then
     /// they repeat.
     package static let symbolOrder: [_SymbolShape] = [.circle, .cross, .triangle, .plus, .square, .asterisk, .diamond]
+    /// On lines the symbols of `symbol(by:)` are the five with an inside, in this order
+    /// (measured, `charts/line-symbols`: nine lines repeat them from the sixth).
+    package static let lineSymbolOrder: [_SymbolShape] = [.circle, .square, .triangle, .diamond, .pentagon]
     /// A chart of sectors is a pie or donut: no axes or grid, the circle in the whole plot.
     package var isPie: Bool { records.contains { $0.kind == .sector } }
 
     /// The categorical palette: the system colours in Swift Charts' order.
-    package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow, .pink, .brown, .indigo, .mint, .teal]
+    /// Seven, then the first again (measured, `charts/legend-wraps`: the eighth of nine series
+    /// is blue, the ninth green).
+    package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
     /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
+    /// In the dark on an iPhone they paint the system's blue, as the first series does
+    /// (`ios/dark/charts`: bars without a series are (0, 145, 255)); on a Mac they keep
+    /// (0, 122, 255) in the dark (`dark/charts`).
+    package static func defaultColor(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark && environment.platformProfile.name == "iOS" ? .blue : defaultColor
+    }
 
-    package init(records: [_MarkRecord], configuration: _ChartConfiguration) {
+    /// The calendar the chart's dates are read in: the environment's in a view, else
+    /// `_Scale.defaultCalendar`.
+    package var calendar: Calendar
+
+    package init(records: [_MarkRecord], configuration: _ChartConfiguration, calendar: Calendar = _Scale.defaultCalendar) {
+        self.calendar = calendar
         self.records = Self.sampleFunctions(records, configured: configuration.xDomain)
         resolveSeries(configuration)
         stack()
-        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks)
-        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks)
+        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero ?? (_ScaleTransform(configuration.xScaleType) == .log ? false : nil), modify: configuration.xModifyInferred, marks: configuration.xAxis.marks, calendar: calendar)
+        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero ?? (_ScaleTransform(configuration.yScaleType) == .log ? false : nil), modify: configuration.yModifyInferred, marks: configuration.yAxis.marks, calendar: calendar)
+        x.calendar = calendar; y.calendar = calendar
+        if configuration.scrollableAxes.contains(.horizontal), x.kind == .quantitative { x.window = (configuration.xVisibleLength, false) }
+        if configuration.scrollableAxes.contains(.vertical), y.kind == .quantitative { y.window = (configuration.yVisibleLength, true) }
         y.reversed = y.isNominal
         x.transform = _ScaleTransform(configuration.xScaleType); y.transform = _ScaleTransform(configuration.yScaleType)
-        x.flipped = configuration.xReversed ?? false; y.flipped = configuration.yReversed ?? false
+        x.flipped = configuration.xReversed ?? false
+        // Dates run down the y axis, as categories do (measured, `charts/date-forms`: 2024 at
+        // the top, 2027 at the bottom).
+        y.flipped = (configuration.yReversed ?? false) != (y.kind == .temporal)
         if let range = configuration.xRange { x.startPadding = range.startPadding; x.endPadding = range.endPadding }
         if let range = configuration.yRange { y.startPadding = range.startPadding; y.endPadding = range.endPadding }
         x.points = configuration.xPoints
@@ -276,10 +317,22 @@ package struct _ChartModel {
         }
         // `symbol(by:)`: a symbol per value in order of appearance, unless the scale maps it.
         for record in records { if let s = record.symbolSeries, !symbolNames.contains(s) { symbolNames.append(s) } }
+        // A chart with lines among those marks shows the lines' symbols in its legend; its
+        // points keep the points' own (measured, `charts/line-symbols`).
+        let onLines = records.contains { $0.symbolSeries != nil && $0.kind == .line }
+        var unmapped: Set<String> = []
         for (index, name) in symbolNames.enumerated() where symbolsBySeries[name] == nil {
-            symbolsBySeries[name] = Self.symbolOrder[index % Self.symbolOrder.count]
+            unmapped.insert(name)
+            symbolsBySeries[name] = onLines ? Self.lineSymbolOrder[index % Self.lineSymbolOrder.count] : Self.symbolOrder[index % Self.symbolOrder.count]
         }
-        for i in records.indices { if let s = records[i].symbolSeries, let symbol = symbolsBySeries[s] { records[i].symbol = symbol } }
+        for i in records.indices {
+            guard let s = records[i].symbolSeries, let symbol = symbolsBySeries[s] else { continue }
+            if onLines, records[i].kind != .line, unmapped.contains(s), let index = symbolNames.firstIndex(of: s) {
+                records[i].symbol = Self.symbolOrder[index % Self.symbolOrder.count]
+            } else {
+                records[i].symbol = symbol
+            }
+        }
         for i in records.indices where records[i].style == nil {
             if let s = records[i].series, let entry = series.first(where: { $0.name == s }) { records[i].style = entry.style }
             if let s = records[i].series, let symbol = symbolsBySeries[s] { records[i].symbol = symbol }
@@ -396,14 +449,40 @@ package struct _ChartModel {
     /// and the first bar's start in a centred stack.
     private mutating func stack() {
         func stacks(_ r: _MarkRecord) -> Bool {
-            (r.kind == .bar || r.kind == .area) && r.series != nil && r.dodge == nil && r.stacking != .unstacked
+            // An area's `series:` names its series and does not dodge it: such areas stack
+            // (measured, `charts/plots`).
+            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked
         }
-        /// The position a record stacks at and its value, up y or (bars only) along x.
-        func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
+        /// The position a record would stack at and its value, up y or (bars only) along x.
+        func position(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
             guard stacks(r) else { return nil }
-            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + x.label, y, true) }
-            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + y.label, x, false) }
+            // A date's place is its calendar unit when it has one, else the date itself (its
+            // label is only the day's number: four months' first days are four places).
+            func place(_ value: _PlotValue, _ unit: Calendar.Component?) -> String {
+                guard let date = value.date else { return value.label }
+                return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
+            }
+            // Dodged marks stack with those of their own group only: three bars of one group
+            // at one x reach their sum beside the other group's, and a dodged area stays on
+            // the axis beside the other (`charts/dodge-sides`). An area's `series:` alone is
+            // no group.
+            let group = r.kind == .bar || r.positioned ? r.dodge.map { "|d:" + $0 } ?? "" : ""
+            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit) + group, y, true) }
+            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit) + group, x, false) }
             return nil
+        }
+        // Marks of a series stack, and so do marks without one that share a position
+        // (`charts/int-axis`: two bars at "a" reach their sum); a mark alone at its position
+        // and without a series keeps its own value, unless its method is `center` or
+        // `normalized`: such a bar alone is centred on zero, or reaches 100
+        // (`charts/stack-corners`).
+        var sharing: [String: Int] = [:]
+        for r in records { if let p = position(r) { sharing[p.key, default: 0] += 1 } }
+        func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
+            // A dodged mark alone in its group at a position is left as it is.
+            let dodged = (r.kind == .bar || r.positioned) && r.dodge != nil
+            guard let p = position(r), (r.series != nil && !dodged) || (sharing[p.key] ?? 0) > 1 || (!dodged && (r.stacking == .center || r.stacking == .normalized)) else { return nil }
+            return p
         }
         // What a position's values are shares of or centred on: a normalized stack's 100 is the
         // larger of its gains and its losses, a centred one spans the sum of its magnitudes.
@@ -431,8 +510,13 @@ package struct _ChartModel {
             let e = entry(records[i])!
             let total = (gains[e.key] ?? 0) + (losses[e.key] ?? 0)
             let stackKey = "c" + e.key
+            records[i].stacked = true
             records[i].roundsStart = last[stackKey] == nil
-            if let previous = last[stackKey] { records[previous].roundsEnd = false }
+            if let previous = last[stackKey] {
+                records[previous].roundsEnd = false
+                records[previous].sharesStack = true
+                records[i].sharesStack = true
+            }
             last[stackKey] = i
             let rawStart = positive[stackKey] ?? -total / 2
             positive[stackKey] = rawStart + abs(e.value)
@@ -443,8 +527,13 @@ package struct _ChartModel {
             guard let e = entry(r), r.stacking != .center else { continue }
             let up = e.value >= 0
             let stackKey = (up ? "+" : "-") + e.key
+            records[i].stacked = true
             records[i].roundsStart = false
-            if let previous = last[stackKey] { records[previous].roundsEnd = false }
+            if let previous = last[stackKey] {
+                records[previous].roundsEnd = false
+                records[previous].sharesStack = true
+                records[i].sharesStack = true
+            }
             last[stackKey] = i
             // Running sums stay in the data's units, and a normalized value is its sum's share:
             // the last end is then total / total, exactly 100, where adding shares can pass it
@@ -464,7 +553,7 @@ package struct _ChartModel {
         }
     }
 
-    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, modify: (([_PlotValue]) -> [_PlotValue])? = nil, marks: [AxisMarks]?) -> _Scale {
+    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, modify: (([_PlotValue]) -> [_PlotValue])? = nil, marks: [AxisMarks]?, calendar: Calendar = _Scale.defaultCalendar) -> _Scale {
         var scale = _Scale()
         var values: [_PlotValue] = []
         var unit: Calendar.Component?
@@ -477,11 +566,20 @@ package struct _ChartModel {
             values += own.compactMap { $0 }
             if axis == .horizontal, let u = r.xUnit { unit = u }
             if axis == .vertical, let u = r.yUnit { unit = u }
+            // A date with a calendar unit spans the unit: the domain runs from the first
+            // unit's start to the last one's end (measured, `charts/date-forms`: bars by the
+            // day on 6 to 10 January have an axis to the 11th).
+            if let u = axis == .horizontal ? r.xUnit : r.yUnit, let date = own[0]?.date, let start = _unitStart(calendar, u, date) {
+                values.append(.date(start))
+                if let end = calendar.date(byAdding: u, value: 1, to: start) { values.append(.date(end)) }
+            }
             // A quantitative scale includes zero (Swift Charts' default for every mark), unless
             // `chartYScale(domain: .automatic(includesZero: false))` says not to.
             includesZero = wantsZero ?? true
         }
         scale.unit = unit
+        let numeric = records.filter { r in (axis == .horizontal ? [r.x, r.xStart, r.xEnd] : [r.y, r.yStart, r.yEnd]).contains { $0?.number != nil } }
+        scale.whole = !numeric.isEmpty && numeric.allSatisfy { axis == .horizontal ? $0.xWhole : $0.yWhole }
         switch configured {
         case .categories(let c):
             scale.kind = .nominal; scale.categories = c
@@ -527,6 +625,37 @@ package struct _ChartModel {
 
     /// Finalises a scale for an axis length: the nice domain and the ticks.
     package static func finish(_ scale: inout _Scale, length: CGFloat, marks: [AxisMarks]?, fixedDomain: Bool) {
+        // A scrollable axis at rest (measured, `charts/axis-styles`): without a visible domain
+        // it shows a third of its whole domain with the whole domain's marks (0 to 15 by 5
+        // shows 0 to 5); with one, that length marked as a domain of its own (4 of 0 to 15
+        // shows 0 to 4 by 1). A vertical axis shows its upper end.
+        if let window = scale.window, scale.kind == .quantitative, scale.transform == .linear {
+            var whole = scale
+            whole.window = nil
+            if let kept = scale.wholeDomain { whole.domain = kept }
+            finish(&whole, length: length, marks: marks, fixedDomain: fixedDomain && scale.wholeDomain == nil)
+            let low = whole.domain.lowerBound, high = whole.domain.upperBound
+            let shownLength = min(window.length.flatMap { $0 > 0 ? $0 : nil } ?? (high - low) / 3, high - low)
+            if shownLength > 0 {
+                let shown = window.fromEnd ? (high - shownLength)...high : low...(low + shownLength)
+                var part = whole
+                part.domain = shown
+                if window.length != nil {
+                    finish(&part, length: length, marks: marks, fixedDomain: true)
+                } else {
+                    part.ticks = whole.ticks.compactMap { tick in
+                        guard let fraction = part.fraction(of: tick.value), fraction > -1e-6, fraction < 1 + 1e-6 else { return nil }
+                        var moved = tick
+                        moved.fraction = fraction
+                        return moved
+                    }
+                }
+                part.window = window
+                part.wholeDomain = whole.domain
+                scale = part
+                return
+            }
+        }
         let values = marks?.first?.values.kind ?? .automatic(desiredCount: nil)
         scale.length = length
         if scale.kind == .quantitative, scale.transform != .linear, finishTransformed(&scale, length: length, values: values, fixedDomain: fixedDomain) { return }
@@ -546,7 +675,17 @@ package struct _ChartModel {
                 let numbers = v.compactMap(\.number)
                 if !fixedDomain, let mn = numbers.min(), let mx = numbers.max() { lo = min(lo, mn); hi = max(hi, mx) }
                 scale.domain = lo...hi
-                scale.ticks = numbers.map { n in _Tick(value: .number(n), label: _formatNumber(n), fraction: scale.fraction(of: .number(n)) ?? 0) }
+                // A value outside a fixed domain has no mark (measured, `charts/small-forms`:
+                // -2 and 24 on 0...22 leave neither a line nor a label).
+                // Given values are written like marks a stride apart, the stride being the
+                // least gap between them: by 0.5 "0", "0.5", "1.0"; 0.25 and 1.75 are "0" and
+                // "2", 1.5 and 2.5 "2" and "2", 5.5 and 16.5 "6" and "16" (the same picture).
+                let sorted = numbers.sorted()
+                let gap = zip(sorted, sorted.dropFirst()).map { $1 - $0 }.filter { $0 > 0 }.min()
+                scale.outsideLabels = numbers.filter { $0 < lo || $0 > hi }.map { n in gap.map { _formatNumber(n, stride: $0) } ?? _formatNumber(n) }
+                scale.ticks = numbers.filter { $0 >= lo && $0 <= hi }.map { n in
+                    _Tick(value: .number(n), label: gap.map { _formatNumber(n, stride: $0) } ?? _formatNumber(n), fraction: scale.fraction(of: .number(n)) ?? 0)
+                }
                 return
             default:
                 var desiredCount: Int?, minimumStride: Double?
@@ -555,6 +694,7 @@ package struct _ChartModel {
                 let span = hi - lo
                 step = span > 0 ? niceStep(span / Double(intervals)) : niceStep(max(abs(hi), 1) / Double(intervals))
                 if let m = minimumStride, m > 0 { step = max(step, niceStep(m)) }
+                if scale.whole { step = max(step, 1) }
             }
             let dataLow = lo, dataHigh = hi
             if !fixedDomain {
@@ -579,6 +719,8 @@ package struct _ChartModel {
                     if exponent < 0 { power = 1 / power }
                     for mantissa in [1, 2, 2.5, 5] where mantissa != 2.5 || exponent >= 1 {
                         let candidate = mantissa * power
+                        // Whole-number data (`Int`) is never marked between its values (`charts/int-axis`).
+                        if scale.whole, candidate < 1 { continue }
                         let low = !fixedDomain && roundLower ? (dataLow / candidate + 1e-9).rounded(.down) * candidate : dataLow
                         let high = !fixedDomain && roundUpper ? (dataHigh / candidate - 1e-9).rounded(.up) * candidate : dataHigh
                         let count = Int((high / candidate + 1e-9).rounded(.down)) - Int((low / candidate - 1e-9).rounded(.up)) + 1
@@ -600,9 +742,28 @@ package struct _ChartModel {
                 var guardCount = 0
                 while v <= hi + step * 1e-9 && guardCount < 200 {
                     let rounded = (v / step).rounded() * step
-                    ticks.append(_Tick(value: .number(rounded), label: _formatNumber(rounded), fraction: scale.fraction(of: .number(rounded)) ?? 0))
+                    var label = _formatNumber(rounded)
+                    // Marks a stride apart are written with the decimal places of the stride's
+                    // leading digit, the zero left bare (measured, `charts/axis-value-forms`:
+                    // by 0.5 "0", "0.5", "1.0", "1.5", "2.0"; by 2.5 "0", "2", "5", "8", "10",
+                    // halves to the even digit).
+                    if case .strideBy = values, step > 0, rounded != 0 { label = _formatNumber(rounded, stride: step) }
+                    ticks.append(_Tick(value: .number(rounded), label: label, fraction: scale.fraction(of: .number(rounded)) ?? 0))
                     v += step
                     guardCount += 1
+                }
+                // Automatic marks share their decimal places: 0, 0.5, 1.0, 1.5, 2.0, the zero
+                // left bare (`charts/int-axis`).
+                if case .automatic = values {
+                    func places(_ label: String) -> Int { label.firstIndex(of: ".").map { label.distance(from: $0, to: label.endIndex) - 1 } ?? 0 }
+                    let most = ticks.map { places($0.label) }.max() ?? 0
+                    if most > 0 {
+                        for i in ticks.indices where ticks[i].value.number != 0 {
+                            let have = places(ticks[i].label)
+                            guard have < most else { continue }
+                            ticks[i].label += (have == 0 ? "." : "") + String(repeating: "0", count: most - have)
+                        }
+                    }
                 }
                 return ticks
             }
@@ -621,32 +782,76 @@ package struct _ChartModel {
         case .temporal:
             let lo = scale.domain.lowerBound, hi = scale.domain.upperBound
             let span = hi - lo
-            var component: Calendar.Component
+            var component: Calendar.Component = .day
             var count = 1
+            let calendar = scale.calendar
+            // Labels are written in the system's time zone whatever the calendar's is
+            // (measured 2026-12-27: under a GMT calendar on a host six hours behind, the mark
+            // at 1 January 2024 reads "2023").
+            var labelCalendar = calendar
+            labelCalendar.timeZone = TimeZone.current
+            // The marks of a stride from the start of the unit holding the domain's start.
+            // `seconds` is the stride's rough length: the walk stops without stepping past the
+            // domain's end (a step of a century from today is past what a 32-bit calendar holds).
+            func dates(every count: Int, _ component: Calendar.Component, seconds: Double = 0, limit: Int = 400) -> [Date] {
+                var date = Date(timeIntervalSinceReferenceDate: lo)
+                if component == .weekOfYear {
+                    let day = _unitStart(calendar, .day, date) ?? date
+                    let back = (calendar.component(.weekday, from: day) - calendar.firstWeekday + 7) % 7
+                    date = calendar.date(byAdding: .day, value: -back, to: day) ?? day
+                } else if let start = _unitStart(calendar, component, date) {
+                    date = start
+                }
+                var found: [Date] = []
+                var rounds = 0
+                while date.timeIntervalSinceReferenceDate <= hi && rounds < limit {
+                    if date.timeIntervalSinceReferenceDate >= lo - 1 { found.append(date) }
+                    if date.timeIntervalSinceReferenceDate + seconds * 0.9 > hi { break }
+                    guard let next = calendar.date(byAdding: component, value: count, to: date), next > date else { break }
+                    date = next
+                    rounds += 1
+                }
+                return found
+            }
+            var chosen: [Date]?
             if case .strideCalendar(let c, let n) = values { component = c; count = n }
-            else if span >= 2 * 365 * 86400 { component = .year }
-            else if span >= 60 * 86400 { component = .month }
-            else if span >= 3 * 86400 { component = .day }
-            else { component = .hour; count = span >= 86400 ? 6 : 1 }
+            else {
+                // As measured on Swift Charts (`charts/date-axis`): of the strides below, the one
+                // whose count of marks is nearest four (or the desired count), more marks on a
+                // tie: 5 hours are marked hourly, 30 every 12 hours, 3 days daily, 12 days
+                // weekly, 6 weeks every two, 8 months every two, 3 years yearly, 14 every five.
+                var wanted = 4
+                if case .automatic(let desired?, _, _, _) = values { wanted = max(1, desired) }
+                let strides: [(Calendar.Component, Int, Double)] = [
+                    (.second, 1, 1), (.second, 5, 5), (.second, 15, 15), (.second, 30, 30),
+                    (.minute, 1, 60), (.minute, 5, 300), (.minute, 15, 900), (.minute, 30, 1800),
+                    (.hour, 1, 3600), (.hour, 3, 10800), (.hour, 6, 21600), (.hour, 12, 43200),
+                    (.day, 1, 86400), (.day, 2, 172_800), (.weekOfYear, 1, 604_800), (.weekOfYear, 2, 1_209_600),
+                    (.month, 1, 2_629_800), (.month, 2, 5_259_600), (.month, 3, 7_889_400), (.month, 6, 15_778_800),
+                    (.year, 1, 31_557_600), (.year, 2, 63_115_200), (.year, 5, 157_788_000), (.year, 10, 315_576_000),
+                    (.year, 20, 631_152_000), (.year, 50, 1_577_880_000), (.year, 100, 3_155_760_000),
+                ]
+                var best: (distance: Int, marks: Int)?
+                for (unit, n, seconds) in strides where span / seconds <= 60 {
+                    let found = dates(every: n, unit, seconds: seconds, limit: 80)
+                    let distance = abs(found.count - wanted)
+                    if best == nil || distance < best!.distance || (distance == best!.distance && found.count > best!.marks) {
+                        best = (distance, found.count); component = unit; count = n; chosen = found
+                    }
+                }
+            }
             if case .values(let v) = values {
                 scale.ticks = v.compactMap { value in
                     guard let d = value.date else { return nil }
-                    return _Tick(value: value, label: _formatDate(d, unit: component), fraction: scale.fraction(of: value) ?? 0)
+                    return _Tick(value: value, label: _formatDate(d, unit: component, calendar: labelCalendar), fraction: scale.fraction(of: value) ?? 0)
                 }
                 return
             }
-            let calendar = Calendar.current
-            var date = Date(timeIntervalSinceReferenceDate: lo)
-            if let start = _unitStart(calendar, component, date) { date = start }
-            var ticks: [_Tick] = []
-            var guardCount = 0
-            while date.timeIntervalSinceReferenceDate <= hi && guardCount < 400 {
-                if date.timeIntervalSinceReferenceDate >= lo - 1 {
-                    ticks.append(_Tick(value: .date(date), label: _formatDate(date, unit: component), fraction: scale.fraction(of: .date(date)) ?? 0))
-                }
-                guard let next = calendar.date(byAdding: component, value: count, to: date) else { break }
-                date = next
-                guardCount += 1
+            let found = chosen ?? dates(every: count, component)
+            // Marks in more than one year carry the year.
+            let years = Set(found.map { calendar.component(.year, from: $0) })
+            let ticks = found.map { date in
+                _Tick(value: .date(date), label: _formatDate(date, unit: component, year: years.count > 1, calendar: labelCalendar), fraction: scale.fraction(of: .date(date)) ?? 0)
             }
             scale.ticks = ticks
         }
@@ -656,8 +861,17 @@ package struct _ChartModel {
     /// 6 pt apart are thinned, ticks 10 pt apart are kept).
     package static let minimumTickGap: CGFloat = 8
 
-    private static func tooClose(_ ticks: [_Tick], length: CGFloat) -> Bool {
-        zip(ticks, ticks.dropFirst()).contains { abs($1.fraction - $0.fraction) * length < minimumTickGap }
+    /// A bar's or a rectangle's automatic extent along a continuous axis.
+    package static let continuousMarkSize: CGFloat = 8
+
+    /// On a symmetric log scale the powers nearest zero go while two ticks are nearer than
+    /// this (between 11.4 and 13.6, `charts/mark-odds`: with a slope of 5 at zero, 1 would be
+    /// 11.4 pt from 0 and has no tick; 10 is 13.6 pt from where it would be and 14 pt from 0
+    /// with a slope of 0.2, and has one). 13 is a label's line height.
+    package static let symmetricLogTickGap: CGFloat = 13
+
+    private static func tooClose(_ ticks: [_Tick], length: CGFloat, gap: CGFloat = minimumTickGap) -> Bool {
+        zip(ticks, ticks.dropFirst()).contains { abs($1.fraction - $0.fraction) * length < gap }
     }
 
     /// Finishes a log or symmetric log scale, as measured (`charts/scale-types`): a domain
@@ -690,7 +904,9 @@ package struct _ChartModel {
             }
             let first = exponent(lo, up: true), last = exponent(hi, up: false)
             scale.domain = lo...hi
-            guard first <= last else { return false }
+            // A log scale whose domain holds no power of ten has no marks and no labels
+            // (measured, `charts/axis-value-forms`: 20...80).
+            guard first <= last else { scale.ticks = []; return true }
             scale.ticks = (first...last).map { e in
                 let v = power(e)
                 return _Tick(value: .number(v), label: _formatNumber(v), fraction: scale.fraction(of: .number(v)) ?? 0)
@@ -715,7 +931,7 @@ package struct _ChartModel {
                 scale.ticks = numbers.map { v in _Tick(value: .number(v), label: _formatNumber(v), fraction: scale.fraction(of: .number(v)) ?? 0) }
                 from += 1
                 rounds += 1
-            } while scale.ticks.count > 2 && tooClose(scale.ticks, length: length) && from <= top && rounds < 40
+            } while scale.ticks.count > 2 && tooClose(scale.ticks, length: length, gap: symmetricLogTickGap) && from <= top && rounds < 40
             return true
         default:
             return false
@@ -752,11 +968,24 @@ package struct _ChartGeometry {
     package var yLabelsInside: Bool
     /// The axis titles and the strips they took.
     package var titles: [_AxisTitleSlot] = []
+    /// The height of the x labels' block below the plot.
+    package var xLabelBlock: CGFloat = 0
+    /// The room a band's label takes at the band's start when inset marks draw the labels
+    /// inside the plot of a band x axis; the bar sits in what is left.
+    package var xInsideBlock: CGFloat = 0
+    /// The plot is drawn a quarter point lower (extended or inset marks, turned labels).
+    package var lowered = false
 
     package static let labelGap: CGFloat = 4
+    /// A label's box across its line: the line and 2 pt (measured, `charts/label-options`:
+    /// a turned label's column is 16 pt and the x labels' block 16 pt and their spacing).
+    package static let labelBox: CGFloat = 16
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// What a label inside a band takes of it: 20 pt on a Mac, 20.5 on an iPhone
+    /// (`ios/charts/sideways-bands`).
+    package var insideBlock: CGFloat = _ChartGeometry.insideLabelBlock
     /// An automatic tick's length beside the plot (`charts/ticks`).
     package static let automaticTick: CGFloat = 4
 
@@ -778,11 +1007,17 @@ package struct _ChartGeometry {
             let hi = max(a, b)
             if inside {
                 // The label takes the band's top; the bar sits in what is left (measured 2026-10-12).
-                lo += Self.insideLabelBlock
+                lo += insideBlock
             }
-            // A band the label leaves no room in keeps a hairline at its end (`charts/stacking-signs`).
-            guard hi - lo > 0 else { return (hi, hi + 0.5) }
-            let width = hi - lo
+            // Inset marks on a band x axis: the labels' room comes off the band's start
+            // (`charts/band-label-options`).
+            if axis == .horizontal { lo += xInsideBlock }
+            // A band shorter than the label's block still draws its bar, 70 % of what the block
+            // overshoots by, centred where the leftover would be: under the band's end, in the
+            // next band's label space (`charts/sideways-bands`: 16.67 pt bands draw 2.3 pt bars
+            // centred 18.33 pt down). Only a band of exactly the block's height has a hairline.
+            guard hi != lo else { return (hi, hi + 0.5) }
+            let width = abs(hi - lo)
             let size: CGFloat
             switch dimension ?? .automatic {
             case .automatic: size = width * 0.7
@@ -796,27 +1031,35 @@ package struct _ChartGeometry {
         guard let c = scale.fraction(of: value).map({ start + $0 * length }) else { return nil }
         // A continuous axis: the unit's span, else 70 % of the smallest gap between values.
         if let unit = scale.unit, let date = value.date, scale.kind == .temporal {
-            let calendar = Calendar.current
+            let calendar = scale.calendar
             if let unitStart = _unitStart(calendar, unit, date), let unitEnd = calendar.date(byAdding: unit, value: 1, to: unitStart) {
                 let a = scale.fraction(of: .date(unitStart)).map { start + $0 * length } ?? c
                 let b = scale.fraction(of: .date(unitEnd)).map { start + $0 * length } ?? c
-                let inset = (b - a) * 0.15
-                return (a + inset, b - inset)
+                // The unit's span is a band: 70 % of it, or the size given (`charts/continuous-sizes`:
+                // a half ratio of a 44 pt day is 22).
+                let span = abs(b - a), middle = (a + b) / 2
+                let size: CGFloat
+                switch dimension ?? .automatic {
+                case .automatic: size = span * 0.7
+                case .fixed(let w): size = w
+                case .ratio(let r): size = span * r
+                case .inset(let i): size = max(span - 2 * i, 0)
+                }
+                return (middle - size / 2, middle + size / 2)
             }
         }
-        let positions = Set(records.compactMap { r -> CGFloat? in
-            let v = axis == .horizontal ? r.x : r.y
-            return v.flatMap { scale.fraction(of: $0) }.map { start + $0 * length }
-        }).sorted()
-        var gap = length
-        for (a, b) in zip(positions, positions.dropFirst()) { gap = min(gap, b - a) }
-        if positions.count < 2 { gap = length / 2 }
         let size: CGFloat
         switch dimension ?? .automatic {
-        case .automatic: size = gap * 0.7
+        // On a continuous axis a bar or a rectangle is 8 pt across whatever the plot's size and
+        // the values' gaps (measured, `charts/continuous-bars`: 2, 4 and 24 bars in 176 pt, where
+        // the 24 overlap; dates without a unit the same).
+        case .automatic: size = _ChartModel.continuousMarkSize
         case .fixed(let w): size = w
-        case .ratio(let r): size = gap * r
-        case .inset(let i): size = max(gap - 2 * i, 0)
+        // A value has no span of its own there: a ratio of it is nothing, and an inset leaves
+        // its own width on each side (measured, `charts/continuous-sizes`: no mark at ratios
+        // of a half and of one, 4 pt at an inset of 2, 20 pt at an inset of 10).
+        case .ratio: size = 0
+        case .inset(let i): size = 2 * abs(i)
         }
         return (c - size / 2, c + size / 2)
     }
@@ -839,6 +1082,16 @@ package struct _AxisTitleSlot {
     package var size: CGSize
     /// The automatic y title lies along the chart's width, not the plot's.
     package var alongChart = false
+    /// What the title took off the chart's edge: its strip and its spacing.
+    package var reach: CGFloat = 0
+    /// How far the title placed before this one moves towards the plot: two titles on one edge
+    /// each lie against the plot at their own spacing (`charts/title-sides`).
+    package var pushesEarlier: CGFloat = 0
+    /// A corner title's side, the room its column keeps the plot away, and the width of the
+    /// widest title in that corner (two start at the same place).
+    package var corner: HorizontalAlignment?
+    package var column: CGFloat = 0
+    package var cornerWidth: CGFloat = 0
 
     package static let padding: CGFloat = 2
     package static let spacing: CGFloat = 8
@@ -848,11 +1101,17 @@ package struct _AxisTitleSlot {
     /// `sharing`: the title placed before this one. Two titles on one edge of the chart lie in
     /// one strip (`charts/title-pairs`: an x and a y title both above share the row, and two
     /// at the leading side are drawn over each other), so the second takes no room of its own.
-    package init(axis: Axis, configuration: _AxisConfiguration, size: CGSize, yAxisLeading: Bool, sharing earlier: _AxisTitleSlot? = nil, taking rect: inout CGRect) {
+    ///
+    /// `padded`: a title that is a text has a point above and below it in its strip; any other
+    /// view's strip is the view's own height (`charts/title-sides`: a 24 pt frame takes 24).
+    package init(axis: Axis, configuration: _AxisConfiguration, size: CGSize, yAxisLeading: Bool, padded: Bool = true, sharing earlier: _AxisTitleSlot? = nil, taking rect: inout CGRect) {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
-        let thickness = size.height + Self.padding
+        // A title's height counts in whole points, rounded up: a 25.5 pt `title2` line takes
+        // 26 on a Mac (`charts/title-fonts`); on an iPhone its 32.5 pt take 33 and a 16.5 pt
+        // `caption2` line 17 (`ios/charts/titles`).
+        let thickness = size.height.rounded(.up) + (padded ? Self.padding : 0)
         var corner: HorizontalAlignment?
         switch configuration.labelPosition {
         case .automatic:
@@ -873,8 +1132,40 @@ package struct _AxisTitleSlot {
         }
         if corner == nil, let own = configuration.labelAlignment { alignment = own }
         strip = rect
-        if let earlier, earlier.edge == edge, edge != .overlay, corner == nil {
+        self.corner = corner
+        reach = thickness + spacing
+        if let earlier, earlier.edge == edge, edge != .overlay, corner == earlier.corner {
+            // One strip's room for both: the larger reach, each title against the plot at its
+            // own spacing.
+            let grow = max(0, reach - earlier.reach)
+            let offset = max(reach, earlier.reach) - reach
+            pushesEarlier = grow
             strip = earlier.strip
+            switch edge {
+            case .top:
+                strip.origin.y = earlier.strip.minY + offset; strip.size.height = thickness
+                rect.origin.y += grow; rect.size.height -= grow
+            case .bottom:
+                strip.origin.y = earlier.strip.maxY - offset - thickness; strip.size.height = thickness
+                rect.size.height -= grow
+            case .leading:
+                strip.origin.x = earlier.strip.minX + offset; strip.size.width = thickness
+                rect.origin.x += grow; rect.size.width -= grow
+            case .trailing:
+                strip.origin.x = earlier.strip.maxX - offset - thickness; strip.size.width = thickness
+                rect.size.width -= grow
+            case .overlay: break
+            }
+            reach = max(reach, earlier.reach)
+            // Two titles in one corner share its column, as wide as the wider.
+            if let corner {
+                alongChart = true
+                cornerWidth = max(size.width.rounded(.up), earlier.cornerWidth)
+                column = cornerWidth + max(spacing, earlier.column - earlier.cornerWidth)
+                let more = max(0, column - earlier.column)
+                if corner == .leading { rect.origin.x += more }
+                rect.size.width -= more
+            }
             return
         }
         switch edge {
@@ -896,10 +1187,27 @@ package struct _AxisTitleSlot {
         // A corner title keeps the plot its width away on that side.
         if let corner {
             alongChart = true
-            let column = size.width.rounded(.up) + spacing
+            cornerWidth = size.width.rounded(.up)
+            column = cornerWidth + spacing
             if corner == .leading { rect.origin.x += column }
             rect.size.width -= column
         }
+    }
+
+    /// Takes the place the title after it leaves this one: nearer the plot when the later
+    /// title reaches further, and in a corner as wide as the wider of the two.
+    package mutating func settle(with later: _AxisTitleSlot) {
+        guard later.edge == edge, edge != .overlay, later.corner == corner else { return }
+        let push = later.pushesEarlier
+        switch edge {
+        case .top: strip.origin.y += push
+        case .bottom: strip.origin.y -= push
+        case .leading: strip.origin.x += push
+        case .trailing: strip.origin.x -= push
+        case .overlay: break
+        }
+        reach = later.reach
+        if corner != nil { cornerWidth = later.cornerWidth; column = later.column }
     }
 
     /// Where the title's centre goes, for the finished plot rectangle.
@@ -910,7 +1218,8 @@ package struct _AxisTitleSlot {
             let x: CGFloat
             switch alignment.horizontal {
             case .leading: x = span.minX + size.width / 2
-            case .trailing: x = span.maxX - size.width / 2
+            // The titles of one corner start together, the widest ending at the chart's edge.
+            case .trailing: x = corner != nil ? span.maxX - cornerWidth + size.width / 2 : span.maxX - size.width / 2
             default: x = span.midX
             }
             return CGPoint(x: x, y: strip.midY)
@@ -936,6 +1245,7 @@ package func _unitStart(_ calendar: Calendar, _ unit: Calendar.Component, _ date
     case .month: wanted = [.year, .month]
     case .hour: wanted = [.year, .month, .day, .hour]
     case .minute: wanted = [.year, .month, .day, .hour, .minute]
+    case .second: wanted = [.year, .month, .day, .hour, .minute, .second]
     default: wanted = [.year, .month, .day]
     }
     return calendar.date(from: calendar.dateComponents(wanted, from: date))

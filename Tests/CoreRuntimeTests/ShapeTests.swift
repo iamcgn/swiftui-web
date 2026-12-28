@@ -527,6 +527,30 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
         #expect(color(render(Separator().fill(Color.red))) == color(render(Rectangle().fill(Color.red))))
         #expect(_StrokedShape<Rectangle>.role == .stroke && Separator.role == .separator && Rectangle.role == .fill)
     }
+
+    /// A shape sized with an anchor is placed by its path's own bounds
+    /// (`shape/composed-forms`).
+    @Test func aSizedShapeIsAnchoredByItsPathsBounds() {
+        let rect = CGRect(x: 0, y: 0, width: 80, height: 60)
+        let trailing = Circle().size(width: 40, height: 30, anchor: .bottomTrailing).path(in: rect).boundingRect
+        #expect(abs(trailing.minX - 50) < 0.01 && abs(trailing.maxX - 80) < 0.01 && abs(trailing.maxY - 60) < 0.01)
+        let leading = Circle().size(width: 40, height: 30, anchor: .topLeading).path(in: rect).boundingRect
+        #expect(abs(leading.minX) < 0.01 && abs(leading.minY) < 0.01)
+        let capsule = Capsule().size(width: 20, height: 12, anchor: UnitPoint(x: 0.25, y: 1)).path(in: rect).boundingRect
+        #expect(abs(capsule.minX - 15) < 0.01 && abs(capsule.maxY - 60) < 0.01)
+    }
+
+    /// A container-relative shape's own inset moves its edges in (`shape/fill-forms`).
+    @Test func aContainerRelativeShapesInsetMovesItsEdges() {
+        let renderer = HeadlessRenderer(size: CGSize(width: 100, height: 100))
+        renderer.mount(ContainerRelativeShape().inset(by: 4).fill(Color.red).frame(width: 56, height: 40)
+            .containerShape(RoundedRectangle(cornerRadius: 16)))
+        var box: CGRect?
+        for command in renderer.renderFrame().commands {
+            if case .fillPath(let path, _, _) = command { box = path.boundingRect }
+        }
+        #expect(box?.size == CGSize(width: 48, height: 32), "\(String(describing: box))")
+    }
 }
 #endif
 

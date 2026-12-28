@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/plot-axes",
+  "frames" : {
+    "areas" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 8,
+      "y" : 172
+    },
+    "bars" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "function" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 192,
+      "y" : 172
+    },
+    "lines" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "parametric" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 376,
+      "y" : 172
+    },
+    "points" : {
+      "height" : 156,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 336,
+    "width" : 560
+  }
+}

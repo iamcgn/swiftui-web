@@ -241,6 +241,9 @@ public enum TextMetricsRequests {
         }
         requests.append(TextMetricRequest(paragraph, defaultFont))
         for width: CGFloat in [150, 260, 400] { requests.append(TextMetricRequest(paragraph, defaultFont, width: width)) }
+        // layout/fixed-stack-cross-layouts: a text wider than its sibling in a fixed-size column.
+        requests.append(TextMetricRequest("Wrapping text that is wider than its sibling", defaultFont))
+        requests.append(TextMetricRequest("Wrapping text that is wider than its sibling", defaultFont, width: 120))
         for weight in ["semibold", "bold", "heavy"] { requests.append(TextMetricRequest("Bold", defaultFont(weight: weight))) }
         requests.append(TextMetricRequest("Weight", defaultFont(weight: "semibold")))
         // Bold trait per text style (text/bold-trait): record the candidate weights.
@@ -264,6 +267,11 @@ public enum TextMetricsRequests {
         for width: CGFloat in [100, 120, 134, 200, 300] { requests.append(TextMetricRequest(paragraph, defaultFont, width: width)) }
         for limit in [1, 2, 3, 10] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: limit))) }
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 260, options: .init(lineLimit: 1)))
+        // layout/padding-text: the paragraph inside 30 pt of padding in 260, and a word under
+        // negative padding offered nothing.
+        for limit in [1, 2] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 200, options: .init(lineLimit: limit))) }
+        requests.append(TextMetricRequest("Top", defaultFont, width: 8))
+        requests.append(TextMetricRequest("Top", defaultFont, width: 8, options: .init(lineLimit: 1)))
         for mode in ["head", "middle"] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 1, truncation: mode))) }
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 2, truncation: "middle")))
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 3, minimumLines: 1)))
@@ -271,6 +279,12 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(paragraph, .style("body"), width: 150, options: .init(lineSpacing: 4)))
         requests.append(TextMetricRequest(paragraph, .style("title"), width: 300))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 1)))
+        // customlayout/proposals: a text measured by a layout with small proposals.
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont))
+        for width: CGFloat in [20, 60] { requests.append(TextMetricRequest("A line of words to wrap", defaultFont, width: width)) }
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont, options: .init(lineLimit: 1)))
+        requests.append(TextMetricRequest("A line of words to wrap", defaultFont, width: 60, options: .init(lineLimit: 1)))
+        requests.append(TextMetricRequest("Fixed words to wrap", defaultFont))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 2, minimumLines: 2)))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(lineLimit: 4, minimumLines: 2)))
         requests.append(TextMetricRequest("Hello", defaultFont, options: .init(minimumLines: 3)))
@@ -837,6 +851,8 @@ extension TextMetricsRequests {
         for string in ["Account", "Preferences", "Fruit"] {
             requests.append(TextMetricRequest(string, .style("body", weight: "medium")))
         }
+        // The titles of toolbar buttons in the cancellation and confirmation placements, drawn in medium.
+        for string in ["Dismiss", "Save"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         requests.append(TextMetricRequest("Settings", .style("headline")))
         // The navigation bar of a pushed screen (ios/nav/push*): its title and the back button's label.
         requests.append(TextMetricRequest("Detail", .style("headline")))
