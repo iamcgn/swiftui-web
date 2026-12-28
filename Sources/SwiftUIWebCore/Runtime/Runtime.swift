@@ -227,6 +227,9 @@ public final class Runtime {
     package var _imageLoader: (any _ImageLoading)?
     /// `AsyncImage` views per URL still mounted (cancellation on the last unmount).
     package var imageLoadUses: [String: Int] = [:]
+    /// Loads that `AsyncImage(request:)` and `asyncImageURLSession(_:)` run through a URL
+    /// session, by request and session (API/AsyncImage.swift).
+    package var requestedImages: [RequestedImageKey: RequestedImageLoad] = [:]
     /// The host's rasteriser for recorded drawings (`UIImage.pngData()` inside a representable;
     /// hosted trees take it from the runtime).
     public var imageRasterizer: ImageRasterizer?

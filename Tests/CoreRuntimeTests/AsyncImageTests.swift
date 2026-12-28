@@ -6,6 +6,9 @@ import SwiftUIWebHeadless
 
 #if !os(WASI)
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @MainActor private final class FakeLoader: _ImageLoading {
     var states: [String: _ImageLoadState] = [:]
     var asked: [String] = []
@@ -17,7 +20,26 @@ import Foundation
     func cancel(_ url: String) { cancelled.append(url) }
 }
 
-@Suite @MainActor struct AsyncImageTests {
+
+/// A stand-in server: answers `images.test` with bytes that name the X-Test-Color header (gray
+/// without one), and records the requests it saw.
+private final class ColorImageProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var seen: [URLRequest] = []
+    static let lock = NSLock()
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "images.test" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.lock.withLock { Self.seen.append(request) }
+        let color = request.value(forHTTPHeaderField: "X-Test-Color") ?? "gray"
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("PNG-\(color)".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@Suite(.serialized) @MainActor struct AsyncImageTests {
     private func commands(_ runtime: Runtime) -> [String] { runtime.render(scale: 2).commands.map(\.description) }
 
     @Test func phasesFollowTheLoader() {
@@ -127,6 +149,58 @@ import Foundation
         animated.imageLoadDidFinish()
         animated.layout(in: CGSize(width: 200, height: 100))
         #expect(animated.isAnimating && animated.probeFrames["image"] != nil)
+    }
+
+    /// #1191: a request's headers and cache policy go with the load, through the session that
+    /// `asyncImageURLSession(_:)` sets; two requests for one URL with different headers load
+    /// apart and show different images. A plain request still loads by its URL.
+    @Test func requestsLoadThroughTheSessionWithTheirHeaders() async throws {
+        ColorImageProtocol.lock.withLock { ColorImageProtocol.seen = [] }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ColorImageProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let url = URL(string: "https://images.test/swatch.png")!
+        var red = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        red.setValue("red", forHTTPHeaderField: "X-Test-Color")
+        var blue = URLRequest(url: url)
+        blue.setValue("blue", forHTTPHeaderField: "X-Test-Color")
+        let loader = FakeLoader()
+        let runtime = Runtime()
+        runtime.imageLoader = loader
+        runtime.mount(HStack {
+            AsyncImage(request: red) { phase in if let image = phase.image { image._probe("red") } }
+            AsyncImage(request: blue) { phase in if let image = phase.image { image._probe("blue") } }
+            AsyncImage(url: url) { phase in if let image = phase.image { image._probe("gray") } }
+        }.asyncImageURLSession(session))
+        runtime.layout(in: CGSize(width: 300, height: 100))
+        for _ in 0..<250 where runtime.requestedImages.values.contains(where: { $0.state == .loading }) {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        func dataURL(_ text: String) -> String { "data:image/png;base64," + Data(text.utf8).base64EncodedString() }
+        #expect(runtime.requestedImages.count == 3)
+        #expect(runtime.requestedImages.values.allSatisfy { $0.state != .loading })
+        // The host's loader gets each answer's bytes, not the shared URL.
+        for color in ["red", "blue", "gray"] {
+            #expect(loader.asked.contains(dataURL("PNG-\(color)")), "\(color): \(loader.asked)")
+            loader.states[dataURL("PNG-\(color)")] = .loaded(pixelSize: CGSize(width: 10, height: 10))
+        }
+        #expect(!loader.asked.contains(url.absoluteString))
+        runtime.imageLoadDidFinish()
+        runtime.layout(in: CGSize(width: 300, height: 100))
+        #expect(runtime.probeFrames["red"] != nil && runtime.probeFrames["blue"] != nil && runtime.probeFrames["gray"] != nil)
+        let drawn = commands(runtime).filter { $0.hasPrefix("drawImage") }
+        #expect(drawn.contains { $0.contains(dataURL("PNG-red")) } && drawn.contains { $0.contains(dataURL("PNG-blue")) }, "\(drawn)")
+        // The server saw each request's header and the red one's cache policy.
+        let seen = ColorImageProtocol.lock.withLock { ColorImageProtocol.seen }
+        #expect(Set(seen.compactMap { $0.value(forHTTPHeaderField: "X-Test-Color") }) == ["red", "blue"])
+        #expect(seen.contains { $0.value(forHTTPHeaderField: "X-Test-Color") == "red" && $0.cachePolicy == .reloadIgnoringLocalCacheData })
+
+        // Without a session, a request that asks for nothing but its URL loads by the URL.
+        let plain = Runtime()
+        plain.imageLoader = loader
+        plain.mount(AsyncImage(request: URLRequest(url: URL(string: "https://example.test/plain.png")!)))
+        plain.layout(in: CGSize(width: 100, height: 100))
+        #expect(loader.asked.contains("https://example.test/plain.png") && plain.requestedImages.isEmpty)
     }
 }
 #endif
