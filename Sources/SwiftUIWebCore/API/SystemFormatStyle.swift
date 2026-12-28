@@ -12,6 +12,12 @@ package protocol _LiveDateFormatStyle: Hashable, Sendable {
     func _liveString(at date: Date) -> String
 }
 
+/// A format style of the clock's date whose output next changes at a date it can tell: a live
+/// text wakes then, not on a fixed second (a stopwatch's hundredths, #1224).
+package protocol _LiveNextChange: Sendable {
+    func _nextChange(after date: Date) -> Date?
+}
+
 // MARK: - Shared formatting
 
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
@@ -180,8 +186,9 @@ extension SystemFormatStyle {
 }
 
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-extension SystemFormatStyle.Timer: _LiveDateFormatStyle {
+extension SystemFormatStyle.Timer: _LiveDateFormatStyle, _LiveNextChange {
     package func _liveString(at date: Date) -> String { string(date) }
+    package func _nextChange(after date: Date) -> Date? { discreteInput(after: date) }
 }
 
 // MARK: - Stopwatch
@@ -260,8 +267,9 @@ extension SystemFormatStyle {
 }
 
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-extension SystemFormatStyle.Stopwatch: _LiveDateFormatStyle {
+extension SystemFormatStyle.Stopwatch: _LiveDateFormatStyle, _LiveNextChange {
     package func _liveString(at date: Date) -> String { string(date) }
+    package func _nextChange(after date: Date) -> Date? { discreteInput(after: date) }
 }
 
 // MARK: - Date offset
@@ -375,8 +383,9 @@ extension SystemFormatStyle {
 }
 
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-extension SystemFormatStyle.DateOffset: _LiveDateFormatStyle {
+extension SystemFormatStyle.DateOffset: _LiveDateFormatStyle, _LiveNextChange {
     package func _liveString(at date: Date) -> String { string(date) }
+    package func _nextChange(after date: Date) -> Date? { discreteInput(after: date) }
 }
 
 // MARK: - Date reference
@@ -476,8 +485,9 @@ extension SystemFormatStyle {
 }
 
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-extension SystemFormatStyle.DateReference: _LiveDateFormatStyle {
+extension SystemFormatStyle.DateReference: _LiveDateFormatStyle, _LiveNextChange {
     package func _liveString(at date: Date) -> String { string(date) }
+    package func _nextChange(after date: Date) -> Date? { discreteInput(after: date) }
 }
 
 // MARK: - FormatStyle names
@@ -532,8 +542,11 @@ extension FormatStyle where Self == SystemFormatStyle.DateReference {
 package final class _LiveFormattedText: Equatable, @unchecked Sendable {
     package let key: AnyHashable
     package let render: @Sendable (Date) -> String
-    package init(key: AnyHashable, render: @escaping @Sendable (Date) -> String) {
+    /// When the output next changes after a date, if the format can tell; else each second.
+    package let nextChange: (@Sendable (Date) -> Date?)?
+    package init(key: AnyHashable, nextChange: (@Sendable (Date) -> Date?)? = nil, render: @escaping @Sendable (Date) -> String) {
         self.key = key
+        self.nextChange = nextChange
         self.render = render
     }
     package static func == (lhs: _LiveFormattedText, rhs: _LiveFormattedText) -> Bool { lhs === rhs || lhs.key == rhs.key }
@@ -552,6 +565,8 @@ extension Text {
     }
 
     private static func liveText<L: _LiveDateFormatStyle>(_ style: L) -> _LiveFormattedText {
-        _LiveFormattedText(key: AnyHashable(style)) { date in style._liveString(at: date) }
+        var next: (@Sendable (Date) -> Date?)?
+        if let telling = style as? any _LiveNextChange { next = { date in telling._nextChange(after: date) } }
+        return _LiveFormattedText(key: AnyHashable(style), nextChange: next) { date in style._liveString(at: date) }
     }
 }
