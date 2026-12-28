@@ -66,29 +66,16 @@ import SwiftUIWebHeadless
     /// The nodes a hit test passes on the way down, with each one's frame and whether it
     /// clips the hit, for a failure's message.
     private func hitPath(_ runtime: Runtime, _ point: CGPoint) -> String {
-        var lines: [String] = []
-        func walk(_ node: ViewNode, _ local: CGPoint, _ depth: Int) {
-            guard depth < 40 else { return }
-            for child in node.paintOrderedChildren.reversed() {
-                guard let inner = child.hitTestPoint(fromParent: local) else { continue }
-                let inside = child.contains(inner)
-                guard inside || !child.clipsHitTesting else {
-                    lines.append("\(child.nodeDescription) clips at \(inner) in \(child.frame.size)")
-                    continue
-                }
-                if inside || child.paintOrderedChildren.isEmpty == false {
-                    lines.append("\(child.nodeDescription)\(inside ? "" : " (outside)")")
-                    walk(child, inner, depth + 1)
-                    return
-                }
-            }
-        }
-        for node in runtime.root.layoutChildren.reversed() {
-            guard let local = node.hitTestPoint(fromParent: point) else { continue }
-            walk(node, local, 0)
-            break
-        }
-        return lines.joined(separator: " > ")
+        guard let control = runtime.root.descendants(where: { $0 is StepperControlNode }).first else { return "no stepper" }
+        var chain: [ViewNode] = []
+        var current: ViewNode? = control
+        while let node = current { chain.append(node); current = node.parent }
+        return chain.reversed().map { node in
+            let origin = node.frameInRoot.origin
+            let local = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+            let reaches = node.hitTest(local, where: { $0 is StepperControlNode }) != nil
+            return "\(node.nodeDescription)[\(node.frame) clips:\(node.clipsHitTesting) contains:\(node.contains(local)) reaches:\(reaches)]"
+        }.joined(separator: " > ")
     }
 
     @Test func theMacStepperStillDimsWhenDisabled() {
