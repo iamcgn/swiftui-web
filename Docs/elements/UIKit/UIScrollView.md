@@ -13,7 +13,10 @@ collections pin its geometry at rest).
 `panGestureRecognizer`, `delegate` (`scrollViewDidScroll`, `WillBeginDragging`,
 `WillEndDragging(withVelocity:targetContentOffset:)`, `DidEndDragging(willDecelerate:)`,
 `WillBeginDecelerating`, `DidEndDecelerating`, `DidEndScrollingAnimation`,
-`DidChangeAdjustedContentInset`, and the zoom and scroll-to-top methods). Wheel
+`DidChangeAdjustedContentInset`, and the zoom and scroll-to-top methods). An animated
+`setContentOffset` whose content shrinks under it glides on from where the content is to the
+target clamped to the new range; one started from `scrollViewDidEndScrollingAnimation` (or
+any delegate call that ends a movement) runs and lands like any other. Wheel
 scrolling from the host reaches the innermost scroll view that can move.
 
 ## The delegate (2026-12-05)
