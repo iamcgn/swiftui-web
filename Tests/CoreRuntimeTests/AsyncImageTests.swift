@@ -177,7 +177,7 @@ private final class ColorImageProtocol: URLProtocol {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         func dataURL(_ text: String) -> String { "data:image/png;base64," + Data(text.utf8).base64EncodedString() }
-        #expect(runtime.requestedImages.count == 3)
+        #expect(runtime.requestedImages.count == 3, "\(runtime.requestedImages.keys.map(\.fields))")
         #expect(runtime.requestedImages.values.allSatisfy { $0.state != .loading })
         // The host's loader gets each answer's bytes, not the shared URL.
         for color in ["red", "blue", "gray"] {

@@ -212,9 +212,51 @@ extension Runtime {
 }
 
 /// A request and the session it loads through: the views that share both share the load.
+/// Equality reads the request's fields itself, since Linux's `URLRequest` equality leaves its
+/// headers out (two requests that differ only in a header would share one load).
 package struct RequestedImageKey: Hashable, Sendable {
     package let request: URLRequest
     package let session: ObjectIdentifier?
+
+    package init(request: URLRequest, session: ObjectIdentifier?) {
+        self.request = request
+        self.session = session
+    }
+
+    /// What the request asks for, field by field.
+    package var fields: RequestFields { RequestFields(request) }
+
+    package static func == (lhs: Self, rhs: Self) -> Bool { lhs.session == rhs.session && lhs.fields == rhs.fields }
+    package func hash(into hasher: inout Hasher) {
+        hasher.combine(session)
+        hasher.combine(fields)
+    }
+}
+
+/// A request's URL, method, headers, body, cache policy and timeout, compared as values.
+package struct RequestFields: Hashable, Sendable {
+    let url: String?
+    let method: String
+    let headers: [String: String]
+    let body: Data?
+    let cachePolicy: UInt
+    let timeout: Double
+
+    package init(_ request: URLRequest) {
+        url = request.url?.absoluteString
+        method = (request.httpMethod ?? "GET").uppercased()
+        headers = Dictionary((request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { _, last in last })
+        body = request.httpBody
+        cachePolicy = request.cachePolicy.rawValue
+        timeout = request.timeoutInterval
+    }
+
+    /// Whether the request asks for nothing but its URL: a GET with no headers or body, the
+    /// default cache policy and timeout.
+    package var isPlain: Bool {
+        method == "GET" && headers.isEmpty && body == nil
+            && cachePolicy == URLRequest.CachePolicy.useProtocolCachePolicy.rawValue && timeout == 60
+    }
 }
 
 /// One load run through a URL session for `AsyncImage`.

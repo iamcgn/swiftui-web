@@ -28,7 +28,7 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
         if let given = view.request {
             guard let url = given.url else { return nil }
             request = given
-            if session == nil, given == URLRequest(url: url) { return nil }
+            if session == nil, RequestFields(given).isPlain { return nil }
         } else {
             guard let url = view.url, session != nil else { return nil }
             request = URLRequest(url: url)
@@ -115,7 +115,7 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
     }
 
     override package func update(view: AsyncImage<Content>, environment: EnvironmentValues, force: Bool) {
-        let urlChanged = self.view.url != view.url || self.view.request != view.request
+        let urlChanged = self.view.url != view.url || self.view.request.map(RequestFields.init) != view.request.map(RequestFields.init)
             || self.environment._asyncImageURLSession !== environment._asyncImageURLSession
         self.view = view
         self.environment = environment
