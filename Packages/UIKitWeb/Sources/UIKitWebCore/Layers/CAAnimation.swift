@@ -133,7 +133,7 @@ open class CAAnimation {
 /// An animation of one of a layer's properties, named by key path.
 @preconcurrency @MainActor
 open class CAPropertyAnimation: CAAnimation {
-    public let keyPath: String?
+    open var keyPath: String?
     open var isAdditive = false
     open var isCumulative = false
 
@@ -151,11 +151,15 @@ open class CABasicAnimation: CAPropertyAnimation {
     open var byValue: Any?
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
-        guard let keyPath, let property = LayerKeyPath(keyPath) else { return [] }
+        // Run as a layer's action, one naming no key path animates the action's key.
+        guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         // Additive: the values are deltas from zero added to the model while it plays.
         let zero = model.zero
-        let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : property.current(of: layer))
+        // With no start of its own it starts from what shows now, or, run as an action, from
+        // what showed before the change.
+        let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
+        let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : shown)
         var to = toValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : model)
         if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: isAdditive ? zero : model) }) { to = from.adding(by) }
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: from, to: to)
@@ -273,7 +277,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
-        guard let keyPath, let property = LayerKeyPath(keyPath) else { return [] }
+        guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
         if let path, property.property == .position, property.component == .whole,

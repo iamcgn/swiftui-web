@@ -217,6 +217,25 @@ through the layer's `sublayerTransform` about its anchor. Under perspective a pa
 towards the viewer draws larger and further from the centre, and one behind the eye isn't
 drawn. `renderMode` `backToFront` draws the furthest particles first.
 
+## Layer actions (2026-12-28)
+
+`Layers/CAAction.swift`, modelled on Core Animation's documented behaviour, not measured. When
+an animatable property of a standalone layer changes outside a transaction that disables
+actions, the layer asks `action(forKey:)` with the property's name (`opacity`, `position`,
+`bounds`, `transform`, `backgroundColor` and the rest the implicit animations cover). That asks
+the delegate's `action(for:forKey:)`, then the `actions` dictionary, then the class's
+`defaultAction(forKey:)` (none by default); nil from one looks at the next, and an `NSNull`
+stops the search with no action, so the change shows at once. With none of them it gives the
+implicit animation (a `CABasicAnimation` for the key, the transaction's duration), which runs
+under the transaction as before; a subclass can override `action(forKey:)` itself. Any other
+action is run with `run(forKey:object:arguments:)`: an animation adds itself to the layer under
+the key, animating that key when it names no key path, and starting from what the layer showed
+before the change when it gives no `fromValue`. `UIView.action(for:forKey:)` gives `NSNull`
+outside an animation block, so a sublayer a view is made the delegate of doesn't animate
+implicitly, as in UIKit; a view's own layer animates only in blocks either way. Open: the
+`style` dictionary, and the actions iOS asks for other events (`contents`, `sublayers`,
+`onOrderIn`, `onOrderOut`).
+
 ## CAReplicatorLayer (2026-12-28)
 
 A replicator draws its sublayers `instanceCount` times (none at 0 or below), modelled on Core
