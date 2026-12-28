@@ -46,6 +46,7 @@ extension CALayer {
         let border: RGBA? = animating ? presented(.borderColor, model: .color(borderColor.flatMap { RGBA(cgColor: $0) })).color : borderColor.flatMap { RGBA(cgColor: $0) }
         isCommitted = true
         guard !isHidden, opacity > 0 else { return }
+        if view == nil { layoutIfNeeded() }
         displayIfNeeded()
         let effective = view?.effectiveStyle(style) ?? style
         // The layer's origin in the superlayer's space, without the transform.
@@ -202,6 +203,7 @@ extension CALayer {
         #else
         let paintedContents = false
         #endif
+        if !paintedContents, let drawn = drawnContent { paintDrawnContent(drawn, into: &list, context: child, rect: rect, size: bounds.size) }
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows
         // through its frame, cleared here, under its subviews and what is painted after it.
@@ -240,6 +242,20 @@ extension CALayer {
     /// CoreAnimation's rounded rectangle with a radius past half a side: the quarter arcs are
     /// laid out as if they fit, the straight edges run backwards, and the nonzero fill of the
     /// crossing path is a lens.
+    /// What `draw(in:)` drew, at the layer's place; drawn at another size than the bounds have
+    /// now, it is stretched to them when the gravity resizes.
+    private func paintDrawnContent(_ drawn: (commands: [DisplayCommand], size: CGSize), into list: inout DisplayList, context: PaintContext, rect: CGRect, size: CGSize) {
+        let commands = UIView.DrawingCache.translated(drawn.commands, by: context.origin)
+        let stretch = contentsGravity == .resize && drawn.size != size && drawn.size.width > 0 && drawn.size.height > 0
+        guard stretch else { list.commands.append(contentsOf: commands); return }
+        list.append(.save)
+        list.append(.concat(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: size.width / drawn.size.width, y: size.height / drawn.size.height)
+            .translatedBy(x: -rect.minX, y: -rect.minY)))
+        list.commands.append(contentsOf: commands)
+        list.append(.restore)
+    }
+
     static func unclampedCornerPath(_ rect: CGRect, radius r: CGFloat) -> Path {
         let k: CGFloat = 0.5522847498 * r
         var path = Path()

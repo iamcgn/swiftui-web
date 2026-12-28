@@ -174,6 +174,26 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
   pentagram (even-odd), an arc path filled and stroked, a rotated box with an ellipse cut out
   match the simulator.
 
+## Layers that draw themselves (2026-12-28)
+
+A layer that isn't a view's draws its own content, modelled on Core Animation's documented
+behaviour, not measured: when it needs display (`setNeedsDisplay`, and a new layer's first
+frame), `display()` asks the delegate's `display(_:)`, then `draw(in:)` records into a context
+whose origin is the top left of the layer's bounds, as on iOS (UIKit drawing goes there once the
+context is pushed with `UIGraphicsPushContext`). A `CALayer` subclass overrides `draw(in:)`; the
+default asks the delegate's `draw(_:in:)` after `layerWillDraw(_:)`. A view's layer whose class
+overrides `draw(in:)` draws that too, in place of nothing (its view's `draw(_:)` is separate).
+The drawing is the layer's content: under its sublayers and border, hidden by `contents` when
+that is set. When only the size changes the drawing is kept and stretched to the new bounds
+(only the `resize` gravity stretches; the others keep its size), unless
+`needsDisplayOnBoundsChange` draws it again at the new size; a repaint the layer asks for
+for another reason, in the same frame, draws it again too. Such a layer also lays out its
+sublayers before it paints whenever its size changes, a sublayer is added or taken away, or
+`setNeedsLayout()` asks: `layoutSublayers()`, whose default asks the delegate's
+`layoutSublayers(of:)` (`layoutIfNeeded()` runs it at once, and `needsLayout()` says whether it
+is due). A view's layer leaves its layout to its view. The delegate's requirements are each
+optional; `action(for:forKey:)` isn't asked.
+
 ## Images (2026-10-09, `uikit/imageview/modes`, `uikit/imageview/tints`)
 
 `Controls/UIImageView.swift`. `UIImage(data:scale:)` reads the PNG or JPEG header for the
