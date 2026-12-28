@@ -178,6 +178,12 @@ final class UIViewAnimationGroup {
     var timeOffset: Double = 0
     /// An animation with a speed of 0: its clock stands at `timeOffset` and it never ends.
     var isFrozen = false
+    /// A Core Animation with a negative speed: its own time starts at `timeOffset` and runs
+    /// back towards 0, so the run plays backwards from there and ends when it reaches the
+    /// start. While its time stands past the run's end it shows the end only when it fills
+    /// forwards (`fillsForwards`), and the model otherwise.
+    var playsBackwards = false
+    var fillsForwards = false
     struct Entry {
         weak var layer: CALayer?
         let property: AnimatableProperty
@@ -225,6 +231,12 @@ final class UIViewAnimationGroup {
 
     /// The linear position in the cycle when the clock reads `time`.
     private func cycleFraction(at time: Double) -> Double {
+        if playsBackwards {
+            let local = backwardTime(at: time)
+            guard duration > 0 else { return local > 0 ? 1 : 0 }
+            if local >= totalDuration { return cyclePosition(atTime: totalDuration, endingACycle: true) }
+            return cyclePosition(atTime: max(0, local), endingACycle: false)
+        }
         guard duration > 0 else { return time >= delay ? 1 : 0 }
         if !isFrozen, time >= delay + totalDuration {
             guard timeOffset != 0 else { return autoreverses ? 0 : 1 }
@@ -244,6 +256,10 @@ final class UIViewAnimationGroup {
         return min(1, max(0, fraction))
     }
 
+    /// A backwards run's own time when the clock reads `time`: `timeOffset`, less what has
+    /// played since the delay.
+    private func backwardTime(at time: Double) -> Double { timeOffset - max(0, time - delay) }
+
     /// The whole run: the duration times the repeats (twice each when autoreversing).
     var totalDuration: Double {
         guard repeatCount.isFinite else { return .infinity }
@@ -251,7 +267,11 @@ final class UIViewAnimationGroup {
     }
 
     /// Done once every layer's clock has run the whole of it.
-    var isFinished: Bool { !isFrozen && clocks.values.reduce(elapsed, min) >= delay + totalDuration }
+    var isFinished: Bool {
+        guard !isFrozen else { return false }
+        let time = clocks.values.reduce(elapsed, min)
+        return playsBackwards ? backwardTime(at: time) <= 0 : time >= delay + totalDuration
+    }
 
     /// The layer whose clock runs the group: its first entry's (a Core Animation's own layer).
     /// Its time is `elapsed`; each other layer in a block keeps its own time in `clocks`, since
@@ -408,6 +428,7 @@ final class UIViewAnimationGroup {
         guard let entry = entries.first(where: { $0.layer === layer && $0.property == property }) else { return nil }
         let time = elapsed(for: layer)
         if !fillsBackwards, time < delay { return nil }
+        if playsBackwards, !fillsForwards, backwardTime(at: time) > totalDuration { return nil }
         // The entry's own window of the cycle, eased by its curve (or the group's).
         let cycle = cycleFraction(at: time)
         let local = entry.end > entry.start ? min(1, max(0, (cycle - entry.start) / (entry.end - entry.start))) : 1

@@ -1,0 +1,63 @@
+{
+  "fixture" : "effects\/shadow-shapes",
+  "frames" : {
+    "canvas" : {
+      "height" : 70,
+      "width" : 90,
+      "x" : 235,
+      "y" : 150
+    },
+    "circular" : {
+      "height" : 30,
+      "width" : 80,
+      "x" : 235,
+      "y" : 60
+    },
+    "group" : {
+      "height" : 240,
+      "width" : 470,
+      "x" : 5,
+      "y" : 10
+    },
+    "long" : {
+      "height" : 30,
+      "width" : 80,
+      "x" : 45,
+      "y" : 60
+    },
+    "rounded" : {
+      "height" : 30,
+      "width" : 80,
+      "x" : 355,
+      "y" : 60
+    },
+    "slanted" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 135,
+      "y" : 170
+    },
+    "tall" : {
+      "height" : 70,
+      "width" : 30,
+      "x" : 165,
+      "y" : 40
+    },
+    "text" : {
+      "height" : 33,
+      "width" : 80,
+      "x" : 365,
+      "y" : 168.5
+    },
+    "turned" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 35,
+      "y" : 170
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 480
+  }
+}

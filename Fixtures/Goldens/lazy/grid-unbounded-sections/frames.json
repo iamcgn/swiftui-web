@@ -1,0 +1,249 @@
+{
+  "fixture" : "lazy\/grid-unbounded-sections",
+  "frames" : {
+    "a0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 80,
+      "y" : 77
+    },
+    "a1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 118,
+      "y" : 77
+    },
+    "a2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 80,
+      "y" : 95
+    },
+    "a3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 118,
+      "y" : 95
+    },
+    "a4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 80,
+      "y" : 113
+    },
+    "b0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 206.5,
+      "y" : 77
+    },
+    "b1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 275.5,
+      "y" : 77
+    },
+    "b2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 206.5,
+      "y" : 95
+    },
+    "b3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 275.5,
+      "y" : 95
+    },
+    "b4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 206.5,
+      "y" : 113
+    },
+    "c0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 325,
+      "y" : 77
+    },
+    "c1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 347,
+      "y" : 77
+    },
+    "c2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 325,
+      "y" : 95
+    },
+    "c3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 347,
+      "y" : 95
+    },
+    "c4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 325,
+      "y" : 113
+    },
+    "columns" : {
+      "height" : 74,
+      "width" : 320,
+      "x" : 40,
+      "y" : 63
+    },
+    "d0" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 84,
+      "y" : 161.5
+    },
+    "d1" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 84,
+      "y" : 210.5
+    },
+    "d2" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 108,
+      "y" : 161.5
+    },
+    "d3" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 108,
+      "y" : 210.5
+    },
+    "d4" : {
+      "height" : 12,
+      "width" : 20,
+      "x" : 132,
+      "y" : 161.5
+    },
+    "fixedWide" : {
+      "height" : 64,
+      "width" : 130,
+      "x" : 40,
+      "y" : 63
+    },
+    "flexFooter" : {
+      "height" : 6,
+      "width" : 20,
+      "x" : 237,
+      "y" : 131
+    },
+    "flexNarrow" : {
+      "height" : 64,
+      "width" : 36,
+      "x" : 324,
+      "y" : 63
+    },
+    "flexWide" : {
+      "height" : 74,
+      "width" : 130,
+      "x" : 182,
+      "y" : 63
+    },
+    "flexWideHeader" : {
+      "height" : 10,
+      "width" : 110,
+      "x" : 192,
+      "y" : 63
+    },
+    "fourthCell" : {
+      "height" : 14,
+      "width" : 50,
+      "x" : 186,
+      "y" : 165
+    },
+    "m0" : {
+      "height" : 14,
+      "width" : 40,
+      "x" : 242.5,
+      "y" : 147
+    },
+    "m1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 283.5,
+      "y" : 147
+    },
+    "m2" : {
+      "height" : 14,
+      "width" : 26,
+      "x" : 302.5,
+      "y" : 147
+    },
+    "mixed" : {
+      "height" : 14,
+      "width" : 94,
+      "x" : 236,
+      "y" : 147
+    },
+    "narrowCell" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 205,
+      "y" : 147
+    },
+    "narrowHeader" : {
+      "height" : 10,
+      "width" : 16,
+      "x" : 334,
+      "y" : 63
+    },
+    "rows" : {
+      "height" : 90,
+      "width" : 260,
+      "x" : 70,
+      "y" : 147
+    },
+    "rowsTall" : {
+      "height" : 90,
+      "width" : 82,
+      "x" : 70,
+      "y" : 147
+    },
+    "tallHeader" : {
+      "height" : 70,
+      "width" : 10,
+      "x" : 70,
+      "y" : 157
+    },
+    "thirdCell" : {
+      "height" : 14,
+      "width" : 20,
+      "x" : 167,
+      "y" : 165
+    },
+    "uneven" : {
+      "height" : 32,
+      "width" : 60,
+      "x" : 164,
+      "y" : 147
+    },
+    "wideCell" : {
+      "height" : 14,
+      "width" : 40,
+      "x" : 157,
+      "y" : 147
+    },
+    "wideHeader" : {
+      "height" : 10,
+      "width" : 110,
+      "x" : 50,
+      "y" : 63
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 400
+  }
+}

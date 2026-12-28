@@ -1,0 +1,69 @@
+{
+  "fixture" : "charts\/axis-value-forms",
+  "frames" : {
+    "dateReversed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 464
+    },
+    "logDecade" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 16
+    },
+    "logFixed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 16
+    },
+    "minStride" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 128
+    },
+    "minStrideCount" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 128
+    },
+    "noRoundLow" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 240
+    },
+    "noRoundUp" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 240
+    },
+    "strideDecimals" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 168,
+      "y" : 352
+    },
+    "strideHalf" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 352
+    },
+    "xReversed" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 16,
+      "y" : 464
+    }
+  },
+  "size" : {
+    "height" : 580,
+    "width" : 320
+  }
+}

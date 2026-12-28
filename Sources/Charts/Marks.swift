@@ -22,15 +22,18 @@ extension _RecordMark {
 }
 
 extension _MarkRecord {
-    mutating func setX<V: Plottable>(_ v: PlottableValue<V>) { x = v.plotValue; xLabel = v.label; xUnit = v.unit }
-    mutating func setY<V: Plottable>(_ v: PlottableValue<V>) { y = v.plotValue; yLabel = v.label; yUnit = v.unit }
+    mutating func setX<V: Plottable>(_ v: PlottableValue<V>) { x = v.plotValue; xLabel = v.label; xUnit = v.unit; xWhole = Self.isWhole(V.self) }
+    mutating func setY<V: Plottable>(_ v: PlottableValue<V>) { y = v.plotValue; yLabel = v.label; yUnit = v.unit; yWhole = Self.isWhole(V.self) }
     mutating func setZ<V: Plottable>(_ v: PlottableValue<V>) { z = v.plotValue; zLabel = v.label }
     mutating func setXRange<V: Plottable>(_ start: PlottableValue<V>, _ end: PlottableValue<V>) {
-        xStart = start.plotValue; xEnd = end.plotValue; xLabel = start.label
+        xStart = start.plotValue; xEnd = end.plotValue; xLabel = start.label; xWhole = Self.isWhole(V.self)
     }
     mutating func setYRange<V: Plottable>(_ start: PlottableValue<V>, _ end: PlottableValue<V>) {
-        yStart = start.plotValue; yEnd = end.plotValue; yLabel = start.label
+        yStart = start.plotValue; yEnd = end.plotValue; yLabel = start.label; yWhole = Self.isWhole(V.self)
     }
+    /// Whether a plottable type's values are whole numbers (`Int` and its kin), whose axis is
+    /// never marked between them.
+    static func isWhole<V: Plottable>(_: V.Type) -> Bool { V.PrimitivePlottable.self is any BinaryInteger.Type }
 }
 
 /// A bar: a band on one axis and a value (or range) on the other.

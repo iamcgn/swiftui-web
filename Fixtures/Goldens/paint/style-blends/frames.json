@@ -1,0 +1,57 @@
+{
+  "fixture" : "paint\/style-blends",
+  "frames" : {
+    "background" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "faded" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "foreground" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 100
+    },
+    "gradient" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 20
+    },
+    "multiply" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "screen" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "shadowed" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 100
+    },
+    "stroke" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 420
+  }
+}

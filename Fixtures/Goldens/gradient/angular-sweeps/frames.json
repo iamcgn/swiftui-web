@@ -1,0 +1,15 @@
+{
+  "fixture" : "gradient\/angular-sweeps",
+  "frames" : {
+    "stack" : {
+      "height" : 118,
+      "width" : 430,
+      "x" : 5,
+      "y" : 5
+    }
+  },
+  "size" : {
+    "height" : 128,
+    "width" : 440
+  }
+}

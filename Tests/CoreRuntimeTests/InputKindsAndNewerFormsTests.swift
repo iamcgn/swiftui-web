@@ -120,9 +120,10 @@ import SwiftUIWebHeadless
         let present = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds)
         let absent = Anchor<CGRect?>.Source(nil as Anchor<CGRect>.Source?)
         let frame = CGRect(x: 10, y: 20, width: 30, height: 40)
-        #expect(present.make(frame).rootValue == frame)
-        #expect(present.make(frame).value(relativeTo: CGPoint(x: 10, y: 20)) == CGRect(x: 0, y: 0, width: 30, height: 40))
-        #expect(absent.make(frame).rootValue == nil)
+        let toRoot = CGAffineTransform(translationX: frame.minX, y: frame.minY)
+        #expect(present.make(frame.size, toRoot).rootValue == frame)
+        #expect(present.make(frame.size, toRoot).value(in: toRoot) == CGRect(x: 0, y: 0, width: 30, height: 40))
+        #expect(absent.make(frame.size, toRoot).rootValue == nil)
     }
 }
 #endif

@@ -10,6 +10,8 @@ import SwiftUIWebHeadless
 @Suite @MainActor struct CanvasPorterDuffTests {
     private func commands(_ renderer: @escaping (inout GraphicsContext, CGSize) -> Void) -> [String] {
         let runtime = Runtime()
+        let system13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
+        runtime.textEngine = RecordedTextEngine(entries: [RecordedTextEngine.key(font: system13, width: nil, string: "Hi"): .init(width: 14, height: 16, firstBaseline: 13, lastBaseline: 13)])
         runtime.mount(Canvas(renderer: renderer).frame(width: 200, height: 100))
         runtime.layout(in: CGSize(width: 200, height: 100))
         return runtime.render(scale: 2).commands.map(\.description)
@@ -54,6 +56,31 @@ import SwiftUIWebHeadless
             }
             #expect(!painted.contains { $0.hasPrefix("clipPath(") } && painted.contains { $0.hasPrefix("fillPath(") }, "\(mode): \(painted)")
         }
+    }
+
+    /// `clear` erases under a gradient's whole shape and a text's whole blend box, and the modes
+    /// that change the canvas where the source is clear work on a text's box of four font sizes
+    /// about the baseline (`canvas/blend-sources`).
+    @Test func clearErasesWholeSourcesAndTextBlendsInItsBox() {
+        let gradient = commands { context, _ in
+            var blended = context
+            blended.blendMode = .clear
+            blended.fill(circle, with: .linearGradient(Gradient(colors: [red, red.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 10, y: 0)))
+        }
+        #expect(gradient.contains { $0.hasPrefix("fillPath(") } && !gradient.contains { $0.hasPrefix("fillGradient(") }, "\(gradient)")
+        let erased = commands { context, _ in
+            var blended = context
+            blended.blendMode = .clear
+            blended.draw(Text("Hi"), at: CGPoint(x: 100, y: 50))
+        }
+        #expect(erased.contains { $0.hasPrefix("fillPath(") } && !erased.contains { $0.hasPrefix("drawText(") }, "\(erased)")
+        let copied = commands { context, _ in
+            var blended = context
+            blended.blendMode = .copy
+            blended.draw(Text("Hi"), at: CGPoint(x: 100, y: 50))
+        }
+        // The blend group's box is 52 pt tall (four sizes of 13 pt), whatever the line's own height.
+        #expect(copied.contains { $0.hasPrefix("beginBlend(") && $0.contains("52") } && copied.contains { $0.hasPrefix("drawText(") }, "\(copied)")
     }
 
     /// The destination is the canvas's own drawing, as in SwiftUI: a canvas that blends with a

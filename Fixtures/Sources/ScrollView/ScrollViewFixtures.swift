@@ -209,6 +209,45 @@ public enum ScrollViewFixtures {
         ScrollToRows(model: model)
     }
 
-    public static let all: [Fixture] = [vertical, verticalOverflow, horizontal, both, narrowContent, wideContent, text,
+    struct ShadowRow: View {
+        var body: some View {
+            HStack(spacing: 12) {
+                ForEach(0..<6, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 6).fill(Color.blue).frame(width: 50, height: 30).shadow(color: .black.opacity(0.6), radius: 6)
+                }
+            }
+        }
+    }
+
+    struct BandColumn: View {
+        var body: some View {
+            VStack(spacing: 4) {
+                ForEach(0..<6, id: \.self) { i in
+                    Color(red: 0.2, green: 0.5, blue: Double(i) / 6).frame(width: 60, height: 20)
+                }
+            }
+        }
+    }
+
+    /// `scrollClipDisabled` (`scroll/clip-disabled`): a row's shadows past the scroll view's
+    /// edges with and without it, content longer than the view drawn past it, `clipped()` set
+    /// outside, and the modifier turned off again.
+    public static let clipDisabled = Fixture("scroll/clip-disabled", size: CGSize(width: 420, height: 300)) {
+        VStack(spacing: 24) {
+            ScrollView(.horizontal) { ShadowRow() }.frame(width: 200).probe("clipped")
+            ScrollView(.horizontal) { ShadowRow() }.scrollClipDisabled().frame(width: 200).probe("open")
+            HStack(alignment: .top, spacing: 24) {
+                ScrollView { BandColumn() }.scrollClipDisabled().frame(height: 50).probe("tallOpen")
+                ScrollView { BandColumn() }.scrollClipDisabled().frame(height: 50).clipped().probe("tallClipped")
+                ScrollView { BandColumn() }.scrollClipDisabled(false).frame(height: 50).probe("tallOff")
+                ScrollView { BandColumn() }.scrollClipDisabled().frame(height: 50).border(Color.red).probe("tallBorder")
+            }
+            .frame(height: 150, alignment: .top)
+        }
+        .scrollIndicators(.hidden)
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [clipDisabled, vertical, verticalOverflow, horizontal, both, narrowContent, wideContent, text,
                                         inStack, padding, anchorBottom, modifiers, children, long, scrollTo]
 }

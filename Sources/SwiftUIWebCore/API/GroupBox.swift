@@ -205,7 +205,7 @@ package struct _GroupBoxSpacing: ViewModifier {
 
 @MainActor
 package final class GroupBoxSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _GroupBoxSpacing> {
-    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
+    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing.plain }
 }
 
 /// A view that asks nothing of the views above and below it, so in a row its neighbours'

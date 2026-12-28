@@ -1,0 +1,57 @@
+{
+  "fixture" : "shape\/composed-forms",
+  "frames" : {
+    "cornerSize" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 100
+    },
+    "dashed" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "normalized" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "scaledTurned" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "sized" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "transformed" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 20
+    },
+    "turnedScaled" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 20
+    },
+    "twoRadii" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 100
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 420
+  }
+}

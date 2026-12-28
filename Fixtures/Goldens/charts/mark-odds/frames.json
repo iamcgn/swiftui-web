@@ -1,0 +1,69 @@
+{
+  "fixture" : "charts\/mark-odds",
+  "frames" : {
+    "alphaTwo" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 192,
+      "y" : 110
+    },
+    "dodgedRows" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "rectangles" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 8,
+      "y" : 110
+    },
+    "slopeFifth" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 416,
+      "y" : 212
+    },
+    "slopeFive" : {
+      "height" : 100,
+      "width" : 136,
+      "x" : 272,
+      "y" : 212
+    },
+    "spanFixed" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "spanRatio" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "stack" : {
+      "height" : 320,
+      "width" : 560,
+      "x" : 0,
+      "y" : 0
+    },
+    "tensionNegative" : {
+      "height" : 94,
+      "width" : 176,
+      "x" : 376,
+      "y" : 110
+    },
+    "tensionOver" : {
+      "height" : 100,
+      "width" : 256,
+      "x" : 8,
+      "y" : 212
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 560
+  }
+}

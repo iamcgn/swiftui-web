@@ -239,10 +239,7 @@ package enum _DateText {
             let seconds = date.timeIntervalSince(context.now)
             return (seconds < 0 ? "-" : "+") + unitString(abs(seconds))
         case .timer:
-            let seconds = Int(abs(date.timeIntervalSince(context.now)).rounded(.down))
-            let hours = seconds / 3600, minutes = (seconds % 3600) / 60, rest = seconds % 60
-            let two = { (value: Int) in value < 10 ? "0\(value)" : "\(value)" }
-            return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
+            return clock(abs(date.timeIntervalSince(context.now)), showsHours: true)
         }
     }
 
@@ -254,11 +251,20 @@ package enum _DateText {
         if moment < interval.lowerBound { moment = interval.lowerBound }
         if moment > interval.upperBound { moment = interval.upperBound }
         let elapsed = countsDown ? interval.upperBound.timeIntervalSince(moment) : moment.timeIntervalSince(interval.lowerBound)
-        let seconds = Int(max(0, elapsed).rounded(.down))
+        return clock(max(0, elapsed), showsHours: showsHours)
+    }
+
+    /// A count of seconds as "1:05:09" or "5:09". The count stays a `Double` until it is cut
+    /// into hours or minutes: `Int` is 32 bits on wasm, and the seconds to a date 70 years
+    /// off (`Date.distantPast`) are past it.
+    private static func clock(_ elapsed: Double, showsHours: Bool) -> String {
+        let total = elapsed.rounded(.down)
         let two = { (value: Int) in value < 10 ? "0\(value)" : "\(value)" }
-        let hours = showsHours ? seconds / 3600 : 0
-        let minutes = showsHours ? (seconds % 3600) / 60 : seconds / 60
-        let rest = seconds % 60
+        let capped = { (value: Double) in Int(max(0, min(Double(Int.max), value))) }
+        let hours = showsHours ? capped((total / 3600).rounded(.down)) : 0
+        let afterHours = total - Double(hours) * 3600
+        let minutes = capped((afterHours / 60).rounded(.down))
+        let rest = capped(afterHours - Double(minutes) * 60)
         return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
     }
 

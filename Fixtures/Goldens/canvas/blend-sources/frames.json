@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/blend-sources",
+  "frames" : {
+    "canvas" : {
+      "height" : 172,
+      "width" : 330,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 172,
+    "width" : 330
+  }
+}

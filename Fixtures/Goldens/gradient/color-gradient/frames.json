@@ -1,0 +1,33 @@
+{
+  "fixture" : "gradient\/color-gradient",
+  "frames" : {
+    "plain" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 34,
+      "y" : 170
+    },
+    "red" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 13,
+      "y" : 12
+    },
+    "stack" : {
+      "height" : 206,
+      "width" : 394,
+      "x" : 13,
+      "y" : 12
+    },
+    "tall" : {
+      "height" : 90,
+      "width" : 30,
+      "x" : 21,
+      "y" : 66
+    }
+  },
+  "size" : {
+    "height" : 230,
+    "width" : 420
+  }
+}

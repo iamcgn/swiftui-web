@@ -1,0 +1,39 @@
+{
+  "fixture" : "shape\/trim-forms",
+  "frames" : {
+    "backwards" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 80
+    },
+    "miter1" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 134
+    },
+    "rect" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 26
+    },
+    "stack" : {
+      "height" : 172,
+      "width" : 430,
+      "x" : 5,
+      "y" : 14
+    },
+    "trimFill" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 367,
+      "y" : 134
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 440
+  }
+}

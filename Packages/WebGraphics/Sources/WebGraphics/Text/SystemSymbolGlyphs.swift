@@ -684,7 +684,7 @@ engine.combustion|cog|0
 envelope|mail|0
 envelope.arrow.triangle.branch|mail|0
 envelope.badge|mail-warning|0
-envelope.fill|mail|1
+envelope.fill|mail|2
 envelope.open|mail-open|0
 envelope.open.fill|mail-open|1
 equal|equal|0
@@ -839,7 +839,7 @@ hourglass|hourglass|0
 hourglass.bottomhalf.filled|hourglass|0
 house|house|0
 house.circle|house|0
-house.fill|house|0
+house.fill|house|2
 house.lodge|house|0
 humidity|droplets|0
 hurricane|tornado|0

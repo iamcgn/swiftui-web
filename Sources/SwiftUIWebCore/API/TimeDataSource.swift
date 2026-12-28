@@ -56,7 +56,8 @@ extension Text {
     public init<V, F: FormatStyle>(_ source: TimeDataSource<V>, format: F) where F.FormatInput == V, F.FormatOutput == String {
         let held = _HeldFormat(format)
         let value = source._value
-        self.init(storage: .live(_LiveFormattedText(key: AnyHashable([AnyHashable(source._key), AnyHashable(format)])) { now in
+        self.init(storage: .live(_LiveFormattedText(key: AnyHashable([AnyHashable(source._key), AnyHashable(format)]),
+                                                    nextChange: Self.nextChange(source, format)) { now in
             held.style.format(value(now))
         }))
     }
@@ -66,8 +67,16 @@ extension Text {
     public init<V, F: FormatStyle>(_ source: TimeDataSource<V>, format: F) where F.FormatInput == V, F.FormatOutput == AttributedString {
         let held = _HeldFormat(format)
         let value = source._value
-        self.init(storage: .live(_LiveFormattedText(key: AnyHashable([AnyHashable(source._key), AnyHashable(format)])) { now in
+        self.init(storage: .live(_LiveFormattedText(key: AnyHashable([AnyHashable(source._key), AnyHashable(format)]),
+                                                    nextChange: Self.nextChange(source, format)) { now in
             String(held.style.format(value(now)).characters)
         }))
+    }
+
+    /// When the current date's text next changes, for a system format style that can tell (a
+    /// stopwatch's hundredths, a timer's seconds); the other sources and formats wake each second.
+    private static func nextChange<V, F: FormatStyle>(_ source: TimeDataSource<V>, _ format: F) -> (@Sendable (Date) -> Date?)? {
+        guard case .currentDate = source._key, let style = format as? any _LiveNextChange else { return nil }
+        return { now in style._nextChange(after: now) }
     }
 }

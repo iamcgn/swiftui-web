@@ -17,28 +17,21 @@ on:
   # at once; the nightly run on main checks the size budgets and publishes as the push run did.
   schedule:
     - cron: '0 8 * * *'
-  # A pull request builds the page only when it changes the page itself. The deploy job is not a
-  # required check, and each build holds the laptop's laptop-ci runner for about 20 minutes, so a
-  # change elsewhere (Sources, Packages, Apps) waits for the nightly deploy, which checks the
-  # budgets (Gallery, Progress) and publishes. Most parity PRs update the generated numbers of the
-  # progress page (ProgressData.swift) and the landing page (SupportData.swift) and nothing else
-  # of the page: that alone builds nothing either (Dec 27: the landing page's generated file
-  # alone started a 25-minute build on every parity PR, about half of laptop-ci's day).
-  # Closing or merging the pull request starts a run that does nothing but take the PR's
-  # concurrency group, which cancels a build still waiting in the laptop's queue (Dec 27: a merged
-  # PR's build held laptop-ci for half an hour, six hours after the merge).
+  # Every pull request event starts a run, and a cheap job on GitHub's Linux machines decides
+  # whether the site needs building: only when the pull request changes the page itself. The
+  # deploy job is not a required check, and each build holds the laptop's laptop-ci runner for
+  # about 20 minutes, so a change elsewhere (Sources, Packages, Apps) waits for the nightly
+  # deploy, which checks the budgets (Gallery, Progress) and publishes. Most parity PRs update
+  # the generated numbers of the progress page (ProgressData.swift) and the landing page
+  # (SupportData.swift) and nothing else of the page: that alone builds nothing either (Dec 27:
+  # the landing page's generated file alone started a 25-minute build on every parity PR, about
+  # half of laptop-ci's day). The check is a job and not a paths filter, so that every event,
+  # closing or merging included, takes the PR's concurrency group and cancels a build still
+  # waiting in the laptop's queue, even when the pull request no longer changes the page
+  # (#1340; Dec 27: a merged PR's build held laptop-ci for half an hour, six hours after the
+  # merge).
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths:
-      - Examples/Landing/**
-      - '!Examples/Landing/Sources/Landing/SupportData.swift'
-      - Examples/Gallery/**
-      - Examples/Progress/**
-      - '!Examples/Progress/Sources/Progress/ProgressData.swift'
-      - scripts/build-landing.sh
-      - scripts/deploy-landing.sh
-      - scripts/assets.py
-      - .github/workflows/landing.yml
   workflow_dispatch:
 concurrency:
   # One deploy at a time on main; a pull request's build only replaces its own earlier one. A
@@ -54,9 +47,42 @@ permissions:
 env:
   SWIFT_VERSION: "6.4.4"
 jobs:
+  changes:
+    # Whether this run builds the site: always on main (nightly or manual), never for a closed
+    # pull request, and otherwise only when the pull request changes one of the page's files.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      page: ${{ steps.check.outputs.page }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          page=false
+          if [ "$EVENT" != pull_request ]; then
+            page=true
+          elif [ "$ACTION" != closed ]; then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+            while IFS= read -r f; do
+              case "$f" in
+                Examples/Landing/Sources/Landing/SupportData.swift|Examples/Progress/Sources/Progress/ProgressData.swift) ;;
+                Examples/Landing/*|Examples/Gallery/*|Examples/Progress/*|scripts/build-landing.sh|scripts/deploy-landing.sh|scripts/assets.py|.github/workflows/landing.yml)
+                  echo "page file: $f"; page=true;;
+              esac
+            done <<< "$files"
+          fi
+          echo "page=$page" >> "$GITHUB_OUTPUT"
+          echo "builds the site: $page"
   deploy:
-    # A closed pull request's run only cancels the build before it (see the trigger above).
-    if: github.event.action != 'closed'
+    needs: changes
+    if: needs.changes.outputs.page == 'true'
     # On the laptop's laptop-ci runner (no GitHub Macs since Dec 23), except a pull request from a
     # fork or from a branch outside claude/, which keeps GitHub's macos-15 so outside code never
     # runs on the laptop (the rule of PR 428).

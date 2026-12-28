@@ -217,3 +217,12 @@ Ours had the plain anchor and the initial offset's role in one value, so whichev
 inner won: the fourth case started at the end and the fifth at the top. The initial offset's
 role now has its own value over the plain one, as the other two roles have; every frame and
 pixel matches.
+
+## scrollClipDisabled (macOS 27.0.1, `scroll/clip-disabled`, 2026-12-26)
+
+Captured twice, identical; no code change. A row's shadows are cut at the scroll view's edges
+without the modifier and drawn past them with it; a column longer than the view is drawn past
+its bottom edge; `clipped()` set outside cuts it again; `scrollClipDisabled(false)` restores
+the clip; a border stays on the view's own frame. The shadows in the fixture have no offset:
+the window capture draws a shadow's offset mirrored inside an open scroll view (seen with
+`y: 6`, the shadow above the row), so an offset there is not measured.

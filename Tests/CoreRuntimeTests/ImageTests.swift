@@ -178,5 +178,19 @@ import SwiftUIWebHeadless
         runtime.layout(in: CGSize(width: 200, height: 100))
         #expect(runtime.probeFrames["image"]?.size == CGSize(width: 64, height: 40))
     }
+    /// A negative ratio counts as its size and a ratio of zero fits as no width
+    /// (`layout/aspect-ratio-forms`).
+    @Test func aspectRatiosThatAreNotPositive() {
+        let runtime = Runtime()
+        runtime.mount(HStack(spacing: 0) {
+            Color.red.aspectRatio(-2, contentMode: .fit)._probe("negative").frame(width: 50, height: 40)
+            Color.red.aspectRatio(0, contentMode: .fit)._probe("zero").frame(width: 50, height: 40)
+            Color.red.aspectRatio(0, contentMode: .fill)._probe("zeroFill").frame(width: 50, height: 40)
+        })
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(runtime.probeFrames["negative"]?.size == CGSize(width: 50, height: 25))
+        #expect(runtime.probeFrames["zero"]?.size == CGSize(width: 0, height: 40))
+        #expect(runtime.probeFrames["zeroFill"]?.size == CGSize(width: 50, height: 40))
+    }
 }
 #endif

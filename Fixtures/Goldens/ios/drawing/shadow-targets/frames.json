@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/drawing\/shadow-targets",
+  "frames" : {
+    "border" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 260
+    },
+    "canvasDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 180
+    },
+    "canvasInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 180
+    },
+    "innerThenDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 260
+    },
+    "symbolDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "symbolInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    },
+    "twoDrops" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "twoInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    }
+  },
+  "size" : {
+    "height" : 340,
+    "width" : 220
+  }
+}

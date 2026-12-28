@@ -201,7 +201,10 @@ extension View {
     public func chartScrollTargetBehavior(_ behavior: some ChartScrollTargetBehavior) -> some View { self }
 
     /// The length of the visible y domain of scrollable charts (accepted; charts do not scroll yet).
-    public func chartYVisibleDomain(length: some Numeric) -> some View { self }
+    public func chartYVisibleDomain(length: some Numeric) -> some View {
+        let value = _chartLength(length)
+        return _chart { $0.yVisibleLength = value }
+    }
 
     /// Selects a range of y values (accepted; chart selection does nothing yet).
     public func chartYSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }

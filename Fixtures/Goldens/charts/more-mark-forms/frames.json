@@ -1,0 +1,63 @@
+{
+  "fixture" : "charts\/more-mark-forms",
+  "frames" : {
+    "annotatedRules" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 376,
+      "y" : 256
+    },
+    "categoryArea" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "categoryRectangles" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 376,
+      "y" : 132
+    },
+    "curvedRange" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "curvedSideways" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 8,
+      "y" : 132
+    },
+    "dateArea" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "gappedStack" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 192,
+      "y" : 132
+    },
+    "insetRectangles" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 192,
+      "y" : 256
+    },
+    "ratioRectangles" : {
+      "height" : 116,
+      "width" : 176,
+      "x" : 8,
+      "y" : 256
+    }
+  },
+  "size" : {
+    "height" : 380,
+    "width" : 560
+  }
+}

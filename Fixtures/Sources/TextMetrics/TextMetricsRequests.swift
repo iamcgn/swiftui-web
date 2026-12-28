@@ -264,6 +264,11 @@ public enum TextMetricsRequests {
         for width: CGFloat in [100, 120, 134, 200, 300] { requests.append(TextMetricRequest(paragraph, defaultFont, width: width)) }
         for limit in [1, 2, 3, 10] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: limit))) }
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 260, options: .init(lineLimit: 1)))
+        // layout/padding-text: the paragraph inside 30 pt of padding in 260, and a word under
+        // negative padding offered nothing.
+        for limit in [1, 2] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 200, options: .init(lineLimit: limit))) }
+        requests.append(TextMetricRequest("Top", defaultFont, width: 8))
+        requests.append(TextMetricRequest("Top", defaultFont, width: 8, options: .init(lineLimit: 1)))
         for mode in ["head", "middle"] { requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 1, truncation: mode))) }
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 2, truncation: "middle")))
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 3, minimumLines: 1)))

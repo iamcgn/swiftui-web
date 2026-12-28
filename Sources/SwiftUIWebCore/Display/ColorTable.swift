@@ -229,7 +229,7 @@ extension ShapeStyle {
             return erased.base.resolveColor(in: environment)
         }
         if let modified = self as? any _ModifiedStyle {
-            return modified._resolveBaseColor(in: environment).multiplyingAlpha(by: modified._alpha)
+            return modified._resolveBaseColor(in: environment).multiplyingAlpha(by: modified._alpha(in: environment))
         }
         if let material = self as? Material {
             return material.tint(in: environment)

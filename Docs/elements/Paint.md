@@ -115,6 +115,96 @@ fills with `buttonProminentFill` unless the app has an accent of its own. Not me
 the controls paint for a custom accent or tint (ours paint that colour unchanged), and the
 other macOS accent settings (graphite and the colours).
 
+## Semantic styles and their levels (macOS 27.0.1, `paint/semantic-styles`, 2026-12-25)
+
+54 cells, the light appearance over white and the dark one over black, captured twice,
+identical; ours is within one of 255 in every cell after the changes below (0.00 % of pixels,
+the tint cells included since the accent table reads (0, 122, 255) on macOS).
+
+| Style | Light (over white) | Dark (over black) | Levels |
+|---|---|---|---|
+| `.foreground` | 39 (black at 85 %) | 216 | the label colours: 128, 189, 230, 243 light and 140, 63, 25, 12 dark (`.foreground.secondary` is `.secondary`) |
+| `.background` | 255 | 30 | grounds of their own: 248 then 255 light, 36 then 42 dark |
+| `.tint` | (0, 122, 255) | (0, 122, 255) | shares of its alpha: 0.5, 0.25, 0.18 |
+| `.fill` | 230 (black at 10 %) | 25 | its own ladder: 8 %, 5 %, 3 % (235, 243, 248 light; 20, 12, 7 dark) |
+| `.separator` | 230 | 25 | the label colours (128 light, 140 dark at the second) |
+| `.link` | (0, 104, 218) | (65, 156, 255) | shares of its alpha |
+| `.placeholder` | 128 | 140 | none: every level is the colour itself |
+| `.windowBackground` | 255 | 30 | none |
+
+Changed to follow it: a level on these styles was a share of the style's alpha for all of them
+(`_ModifiedGradientStyle` now carries the level, and a style with colours of its own for its
+levels says so through `_LeveledStyle`); the placeholder colour was the ink at 25 % and is the
+secondary label colour. The tint style with no tint set reads (0, 122, 255) in both
+appearances, as `Color.accentColor` does (`paint/accent`), and follows the accent table. An iPhone's
+levels are not measured and stay shares of the alpha.
+
+The levels left out there (macOS 27.0.1, `paint/style-levels`, 2026-12-27, 36 cells, captured
+twice, identical; 2.83 % of pixels before, 0.00 % now):
+
+| Style | Measured | Ours before |
+|---|---|---|
+| `.background.quaternary`, `.quinary` | 248 over white, 48 over black | 255 and 42 (the third's) |
+| `.fill.quinary` | 253 over white, 2 over black: the ink at just under 1 % | 248 and 7 (the fourth's) |
+| `.placeholder.tertiary` | 189 over white, 63 over black: the tertiary label colour, so its levels are the label's | 128 and 140 (the colour itself) |
+| `.separator` third to fifth, `.link` third to fifth (the fourth and fifth alike), `.windowBackground` third and fifth | as ours | the same |
+| `.background` and its levels under `backgroundStyle(.blue)`, `.foreground` and its levels under `foregroundStyle(.red)` | shares of the given colour's alpha: 1, 0.5, 0.25 for the first three and 1, 0.5, 0.18 for the first, second and fifth | the same |
+
+Not measured: the placeholder's fourth and fifth levels (the label's are used), an iPhone.
+
+`.selection` is left out of the fixture: captured off screen it is the grey of a window that
+is not key (220 light, 70 dark, halved by `.secondary`), where ours fills the accent colour as
+a key window does.
+
+## Background, overlay and border forms (macOS 27.0.1, `paint/layer-forms`, 2026-12-25)
+
+Captured twice, identical. Changed to follow it:
+
+- Several views in one background or overlay are one group: they are centred on each other
+  whatever the modifier's alignment, and the group's box is what is aligned to the content
+  (a 90 × 30 and a 20 × 50 view under `.bottomTrailing` share a centre, and the 90 × 50 box sits
+  in the corner). Ours aligned each view on its own.
+- A group of several views answers with its box: guides its views set (`alignmentGuide`) do
+  not move it (two views with top guides of -4 and -12, and one with a bottom guide beside
+  one without, sit as if none were set). A lone view's guides do place it, in the view form
+  and in the builder form alike.
+- The content answers with the guides it sets itself: a view with a centre guide of its own
+  has its background hung from that guide. This is also what a probe on such a view reports
+  (a probe is a background), which is why `guided`, `guidedView` and `guidedCenter` read half
+  the box away from where the box is painted, on both sides.
+
+Matched as they were: a layer larger than its content, a negative padding in a background,
+`border` of the default width, 6, 30 (past half the height: the whole view), 0 (nothing) and
+-5 (nothing), a half-transparent border (its corners are not doubled), a gradient border, a
+style in a path under the even-odd rule, in a circle and in a capsule, and `background()`
+and `background(in:)` with `backgroundStyle`. Tier A exact; Tier C 0.45 % before, 0.01 % after.
+Not measured: an iPhone.
+
+Centre guides in a group (macOS 27.0.1, `paint/layer-guides`, 2026-12-27, captured twice,
+identical): the group is a `ZStack`'s pile. Its views meet on their centre guides (a 60 pt
+view whose horizontal centre guide is its leading edge starts at the middle of the 20 pt
+view beside it), and the box around the pile is what is aligned to the content, by its
+middle or its edges and not by a guide. Ours centred the views by their middles: 7 of 19
+probes and 3.21 % of pixels off, now exact and 0.00 %. A layer aligned on a guide of the
+app's own matched as it was: the layer hangs where the content's guide and its own meet,
+each side's default standing in when it sets none, and a group's box stands in for a group. A mask's views are a column instead (`effects/mask-forms`, Effects.md).
+
+## Clipping and opacity forms (macOS 27.0.1, `paint/clipping-forms`, 2026-12-25)
+
+Captured twice, identical. Matched as they were: a clip shape under the even-odd rule (the
+inner square is a hole), `cornerRadius(_:)` with and without antialiasing, a radius past half
+the height (a capsule), a circle in a wide frame (the shorter side's), a continuous capsule,
+`clipped()` cutting content wider than its frame, a clip inside a clip, a clip that takes in
+an overlay reaching outside, a clipped stroke, `opacity(0)` and an opacity above one (opaque).
+One opacity over two overlapping views fades each on its own, as two opacities do (the
+overlap shows both), and two opacities multiply.
+
+Changed: a shadow set outside a clip is the clipped view's (the rounded shape's, 5 pt to the
+side in the fixture). Ours opened the shadow around each element inside the clip, which then
+cut the shadow off, so none showed; `ClipNode` now opens a pending shadow or blur around the
+clip (a blur outside a clip softens the clipped edge by the same rule; that half is modelled
+on the shadow, not measured). Tier A exact; Tier C 0.86 % before, 0.05 % after.
+
 ## A tint on the controls (macOS 27.0.1 and iOS 27.2, 2026-12-26)
 
 `paint/tint`, `dark/tint`, `ios/color/tint` and `ios/dark/tint`: the accent column again with
@@ -170,8 +260,98 @@ than ours and its knob a wider opaque capsule; the macOS light progress fill is 
 (170, 170, 170) where ours is the ink at an alpha that reads 160; iOS's dark selected segment
 has no fill under it ((193, 193, 204) at 119/255 alone), ours paints it over the fill.
 
+## Shadows of a style (macOS 27.0.1 and iOS 27.2, `paint/shadow-styles`, 2026-12-27)
+
+`ShapeStyle.shadow(_:)` with `ShadowStyle.drop` and `.inner`, on fills, strokes and
+`background(_:in:)`. Eight shapes of 80 by 60, captured twice, identical; 10.28 % of pixels
+before (no shadow was drawn), 0.31 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| `.fill(Color.blue.shadow(.drop(radius: 4)))` | the shadow a view's `shadow(radius: 4)` in the default colour (black at 33 %) would be | none |
+| `.drop(color: .red, radius: 3, x: 4, y: 4)` | moved 4 pt right and 4 pt **up**: a drop shadow of a style is moved the other way down the page than a view's shadow (the same on a stroke with `y: 3`) | none |
+| `.inner(radius: 4)` | the shape darkened inside its edge (black at 55 %), blurred as a shadow of radius 2 is: an inner shadow's radius comes out halved | none |
+| `.inner(color: .black, radius: 3, x: 3, y: 3)` | moved 3 pt right and down, so dark along the top and left; the far edges keep the unmoved shadow | none |
+| A stroke with a drop shadow | the shadow of the stroke's outline | none |
+| A gradient with `.inner(radius: 6)` | as the colour | none |
+| `.background(.shadow(.drop(radius: 5)), in: shape)` | the foreground style with its shadow | the style alone |
+| `.shadow(.drop(radius: 3, y: 2)).shadow(.inner(color: .white, radius: 2, y: 2))` | both; the drop shadow under another shadow style is moved **down** and blurred at half its radius, as an inner one is | none |
+
+On iOS 27.2 (`ios/drawing/shadow-styles`, the same eight shapes two to a row, iPhone SE
+simulator at 2x, captured twice, identical; 0.15 % of pixels) three of these differ, and the
+iOS profile draws them so:
+
+| | macOS 27.0.1 | iOS 27.2 |
+|---|---|---|
+| A drop shadow of a style by itself, positive `y` | moved up | moved down, as a view's shadow |
+| The radius of an inner shadow, and of a drop shadow under another shadow style | halved | as given |
+| A moved inner shadow | the unmoved shadow stays along the far edges | only the moved one |
+| A second drop shadow | not drawn | drawn |
+
+### What the shadow is on, and two of a kind (`paint/shadow-targets`, `ios/drawing/shadow-targets`)
+
+Eight more cells, each platform captured twice, identical. macOS: 3.70 % of pixels before,
+0.49 % now; iOS: 0.51 %. `paint/shadow-styles` went from 0.31 % to 0.07 % with the same
+changes, `ios/drawing/shadow-styles` from 0.15 % to 0.04 %.
+
+| Case | macOS 27.0.1 | iOS 27.2 | Ours before |
+|---|---|---|---|
+| A symbol under `foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 3)))` | the symbol's shadow, moved up as a shape's | moved down | none |
+| A symbol with `.inner(radius: 3, y: 3)` | dark inside its top edges, at the radius given and from the moved outside alone | the same | none |
+| `.shadow(.drop(color: .red, radius: 2, x: -5)).shadow(.drop(color: .green, radius: 2, x: 5))` | only the first (red), drawn as a drop shadow by itself; the second is not drawn | both | both, the first at half its radius |
+| Two inner shadows, moved opposite ways | both; along the edges neither is moved across, each is as dark as one unmoved shadow (40 % at the edge pixel), not two | both | each drawn twice there (64 %) |
+| `Canvas` with `.style(Color.teal.shadow(.drop(radius: 3, y: 4)))` | a shadow at half the radius, moved **down**: as a drop shadow with another shadow | at the radius | none |
+| `Canvas` with `.style(Color.orange.shadow(.inner(radius: 4, y: 3)))` | as a fill's | as a fill's | none |
+| `.shadow(.inner(...)).shadow(.drop(radius: 3, y: 2))` | as the two the other way round: the drop at half its radius, moved down | at its radius | the drop as by itself |
+| `strokeBorder` with `.inner(radius: 2, y: 2)` | the stroke's inner shadow keeps its radius and is that of the moved outside alone | the same | half the radius, with the unmoved one |
+
+The moved inner shadow of a fill on a Mac is one blur of two casters, what is outside the
+shape and the same moved, not one shadow of each over the other (which the first fixture
+could not tell apart): it is drawn as a blurred group through a mask of the shape. The
+symbol cells are 1055 and 356 pixels off of the 0.49 %: the symbols' outlines are stand-ins.
+
+Not measured: a shadow style on text (ours: the base style), on a symbol in a rendering
+mode with several colours (canvas strokes and transforms are in `canvas/style-strokes`,
+Canvas.md; other bases and three shadows in `paint/shadow-bases`, below), either platform at
+1x or 3x.
+
+### Other bases, and three shadows (macOS 27.0.1, `paint/shadow-bases`, 2026-12-27)
+
+Eight cells, captured twice with identical pixels. 7.04 % of pixels off before, 0.05 % now;
+Tier A exact.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A gradient with a drop shadow, with an inner shadow, stroked with a drop shadow | as a colour: the drop shadow up at its radius, the inner one at half | the same |
+| `Color.blue.opacity(0.4).shadow(.drop(radius: 3, y: 4))` and `.secondary.shadow(…)` | the shadow falls down, at half the radius, as faint as the base (34 and 42 of 255 at the same place for 40 % and 50 %), and is not seen through the shape: the fill is the plain 40 % blue over the page | up, at the radius, seen through the shape |
+| Drop, inner, drop | both drop shadows are drawn (half radius, as nested ones) with the inner one | the outer drop shadow left out, as when it is directly over another |
+| A canvas shading of a gradient with a drop shadow | the gradient over its shadow | black |
+| A canvas shading of a gradient with an inner shadow | the gradient alone, no shadow | black with a shadow |
+
+Not measured: a gradient with translucent stops under a drop shadow (ours: as an opaque one),
+a translucent base under an inner shadow or on a stroke or symbol, a gradient with both kinds
+of shadow in a canvas (ours draws both), iOS for all of these (ours: unchanged there, except
+the canvas gradient, which is painted on both).
+
+## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
+
+`ShapeStyle.blendMode(_:)`, each shape over a yellow and a cyan half. Eight cells, captured
+twice, identical; 6.02 % of pixels before, 0.00 % now.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A fill in `Color.red.blendMode(.multiply)`, `.screen`; a gradient in `.difference`; a stroke in `Color.blue.blendMode(.multiply)`; `background(Color.green.blendMode(.overlay), in: Circle())` | blended onto what is behind | the same |
+| `Color.red.blendMode(.multiply).opacity(0.5)` | the red at half, multiplied | the red at half, drawn over |
+| `Circle().foregroundStyle(Color.red.blendMode(.multiply))` | the shape is multiplied | drawn over |
+| `Color.red.blendMode(.multiply).shadow(.drop(radius: 3))` | the shape and its shadow multiplied as one picture | the blend was lost inside the shadow |
+
+A foreground style with a blend mode or a shadow is kept for shapes drawn in the foreground
+style; text and images take its colour. Not measured: such a style on text and symbols, a
+hierarchical level of a blended style, a blend mode on an image paint.
+
 ## Not yet covered
 
-Gradients, materials, `shadow`, dark appearance, `blendMode`, `mask`. Shapes, strokes, `border`
+Materials. Gradients, shadows, blend modes, masks and the dark appearance are in
+`Gradient.md` and `Effects.md`. Shapes, strokes, `border`
 and `Path` are in `Shape.md`; `RoundedRectangle` and `Capsule` default to continuous corners,
 so only the `.circular` style uses the `fillRRect`/`clipRRect` commands.

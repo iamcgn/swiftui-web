@@ -13,45 +13,34 @@ extension PlatformMetrics {
     package static var buttonLabelSize: CGFloat { current.buttonLabelSize }
     package static var buttonCornerRadius: CGFloat { current.buttonCornerRadius }
     package static var buttonFill: Color { current.buttonFill }
-    package static var controlTintShade: Double { current.controlTintShade }
-    package static var placeholderInkAlpha: Double { current.placeholderInkAlpha }
-    package static var placeholderTintedInkAlpha: Double { current.placeholderTintedInkAlpha }
-    package static var popUpPlaceholderSquare: CGFloat { current.popUpPlaceholderSquare }
-    package static var stepperPlaceholderSquare: CGFloat { current.stepperPlaceholderSquare }
-    package static var textFieldRedactsText: Bool { current.textFieldRedactsText }
-    package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
-    package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
-    package static var buttonTintedFillRedAlphaDark: Double? { current.buttonTintedFillRedAlphaDark }
-    package static var toggleButtonOnFillAlpha: Double { current.toggleButtonOnFillAlpha }
-    package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
-    package static var segmentedDisabledTextAlpha: Double { current.segmentedDisabledTextAlpha }
-    package static var gaugeAccessoryCapacityKeepsValueGap: Bool { current.gaugeAccessoryCapacityKeepsValueGap }
-    package static var buttonTintedFillYellowAlpha: Double? { current.buttonTintedFillYellowAlpha }
-    package static var buttonTintedDisabledFillAlpha: Double? { current.buttonTintedDisabledFillAlpha }
-    package static var buttonTintedDisabledLabelAlpha: Double { current.buttonTintedDisabledLabelAlpha }
     package static var buttonPressedFill: Color { current.buttonPressedFill }
+    package static var buttonBorderlessLabel: Color { current.buttonBorderlessLabel }
     package static var buttonVerticalPadding: CGFloat { current.buttonVerticalPadding }
     package static var buttonMiniHeight: CGFloat { current.buttonMiniHeight }
     package static var buttonSmallHeight: CGFloat { current.buttonSmallHeight }
     package static var buttonLargeHeight: CGFloat { current.buttonLargeHeight }
+    package static var buttonExtraLargeHeight: CGFloat { current.buttonExtraLargeHeight }
     package static var buttonMiniFontSize: CGFloat { current.buttonMiniFontSize }
     package static var buttonSmallFontSize: CGFloat { current.buttonSmallFontSize }
     package static var buttonLargeFontSize: CGFloat { current.buttonLargeFontSize }
     package static var buttonMiniHorizontalPadding: CGFloat { current.buttonMiniHorizontalPadding }
     package static var buttonSmallHorizontalPadding: CGFloat { current.buttonSmallHorizontalPadding }
     package static var buttonLargeHorizontalPadding: CGFloat { current.buttonLargeHorizontalPadding }
+    package static var buttonExtraLargeHorizontalPadding: CGFloat { current.buttonExtraLargeHorizontalPadding }
     package static var buttonMiniVerticalPadding: CGFloat { current.buttonMiniVerticalPadding }
     package static var buttonSmallVerticalPadding: CGFloat { current.buttonSmallVerticalPadding }
     package static var buttonLargeVerticalPadding: CGFloat { current.buttonLargeVerticalPadding }
+    package static var buttonExtraLargeVerticalPadding: CGFloat { current.buttonExtraLargeVerticalPadding }
+    package static var buttonMiniCornerRadius: CGFloat { current.buttonMiniCornerRadius }
+    package static var buttonSmallCornerRadius: CGFloat { current.buttonSmallCornerRadius }
     package static var buttonSmallUsesTextStyle: Bool { current.buttonSmallUsesTextStyle }
     package static var buttonDisabledLabelAlpha: Double { current.buttonDisabledLabelAlpha }
     package static var buttonProminentDisabledLabelAlpha: Double { current.buttonProminentDisabledLabelAlpha }
+    package static var buttonProminentDisabledFillAlpha: Double { current.buttonProminentDisabledFillAlpha }
+    package static var buttonProminentDisabledKeepsTint: Bool { current.buttonProminentDisabledKeepsTint }
     package static var buttonPlainDisabledAlpha: Double { current.buttonPlainDisabledAlpha }
     package static var buttonDisabledFillAlpha: Double { current.buttonDisabledFillAlpha }
     package static var buttonProminentDisabledUsesPlainFill: Bool { current.buttonProminentDisabledUsesPlainFill }
-    package static var buttonProminentDisabledFillAlpha: Double { current.buttonProminentDisabledFillAlpha }
-    package static var buttonProminentDisabledKeepsTint: Bool { current.buttonProminentDisabledKeepsTint }
-    package static var buttonBorderlessLabel: Color { current.buttonBorderlessLabel }
     package static var buttonDestructiveTintsLabel: Bool { current.buttonDestructiveTintsLabel }
     package static var checkboxSize: CGFloat { current.checkboxSize }
     package static var checkboxBaseline: CGFloat { current.checkboxBaseline }
@@ -72,9 +61,9 @@ extension PlatformMetrics {
     package static var checkboxMixedDashWidth: CGFloat { current.checkboxMixedDashWidth }
     package static var switchMiniSize: CGSize { current.switchMiniSize }
     package static var switchMiniKnobSize: CGSize { current.switchMiniKnobSize }
+    package static var switchMiniKnobInset: CGFloat { current.switchMiniKnobInset }
     package static var switchSmallSize: CGSize { current.switchSmallSize }
     package static var switchSmallKnobSize: CGSize { current.switchSmallKnobSize }
-    package static var switchMiniKnobInset: CGFloat { current.switchMiniKnobInset }
     package static var switchLargeSize: CGSize { current.switchLargeSize }
     package static var switchLargeKnobSize: CGSize { current.switchLargeKnobSize }
     package static var switchExtraLargeSize: CGSize { current.switchExtraLargeSize }
@@ -93,26 +82,8 @@ extension PlatformMetrics {
     package static var switchTrackOn: Double { current.switchTrackOn }
     package static var switchTrackOff: Double { current.switchTrackOff }
     package static var disabledLabelOpacity: Double { current.disabledLabelOpacity }
-    package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
-    package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
-    package static var textFieldPlainTextAlpha: Double? { current.textFieldPlainTextAlpha }
-    package static var textFieldPlainPlaceholderAlpha: Double? { current.textFieldPlainPlaceholderAlpha }
-    package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
-    package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
-    package static var calendarCardLine: CGFloat { current.calendarCardLine }
-    package static var clockShiftBesideCalendar: CGSize { current.clockShiftBesideCalendar }
-    package static var calendarCardEdgeAlpha: Double { current.calendarCardEdgeAlpha }
-    package static var calendarCardBottomAlpha: Double { current.calendarCardBottomAlpha }
-    package static var calendarCardShadowAlpha: Double { current.calendarCardShadowAlpha }
-    package static var calendarRuleTop: CGFloat { current.calendarRuleTop }
-    package static var calendarRuleInset: CGFloat { current.calendarRuleInset }
-    package static var calendarNeighbourAlpha: Double { current.calendarNeighbourAlpha }
-    package static var calendarControlDrop: CGFloat { current.calendarControlDrop }
-    package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
-    package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
-    package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
-    package static var dateStepperChevronAlpha: Double { current.dateStepperChevronAlpha }
-    package static var dateStepperFieldTrailing: CGFloat { current.dateStepperFieldTrailing }
+    package static var disabledInk: Color? { current.disabledInk }
+    package static var buttonBorderedDisabledInkScale: Double { current.buttonBorderedDisabledInkScale }
     package static var textFieldHeight: CGFloat { current.textFieldHeight }
     package static var textFieldMultilinePadding: CGFloat { current.textFieldMultilinePadding }
     package static var textFieldIdealInset: CGFloat { current.textFieldIdealInset }
@@ -124,6 +95,9 @@ extension PlatformMetrics {
     package static var textFieldBorderWidth: CGFloat { current.textFieldBorderWidth }
     package static var textFieldBorderAlpha: Double { current.textFieldBorderAlpha }
     package static var textFieldDisabledFillAlpha: Double { current.textFieldDisabledFillAlpha }
+    package static var textFieldPlainTextAlpha: Double? { current.textFieldPlainTextAlpha }
+    package static var textFieldPlainPlaceholderAlpha: Double? { current.textFieldPlainPlaceholderAlpha }
+    package static var textFieldPlainDisabledTextAlpha: Double { current.textFieldPlainDisabledTextAlpha }
     package static var secureBulletDiameter: CGFloat { current.secureBulletDiameter }
     package static var secureBulletPitch: CGFloat { current.secureBulletPitch }
     package static var secureBulletInset: CGFloat { current.secureBulletInset }
@@ -180,8 +154,8 @@ extension PlatformMetrics {
     package static var listLabelIconWidth: CGFloat { current.listLabelIconWidth }
     package static var listLabelIconSpacing: CGFloat { current.listLabelIconSpacing }
     package static var listLabelIconScale: Image.Scale? { current.listLabelIconScale }
-    package static var listLabelIsTitleHeight: Bool { current.listLabelIsTitleHeight }
     package static var listSeparatorStartsAtText: Bool { current.listSeparatorStartsAtText }
+    package static var listLabelIsTitleHeight: Bool { current.listLabelIsTitleHeight }
     package static var listIdealWidth: CGFloat { current.listIdealWidth }
     package static var controlLabelSpacing: CGFloat { current.controlLabelSpacing }
     package static var popUpHeight: CGFloat { current.popUpHeight }
@@ -197,11 +171,14 @@ extension PlatformMetrics {
     package static var popUpFill: Double { current.popUpFill }
     package static var popUpDisabledFill: Double { current.popUpDisabledFill }
     package static var popUpDisabledTextAlpha: Double { current.popUpDisabledTextAlpha }
+    package static var popUpGeometries: [ControlSize: PopUpGeometry] { current.popUpGeometries }
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
     package static var segmentedFill: Double { current.segmentedFill }
     package static var segmentedSelectedFill: Double { current.segmentedSelectedFill }
+    package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
+    package static var segmentedDisabledTextAlpha: Double { current.segmentedDisabledTextAlpha }
     package static var segmentedCornerRadius: CGFloat { current.segmentedCornerRadius }
     package static var segmentedTextAlpha: Double { current.segmentedTextAlpha }
     package static var segmentedSelectedTextAlpha: Double { current.segmentedSelectedTextAlpha }
@@ -223,6 +200,8 @@ extension PlatformMetrics {
     package static var sliderFilledAlpha: Double { current.sliderFilledAlpha }
     package static var sliderTrackAlpha: Double { current.sliderTrackAlpha }
     package static var sliderDisabledFilledAlpha: Double { current.sliderDisabledFilledAlpha }
+    package static var sliderDisabledKnobKeepsShadow: Bool { current.sliderDisabledKnobKeepsShadow }
+    package static var sliderValueLabelSpacing: CGFloat? { current.sliderValueLabelSpacing }
     package static var sliderKnobShadowAlpha: Double { current.sliderKnobShadowAlpha }
     package static var sliderKnobShadowRadius: CGFloat { current.sliderKnobShadowRadius }
     package static var sliderKnobShadowOffset: CGFloat { current.sliderKnobShadowOffset }
@@ -232,6 +211,7 @@ extension PlatformMetrics {
     package static var sliderStepDotAlpha: Double { current.sliderStepDotAlpha }
     package static var sliderIdealWidth: CGFloat { current.sliderIdealWidth }
     package static var stepperSize: CGSize { current.stepperSize }
+    package static var stepperGeometries: [ControlSize: StepperGeometry] { current.stepperGeometries }
     package static var stepperBaseline: CGFloat { current.stepperBaseline }
     package static var stepperRepeatDelay: Double { current.stepperRepeatDelay }
     package static var stepperRepeatInterval: Double { current.stepperRepeatInterval }
@@ -250,20 +230,34 @@ extension PlatformMetrics {
     package static var controlSpacingAbove: CGFloat { current.controlSpacingAbove }
     package static var controlSpacingBelow: CGFloat { current.controlSpacingBelow }
     package static var checkboxSpacing: CGFloat { current.checkboxSpacing }
-    package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
-    package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
-    package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }
-    package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var controlsKeepSixFromText: Bool { current.controlsKeepSixFromText }
     package static var inactiveControlsKeepAccent: Bool { current.inactiveControlsKeepAccent }
     package static var controlAccentColor: RGBA? { current.controlAccentColor }
     package static var controlAccentColorDark: RGBA? { current.controlAccentColorDark }
+    package static var placeholderInkAlpha: Double { current.placeholderInkAlpha }
+    package static var placeholderTintedInkAlpha: Double { current.placeholderTintedInkAlpha }
+    package static var popUpPlaceholderSquare: CGFloat { current.popUpPlaceholderSquare }
+    package static var stepperPlaceholderSquare: CGFloat { current.stepperPlaceholderSquare }
+    package static var textFieldRedactsText: Bool { current.textFieldRedactsText }
+    package static var controlTintShade: Double { current.controlTintShade }
+    package static var buttonTintedFillAlpha: Double { current.buttonTintedFillAlpha }
+    package static var buttonTintedFillAlphaDark: Double { current.buttonTintedFillAlphaDark }
+    package static var gaugeAccessoryCapacityKeepsValueGap: Bool { current.gaugeAccessoryCapacityKeepsValueGap }
+    package static var toggleButtonOnFillAlpha: Double { current.toggleButtonOnFillAlpha }
+    package static var buttonTintedFillRedAlphaDark: Double? { current.buttonTintedFillRedAlphaDark }
+    package static var buttonTintedFillYellowAlpha: Double? { current.buttonTintedFillYellowAlpha }
+    package static var buttonTintedDisabledFillAlpha: Double? { current.buttonTintedDisabledFillAlpha }
+    package static var buttonTintedDisabledLabelAlpha: Double { current.buttonTintedDisabledLabelAlpha }
     package static var buttonProminentFill: RGBA? { current.buttonProminentFill }
     package static var textFieldSpacing: CGFloat { current.textFieldSpacing }
     package static var formSliderRowHeight: CGFloat { current.formSliderRowHeight }
     package static var formSliderLabelTop: CGFloat { current.formSliderLabelTop }
     package static var formSliderTrackTop: CGFloat { current.formSliderTrackTop }
     package static var formGroupedInset: CGFloat { current.formGroupedInset }
+    package static var formGroupedSliderFraction: CGFloat { current.formGroupedSliderFraction }
+    package static var formGroupedPrompt: RGBA? { current.formGroupedPrompt }
+    package static var formGroupedPromptDark: RGBA? { current.formGroupedPromptDark }
+    package static var segmentedBaseline: CGFloat { current.segmentedBaseline }
     package static var formGroupedRowPadding: CGFloat { current.formGroupedRowPadding }
     package static var formGroupedRowMinimumHeight: CGFloat { current.formGroupedRowMinimumHeight }
     package static var formGroupedCardCornerRadius: CGFloat { current.formGroupedCardCornerRadius }
@@ -283,6 +277,12 @@ extension PlatformMetrics {
     package static var sheetMediumHeightFraction: CGFloat { current.sheetMediumHeightFraction }
     package static var sheetMediumSideInset: CGFloat { current.sheetMediumSideInset }
     package static var sheetMediumBottomInset: CGFloat { current.sheetMediumBottomInset }
+    package static var sheetMediumScalesContent: Bool { current.sheetMediumScalesContent }
+    package static var sheetMediumBottomCornerRadius: CGFloat? { current.sheetMediumBottomCornerRadius }
+    package static var sheetMediumGlassFill: RGBA? { current.sheetMediumGlassFill }
+    package static var sheetMediumGlassBlur: CGFloat { current.sheetMediumGlassBlur }
+    package static var sheetMediumHairlineStops: [(Double, Double)] { current.sheetMediumHairlineStops }
+    package static var sheetMediumHighlightStops: [(Double, Double)] { current.sheetMediumHighlightStops }
     package static var sheetGrabberSize: CGSize { current.sheetGrabberSize }
     package static var sheetGrabberTop: CGFloat { current.sheetGrabberTop }
     package static var sheetGrabberAlpha: Double { current.sheetGrabberAlpha }
@@ -323,6 +323,7 @@ extension PlatformMetrics {
     package static var dialogArrowHeight: CGFloat { current.dialogArrowHeight }
     package static var dialogArrowWidth: CGFloat { current.dialogArrowWidth }
     package static var dialogSourceGap: CGFloat { current.dialogSourceGap }
+    package static var dialogEdgeMargin: CGFloat { current.dialogEdgeMargin }
     package static var dialogCentredOnSource: Bool { current.dialogCentredOnSource }
     package static var dialogGlassFill: RGBA { current.dialogGlassFill }
     package static var dialogButtonFillAlpha: Double { current.dialogButtonFillAlpha }
@@ -339,12 +340,12 @@ extension PlatformMetrics {
     package static var tabBarShadowStepAlpha: Double { current.tabBarShadowStepAlpha }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
+    package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabPillEdge: CGFloat { current.tabPillEdge }
     package static var tabPillOverlap: CGFloat { current.tabPillOverlap }
     package static var tabPillMaximumOverlap: CGFloat { current.tabPillMaximumOverlap }
     package static var tabPillLabelPadding: CGFloat { current.tabPillLabelPadding }
     package static var tabBarCapsuleMinimumSideInset: CGFloat { current.tabBarCapsuleMinimumSideInset }
-    package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }
     package static var tabIconCentre: CGFloat { current.tabIconCentre }
@@ -355,16 +356,9 @@ extension PlatformMetrics {
     package static var datePillDatePadding: CGFloat { current.datePillDatePadding }
     package static var datePillCornerRadius: CGFloat { current.datePillCornerRadius }
     package static var datePillTextDrop: CGFloat { current.datePillTextDrop }
-    package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillAlpha: Double { current.datePillAlpha }
     package static var datePillGap: CGFloat { current.datePillGap }
-    package static var calendarWeekdayTrailing: CGFloat { current.calendarWeekdayTrailing }
-    package static var clockNumeralSideExtra: CGFloat { current.clockNumeralSideExtra }
-    package static var clockNumeralLift: CGFloat { current.clockNumeralLift }
-    package static var gaugeRingOpenValueLift: CGFloat { current.gaugeRingOpenValueLift }
-    package static var stepperPlusDrop: CGFloat { current.stepperPlusDrop }
-    package static var disabledInk: Color? { current.disabledInk }
-    package static var buttonBorderedDisabledInkScale: Double { current.buttonBorderedDisabledInkScale }
+    package static var datePillLeadingExtra: CGFloat { current.datePillLeadingExtra }
     package static var datePillHeight: CGFloat { current.datePillHeight }
     package static var dateTimePillHeight: CGFloat { current.dateTimePillHeight }
     package static var dateTextSize: CGFloat { current.dateTextSize }
@@ -451,8 +445,6 @@ extension PlatformMetrics {
     package static var progressTrackEdgeAlpha: Double { current.progressTrackEdgeAlpha }
     package static var progressTrackEdgeAlphaDark: Double { current.progressTrackEdgeAlphaDark }
     package static var progressRingFillLight: RGBA? { current.progressRingFillLight }
-    package static var sliderDisabledKnobKeepsShadow: Bool { current.sliderDisabledKnobKeepsShadow }
-    package static var sliderValueLabelSpacing: CGFloat? { current.sliderValueLabelSpacing }
     package static var progressIndeterminateSegment: CGFloat { current.progressIndeterminateSegment }
     package static var progressRingStroke: CGFloat { current.progressRingStroke }
     package static var progressRingTrackAlpha: Double { current.progressRingTrackAlpha }
@@ -501,6 +493,7 @@ extension PlatformMetrics {
     package static var gaugeRingValueSize: CGFloat { current.gaugeRingValueSize }
     package static var gaugeRingLabelSize: CGFloat { current.gaugeRingLabelSize }
     package static var gaugeRingValueLift: CGFloat { current.gaugeRingValueLift }
+    package static var gaugeRingOpenValueLift: CGFloat { current.gaugeRingOpenValueLift }
     package static var gaugeRingEndOffset: CGFloat { current.gaugeRingEndOffset }
     package static var gaugeRingLabelOffset: CGFloat { current.gaugeRingLabelOffset }
     package static var gaugeRingLabelHeight: CGFloat? { current.gaugeRingLabelHeight }
@@ -511,10 +504,11 @@ extension PlatformMetrics {
     package static var gaugeAccessoryCapacityBarHeight: CGFloat { current.gaugeAccessoryCapacityBarHeight }
     package static var gaugeAccessoryCapacityValueStyle: Font.TextStyle? { current.gaugeAccessoryCapacityValueStyle }
     package static var gaugeAccessoryValueDesign: Font.Design { current.gaugeAccessoryValueDesign }
-    package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
-    package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
-    package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
+    package static var listEdgeMarginGiven: CGFloat { current.listEdgeMarginGiven }
     package static var linkRowChevronReserve: CGFloat { current.linkRowChevronReserve }
+    package static var pickerLinkValueSpacing: CGFloat { current.pickerLinkValueSpacing }
+    package static var pickerInlineCheckmarkInset: CGFloat { current.pickerInlineCheckmarkInset }
+    package static var gaugeRowSpacesAsAView: Bool { current.gaugeRowSpacesAsAView }
     package static var dateFieldHeight: CGFloat { current.dateFieldHeight }
     package static var dateCompactHeight: CGFloat { current.dateCompactHeight }
     package static var dateFieldBorderAlpha: Double { current.dateFieldBorderAlpha }
@@ -529,12 +523,18 @@ extension PlatformMetrics {
     package static var dateStepperBezelInset: CGFloat { current.dateStepperBezelInset }
     package static var dateStepperGap: CGFloat { current.dateStepperGap }
     package static var dateStepperSize: CGSize { current.dateStepperSize }
+    package static var dateStepperOverhang: CGFloat { current.dateStepperOverhang }
+    package static var dateStepperFieldTrailing: CGFloat { current.dateStepperFieldTrailing }
     package static var dateStepperOffset: CGFloat { current.dateStepperOffset }
     package static var dateStepperDividerTop: CGFloat { current.dateStepperDividerTop }
     package static var dateStepperCornerRadius: CGFloat { current.dateStepperCornerRadius }
     package static var dateStepperDividerInset: CGFloat { current.dateStepperDividerInset }
+    package static var dateStepperDividerAlpha: Double { current.dateStepperDividerAlpha }
     package static var dateStepperChevronInset: CGFloat { current.dateStepperChevronInset }
     package static var dateStepperChevronRise: CGFloat { current.dateStepperChevronRise }
+    package static var dateStepperChevronShift: CGFloat { current.dateStepperChevronShift }
+    package static var dateStepperChevronStroke: CGFloat { current.dateStepperChevronStroke }
+    package static var dateStepperChevronAlpha: Double { current.dateStepperChevronAlpha }
     package static var dateStepperUpChevronBase: CGFloat { current.dateStepperUpChevronBase }
     package static var dateStepperDownChevronBase: CGFloat { current.dateStepperDownChevronBase }
     package static var dateSelectionCornerRadius: CGFloat { current.dateSelectionCornerRadius }
@@ -545,6 +545,14 @@ extension PlatformMetrics {
     package static var calendarBoxBorderAlpha: Double { current.calendarBoxBorderAlpha }
     package static var calendarBoxFillDark: Double { current.calendarBoxFillDark }
     package static var calendarBoxBorderAlphaDark: Double { current.calendarBoxBorderAlphaDark }
+    package static var calendarCardLine: CGFloat { current.calendarCardLine }
+    package static var calendarCardEdgeAlpha: Double { current.calendarCardEdgeAlpha }
+    package static var calendarCardBottomAlpha: Double { current.calendarCardBottomAlpha }
+    package static var calendarCardShadowAlpha: Double { current.calendarCardShadowAlpha }
+    package static var calendarRuleTop: CGFloat { current.calendarRuleTop }
+    package static var calendarRuleInset: CGFloat { current.calendarRuleInset }
+    package static var calendarNeighbourAlpha: Double { current.calendarNeighbourAlpha }
+    package static var calendarControlDrop: CGFloat { current.calendarControlDrop }
     package static var calendarHeaderLeading: CGFloat { current.calendarHeaderLeading }
     package static var calendarHeaderCenter: CGFloat { current.calendarHeaderCenter }
     package static var calendarWeekdayCenter: CGFloat { current.calendarWeekdayCenter }
@@ -553,6 +561,7 @@ extension PlatformMetrics {
     package static var calendarCellSize: CGSize { current.calendarCellSize }
     package static var calendarDayTrailing: CGFloat { current.calendarDayTrailing }
     package static var calendarDayDrop: CGFloat { current.calendarDayDrop }
+    package static var calendarWeekdayTrailing: CGFloat { current.calendarWeekdayTrailing }
     package static var calendarWeekdaySize: CGFloat { current.calendarWeekdaySize }
     package static var calendarDaySize: CGFloat { current.calendarDaySize }
     package static var calendarMutedAlpha: Double { current.calendarMutedAlpha }
@@ -566,14 +575,14 @@ extension PlatformMetrics {
     package static var wheelRowOffsets: [CGFloat] { current.wheelRowOffsets }
     package static var wheelRowScales: [CGFloat] { current.wheelRowScales }
     package static var wheelRowXScales: [CGFloat] { current.wheelRowXScales }
-    package static var wheelDigitWidth: CGFloat { current.wheelDigitWidth }
-    package static var wheelColumnShifts: [[CGFloat]] { current.wheelColumnShifts }
     package static var wheelRowAlphas: [Double] { current.wheelRowAlphas }
     package static var wheelFontSize: CGFloat { current.wheelFontSize }
+    package static var wheelDigitWidth: CGFloat { current.wheelDigitWidth }
     package static var wheelBandHeight: CGFloat { current.wheelBandHeight }
     package static var wheelBandInset: CGFloat { current.wheelBandInset }
     package static var wheelBandCornerRadius: CGFloat { current.wheelBandCornerRadius }
     package static var wheelBandFill: RGBA { current.wheelBandFill }
+    package static var wheelColumnShifts: [[CGFloat]] { current.wheelColumnShifts }
     package static var wheelMonthLeading: CGFloat { current.wheelMonthLeading }
     package static var wheelDayTrailing: CGFloat { current.wheelDayTrailing }
     package static var wheelYearLeading: CGFloat { current.wheelYearLeading }
@@ -589,6 +598,7 @@ extension PlatformMetrics {
     package static var calendarControlTrailing: CGFloat { current.calendarControlTrailing }
     package static var clockSize: CGSize { current.clockSize }
     package static var clockCenter: CGPoint { current.clockCenter }
+    package static var clockShiftBesideCalendar: CGSize { current.clockShiftBesideCalendar }
     package static var clockRadius: CGFloat { current.clockRadius }
     package static var clockRingWidth: CGFloat { current.clockRingWidth }
     package static var clockRingTop: RGBA { current.clockRingTop }
@@ -597,6 +607,8 @@ extension PlatformMetrics {
     package static var clockInnerShadowAlpha: Double { current.clockInnerShadowAlpha }
     package static var clockFaceColor: RGBA { current.clockFaceColor }
     package static var clockNumeralRadius: CGFloat { current.clockNumeralRadius }
+    package static var clockNumeralSideExtra: CGFloat { current.clockNumeralSideExtra }
+    package static var clockNumeralLift: CGFloat { current.clockNumeralLift }
     package static var clockPeriodOffset: CGFloat { current.clockPeriodOffset }
     package static var clockPeriodAlpha: Double { current.clockPeriodAlpha }
     package static var clockHourHandLength: CGFloat { current.clockHourHandLength }
@@ -607,6 +619,7 @@ extension PlatformMetrics {
     package static var textEditorInset: CGFloat { current.textEditorInset }
     package static var textEditorLineFactor: CGFloat { current.textEditorLineFactor }
     package static var textEditorBaseSize: CGFloat { current.textEditorBaseSize }
+    package static var textEditorTopGap: CGFloat { current.textEditorTopGap }
     package static var textEditorTopGrowth: CGFloat { current.textEditorTopGrowth }
     package static var textEditorTextColor: RGBA { current.textEditorTextColor }
     package static var textEditorIdealSize: CGSize { current.textEditorIdealSize }
@@ -743,14 +756,12 @@ extension PlatformMetrics {
     package static var panSlop: CGFloat { current.panSlop }
     package static var panRestInterval: Double { current.panRestInterval }
     package static var touchHoldInterval: Double { current.touchHoldInterval }
-    package static var switchFrameSize: CGSize { current.switchFrameSize }
     package static var buttonLabelSpacesBelow: Bool { current.buttonLabelSpacesBelow }
+    package static var switchFrameSize: CGSize { current.switchFrameSize }
     package static var switchOnColor: RGBA { current.switchOnColor }
     package static var switchOnColorDark: RGBA { current.switchOnColorDark }
     package static var switchOffColor: RGBA { current.switchOffColor }
     package static var switchOffColorDark: RGBA { current.switchOffColorDark }
-    package static var stepperFillDark: RGBA? { current.stepperFillDark }
-    package static var textFieldDisabledDimsText: Bool { current.textFieldDisabledDimsText }
     package static var switchKnobShadowAlpha: Double { current.switchKnobShadowAlpha }
     package static var sliderFillsWithAccent: Bool { current.sliderFillsWithAccent }
     package static var sliderDisabledAccentAlpha: Double { current.sliderDisabledAccentAlpha }
@@ -758,8 +769,11 @@ extension PlatformMetrics {
     package static var stepperDividerVerticalInset: CGFloat { current.stepperDividerVerticalInset }
     package static var stepperGlyphSize: CGFloat { current.stepperGlyphSize }
     package static var stepperGlyphStroke: CGFloat { current.stepperGlyphStroke }
+    package static var stepperPlusDrop: CGFloat { current.stepperPlusDrop }
     package static var stepperGlyphAlpha: Double { current.stepperGlyphAlpha }
     package static var stepperDisabledDims: Bool { current.stepperDisabledDims }
+    package static var stepperFillDark: RGBA? { current.stepperFillDark }
+    package static var textFieldDisabledDimsText: Bool { current.textFieldDisabledDimsText }
     package static var stepperMinusCenterX: CGFloat { current.stepperMinusCenterX }
     package static var stepperPlusCenterX: CGFloat { current.stepperPlusCenterX }
     package static var textFieldTextOffset: CGFloat { current.textFieldTextOffset }
@@ -767,6 +781,7 @@ extension PlatformMetrics {
     package static var textFieldPlainEmptyExtraHeight: CGFloat { current.textFieldPlainEmptyExtraHeight }
     package static var controlsUsePlainSpacing: Bool { current.controlsUsePlainSpacing }
     package static var textFieldPlainTextOffset: CGFloat { current.textFieldPlainTextOffset }
+    package static var textFieldPlainDrawOffset: CGFloat { current.textFieldPlainDrawOffset }
     package static var textFieldVerticalTextOffset: CGFloat? { current.textFieldVerticalTextOffset }
     package static var textFieldVerticalTextShift: CGFloat { current.textFieldVerticalTextShift }
     package static var textFieldVerticalBorderAlpha: Double? { current.textFieldVerticalBorderAlpha }
@@ -776,10 +791,6 @@ extension PlatformMetrics {
     package static var textFieldPlaceholderDark: RGBA? { current.textFieldPlaceholderDark }
     package static var segmentedSelectedInset: CGSize { current.segmentedSelectedInset }
     package static var segmentedSelectedIsWhite: Bool { current.segmentedSelectedIsWhite }
-    package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
-    package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
-    package static var popUpRowChevronTrailing: CGFloat { current.popUpRowChevronTrailing }
-    package static var popUpRowChevronDrop: CGFloat { current.popUpRowChevronDrop }
     package static var segmentedTint: RGBA? { current.segmentedTint }
     package static var segmentedTintAlphaDark: Double { current.segmentedTintAlphaDark }
     package static var segmentedBottomOverflow: CGFloat { current.segmentedBottomOverflow }
@@ -787,16 +798,14 @@ extension PlatformMetrics {
     package static var segmentedFontWeight: Int { current.segmentedFontWeight }
     package static var segmentedSelectedFontWeight: Int { current.segmentedSelectedFontWeight }
     package static var segmentedTextTop: CGFloat { current.segmentedTextTop }
+    package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
+    package static var popUpRowChevronTrailing: CGFloat { current.popUpRowChevronTrailing }
+    package static var popUpRowChevronDrop: CGFloat { current.popUpRowChevronDrop }
+    package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
     package static var popUpChevronRise: CGFloat { current.popUpChevronRise }
     package static var destructiveColor: RGBA { current.destructiveColor }
     package static var segmentedSelectedDark: RGBA { current.segmentedSelectedDark }
     package static var navigationLayersCentreInFrame: Bool { current.navigationLayersCentreInFrame }
-    package static var navigationBarMaterialAlpha: Double { current.navigationBarMaterialAlpha }
-    package static var navigationBarMaterialBlur: CGFloat { current.navigationBarMaterialBlur }
-    package static var navigationBarHairline: RGBA? { current.navigationBarHairline }
-    package static var navigationBarMaterialDark: RGBA? { current.navigationBarMaterialDark }
-    package static var navigationBarMaterialBlurDark: CGFloat { current.navigationBarMaterialBlurDark }
-    package static var navigationBarHairlineDark: RGBA? { current.navigationBarHairlineDark }
     package static var listGroupedMargin: CGFloat { current.listGroupedMargin }
     package static var listGroupedContentInset: CGFloat { current.listGroupedContentInset }
     package static var listGroupedCornerRadius: CGFloat { current.listGroupedCornerRadius }
@@ -821,9 +830,9 @@ extension PlatformMetrics {
     package static var listPlainSeparatorTrailing: CGFloat { current.listPlainSeparatorTrailing }
     package static var listLinkChevronSize: CGSize { current.listLinkChevronSize }
     package static var listLinkChevronTrailing: CGFloat { current.listLinkChevronTrailing }
+    package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
     package static var listLinkChevronColor: RGBA { current.listLinkChevronColor }
     package static var listLinkChevronColorDark: RGBA { current.listLinkChevronColorDark }
-    package static var listLinkChevronAlpha: Double { current.listLinkChevronAlpha }
     package static var disabledLinkRowOpacity: Double { current.disabledLinkRowOpacity }
     package static var navigationBarLargeHeight: CGFloat { current.navigationBarLargeHeight }
     package static var navigationBarInlineHeight: CGFloat { current.navigationBarInlineHeight }
@@ -831,6 +840,12 @@ extension PlatformMetrics {
     package static var navigationTitleInset: CGFloat { current.navigationTitleInset }
     package static var navigationLargeTitleCollapse: CGFloat { current.navigationLargeTitleCollapse }
     package static var navigationLargeTitleGlassBlur: CGFloat { current.navigationLargeTitleGlassBlur }
+    package static var navigationBarMaterialAlpha: Double { current.navigationBarMaterialAlpha }
+    package static var navigationBarMaterialBlur: CGFloat { current.navigationBarMaterialBlur }
+    package static var navigationBarHairline: RGBA? { current.navigationBarHairline }
+    package static var navigationBarMaterialDark: RGBA? { current.navigationBarMaterialDark }
+    package static var navigationBarMaterialBlurDark: CGFloat { current.navigationBarMaterialBlurDark }
+    package static var navigationBarHairlineDark: RGBA? { current.navigationBarHairlineDark }
     package static var navigationGlassHeight: CGFloat { current.navigationGlassHeight }
     package static var navigationSubtitleLargeExtra: CGFloat { current.navigationSubtitleLargeExtra }
     package static var navigationSubtitleLargeTitleShift: CGFloat { current.navigationSubtitleLargeTitleShift }
@@ -865,14 +880,6 @@ extension PlatformMetrics {
     package static var navigationPushParallax: CGFloat { current.navigationPushParallax }
     package static var navigationPushDim: Double { current.navigationPushDim }
     package static var searchBandHeight: CGFloat { current.searchBandHeight }
-    package static var searchCancelTop: CGFloat { current.searchCancelTop }
-    package static var searchTokenLeading: CGFloat { current.searchTokenLeading }
-    package static var searchFieldEdgeAlpha: Double { current.searchFieldEdgeAlpha }
-    package static var searchFieldEdgeEndAlpha: Double { current.searchFieldEdgeEndAlpha }
-    package static var searchFieldRimAlpha: Double { current.searchFieldRimAlpha }
-    package static var searchMagnifierWeight: Font.Weight { current.searchMagnifierWeight }
-    package static var searchGlyphsArePrimary: Bool { current.searchGlyphsArePrimary }
-    package static var searchPlaceholder: RGBA? { current.searchPlaceholder }
     package static var searchPresentedBandHeight: CGFloat { current.searchPresentedBandHeight }
     package static var searchPresentedTopInset: CGFloat { current.searchPresentedTopInset }
     package static var searchFieldHeight: CGFloat { current.searchFieldHeight }
@@ -881,6 +888,12 @@ extension PlatformMetrics {
     package static var searchFieldTop: CGFloat { current.searchFieldTop }
     package static var searchPresentedFieldTop: CGFloat { current.searchPresentedFieldTop }
     package static var searchFieldFill: RGBA { current.searchFieldFill }
+    package static var searchFieldEdgeAlpha: Double { current.searchFieldEdgeAlpha }
+    package static var searchFieldEdgeEndAlpha: Double { current.searchFieldEdgeEndAlpha }
+    package static var searchFieldRimAlpha: Double { current.searchFieldRimAlpha }
+    package static var searchMagnifierWeight: Font.Weight { current.searchMagnifierWeight }
+    package static var searchGlyphsArePrimary: Bool { current.searchGlyphsArePrimary }
+    package static var searchPlaceholder: RGBA? { current.searchPlaceholder }
     package static var searchFieldShadowAlpha: Double { current.searchFieldShadowAlpha }
     package static var searchFieldShadowRadius: CGFloat { current.searchFieldShadowRadius }
     package static var searchFieldShadowOffset: CGFloat { current.searchFieldShadowOffset }
@@ -889,6 +902,7 @@ extension PlatformMetrics {
     package static var searchTextInset: CGFloat { current.searchTextInset }
     package static var searchTextLineHeight: CGFloat { current.searchTextLineHeight }
     package static var searchCancelDiameter: CGFloat { current.searchCancelDiameter }
+    package static var searchCancelTop: CGFloat { current.searchCancelTop }
     package static var searchCancelGap: CGFloat { current.searchCancelGap }
     package static var searchCancelGlyphSize: CGFloat { current.searchCancelGlyphSize }
     package static var searchClearDiameter: CGFloat { current.searchClearDiameter }
@@ -897,6 +911,7 @@ extension PlatformMetrics {
     package static var searchTokenHeight: CGFloat { current.searchTokenHeight }
     package static var searchTokenPadding: CGFloat { current.searchTokenPadding }
     package static var searchTokenGap: CGFloat { current.searchTokenGap }
+    package static var searchTokenLeading: CGFloat { current.searchTokenLeading }
     package static var searchTokenTextGap: CGFloat { current.searchTokenTextGap }
     package static var searchTokenCornerRadius: CGFloat { current.searchTokenCornerRadius }
     package static var searchTokenFill: RGBA { current.searchTokenFill }

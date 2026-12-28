@@ -1,0 +1,63 @@
+{
+  "fixture" : "charts\/chart-sizes",
+  "frames" : {
+    "beside" : {
+      "height" : 16,
+      "width" : 41,
+      "x" : 363,
+      "y" : 126
+    },
+    "narrow" : {
+      "height" : 126,
+      "width" : 60,
+      "x" : 412,
+      "y" : 126
+    },
+    "none" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 332,
+      "y" : 8
+    },
+    "own" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 8,
+      "y" : 8
+    },
+    "ownAcross" : {
+      "height" : 110,
+      "width" : 100,
+      "x" : 340,
+      "y" : 8
+    },
+    "ownDown" : {
+      "height" : 100,
+      "width" : 347,
+      "x" : 8,
+      "y" : 126
+    },
+    "ownLegend" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 116,
+      "y" : 8
+    },
+    "ownSideLegend" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 224,
+      "y" : 8
+    },
+    "stack" : {
+      "height" : 260,
+      "width" : 480,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 480
+  }
+}

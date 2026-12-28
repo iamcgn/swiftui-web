@@ -1,0 +1,51 @@
+{
+  "fixture" : "charts\/label-collisions",
+  "frames" : {
+    "automatic" : {
+      "height" : 62,
+      "width" : 288,
+      "x" : 16,
+      "y" : 35
+    },
+    "disabled" : {
+      "height" : 62,
+      "width" : 288,
+      "x" : 16,
+      "y" : 323
+    },
+    "greedy" : {
+      "height" : 62,
+      "width" : 288,
+      "x" : 16,
+      "y" : 107
+    },
+    "greedySpaced" : {
+      "height" : 62,
+      "width" : 288,
+      "x" : 16,
+      "y" : 179
+    },
+    "truncate" : {
+      "height" : 62,
+      "width" : 288,
+      "x" : 16,
+      "y" : 251
+    },
+    "uprightAutomatic" : {
+      "height" : 90,
+      "width" : 139,
+      "x" : 16,
+      "y" : 395
+    },
+    "uprightDisabled" : {
+      "height" : 90,
+      "width" : 139,
+      "x" : 165,
+      "y" : 395
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 320
+  }
+}

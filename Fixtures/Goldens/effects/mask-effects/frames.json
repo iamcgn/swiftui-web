@@ -1,0 +1,87 @@
+{
+  "fixture" : "effects\/mask-effects",
+  "frames" : {
+    "blurInside" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 145,
+      "y" : 35
+    },
+    "blurOutside" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 55,
+      "y" : 35
+    },
+    "blurredMask" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 235,
+      "y" : 35
+    },
+    "clipBlur" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 155,
+      "y" : 195
+    },
+    "clippedShadow" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 245,
+      "y" : 200
+    },
+    "clipShadow" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 65,
+      "y" : 195
+    },
+    "coloursOutside" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 55,
+      "y" : 115
+    },
+    "fadedOutside" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 325,
+      "y" : 35
+    },
+    "gradientMask" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 145,
+      "y" : 115
+    },
+    "groupedShadow" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 315,
+      "y" : 195
+    },
+    "scaled" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 325,
+      "y" : 115
+    },
+    "shadowAndBlur" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 235,
+      "y" : 115
+    },
+    "stack" : {
+      "height" : 250,
+      "width" : 370,
+      "x" : 35,
+      "y" : 15
+    }
+  },
+  "size" : {
+    "height" : 280,
+    "width" : 440
+  }
+}

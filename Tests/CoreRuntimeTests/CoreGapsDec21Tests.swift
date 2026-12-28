@@ -24,7 +24,9 @@ private struct Bold: ViewModifier {
         #expect(radial.gradient.stops.count == 2 && angular.gradient.stops.count == 2)
         #expect(conic.startAngle == .degrees(90) && conicGradient.center == .center && direct.center == .top)
         #expect(Gradient(stops: stops).colorSpace(.perceptual) == AnyGradient(Gradient(stops: stops)))
-        #expect(AnyGradient(Gradient(stops: stops)).colorSpace(.device) == AnyGradient(Gradient(stops: stops)))
+        // The device space is kept: its stops are mixed in sRGB (gradient/color-space).
+        #expect(AnyGradient(Gradient(stops: stops)).colorSpace(.device) != AnyGradient(Gradient(stops: stops)))
+        #expect(AnyGradient(Gradient(stops: stops)).colorSpace(.device).colorSpace(.perceptual) == AnyGradient(Gradient(stops: stops)))
     }
 
     @Test func anchoredShapeSize() {
