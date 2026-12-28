@@ -227,7 +227,8 @@ was smaller. Now the grid asks its cells for their own extent across the tracks 
 offered none, and an adaptive item offered less than its minimum is one track of the offer.
 Tier A 21 probes off before, exact now; Tier C 1.40 % before, 0.00 % after.
 
-Not measured: an iPhone.
+On an iPhone (iOS 27.2, `ios/lazy/grid-adaptive-unbounded`, the same views, 2026-12-28,
+captured twice, identical): the same frames and pixels as ours drew them, exact and 0.00 %.
 
 ## Measured (macOS 27.0.1, `lazy/grid-unbounded-sections`, 2026-12-27)
 
@@ -261,4 +262,5 @@ places the first section's cells, the second's header and footer and leaves the 
 section's cells out (no frames, nothing drawn) while the grid keeps their room; ours places
 them. It reads as a defect of the capture or of the grid, so ours stays.
 
-Not measured: an iPhone.
+On an iPhone (iOS 27.2, `ios/lazy/grid-unbounded-sections`, the same views, 2026-12-28,
+captured twice, identical): the same frames and pixels as ours drew them, exact and 0.00 %.

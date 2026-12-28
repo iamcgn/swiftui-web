@@ -363,8 +363,9 @@ Tier A exact.
 
 Not measured: a gradient with translucent stops under a drop shadow (ours: as an opaque one),
 a translucent base under an inner shadow or on a stroke or symbol, a gradient with both kinds
-of shadow in a canvas (ours draws both), iOS for all of these (ours: unchanged there, except
-the canvas gradient, which is painted on both).
+of shadow in a canvas (ours draws both). On an iPhone (iOS 27.2, `ios/drawing/shadow-bases`,
+the same views, 2026-12-28, captured twice, identical) ours differs in 0.76 % of pixels with
+nothing changed, within tolerance; where it differs is not looked into.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 

@@ -262,8 +262,19 @@ extension Gradient {
     @MainActor package func resolvedStops(in environment: EnvironmentValues) -> [DisplayGradient.Stop] {
         if let color = _colorSource { return AnyGradient.colorStops(color, in: environment) }
         if _device { return resolvedDeviceStops(in: environment) }
-        let resolved = stops.map { DisplayGradient.Stop(location: Double(min(max($0.location, 0), 1)), color: $0.color.resolve(in: environment)) }
+        var resolved = stops.map { DisplayGradient.Stop(location: Double(min(max($0.location, 0), 1)), color: $0.color.resolve(in: environment)) }
         guard resolved.count > 1 else { return resolved }
+        // Stops out of order: a Mac sorts them (the painters do); an iPhone keeps their order
+        // and moves a stop before the one ahead of it up to that one's place (measured on
+        // iOS 27.2, `ios/drawing/gradient-forms`: red at 0.8, yellow at 0.2 and blue at 0.5
+        // are red up to 0.8 and blue after it).
+        if environment.platformProfile.isIOS {
+            var reach = 0.0
+            for index in resolved.indices {
+                reach = max(reach, resolved[index].location)
+                resolved[index] = DisplayGradient.Stop(location: reach, color: resolved[index].color)
+            }
+        }
         if let cached = Self.subdividedStops[resolved] { return cached }
         let result = Self.subdivide(resolved)
         if Self.subdividedStops.count >= 256 { Self.subdividedStops.removeAll(keepingCapacity: true) }
@@ -369,7 +380,13 @@ extension LinearGradient: _GradientStyle {
         // Both points at one place: the first colour to its left, the last to its right
         // (measured, `gradient/forms`). A browser gradient of no length paints nothing, so
         // the end is set a hair to the right.
-        if start == end { end.x += 1e-3 }
+        if start == end {
+            end.x += 1e-3
+            // On an iPhone the whole shape is the last colour (iOS 27.2, `ios/drawing/gradient-forms`).
+            if environment.platformProfile.isIOS, let last = gradient.resolvedStops(in: environment).last {
+                return DisplayGradient(kind: .linear(start: start, end: end), stops: [DisplayGradient.Stop(location: 0, color: last.color), DisplayGradient.Stop(location: 1, color: last.color)])
+            }
+        }
         return DisplayGradient(kind: .linear(start: start, end: end), stops: gradient.resolvedStops(in: environment))
     }
 }
@@ -523,6 +540,22 @@ extension AngularGradient: _GradientStyle {
         // turn after it the first colour and the half before it the last.
         var start = startAngle.radians
         let end = endAngle.radians
+        // An iPhone (measured on iOS 27.2, `ios/drawing/angular-sweeps`,
+        // `ios/drawing/gradient-forms`) draws no gradient for an end before the start: the
+        // angles between the two are the first colour, and the rest is halved as after any
+        // part of a turn, the last colour after the start and the first before the end
+        // (180° to 90°: the last colour from 180° to 315°). Backwards by a turn or more is
+        // the first colour all round. A start and an end at one angle are the last colour
+        // for the half turn after it and the first before it, the other way round from a Mac.
+        if environment.platformProfile.isIOS, sweep <= 0, let first = stops.first, let last = stops.last {
+            let span = min(-sweep, 1)
+            let half = span + (1 - span) / 2
+            let flat = span >= 0.9999 ? [DisplayGradient.Stop(location: 0, color: first.color), DisplayGradient.Stop(location: 1, color: first.color)]
+                : [DisplayGradient.Stop(location: 0, color: first.color), DisplayGradient.Stop(location: span, color: first.color),
+                   DisplayGradient.Stop(location: span, color: last.color), DisplayGradient.Stop(location: half, color: last.color),
+                   DisplayGradient.Stop(location: half, color: first.color), DisplayGradient.Stop(location: 1, color: first.color)]
+            return Self._stretched(start: end, stops: flat, center: c, bounds: bounds)
+        }
         if abs(sweep) > 1.0001, let last = stops.last {
             let turns = abs(sweep)
             let from = 1 - 1 / turns
@@ -556,7 +589,46 @@ extension AngularGradient: _GradientStyle {
             stops.append(DisplayGradient.Stop(location: half, color: first.color))
             stops.append(DisplayGradient.Stop(location: 1, color: first.color))
         }
+        if environment.platformProfile.isIOS { return Self._stretched(start: start, stops: stops, center: c, bounds: bounds) }
         return DisplayGradient(kind: .angular(center: c, startAngle: start), stops: stops)
+    }
+
+    /// An iPhone's angular gradient is drawn in the shape's unit square and stretched with
+    /// it: an angle of 45° points at the corner of a 60 × 44 shape, 36.3° on the screen
+    /// (measured on iOS 27.2, `ios/drawing/angular-sweeps`: the colours 20 pt along and
+    /// 14.67 down from the centre are those a Mac has 15 along and 15 down). The painters
+    /// draw a sweep even in its angle, so the stops are moved to where their angles land,
+    /// with stops added between them at least every 64th of a turn.
+    private static func _stretched(start: Double, stops: [DisplayGradient.Stop], center: CGPoint, bounds: CGRect) -> DisplayGradient {
+        guard bounds.width > 0, bounds.height > 0, abs(bounds.width - bounds.height) > 0.001, stops.count > 1 else {
+            return DisplayGradient(kind: .angular(center: center, startAngle: start), stops: stops)
+        }
+        let w = Double(bounds.width), h = Double(bounds.height)
+        func landed(_ angle: Double) -> Double {
+            var shift = _atan2(_sin(angle) * h, _cos(angle) * w) - _atan2(_sin(angle), _cos(angle))
+            if shift > Double.pi { shift -= 2 * Double.pi }
+            if shift < -Double.pi { shift += 2 * Double.pi }
+            return angle + shift
+        }
+        var fine: [DisplayGradient.Stop] = [stops[0]]
+        for (a, b) in zip(stops, stops.dropFirst()) {
+            let pieces = Int(((b.location - a.location) * 64).rounded(.up))
+            if pieces > 1 {
+                for i in 1..<pieces {
+                    let t = Double(i) / Double(pieces)
+                    func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+                    fine.append(DisplayGradient.Stop(location: a.location + (b.location - a.location) * t,
+                                                     color: RGBA(red: mix(a.color.red, b.color.red), green: mix(a.color.green, b.color.green),
+                                                                 blue: mix(a.color.blue, b.color.blue), alpha: mix(a.color.alpha, b.color.alpha))))
+                }
+            }
+            fine.append(b)
+        }
+        let from = landed(start)
+        let moved = fine.map { stop in
+            DisplayGradient.Stop(location: min(max((landed(start + stop.location * 2 * Double.pi) - from) / (2 * Double.pi), 0), 1), color: stop.color)
+        }
+        return DisplayGradient(kind: .angular(center: center, startAngle: from), stops: moved)
     }
 }
 
