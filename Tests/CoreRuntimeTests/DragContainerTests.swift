@@ -208,8 +208,9 @@ import SwiftUIWebHeadless
             r.layout(in: CGSize(width: 320, height: 200))
             let start = r.probeFrames["Date"]!
             r.pointerDown(at: CGPoint(x: start.midX, y: start.midY))
-            r.pointerMoved(to: CGPoint(x: start.midX + 10, y: start.midY))
-            #expect(!r.beginExternalDrag(at: CGPoint(x: start.midX + 10, y: start.midY)).isEmpty)
+            // The browser's dragstart, before the scene's own threshold, lifts the item.
+            _ = r.beginExternalDrag(at: CGPoint(x: start.midX + 1, y: start.midY))
+            #expect(r.isDragging)
             r.externalDragExited()
             r.externalDragEnded(dropped: dropped)
             #expect(!r.isDragging)
