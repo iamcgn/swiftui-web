@@ -111,6 +111,24 @@ import Foundation
         }
     }
 
+    // Nanoseconds alone: the count Foundation gives where it fits, and Int's end, not a trap,
+    // where it does not (3 seconds of nanoseconds already pass wasm32's Int, #1303).
+    @Test func nanosecondDifferencesSaturate() {
+        let math = _CalendarMath(offset: 0)
+        if Int.bitWidth == 64 {
+            for (a, b, expected) in [(0.0, 3.0, 3_000_000_000), (3.0, 0.0, -3_000_000_000), (0.0, 1.0, 1_000_000_000), (10.0, 10.5, 500_000_000)] {
+                #expect(math.difference(from: a, to: b, units: [.nanosecond])[.nanosecond] == expected, "\(a) to \(b)")
+            }
+        }
+        #expect(math.difference(from: 0, to: 3.25, units: [.second, .nanosecond]) == [.second: 3, .nanosecond: 250_000_000])
+        // Past Int's ends on any platform: a trillion seconds of nanoseconds.
+        #expect(math.difference(from: 0, to: 1e12, units: [.nanosecond])[.nanosecond] == Int.max)
+        #expect(math.difference(from: 1e12, to: 0, units: [.nanosecond])[.nanosecond] == Int.min)
+        #expect(_CalendarMath.saturated(3e9) == (Int.bitWidth == 32 ? Int.max : 3_000_000_000))
+        #expect(_CalendarMath.saturated(-3e9) == (Int.bitWidth == 32 ? Int.min : -3_000_000_000))
+        #expect(_CalendarMath.saturated(Double(Int.max)) == Int.max && _CalendarMath.saturated(-12.9) == -12)
+    }
+
     struct SplitMix {
         var state: UInt64
         init(seed: UInt64) { state = seed }

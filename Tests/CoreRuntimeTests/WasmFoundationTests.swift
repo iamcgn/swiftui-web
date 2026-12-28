@@ -265,6 +265,22 @@ import WebCombine
         #expect(app.volatileDomain(forName: "scratch").isEmpty && !app.objectIsForced(forKey: "size"))
     }
 
+    // Every instance shares the registration domain, as Foundation's do (#1299).
+    @Test func userDefaultsShareTheRegistrationDomain() throws {
+        let suffix = String(Int.random(in: 0..<1_000_000))
+        let a = try #require(UserDefaults(suiteName: "registration.a." + suffix))
+        let b = try #require(UserDefaults(suiteName: "registration.b." + suffix))
+        let key = "registration.shared." + suffix
+        a.register(defaults: [key: 17])
+        #expect(b.integer(forKey: key) == 17)
+        #expect(b.volatileDomain(forName: UserDefaults.registrationDomain)[key] as? Int == 17)
+        #expect(b.dictionaryRepresentation()[key] as? Int == 17)
+        #expect(UserDefaults.standard.integer(forKey: key) == 17)
+        // A suite's own value still wins over the shared fallback.
+        b.set(4, forKey: key)
+        #expect(b.integer(forKey: key) == 4 && a.integer(forKey: key) == 17)
+    }
+
     @Test func listFormatterJoinsAsProse() {
         #expect(ListFormatter.localizedString(byJoining: []) == "" && ListFormatter.localizedString(byJoining: ["Ann"]) == "Ann")
         #expect(ListFormatter.localizedString(byJoining: ["Ann", "Bo"]) == "Ann and Bo")
