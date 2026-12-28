@@ -59,6 +59,48 @@ import SwiftUIWebHeadless
         #expect(point.rootValue == CGPoint(x: 55, y: 50))
     }
 
+    /// A turn the anchor and the reader share cancels: the rectangle keeps its orientation until
+    /// it's read, and isn't turned back from the box around it (#1323).
+    @Test func aSharedTurnCancelsForRectangleAnchors() {
+        let turn = CGAffineTransform(rotationAngle: .pi / 4)
+        let bounds = Anchor<CGRect>.Source.bounds.make(CGSize(width: 30, height: 20), turn)
+        // The root value is still the box around the turned rectangle.
+        #expect(abs(bounds.rootValue.width - 25 * 2.squareRoot()) < 1e-9)
+        let read = bounds.value(in: turn)
+        #expect(abs(read.minX) < 1e-9 && abs(read.minY) < 1e-9, "\(read)")
+        #expect(abs(read.width - 30) < 1e-9 && abs(read.height - 20) < 1e-9, "\(read)")
+        let rect = Anchor<CGRect>.Source.rect(CGRect(x: 5, y: 4, width: 10, height: 6)).make(CGSize(width: 30, height: 20), turn).value(in: turn)
+        #expect(abs(rect.minX - 5) < 1e-9 && abs(rect.minY - 4) < 1e-9 && abs(rect.width - 10) < 1e-9 && abs(rect.height - 6) < 1e-9, "\(rect)")
+        // Shared turn and translation, the reader offset by 7 from the anchor: only the offset is left.
+        let source = turn.concatenating(CGAffineTransform(translationX: 40, y: 15))
+        let reader = CGAffineTransform(translationX: 7, y: 0).concatenating(source)
+        let offset = Anchor<CGRect>.Source.bounds.make(CGSize(width: 30, height: 20), source).value(in: reader)
+        #expect(abs(offset.minX + 7) < 1e-9 && abs(offset.minY) < 1e-9 && abs(offset.width - 30) < 1e-9 && abs(offset.height - 20) < 1e-9, "\(offset)")
+        // An optional anchor keeps the same reading.
+        let optional = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(CGSize(width: 30, height: 20), turn).value(in: turn)
+        #expect(optional.map { abs($0.width - 30) < 1e-9 && abs($0.height - 20) < 1e-9 } == true, "\(String(describing: optional))")
+    }
+
+    /// Two sheared rectangles can share a bounding box and still read as different rectangles,
+    /// so they don't compare equal or hash as one (#1373).
+    @Test func rectangleAnchorsWithOneBoxButDifferentCornersDiffer() {
+        let aTransform = CGAffineTransform(a: 1, b: 0, c: 1, d: 1, tx: 0, ty: 0)
+        let bTransform = CGAffineTransform(a: 1, b: 0, c: -1, d: 1, tx: 20, ty: 0)
+        let size = CGSize(width: 30, height: 20)
+        let a = Anchor<CGRect>.Source.bounds.make(size, aTransform)
+        let b = Anchor<CGRect>.Source.bounds.make(size, bTransform)
+        #expect(a.rootValue == b.rootValue, "\(a.rootValue) \(b.rootValue)")
+        #expect(a.value(in: aTransform) != b.value(in: aTransform))
+        #expect(a != b)
+        #expect(a == Anchor<CGRect>.Source.bounds.make(size, aTransform))
+        let optionalA = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, aTransform)
+        let optionalB = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, bTransform)
+        #expect(optionalA != optionalB)
+        // A rectangle that's only moved is still told by its box alone.
+        let moved = Anchor<CGRect>.Source.bounds.make(size, CGAffineTransform(translationX: 5, y: 7))
+        #expect(moved == Anchor<CGRect>(rootRect: CGRect(x: 5, y: 7, width: 30, height: 20)))
+    }
+
     /// A named space's bounds in a reader's coordinates go back through the reader's effects;
     /// a turned reader reads none (measured, `position/bounds-of`).
     @Test func boundsOfASpaceReadThroughTheReadersEffects() {

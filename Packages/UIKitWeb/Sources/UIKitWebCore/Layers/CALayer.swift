@@ -647,8 +647,9 @@ open class CALayer: CALayerBase {
         assignedDelegate?.draw(self, in: ctx)
     }
 
-    /// Records `draw(in:)` as the layer's drawn content, at its bounds' size now.
-    private func drawContent() {
+    /// Records `draw(in:)` as the layer's drawn content, at its bounds' size now (a tiled
+    /// layer records it tile by tile).
+    func drawContent() {
         let recorder = UIGraphicsRecordingContext(origin: .zero, scale: contentsScale)
         if view == nil { assignedDelegate?.layerWillDraw(self) }
         draw(in: recorder)

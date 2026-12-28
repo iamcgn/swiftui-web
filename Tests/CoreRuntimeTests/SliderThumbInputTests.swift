@@ -1,6 +1,7 @@
-// A press on a slider's thumb grabs it: the value stays until the finger moves, and the thumb
-// then follows the finger (#1343: on iOS the 37 pt thumb's centre is rounded to a whole point,
-// and the press used to map back through a 19 pt inset, a step away). A very fine step draws no
+// A press on a slider's thumb grabs it: the value stays until the finger moves, and then moves
+// from that value by the share of the travel the finger covers (#1343: on iOS the 37 pt thumb's
+// centre is rounded to a whole point, and the press used to map back through a 19 pt inset, a
+// step away; #1364: a drag mapped that rounded centre back, so a small move left could raise it). A very fine step draws no
 // dots and never converts its step count to an Int that overflows (#1128).
 import Testing
 import SwiftUI
@@ -57,11 +58,36 @@ import SwiftUIWebHeadless
             runtime.pointerDown(at: CGPoint(x: center + 10, y: frame.midY))
             #expect(box.value == 0.5)
             runtime.pointerMoved(to: CGPoint(x: center + 16.3, y: frame.midY))
-            #expect(abs(box.value - 0.6) < 0.011, "\(box.value), step \(String(describing: step))")
+            #expect(abs(box.value - 0.6) < 1e-9, "\(box.value), step \(String(describing: step))")
+            runtime.pointerMoved(to: CGPoint(x: center + 3.7, y: frame.midY))
+            #expect(abs(box.value - 0.4) < 1e-9, "\(box.value), step \(String(describing: step))")
             // Back where it started, the value is the one it had.
             runtime.pointerMoved(to: CGPoint(x: center + 10, y: frame.midY))
             #expect(box.value == 0.5)
             runtime.pointerUp(at: CGPoint(x: center + 10, y: frame.midY))
+        }
+    }
+
+    @Test func aSmallDragNeverMovesTheWrongWay() throws {
+        for rightToLeft in [false, true] {
+            for step: Double? in [nil, 0.01] {
+                let box = Box(0.5)
+                let (runtime, frame) = mount(box, step: step, rightToLeft: rightToLeft)
+                let center = try #require(thumbCenterX(runtime, width: 37))
+                runtime.pointerDown(at: CGPoint(x: center, y: frame.midY))
+                // A tenth of a point left is under half a step: a stepped value stays, and a
+                // continuous one moves the way the finger did (down, or up from the trailing end).
+                runtime.pointerMoved(to: CGPoint(x: center - 0.1, y: frame.midY))
+                let label = "rightToLeft \(rightToLeft), step \(String(describing: step)): \(box.value)"
+                if step != nil {
+                    #expect(box.value == 0.5, "\(label)")
+                } else {
+                    #expect(abs(box.value - (rightToLeft ? 0.5 + 0.1 / 63 : 0.5 - 0.1 / 63)) < 1e-9, "\(label)")
+                }
+                runtime.pointerMoved(to: CGPoint(x: center + 6.3, y: frame.midY))
+                #expect(abs(box.value - (rightToLeft ? 0.4 : 0.6)) < 1e-9, "\(label)")
+                runtime.pointerUp(at: CGPoint(x: center + 6.3, y: frame.midY))
+            }
         }
     }
 

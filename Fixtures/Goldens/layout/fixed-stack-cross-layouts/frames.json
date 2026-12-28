@@ -1,0 +1,207 @@
+{
+  "fixture" : "layout\/fixed-stack-cross-layouts",
+  "frames" : {
+    "fitsTall" : {
+      "height" : 60,
+      "width" : 12,
+      "x" : 441,
+      "y" : 106
+    },
+    "gridCell" : {
+      "height" : 19,
+      "width" : 10,
+      "x" : 391,
+      "y" : 116
+    },
+    "hFits" : {
+      "height" : 60,
+      "width" : 12,
+      "x" : 441,
+      "y" : 106
+    },
+    "hFitsStack" : {
+      "height" : 60,
+      "width" : 26,
+      "x" : 427,
+      "y" : 106
+    },
+    "hFlexInf" : {
+      "height" : 60,
+      "width" : 10,
+      "x" : 86.75,
+      "y" : 210
+    },
+    "hFlexMax" : {
+      "height" : 25,
+      "width" : 10,
+      "x" : 58.75,
+      "y" : 227.5
+    },
+    "hFlexMin" : {
+      "height" : 60,
+      "width" : 10,
+      "x" : 72.75,
+      "y" : 210
+    },
+    "hFlexStack" : {
+      "height" : 60,
+      "width" : 52,
+      "x" : 44.75,
+      "y" : 210
+    },
+    "hGrid" : {
+      "height" : 40,
+      "width" : 22,
+      "x" : 391,
+      "y" : 116
+    },
+    "hGridStack" : {
+      "height" : 40,
+      "width" : 36,
+      "x" : 377,
+      "y" : 116
+    },
+    "hHalf" : {
+      "height" : 70,
+      "width" : 80,
+      "x" : 81,
+      "y" : 96
+    },
+    "hHalfStack" : {
+      "height" : 80,
+      "width" : 94,
+      "x" : 67,
+      "y" : 96
+    },
+    "hHalfTall" : {
+      "height" : 90,
+      "width" : 80,
+      "x" : 189,
+      "y" : 91
+    },
+    "hHalfTallStack" : {
+      "height" : 120,
+      "width" : 94,
+      "x" : 175,
+      "y" : 76
+    },
+    "hLazyH" : {
+      "height" : 40,
+      "width" : 18,
+      "x" : 148.75,
+      "y" : 220
+    },
+    "hLazyStack" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 110.75,
+      "y" : 220
+    },
+    "hLazyV" : {
+      "height" : 18,
+      "width" : 20,
+      "x" : 124.75,
+      "y" : 231
+    },
+    "hNested" : {
+      "height" : 40,
+      "width" : 12,
+      "x" : 463.25,
+      "y" : 220
+    },
+    "hNestedStack" : {
+      "height" : 40,
+      "width" : 26,
+      "x" : 449.25,
+      "y" : 220
+    },
+    "lazyHCell" : {
+      "height" : 40,
+      "width" : 8,
+      "x" : 158.75,
+      "y" : 220
+    },
+    "nestedBottom" : {
+      "height" : 6,
+      "width" : 12,
+      "x" : 463.25,
+      "y" : 254
+    },
+    "scroll" : {
+      "height" : 80,
+      "width" : 200,
+      "x" : 160,
+      "y" : 284
+    },
+    "scrollColumn" : {
+      "height" : 60,
+      "width" : 100,
+      "x" : 160,
+      "y" : 294
+    },
+    "scrollFits" : {
+      "height" : 8,
+      "width" : 100,
+      "x" : 160,
+      "y" : 346
+    },
+    "scrollGrid" : {
+      "height" : 10,
+      "width" : 100,
+      "x" : 160,
+      "y" : 332
+    },
+    "scrollGridCell" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 160,
+      "y" : 332
+    },
+    "scrollHalf" : {
+      "height" : 20,
+      "width" : 80,
+      "x" : 170,
+      "y" : 308
+    },
+    "stack" : {
+      "height" : 288,
+      "width" : 430.5,
+      "x" : 44.75,
+      "y" : 76
+    },
+    "vHalf" : {
+      "height" : 80,
+      "width" : 70,
+      "x" : 283,
+      "y" : 103
+    },
+    "vHalfStack" : {
+      "height" : 94,
+      "width" : 80,
+      "x" : 283,
+      "y" : 89
+    },
+    "vShort" : {
+      "height" : 16,
+      "width" : 33.5,
+      "x" : 291.25,
+      "y" : 249
+    },
+    "vText" : {
+      "height" : 16,
+      "width" : 254.5,
+      "x" : 180.75,
+      "y" : 229
+    },
+    "vTextStack" : {
+      "height" : 50,
+      "width" : 254.5,
+      "x" : 180.75,
+      "y" : 215
+    }
+  },
+  "size" : {
+    "height" : 440,
+    "width" : 520
+  }
+}

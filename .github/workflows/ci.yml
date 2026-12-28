@@ -98,6 +98,8 @@ jobs:
           for pkg in Packages/UIKitWeb Packages/WebGraphics Packages/LinuxHost Packages/WebKitHost; do
             scripts/swift-retry-crash.sh swift package resolve --package-path "$pkg"
           done
+      - name: Built page data (native Landing/Progress runs and the gist export generate it first)
+        run: scripts/check-built-pages.sh
       - name: Native tests
         run: swift test --scratch-path .build/native
       - name: UIKitWeb tests

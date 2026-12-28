@@ -93,8 +93,17 @@ package enum StackLayoutEngine {
                 sum + measurements.filter { $0.priority == p }.reduce(0) { $0 + $1.minimum }
             }
             var groupAvailable = max(0, remaining - lowerMinimum)
+            // Among children that grow without end the one that needs most is served first, as
+            // though "without end" were one large length its least size is taken from: beside
+            // two colours in 90 a colour of 40 at least is 40 wherever it stands and the others
+            // 25 each, not three shares of 30 and 10 over. Children of the same bounded
+            // flexibility are served in order (layout/stack-flex-order).
             let ordered = group.enumerated().sorted { a, b in
-                a.element.flexibility == b.element.flexibility ? a.offset < b.offset : a.element.flexibility < b.element.flexibility
+                if a.element.flexibility == b.element.flexibility {
+                    if a.element.flexibility == .infinity, a.element.minimum != b.element.minimum { return a.element.minimum > b.element.minimum }
+                    return a.offset < b.offset
+                }
+                return a.element.flexibility < b.element.flexibility
             }.map(\.element)
             for (k, measurement) in ordered.enumerated() {
                 let share = groupAvailable / CGFloat(ordered.count - k)
@@ -379,6 +388,10 @@ package enum _StackAxisLayout {
         package let dimensions: [ViewDimensions]
         package let gaps: [CGFloat]
         package let extent: StackLayoutEngine.CrossExtent
+        /// The stack's own size across its axis: `extent.size`, except that a stack offered
+        /// nothing across keeps the extent of its first pass whatever its children answer to
+        /// the size it then offers them.
+        package let crossSize: CGFloat
         package var length: CGFloat { sizes.reduce(0) { $0 + $1.width } }
     }
 
@@ -430,13 +443,18 @@ package enum _StackAxisLayout {
         // a stack is as large across as its largest child, and then offers every child that
         // size across: a colour or a divider beside a 30 pt box in a row is 30 high, not its
         // ideal 10 (layout/fixed-stack-cross). The lengths along the axis stay those of the
-        // first pass, which is what the stack's own size counts.
+        // first pass, which is what the stack's own size counts, and so does its size across:
+        // a child that answers the offer with less than it asked for (a custom layout that
+        // takes half of an offer plus 30: 80 of nothing, 70 of 80) leaves the stack 80 across,
+        // with the children aligned among themselves from the stack's leading edge
+        // (layout/fixed-stack-cross-layouts `hHalfStack`, `vHalfStack`).
+        let crossSize = extent.size
         if cross == nil, extent.size > 0, extent.size.isFinite {
             for index in proposals.indices { proposals[index][axis.perpendicular] = extent.size }
             dimensions = zip(subviews, proposals).map { $0.dimensions(in: $1) }
             extent = StackLayoutEngine.crossExtent(dimensions, guide: guide, axis: axis)
         }
-        return Plan(sizes: sizes, proposals: proposals, dimensions: dimensions, gaps: gaps, extent: extent)
+        return Plan(sizes: sizes, proposals: proposals, dimensions: dimensions, gaps: gaps, extent: extent, crossSize: crossSize)
     }
 
     package static func sizeThatFits(axis: Axis, guide: AlignmentKey, spacing: CGFloat?,
@@ -445,7 +463,7 @@ package enum _StackAxisLayout {
         let plan = plan(axis: axis, guide: guide, spacing: spacing, proposal: proposal, subviews: subviews)
         var result = CGSize.zero
         result[axis] = plan.sizes.reduce(0) { $0 + $1[axis] } + plan.gaps.reduce(0, +)
-        result[axis.perpendicular] = plan.extent.size
+        result[axis.perpendicular] = plan.crossSize
         return result
     }
 

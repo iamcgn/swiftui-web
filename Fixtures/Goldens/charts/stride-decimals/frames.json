@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/stride-decimals",
+  "frames" : {
+    "step50" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 151,
+      "y" : 8
+    },
+    "step125" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 8,
+      "y" : 8
+    },
+    "step1500" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 294,
+      "y" : 8
+    },
+    "step2500" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 437,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 126,
+    "width" : 580
+  }
+}
