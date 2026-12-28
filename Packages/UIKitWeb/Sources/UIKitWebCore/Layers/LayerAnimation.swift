@@ -508,7 +508,8 @@ enum UIViewAnimationContext {
         if let group = current {
             group.record(layer, property, from: from, to: to)
         } else if layer.view == nil, layer.isCommitted, let group = CATransaction.implicitGroup() {
-            group.record(layer, property, from: from, to: to)
+            // The layer's actions say what the change does (Layers/CAAction.swift).
+            layer.runAction(for: property, from: from, to: to, implicit: group)
         }
     }
 }

@@ -81,6 +81,9 @@ public final class UIKitScene: HostedScene {
         // pressed without releasing must not turn the next test's pointer moves into drags).
         touches.dropActiveTouch()
         hover.update(to: nil, in: nil)
+        // A standalone layer's change not yet committed would start animating at the next
+        // frame and keep the scene animating for the next test.
+        CATransaction.discardPending()
         setNeedsFrame()
     }
 

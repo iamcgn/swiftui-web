@@ -18,6 +18,7 @@
 @_exported import class UIKitWebCore.CATransformLayer
 @_exported import class UIKitWebCore.CAReplicatorLayer
 @_exported import protocol UIKitWebCore.CALayerDelegate
+@_exported import protocol UIKitWebCore.CAAction
 @_exported import struct UIKitWebCore.CACornerMask
 @_exported import struct UIKitWebCore.CALayerContentsGravity
 @_exported import struct UIKitWebCore.CALayerContentsFormat

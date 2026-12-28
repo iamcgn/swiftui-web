@@ -39,6 +39,9 @@ public protocol CALayerDelegate: AnyObject {
     func layerWillDraw(_ layer: CALayer)
     /// Lays out the layer's sublayers (the layer's bounds changed or it was told to).
     func layoutSublayers(of layer: CALayer)
+    /// The action for a change to the layer's `event` key: nil to let the layer look further,
+    /// `NSNull` for none.
+    func action(for layer: CALayer, forKey event: String) -> (any CAAction)?
 }
 
 extension CALayerDelegate {
@@ -46,6 +49,7 @@ extension CALayerDelegate {
     public func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext) {}
     public func layerWillDraw(_ layer: CALayer) {}
     public func layoutSublayers(of layer: CALayer) {}
+    public func action(for layer: CALayer, forKey event: String) -> (any CAAction)? { nil }
 }
 public func CATransform3DMakeAffineTransform(_ m: CGAffineTransform) -> CATransform3D { CATransform3D(affine: m) }
 public func CATransform3DGetAffineTransform(_ t: CATransform3D) -> CGAffineTransform { t.affine }
@@ -422,6 +426,26 @@ open class CALayer: CALayerBase {
         get { assignedDelegate ?? view }
         set { assignedDelegate = newValue }
     }
+    /// The actions for changes to the layer's keys (Layers/CAAction.swift): an `NSNull`
+    /// stops a change from animating.
+    open var actions: [String: any CAAction]?
+
+    /// What a change to the `event` key does: the delegate's action, else the `actions`
+    /// entry, else the class's default; an `NSNull` at any of them means none. A standalone
+    /// layer's animatable property otherwise animates implicitly under the transaction.
+    open func action(forKey event: String) -> (any CAAction)? {
+        if let found = delegate?.action(for: self, forKey: event) { return found is NSNull ? nil : found }
+        if let found = actions?[event] { return found is NSNull ? nil : found }
+        if let found = type(of: self).defaultAction(forKey: event) { return found is NSNull ? nil : found }
+        guard LayerKeyPath(event) != nil else { return nil }
+        let implicit = CAImplicitAnimation(keyPath: event)
+        implicit.duration = CATransaction.animationDuration()
+        return implicit
+    }
+
+    /// The class's own action for a key: none.
+    open class func defaultAction(forKey event: String) -> (any CAAction)? { nil }
+
     /// The explicit animations added by key (Layers/CAAnimation.swift).
     var explicitAnimations: [String: (animation: CAAnimation, group: UIViewAnimationGroup)] = [:]
 
