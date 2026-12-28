@@ -79,7 +79,11 @@ extension ViewNode {
         var local = CGPoint(x: point.x - frame.minX - shift.x, y: point.y - frame.minY - shift.y)
         if let projection = hitTestProjection {
             // Through a projection: no hit where it cannot be inverted (a view seen edge on) or
-            // where the point comes from behind the eye.
+            // where the point comes from behind the eye, and none at all when a corner is at
+            // or behind it, where nothing is drawn either (`paintProjected`, #1151).
+            let size = frame.size
+            let corners = [CGPoint.zero, CGPoint(x: size.width, y: 0), CGPoint(x: size.width, y: size.height), CGPoint(x: 0, y: size.height)]
+            if projection.m13 != 0 || projection.m23 != 0, !corners.allSatisfy({ projection.w(at: $0) > 1e-6 }) { return nil }
             var inverse = projection
             guard inverse.invert() else { return nil }
             local = local.applying(inverse)

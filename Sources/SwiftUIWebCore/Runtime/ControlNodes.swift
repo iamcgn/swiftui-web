@@ -993,6 +993,14 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         return ViewDimensions(size: size, explicit: [VerticalAlignment.firstTextBaseline.key: baseline, VerticalAlignment.lastTextBaseline.key: baseline])
     }
 
+    /// An iOS stepper in a list row is its label's line, but its capsule keeps its full height
+    /// centred on it: a press on the capsule's part past the line still presses it (#1153).
+    override package func contains(_ point: CGPoint) -> Bool {
+        guard environment.platformProfile.isIOS, frame.height < PlatformMetrics.stepperSize.height else { return super.contains(point) }
+        let height = PlatformMetrics.stepperSize.height
+        return CGRect(x: 0, y: (frame.height - height) / 2, width: frame.width, height: height).contains(point)
+    }
+
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         let enabled = environment.isEnabled
