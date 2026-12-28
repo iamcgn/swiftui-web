@@ -81,6 +81,27 @@ import SwiftUIWebHeadless
         #expect(optional.map { abs($0.width - 30) < 1e-9 && abs($0.height - 20) < 1e-9 } == true, "\(String(describing: optional))")
     }
 
+    /// Two sheared rectangles can share a bounding box and still read as different rectangles,
+    /// so they don't compare equal or hash as one (#1373).
+    @Test func rectangleAnchorsWithOneBoxButDifferentCornersDiffer() {
+        let aTransform = CGAffineTransform(a: 1, b: 0, c: 1, d: 1, tx: 0, ty: 0)
+        let bTransform = CGAffineTransform(a: 1, b: 0, c: -1, d: 1, tx: 20, ty: 0)
+        let size = CGSize(width: 30, height: 20)
+        let a = Anchor<CGRect>.Source.bounds.make(size, aTransform)
+        let b = Anchor<CGRect>.Source.bounds.make(size, bTransform)
+        #expect(a.rootValue == b.rootValue, "\(a.rootValue) \(b.rootValue)")
+        #expect(a.value(in: aTransform) != b.value(in: aTransform))
+        #expect(a != b)
+        #expect(Set([a, b]).count == 2)
+        #expect(a == Anchor<CGRect>.Source.bounds.make(size, aTransform))
+        let optionalA = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, aTransform)
+        let optionalB = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, bTransform)
+        #expect(optionalA != optionalB)
+        // A rectangle that's only moved is still told by its box alone.
+        let moved = Anchor<CGRect>.Source.bounds.make(size, CGAffineTransform(translationX: 5, y: 7))
+        #expect(moved == Anchor<CGRect>(rootRect: CGRect(x: 5, y: 7, width: 30, height: 20)))
+    }
+
     /// A named space's bounds in a reader's coordinates go back through the reader's effects;
     /// a turned reader reads none (measured, `position/bounds-of`).
     @Test func boundsOfASpaceReadThroughTheReadersEffects() {

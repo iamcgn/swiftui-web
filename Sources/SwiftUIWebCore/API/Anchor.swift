@@ -15,9 +15,15 @@ public struct Anchor<Value> {
     package let rootValue: Value
     /// The value taken through a transform (a rectangle becomes the box around the result).
     package let transform: @Sendable (Value, CGAffineTransform) -> Value
+    /// What else the anchor resolves from, beyond its root value: for a turned or sheared
+    /// rectangle, the root coordinates of its corners, since two such rectangles can share a
+    /// bounding box and still read as different rectangles (#1373). Empty when the root value
+    /// says it all. Equality and hashing include it.
+    package let geometry: [Double]
 
-    package init(rootValue: Value, transform: @escaping @Sendable (Value, CGAffineTransform) -> Value) {
+    package init(rootValue: Value, geometry: [Double] = [], transform: @escaping @Sendable (Value, CGAffineTransform) -> Value) {
         self.rootValue = rootValue
+        self.geometry = geometry
         self.transform = transform
     }
 
@@ -48,7 +54,17 @@ extension Anchor where Value == CGRect {
     /// doesn't give 30 × 20). The root value is that box.
     package init(localRect: CGRect, toRoot: CGAffineTransform) {
         let root = localRect.applying(toRoot)
-        self.init(rootValue: root) { rect, transform in
+        // A transform that turns or shears the rectangle loses its shape in the box, so the
+        // corners it reaches tell anchors apart; a scale, flip or move keeps it a rectangle.
+        var geometry: [Double] = []
+        if toRoot.b != 0 || toRoot.c != 0 {
+            let rect = localRect.standardized
+            for corner in [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.minX, y: rect.maxY)] {
+                let point = corner.applying(toRoot)
+                geometry += [Double(point.x), Double(point.y)]
+            }
+        }
+        self.init(rootValue: root, geometry: geometry) { rect, transform in
             rect == root ? localRect.applying(toRoot.concatenating(transform)) : rect.applying(transform)
         }
     }
@@ -64,11 +80,14 @@ extension Anchor where Value == CGPoint {
 extension Anchor: @unchecked Sendable where Value: Sendable {}
 
 extension Anchor: Equatable where Value: Equatable {
-    public static func == (lhs: Anchor, rhs: Anchor) -> Bool { lhs.rootValue == rhs.rootValue }
+    public static func == (lhs: Anchor, rhs: Anchor) -> Bool { lhs.rootValue == rhs.rootValue && lhs.geometry == rhs.geometry }
 }
 
 extension Anchor: Hashable where Value: Hashable {
-    public func hash(into hasher: inout Hasher) { hasher.combine(rootValue) }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rootValue)
+        hasher.combine(geometry)
+    }
 }
 
 extension GeometryProxy {
@@ -102,7 +121,7 @@ extension Anchor.Source {
                 return Anchor(rootValue: nil) { value, _ in value }
             }
             nonisolated(unsafe) let made = anchor.make(size, toRoot)
-            return Anchor(rootValue: made.rootValue) { value, transform in value.map { made.transform($0, transform) } }
+            return Anchor(rootValue: made.rootValue, geometry: made.geometry) { value, transform in value.map { made.transform($0, transform) } }
         }
     }
 }
