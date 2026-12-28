@@ -1005,16 +1005,42 @@ open class CATextLayer: CALayer {
         return UIFont(name: "Helvetica", size: fontSize) ?? .systemFont(ofSize: fontSize)
     }
 
-    func paintText(into list: inout DisplayList, context: PaintContext) {
-        let text = self.text
-        guard !text.isEmpty, let color = foregroundColor.flatMap({ RGBA(cgColor: $0) }) else { return }
-        let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+    /// A piece of the string in one font and colour (nil: the layer's foreground colour).
+    struct TextRun {
+        var text: String
+        var font: UIFont
+        var color: RGBA?
+    }
+
+    /// The string's runs: an attributed string's fonts and foreground colours (a `UIFont` and a
+    /// `UIColor` or `CGColor`), else one run in the layer's font.
+    var textRuns: [TextRun] {
         let font = resolvedFont
+        guard let attributed = string as? NSAttributedString, attributed.length > 0 else {
+            let text = self.text
+            return text.isEmpty ? [] : [TextRun(text: text, font: font, color: nil)]
+        }
+        var result: [TextRun] = []
+        let utf16 = Array(attributed.string.utf16)
+        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length), options: []) { attributes, range, _ in
+            let piece = String(decoding: utf16[range.location..<min(utf16.count, range.location + range.length)], as: UTF16.self)
+            let color = attributes[.foregroundColor].flatMap { LayerKeyPath.color($0) }
+            result.append(TextRun(text: piece, font: attributes[.font] as? UIFont ?? font, color: color))
+        }
+        return result
+    }
+
+    func paintText(into list: inout DisplayList, context: PaintContext) {
+        let runs = textRuns
+        let layerColor = foregroundColor.flatMap { RGBA(cgColor: $0) }
+        guard !runs.isEmpty, layerColor != nil || runs.contains(where: { $0.color != nil }) else { return }
+        let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         let truncation: TextTruncationMode = truncationMode == .start ? .head : truncationMode == .middle ? .middle : .tail
         let options = TextLayoutOptions(lineLimit: isWrapped ? nil : 1, truncationMode: truncation)
-        let layout = UIKitScene.shared.textEngine.layout([StyledRun(text, font: font.resolved)], options: options, width: isWrapped ? bounds.width : nil)
-        let displayFont = DisplayFont(font.resolved)
-        var y = rect.minY + font.ascender
+        let layout = UIKitScene.shared.textEngine.layout(runs.map { StyledRun($0.text, font: $0.font.resolved) }, options: options, width: isWrapped ? bounds.width : nil)
+        // Mixed runs share the tallest font's line: its ascender and its height.
+        let tallest = runs.map(\.font).max { $0.lineHeight < $1.lineHeight } ?? resolvedFont
+        var y = rect.minY + tallest.ascender
         for line in layout.lines {
             let width = line.inkWidth
             let x: CGFloat
@@ -1024,9 +1050,11 @@ open class CATextLayer: CALayer {
             default: x = rect.minX
             }
             for fragment in line.fragments {
-                list.append(.drawText(fragment.text, displayFont, origin: CGPoint(x: x + fragment.x, y: y), color))
+                let run = runs.indices.contains(fragment.run) ? runs[fragment.run] : runs[0]
+                guard let color = run.color ?? layerColor else { continue }
+                list.append(.drawText(fragment.text, DisplayFont(run.font.resolved), origin: CGPoint(x: x + fragment.x, y: y), color))
             }
-            y += font.lineHeight
+            y += tallest.lineHeight
         }
     }
 }
