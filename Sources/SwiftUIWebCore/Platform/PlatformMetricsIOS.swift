@@ -271,6 +271,10 @@ extension PlatformMetricsTable {
         t.progressRowHeightSmall = nil                                  // the bar is 4 pt at every control size
         t.progressBarHeightSmall = nil
         t.progressSmallLabelSize = nil
+        t.progressMiniLabelSize = nil
+        // Not measured on iOS: the sizes of controls offered nothing keep their earlier values.
+        t.progressBarIdealWidth = 100
+        t.listCollapsesUnproposed = false
         t.spinnerHeadOffset = 1
         t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over

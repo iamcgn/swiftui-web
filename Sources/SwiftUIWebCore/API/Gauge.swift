@@ -347,7 +347,7 @@ package struct _AccessoryLinearLayout: Layout {
 
     package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
         let widths = labelWidths(subviews)
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? widths.leading + widths.trailing + PlatformMetrics.progressBarIdealWidth
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? widths.leading + widths.trailing + PlatformMetrics.gaugeIdealWidth
         return CGSize(width: width, height: PlatformMetrics.gaugeAccessoryBarHeight)
     }
 

@@ -218,7 +218,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var listLabelIconScale: Image.Scale? = nil                  // iOS: .large (ios/label/list)
     package var listSeparatorStartsAtText = true                        // macOS 27.0.1 and iOS 27.2: at the row's first text (list/separator-leading, ios/list/separator-leading)
     package var listLabelIsTitleHeight = false                          // iOS 27.2: the icon overflows the title's line (ios/label/list)
-    package var listIdealWidth: CGFloat = 200                           // unverified
+    package var listIdealWidth: CGFloat = 200                           // unverified along one axis; offered nothing on both, a macOS list is 0 × 0 (progress/ideal-sizes)
 
     // Controls with labels (Picker, Slider, Stepper; macOS 26.2, Docs/elements/{Picker,Slider,Stepper}.md)
     package var controlLabelSpacing: CGFloat = 8
@@ -301,7 +301,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderTickTop: CGFloat = 14
     package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
     package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
-    package var sliderIdealWidth: CGFloat = 100                          // unverified
+    package var sliderIdealWidth: CGFloat = 100                          // Apple's is 30 (macOS 27.0.1, measured 2026-12-28 under fixedSize()); not applied: a labelled slider's row shares its width from this value
 
     // Stepper (fixtures stepper/*)
     package var stepperSize = CGSize(width: 20, height: 24)                 // macOS 27 (stepper/sizes; 26.2 drew it 26 tall)
@@ -600,7 +600,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var progressCircularIsSpinner = false                      // iOS: the circular style is always the spinner
     package var progressRingRegularDiameter: CGFloat = 32
     package var progressBarHeight: CGFloat = 8
-    package var progressBarIdealWidth: CGFloat = 100                  // unverified: no fixture proposes nothing
+    package var progressBarIdealWidth: CGFloat = 0                    // macOS 27.0.1 (progress/ideal-sizes): a bar offered no width has none
     package var progressTrackAlpha = 15.0 / 255
     package var progressFillAlpha = 85.0 / 255
     package var progressFillDark = RGBA(r: 170, g: 170, b: 170)                          // opaque in the dark appearance (dark/controls)
@@ -649,6 +649,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var progressRowHeightSmall: CGFloat? = 12                 // the bar's row at mini and small; nil: the regular row
     package var progressBarHeightSmall: CGFloat? = 6
     package var progressSmallLabelSize: CGFloat? = 11                 // a small view's label, when no font is set; nil: the environment's font
+    package var progressMiniLabelSize: CGFloat? = 9                   // a mini view's label (progress/size-labels)
+    package var gaugeIdealWidth: CGFloat = 100                        // unverified: a linear gauge offered no width
+    package var listCollapsesUnproposed = true                        // macOS: a list offered nothing on both axes is 0 × 0 (iOS unmeasured)
 
     // TabView (macOS 26.2: fixtures tabview/*, Docs/elements/TabView.md)
     package var tabBarHeight: CGFloat = 24
@@ -828,7 +831,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textEditorTopGap: CGFloat = 0                         // iOS: the text view's container inset and line box above the cap height
     package var textEditorTopGrowth: CGFloat = 0.944                  // the 22 pt title's cap top sits 8.5 down; 13 pt's at the top
     package var textEditorTextColor = RGBA(red: 0, green: 0, blue: 0, alpha: 1)   // pure black, unlike SwiftUI text
-    package var textEditorIdealSize = CGSize(width: 100, height: 100)  // unverified
+    package var textEditorIdealSize = CGSize(width: 100, height: 100)  // Apple's is 0 × 12 for a 13 pt editor (macOS 27.0.1, measured 2026-12-28 under fixedSize()); not applied: stacks share width from this value (texteditor/sizing)
 
     // Table (macOS 26.2: fixtures table/*, Docs/elements/Table.md)
     package var tableHeaderHeight: CGFloat = 28

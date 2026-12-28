@@ -25,7 +25,7 @@ package final class GaugeBarNode: LeafNode<_GaugeBar> {
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.progressBarIdealWidth
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.gaugeIdealWidth
         return CGSize(width: width, height: height)
     }
 

@@ -474,6 +474,9 @@ extension PlatformMetrics {
     package static var progressRowHeightSmall: CGFloat? { current.progressRowHeightSmall }
     package static var progressBarHeightSmall: CGFloat? { current.progressBarHeightSmall }
     package static var progressSmallLabelSize: CGFloat? { current.progressSmallLabelSize }
+    package static var progressMiniLabelSize: CGFloat? { current.progressMiniLabelSize }
+    package static var gaugeIdealWidth: CGFloat { current.gaugeIdealWidth }
+    package static var listCollapsesUnproposed: Bool { current.listCollapsesUnproposed }
     package static var tabBarHeight: CGFloat { current.tabBarHeight }
     package static var tabBarCornerRadius: CGFloat { current.tabBarCornerRadius }
     package static var tabSegmentPadding: CGFloat { current.tabSegmentPadding }

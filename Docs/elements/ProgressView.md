@@ -110,6 +110,23 @@ Two captures, identical. 20 probes exact; pixels 6.97 % → 0.12 %.
   small ring 23.5 wide), a large one's the regular 13 pt. Ours applies it when no font is set.
   The mini label is not measured and keeps the environment's font.
 
+## macOS labels by size, sizes offered nothing, dark (macOS 27.0.1, 2026-12-28)
+
+Three fixtures, two identical captures each.
+
+- `progress/size-labels` (6 probes exact, 4.61 % → 0.18 %): a mini view's label is 9 pt (11 tall;
+  "Loading" over a mini bar is 23 tall, "Ring" under a mini ring 20 wide), a large one's the
+  regular 13 pt; a small bar's value label stays 13 pt (label 14 + row 12 + value 16 = 42).
+- `progress/ideal-sizes` (5 probes exact, 0.02 %): under `fixedSize()` a bar is 0 wide (a
+  labelled bar as wide as its label, 48.5), and a `List` 0 × 0. Ours had a 100 pt bar and a
+  200 pt list. The list's answer is only changed when both axes are offered nothing, on macOS.
+- Measured in the same session and **not applied**: a `Slider` under `fixedSize()` is 30 wide
+  and a 13 pt `TextEditor` 0 × 12. Ours keeps 100 and 100 × 100, because our stacks share width
+  from those values: applying Apple's moved `slider/basic`, `texteditor/sizing` and the two
+  `disabled-inputs` fixtures. The linear gauge's width offered nothing is not measured (100).
+- `dark/progress` (9 probes exact, 0.03 %): the ring, the small ring, the full ring, both
+  spinners and the bars in the dark appearance; ours already matched.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their

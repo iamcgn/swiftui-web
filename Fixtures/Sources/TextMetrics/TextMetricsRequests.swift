@@ -644,6 +644,8 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest("Loading", defaultFont))
         // progress/sizes: a small progress view's label is 11 pt.
         for word in ["Loading", "Ring"] { requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"))) }
+        // progress/size-labels: a mini view's label is 9 pt.
+        for word in ["Loading", "Ring"] { requests.append(TextMetricRequest(word, .system(size: 9, weight: "regular", design: "default"))) }
         requests.append(TextMetricRequest("Copying", defaultFont))
         requests.append(TextMetricRequest("30%", defaultFont))
         requests.append(TextMetricRequest("Ring", defaultFont))

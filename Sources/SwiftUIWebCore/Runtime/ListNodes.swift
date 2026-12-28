@@ -377,6 +377,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
+        // macOS 27.0.1 (progress/ideal-sizes): a list offered nothing on both axes is 0 × 0.
+        if proposal.width == nil, proposal.height == nil, PlatformMetrics.listCollapsesUnproposed { return .zero }
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.listIdealWidth
         return CGSize(width: width, height: plan(width: width).height)
     }
