@@ -337,15 +337,34 @@ open class CALayer: CALayerBase {
     }
     open var isHidden = false { didSet { setNeedsDisplay() } }
     open var masksToBounds = false { didSet { setNeedsDisplay() } }
-    open var shadowColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) { didSet { setNeedsDisplay() } }
+    open var shadowColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
+        didSet {
+            let from = oldValue.flatMap { RGBA(cgColor: $0) }, to = shadowColor.flatMap { RGBA(cgColor: $0) }
+            if from != to { UIViewAnimationContext.record(self, .shadowColor, from: .color(from), to: .color(to)) }
+            setNeedsDisplay()
+        }
+    }
     open var shadowOpacity: Float = 0 {
         didSet {
             if shadowOpacity != oldValue { UIViewAnimationContext.record(self, .shadowOpacity, from: .scalar(Double(oldValue)), to: .scalar(Double(shadowOpacity))) }
             setNeedsDisplay()
         }
     }
-    open var shadowOffset = CGSize(width: 0, height: -3) { didSet { setNeedsDisplay() } }
-    open var shadowRadius: CGFloat = 3 { didSet { setNeedsDisplay() } }
+    open var shadowOffset = CGSize(width: 0, height: -3) {
+        didSet {
+            if shadowOffset != oldValue {
+                UIViewAnimationContext.record(self, .shadowOffset, from: .point(CGPoint(x: oldValue.width, y: oldValue.height)),
+                                              to: .point(CGPoint(x: shadowOffset.width, y: shadowOffset.height)))
+            }
+            setNeedsDisplay()
+        }
+    }
+    open var shadowRadius: CGFloat = 3 {
+        didSet {
+            if shadowRadius != oldValue { UIViewAnimationContext.record(self, .shadowRadius, from: .scalar(Double(oldValue)), to: .scalar(Double(shadowRadius))) }
+            setNeedsDisplay()
+        }
+    }
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
     /// bounds). Painted as that shape in the layer's background colour under the layer, so a
     /// transparent layer's shadow path casts nothing (open).
@@ -822,7 +841,12 @@ open class CALayer: CALayerBase {
 @preconcurrency @MainActor
 open class CAShapeLayer: CALayer {
     /// The path in the layer's coordinates (a WebGraphics `Path`; `UIBezierPath.cgPath` gives one).
-    open var path: Path? { didSet { setNeedsDisplay() } }
+    open var path: Path? {
+        didSet {
+            if path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(path)) }
+            setNeedsDisplay()
+        }
+    }
     open var fillColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
         didSet { recordColor(.fillColor, oldValue, fillColor); setNeedsDisplay() }
     }

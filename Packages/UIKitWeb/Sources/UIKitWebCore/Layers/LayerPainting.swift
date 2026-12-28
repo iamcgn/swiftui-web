@@ -147,7 +147,15 @@ extension CALayer {
             list.append(.beginMasked)
             groups += 1
         }
-        if shadowOpacity > 0, let shadowColor, let color = RGBA(cgColor: shadowColor) {
+        // The shadow's colour, blur and offset as they show now (a running animation's).
+        let shadowAnimating = !animatingGroups.isEmpty
+        let shadowModel = shadowColor.flatMap { RGBA(cgColor: $0) }
+        let shownShadowColor = shadowAnimating ? presented(.shadowColor, model: .color(shadowModel)).color : shadowModel
+        let shadowRadius = shadowAnimating ? CGFloat(presented(.shadowRadius, model: .scalar(Double(self.shadowRadius))).scalar) : self.shadowRadius
+        let offsetPoint = shadowAnimating ? presented(.shadowOffset, model: .point(CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height))).point
+            : CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height)
+        let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
+        if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
             if let shadowPath {
                 // The shadow path casts the shadow on its own, in the layer's background colour
@@ -319,8 +327,9 @@ extension CAShapeLayer {
     /// values (a progress ring's `strokeEnd`), else the model's. The fill takes the whole path;
     /// `strokeStart` and `strokeEnd` trim only the stroke, as in Core Animation.
     func paintShape(into list: inout DisplayList, context: PaintContext) {
-        guard let path else { return }
         let animating = !animatingGroups.isEmpty
+        // A running animation's path, else the model's.
+        guard let path = animating ? presented(.path, model: .path(self.path)).pathValue : self.path else { return }
         func scalar(_ property: AnimatableProperty, _ model: CGFloat) -> CGFloat {
             animating ? CGFloat(presented(property, model: .scalar(Double(model))).scalar) : model
         }

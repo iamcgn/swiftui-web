@@ -12,6 +12,8 @@ enum AnimatableValue {
     case transform(CGAffineTransform)
     /// A transform with depth or perspective, or one a component key path animates.
     case transform3D(LayerTransform)
+    /// A shape layer's path (nil for none).
+    case path(Path?)
 
     func interpolated(to other: AnimatableValue, _ t: Double) -> AnimatableValue {
         func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
@@ -29,8 +31,32 @@ enum AnimatableValue {
         case (.transform3D, .transform), (.transform, .transform3D), (.transform3D, .transform3D):
             guard let a = layerTransform, let b = other.layerTransform else { return t < 1 ? self : other }
             return .transform3D(a.interpolated(to: b, t))
+        case (.path(let a?), .path(let b?)):
+            // Point by point when the two have the same elements, as Core Animation's paths
+            // interpolate; any other pair shows the start until the end.
+            return .path(Self.interpolatedPath(a, b, t) ?? (t < 1 ? a : b))
         default: return t < 1 ? self : other
         }
+    }
+
+    /// The path `t` of the way from `a` to `b`, each point moved along its line, or nil when
+    /// the two differ in their elements' kinds.
+    static func interpolatedPath(_ a: Path, _ b: Path, _ t: Double) -> Path? {
+        guard a.elements.count == b.elements.count else { return nil }
+        func mix(_ p: CGPoint, _ q: CGPoint) -> CGPoint { CGPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t) }
+        var result = Path()
+        for (x, y) in zip(a.elements, b.elements) {
+            switch (x, y) {
+            case (.move(let p), .move(let q)): result.move(to: mix(p, q))
+            case (.line(let p), .line(let q)): result.addLine(to: mix(p, q))
+            case (.quadCurve(let p, let c), .quadCurve(let q, let d)): result.addQuadCurve(to: mix(p, q), control: mix(c, d))
+            case (.curve(let p, let c1, let c2), .curve(let q, let d1, let d2)):
+                result.addCurve(to: mix(p, q), control1: mix(c1, d1), control2: mix(c2, d2))
+            case (.closeSubpath, .closeSubpath): result.closeSubpath()
+            default: return nil
+            }
+        }
+        return result
     }
 
     /// A weighted sum of values of one kind, component by component (a colour's channels kept
@@ -62,6 +88,8 @@ enum AnimatableValue {
                 .map { .transform(CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5])) }
         case .transform3D:
             return sum { $0.layerTransform?.components }.map { .transform3D(LayerTransform(components: $0)) }
+        case .path:
+            return nil
         case .color:
             return sum { if case .color(let c?) = $0 { return [c.red, c.green, c.blue, c.alpha] } else { return nil } }
                 .map { c in .color(RGBA(red: min(1, max(0, c[0])), green: min(1, max(0, c[1])), blue: min(1, max(0, c[2])), alpha: min(1, max(0, c[3])))) }
@@ -103,6 +131,8 @@ enum AnimatableProperty: Hashable {
     case position, bounds, opacity, backgroundColor, transform, cornerRadius, borderWidth, shadowOpacity, borderColor
     /// A shape layer's stroke window, line width and colours.
     case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
+    /// A shape layer's path, and the shadow's blur, offset and colour.
+    case path, shadowRadius, shadowOffset, shadowColor
     /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
     case transitionProgress
 }
@@ -560,4 +590,5 @@ extension AnimatableValue {
         return .identity
     }
     var color: RGBA? { if case .color(let c) = self { return c }; return nil }
+    var pathValue: Path? { if case .path(let p) = self { return p }; return nil }
 }
