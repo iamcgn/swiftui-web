@@ -229,6 +229,16 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             let end = rect.width - 0.5
             rect.origin.x += max(0, end - textWidth(text.isEmpty ? view.placeholder : text))
             caretRect.origin.x += max(0, end - textWidth(text))
+        } else if !environment.platformProfile.isIOS, environment.layoutDirection == .rightToLeft, wrappedLayout(width: rect.width) == nil {
+            // macOS under the system's right-to-left setting (layout/rtl-fields, captured with
+            // the setting; Docs/elements/Layout.md): a one-line field's text, prompt and
+            // bullets are the mirror image of the left-to-right field's, ending as far from the
+            // right edge as they started from the left. iOS keeps Latin text at the left.
+            let bullets = PlatformMetrics.secureBulletInset * 2 + PlatformMetrics.secureBulletDiameter + PlatformMetrics.secureBulletPitch * CGFloat(max(0, text.count - 1))
+            let end = bounds.minX + bounds.maxX - rect.minX
+            func start(_ width: CGFloat) -> CGFloat { max(rect.minX, end - width) }
+            caretRect.origin.x = start(view.isSecure ? bullets : textWidth(text))
+            rect.origin.x = text.isEmpty ? start(textWidth(view.placeholder)) : caretRect.origin.x
         }
         let baseline = CGPoint(x: rect.minX, y: rect.minY + metrics.baseline)
         let focused = runtime.focusedTextFieldIdentifier == identifier && enabled

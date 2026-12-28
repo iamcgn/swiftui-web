@@ -250,6 +250,32 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
+    /// macOS text fields and segmented controls right to left: every field style, a prompt,
+    /// a secure field, and segments of two and three. Captured twice: with the environment's
+    /// direction (the golden) and under the system's right-to-left setting (Docs/elements/Layout.md).
+    public static let fields = Fixture("layout/rtl-fields", size: CGSize(width: 360, height: 360)) {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Name", text: .constant("Hello")).frame(width: 200).probe("automatic")
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.roundedBorder).frame(width: 200).probe("rounded")
+            #if !os(iOS)   // macOS-only API; the iOS builds render only ios/ fixtures
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.squareBorder).frame(width: 200).probe("square")
+            #endif
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.plain).frame(width: 200).probe("plain")
+            TextField("Placeholder", text: .constant("")).textFieldStyle(.roundedBorder).frame(width: 200).probe("prompt")
+            SecureField("Name", text: .constant("Hello")).frame(width: 200).probe("secure")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3) }
+                .pickerStyle(.segmented).frame(width: 300).probe("three")
+            Picker("Fruit", selection: .constant(3)) { Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3) }
+                .pickerStyle(.segmented).labelsHidden().probe("lastSelected")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }
+                .pickerStyle(.palette).labelsHidden().probe("palette")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("stack")
+    }
+
     /// A columns form right to left: the labels' column and the controls change sides.
     public static let form = Fixture("layout/rtl-form", size: CGSize(width: 360, height: 320)) {
         Form {
@@ -450,7 +476,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline, listStyles]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline, listStyles, fields]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

@@ -465,3 +465,41 @@ inset row that run edge to edge; two identical captures, 21 probes).
 So a line right to left is where a top-level row's line is left to right, from the list's
 margin on the left to the line's usual end on the right, which for the inset style is the
 margin-to-margin line measured in `layout/rtl-list`. 0.54 % to 0.30 %.
+
+## macOS text fields and segmented controls right to left (macOS 27.0.1, 2026-12-28)
+
+`layout/rtl-fields`, captured two ways, each twice with identical results:
+
+- the golden, with the direction from `.environment(\.layoutDirection, .rightToLeft)` alone;
+- a reference with the system's right-to-left setting, passed to the capture tool as launch
+  arguments (`-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES`; nothing is
+  written to the defaults). `scripts/gen-goldens.sh` cannot make this capture.
+
+The frames are the same in both (10 probes). What AppKit draws inside the controls is not:
+
+| | environment only (the golden) | system setting |
+|---|---|---|
+| Text of a field ("Hello" in 144 … 344; automatic, rounded and square border) | ink 151 … 180.5 | ink 308 … 337.5 |
+| Plain field | ink 145 … 174.5 | ink 314 … 343.5 |
+| Prompt | ink 151 … 221 | ink 267.5 … 337.5 |
+| Secure field's bullets | 151 … 189.5 | 298.5 … 337 |
+| Segments (Apple, Banana, Cherry; control 73 … 279) | Apple 73 … 141 at the left | Apple 211 … 279 at the right |
+| Palette picker (Apple, Banana) | Apple at the left | Apple at the right |
+
+Under the system setting every one of them is the mirror image of the left-to-right control. A
+right-to-left user has the system setting, so ours follows it: a one-line field's text, prompt
+and bullets end as far from the right edge as they start from the left left to right, and the
+segments run from the right. Ours against the reference: 0.62 %; against the golden 2.57 %.
+
+`layout/rtl-controls` (the segmented picker) and `layout/rtl-form` (the form's text field) are
+environment-only goldens too, and ours deliberately no longer follows them in those two parts:
+`layout/rtl-controls` 0.48 % → 0.81 % against the golden and 0.53 % against a system-setting
+capture; `layout/rtl-form` 0.43 % → 0.65 % and 0.43 %. The other twelve `layout/rtl-*` fixtures
+are pixel-identical under the two captures.
+
+iOS differs: under both captures (`ios/dark/rtl-controls`, identical) the segments run from the
+right and a field's Latin text stays at the left, which is what ours draws there.
+
+Not covered: the caret, the selection and typing in a right-to-left macOS field (the browser's
+own input does the editing), wrapping fields, and the toolbar search field.
+
