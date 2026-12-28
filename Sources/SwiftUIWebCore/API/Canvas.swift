@@ -439,7 +439,7 @@ public struct GraphicsContext {
             && PaintContext.drawsOneSimpleShape(inner.commands)
         var begins: [DisplayCommand] = []
         for effect in effects.reversed() {
-            begins.append(effect.begin(bounds: box, narrowShadow: narrow))
+            begins.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: narrow ? PaintContext.simpleStrokeWidth(inner.commands) : nil))
             switch effect {
             case .filter(.blur(let radius, let opaque)) where !opaque:
                 box = box.insetBy(dx: -(radius * 3).rounded(.up), dy: -(radius * 3).rounded(.up))

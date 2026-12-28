@@ -483,6 +483,32 @@ public enum EffectsFixtures {
         .probe("group")
     }
 
+    /// Shadows of stroked circles and their kin drawn by SwiftUI's renderer
+    /// (`effects/shadow-rings`), inside one `drawingGroup`. Row 0: circles of 40 stroked 2, 6
+    /// and 12 wide under a shadow of radius 6, and 6 wide under radii 3 and 12. Row 1: a
+    /// stroked ellipse, a stroked border, a dashed circle, a stroked capsule, a filled circle.
+    public static let shadowRings = Fixture("effects/shadow-rings", size: CGSize(width: 480, height: 240)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                Circle().stroke(Color.red, lineWidth: 2).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("thin")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("six")
+                Circle().stroke(Color.red, lineWidth: 12).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("thick")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 3).probe("near")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 12).probe("far")
+            }
+            HStack(spacing: 40) {
+                Ellipse().stroke(Color.red, lineWidth: 6).frame(width: 60, height: 30).shadow(color: .black, radius: 6).probe("ellipse")
+                Circle().strokeBorder(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("border")
+                Circle().stroke(Color.red, style: StrokeStyle(lineWidth: 6, dash: [8, 6])).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("dashed")
+                Capsule().stroke(Color.red, lineWidth: 6).frame(width: 60, height: 30).shadow(color: .black, radius: 6).probe("capsule")
+                Circle().fill(Color.red).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("filled")
+            }
+        }
+        .padding(30)
+        .drawingGroup()
+        .probe("group")
+    }
+
     struct ShadowStrokeCanvas: View {
         let turn: Double
         let ellipse: Bool
@@ -591,5 +617,5 @@ public enum EffectsFixtures {
         }
     }
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, shadowStrokes, maskEffects]
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, shadowStrokes, shadowRings, maskEffects]
 }

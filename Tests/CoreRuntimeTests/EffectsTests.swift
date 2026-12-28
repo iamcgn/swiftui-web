@@ -603,6 +603,23 @@ import SwiftUIWebHeadless
         #expect(!inner.contains { $0.hasPrefix("beginFilter") || $0.hasPrefix("beginMask(") } && inner.contains { $0.contains("radient") }, "\(inner)")
     }
 
+    /// `effects/shadow-rings` (macOS 27.0.1): in a drawing group a stroked circle's shadow
+    /// blurs half as wide, as a simple shape's, and is fainter the thinner the stroke is.
+    @Test func aStrokedCirclesShadowIsFainterTheThinnerItIs() {
+        for (width, radius, measured) in [(2.0, 6.0, 0.246), (6, 6, 0.575), (12, 6, 0.86), (6, 3, 0.86), (6, 12, 0.347)] {
+            #expect(abs(PaintContext.strokeShadowStrength(lineWidth: width, radius: radius) - measured) < 0.006, "\(width) \(radius)")
+        }
+        func shadow(_ view: some View) -> String {
+            render(view.frame(width: 40, height: 40).shadow(color: .black, radius: 6).drawingGroup()).first { $0.hasPrefix("beginShadow") } ?? ""
+        }
+        let ring = shadow(Circle().stroke(Color.red, lineWidth: 6))
+        #expect(ring.contains("r=3") && ring.contains("@0.57"), "\(ring)")
+        let disc = shadow(Circle().fill(Color.red))
+        #expect(disc.contains("r=3") && !disc.contains("@0."), "\(disc)")
+        let dashed = shadow(Circle().stroke(Color.red, style: StrokeStyle(lineWidth: 6, dash: [8, 6])))
+        #expect(dashed.contains("r=6") && !dashed.contains("@0."), "\(dashed)")
+    }
+
     @Test func canvasStrokesTakeStylesAsFillsDo() {
         func commands(_ draw: @escaping (inout GraphicsContext) -> Void) -> [String] {
             render(Canvas { context, _ in draw(&context) }.frame(width: 100, height: 100))

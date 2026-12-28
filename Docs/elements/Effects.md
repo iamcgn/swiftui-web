@@ -248,12 +248,35 @@ sigma not fitted).
 Strokes and symbols (macOS 27.0.1, `effects/shadow-strokes`, 2026-12-27, ten probes, captured
 twice, identical): stroked rectangles, a stroked circle, canvases stroking upright and in a
 turned context, a filled ellipse in a turned context and two symbols, all of radius 6 in one
-drawing group. Tier A exact, Tier C 0.51 %, nothing changed for it. Open, read from the
-picture and not fitted: outside a stroked rectangle ours falls off as Apple's does (173, 185,
-200, 214 against 170, 183, 198, 212 over the first 5 pt), but inside the outline Apple's
-shadow stays at 244 where ours clears to 254; a stroked circle's shadow is lighter in Apple's
-(203 at the edge, ours 159, which draws it as one simple shape). Not measured: the sigma of
-either, symbols at other sizes.
+drawing group. Tier A exact, Tier C 0.51 %, nothing changed for it then. Outside a stroked
+rectangle ours falls off as Apple's does (173, 185, 200, 214 against 170, 183, 198, 212 over
+the first 5 pt); inside the outline Apple's shadow stays at 244 where the CoreGraphics
+painter's clears to 254: Apple's is a Gaussian of sigma 6 there (2.2 % from each long side at
+12 pt), CoreGraphics' shadow kernel ends sooner. Not changed.
+
+Stroked circles (macOS 27.0.1, `effects/shadow-rings`, 2026-12-28, ten probes, captured twice,
+identical). A stroked circle's shadow was lighter in Apple's than ours (203 at the edge
+against 159). Each measured profile is a Gaussian blur of the ring at half the radius, as a
+simple shape's, times one factor (fit error under 0.001 in summed squares, where a blur at
+the whole radius is off by 0.07 or more):
+
+| Circle of 40, stroke | Shadow radius | Sigma | Factor |
+|---|---|---|---|
+| 2 | 6 | 3 | 0.246 |
+| 6 | 6 | 3 | 0.575 (a stroked border of 6: 0.577) |
+| 12 | 6 | 3 | 0.863 |
+| 6 | 3 | 1.5 | 0.860 |
+| 6 | 12 | 6 | 0.347 |
+| filled | 6 | 3 | 0.984 |
+
+The factor goes by the stroke's width over the sigma (2/3, 2, 4, 4, 1). Ours now multiplies
+the shadow's colour by 1 − exp(−(0.426 x + 0.065 max(0, x − 2)²)), a curve fitted through
+those points and not derived; why the renderer's shadow of a ring is fainter is not known.
+A stroked ellipse, a dashed circle and a stroked capsule blur at the whole radius at full
+strength, as ours drew them. `effects/shadow-rings` 0.00 % of pixels, `effects/shadow-strokes`
+0.51 to 0.20 %; a circle stroked in a canvas under a shadow filter takes the same factor
+(`canvas/shadow` 0.65 to 0.31 %). Not measured: a stroke with a gradient or a translucent colour, widths over sigma outside
+2/3 to 4, the symbols' sigma, symbols at other sizes, an iPhone.
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).

@@ -1531,7 +1531,7 @@
             "effects/shadow-group",
             "effects/nested",
             "effects/shadow-shapes",
-            "effects/shadow-strokes",
+            "effects/shadow-strokes", "effects/shadow-rings",
             "effects/mask-effects"
           ]
         },
