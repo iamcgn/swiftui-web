@@ -176,7 +176,7 @@ import UIKit
         box.layer.add(linear("transform.rotation.z", from: nil, to: .pi), forKey: "turn")
         _ = scene.advanceFrame(elapsed: 0.5)
         let half = shown(box)
-        #expect(abs(half.m11 - CGFloat(_cos(3 * .pi / 4))) < 1e-9 && abs(half.m12 - CGFloat(_sin(3 * .pi / 4))) < 1e-9, "\(half)")
+        #expect(abs(half.m11 - CGFloat(_cos(3 * Double.pi / 4))) < 1e-9 && abs(half.m12 - CGFloat(_sin(3 * Double.pi / 4))) < 1e-9, "\(half)")
         _ = scene.advanceFrame(elapsed: 1)
         #expect(abs(shown(box).m11 + 1) < 1e-9, "\(shown(box))")
     }
