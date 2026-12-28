@@ -761,6 +761,9 @@ extension Runtime {
                                     onDismissRequested: onDismissRequested)
         node.focusToRestore = focusedIdentifier.map { ($0, focusVisible) }
         presentations.append(node)
+        // A modal presentation takes the keyboard: the covered field stops taking keys, and
+        // Tab goes into the presentation; dismissing it gives focus back (#1010).
+        if node.isModal, focusedIdentifier != nil || focusedTextFieldIdentifier != nil { focus(semanticsIdentifier: nil) }
         requestLayout()
         return node
     }

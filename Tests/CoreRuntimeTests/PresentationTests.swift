@@ -90,6 +90,128 @@ import SwiftUIWebHeadless
         #expect(!r.hasPresentations && texts(r) == ["Open"])
     }
 
+    /// #1025: each way of closing a sheet runs its `onDismiss` once.
+    @Test func eachDismissalRunsOnDismissOnce() {
+        let model = Model()
+        let r = runtime(Presenter(model: model))
+        for way in 0..<4 {
+            model.sheet = true
+            relayout(r)
+            switch way {
+            case 1:
+                let done = r.probeFrames["done"]!
+                press(r, CGPoint(x: done.midX, y: done.midY))
+            case 2: r.dismissTopmostPresentation()
+            default: model.sheet = false
+            }
+            relayout(r)
+            #expect(!r.hasPresentations && model.dismissed == way + 1, "way \(way): \(model.dismissed)")
+        }
+    }
+
+    /// #1027: a sheet's content and a split view's columns disappear once each.
+    @Test func closedContentDisappearsOnce() {
+        let model = Model()
+        struct Torn: View {
+            let model: Model
+            var body: some View {
+                VStack {
+                    if model.alert {
+                        NavigationSplitView {
+                            Color.red.onDisappear { model.choice += 10 }
+                        } detail: {
+                            Color.blue.onDisappear { model.choice += 100 }
+                        }
+                    }
+                }
+                .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) {
+                    Color.green.frame(width: 50, height: 50).onDisappear { model.tapped += 1 }
+                }
+            }
+        }
+        let r = runtime(Torn(model: model))
+        model.sheet = true
+        relayout(r)
+        model.sheet = false
+        relayout(r)
+        #expect(model.tapped == 1)
+        model.choice = 0
+        model.alert = true
+        relayout(r)
+        model.alert = false
+        relayout(r)
+        #expect(model.choice == 110)
+    }
+
+    struct Ticket: Identifiable { let id: Int }
+    @Observable final class TicketBox: @unchecked Sendable {
+        var ticket: Ticket?
+        var log: [String] = []
+    }
+    struct TicketEditor: View {
+        let ticket: Ticket
+        let box: TicketBox
+        @State private var edits = 0
+        var body: some View {
+            Button("Done") { edits += 1; box.log.append("\(ticket.id):\(edits)") }._probe("done")
+        }
+    }
+
+    /// #1026: another item is a new presentation, whose state starts fresh.
+    @Test func anotherItemStartsAFreshSheet() {
+        let box = TicketBox()
+        struct Tickets: View {
+            let box: TicketBox
+            var body: some View {
+                Text("Open").sheet(item: Binding(get: { box.ticket }, set: { box.ticket = $0 })) { ticket in
+                    TicketEditor(ticket: ticket, box: box)
+                }
+            }
+        }
+        let r = runtime(Tickets(box: box))
+        box.ticket = Ticket(id: 1)
+        relayout(r)
+        var done = r.probeFrames["done"]!
+        press(r, CGPoint(x: done.midX, y: done.midY))
+        relayout(r)
+        box.ticket = Ticket(id: 2)
+        relayout(r)
+        done = r.probeFrames["done"]!
+        press(r, CGPoint(x: done.midX, y: done.midY))
+        #expect(box.log == ["1:1", "2:1"])
+    }
+
+    /// #1011 and #1010: a modal sheet turns off the covered window's own shortcuts and takes
+    /// the keyboard from its field, which gets it back when the sheet goes.
+    @Test func aModalSheetTakesTheKeyboard() {
+        let model = Model()
+        struct Desk: View {
+            let model: Model
+            @State private var draft = "draft"
+            var body: some View {
+                VStack {
+                    TextField("Note", text: $draft)
+                    Button("Open") { model.tapped += 1 }.keyboardShortcut("b", modifiers: [])
+                }
+                .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) {
+                    Button("Done") { model.choice = 9 }.keyboardShortcut("i", modifiers: [])
+                }
+            }
+        }
+        let r = runtime(Desk(model: model))
+        let field = r.focusOrder.first!
+        r.focus(semanticsIdentifier: field)
+        #expect(r.focusedTextFieldIdentifier == field)
+        model.sheet = true
+        relayout(r)
+        #expect(r.focusedTextFieldIdentifier == nil && r.focusedIdentifier == nil)
+        #expect(!r.keyDown(KeyEvent(key: "b", characters: "b")) && model.tapped == 0)
+        #expect(r.keyDown(KeyEvent(key: "i", characters: "i")) && model.choice == 9)
+        r.dismissTopmostPresentation()
+        relayout(r)
+        #expect(r.focusedTextFieldIdentifier == field)
+    }
+
     struct PopoverPresenter: View {
         let model: Model
         var body: some View {
