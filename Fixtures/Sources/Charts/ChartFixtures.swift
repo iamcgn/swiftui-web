@@ -2137,6 +2137,21 @@ public enum ChartFixtures {
         .padding(16)
     }.platform(.iOS)
 
+    /// More of the Mac's chart fixtures on an iPhone, the same views: `ios/charts/x` draws
+    /// what `charts/x` does.
+    public static let iOSDodgeForms = Fixture("ios/charts/dodge-forms", size: dodgeForms.size) { dodgeForms.content() }.platform(.iOS)
+    public static let iOSPlots = Fixture("ios/charts/plots", size: plots.size) { plots.content() }.platform(.iOS)
+    public static let iOSPlotAxes = Fixture("ios/charts/plot-axes", size: plotAxes.size) { plotAxes.content() }.platform(.iOS)
+    public static let iOSAreaForms = Fixture("ios/charts/area-forms", size: areaForms.size) { areaForms.content() }.platform(.iOS)
+    public static let iOSInterpolation = Fixture("ios/charts/interpolation", size: interpolation.size) { interpolation.content() }.platform(.iOS)
+    public static let iOSBarCorners = Fixture("ios/charts/bar-corners", size: barCorners.size) { barCorners.content() }.platform(.iOS)
+    public static let iOSStackCorners = Fixture("ios/charts/stack-corners", size: stackCorners.size) { stackCorners.content() }.platform(.iOS)
+    public static let iOSContinuousBars = Fixture("ios/charts/continuous-bars", size: continuousBars.size) { continuousBars.content() }.platform(.iOS)
+    public static let iOSBandLabels = Fixture("ios/charts/band-labels", size: bandLabels.size) { bandLabels.content() }.platform(.iOS)
+    public static let iOSTickForms = Fixture("ios/charts/tick-forms", size: tickForms.size) { tickForms.content() }.platform(.iOS)
+    public static let iOSStackingSigns = Fixture("ios/charts/stacking-signs", size: stackingSigns.size) { stackingSigns.content() }.platform(.iOS)
+    public static let iOSSectorCorners = Fixture("ios/charts/sector-corners", size: sectorCorners.size) { sectorCorners.content() }.platform(.iOS)
+
     /// Symbols on an iPhone (`ios/charts/symbols`): lines with a symbol given, lines and points
     /// sharing a symbol scale with its legend, and coloured lines with larger symbols.
     public static let iOSSymbols = Fixture("ios/charts/symbols", size: CGSize(width: 320, height: 428)) {
@@ -2853,7 +2868,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

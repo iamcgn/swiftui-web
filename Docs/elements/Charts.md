@@ -1262,10 +1262,22 @@ twice, identical):
 Ours: legends 1.50 to 0.83 %, sideways-bands 0.40 %, stacking 0.77 to 0.46 %, scales 0.02 %,
 symbols 0.68 to 0.57 %.
 
-Left: a legend over the plot at the top trailing corner is 1 pt further from the plot's
-trailing edge than ours draws it (8 pt on a Mac); the other corners are not measured on an
-iPhone. The sixteenth of a point is read from one chart height.
+The sixteenth of a point is read from one chart height.
 
-Not measured on an iPhone: wrapped legends and legends at the corners, annotations, dodging,
-plots, a larger Dynamic Type size.
+Legends over the plot and bars' edges (`ios/charts/legend-corners`, 2026-12-28, captured
+twice, identical): a legend over the plot has a point less room at the plot's trailing end
+than on a Mac: at the top trailing corner it is 9 pt from the edge, and centred it is half a
+point to the leading side; the leading and vertical places are the Mac's. An upright bar that
+shares its stack covers an edge pixel by its share, as a bar alone does, where a Mac covers
+it by the square (a sideways bar is as on a Mac). Ours: legend-corners 0.88 to 0.25 %, legends
+0.83 to 0.23 %, stacking 0.46 to 0.12 %.
+
+Twelve more of the Mac's fixtures drawn on the simulator, the same views, nothing changed
+for them (each captured twice, identical; frames exact): `ios/charts/area-forms` 0.00 % of
+pixels, `band-labels` 0.69 %, `bar-corners` 0.20 %, `continuous-bars` 0.06 %, `dodge-forms`
+0.01 %, `interpolation` 0.04 %, `plot-axes` 0.19 %, `plots` 0.15 %, `sector-corners` 0.24 %,
+`stack-corners` 0.24 %, `stacking-signs` 0.35 %, `tick-forms` 0.02 %.
+
+Not measured on an iPhone: wrapped legends, annotations, a larger Dynamic Type size; where
+`band-labels` differs.
 
