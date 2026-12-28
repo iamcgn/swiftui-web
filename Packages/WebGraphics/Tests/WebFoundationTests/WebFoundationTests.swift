@@ -124,8 +124,8 @@ import Foundation
         // Past Int's ends on any platform: a trillion seconds of nanoseconds.
         #expect(math.difference(from: 0, to: 1e12, units: [.nanosecond])[.nanosecond] == Int.max)
         #expect(math.difference(from: 1e12, to: 0, units: [.nanosecond])[.nanosecond] == Int.min)
-        #expect(_CalendarMath.saturated(3e9) == (Int.bitWidth == 32 ? Int.max : 3_000_000_000))
-        #expect(_CalendarMath.saturated(-3e9) == (Int.bitWidth == 32 ? Int.min : -3_000_000_000))
+        #expect(_CalendarMath.saturated(3e9) == Int(exactly: 3e9) ?? Int.max)
+        #expect(_CalendarMath.saturated(-3e9) == Int(exactly: -3e9) ?? Int.min)
         #expect(_CalendarMath.saturated(Double(Int.max)) == Int.max && _CalendarMath.saturated(-12.9) == -12)
     }
 
