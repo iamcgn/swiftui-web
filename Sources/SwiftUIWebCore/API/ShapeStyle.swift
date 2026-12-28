@@ -395,8 +395,9 @@ public struct ShadowStyle: Equatable, Sendable {
 }
 
 /// A style with a shadow (`.white.shadow(.drop(radius: 2))`): a shape it fills or strokes
-/// casts the shadow behind itself, or inside its own edge; as a colour (text, a resolved
-/// tint) it is its base (Docs/elements/Paint.md, "Shadows of a style").
+/// casts the shadow behind itself, or inside its own edge, and so do the glyphs of a text
+/// given it as its own style; as a colour (a resolved tint, a view's foreground on text) it
+/// is its base (Docs/elements/Paint.md, "Shadows of a style").
 public struct _ShadowShapeStyle<Base: ShapeStyle>: ShapeStyle, _ModifiedStyle {
     package let base: Base
     package let shadow: ShadowStyle
@@ -410,11 +411,14 @@ package protocol _ShadowedStyle {
     /// Whether this style or one under it has a drop shadow.
     var _castsDrop: Bool { get }
     var _isDrop: Bool { get }
+    /// This style's own shadow.
+    var _ownShadow: ShadowStyle { get }
     func _paintShadowed(_ outline: Path, eoFill: Bool, bounds: CGRect, nested: Bool, stroked: Bool, coverage: ((inout DisplayList) -> Void)?, environment: EnvironmentValues, into list: inout DisplayList, base paint: (inout DisplayList, any ShapeStyle) -> Void)
 }
 
 extension _ShadowShapeStyle: _ShadowedStyle {
     package var _shadowBase: any ShapeStyle { base }
+    package var _ownShadow: ShadowStyle { shadow }
     package var _castsDrop: Bool {
         if case .drop = shadow.kind { return true }
         return (base as? any _ShadowedStyle)?._castsDrop ?? false
