@@ -2630,6 +2630,24 @@
           "noFixture": "Motion is not a still: TransitionTests holds the slides and the fade on the headless clock."
         },
         {
+          "api": "CAAction / CALayer actions (action(forKey:), actions, defaultAction(forKey:), CALayerDelegate action(for:forKey:))",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Animation.md, modelled, not measured): a committed standalone layer's change asks its delegate, then its actions dictionary, then its class's defaultAction(forKey:), and with none of them animates implicitly under the transaction; an NSNull at any step stops it animating, and an animation found there is added under the property's key from the value shown before the change; a view as a layer's delegate stops the change animating outside an animation block, as UIKit's does; open: the style dictionary and the contents, sublayers, onOrderIn and onOrderOut events",
+          "noFixture": "Motion is not a still: LayerActionTests holds which changes animate on the headless clock."
+        },
+        {
+          "api": "CALayer contentsCenter / minificationFilter / magnificationFilter / allowsGroupOpacity / preferredFrameSize / needsDisplay(forKey:)",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Drawing.md, modelled, not measured): contentsCenter draws the image in nine parts, the corners at their size, the edges stretching along their edge and the middle both ways, the fixed parts shrinking in proportion when the frame is too small; nearest filters draw an image file's pixels hard (a bitmap made in code is drawn smooth); allowsGroupOpacity false fades the layer's own drawing and each sublayer separately; preferredFrameSize answers the bounds through the transform; a subclass's needsDisplay(forKey:) marks the layer for display when setValue(_:forKey:) sets that key; allowsEdgeAntialiasing, edgeAntialiasingMask and drawsAsynchronously are kept and change nothing",
+          "noFixture": "The nine parts and the opacity groups are checked command by command: LayerContentsCenterTests."
+        },
+        {
+          "api": "CAShapeLayer path / CALayer shadowRadius, shadowOffset, shadowColor animations",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Animation.md, modelled, not measured): a shape layer's path animates explicitly and implicitly, point by point when the two paths share their elements and showing the start until the end when they don't (Core Animation leaves that undefined), from a Path, a UIBezierPath or a CGPath; the shadow's blur, offset and colour animate explicitly and implicitly and the painted shadow follows them; keyframes through paths move in straight lines even in the cubic modes",
+          "noFixture": "Motion is not a still: PathShadowAnimationTests holds the morph and the shadows on the headless clock."
+        },
+        {
           "api": "UIViewPropertyAnimator",
           "status": "partial",
           "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; hit testing (2026-12-25): a touch finds the animated views where they show mid-animation, or where their models are with isManualHitTestingEnabled, and isUserInteractionEnabled false lets touches pass them by until the animator ends; a view whose size animates takes touches within the size it shows, and with manual hit testing within its model size (2026-12-26, AnimatorHitTestingTests)",
