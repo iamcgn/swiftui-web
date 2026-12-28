@@ -18,6 +18,7 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | `Divider` colour (macOS 27.0.1) | black at 25/255, white at 25/255 in dark; it fills its frame | `layout/divider`, `dark/divider` |
 | `Divider` forms (macOS 27.0.1, captured twice, identical) | under `foregroundStyle(.red)` the line is the red at 18 % (the style's fourth level); `tint` does not colour it; in a taller frame the 1 pt line stays centred; padding, a background (behind), an overlay (over), `opacity`, a `ZStack` and `scaleEffect` matched as they were. Not measured on iOS | `layout/divider-forms` |
 | `Divider` on iOS 27.2 | 0.5 pt of (60, 60, 67) at 74/255, (84, 84, 88) at 153/255 in dark: UIKit's separator, not a list's line | `ios/divider/basic`, `ios/dark/divider` |
+| `Divider` under a foreground style or tint on iOS 27.2 | neither changes the line (macOS colours it with a foreground style: `layout/divider-forms`); a background or overlay covers it, an opacity multiplies it, and in a taller frame the line stays 0.5 pt, centred. Two identical captures, 2026-12-27, 0.00 % | `ios/divider/styled` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
 
 ## What a stack and a frame ask of their neighbours (macOS 27.0.1 and iOS 27.2, 2026-12-25)

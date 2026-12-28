@@ -778,9 +778,10 @@
         {
           "api": "Divider",
           "status": "partial",
-          "notes": "Layout exact (1 pt across the stack's axis, 0.5 on iOS). Painted since 2026-12-25 (it drew nothing outside menus): black at 25/255 on macOS 27.0.1, white at 25/255 in dark; (60, 60, 67) at 74/255 on iOS 27.2, (84, 84, 88) at 153/255 in dark. Forms measured on macOS 27.0.1 (layout/divider-forms, 2026-12-26): under foregroundStyle the line is 18 % of the colour, a tint does not colour it, and a taller frame, padding, background, overlay, opacity, a ZStack and scaleEffect matched as they were. Not measured: a foreground style on iOS, increased contrast",
+          "notes": "Layout exact (1 pt across the stack's axis, 0.5 on iOS). Painted since 2026-12-25 (it drew nothing outside menus): black at 25/255 on macOS 27.0.1, white at 25/255 in dark; (60, 60, 67) at 74/255 on iOS 27.2, (84, 84, 88) at 153/255 in dark. Forms measured on macOS 27.0.1 (layout/divider-forms, 2026-12-26): under foregroundStyle the line is 18 % of the colour, a tint does not colour it, and a taller frame, padding, background, overlay, opacity, a ZStack and scaleEffect matched as they were. iOS 27.2 ignores a foreground style and a tint alike (ios/divider/styled, 0.00 %, 2026-12-27). Not measured: increased contrast",
           "fixtures": [
             "layout/divider",
+            "ios/divider/styled",
             "dark/divider",
             "ios/divider/basic",
             "ios/dark/divider",
