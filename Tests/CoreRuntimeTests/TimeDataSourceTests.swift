@@ -68,6 +68,7 @@ private struct BoldSeconds: FormatStyle {
     }
 
     @Test func liveTextsWakeWhenTheirFormatChanges() {
+        guard #available(macOS 15, iOS 18, *) else { return }
         let start = Date(timeIntervalSince1970: 1000)
         let stopwatch = Text(.currentDate, format: .stopwatch(startingAt: start))
         // The next hundredth is 9 ms away: woken after a frame, not a second.
