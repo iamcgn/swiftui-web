@@ -394,10 +394,12 @@
         {
           "api": "Layout protocol (custom layouts, caches, LayoutSubviews/LayoutSubview, LayoutValueKey) / AnyLayout / HStackLayout / VStackLayout / ZStackLayout",
           "status": "partial",
-          "notes": "Custom layouts written on the public API match Apple's frames exactly; AnyLayout switches layouts keeping subview state; Right-to-left (2026-10-09): a custom layout's placements are mirrored by the system, as SwiftUI mirrors them (layout/rtl-custom). Corners (2026-10-11): a layout's animatable parameters tween under withAnimation with a layout pass every frame, caches are made once and updated on changes (remade for a new AnyLayout type), GridLayout as a Layout value lays out as Grid does (customlayout/grid-layout), rows growing past the widest earlier row with spans (grid/growing-spans).",
+          "notes": "Alignment guides through a layout measured on macOS 27 (customlayout/guides, 2026-12-26), matching as they were: without explicitAlignment a layout passes none of its subviews' guides up, with it its answer places it. Custom layouts written on the public API match Apple's frames exactly; AnyLayout switches layouts keeping subview state; Right-to-left (2026-10-09): a custom layout's placements are mirrored by the system, as SwiftUI mirrors them (layout/rtl-custom). Corners (2026-10-11): a layout's animatable parameters tween under withAnimation with a layout pass every frame, caches are made once and updated on changes (remade for a new AnyLayout type), GridLayout as a Layout value lays out as Grid does (customlayout/grid-layout), rows growing past the widest earlier row with spans (grid/growing-spans).",
           "fixtures": [
             "customlayout/flow",
             "customlayout/radial",
+            "customlayout/guides",
+            "customlayout/properties",
             "customlayout/values",
             "customlayout/any",
             "layout/rtl-custom",
@@ -408,7 +410,7 @@
         {
           "api": "Grid / GridRow / gridCellColumns / gridColumnAlignment / gridCellAnchor / gridCellUnsizedAxes",
           "status": "partial",
-          "notes": "Column sizing, spans, flexible sharing, spacing from cell preferences, alignment and anchors match Apple's frames exactly; Right-to-left (2026-10-09): columns run from the right, spans with them (layout/rtl-grid). GridLayout as a Layout value and rows with more cells than the widest earlier row combined with spans measured (2026-10-11, grid/growing-spans, customlayout/grid-layout).",
+          "notes": "Column sizing, spans, flexible sharing, spacing from cell preferences, alignment and anchors match Apple's frames exactly; Right-to-left (2026-10-09): columns run from the right, spans with them (layout/rtl-grid). GridLayout as a Layout value and rows with more cells than the widest earlier row combined with spans measured (2026-10-11, grid/growing-spans, customlayout/grid-layout). Measured on macOS 27 (2026-12-26, grid/forms, 85 probes exact): columns squeezed between their cells' narrowest and ideal widths, layoutPriority on columns, flexible rows sharing a height, flexible unsized cells counting in the sharing, a grid with a flexible view between rows taking a stack's leftover width, a span past the last column. Spacer cells and priorities on rows measured (2026-12-26, grid/spacers, 71 probes exact): a spacer takes what the grid has left over once every column and row has its size (not a share of the offer), nothing beside a flexible column, its minimum length counts on both axes, one between rows widens the columns only when the leftover exceeds them; the rows of the highest layoutPriority are served first. Not measured: an unframed grid with unsized flexible cells or spacers directly in a stack (a second offer from our stack makes a spacer row 20 pt shorter than Apple's), spacer columns whose share is below another's minimum, priorities with spacers, iOS. Spacers of unequal minimums share from the largest down, a spacer or a spanning flexible cell with a raised layout priority is served first (grid/spacer-priorities, 2026-12-27). Cells of one raised priority share: a spacer and a flexible column, a spanning cell and a column (grid/priority-pairs, 2026-12-27).",
           "fixtures": [
             "grid/basic",
             "grid/spacing",
@@ -416,7 +418,11 @@
             "grid/alignment",
             "grid/flexible",
             "layout/rtl-grid",
-            "grid/growing-spans"
+            "grid/growing-spans",
+            "grid/forms",
+            "grid/spacers",
+            "grid/spacer-priorities",
+            "grid/priority-pairs"
           ]
         },
         {
@@ -427,6 +433,11 @@
             "canvas/basic",
             "canvas/sizing",
             "canvas/shadow",
+            "canvas/stroke-forms",
+            "canvas/gradient-transforms",
+            "canvas/gradient-strokes",
+            "canvas/shading-forms",
+            "canvas/style-strokes",
             "canvas/images",
             "canvas/tiled-source",
             "canvas/draw-layer",
@@ -438,25 +449,33 @@
         {
           "api": "GraphicsContext.BlendMode / GraphicsContext.clipToLayer / Filter.projectionTransform, colorShader, distortionShader, layerShader / Shading.meshGradient, palette, shader, backdrop / ResolvedText.shading, lastBaseline(in:) / ColorMatrix entries",
           "status": "partial",
-          "notes": "A context's blend mode is Core Graphics' set: the modes a view's blendMode has composite exactly, and the Porter-Duff operators (clear, copy, sourceIn, sourceOut, sourceAtop, destinationOver, destinationIn, destinationOut, destinationAtop, xor) composite as measured on macOS 27 (canvas/porter-duff, 2026-12-23): inside the fill's or stroke's shape only, with the canvas's own drawing as the destination; on text they are confined to the text's box, and clear on an image or gradient erases by its alpha. A blend mode applies to the finished operation (after its filters, layer masks and the context's opacity), as measured (canvas/blend-effects, 2026-12-23). clipToLayer masks each later operation by the layer its content draws, at its opacity, and with the inverse option by one minus the layer's alpha times the opacity, as measured on macOS 27 (canvas/clip-layer: pixels equal Apple's in the CoreGraphics painter; gradient, half-transparent, stroked, nested and rotated layers; 2026-12-23); a layer whose content throws masks nothing and leaves nothing drawn. A projection filter moves each later operation by its affine part; shader filters and the backdrop shading change nothing, a mesh or shader shading fills as that style. A palette shading colours the layers of a resolved symbol as palette mode does (the stand-in glyphs' two parts; hierarchical and multicolor modes keep their own rule), a gradient shading runs through the whole symbol, and paths, text and other images take the palette's first shading, as measured on macOS 27 (symbol/canvas-shadings, 2026-12-23). A resolved text's shading replaces its runs' colours; lastBaseline(in:) measures the last line. ColorMatrix() is the identity, with r1 to a5 as its entries (2026-12-10). GraphicsContextSurfaceTests checks the blend modes' mapping, the projection concat, the masks' structure, a text shading's colour and ColorMatrix's entries.",
+          "notes": "A context's blend mode is Core Graphics' set: the modes a view's blendMode has composite exactly, and the Porter-Duff operators (clear, copy, sourceIn, sourceOut, sourceAtop, destinationOver, destinationIn, destinationOut, destinationAtop, xor) composite as measured on macOS 27 (canvas/porter-duff, 2026-12-23): inside the fill's or stroke's shape only, with the canvas's own drawing as the destination; clear erases a gradient's whole shape, an image's whole rectangle and a text's whole blend box, and on text the modes work on the box Apple's do, two font sizes above and below the baseline (canvas/blend-sources, 2026-12-25; the box's far edge is approximate). A blend mode applies to the finished operation (after its filters, layer masks and the context's opacity), as measured (canvas/blend-effects, 2026-12-23). clipToLayer masks each later operation by the layer its content draws, at its opacity, and with the inverse option by one minus the layer's alpha times the opacity, as measured on macOS 27 (canvas/clip-layer: pixels equal Apple's in the CoreGraphics painter; gradient, half-transparent, stroked, nested and rotated layers; 2026-12-23); a layer whose content throws masks nothing and leaves nothing drawn. A projection filter moves each later operation by its affine part; shader filters and the backdrop shading change nothing, a mesh or shader shading fills as that style. A palette shading colours the layers of a resolved symbol as palette mode does (the stand-in glyphs' two parts; hierarchical and multicolor modes keep their own rule), a gradient shading runs through the whole symbol, and paths, text and other images take the palette's first shading, as measured on macOS 27 (symbol/canvas-shadings, 2026-12-23). A resolved text's shading replaces its runs' colours; lastBaseline(in:) measures the last line. ColorMatrix() is the identity, with r1 to a5 as its entries (2026-12-10). GraphicsContextSurfaceTests checks the blend modes' mapping, the projection concat, the masks' structure, a text shading's colour and ColorMatrix's entries.",
           "fixtures": [
             "canvas/clip-layer",
             "canvas/porter-duff",
-            "canvas/blend-effects"
+            "canvas/blend-effects",
+            "canvas/blend-sources"
           ]
         },
         {
           "api": "Gradient / LinearGradient / RadialGradient / AngularGradient / EllipticalGradient / MeshGradient / HierarchicalShapeStyle / AnyShapeStyle / LinkShapeStyle / PlaceholderTextShapeStyle / SelectionShapeStyle / WindowBackgroundShapeStyle, ShapeStyle.in / opacity / levels (fills, strokes, backgrounds, text, symbols, template images, Canvas shading) / TintShapeStyle (.tint)",
           "status": "full",
-          "notes": "Display-list gradient ops painted by Canvas2D, stops blended in Oklab (≤ 0.08 % pixels); text foreground gradients through an offscreen mask; Canvas gradient shadings; .primary keeps the inherited style. Elliptical gradients (radii as fractions of the bounds), mesh gradients rasterised into a bitmap at the paint scale (bicubic patches, device or perceptual colours; ≤ 0.84 % against SwiftUI), in(_:), opacity and the hierarchical levels (0.5 / 0.25 / 0.18 / 0.18) on gradients and, as measured on macOS 27.0.1, on an inherited colour too, with the label colours' own alphas (0.85 / 0.5 / 0.26 / 0.1 / 0.05) where none is inherited (gradient/hierarchy, 2026-12-25); in the dark appearance white at 0.85 / 0.55 / 0.25 / 0.1 / 0.05 (gradient/hierarchy-dark), and on iOS 27.2 the label at 0.6 / 0.3 / 0.18 / 0.09, or 0.6 / 0.3 / 0.16 / 0.08 in the dark, with the same shares of an inherited colour (ios/drawing/hierarchy, ios/dark/hierarchy), gradients on symbols and template images (2026-10-11); .tint is the environment's tint, the accent colour unless tint(_:) sets one (2026-10-31). Open: animating a mesh, Bézier control points, a mesh in text; the static ShapeStyle.opacity(_:) is the foreground style at that opacity (`.background(.opacity(0.2), in: .capsule)`, 2026-11-25, Mlem) .link, .placeholder, .selection and .windowBackground (2026-12-17) resolve to the link colour, iOS's placeholder grey, the tint (an iPhone's selection) and the window's ground. ShapeStyle has Resolved and resolve(in:): an app's style resolves to another style in the current environment, and fills and colours paint what it resolves to, gradients included; the system styles are primitive (2026-12-20).",
+          "notes": "Color.gradient as measured on macOS 27 over 400 colours, each channel within a level (gradient/color-gradient, 2026-12-26): by the colour's luma it runs from a lighter colour to the colour itself 70 % of the way down, or for a light colour from the colour 30 % down to a darker one, mixed in sRGB; colorSpace(.device) mixes the stops in sRGB as they stand and .perceptual is the default (gradient/color-space, captured through the rasteriser); the linear, radial, elliptical, angular and conic styles made from a colour's gradient run through its stops (gradient/color-gradient-kinds, 2026-12-27). Semantic styles and their levels as measured on macOS 27 (paint/semantic-styles, 2026-12-25): the foreground's and the separator's levels are the label colours, the fill has its own ladder (10, 8, 5, 3 %), the background's levels are grounds of their own, the placeholder and the window background have none, a tint's and a link's are shares of the alpha; an iPhone's levels are not measured. Display-list gradient ops painted by Canvas2D, stops blended in Oklab (≤ 0.08 % pixels); text foreground gradients through an offscreen mask; Canvas gradient shadings; .primary keeps the inherited style. Elliptical gradients (radii as fractions of the bounds), mesh gradients rasterised into a bitmap at the paint scale (bicubic patches, device or perceptual colours; ≤ 0.84 % against SwiftUI), in(_:), opacity and the hierarchical levels (0.5 / 0.25 / 0.18 / 0.18) on gradients and, as measured on macOS 27.0.1, on an inherited colour too, with the label colours' own alphas (0.85 / 0.5 / 0.26 / 0.1 / 0.05) where none is inherited (gradient/hierarchy, 2026-12-25); in the dark appearance white at 0.85 / 0.55 / 0.25 / 0.1 / 0.05 (gradient/hierarchy-dark), and on iOS 27.2 the label at 0.6 / 0.3 / 0.18 / 0.09, or 0.6 / 0.3 / 0.16 / 0.08 in the dark, with the same shares of an inherited colour (ios/drawing/hierarchy, ios/dark/hierarchy), gradients on symbols and template images (2026-10-11); .tint is the environment's tint, the accent colour unless tint(_:) sets one (2026-10-31). Open: animating a mesh, Bézier control points, a mesh in text; the static ShapeStyle.opacity(_:) is the foreground style at that opacity (`.background(.opacity(0.2), in: .capsule)`, 2026-11-25, Mlem) .link, .placeholder, .selection and .windowBackground (2026-12-17) resolve to the link colour, iOS's placeholder grey, the tint (an iPhone's selection) and the window's ground. ShapeStyle has Resolved and resolve(in:): an app's style resolves to another style in the current environment, and fills and colours paint what it resolves to, gradients included; the system styles are primitive (2026-12-20).",
           "fixtures": [
+            "paint/semantic-styles",
+            "paint/style-levels", "paint/shadow-styles", "ios/drawing/shadow-styles", "paint/shadow-targets", "paint/shadow-bases", "ios/drawing/shadow-targets", "paint/style-blends",
             "gradient/basic",
             "gradient/text",
             "gradient/corners",
             "gradient/hierarchy",
             "gradient/hierarchy-dark",
             "ios/drawing/hierarchy",
-            "ios/dark/hierarchy"
+            "ios/dark/hierarchy",
+            "gradient/color-gradient",
+            "gradient/color-space",
+            "gradient/color-gradient-kinds",
+            "gradient/forms",
+            "gradient/angular-sweeps"
           ]
         },
         {
@@ -652,7 +671,7 @@
         {
           "api": "LazyVStack / LazyHStack / LazyVGrid / LazyHGrid / GridItem (fixed, flexible, adaptive) / PinnedScrollableViews",
           "status": "partial",
-          "notes": "Stacks fill their cross axis; grids resolve fixed, flexible and adaptive tracks in order as SwiftUI does (each offered what is left divided by the items still to come; minimums that do not fit widen the grid; measured on macOS 27, lazy/grid-tracks, 2026-12-25; LazyHGrid's rows resolve the same way down its height, tracks short of the height centred and tracks past it centred over it, the grid as wide as its columns of cells, lazy/hgrid-tracks, 2026-12-25; a grid offered an unbounded extent across its tracks takes it whole, so a stack gives it the room its siblings leave, and an adaptive item's leftover, tracks under a leading or trailing grid alignment and cells smaller than their track are as measured, lazy/grid-leftovers, 2026-12-25) and flow cells line by line, the tracks placed by the grid's alignment and cells aligned by their item's; section headers and footers take a line of their own in grids; inside a scroll view a ForEach creates its elements as they come within a viewport of the visible region (placeholders sized by the created ones keep the content's extent; scrollTo creates the element it targets), and pinnedViews pins section headers and footers to the scroll view's edges (2026-09-19, lazy/pinned-*, lazy/laziness, lazy/grid-*); created elements are kept rather than released Right-to-left (2026-10-09): LazyVGrid columns run from the right (layout/rtl-grid).; GridItem and GridItem.Size are Equatable (2026-12-18) Goldens recaptured on macOS 27.0.1 (2026-12-24): frames and pictures as on macOS 26.6, except that SwiftUI 8's probes report stale frames in the two steps that scroll back (lazy/pinned-headers/a7, lazy/pinned-footers/b0-bottom); their pictures hold those steps and their probes are not compared. A pinned header stays above its own section's footer, which pushes it off, and a pinned footer sits no higher than its header's bottom, as measured (lazy/pinned-push, lazy/pinned-push-headers, 2026-12-25).",
+          "notes": "Stacks fill their cross axis; grids resolve fixed, flexible and adaptive tracks in order as SwiftUI does (each offered what is left divided by the items still to come; minimums that do not fit widen the grid; measured on macOS 27, lazy/grid-tracks, 2026-12-25; LazyHGrid's rows resolve the same way down its height, tracks short of the height centred and tracks past it centred over it, the grid as wide as its columns of cells, lazy/hgrid-tracks, 2026-12-25; a grid offered an unbounded extent across its tracks takes it whole, so a stack gives it the room its siblings leave, and an adaptive item's leftover, tracks under a leading or trailing grid alignment and cells smaller than their track are as measured, lazy/grid-leftovers, 2026-12-25) and flow cells line by line, the tracks placed by the grid's alignment and cells aligned by their item's; section headers and footers take a line of their own in grids; inside a scroll view a ForEach creates its elements as they come within a viewport of the visible region (placeholders sized by the created ones keep the content's extent; scrollTo creates the element it targets), and pinnedViews pins section headers and footers to the scroll view's edges (2026-09-19, lazy/pinned-*, lazy/laziness, lazy/grid-*); created elements are kept rather than released Right-to-left (2026-10-09): LazyVGrid columns run from the right (layout/rtl-grid).; GridItem and GridItem.Size are Equatable (2026-12-18) Goldens recaptured on macOS 27.0.1 (2026-12-24): frames and pictures as on macOS 26.6, except that SwiftUI 8's probes report stale frames in the two steps that scroll back (lazy/pinned-headers/a7, lazy/pinned-footers/b0-bottom); their pictures hold those steps and their probes are not compared. A pinned header stays above its own section's footer, which pushes it off, and a pinned footer sits no higher than its header's bottom, as measured (lazy/pinned-push, lazy/pinned-push-headers, 2026-12-25); without a footer the next header pushes it, and grids and sideways stacks follow the same rule (lazy/pinned-push-forms). Offered no size across its tracks (fixedSize, a scroll view across them), a grid gives flexible and adaptive tracks its cells' own extent, as measured (lazy/grid-unbounded, 2026-12-26).",
           "fixtures": [
             "lazy/stacks",
             "lazy/grids",
@@ -666,8 +685,12 @@
             "lazy/grid-tracks",
             "lazy/hgrid-tracks",
             "lazy/grid-leftovers",
+            "lazy/grid-unbounded",
+            "lazy/grid-unbounded-sections",
+            "lazy/grid-adaptive-unbounded",
             "lazy/pinned-push",
-            "lazy/pinned-push-headers"
+            "lazy/pinned-push-headers",
+            "lazy/pinned-push-forms"
           ]
         },
         {
@@ -714,7 +737,7 @@
         {
           "api": "ShareLink (item(s), DefaultShareLinkLabel, title, custom label, Transferable items with SharePreview) / ShareAction.systemHandler",
           "status": "partial",
-          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's; titled forms for several links or several Transferable items with previews (2026-12-18) A share link without a label of its own is a ShareLink<DefaultShareLinkLabel>; a titled one keeps Label<Text, Image> (2026-12-25).",
+          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's; titled forms for several links or several Transferable items with previews (2026-12-18) ShareLink has Apple's four type parameters, the items, the preview's image and icon (Never without a preview) and the label, so ShareLink<CollectionOfOne<URL>, Never, Never, DefaultShareLinkLabel> and the other spelled types compile; a share link without a label of its own has DefaultShareLinkLabel, a titled one Label<Text, Image> (2026-12-28, #1226).",
           "fixtures": [
             "sharelink/basic"
           ]
@@ -750,14 +773,14 @@
         {
           "api": "Divider",
           "status": "partial",
-          "notes": "Layout exact (1 pt across the stack's axis, 0.5 on iOS). Painted since 2026-12-25 (it drew nothing outside menus): black at 25/255 on macOS 27.0.1, white at 25/255 in dark; (60, 60, 67) at 74/255 on iOS 27.2, (84, 84, 88) at 153/255 in dark. Not done: a divider does not take a foreground style or tint (not measured)",
+          "notes": "Layout exact (1 pt across the stack's axis, 0.5 on iOS). Painted since 2026-12-25 (it drew nothing outside menus): black at 25/255 on macOS 27.0.1, white at 25/255 in dark; (60, 60, 67) at 74/255 on iOS 27.2, (84, 84, 88) at 153/255 in dark. Forms measured on macOS 27.0.1 (layout/divider-forms, 2026-12-26): under foregroundStyle the line is 18 % of the colour, a tint does not colour it, and a taller frame, padding, background, overlay, opacity, a ZStack and scaleEffect matched as they were. Not measured: a foreground style on iOS, increased contrast",
           "fixtures": [
             "layout/divider",
             "dark/divider",
             "ios/divider/basic",
             "ios/dark/divider",
             "layout/spacing-frames",
-            "ios/layout/spacing-frames"
+            "ios/layout/spacing-frames", "layout/divider-forms"
           ]
         },
         {
@@ -875,7 +898,10 @@
           "notes": "Only trim and stroke keep the base shape's layout (a trimmed circle stays square); the others take the proposal (measured)",
           "fixtures": [
             "shape/modifiers",
-            "shape/layout"
+            "shape/layout",
+            "shape/trim-forms",
+            "shape/fill-forms",
+            "shape/composed-forms"
           ]
         },
         {
@@ -890,8 +916,10 @@
         {
           "api": "RoundedRectangularShape / RoundedRectangularShapeCorners / Edge.Corner.Set / Edge.Corner.Style literals / RectangleCornerInsets / containerCornerInsets / ConcentricRectangle pairwise forms",
           "status": "partial",
-          "notes": "pf-everyday (2026-12-11): Rectangle, RoundedRectangle, UnevenRoundedRectangle, Capsule and Circle say how their corners are rounded (corners(in:): fixed radii no larger than half the shorter side; a capsule or circle without a size an unbounded radius), and a container shape of the app's own that adopts RoundedRectangularShape gives a ConcentricRectangle inside it its radii. RoundedRectangularShapeCorners and Edge.Corner.Style animate their radii (a fixed corner's radius, a concentric corner's minimum) and a ConcentricRectangle animates with them; a style is a fixed radius from a number literal. The six pairwise ConcentricRectangle initializers and rect(...) forms. Edge.Corner.Set is an option set of corners. GeometryProxy.containerCornerInsets is zero: a page has no device or window corners to measure (decision 0021).",
-          "noFixture": "Corner styles are values and radii; CornerShapeTests check them and the concentric paint headlessly."
+          "notes": "ConcentricRectangle's radii measured on macOS 27 (shape/concentric, 2026-12-25): twelve cases (even and one-sided insets, a minimum, fixed beside concentric corners, isUniform, no container, a circle, an uneven container, a deep inset, a stroke, a clip) match; an oversized continuous corner's outline differs by under a point. pf-everyday (2026-12-11): Rectangle, RoundedRectangle, UnevenRoundedRectangle, Capsule and Circle say how their corners are rounded (corners(in:): fixed radii no larger than half the shorter side; a capsule or circle without a size an unbounded radius), and a container shape of the app's own that adopts RoundedRectangularShape gives a ConcentricRectangle inside it its radii. RoundedRectangularShapeCorners and Edge.Corner.Style animate their radii (a fixed corner's radius, a concentric corner's minimum) and a ConcentricRectangle animates with them; a style is a fixed radius from a number literal. The six pairwise ConcentricRectangle initializers and rect(...) forms. Edge.Corner.Set is an option set of corners. GeometryProxy.containerCornerInsets is zero: a page has no device or window corners to measure (decision 0021).",
+          "fixtures": [
+            "shape/concentric"
+          ]
         },
         {
           "api": "Shape boolean operations (union / intersection / subtracting / symmetricDifference / lineIntersection / lineSubtraction) / Path's own, returning Path",
@@ -913,12 +941,14 @@
         {
           "api": "GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), safeAreaInsets, reservedRegions(kind:)) / ReservedRegion",
           "status": "partial",
-          "notes": "The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); anchors resolve through the proxy's subscript; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17); reservedRegions(kind:options:layoutDirectionBehavior:) with ReservedRegion, its Kind (occlusion, division) and QueryOptions returns no regions, since a page has no camera, controls or fold over it (Dime's side insets, iOS 27.1, 2026-12-01)",
+          "notes": "bounds(of:) goes back through the reader's own effects (a scaled reader reads the space scaled down, a turned one reads nil), as measured on macOS 27 (position/bounds-of, 2026-12-26). frame(in:) in the global or a named space reads through the geometry effects between the two (an offset moves it, a scale scales it, a turned view reads the box around where it is drawn), and a space named inside the effect reads the plain frame, as measured on macOS 27 (position/geometry-forms, 2026-12-26: several views in a reader, readers in backgrounds and overlays, local and global frames, a missing name); a projection with perspective is left out of the reading. The reader extends into a safe area it sits under and safeAreaInsets reports the inset (zero when it ignores the safe area, zero in a browser window); anchors resolve through the proxy's subscript; Tier B (Chromium) within tolerance; the proxy's members are nonisolated, as Apple's are, so helpers in a plain extension of GeometryProxy compile (BackyardBirds' parallax, 2026-11-17); reservedRegions(kind:options:layoutDirectionBehavior:) with ReservedRegion, its Kind (occlusion, division) and QueryOptions returns no regions, since a page has no camera, controls or fold over it (Dime's side insets, iOS 27.1, 2026-12-01)",
           "fixtures": [
             "position/basic",
             "position/safe-area-geometry",
             "scroll/scroll-to",
-            "layout/alignment-guide"
+            "layout/alignment-guide",
+            "position/geometry-forms",
+            "position/bounds-of"
           ]
         },
         {
@@ -979,7 +1009,7 @@
         {
           "api": "Image(systemName:) / Image(systemName:variableValue:) / Image.Scale / imageScale(_:) / View.fontWeight / View.bold",
           "status": "partial",
-          "notes": "Measured SF Symbol layout for the whole catalog (9388 names at the text-style sizes, 13 pt weights and image scales; scaled elsewhere): 240 built in, the rest fetched by the browser host on first use (symbol-metrics.txt, symbol/extended); OS 26 sizes kept for the iOS profile. Lucide icons (ISC) stand in for the glyphs (1551 names), the dashed square for the others; a variable value lights the symbol's variable layers level by level as measured (45 symbols, SystemSymbolVariable; the unlit part at 30.2 %) and leaves a symbol without such layers whole (2026-12-24, symbol/variable-value); rendering modes accepted (one layer). Ink and stroke (2026-12-24, symbol/ink): each stand-in is fitted to the part of the frame its SF Symbol's ink covers (measured for 1,510 names, SystemSymbolInk) and stroked as heavily as SF Symbols are at that size and weight; a resizable symbol's ink fills its frame. flipsForRightToLeftLayoutDirection (2026-10-09): symbols are not mirrored unless asked (layout/rtl-shapes). View.layoutDirectionBehavior(_:) mirrors any view in the direction it names (.mirrors, .mirrors(in:)) or keeps it (.fixed) (2026-12-18).",
+          "notes": "Measured SF Symbol layout for the whole catalog (9388 names at the text-style sizes, 13 pt weights and image scales; scaled elsewhere): 240 built in, the rest fetched by the browser host on first use (symbol-metrics.txt, symbol/extended); OS 26 sizes kept for the iOS profile. More measured columns (2026-12-26): 20, 28, 34 and 36 pt and the 17 pt light, medium, semibold, bold and heavy weights and small and large scales, so those are exact and the sizes between are estimated from nearer ones (never more than 1.5 pt off over 18 symbols at 14 sizes up to 72 pt; ContentUnavailableView's 36 pt icons are now Apple's size). iOS 27.2 gives the macOS 27 sizes at all 108 probes of ios/symbol/classes (twelve symbols, nine text styles) and, in a wider measurement of the 240 built-in symbols at twelve variants, at 2868 of 2880 (wifi is half a point shorter there, battery.100 half a point wider at three weights); the iOS profile still reads the OS 26 table (agrees at 36 of the 108). Lucide icons (ISC) stand in for the glyphs (1551 names), the dashed square for the others; a variable value lights the symbol's variable layers level by level as measured (45 symbols, SystemSymbolVariable; the unlit part at 30.2 %) and leaves a symbol without such layers whole (2026-12-24, symbol/variable-value); rendering modes as measured, layer by layer (symbol/rendering-modes, 2026-12-23; Docs/elements/Image.md). Ink and stroke (2026-12-24, symbol/ink): each stand-in is fitted to the part of the frame its SF Symbol's ink covers (measured for 1,510 names, SystemSymbolInk) and stroked as heavily as SF Symbols are at that size and weight; a resizable symbol's ink fills its frame. flipsForRightToLeftLayoutDirection (2026-10-09): symbols are not mirrored unless asked (layout/rtl-shapes). View.layoutDirectionBehavior(_:) mirrors any view in the direction it names (.mirrors, .mirrors(in:)) or keeps it (.fixed) (2026-12-18).",
           "fixtures": [
             "symbol/basic",
             "symbol/catalog-13",
@@ -1162,10 +1192,12 @@
         {
           "api": "padding",
           "status": "partial",
-          "notes": "Layout exact; Tier B (Chromium) within tolerance",
+          "notes": "Layout exact; Tier B (Chromium) within tolerance. Forms measured on macOS 27 (layout/padding-forms, 2026-12-26, 32 probes exact): negative and mixed insets, a size that stops at zero under negative padding, nil lengths, padding larger than the room, guides read through padding. Padding around text measured (2026-12-26, layout/padding-text, 36 probes exact as they were: wrapping inside horizontal padding, baselines through vertical padding). Not measured: iOS.",
           "fixtures": [
             "layout/padding-default",
-            "layout/padding-edges"
+            "layout/padding-edges",
+            "layout/padding-forms",
+            "layout/padding-text"
           ]
         },
         {
@@ -1183,9 +1215,11 @@
         {
           "api": "background / overlay",
           "status": "partial",
-          "notes": "View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
+          "notes": "Forms measured on macOS 27 (paint/layer-forms, 2026-12-25): several views in one layer are a group piled on their centre guides as a ZStack's are and aligned as one box (paint/layer-guides, 2026-12-27, with layers aligned on a custom guide), a lone view's alignment guides place it and a group's do not, the content's own guides are where its layer hangs, and borders of every width (default, wide, past half, zero, negative), half-transparent and gradient borders and styles in shapes match; an iPhone is not measured. View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
           "fixtures": [
-            "paint/background-overlay"
+            "paint/background-overlay",
+            "paint/layer-forms",
+            "paint/layer-guides"
           ]
         },
         {
@@ -1201,12 +1235,14 @@
         {
           "api": "fixedSize / layoutPriority / alignmentGuide",
           "status": "partial",
-          "notes": "Layout exact; Tier B (Chromium) within tolerance HorizontalAlignment and VerticalAlignment combineExplicit(_:) merge explicit values: the mean for the built-in alignments, the smallest for firstTextBaseline, the largest for lastTextBaseline, and a custom alignment by its AlignmentID (2026-12-24). Which explicit guides cross a stack, measured on macOS 27.0.1 (layout/guide-crossing, 2026-12-26): edge and centre guides stop at the stack whoever aligns it; a guide with an AlignmentID of the app's own crosses columns, rows, ZStacks and GroupBoxes, merged by its rule.",
+          "notes": "Layout exact; Tier B (Chromium) within tolerance HorizontalAlignment and VerticalAlignment combineExplicit(_:) merge explicit values: the mean for the built-in alignments, the smallest for firstTextBaseline, the largest for lastTextBaseline, and a custom alignment by its AlignmentID (2026-12-24). Which explicit guides cross a stack, measured on macOS 27.0.1 (layout/guide-crossing, 2026-12-26): edge and centre guides stop at the stack whoever aligns it; a guide with an AlignmentID of the app's own crosses columns, rows, ZStacks and GroupBoxes, merged by its rule. Forms measured on macOS 27 (2026-12-26, no change needed): guides in overlays, backgrounds, ZStacks and frames, chained and explicit guides, what carries a guide outwards (layout/guide-forms, 27 probes exact); frames with ideals and limits, single axes, overflow, padding and aspect ratios under fixedSize (layout/fixed-size-forms, 14 probes exact). Differs, not fixed here: flexible children of a stack offered no size do not take its cross size, and a flexible frame offered no size does not place its content at its resolved size.",
           "fixtures": [
             "layout/fixed-size",
             "layout/hstack-priority",
             "layout/alignment-guide",
-            "layout/guide-crossing"
+            "layout/guide-crossing",
+            "layout/guide-forms",
+            "layout/fixed-size-forms"
           ]
         },
         {
@@ -1220,19 +1256,21 @@
         {
           "api": "opacity / clipShape / clipped / cornerRadius",
           "status": "partial",
-          "notes": "Display-list groups and clips; Tier B (Chromium) within tolerance; applied per element on lists",
+          "notes": "Display-list groups and clips; applied per element on lists. Forms measured on macOS 27 (paint/clipping-forms, 2026-12-25): even-odd clip shapes, cornerRadius with and without antialiasing and past half the height, clipped content, nested clips, clips over overlays, opacity over overlapping views (each fades on its own), opacities multiplying; a shadow or blur set outside a clip is the clipped view's (the blur half modelled, not measured). Not measured: clips under transforms with antialiasing off",
           "fixtures": [
-            "paint/clipping"
+            "paint/clipping",
+            "paint/clipping-forms"
           ]
         },
         {
           "api": "preference / transformPreference / onPreferenceChange / coordinateSpace",
           "status": "partial",
-          "notes": "Bottom-up reduction after layout; anchorPreference, transformAnchorPreference and overlay/backgroundPreferenceValue are in; Tier B (Chromium) within tolerance",
+          "notes": "Anchors carry their view's geometry through the offsets, scales and turns above it (a rectangle becomes the box around the result), and a reader under an effect reads them in its own coordinates, as measured on macOS 27 (position/anchor-forms, 2026-12-26); the layers overlayPreferenceValue and backgroundPreferenceValue build are placed as a background's or overlay's views are (a centred group aligned as one box, hung from the content's own guides). Bottom-up reduction after layout; anchorPreference, transformAnchorPreference and overlay/backgroundPreferenceValue are in; Tier B (Chromium) within tolerance",
           "fixtures": [
             "position/basic",
             "scroll/scroll-to",
-            "layout/alignment-guide"
+            "layout/alignment-guide",
+            "position/anchor-forms"
           ]
         },
         {
@@ -1246,12 +1284,21 @@
         {
           "api": "scrollIndicators / scrollDisabled / scrollBounceBehavior / scrollClipDisabled / defaultScrollAnchor",
           "status": "partial",
-          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor without a role sets the initial offset and stands for the alignment and size-change roles where they have no anchor of their own, as measured on macOS 27 (scroll/anchor-plain, 2026-12-25); a role's own anchor wins over the plain one wherever the two modifiers sit, and a role given nil leaves the plain one standing (scroll/anchor-nesting)",
+          "notes": "Environment-backed; scrollBounceBehavior is stored but has no effect (no rubber band); defaultScrollAnchor without a role sets the initial offset and stands for the alignment and size-change roles where they have no anchor of their own, as measured on macOS 27 (scroll/anchor-plain, 2026-12-25); a role's own anchor wins over the plain one wherever the two modifiers sit, and a role given nil leaves the plain one standing (scroll/anchor-nesting); scrollClipDisabled measured on macOS 27 (scroll/clip-disabled, 2026-12-26): shadows and content longer than the view are drawn past its edges, clipped() outside cuts them again, false restores the clip; matched as it was",
           "fixtures": [
             "scroll/modifiers",
             "scroll/anchor-bottom",
             "scroll/anchor-plain",
-            "scroll/anchor-nesting"
+            "scroll/anchor-nesting",
+            "scroll/clip-disabled"
+          ]
+        },
+        {
+          "api": "containerRelativeFrame (axes, count/span/spacing, a length closure, alignment)",
+          "status": "partial",
+          "notes": "Measured on macOS 27 (layout/container-relative-frame, 2026-12-26; 36 frames exact): lengths from the nearest scroll view's visible size less its content margins and safe area padding, or the window's; a scroll view is the container only along the axes it scrolls (a horizontal length inside a vertical scroll view is the window's), and with both axes asked its length across is zero. Not measured: NavigationSplitView columns, sheets and other containers, iOS",
+          "fixtures": [
+            "layout/container-relative-frame"
           ]
         },
         {
@@ -1271,9 +1318,10 @@
         {
           "api": "aspectRatio(_:contentMode:) / aspectRatio(_ size:contentMode:) / scaledToFit / scaledToFill / ContentMode",
           "status": "full",
-          "notes": "Ratio explicit or from the content's ideal size; the content is proposed the fitted or filling rectangle and keeps the last word (rigid images stay rigid). Exact against goldens for full, partial and absent proposals",
+          "notes": "Ratio explicit or from the content's ideal size; the content is proposed the fitted or filling rectangle and keeps the last word (rigid images stay rigid). Exact against goldens for full, partial and absent proposals; on views that are not images too, a negative ratio counting as its size and a zero one fitting as no width (layout/aspect-ratio-forms, 2026-12-27)",
           "fixtures": [
-            "image/aspect-ratio"
+            "image/aspect-ratio",
+            "layout/aspect-ratio-forms"
           ]
         },
         {
@@ -1459,7 +1507,7 @@
         {
           "api": "offset / rotationEffect / scaleEffect / transformEffect / AnyTransition.scale",
           "status": "partial",
-          "notes": "Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
+          "notes": "Forms measured on macOS 27 (transform/forms, 2026-12-26), all matching as they were: flips, a zero scale, the CGSize scale, unit-point anchors, the order of chained effects, a shear, effects beside clips and backgrounds, a shadow under a turn, a scaled stroke and a turned gradient. Painted through the display list's concat op about their anchors, parameters animate, offsets move hit testing; rotation3DEffect and projectionEffect, GeometryEffect conformances with animated data, hit testing through every effect, scale transitions about their anchor (transform/3d exact; 2026-10-04). Perspective (2026-12-23, measured on macOS 27 from ImageRenderer pictures, transform/perspective): a turn is seen from max(width, height) / perspective away, the vanishing point is the anchor, anchorZ puts the view behind the point it turns about, the back shows mirrored past a quarter turn, and a view with a corner behind the eye is not drawn; projectionEffect and geometry effects apply their whole matrix. Painters are affine, so the view is drawn into a layer (a projection group in the display list) and the layer back in one-pixel strips added together, or on a mesh in WebGL; presses map back through the projection. Right-to-left (2026-12-23, layout/rtl-effects, layout/rtl-perspective): every geometry effect applies in mirrored coordinates, as measured: an offset or a translation moves the other way, a rotation turns the other way, an anchor (named or a UnitPoint) and a transform's origin count from the right edge, and 3D turns, projections, custom GeometryEffects and visualEffect's transforms mirror the same way; presses follow. Shadows do not mirror.",
           "fixtures": [
             "transform/basic",
             "transform/steps",
@@ -1467,7 +1515,8 @@
             "transform/perspective",
             "layout/rtl-shapes",
             "layout/rtl-effects",
-            "layout/rtl-perspective"
+            "layout/rtl-perspective",
+            "transform/forms"
           ]
         },
         {
@@ -1479,7 +1528,10 @@
             "effects/shadow-profile",
             "effects/shadow-offset",
             "effects/shadow-group",
-            "effects/nested"
+            "effects/nested",
+            "effects/shadow-shapes",
+            "effects/shadow-strokes", "effects/shadow-rings",
+            "effects/mask-effects"
           ]
         },
         {
@@ -1527,9 +1579,10 @@
         {
           "api": "mask(alignment:_:) / mask(_:)",
           "status": "full",
-          "notes": "The mask view's alpha clips the content (laid out like an overlay, drawn with an opaque black foreground as SwiftUI does); a mask group in the display list composited with destination-in in the browser and a CoreGraphics clip mask natively",
+          "notes": "Several views in one mask are a column at the default spacing sharing the content's height, aligned as one box, and a shadow set outside a mask is the masked view's, as measured on macOS 27 (effects/mask-forms, 2026-12-26; a blur outside a mask modelled the same way). The mask view's alpha clips the content (laid out like an overlay, drawn with an opaque black foreground as SwiftUI does); a mask group in the display list composited with destination-in in the browser and a CoreGraphics clip mask natively",
           "fixtures": [
-            "effects/mask"
+            "effects/mask",
+            "effects/mask-forms"
           ]
         },
         {
@@ -1753,6 +1806,8 @@
             "ios/menu/basic",
             "ios/list/footer-header",
             "ios/symbol/basic",
+            "ios/symbol/classes",
+            "ios/symbol/weights",
             "ios/label/basic",
             "ios/label/list"
           ]
@@ -2505,7 +2560,7 @@
         {
           "api": "UIView.animate (durations, delays, curves, springs, options, transition(with:), transition(from:to:), performWithoutAnimation)",
           "status": "partial",
-          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); transition(with:) and transition(from:to:) cross-dissolve, fading a picture of the old look over the new (2026-12-23); the flips and curls (2026-12-25): a flip turns a picture of the old look edge on over the first half and one of the new look back over the second (about the vertical axis from the left or right, the horizontal one from the top or bottom), a curl up rolls the old picture up to its top edge off the new one and a curl down unrolls the new one down over the old, with the view hidden until the turn ends; every AnimationOptions value UIKit names; open: the flips and curls are drawn flat, with no perspective, so a flip from the left and one from the right look alike, and a curl is a roll with no curled corner",
+          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); transition(with:) and transition(from:to:) cross-dissolve, fading a picture of the old look over the new (2026-12-23); the flips and curls (2026-12-25): a flip turns a picture of the old look edge on over the first half and one of the new look back over the second (about the vertical axis from the left or right, the horizontal one from the top or bottom), a curl up rolls the old picture up to its top edge off the new one and a curl down unrolls the new one down over the old, with the view hidden until the turn ends; every AnimationOptions value UIKit names; a flip turns the pictures about the vertical or horizontal axis in depth under a perspective of -1/1000, the named edge swinging out towards the viewer, so a flip from the left and one from the right turn opposite ways (2026-12-28, modelled, not measured; AnimationTests); open: a curl is a roll with no curled corner",
           "noFixture": "Motion is not a still: AnimationTests and RepresentableTests hold the curves on the headless clock; the table batch-update goldens hold the end states."
         },
         {
@@ -2627,7 +2682,7 @@
         {
           "api": "Calendar (identifiers, wrappingComponents, daylight saving)",
           "status": "partial",
-          "notes": "Gregorian, ISO 8601, Buddhist, Japanese (Meiji on, Foundation's era numbers), Minguo, Islamic civil and tabular, Persian, Hebrew (Foundation's month slots), Coptic, Ethiopic (both eras) and Indian calendars held to Foundation's fields, lengths, eras and month steps; `islamic` and `islamicUmmAlQura` use the tabular civil calendar (astronomical tables not carried), `chinese` reports Gregorian fields; wrappingComponents wraps every unit (weekOfMonth pinned as ICU pins it); the wall clock holds across daylight-saving changes, a time in the spring gap moves forward, one in the autumn overlap is its first occurrence (2026-10-09)",
+          "notes": "Gregorian, ISO 8601, Buddhist, Japanese (Meiji on, Foundation's era numbers), Minguo, Islamic civil and tabular, Persian, Hebrew (Foundation's month slots), Coptic, Ethiopic (both eras) and Indian calendars held to Foundation's fields, lengths, eras and month steps; `islamic` and `islamicUmmAlQura` use the tabular civil calendar (astronomical tables not carried), `chinese` reports Gregorian fields; wrappingComponents wraps every unit (weekOfMonth pinned as ICU pins it); the wall clock holds across daylight-saving changes, a time in the spring gap moves forward, one in the autumn overlap is its first occurrence (2026-10-09). Counts in a difference past what Int holds stop at its ends instead of trapping, nanoseconds alone included (3 seconds of them on wasm32, 2026-12-28, #1303)",
           "noFixture": "CalendarSystemTests and ZoneRuleTests hold the arithmetic to Foundation on macOS; WasmFoundationTests the public calendar."
         },
         {
@@ -2711,7 +2766,7 @@
         {
           "api": "UserDefaults",
           "status": "partial",
-          "notes": "`standard` and named suites with the property-list scalars (strings, numbers, booleans, Data, Date, URL, arrays and dictionaries of them), the typed getters with Foundation's conversions, `register(defaults:)`, `dictionaryRepresentation`; every change is handed to the host as JSON (`_hostStore`), which the browser host keeps in localStorage under `swiftuiweb.defaults.<suite>` (2026-10-12). A set of an observed key reports to key-value observers. Every change posts `didChangeNotification` with the defaults as its object; `addSuite(named:)` puts a suite's values after the suite's own and before the registered defaults; persistent domains read, replace and remove by name (the app's bundle identifier names `standard`, so the usual reset works), volatile domains keep the registration domain's defaults; `objectIsForced` answers false, as a page has no managed preferences; the iCloud and size notifications are named and never posted (2026-12-26). Gap: a change made in another tab reaches this one only when it next loads.",
+          "notes": "`standard` and named suites with the property-list scalars (strings, numbers, booleans, Data, Date, URL, arrays and dictionaries of them), the typed getters with Foundation's conversions, `register(defaults:)`, `dictionaryRepresentation`; every change is handed to the host as JSON (`_hostStore`), which the browser host keeps in localStorage under `swiftuiweb.defaults.<suite>` (2026-10-12). A set of an observed key reports to key-value observers. Every change posts `didChangeNotification` with the defaults as its object; `addSuite(named:)` puts a suite's values after the suite's own and before the registered defaults; persistent domains read, replace and remove by name (the app's bundle identifier names `standard`, so the usual reset works), volatile domains keep the registration domain's defaults; `objectIsForced` answers false, as a page has no managed preferences; the iCloud and size notifications are named and never posted (2026-12-26). Every instance shares the registration domain, as Foundation's do, so a default registered on one suite answers on the others (2026-12-28, #1299). Gap: a change made in another tab reaches this one only when it next loads.",
           "noFixture": "Storage, not a screen; WasmFoundationTests round-trips a suite through a host store and follows domains, suites and change notifications."
         },
         {
@@ -3064,8 +3119,9 @@
         {
           "api": "BarMark / LineMark / PointMark / AreaMark / RuleMark / RectangleMark",
           "status": "partial",
-          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). MarkStackingMethod as measured against Swift Charts (charts/stacking, 2026-12-25): normalized plots shares of each position's total out of 100, center starts the stack half its total below zero, unstacked draws every mark from zero; a bar without cornerRadius rounds its stack's outer ends by 2 pt. Stacks with gains and losses and stacks along x, as measured (charts/stacking-signs, 2026-12-25): gains stack up and losses down from zero, a normalized stack's 100 is the larger of its gains and its losses, a centred stack runs its magnitudes from half their sum below zero with the losses first, and sideways stacks follow the same rules along x; a bar in a band its inside label leaves no room in is a hairline at the band's end; marks paint over the axis labels. objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); cornerRadius rounds a sector's corners as Swift Charts does, the outer two and a donut's inner two (charts/sectors, 2026-12-25), the radius capped at a tenth of the outer radius and the angular inset at a twentieth, as measured (charts/sector-corners, 2026-12-25); open: ChartProxy.angle(forValue:) Bars between heights or widths given in points, each edge moved on its own with offset(xStart:xEnd:yStart:yEnd:), area bands per series across x, painted down the y values from each start to each end, and kept apart from bands up y in the same chart (#947); compositingLayer accepted.",
+          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). MarkStackingMethod as measured against Swift Charts (charts/stacking, 2026-12-25): normalized plots shares of each position's total out of 100, center starts the stack half its total below zero, unstacked draws every mark from zero; a bar without cornerRadius rounds its stack's outer ends by 2 pt. Stacks with gains and losses and stacks along x, as measured (charts/stacking-signs, 2026-12-25): gains stack up and losses down from zero, a normalized stack's 100 is the larger of its gains and its losses, a centred stack runs its magnitudes from half their sum below zero with the losses first, and sideways stacks follow the same rules along x; a bar in a band its inside label leaves no room in is a hairline at the band's end; marks paint over the axis labels. objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); cornerRadius rounds a sector's corners as Swift Charts does, the outer two and a donut's inner two (charts/sectors, 2026-12-25), the radius capped at a tenth of the outer radius and the angular inset at a twentieth, as measured (charts/sector-corners, 2026-12-25); open: ChartProxy.angle(forValue:) Bars between heights or widths given in points, each edge moved on its own with offset(xStart:xEnd:yStart:yEnd:), area bands per series across x, painted down the y values from each start to each end, and kept apart from bands up y in the same chart (#947); compositingLayer accepted. Sideways bars under an in-band label measured (charts/sideways-bands, 2026-12-26): 70 % of what the 20 pt label block leaves, and of what it overshoots by in a shorter band; a sideways bar and an upright one sharing its stack are filled inside a clip of the same outline (edge coverage squared), an upright bar alone plainly. Areas in their forms measured on macOS 27 (charts/area-forms, 2026-12-26): the four stackings, ranges, a line and points over an area, an area across x, values on both sides of zero and a gradient fill matched as they were; a stacked area with an interpolation method now sits on the curve or steps of the one below it (ours filled down to straight lines). Points, rules, rectangles and range bars measured (charts/mark-forms, 2026-12-26): a RectangleMark at one value per axis is a cell 70 % of its bands on category axes and a rectangle of its dimensions centred on the point on continuous ones (ours drew bars from the floor), and bars on category rows with the y axis hidden fill 70 % of the row (ours kept the label's block); 6.98 % of pixels before, 0.43 % after. A bar or rectangle on a continuous axis is 8 pt across, whatever the gaps between values (charts/continuous-bars, 2026-12-27; 70 % of the smallest gap before). More forms measured (charts/more-mark-forms, 2026-12-27): an area across x is curved along y on both edges, and a rectangle has square corners unless given a radius; areas over categories and dates, curved range areas, stacks with a gap and rules with annotations matched as they were. Not reproduced: a constant sub-pixel offset of a band axis's marks.",
           "fixtures": [
+            "charts/sideways-bands",
             "charts/bar",
             "charts/line",
             "charts/area",
@@ -3073,7 +3129,12 @@
             "charts/stacking",
             "charts/stacking-signs",
             "charts/sectors",
-            "charts/sector-corners"
+            "charts/sector-corners",
+            "charts/sector-radii",
+            "charts/area-forms",
+            "charts/mark-forms",
+            "charts/more-mark-forms",
+            "charts/continuous-bars"
           ]
         },
         {
@@ -3087,32 +3148,47 @@
         {
           "api": "foregroundStyle(by:) / foregroundStyle / opacity / cornerRadius / lineStyle / interpolationMethod / symbol / symbolSize / position(by:) / offset / zIndex / annotation",
           "status": "partial",
-          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; monotone and cardinal interpolation drawn as Catmull-Rom; clipShape, shadow and blur accepted; an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, symbols outlined inside their frame with strokeBorder(lineWidth:) or strokeBorder(style:), erased and generic ones included (#949), and chart content erased with AnyChartContent(erasing:) (2026-12-21) lineStyle(by:) and symbolSize(by:) follow the chart's line style and symbol size scales (charts/symbol-scales, 2026-12-25).",
+          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; interpolation as measured (2026-12-26, charts/interpolation): monotone a monotone cubic in x, catmullRom centripetal, cardinal of tension 0, the three steps; catmullRom(alpha:) and cardinal(tension:) as measured (charts/interpolation-parameters); clipShape, shadow and blur on marks drawn as measured (charts/mark-effects, 2026-12-27); an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, symbols outlined inside their frame with strokeBorder(lineWidth:) or strokeBorder(style:), erased and generic ones included (#949), and chart content erased with AnyChartContent(erasing:) (2026-12-21) lineStyle(by:) and symbolSize(by:) follow the chart's line style and symbol size scales (charts/symbol-scales, 2026-12-25). cornerRadius on bars measured (2026-12-26, charts/bar-corners): only a stack's outer end is rounded, by the radius of the bar that holds it; a bar between two values and a RectangleMark round all four corners. Annotations measured on macOS 27 (2026-12-26, charts/annotations, charts/annotation-domains; pixels 1.32 % -> 0.32 % and 0.72 %): an overlay aligned to an edge sits its spacing inside it; a rule's frame is its centre line; a line's or an area's annotations sit at the series' first point; a sector's overlay sits 62 % of the way from the inner radius to the outer; a mark's annotations are drawn with it, under later marks; fit(to:) moves an annotation back inside; left to itself an annotation widens an automatic domain until it fits (bars to 6 with a 24 pt annotation: an axis to 10), the plot keeping the place its first labels gave it. position(by:) bars take 70 % of their share of the band (charts/plots). Not measured: annotations below bars (Apple's two captures disagreed: the plot's width changes between runs), sectors' other positions, overlay insets with a spacing given, fit against a plot smaller than the chart, iOS. Open: a chart proxy (chartOverlay) does not see the widened domain.",
           "fixtures": [
+            "charts/interpolation",
+            "charts/across-forms",
+            "charts/interpolation-parameters",
             "charts/line",
             "charts/area",
             "charts/scales",
-            "charts/symbol-scales"
+            "charts/symbol-scales",
+            "charts/bar-corners",
+            "charts/annotations",
+            "charts/annotation-domains",
+            "charts/plots"
           ]
         },
         {
           "api": "chartXAxis / chartYAxis / AxisMarks / AxisGridLine / AxisTick / AxisValueLabel",
           "status": "partial",
-          "notes": "Automatic values as measured on Swift Charts (charts/auto-values, 2026-12-25): the step, of 1, 2 and 5 times a power of ten and 25 times one from 25 up, whose count of marks is nearest four or the desiredCount, more marks on a tie, whatever the axis's length; the data's domain rounded out to it and a fixed domain marked inside. Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; AxisTick draws as measured against Swift Charts on macOS 27 (charts/ticks, 2026-12-25: at the value or every band edge, fixed lengths adding their room, automatic ticks 4 pt or through the x labels' block, .label to the end of the label; the default x marks run their dashed grid line on through the labels' block and the default y marks draw no tick); a tick as it comes is half a point of black at 26 %, dashed on the x axis, .label and .longestLabel run through the x labels' block, and extendPastBy: lengthens a tick without taking room from the plot (charts/tick-forms, 2026-12-25). Automatic ticks take the tightest nice domain that four intervals mark (0 to 71 is 0 to 75 by 25, -30 to 55 is -50 to 100 by 50; charts/scale-types, charts/stacking-signs, 2026-12-25), and a nominal y axis draws its labels inside the bands unless its marks are sent to the trailing side. 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size. AxisMarkValues.stride(by:) takes any floating-point step, a typed Float included (#945).",
+          "notes": "Automatic values as measured on Swift Charts (charts/auto-values, 2026-12-25): the step, of 1, 2 and 5 times a power of ten and 25 times one from 25 up, whose count of marks is nearest four or the desiredCount, more marks on a tie, whatever the axis's length; the data's domain rounded out to it and a fixed domain marked inside. Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; orientation and spacing as measured (charts/label-options), collision resolutions on a continuous x axis as measured (charts/label-collisions, 2026-12-27: automatic and truncate cut, disabled overlaps, greedy leaves out; priority not followed); 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; AxisTick draws as measured against Swift Charts on macOS 27 (charts/ticks, 2026-12-25: at the value or every band edge, fixed lengths adding their room, automatic ticks 4 pt or through the x labels' block, .label to the end of the label; the default x marks run their dashed grid line on through the labels' block and the default y marks draw no tick); a tick as it comes is half a point of black at 26 %, dashed on the x axis, .label and .longestLabel run through the x labels' block, and extendPastBy: lengthens a tick without taking room from the plot (charts/tick-forms, 2026-12-25). Automatic ticks take the tightest nice domain that four intervals mark (0 to 71 is 0 to 75 by 25, -30 to 55 is -50 to 100 by 50; charts/scale-types, charts/stacking-signs, 2026-12-25), and a nominal y axis draws its labels inside the bands unless its marks are sent to the trailing side. 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size. AxisMarkValues.stride(by:) takes any floating-point step, a typed Float included (#945). Date axes measured (2026-12-26, charts/date-axis): the stride whose count of marks is nearest four, from hours to years, labels as Swift Charts writes them, a label kept while it starts inside the plot and ends inside the chart; more forms measured (charts/date-forms): minutes and seconds written whole, the year on marks in two years, a label cut short at the next mark, dates running down the y axis, a date with a unit spanning it in the domain and the stacks; other locales not measured. A stride's labels take the stride's decimal places, a log domain without a power of ten has no marks, and a reversed x axis writes each label before its mark (charts/axis-value-forms). Grid lines are half a point wide at 26 % (2026-12-26, read off charts/sideways-bands). The plot beside label columns of one to four digits and over two to seven bands measured (charts/label-columns): the columns match; with five and seven bands, and in charts/bar-corners, Apple's plot sits a fraction of a point off the chart's edge by a rule not found, not reproduced.",
           "fixtures": [
+            "charts/label-columns",
             "charts/area",
             "charts/scales",
             "charts/ticks",
             "charts/tick-forms",
             "charts/scale-types",
             "charts/stacking-signs",
-            "charts/auto-values"
+            "charts/auto-values",
+            "charts/date-axis",
+            "charts/date-forms",
+            "charts/label-overflow",
+            "charts/locale-dates",
+            "charts/small-forms",
+            "charts/week-calendar",
+            "charts/axis-value-forms"
           ]
         },
         {
           "api": "chartXScale / chartYScale / chartForegroundStyleScale / chartSymbolScale / chartLegend / chartXAxisLabel / chartYAxisLabel / chartPlotStyle / chartOverlay / chartBackground / ChartProxy",
           "status": "partial",
-          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and its places as measured (charts/legend-sides, 2026-12-25: a row above or below at the alignment's end, a column at a side, an overlay inside the plot area, a spacing, and a legend of the app's own; charts/legend-corners: a corner position is a row over the plot at its top leading corner whichever corner is named, an overlay with no alignment sits top trailing, and a side column takes a spacing and an alignment), axis titles placed as Swift Charts places them (charts/titles, 2026-12-25: the axis labels' font and grey in a 16 pt strip 8 pt or the title's spacing from the plot; the x title below and leading on the plot, the y title above at the chart's edge on the axis's side; top and bottom positions along the plot by the title's alignment, leading and trailing ones turned a quarter clockwise and centred on the plot's height or at the end the alignment names, corner positions in the row above or below with the plot the title's width and spacing away; two titles on one edge share one strip, a y title above or below lying along the chart's width at its axis's side (charts/title-pairs, 2026-12-25); an overlay title is not measured), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic, with modifyInferredDomain changing the inferred domain, #937), symbol and colour scales from a domain and a mapping; scale types, position ranges and reversed domains as measured (charts/scale-types, 2026-12-25): log scales over whole decades with a tick at each power of ten (a fixed domain keeps its ends), square root and power scales with a linear scale's ticks thinned where they crowd, symmetric log as sign(v) ln(1 + |v| slope) with powers of ten either side of zero, plotDimension paddings keeping values and bands inside the plot's ends while the grid spans it, and .automatic(reversed: true) running a continuous domain from its upper bound; a position range given in points maps the domain over those points, x from the plot's leading edge and y from its top (charts/scale-ranges, 2026-12-25). Symbol size scales (charts/symbol-scales, 2026-12-25): symbolSize(by:) areas linear in the value from the range's lower bound at the least value to its upper bound at the greatest (32 to 1200 without a range, the domain the data's own unless given), or value by value from a mapping; line style scales: lineStyle(by:) draws a line per value, solid, then 4 on 4 off, 8 on 4 off, 8-4-2-4 and dots 3 pt apart, five styles in a cycle (2 pt, round caps; charts/scale-ranges), or the scale's own styles; legends as measured (charts/legend-scales, 2026-12-25): 16 pt rows that wrap, a stroke of its style per line style value, a row of circles for a size scale's round values, and symbol(by:) giving each value the next of seven symbols (circle, cross, triangle, plus, square, asterisk, diamond) with its symbol in the legend; an axis of Int values is still marked at halves where Swift Charts marks whole numbers. Selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
+          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and its places as measured (charts/legend-sides, 2026-12-25: a row above or below at the alignment's end, a column at a side, an overlay inside the plot area, a spacing, and a legend of the app's own; charts/legend-corners: a corner position is a row over the plot at its top leading corner whichever corner is named, an overlay with no alignment sits top trailing, and a side column takes a spacing and an alignment), axis titles placed as Swift Charts places them (charts/titles, 2026-12-25: the axis labels' font and grey in a 16 pt strip 8 pt or the title's spacing from the plot; the x title below and leading on the plot, the y title above at the chart's edge on the axis's side; top and bottom positions along the plot by the title's alignment, leading and trailing ones turned a quarter clockwise and centred on the plot's height or at the end the alignment names, corner positions in the row above or below with the plot the title's width and spacing away; two titles on one edge share one strip, a y title above or below lying along the chart's width at its axis's side (charts/title-pairs, 2026-12-25); an overlay title is not measured), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic, with modifyInferredDomain changing the inferred domain, #937), symbol and colour scales from a domain and a mapping; scale types, position ranges and reversed domains as measured (charts/scale-types, 2026-12-25): log scales over whole decades with a tick at each power of ten (a fixed domain keeps its ends), square root and power scales with a linear scale's ticks thinned where they crowd, symmetric log as sign(v) ln(1 + |v| slope) with powers of ten either side of zero, plotDimension paddings keeping values and bands inside the plot's ends while the grid spans it, and .automatic(reversed: true) running a continuous domain from its upper bound; a position range given in points maps the domain over those points, x from the plot's leading edge and y from its top (charts/scale-ranges, 2026-12-25). Symbol size scales (charts/symbol-scales, 2026-12-25): symbolSize(by:) areas linear in the value from the range's lower bound at the least value to its upper bound at the greatest (32 to 1200 without a range, the domain the data's own unless given), or value by value from a mapping; line style scales: lineStyle(by:) draws a line per value, solid, then 4 on 4 off, 8 on 4 off, 8-4-2-4 and dots 3 pt apart, five styles in a cycle (2 pt, round caps; charts/scale-ranges), or the scale's own styles; legends as measured (charts/legend-scales, 2026-12-25): 16 pt rows that wrap, a stroke of its style per line style value, a row of circles for a size scale's round values, and symbol(by:) giving each value the next of seven symbols (circle, cross, triangle, plus, square, asterisk, diamond) with its symbol in the legend; an axis of Int values is marked at whole numbers only, automatic marks share their decimal places (0, 0.5, 1.0) and marks without a series stack where they share a position (charts/int-axis, 2026-12-26). One legend holds every scale (colours, then symbols or line styles of other values, then sizes), a side legend wraps into columns in the chart's height, and the palette is seven colours that repeat (charts/legend-wraps, 2026-12-27). chartPlotStyle is around the plot area alone, the axes under it, and a size it gives the plot makes the chart's (charts/plot-styles, 2026-12-27); chartXAxisStyle / chartYAxisStyle style a view as large as the plot under the marks, and a scrollable axis of numbers at rest shows its visible domain or a third of the whole (charts/axis-styles); marks take shadow, blur, clipShape and alignsMarkStylesWithPlotArea (charts/mark-effects). Selection, scroll position and gesture modifiers accepted without effect; scrolling itself is not implemented. 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
           "fixtures": [
             "charts/scales",
             "charts/titles",
@@ -3122,14 +3198,17 @@
             "charts/legend-sides",
             "charts/scale-ranges",
             "charts/legend-corners",
-            "charts/title-pairs"
+            "charts/title-pairs", "charts/title-sides", "charts/continuous-sizes", "charts/size-forms", "charts/mark-odds", "charts/chart-sizes", "charts/band-labels", "charts/plot-styles", "charts/mark-effects", "charts/axis-styles", "charts/label-options", "charts/dodge-forms", "charts/dodge-spans", "charts/label-anchors", "charts/rectangle-sizes", "charts/stack-corners", "charts/legend-mixes", "charts/line-symbols", "charts/band-label-options", "charts/legend-alignments", "charts/int-axis", "charts/legend-wraps"
+
           ]
         },
         {
           "api": "PointPlot / LinePlot / BarPlot / AreaPlot / RulePlot / RectanglePlot / SectorPlot / PlottableProjection / MarkDimensions / VectorizedChartContent / FunctionLinePlotContent",
           "status": "partial",
-          "notes": "2026-12-22: a plot makes the record its mark makes for every element of the collection, so it draws what a ForEach of marks draws. Key path modifiers (foregroundStyle(by:), foregroundStyle, opacity, lineStyle, symbolSize, position(by:)) style each element from the element; MarkDimensions read a width, height or radius per element. Function plots (LinePlot of y = f(x) or a parametric (x, y) = f(t), AreaPlot under a curve or between two) are sampled at 200 intervals across their domain, else the chart's fixed x domain, else the x extent of the other marks; undefined values are left out, so a gap joins across rather than breaking the line. Not yet: the forms that give a position in points through a key path. Accessibility (#967): accessibilityLabel and accessibilityValue (a String, Text or LocalizedStringKey key path), accessibilityIdentifier and accessibilityHidden read each element, and so do the same modifiers on a single mark; each mark with a label, value or identifier that is not hidden gets an element over it (ChartMarkAccessibilityTests). Marks without one get no automatic description yet. Function plots also take Text and LocalizedStringResource labels (#973).",
-          "noFixture": "Tested by ChartVectorizedPlotTests, which checks each plot against the ForEach of its marks; no example app uses plots yet."
+          "notes": "2026-12-22: a plot makes the record its mark makes for every element of the collection, so it draws what a ForEach of marks draws. Key path modifiers (foregroundStyle(by:), foregroundStyle, opacity, lineStyle, symbolSize, position(by:)) style each element from the element; MarkDimensions read a width, height or radius per element. Function plots (LinePlot of y = f(x) or a parametric (x, y) = f(t), AreaPlot under a curve or between two) are sampled at 200 intervals across their domain, else the chart's fixed x domain, else the x extent of the other marks; undefined values are left out, so a gap joins across rather than breaking the line. Not yet: the forms that give a position in points through a key path. Accessibility (#967): accessibilityLabel and accessibilityValue (a String, Text or LocalizedStringKey key path), accessibilityIdentifier and accessibilityHidden read each element, and so do the same modifiers on a single mark; each mark with a label, value or identifier that is not hidden gets an element over it (ChartMarkAccessibilityTests). Marks without one get no automatic description yet. Function plots also take Text and LocalizedStringResource labels (#973). Measured on macOS 27 (2026-12-26, charts/plots: the seven plots and four function plots, pixels 0.56 %, before 6.31 %): Apple draws a plot exactly as the ForEach of its marks (a scratch capture of the marks, 0 pixels apart in eight forms); areas named by series: stack, and bars dodged by position(by:) each take 70 % of their share of the band. What is left is the sub-pixel offset of marks on a band axis and line antialiasing. Not measured: dodged bars along y, position(by:) with a span, plots on iOS.",
+          "fixtures": [
+            "charts/plots"
+          ]
         },
         {
           "api": "Chart3D / Chart3DContent / Chart3DContentBuilder / SurfacePlot / PointMark, RuleMark, RectangleMark (x:y:z:) / Chart3DPose / Chart3DCameraProjection / chart3DPose / chart3DCameraProjection",

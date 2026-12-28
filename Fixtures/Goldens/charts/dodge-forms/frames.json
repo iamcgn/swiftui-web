@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/dodge-forms",
+  "frames" : {
+    "fixed" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "inset" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 10
+    },
+    "points" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 118
+    },
+    "ratio" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 10
+    },
+    "rows" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 118
+    },
+    "three" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 236,
+    "width" : 520
+  }
+}

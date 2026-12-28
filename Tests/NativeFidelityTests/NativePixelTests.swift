@@ -62,6 +62,7 @@ enum NativeGoldens {
         // its own place (-212 for a header whose place is -188); it is not drawn either way.
         "lazy/pinned-push/push": ["aH"],
         "lazy/pinned-push-headers/push": ["aH"],
+        "lazy/pinned-push-forms/push": ["sH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
         "ios/list/footer": ["footer", "footer2"],
@@ -194,7 +195,9 @@ struct Bitmap {
         runner.runtime.symbolMetricsDidLoad(NativeGoldens.symbolMetrics)
         // scroll/flash: the capture missed Apple's flash; ours paints the knob at rest.
         // frameworks/: Apple's Map, VideoPlayer and WebView against painted stand-ins and OpenStreetMap tiles.
-        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash"
+        // The symbol size fixtures (macOS's catalog, iOS's styles and weights) are stand-in glyphs
+        // from edge to edge: their frames are the subject.
+        let framesOnly = (name.hasPrefix("symbol/") && name != "symbol/ink") || name == "ios/symbol/classes" || name == "ios/symbol/weights" || name == "paint/image-paint-symbols" || name.hasPrefix("frameworks/") || name == "effects/shadow-offset" || name == "list/tint" || name == "scroll/flash"
         compare(runner.layoutFrames(), to: golden.frames, label: name)
         try comparePixels(runner, fixture: fixture, png: "image@2x.png", label: name, framesOnly: framesOnly, painter: painter)
         for (index, step) in (golden.steps ?? []).enumerated() where index < fixture.stepNames.count {

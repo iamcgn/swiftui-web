@@ -57,6 +57,7 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | Both text baselines of an image are its bottom edge | `image/stack-spacing` `baseline`, `lastBaseline` |
 | `aspectRatio(nil, .fit)` on a resizable image proposed *w* × *h*: the largest rect of the image's ratio inside (64 × 40 in 100 × 40; 40 × 25 in 40 × 100), centred by the enclosing frame; `.fill`: the smallest covering rect (96 × 60 in 40 × 60), overflowing unless clipped | `image/aspect-ratio` |
 | Explicit ratios: `aspectRatio(1, .fit)` in 60 × 40 → 40 × 40; `aspectRatio(CGSize(1, 3), .fill)` in 30 × 30 → 30 × 90 | `square`, `third` |
+| On views that are not images (macOS 27.0.1, `layout/aspect-ratio-forms`, 2026-12-27, 20 probes, captured twice): fitting and filling at 2:1 and 1:2, no ratio on a colour (it fills the box) and on a fixed view (its own), a ratio on a fixed view (unchanged), offered a width only or nothing, with minimums, and three in a row matched as they were. A negative ratio counts as its size (-2 in 50 × 40 is 50 × 25) and a ratio of zero fits as no width at the offered height (0 × 40); ours ignored both and filled the box (2 probes, 2.14 % of pixels; now exact, 0.00 %). Not measured: a ratio of zero that fills (ours keeps the proposal) | `negative`, `zero` |
 | One proposed dimension: `frame(width: 100)` → 100 × 62.5, `frame(height: 30)` → 48 × 30 | `widthOnly`, `heightOnly` |
 | No frame: the stack's proposal is fitted (a 20 × 64 image in the 100 pt-tall row → 31.25 × 100) | `flexibleImage` |
 | `aspectRatio` on a rigid image changes nothing (64 × 40 in 100 × 40); on `Color` it sizes the colour (100 × 50 in 100 × 100) | `rigid`, `colorRatio` |
@@ -179,7 +180,12 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
   `Fixtures/Goldens/symbol/metrics-full.txt` (macOS 27.0.1, 2026-10-11): the width, height and
   descent below the baseline of every symbol at the macOS text-style sizes 10, 11, 12, 13, 15,
   17, 22 and 26 pt, at 13 pt semibold and bold, and at 13 pt with the small and large image
-  scales. `scripts/symbol-metrics-table.py` builds the 240 common symbols (the `symbol/catalog-*`
+  scales; then, in columns added on 2026-12-26 (same OS; the first twelve came out the same for
+  all 9388 names), at 20, 28 and 34 pt (iOS's title 3, title and large title), at 17 pt light,
+  medium, semibold, bold and heavy, at 17 pt with the small and large image scales, and at
+  36 pt (the icon of macOS's `ContentUnavailableView`). One process measures one variant:
+  SwiftUI's graph runs out of room after about seventeen variants of the catalog in one process.
+  The asset grew from 1.4 MB to 2.5 MB. `scripts/symbol-metrics-table.py` builds the 240 common symbols (the `symbol/catalog-*`
   fixtures' names, whose goldens check the table) into `SystemSymbolMetricsTable`; the full file
   ships as the `symbol-metrics.txt` asset, which the browser host fetches on the first symbol
   outside the built-in set (`Runtime.onNeedsSymbolMetrics` → `SystemSymbolMetricsTable.parse` →
@@ -189,8 +195,21 @@ SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:
   built-in table also keeps the OS 26 values (`legacySizes`, `metrics-26.txt`) and the iOS
   profile uses them, matching the iOS 26 simulator goldens. `SystemSymbolMetrics.size` returns the measured triple at those
   variants; other point sizes scale the nearest measured size at or below linearly, other
-  weights and scales apply the 13 pt ratios (light weights the inverse of semibold), all to the
-  half point. Symbol frames are glyph bounds, so a 40 pt star (Apple 51.5 × 47) can come out a
+  weights and scales apply the measured ratios of 13 pt (below 15 pt) or of 17 pt (from 15 pt
+  up, and at any size for light, medium and heavy, which 13 pt was not measured at), all to the
+  half point. A row of the OS 26 table has the first twelve columns and keeps the older rule
+  (13 pt ratios, light weights the inverse of semibold). Between the measured sizes the rule is
+  an estimate, because Apple's sizes follow the glyph's pixel-rounded bounds and not a straight
+  line: over 18 symbols at 14 unmeasured sizes from 14 to 72 pt it gives the exact width or
+  height 215 times in 504 and is never more than 1.5 pt off (with the first eight sizes alone
+  it was up to 2.5 pt off). iOS 27.2 lays symbols out at the macOS 27 sizes but for two
+  symbols: twelve symbols at the nine iOS text styles (`ios/symbol/classes`, 108 probes) and at
+  17 pt in five weights and two image scales agree with a macOS measurement of the same 204
+  variants everywhere, and the table holds every one
+  (`theTableGivesIOSItsSizesAtEveryTextStyle`); over the 240 built-in symbols at twelve variants
+  iOS has the table's size at 2868 of 2880 (`wifi` half a point shorter at nine, `battery.100`
+  half a point wider at 17 pt medium, semibold and bold). The OS 26 values the iOS profile
+  still reads agree at 36 of the 108. Symbol frames are glyph bounds, so a 40 pt star (Apple 51.5 × 47) can come out a
   point or two off (`symbol/basic` `approximateRow`, allowed 2 pt in Tier A and Tier B).
 - **Painting** is a stand-in. `scripts/symbol-glyphs.py` maps SF Symbol names to icons of the
   Lucide set (ISC licence, notice in the generated `SystemSymbolGlyphs.swift`) and converts
@@ -306,6 +325,16 @@ Left out, so drawn whole: the four whose unlit layers are cut out of a filled sh
 `symbol/variable-value`: Tier A exact. Its pixels are not compared (as for the other `symbol/`
 fixtures): measured once on CoreGraphics, 15.9 % differed before and 15.2 % after, nearly all
 of it the drawings themselves at this size.
+
+### A filled house and a filled envelope (iOS 27.2, `ios/tabs/*`, 2026-12-27)
+
+A tab bar asks for the filled variant of its symbols. `house.fill` was mapped to the outline
+(the selected tab stayed an outline) and `envelope.fill` filled every element of the drawing,
+flap included (a solid block). Both now fill their outline and draw the rest, the door and the
+flap, in the knockout colour, as the circle-filled symbols do. Against the iOS 27.2 goldens:
+`ios/tabs/basic` 0.56 to 0.54 % of pixels, `ios/tabs/badges` 0.93 to 0.92 %, `ios/tabs/second`
+0.57 to 0.55 %; nothing else of the 805 compared fixtures moved by 0.01 %. The drawings are
+still the stand-ins': SF's house has a chimney and a door without a top, ours neither.
 
 ## Verification (2026-09-02, symbols 2026-09-04, variants 2026-09-05)
 

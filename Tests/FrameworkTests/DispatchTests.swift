@@ -99,6 +99,10 @@ private final class Box: @unchecked Sendable {
         #expect(abs(seconds(start.distance(to: end)) - 2) < 0.001)
         #expect(abs(seconds(end.distance(to: start)) + 2) < 0.001)
         #expect(start.advanced(by: .seconds(2)) == end)
+        // A span whose nanoseconds are past a 32-bit `Int` (wasm's) keeps its length.
+        let later = DispatchTime(uptimeNanoseconds: 3_605_000_000_000)
+        #expect(abs(seconds(start.distance(to: later)) - 3600) < 0.001)
+        #expect(abs(seconds(later.distance(to: start)) + 3600) < 0.001)
         #endif
     }
 

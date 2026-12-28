@@ -5,7 +5,7 @@
 @MainActor
 package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     override package var layoutSpacing: ViewSpacing {
-        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing() }
+        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing.plain }
         // macOS 27 (toggle/spacing `lastField`): a text under the field keeps its own 4.74.
         return .control(top: PlatformMetrics.textFieldSpacing, bottom: PlatformMetrics.textFieldSpacing,
                  belowText: PlatformMetrics.textFieldSpacing, aboveText: PlatformMetrics.controlsKeepSixFromText ? PlatformMetrics.textFieldSpacing : 0)

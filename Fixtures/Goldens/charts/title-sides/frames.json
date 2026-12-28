@@ -1,0 +1,39 @@
+{
+  "fixture" : "charts\/title-sides",
+  "frames" : {
+    "bothTrailing" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "corner" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 412
+    },
+    "mixed" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 544
+    },
+    "spacings" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 280
+    },
+    "tallAndShort" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 148
+    }
+  },
+  "size" : {
+    "height" : 680,
+    "width" : 320
+  }
+}

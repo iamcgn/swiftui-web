@@ -1093,7 +1093,8 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     package func inlineSymbol(for image: Image, font: ResolvedFont) -> (glyph: (glyph: SymbolGlyph, outline: SymbolGlyphOutline)?, size: SystemSymbolMetrics.Size)? {
         guard case .system(let base) = image.source else { return nil }
         let candidates = environment.symbolVariants.names(for: base)
-        let legacy = environment.platformProfile.isIOS
+        // Both profiles read the OS 27 table, as an `Image` does (`ios/symbol/classes`).
+        let legacy = false
         func measure(_ name: String) -> SystemSymbolMetrics.Size? {
             SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: legacy, extended: runtime.extendedSymbolMetrics)
         }

@@ -93,9 +93,9 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             // glyph and a measured size, else the first with a glyph (sized like the star).
             let font = environment._resolvedFont
             let candidates = environment.symbolVariants.names(for: base)
-            // The iOS profile follows the iOS 26 simulator's sizes (the OS 26 generation); macOS the 27 table.
+            // Both profiles read the OS 27 table (iOS 27.2 gives its sizes: `ios/symbol/classes`, `ios/symbol/weights`).
             func measure(_ name: String) -> SystemSymbolMetrics.Size? {
-                SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: environment.platformProfile.isIOS, extended: runtime.extendedSymbolMetrics)
+                SystemSymbolMetrics.size(named: name, pointSize: font.size, weight: font.weight, scale: environment.imageScale, legacy: false, extended: runtime.extendedSymbolMetrics)
             }
             let name = candidates.first { SystemSymbolGlyphs.glyph(named: $0) != nil && measure($0) != nil }
                 ?? candidates.first { SystemSymbolGlyphs.glyph(named: $0) != nil }
@@ -113,7 +113,7 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
                 symbolSize = measured
             } else if symbol != nil {
                 // A symbol with a glyph but no measurement takes the star's size at this font.
-                let star = SystemSymbolMetricsTable.values(named: "star", legacy: environment.platformProfile.isIOS) ?? []
+                let star = SystemSymbolMetricsTable.values(named: "star", legacy: false) ?? []
                 symbolSize = star.count >= 36 ? SystemSymbolMetrics.size(values: star, pointSize: font.size, weight: font.weight, scale: environment.imageScale)
                     : SystemSymbolMetrics.fallback
             } else {
@@ -367,6 +367,19 @@ extension ImageNode {
                 return
             }
         }
+        // A foreground style with shadows: the symbol casts them as a shape does
+        // (`paint/shadow-targets`).
+        if let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle {
+            let weight = environment._resolvedFont.weight.value
+            let layers = symbolLayerColors(symbol.glyph.mode, color: color)
+            let black = RGBA(red: 0, green: 0, blue: 0, alpha: 1)
+            shadowed._paintShadowed(Path(_SymbolPainter.placement(of: symbol, in: bounds, weight: weight).ink), eoFill: false, bounds: bounds, nested: false, stroked: true,
+                                    coverage: { _SymbolPainter.paint(symbol, in: bounds, weight: weight, color: black, into: &$0) },
+                                    environment: environment, into: &list) { list, base in
+                _SymbolPainter.paint(symbol, in: bounds, weight: weight, color: environment.foregroundColor == nil ? base.resolveColor(in: environment) : color, layers: layers, into: &list)
+            }
+            return
+        }
         _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient,
                              layers: gradient == nil ? symbolLayerColors(symbol.glyph.mode, color: color) : nil, into: &list)
     }
@@ -445,7 +458,14 @@ package final class AspectRatioNode<Content: View>: UnaryLayoutModifierNode<Cont
         let height = proposal.height.flatMap { $0.isFinite ? $0 : nil }
         let ratio: CGFloat
         if let explicit = modifier.aspectRatio {
-            ratio = explicit
+            // A negative ratio counts as its size, and a ratio of zero fits as no width at the
+            // offered height (measured, `layout/aspect-ratio-forms`: -2 in 50 × 40 is 50 × 25,
+            // 0 is 0 × 40).
+            ratio = abs(explicit)
+            if ratio == 0 {
+                guard modifier.contentMode == .fit, width != nil, let height else { return proposal }
+                return ProposedViewSize(width: 0, height: height)
+            }
         } else {
             let ideal = target.sizeThatFits(.unspecified)
             guard ideal.width > 0, ideal.height > 0 else { return proposal }

@@ -98,6 +98,26 @@ import SwiftUIWebHeadless
     // MARK: The values themselves
 
     /// Records what each child asks for, through the public `Layout` API.
+    /// A spacing made with `ViewSpacing()` and not merged with a view's is the default
+    /// distance from anything, a text included; merged with a view's it is the view's
+    /// (`customlayout/properties`).
+    @Test func anEmptySpacingIsTheDefaultDistance() {
+        var text = ViewSpacing(minima: [:])
+        text[.edgeBelowText, .bottom] = 8.15
+        text[.edgeAboveText, .top] = 4.74
+        #expect(text.distance(to: ViewSpacing(), along: .vertical) == 8)
+        #expect(ViewSpacing().distance(to: text, along: .vertical) == 8)
+        #expect(ViewSpacing().distance(to: .zero, along: .vertical) == 8)
+        #expect(text.distance(to: ViewSpacing.plain, along: .vertical) == 8.15)
+        var merged = ViewSpacing()
+        merged.formUnion(text)
+        #expect(merged.distance(to: text, along: .vertical) == text.union(.plain).distance(to: text, along: .vertical))
+        var sides = ViewSpacing()
+        sides.formUnion(text, edges: .horizontal)
+        #expect(text.distance(to: sides, along: .vertical) == 8)
+        #expect(ViewSpacing().union(ViewSpacing()).distance(to: text, along: .vertical) == 8)
+    }
+
     private final class Asked { var spacings: [ViewSpacing] = [] }
     private struct Recorder: Layout {
         let asked: Asked

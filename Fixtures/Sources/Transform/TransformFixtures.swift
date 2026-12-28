@@ -88,7 +88,42 @@ public enum TransformFixtures {
     }
     .rendersOffscreen()
 
-    public static let all: [Fixture] = [basic, steps, threeD, perspective]
+    /// Geometry effects in the forms the basics leave out: flips, a zero scale, the order of
+    /// chained effects, unit-point anchors, a shear, and effects beside clips, shadows,
+    /// backgrounds and strokes.
+    public static let forms = Fixture("transform/forms", size: CGSize(width: 520, height: 250)) {
+        let halves = HStack(spacing: 0) { Color.red; Color.blue.frame(height: 20) }.frame(width: 50, height: 40)
+        return VStack(spacing: 30) {
+            HStack(spacing: 30) {
+                halves.scaleEffect(x: -1, y: 1).probe("flipX")
+                halves.scaleEffect(x: 1, y: -1, anchor: .top).probe("flipY")
+                halves.scaleEffect(0).background(Color.yellow).probe("zero")
+                halves.scaleEffect(CGSize(width: 0.5, height: 1.5), anchor: .bottomTrailing).probe("size")
+                halves.rotationEffect(.radians(.pi / 6), anchor: UnitPoint(x: 0.25, y: 0.75)).probe("unitAnchor")
+                halves.rotationEffect(.degrees(180)).probe("half")
+            }
+            HStack(spacing: 30) {
+                halves.rotationEffect(.degrees(30)).offset(x: 12, y: 0).probe("turnThenMove")
+                halves.offset(x: 12, y: 0).rotationEffect(.degrees(30)).probe("moveThenTurn")
+                halves.scaleEffect(2, anchor: .topLeading).rotationEffect(.degrees(15), anchor: .topLeading).scaleEffect(0.5, anchor: .topLeading).probe("chain")
+                halves.transformEffect(CGAffineTransform(a: 1, b: 0, c: 0.5, d: 1, tx: 0, ty: 0)).probe("shear")
+                halves.transformEffect(CGAffineTransform(rotationAngle: .pi / 8)).probe("originTurn")
+                halves.offset(CGSize(width: -6, height: 8)).probe("offsetSize")
+            }
+            HStack(spacing: 30) {
+                halves.scaleEffect(1.6).clipped().probe("scaleClipped")
+                halves.clipped().scaleEffect(1.3).background(Color.yellow).probe("scaledOverGround")
+                halves.background(Color.yellow.padding(-4)).scaleEffect(x: 0.6, y: 1.2).probe("groundScaled")
+                halves.shadow(color: .black, radius: 2, x: 6, y: 0).rotationEffect(.degrees(90)).probe("shadowTurned")
+                Circle().stroke(Color.purple, lineWidth: 4).frame(width: 30, height: 30).scaleEffect(x: 1.6, y: 0.8).frame(width: 50, height: 40).probe("strokeScaled")
+                LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing).frame(width: 50, height: 40)
+                    .rotationEffect(.degrees(45)).clipped().probe("gradientTurned")
+            }
+        }
+        .probe("stack")
+    }.rasterized()
+
+    public static let all: [Fixture] = [basic, steps, threeD, perspective, forms]
 }
 
 /// A card with a different colour in each corner.

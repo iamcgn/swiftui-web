@@ -22,12 +22,19 @@ private struct Trio: View {
     @Test func defaultLabelsHaveTheirNames() {
         let close: Button<DefaultButtonLabel> = Button(role: .cancel) {}
         let progress: ProgressView<EmptyView, DefaultDateProgressLabel> = ProgressView(timerInterval: Date()...Date().addingTimeInterval(60))
-        let share: ShareLink<DefaultShareLinkLabel> = ShareLink(item: URL(string: "https://example.com")!)
-        let titled: ShareLink<Label<Text, Image>> = ShareLink("Send", item: URL(string: "https://example.com")!)
+        // Apple's four type parameters: the items, the preview's image and icon, the label (#1226).
+        let share: ShareLink<CollectionOfOne<URL>, Never, Never, DefaultShareLinkLabel> = ShareLink(item: URL(string: "https://example.com")!)
+        let titled: ShareLink<CollectionOfOne<URL>, Never, Never, Label<Text, Image>> = ShareLink("Send", item: URL(string: "https://example.com")!)
+        let several: ShareLink<[URL], Never, Never, DefaultShareLinkLabel> = ShareLink(items: [URL(string: "https://example.com")!])
+        let texts: ShareLink<[String], Never, Never, Text> = ShareLink(items: ["one", "two"]) { Text("Share") }
+        let previewed: ShareLink<CollectionOfOne<String>, Never, Never, DefaultShareLinkLabel> = ShareLink(item: "note", preview: SharePreview("Note"))
+        #expect(type(of: several) == ShareLink<[URL], Never, Never, DefaultShareLinkLabel>.self)
+        #expect(type(of: texts) == ShareLink<[String], Never, Never, Text>.self)
+        #expect(type(of: previewed) == ShareLink<CollectionOfOne<String>, Never, Never, DefaultShareLinkLabel>.self)
         #expect(type(of: close) == Button<DefaultButtonLabel>.self)
         #expect(type(of: progress) == ProgressView<EmptyView, DefaultDateProgressLabel>.self)
-        #expect(type(of: share) == ShareLink<DefaultShareLinkLabel>.self)
-        #expect(type(of: titled) == ShareLink<Label<Text, Image>>.self)
+        #expect(type(of: share) == ShareLink<CollectionOfOne<URL>, Never, Never, DefaultShareLinkLabel>.self)
+        #expect(type(of: titled) == ShareLink<CollectionOfOne<URL>, Never, Never, Label<Text, Image>>.self)
     }
 
     @Test func groupsOfSubviewsAndSectionsHaveTheirNames() {

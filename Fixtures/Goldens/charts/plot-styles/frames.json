@@ -1,0 +1,69 @@
+{
+  "fixture" : "charts\/plot-styles",
+  "frames" : {
+    "bordered" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 350,
+      "y" : 25
+    },
+    "clipped" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 135
+    },
+    "covered" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 180,
+      "y" : 135
+    },
+    "filled" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 180,
+      "y" : 25
+    },
+    "over" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 281,
+      "y" : 245
+    },
+    "ownHeight" : {
+      "height" : 70,
+      "width" : 160,
+      "x" : 350,
+      "y" : 135
+    },
+    "ownWidth" : {
+      "height" : 100,
+      "width" : 91,
+      "x" : 10,
+      "y" : 245
+    },
+    "stack" : {
+      "height" : 340,
+      "width" : 520,
+      "x" : 0,
+      "y" : 15
+    },
+    "tinted" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 25
+    },
+    "under" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 111,
+      "y" : 245
+    }
+  },
+  "size" : {
+    "height" : 370,
+    "width" : 520
+  }
+}

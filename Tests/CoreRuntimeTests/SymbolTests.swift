@@ -77,14 +77,50 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["archery"]?.size == CGSize(width: 16, height: 17.5), "\(r.probeFrames["archery"] as Any)")
         let painted = r.render(scale: 2).commands.map(\.description)
         #expect(painted.count >= 3)   // the archery figure draws the dashed square
-        // The iOS profile keeps the OS 26 sizes for the built-in symbols.
+        // The iOS profile reads the OS 27 sizes too (not the OS 26 table's 13 × 11.5).
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
         let ios = Runtime(environment: environment)
         ios.textEngine = RecordedTextEngine(entries: [:])
         ios.mount(Image(systemName: "star").font(.system(size: 10))._probe("s"))
         ios.layout(in: CGSize(width: 100, height: 100))
-        #expect(ios.probeFrames["s"]?.size == CGSize(width: 13, height: 11.5))
+        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 10, weight: .regular, scale: .medium))
+        #expect(ios.probeFrames["s"]?.size == CGSize(width: star.width, height: star.height), "\(ios.probeFrames["s"] as Any)")
+        #expect(SystemSymbolMetrics.size(named: "star", pointSize: 10, weight: .regular, scale: .medium, legacy: true).map { CGSize(width: $0.width, height: $0.height) } == CGSize(width: 13, height: 11.5))
+    }
+
+    /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`,
+    /// `ios/symbol/weights`: twelve symbols at the nine text styles, five weights and two image
+    /// scales): every probed size is the table's, with the columns measured at 20, 28 and 34 pt
+    /// and at 17 pt in the weights and scales. The iOS profile still reads the OS 26 table.
+    @Test func theTableGivesIOSItsSizesAtEveryStyleWeightAndScale() throws {
+        let styles: [String: (CGFloat, Font.Weight, Image.Scale)] = [
+            "caption2": (11, .regular, .medium), "caption": (12, .regular, .medium), "footnote": (13, .regular, .medium),
+            "subheadline": (15, .regular, .medium), "body": (17, .regular, .medium), "title3": (20, .regular, .medium),
+            "title2": (22, .regular, .medium), "title": (28, .regular, .medium), "largeTitle": (34, .regular, .medium),
+            "light": (17, .light, .medium), "medium": (17, .medium, .medium), "semibold": (17, .semibold, .medium),
+            "bold": (17, .bold, .medium), "heavy": (17, .heavy, .medium), "small": (17, .regular, .small),
+            "large": (17, .regular, .large), "footnoteSemibold": (13, .semibold, .medium),
+        ]
+        let goldens = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/Goldens/ios/symbol")
+        var checked = 0
+        for fixture in ["classes", "weights"] {
+            let data = try Data(contentsOf: goldens.appendingPathComponent("\(fixture)/frames.json"))
+            let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let frames = try #require((object["frames"] ?? object) as? [String: [String: Double]])
+            for (probe, frame) in frames {
+                let parts = probe.split(separator: "-", maxSplits: 1).map(String.init)
+                let style = try #require(styles[parts[0]], "\(probe)")
+                let size = try #require(SystemSymbolMetrics.size(named: parts[1], pointSize: style.0, weight: style.1, scale: style.2))
+                #expect(size.width == frame["width"] && size.height == frame["height"], "\(probe): \(size) != \(frame)")
+                checked += 1
+            }
+        }
+        #expect(checked == 204)
+        // Between the measured columns the rule is still an estimate: a 24 pt semibold star.
+        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 24, weight: .semibold, scale: .medium))
+        #expect(star.width > 28.5 && star.width < 34 && star.height > 27)
     }
 
     private func drawn(_ image: Image) -> [String] {
@@ -132,7 +168,16 @@ import SwiftUIWebHeadless
         #expect(commands[0].hasSuffix("#FF383C"))
         // Circle-fill symbols fill the circle and knock the mark out in white.
         commands = runtime(Image(systemName: "checkmark.circle.fill")._probe("s")).render(scale: 2).commands.map(\.description)
-        #expect(commands.count == 3 && commands[2].hasPrefix("strokePath(") && commands[2].hasSuffix("#FFFFFF"))
+        // (The circle is in the label colour, translucent: its fill and stroke are one faded layer.)
+        #expect(commands.count == 5 && commands[0].hasPrefix("beginGroup(") && commands[4].hasPrefix("strokePath(") && commands[4].hasSuffix("#FFFFFF"))
+        // A filled house and envelope fill their outline and knock the door and the flap out
+        // (iOS 27.2, `ios/tabs/basic` and `ios/tabs/badges`: not an outline, not a solid block).
+        for name in ["house.fill", "envelope.fill"] {
+            #expect(SystemSymbolGlyphs.glyph(named: name)?.0.mode == 2, "\(name)")
+            commands = runtime(Image(systemName: name).foregroundColor(.red)._probe("s")).render(scale: 2).commands.map(\.description)
+            #expect(commands.first?.hasPrefix("fillPath(") == true && commands.first?.hasSuffix("#FF383C") == true, "\(name): \(commands)")
+            #expect(commands.last?.hasPrefix("strokePath(") == true && commands.last?.hasSuffix("#FFFFFF") == true, "\(name): \(commands)")
+        }
         // Bold strokes wider than regular; nothing is drawn for an unknown name.
         let regular = r.render(scale: 2).commands.first!.description
         let bold = runtime(Image(systemName: "star").bold()._probe("s")).render(scale: 2).commands.first!.description

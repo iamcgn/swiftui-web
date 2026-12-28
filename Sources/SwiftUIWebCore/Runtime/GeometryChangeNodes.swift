@@ -40,13 +40,18 @@ package final class GeometryChangeNode<Content: View, Value: Equatable>:
 package protocol _RelativeFrameContainer: AnyObject {
     /// The size the container's content is laid out against.
     var relativeFrameContainerSize: CGSize { get }
+    /// The axes the container scrolls along: it is a container for those only.
+    var relativeFrameAxes: Axis.Set { get }
     /// Has `node` forget its sizes when the container's size changes.
     func addRelativeFrameDependent(_ node: ViewNode)
 }
 
 /// Node for `containerRelativeFrame`: proposes the child, and takes along the modifier's axes,
 /// the length computed from the nearest container's (a scroll view's visible size, else the
-/// window's safe area), aligning the child within it.
+/// window's safe area), aligning the child within it. As measured on macOS 27
+/// (`layout/container-relative-frame`): a scroll view is the container only when it scrolls
+/// along one of the modifier's axes (a horizontal length inside a vertical scroll view is the
+/// window's), and its length along an axis it does not scroll is zero.
 @MainActor
 package final class ContainerRelativeFrameNode<Content: View>: UnaryLayoutModifierNode<Content, _ContainerRelativeFrameModifier> {
     private weak var registeredContainer: AnyObject?
@@ -56,12 +61,13 @@ package final class ContainerRelativeFrameNode<Content: View>: UnaryLayoutModifi
     private var containerSize: CGSize {
         var node = parent
         while let current = node {
-            if let container = current as? any _RelativeFrameContainer {
+            if let container = current as? any _RelativeFrameContainer, !container.relativeFrameAxes.intersection(modifier.axes).isEmpty {
                 if registeredContainer !== container {
                     container.addRelativeFrameDependent(self)
                     registeredContainer = container
                 }
-                return container.relativeFrameContainerSize
+                let size = container.relativeFrameContainerSize, axes = container.relativeFrameAxes
+                return CGSize(width: axes.contains(.horizontal) ? size.width : 0, height: axes.contains(.vertical) ? size.height : 0)
             }
             node = current.parent
         }

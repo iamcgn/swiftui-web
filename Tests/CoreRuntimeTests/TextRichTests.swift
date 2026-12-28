@@ -108,6 +108,10 @@ private struct Linked: View {
         #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: false, now: at(0)) == "75:00")
         #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(-60)) == "1:15:00")
         #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(9_000)) == "0:00")
+        // A span past a 32-bit count of seconds (wasm's `Int`): 100 years of 365 days.
+        let century = start...start.addingTimeInterval(3_153_600_000 + 3_725)
+        #expect(_DateText.timer(century, pause: nil, countsDown: true, showsHours: true, now: start) == "876001:02:05")
+        #expect(_DateText.timer(century, pause: nil, countsDown: true, showsHours: false, now: start) == "52560062:05")
         #expect(_DateText.timer(range, pause: nil, countsDown: false, showsHours: true, now: at(9_000)) == "1:15:00")
         // A pause time stops the clock there.
         #expect(_DateText.timer(range, pause: at(120), countsDown: true, showsHours: true, now: at(600)) == "1:13:00")

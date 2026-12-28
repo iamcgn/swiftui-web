@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/legend-alignments",
+  "frames" : {
+    "bottomCenterRow" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 634
+    },
+    "cornerBottomTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 22
+    },
+    "cornerCenter" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 124
+    },
+    "cornerTopTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 226
+    },
+    "overlayBottomLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 328
+    },
+    "overlayCenter" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 430
+    },
+    "overlaySpaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 736
+    },
+    "topTrailingRow" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 532
+    }
+  },
+  "size" : {
+    "height" : 848,
+    "width" : 320
+  }
+}

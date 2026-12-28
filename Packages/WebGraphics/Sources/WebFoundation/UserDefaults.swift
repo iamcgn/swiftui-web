@@ -27,7 +27,12 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
 
     public let _suiteName: String
     private var values: [String: _Value] = [:]
-    private var registered: [String: _Value] = [:]
+    /// The registration domain, which every instance shares, as Foundation's do (#1299).
+    nonisolated(unsafe) private static var sharedRegistered: [String: _Value] = [:]
+    private var registered: [String: _Value] {
+        get { Self.sharedRegistered }
+        set { Self.sharedRegistered = newValue }
+    }
     private var loaded = false
     /// Suites added to the search list (`addSuite(named:)`), read after this suite's own values.
     private var suites: [UserDefaults] = []

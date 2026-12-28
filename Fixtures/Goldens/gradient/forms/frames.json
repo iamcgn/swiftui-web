@@ -1,0 +1,15 @@
+{
+  "fixture" : "gradient\/forms",
+  "frames" : {
+    "stack" : {
+      "height" : 172,
+      "width" : 430,
+      "x" : 5,
+      "y" : 4
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 440
+  }
+}
