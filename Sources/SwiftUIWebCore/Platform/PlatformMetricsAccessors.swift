@@ -462,6 +462,14 @@ extension PlatformMetrics {
     package static var spinnerFadeDirection: Double { current.spinnerFadeDirection }
     package static var spinnerMaxAlpha: Double { current.spinnerMaxAlpha }
     package static var spinnerMinAlpha: Double { current.spinnerMinAlpha }
+    package static var progressRingMiniDiameter: CGFloat { current.progressRingMiniDiameter }
+    package static var progressRingSmallDiameter: CGFloat { current.progressRingSmallDiameter }
+    package static var progressRingLargeDiameter: CGFloat? { current.progressRingLargeDiameter }
+    package static var spinnerSmallSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)? { current.spinnerSmallSpokes }
+    package static var spinnerLargeSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)? { current.spinnerLargeSpokes }
+    package static var spinnerColorLight: RGBA? { current.spinnerColorLight }
+    package static var spinnerTintAlphaScale: Double? { current.spinnerTintAlphaScale }
+    package static var progressValueLabelStyle: Font.TextStyle? { current.progressValueLabelStyle }
     package static var tabBarHeight: CGFloat { current.tabBarHeight }
     package static var tabBarCornerRadius: CGFloat { current.tabBarCornerRadius }
     package static var tabSegmentPadding: CGFloat { current.tabSegmentPadding }

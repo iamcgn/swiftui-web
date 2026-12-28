@@ -95,6 +95,23 @@ import SwiftUIWebHeadless
         if let y = track.flatMap({ Double($0.split(separator: ",")[1].trimmingCharacters(in: .whitespaces)) }) { #expect((y * 2).rounded() == y * 2) }
     }
 
+    /// ios/progress/forms (iOS 27.2): mini and small spinners are 14 pt, large and extra large
+    /// 37 pt with 5 pt spokes; a tint colours the spokes; the value label is the caption style.
+    @Test func spinnerSizesTintAndTheValueLabel() {
+        func spokes<V: View>(_ view: V) -> [String] { commands(view.frame(width: 320, height: 300, alignment: .topLeading)).filter { $0.hasPrefix("strokePath") } }
+        let profile = PlatformProfile.iOS.metrics
+        #expect(profile.progressRingDiameter(.mini) == 14 && profile.progressRingDiameter(.small) == 14 && profile.progressRingDiameter(.regular) == 20)
+        #expect(profile.progressRingDiameter(.large) == 37 && profile.progressRingDiameter(.extraLarge) == 37)
+        let large = spokes(ProgressView().controlSize(.large))
+        #expect(large.count == 8 && large.allSatisfy { $0.contains("w=5 ") }, "\(large)")
+        let small = spokes(ProgressView().controlSize(.small))
+        #expect(small.count == 8 && small.allSatisfy { $0.contains("w=2 ") }, "\(small)")
+        let plain = spokes(ProgressView())
+        #expect(plain.allSatisfy { $0.contains("#3C3C42") }, "\(plain)")
+        let tinted = spokes(ProgressView().tint(.red))
+        #expect(tinted.count == 8 && tinted.allSatisfy { !$0.contains("#3C3C42") } && tinted.contains { $0.contains("@0.8496") }, "\(tinted)")
+    }
+
     /// ios/progress/basic (iOS 27.2): the spinner stays inside its 20 pt frame.
     @Test func spinnerFitsItsFrame() {
         let spokes = commands(ProgressView().frame(width: 320, height: 300, alignment: .topLeading)).filter { $0.hasPrefix("strokePath") }

@@ -254,6 +254,19 @@ extension PlatformMetricsTable {
         t.spinnerMaxAlpha = 130.0 / 255
         t.spinnerMinAlpha = 42.0 / 255
         t.spinnerTrail = 4
+        // iOS 27.2 (ios/progress/forms, 2026-12-28). Control sizes: mini and small are a 14 pt
+        // spinner of 2 pt spokes from 3 to 7 out; large and extra large a 37 pt frame holding a
+        // 35 pt spinner at its top left, 5 pt spokes from 5 to 17.5 out. The spokes are
+        // (60, 60, 66) at the alphas above, and under a tint the tint at 5/3 of them (the left
+        // spoke 119/255 plain, 198/255 red). A linear bar's value label is the caption style.
+        t.progressRingMiniDiameter = 14
+        t.progressRingSmallDiameter = 14
+        t.progressRingLargeDiameter = 37
+        t.spinnerSmallSpokes = (box: 14, inner: 4, outer: 6, width: 2)
+        t.spinnerLargeSpokes = (box: 35, inner: 7.5, outer: 15, width: 5)
+        t.spinnerColorLight = RGBA(r: 60, g: 60, b: 66)
+        t.spinnerTintAlphaScale = 5.0 / 3
+        t.progressValueLabelStyle = .caption
         t.spinnerHeadOffset = 1
         t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over

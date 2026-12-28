@@ -614,10 +614,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var progressRingFillAlpha = 70.0 / 255
     package func progressRingDiameter(_ size: ControlSize) -> CGFloat {
         switch size {
-        case .mini: return 12          // unverified
-        case .small: return 16
+        case .mini: return progressRingMiniDiameter
+        case .small: return progressRingSmallDiameter
         case .regular: return progressRingRegularDiameter
-        case .large, .extraLarge: return progressRingRegularDiameter   // unverified
+        case .large, .extraLarge: return progressRingLargeDiameter ?? progressRingRegularDiameter
         }
     }
     package var spinnerSpokes = 8
@@ -631,6 +631,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerFadeDirection = 1.0                            // 1: the fainter spokes follow clockwise; -1 (iOS): anticlockwise
     package var spinnerMaxAlpha = 53.0 / 255
     package var spinnerMinAlpha = 17.0 / 255
+    package var progressRingMiniDiameter: CGFloat = 12                // unverified on macOS
+    package var progressRingSmallDiameter: CGFloat = 16
+    package var progressRingLargeDiameter: CGFloat?                   // nil: the regular diameter (unverified on macOS)
+    /// iOS: the spokes of the small and the large spinner, which are not the regular one scaled:
+    /// (the side of the square they are drawn in, from the frame's top left; the inner and the
+    /// outer radius of a spoke's centre line; its width).
+    package var spinnerSmallSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
+    package var spinnerLargeSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
+    package var spinnerColorLight: RGBA?                              // iOS: the spokes' colour in the light appearance, at the spinner's alphas; nil: the ink
+    package var spinnerTintAlphaScale: Double?                        // iOS: under a tint the spokes are the tint at the spinner's alphas times this; nil: a tint changes nothing
+    package var progressValueLabelStyle: Font.TextStyle?              // iOS: the linear style's current value label; nil: the environment's font
 
     // TabView (macOS 26.2: fixtures tabview/*, Docs/elements/TabView.md)
     package var tabBarHeight: CGFloat = 24

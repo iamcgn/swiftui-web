@@ -378,7 +378,13 @@ extension _LinearProgress: View {
         VStack(alignment: .leading, spacing: PlatformMetrics.progressLabelSpacing) {
             if let label = configuration.label { label }
             _ProgressBar(fraction: configuration.fractionCompleted)
-            if let value = configuration.currentValueLabel { value.foregroundColor(.secondary) }
+            if let value = configuration.currentValueLabel {
+                if let style = PlatformMetrics.progressValueLabelStyle {
+                    value.font(.system(style)).foregroundColor(.secondary)
+                } else {
+                    value.foregroundColor(.secondary)
+                }
+            }
         }
     }
 }

@@ -191,8 +191,28 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             list.append(.strokePath(arc, style: StrokeStyle(lineWidth: stroke, lineCap: fraction < 1 ? .round : .butt), fillColor))
         } else {
             let scale = view.diameter / PlatformMetrics.progressRingDiameter(.regular)
-            let inner = PlatformMetrics.spinnerInnerRadius * scale, outer = PlatformMetrics.spinnerOuterRadius * scale
-            let style = StrokeStyle(lineWidth: PlatformMetrics.spinnerSpokeWidth * scale, lineCap: .round)
+            var inner = PlatformMetrics.spinnerInnerRadius * scale, outer = PlatformMetrics.spinnerOuterRadius * scale
+            var width = PlatformMetrics.spinnerSpokeWidth * scale
+            var center = center
+            // iOS (ios/progress/forms): the small and the large spinner have spokes of their
+            // own, the large one drawn in a 35 pt square at the top left of its 37 pt frame.
+            let size = environment.controlSize
+            let own = size == .mini || size == .small ? PlatformMetrics.spinnerSmallSpokes
+                : size == .large || size == .extraLarge ? PlatformMetrics.spinnerLargeSpokes : nil
+            if let own, view.diameter == PlatformMetrics.progressRingDiameter(size) {
+                inner = own.inner; outer = own.outer; width = own.width
+                center = CGPoint(x: bounds.minX + own.box / 2, y: bounds.minY + own.box / 2)
+            }
+            let style = StrokeStyle(lineWidth: width, lineCap: .round)
+            // iOS: the spokes take a tint, at 5/3 of their alphas, and are a blue-grey in the
+            // light appearance (ios/progress/forms).
+            let tint = PlatformMetrics.spinnerTintAlphaScale.flatMap { scale in environment._tint.map { ($0.resolve(in: environment), scale) } }
+            let plain = environment._isDark ? nil : PlatformMetrics.spinnerColorLight
+            let spokeColor = { (alpha: Double) -> RGBA in
+                if let (color, scale) = tint { return RGBA(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha * min(1, alpha * scale)) }
+                if let plain { return RGBA(red: plain.red, green: plain.green, blue: plain.blue, alpha: alpha) }
+                return black(alpha)
+            }
             let phase = spinnerPhase
             for index in 0..<PlatformMetrics.spinnerSpokes {
                 // The darkest spoke points left at the start and steps clockwise; the others
@@ -207,7 +227,7 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
                 var spoke = Path()
                 spoke.move(to: CGPoint(x: center.x + inner * CGFloat(_cos(angle)), y: center.y + inner * CGFloat(_sin(angle))))
                 spoke.addLine(to: CGPoint(x: center.x + outer * CGFloat(_cos(angle)), y: center.y + outer * CGFloat(_sin(angle))))
-                list.append(.strokePath(spoke, style: style, black(alpha)))
+                list.append(.strokePath(spoke, style: style, spokeColor(alpha)))
             }
         }
     }
