@@ -217,6 +217,12 @@ package struct _ChartModel {
     package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
     /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
+    /// In the dark on an iPhone they paint the system's blue, as the first series does
+    /// (`ios/dark/charts`: bars without a series are (0, 145, 255)); on a Mac they keep
+    /// (0, 122, 255) in the dark (`dark/charts`).
+    package static func defaultColor(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark && environment.platformProfile.name == "iOS" ? .blue : defaultColor
+    }
 
     /// The calendar the chart's dates are read in: the environment's in a view, else
     /// `_Scale.defaultCalendar`.
@@ -977,6 +983,9 @@ package struct _ChartGeometry {
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// What a label inside a band takes of it: 20 pt on a Mac, 20.5 on an iPhone
+    /// (`ios/charts/sideways-bands`).
+    package var insideBlock: CGFloat = _ChartGeometry.insideLabelBlock
     /// An automatic tick's length beside the plot (`charts/ticks`).
     package static let automaticTick: CGFloat = 4
 
@@ -998,7 +1007,7 @@ package struct _ChartGeometry {
             let hi = max(a, b)
             if inside {
                 // The label takes the band's top; the bar sits in what is left (measured 2026-10-12).
-                lo += Self.insideLabelBlock
+                lo += insideBlock
             }
             // Inset marks on a band x axis: the labels' room comes off the band's start
             // (`charts/band-label-options`).
@@ -1099,8 +1108,9 @@ package struct _AxisTitleSlot {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
-        // A title's height counts in whole points: a 25.5 pt `title2` line takes 26
-        // (`charts/title-fonts`).
+        // A title's height counts in whole points, rounded up: a 25.5 pt `title2` line takes
+        // 26 on a Mac (`charts/title-fonts`); on an iPhone its 32.5 pt take 33 and a 16.5 pt
+        // `caption2` line 17 (`ios/charts/titles`).
         let thickness = size.height.rounded(.up) + (padded ? Self.padding : 0)
         var corner: HorizontalAlignment?
         switch configuration.labelPosition {

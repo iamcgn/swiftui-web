@@ -343,8 +343,10 @@ is drawn 64, (51, 102, 153) is (10, 41, 92), blue (0, 73, 255), red (255, 12, 14
 (11, 155, 31), orange (255, 78, 6). A gradient under the shadow is drawn as given. Before,
 ours drew the base style with no shadow (11.33 % of the first four-cell capture off); now
 0.10 %. Six colour cells and the gradient cell are within 5 levels everywhere; the inner
-shadow cell differs at glyph edges as the text's own does. Not measured: an iPhone (ours:
-the shadows, the colour as given), a hierarchical level or material under the shadows.
+shadow cell differs at glyph edges as the text's own does. On an iPhone (iOS 27.2,
+`ios/drawing/shadow-text-view`, 2026-12-28, captured twice, identical) the colour is drawn as
+given, with the same shadows: ours 0.15 % of pixels with nothing changed. Not measured: a
+hierarchical level or material under the shadows.
 
 ### Other bases, and three shadows (macOS 27.0.1, `paint/shadow-bases`, 2026-12-27)
 
@@ -361,8 +363,9 @@ Tier A exact.
 
 Not measured: a gradient with translucent stops under a drop shadow (ours: as an opaque one),
 a translucent base under an inner shadow or on a stroke or symbol, a gradient with both kinds
-of shadow in a canvas (ours draws both), iOS for all of these (ours: unchanged there, except
-the canvas gradient, which is painted on both).
+of shadow in a canvas (ours draws both). On an iPhone (iOS 27.2, `ios/drawing/shadow-bases`,
+the same views, 2026-12-28, captured twice, identical) ours differs in 0.76 % of pixels with
+nothing changed, within tolerance; where it differs is not looked into.
 
 ## Blend modes of a style (macOS 27.0.1, `paint/style-blends`, 2026-12-27)
 

@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/charts\/legends",
+  "frames" : {
+    "bottomTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 328
+    },
+    "leading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 226
+    },
+    "overlay" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 532
+    },
+    "spaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 430
+    },
+    "top" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 22
+    },
+    "trailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 124
+    }
+  },
+  "size" : {
+    "height" : 644,
+    "width" : 320
+  }
+}

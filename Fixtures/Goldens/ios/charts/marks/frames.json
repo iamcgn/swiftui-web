@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/charts\/marks",
+  "frames" : {
+    "area" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 12
+    },
+    "pie" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 296
+    },
+    "ring" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 296
+    },
+    "sideways" : {
+      "height" : 140,
+      "width" : 288,
+      "x" : 16,
+      "y" : 144
+    }
+  },
+  "size" : {
+    "height" : 444,
+    "width" : 320
+  }
+}

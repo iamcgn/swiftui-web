@@ -1,0 +1,80 @@
+// A layer's actions (Docs/elements/UIKit/Animation.md, "Layer actions"): when an animatable
+// property of a standalone layer changes outside a disabled transaction, the layer asks
+// `action(forKey:)` what to do, as Core Animation does. That looks to the delegate's
+// `action(for:forKey:)`, then the `actions` dictionary, then the class's
+// `defaultAction(forKey:)`, and an `NSNull` at any of them stops the search with no action;
+// with none of them it gives the implicit animation, which runs under the current transaction
+// as before. Any other action is run: an animation is added to the layer under the property's
+// key, starting from the value the layer showed before the change when it gives no start of
+// its own (and animating that key when it names none).
+#if os(WASI)
+import WebFoundation
+#else
+import Foundation
+#endif
+
+/// Something a layer runs when one of its properties changes.
+@preconcurrency @MainActor
+public protocol CAAction {
+    func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?)
+}
+
+extension NSNull: CAAction {
+    /// The action that does nothing: in a layer's actions it stops the search.
+    @MainActor public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {}
+}
+
+extension CAAnimation: CAAction {
+    /// Adds the animation to the layer it runs for, under the event's key.
+    public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {
+        (anObject as? CALayer)?.add(self, forKey: event)
+    }
+}
+
+/// The animation `action(forKey:)` gives for a change no one else claims: the change runs as
+/// the transaction's implicit animation.
+final class CAImplicitAnimation: CABasicAnimation {}
+
+extension AnimatableProperty {
+    /// The key a change to the property asks its layer's actions for: the property's name.
+    var actionKey: String { String(describing: self) }
+}
+
+extension CALayer {
+    /// The change an action runs for: the layer, its key and the value shown before it.
+    struct RunningAction {
+        weak var layer: CALayer?
+        let key: String
+        let property: AnimatableProperty
+        let from: AnimatableValue
+    }
+    static var runningAction: RunningAction?
+
+    /// The key an animation run as an action animates when it names none.
+    static func actionKey(for layer: CALayer) -> String? {
+        guard let running = runningAction, running.layer === layer else { return nil }
+        return running.key
+    }
+
+    /// The value an action's animation starts from when it gives none: what the layer showed
+    /// before the change.
+    static func actionStart(for layer: CALayer, _ property: AnimatableProperty) -> AnimatableValue? {
+        guard let running = runningAction, running.layer === layer, running.property == property else { return nil }
+        return running.from
+    }
+
+    /// Asks the layer's actions what a change to `property` does, and does it: the implicit
+    /// animation goes into `group`, any other action runs, and none does nothing.
+    func runAction(for property: AnimatableProperty, from: AnimatableValue, to: AnimatableValue, implicit group: UIViewAnimationGroup) {
+        let key = property.actionKey
+        guard let action = action(forKey: key) else { return }
+        if action is CAImplicitAnimation {
+            group.record(self, property, from: from, to: to)
+            return
+        }
+        let previous = Self.runningAction
+        Self.runningAction = RunningAction(layer: self, key: key, property: property, from: presented(property, model: from))
+        defer { Self.runningAction = previous }
+        action.run(forKey: key, object: self, arguments: nil)
+    }
+}

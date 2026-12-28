@@ -152,7 +152,22 @@ Sweeps of nothing and of more than a turn (macOS 27.0.1, `gradient/angular-sweep
 | Backwards by a turn and a quarter, two turns, two and a half | the last turn before the end shows, as forwards: for 0° to -450° the seam is at -90° | the first turn, the seam at the start |
 | A sweep of one degree | the two halves of a partial sweep: the last colour after it, the first before | the same |
 
-Not measured: iOS.
+On an iPhone (iOS 27.2, `ios/drawing/angular-sweeps`, `ios/drawing/gradient-forms`, the same
+views, 2026-12-28, each captured twice, identical) five things differ from the Mac:
+
+| Case | iOS 27.2 | Ours before (the Mac's rule) |
+|---|---|---|
+| An angular gradient in a shape that is not square | drawn in the shape's unit square and stretched with it: 45° points at the corner of a 60 × 44 tile (36.3° on the screen), and the colours 20 pt along and 14.67 down from the centre are the Mac's 15 along and 15 down | even in the angle on the screen |
+| An end before the start (180° to 90°, 360° to 0°, 0° to -450°, -720°, -900°) | no gradient: the angles between the two are the first colour, the rest is halved, the last colour after the start and the first before the end; a turn or more backwards is the first colour all round | the reversed sweep from the end; the last turn |
+| A start and an end at one angle | the last colour for the half turn after it, the first before it (as a sweep of one degree) | the other way round |
+| Linear stops out of order (red at 0.8, yellow at 0.2, blue at 0.5) | kept in their order, a stop before the one ahead of it moved up to it: red to 0.8, blue after | sorted |
+| A linear gradient from a point to the same point | the last colour over the whole shape | the first colour left of it, the last right |
+
+Forward sweeps of more than a turn, radial and elliptical gradients and the other linear
+cases are as on a Mac. Ours: angular-sweeps 28.84 to 0.25 % of pixels, gradient-forms 8.43 to
+0.17 %. The stretch is made by moving the stops (64 to a turn) to where their angles land;
+the painters are unchanged. Not measured on an iPhone: a `Canvas` conic shading (it has no
+shape to stretch with; unchanged), an angular gradient on text.
 
 ## Not yet covered
 

@@ -1,0 +1,27 @@
+{
+  "fixture" : "ios\/charts\/dates",
+  "frames" : {
+    "days" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 148
+    },
+    "hours" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 280
+    },
+    "years" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    }
+  },
+  "size" : {
+    "height" : 416,
+    "width" : 320
+  }
+}
