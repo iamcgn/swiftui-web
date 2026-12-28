@@ -27,6 +27,8 @@
 @_exported import struct UIKitWebCore.CAEmitterLayerEmitterMode
 @_exported import struct UIKitWebCore.CAEmitterLayerEmitterShape
 @_exported import struct UIKitWebCore.CAEmitterLayerRenderMode
+@_exported import class UIKitWebCore.CAScrollLayer
+@_exported import struct UIKitWebCore.CAScrollLayerScrollMode
 
 // Animations and timing.
 @_exported import class UIKitWebCore.CAAnimation
