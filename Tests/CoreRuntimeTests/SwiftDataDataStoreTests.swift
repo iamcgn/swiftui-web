@@ -168,6 +168,43 @@ final class MemoryDataStore: DataStore {
         #expect(reopened.model(for: stored.persistentIdentifier) as? StoreTrip === fetched)
     }
 
+    // The store's identifier stays the model's identity when its context lets go of it: a
+    // pending delete, a rollback, a save that deletes the row, and the context's release (#1349).
+    @Test func aDetachedModelKeepsTheIdentifierTheStoreGaveIt() throws {
+        let context = ModelContext(try container("trips-detached"))
+        context.autosaveEnabled = false
+        let trip = StoreTrip(name: "Fjords")
+        context.insert(trip)
+        try context.save()
+        let stored = try #require(MemoryDataStore.disks["trips-detached"]?.values.first { $0.persistentIdentifier.entityName == "StoreTrip" })
+        #expect(trip.persistentModelID == stored.persistentIdentifier)
+        context.delete(trip)
+        #expect(trip.modelContext == nil && trip.persistentModelID == stored.persistentIdentifier)
+        context.rollback()
+        #expect(trip.modelContext === context && trip.persistentModelID == stored.persistentIdentifier)
+        context.delete(trip)
+        try context.save()
+        #expect(MemoryDataStore.disks["trips-detached"]?[stored.persistentIdentifier] == nil)
+        #expect(trip.persistentModelID == stored.persistentIdentifier)
+
+        // A model kept after its context is released, its row unchanged.
+        var kept: StoreTrip?
+        do {
+            let disposable = ModelContext(try container("trips-detached"))
+            disposable.autosaveEnabled = false
+            let other = StoreTrip(name: "Steppe")
+            disposable.insert(other)
+            try disposable.save()
+            kept = other
+        }
+        let keptTrip = try #require(kept)
+        let keptStored = try #require(MemoryDataStore.disks["trips-detached"]?.values.first { $0.values["name"] == .string("Steppe") })
+        #expect(keptTrip.modelContext == nil)
+        #expect(keptTrip.persistentModelID == keptStored.persistentIdentifier)
+        let reopened = ModelContext(try container("trips-detached"))
+        #expect(reopened.model(for: keptTrip.persistentModelID) is StoreTrip)
+    }
+
     @Test func aRefusedRelationshipUpdateIsSentAgain() throws {
         let context = ModelContext(try container("trips-retry"))
         context.autosaveEnabled = false
