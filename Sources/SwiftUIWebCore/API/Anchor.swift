@@ -40,6 +40,18 @@ extension Anchor where Value == CGRect {
     package init(rootRect: CGRect) {
         self.init(rootValue: rootRect) { rect, transform in rect.applying(transform) }
     }
+
+    /// An anchor for a rectangle in a view's own coordinates, which `toRoot` takes to the
+    /// root's. The rectangle keeps its orientation until it's read: a reader takes it through
+    /// the whole source-to-reader transform at once, so a turn the two share cancels (#1323: the
+    /// box around a 30 × 20 rectangle turned 45° is 35.4 square, and turning that box back
+    /// doesn't give 30 × 20). The root value is that box.
+    package init(localRect: CGRect, toRoot: CGAffineTransform) {
+        let root = localRect.applying(toRoot)
+        self.init(rootValue: root) { rect, transform in
+            rect == root ? localRect.applying(toRoot.concatenating(transform)) : rect.applying(transform)
+        }
+    }
 }
 
 extension Anchor where Value == CGPoint {
@@ -97,11 +109,11 @@ extension Anchor.Source {
 
 extension Anchor.Source where Value == CGRect {
     /// The view's bounds.
-    public static var bounds: Anchor<CGRect>.Source { Anchor<CGRect>.Source { size, toRoot in Anchor(rootRect: CGRect(origin: .zero, size: size).applying(toRoot)) } }
+    public static var bounds: Anchor<CGRect>.Source { Anchor<CGRect>.Source { size, toRoot in Anchor(localRect: CGRect(origin: .zero, size: size), toRoot: toRoot) } }
 
     /// A rectangle in the view's own coordinates.
     public static func rect(_ r: CGRect) -> Anchor<CGRect>.Source {
-        Anchor<CGRect>.Source { _, toRoot in Anchor(rootRect: r.applying(toRoot)) }
+        Anchor<CGRect>.Source { _, toRoot in Anchor(localRect: r, toRoot: toRoot) }
     }
 }
 
