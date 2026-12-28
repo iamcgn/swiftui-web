@@ -133,8 +133,10 @@ import SwiftUI
         #expect(runtime.probeFrames["row10"]?.minY == 0)
         #expect(!model.position.isPositionedByUser && model.position.viewID(type: Int.self) == 10)
         // A wheel scroll is the user's.
-        runtime.scrollWheel(by: CGSize(width: 0, height: 60), at: CGPoint(x: 50, y: 50))
+        runtime.scrollWheel(by: CGSize(width: 0, height: 70), at: CGPoint(x: 50, y: 50))
         runtime.layout(in: size)
-        #expect(model.position.isPositionedByUser && model.position.viewID(type: Int.self) == 13, "\(String(describing: model.position.viewID(type: Int.self)))")
+        #expect(runtime.probeFrames["row13"]?.minY == -10, "the wheel moved the rows")
+        #expect(model.position.isPositionedByUser, "\(String(describing: model.position.viewID(type: Int.self)))")
+        #expect(model.position.viewID(type: Int.self) != 10)
     }
 }

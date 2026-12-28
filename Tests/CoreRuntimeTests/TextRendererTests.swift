@@ -145,7 +145,9 @@ private struct RoundedFieldStyle: TextFieldStyle {
         let first = draw("Wi", wi)
         func near(_ a: [CGFloat], _ b: [CGFloat]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-9 } }
         #expect(wi.run == 25 && near(wi.widths, [20, 5]) && near(wi.origins, [0, 20]), "\(wi.run) \(wi.widths) \(wi.origins)")
-        #expect(first.contains { $0.hasPrefix("clipPath(") && $0.contains("20") }, "\(first)")
+        // Drawing the W's slice clips the run before its glyphs draw.
+        let clip = first.firstIndex { $0.hasPrefix("clipPath(") } ?? .max
+        #expect(clip < (first.firstIndex { $0.hasPrefix("drawText(\"Wi") } ?? -1), "\(first)")
         let iw = Seen()
         _ = draw("iW", iw)
         #expect(near(iw.widths, [5, 20]) && near(iw.origins, [0, 5]), "\(iw.widths) \(iw.origins)")
