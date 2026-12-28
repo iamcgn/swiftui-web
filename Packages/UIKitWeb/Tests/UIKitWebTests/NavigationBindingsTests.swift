@@ -209,6 +209,17 @@ extension UIMutableTraits {
         let afterA = field.caretRect(for: UITextPosition(offset: 1)).minX, afterEmoji = field.caretRect(for: UITextPosition(offset: 5)).minX
         let inside = field.closestPosition(to: CGPoint(x: (afterA + afterEmoji) / 2 + 0.5, y: 10))?.offset
         #expect(inside == 1 || inside == 5)
+        // Issue 1186: the boundary after a space is a place of its own (the space's advance
+        // counts), inside the text and at its end.
+        field.text = "a b"
+        let afterLetter = field.caretRect(for: UITextPosition(offset: 1)).minX
+        let afterSpace = field.caretRect(for: UITextPosition(offset: 2)).minX
+        #expect(afterSpace > afterLetter)
+        #expect(field.closestPosition(to: CGPoint(x: afterSpace + 0.5, y: 10))?.offset == 2)
+        field.text = "a "
+        let trailingEnd = field.caretRect(for: field.endOfDocument).minX
+        #expect(trailingEnd > field.caretRect(for: UITextPosition(offset: 1)).minX)
+        #expect(field.closestPosition(to: CGPoint(x: trailingEnd + 40, y: 10))?.offset == 2)
     }
 
     @Test func tabsShowTheirControllersAndSelectByTab() {

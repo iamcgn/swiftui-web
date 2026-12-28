@@ -36,9 +36,14 @@ the disabled look, the system opener, custom handlers and redirects.
 
 Two captures, identical. A link is the accent colour, (0, 136, 255), and (0, 145, 255) in dark
 (`ios/dark/text`), not macOS's link blue; a label with a symbol the same. Disabled it is
-(60, 60, 67) at 76/255; the dark disabled colour is not measured. Links in a column stand a
+(60, 60, 67) at 76/255, and in dark (235, 235, 245) at 76/255: the secondary colour at half, for a title, a label with a symbol and a title-font link alike (`ios/link/disabled`, `ios/dark/link`, 2026-12-26, two identical captures each). Links in a column stand a
 text's 2 apart, one with a `Label` included: a label's icon asks nothing of the views above and
 below it. In a form a link is a row of its own with the title at the leading edge in the accent.
+
+## Dark (macOS 27.0.1, `dark/link`, 2026-12-26)
+
+Two captures, identical. A link is (65, 156, 255); disabled the same colour at 128/255, a label
+with an image and a title-font link included.
 
 ## Not yet covered
 

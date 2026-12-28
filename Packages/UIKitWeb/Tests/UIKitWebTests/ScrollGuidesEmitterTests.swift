@@ -276,6 +276,28 @@ import WebGraphics
 
     /// A cell's own cells run on each particle's age: a rocket bursts into sparks a second
     /// after it is born, from where it has climbed to.
+    @Test func aParentBornAndDeadInOneStepStillEmits() {
+        let layer = CAEmitterLayer()
+        let parent = CAEmitterCell()
+        parent.birthRate = 1
+        parent.lifetime = 0.125
+        let child = CAEmitterCell()
+        child.birthRate = 16
+        child.lifetime = 2
+        let grandchild = CAEmitterCell()
+        grandchild.birthRate = 16
+        grandchild.lifetime = 0.0625
+        child.emitterCells = [grandchild]
+        parent.emitterCells = [child]
+        layer.emitterCells = [parent]
+        // Born half way through the second and gone by its end: its two children live on,
+        // and so does nothing it couldn't have made.
+        layer.step(1)
+        #expect(layer.particles.filter { $0.cell === parent }.isEmpty)
+        #expect(layer.particles.filter { $0.cell === child }.count == 2)
+        #expect(layer.particles.allSatisfy { $0.age < $0.lifetime })
+    }
+
     @Test func particlesEmitTheirOwnCells() {
         let layer = CAEmitterLayer()
         layer.emitterPosition = CGPoint(x: 100, y: 200)
@@ -366,5 +388,28 @@ import WebGraphics
         layer.timeOffset = 0
         #expect(abs(layer.emitTime - 101.05) < 1e-6)
         #expect(layer.particles.count == 20)
+    }
+
+    @Test func aClockJumpKeepsParticlesTheCellsNoLongerMake() {
+        _ = window()
+        let layer = fountain()
+        layer.advance(elapsed: 0.5)
+        #expect(layer.particles.count == 5)
+        // With the cells gone, the five already living (each with more than a second left)
+        // still run on by a short jump rather than vanishing.
+        let ages = layer.particles.map(\.age)
+        layer.birthRate = 0
+        layer.emitterCells = []
+        layer.timeOffset += 0.1
+        #expect(layer.particles.count == 5)
+        #expect(zip(layer.particles.map(\.age), ages).allSatisfy { abs($0 - $1 - 0.1) < 0.01 })
+        // A shorter lifetime for the layer can't cut short the lives they were born with: the
+        // five run on through a jump longer than any new particle could live.
+        let shortened = fountain()
+        shortened.advance(elapsed: 0.5)
+        shortened.lifetime = 0.1
+        shortened.timeOffset += 0.5
+        #expect(shortened.particles.filter { $0.lifetime > 1 }.count == 5)
+        #expect(shortened.particles.filter { $0.lifetime > 1 }.allSatisfy { $0.age >= 0.5 })
     }
 }

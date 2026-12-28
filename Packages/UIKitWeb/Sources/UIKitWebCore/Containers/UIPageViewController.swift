@@ -280,17 +280,28 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             turning.transform = forward ? folded : .identity
         }, completion: { [weak self] _ in
             guard let self, self.activeTurn?.id == id else { return }
-            self.finishTurn()
+            // Finished on its own: a turn its completion starts is a new turn and runs.
+            self.finishTurn(endingTurnsItStarts: false)
         })
     }
 
-    /// Ends a turn in flight (as it finishes, or at once when the pages change again).
-    private func finishTurn() {
-        guard let turn = activeTurn else { return }
-        activeTurn = nil
-        for picture in turn.pictures { picture.removeFromSuperview() }
-        turn.completion?(true)
+    /// Ends a turn in flight (as it finishes, or at once when the pages change again). When
+    /// the pages change again, a turn the ended turn's completion starts is ended too, so none
+    /// is left behind with its pictures over the page (a completion that keeps starting turns
+    /// is cut off after a few). A turn that finished on its own leaves the one its completion
+    /// starts to run, and that one's completion waits for its own animation.
+    private func finishTurn(endingTurnsItStarts: Bool = true) {
+        var ended = 0
+        while let turn = activeTurn {
+            activeTurn = nil
+            for picture in turn.pictures { picture.removeFromSuperview() }
+            ended += 1
+            guard ended <= Self.chainedTurnLimit else { continue }
+            turn.completion?(true)
+            if !endingTurnsItStarts { return }
+        }
     }
+    static let chainedTurnLimit = 32
 
     // MARK: Slots
 
