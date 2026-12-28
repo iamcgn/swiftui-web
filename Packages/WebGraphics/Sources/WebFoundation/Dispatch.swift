@@ -36,6 +36,18 @@ public enum DispatchTimeInterval: Sendable, Equatable, Hashable {
         }
     }
 
+    /// The span of `seconds` in the finest unit whose count `Int` holds: nanoseconds while
+    /// they fit, which on wasm (a 32-bit `Int`) is up to 2.1 seconds, then microseconds
+    /// (35 minutes), milliseconds (24 days) and whole seconds. `limit` is `Int`'s end.
+    package static func _spanning(_ seconds: Double, limit: Double = Double(Int.max)) -> DispatchTimeInterval {
+        guard seconds.isFinite else { return .never }
+        func whole(_ value: Double) -> Int? { let rounded = value.rounded(); return abs(rounded) < limit ? Int(rounded) : nil }
+        if let ns = whole(seconds * 1_000_000_000) { return .nanoseconds(ns) }
+        if let us = whole(seconds * 1_000_000) { return .microseconds(us) }
+        if let ms = whole(seconds * 1_000) { return .milliseconds(ms) }
+        return .seconds(whole(seconds) ?? (seconds < 0 ? .min : .max))
+    }
+
     /// Apple compares the spans themselves, so `.seconds(1) == .milliseconds(1000)`.
     public static func == (a: DispatchTimeInterval, b: DispatchTimeInterval) -> Bool { a._seconds == b._seconds }
     public func hash(into hasher: inout Hasher) { hasher.combine(_seconds) }
@@ -57,12 +69,14 @@ public struct DispatchTime: Sendable, Comparable {
     public static func - (t: DispatchTime, interval: DispatchTimeInterval) -> DispatchTime { t - interval._seconds }
     public var _delay: Double { max(0, _seconds - _monotonicNow()) }
 
-    /// The span from this time to `other`, in nanoseconds (Apple's `Strideable` conformance).
+    /// The span from this time to `other`, in nanoseconds while `Int` holds them (Apple's
+    /// `Strideable` conformance).
     public func distance(to other: DispatchTime) -> DispatchTimeInterval {
         let span = other._seconds - _seconds
         guard span.isFinite else { return .never }
-        let ns = (span * 1_000_000_000).rounded()
-        return .nanoseconds(ns >= Double(Int.max) ? .max : ns <= Double(Int.min) ? .min : Int(ns))
+        // A span past what `Int` nanoseconds hold (2.1 seconds on wasm) keeps its length in a
+        // coarser unit; spans compare by length, so the unit does not show.
+        return ._spanning(span)
     }
 
     /// This time moved by `interval`.
@@ -348,7 +362,7 @@ extension DispatchSourceTimer {
         _schedule(deadline: deadline, repeating: interval)
     }
     public func schedule(deadline: DispatchTime, repeating interval: Double, leeway: DispatchTimeInterval = .nanoseconds(0)) {
-        schedule(deadline: deadline, repeating: interval.isFinite ? .nanoseconds(Int(interval * 1_000_000_000)) : .never, leeway: leeway)
+        schedule(deadline: deadline, repeating: ._spanning(interval), leeway: leeway)
     }
     public func schedule(wallDeadline: DispatchWallTime, repeating interval: DispatchTimeInterval = .never, leeway: DispatchTimeInterval = .nanoseconds(0)) {
         schedule(deadline: .now() + wallDeadline._delay, repeating: interval, leeway: leeway)

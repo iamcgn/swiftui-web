@@ -172,7 +172,7 @@ extension VectorizedChartContent {
 
     /// Dodges marks that share a band by their element's category.
     public func position(by value: PlottableProjection<DataElement, some Plottable>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.dodge = value.plottable(element).plotValue.seriesName }
+        _vectorized { element, record in record.dodge = value.plottable(element).plotValue.seriesName; record.dodgeSpan = span; record.positioned = true }
     }
 
     public func symbol(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {

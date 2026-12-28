@@ -388,7 +388,9 @@ extension ContainerRelativeShape: InsettableShape, _InsetPathProviding {
     nonisolated public func path(in rect: CGRect) -> Path { _insetPath(in: rect, by: 0) }
     nonisolated public func _insetPath(in rect: CGRect, by amount: CGFloat) -> Path {
         guard let resolution = Self._resolution else { return Path(rect.insetBy(dx: amount, dy: amount)) }
-        return resolution.path(rect, resolution.inset + amount)
+        // Its own inset moves its edges in as well as rounding less (measured,
+        // `shape/fill-forms`: inset by 4 in a 16 pt container, 48 × 32 with 12 pt corners).
+        return resolution.path(rect.insetBy(dx: amount, dy: amount), resolution.inset + amount)
     }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<ContainerRelativeShape> { _InsetShape(shape: self, amount: amount) }
     public typealias InsetShape = _InsetShape<ContainerRelativeShape>

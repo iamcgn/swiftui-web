@@ -160,3 +160,18 @@ The fixture renders offscreen (`rendersOffscreen`): SwiftUI applies a visual eff
 view's layer, and the window capture the other fixtures use (`cacheDisplay`) leaves the colour
 effects, the blur and the turn in space out and draws a second copy of a moved tile at the
 window's origin. `scrollTransition` is not measured.
+
+## Forms (macOS 27.0.1, `transform/forms`, 2026-12-26)
+
+Captured twice, identical, through SwiftUI's rasteriser. All eighteen cells matched as they
+were (Tier A exact, Tier C 0.03 %): flips (a scale of -1 along x, along y about the top), a
+scale of zero (nothing drawn, the background stays), `scaleEffect(_: CGSize, anchor:)`, a
+turn about a unit point that is no corner, a half turn, a turn then an offset against an
+offset then a turn, three chained effects about one corner, a shear and a turn through
+`transformEffect` (about the origin), `offset(_: CGSize)`, a scale inside and outside
+`clipped()`, a background inside a scale, a shadow under a quarter turn (it turns with the
+view), a scaled stroke (the line scales too) and a turned gradient.
+
+The window capture (`cacheDisplay`) draws the shadow of the turned view on the opposite
+side; the rasteriser, which is SwiftUI's own drawing, has it where the turn puts it, so the
+golden is the rasterised picture.

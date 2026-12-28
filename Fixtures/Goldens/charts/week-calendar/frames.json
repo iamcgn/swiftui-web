@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/week-calendar",
+  "frames" : {
+    "monday" : {
+      "height" : 138,
+      "width" : 268,
+      "x" : 8,
+      "y" : 8
+    },
+    "saturday" : {
+      "height" : 138,
+      "width" : 268,
+      "x" : 284,
+      "y" : 8
+    },
+    "stack" : {
+      "height" : 300,
+      "width" : 560,
+      "x" : 0,
+      "y" : 0
+    },
+    "sunday" : {
+      "height" : 138,
+      "width" : 268,
+      "x" : 8,
+      "y" : 154
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 560
+  }
+}

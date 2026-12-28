@@ -98,8 +98,17 @@ package final class _GraphicsRecorder {
 /// An immediate-mode drawing destination, and its current state.
 public struct GraphicsContext {
     package let recorder: _GraphicsRecorder
-    /// The current transform from the context's space to the canvas's.
-    public var transform: CGAffineTransform = .identity
+    /// The current transform from the context's space to the canvas's. Assigning it replaces
+    /// what `translateBy`, `scaleBy`, `rotate` and `concatenate` built up (measured,
+    /// `canvas/shading-forms`).
+    public var transform: CGAffineTransform {
+        get { _ctm.concatenating(_base.inverted()) }
+        set { _ctm = newValue.concatenating(_base) }
+    }
+    /// The transform from the context's space to the window's, which drawing goes through.
+    package var _ctm: CGAffineTransform = .identity
+    /// The canvas's own place in the window: where an identity `transform` draws.
+    package var _base: CGAffineTransform = .identity
     /// The opacity of drawing that follows.
     public var opacity: Double = 1
     /// The blend mode of drawing that follows: each operation composites with it.
@@ -185,6 +194,30 @@ public struct GraphicsContext {
             }
         }
 
+        /// Whether this is a gradient given in the context's points that `transform` changes
+        /// in more than place, turn and size, so that it has to be drawn in the context's
+        /// space. A radial one under an axis-aligned scale is an elliptical one instead.
+        package func followsContext(_ transform: CGAffineTransform) -> Bool {
+            let across = transform.a * transform.a + transform.b * transform.b, down = transform.c * transform.c + transform.d * transform.d
+            let determinant = transform.a * transform.d - transform.b * transform.c
+            guard abs(determinant) > 1e-9 else { return false }
+            let similar = abs(transform.a * transform.c + transform.b * transform.d) < 1e-9 * max(across, down) && abs(across - down) < 1e-9 * max(across, down)
+            switch kind {
+            case .linear: return !similar
+            case .radial: return !similar && !(transform.b == 0 && transform.c == 0)
+            case .conic: return !similar || determinant < 0
+            case .palette: return primary.followsContext(transform)
+            case .style(let style):
+                // A gradient style is laid out in the path's own box and transformed with the
+                // context like the others (measured, `canvas/gradient-strokes`: under a shear
+                // its circles are slanted ellipses). A move and an even scale change nothing.
+                let base = (style as? AnyShapeStyle)?.base ?? style
+                guard base._asColor == nil, !(base is HierarchicalShapeStyle), base is any _GradientStyle else { return false }
+                return !(transform.b == 0 && transform.c == 0 && transform.a == transform.d && transform.a > 0)
+            default: return false
+            }
+        }
+
         /// The gradient a gradient shading paints, in the canvas's absolute space: the
         /// context's points through `transform`, a style against the path's `bounds`.
         @MainActor package func gradient(bounds: CGRect, transform: CGAffineTransform, environment: EnvironmentValues) -> DisplayGradient? {
@@ -196,6 +229,14 @@ public struct GraphicsContext {
             case .linear(let gradient, let start, let end):
                 return DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: stops(gradient))
             case .radial(let gradient, let center, let r0, let r1):
+                // Under a scale that differs by axis the circles are ellipses, as the shape
+                // is (measured, `canvas/stroke-forms`).
+                if transform.b == 0, transform.c == 0, transform.a != 0, abs(abs(transform.a) - abs(transform.d)) > 1e-9 {
+                    let across = abs(transform.a)
+                    return DisplayGradient(kind: .elliptical(center: center.applying(transform), startRadius: r0 * across, endRadius: r1 * across,
+                                                             aspect: abs(transform.d) / across),
+                                           stops: stops(gradient))
+                }
                 return DisplayGradient(kind: .radial(center: center.applying(transform), startRadius: r0 * magnitude, endRadius: r1 * magnitude),
                                        stops: stops(gradient))
             case .conic(let gradient, let center, let angle):
@@ -226,10 +267,10 @@ public struct GraphicsContext {
 
     // MARK: Transforms
 
-    public mutating func translateBy(x: CGFloat, y: CGFloat) { transform = transform.translatedBy(x: x, y: y) }
-    public mutating func scaleBy(x: CGFloat, y: CGFloat) { transform = transform.scaledBy(x: x, y: y) }
-    public mutating func rotate(by angle: Angle) { transform = transform.rotated(by: CGFloat(angle.radians)) }
-    public mutating func concatenate(_ matrix: CGAffineTransform) { transform = matrix.concatenating(transform) }
+    public mutating func translateBy(x: CGFloat, y: CGFloat) { _ctm = _ctm.translatedBy(x: x, y: y) }
+    public mutating func scaleBy(x: CGFloat, y: CGFloat) { _ctm = _ctm.scaledBy(x: x, y: y) }
+    public mutating func rotate(by angle: Angle) { _ctm = _ctm.rotated(by: CGFloat(angle.radians)) }
+    public mutating func concatenate(_ matrix: CGAffineTransform) { _ctm = matrix.concatenating(_ctm) }
 
     // MARK: Clipping
 
@@ -237,7 +278,7 @@ public struct GraphicsContext {
     /// the drawing is kept outside the path instead: a mask of everything but the path's fill,
     /// which leaves `clipBoundingRect` as it was, as SwiftUI does (`canvas/clip-inverse`).
     public mutating func clip(to path: Path, style: FillStyle = FillStyle(), options: ClipOptions = ClipOptions()) {
-        let placed = path.applying(transform)
+        let placed = path.applying(_ctm)
         if options.contains(.inverse) {
             layerMasks.append((commands: [.fillPath(placed, RGBA(r: 0, g: 0, b: 0), eoFill: style.isEOFilled)], inverse: true))
         } else {
@@ -299,6 +340,9 @@ public struct GraphicsContext {
             default: stages.append(.effect(filter.effect(in: environment)))
             }
         }
+        // A projection is about the canvas's origin, not the window's (measured,
+        // `canvas/shading-forms`: a shear keeps the canvas's corner where it is).
+        if projection != .identity { projection = _base.inverted().concatenating(projection).concatenating(_base) }
         // The blend mode is the outermost group: the operation is finished first (its filters,
         // the layer masks, the context's opacity) and then blended with the canvas, as SwiftUI
         // does (`canvas/blend-effects`). Inside another group it would blend with that group's
@@ -395,7 +439,7 @@ public struct GraphicsContext {
             && PaintContext.drawsOneSimpleShape(inner.commands)
         var begins: [DisplayCommand] = []
         for effect in effects.reversed() {
-            begins.append(effect.begin(bounds: box, narrowShadow: narrow))
+            begins.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: narrow ? PaintContext.simpleStrokeWidth(inner.commands) : nil))
             switch effect {
             case .filter(.blur(let radius, let opaque)) where !opaque:
                 box = box.insetBy(dx: -(radius * 3).rounded(.up), dy: -(radius * 3).rounded(.up))
@@ -443,8 +487,8 @@ public struct GraphicsContext {
     /// transform, opacity and clips.
     @MainActor package func _appendRecorded(_ commands: [DisplayCommand], from base: CGAffineTransform, bounds: CGRect) {
         guard opacity > 0, !commands.isEmpty else { return }
-        let delta = base.inverted().concatenating(transform)
-        withState(bounds: bounds.applying(transform)) { list in
+        let delta = base.inverted().concatenating(_ctm)
+        withState(bounds: bounds.applying(_ctm)) { list in
             if delta == .identity {
                 list.commands.append(contentsOf: commands)
             } else {
@@ -460,7 +504,7 @@ public struct GraphicsContext {
     @MainActor private func _fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
         let shading = shading.primary
         guard opacity > 0 else { return }
-        let transformed = path.applying(transform)
+        let transformed = path.applying(_ctm)
         if case .tiled(let image, let origin, let sourceRect, let scale) = shading.kind {
             // The image repeated over the path: a clip to the path, then the image tiled across
             // the clip's bounds from the origin.
@@ -490,7 +534,30 @@ public struct GraphicsContext {
             }
             return
         }
-        if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
+        // `clear` erases under the whole shape whatever the gradient's alpha (measured,
+        // canvas/blend-sources), so a gradient erases as a colour does.
+        // A gradient shading is laid out in the context's space and transformed with it: under
+        // a shear, an uneven scale or a mirror its circles are ellipses, its sweep is slanted
+        // or runs the other way, and its lines of one colour stay along the context's axes
+        // (measured, `canvas/gradient-transforms`). There the fill is drawn in that space.
+        // A style with shadows casts them as a shape's style does when it is one of several:
+        // at half the radius, a drop shadow moved down (measured, `paint/shadow-targets`).
+        if blendMode != .clear, case .style(let shadingStyle) = shading.kind, let shadowed = ((shadingStyle as? AnyShapeStyle)?.base ?? shadingStyle) as? any _ShadowedStyle {
+            paintShadowed(path, eoFill: style.isEOFilled, stroked: false, style: shadowed)
+            return
+        }
+        if blendMode != .clear, shading.followsContext(_ctm),
+           let gradient = shading.gradient(bounds: path.boundingRect, transform: .identity, environment: environment) {
+            let matrix = _ctm
+            withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { list in
+                list.append(.save)
+                list.append(.concat(matrix))
+                list.append(.fillGradient(path, gradient, eoFill: style.isEOFilled))
+                list.append(.restore)
+            }
+            return
+        }
+        if blendMode != .clear, let gradient = shading.gradient(bounds: transformed.boundingRect, transform: _ctm, environment: environment) {
             withState(bounds: transformed.boundingRect, coverage: (transformed, style.isEOFilled)) { $0.append(.fillGradient(transformed, gradient, eoFill: style.isEOFilled)) }
             return
         }
@@ -502,6 +569,21 @@ public struct GraphicsContext {
             withState(bounds: box, coverage: (transformed, style.isEOFilled)) { $0.append(.fillRect(box.insetBy(dx: -1, dy: -1), color)) }
             return
         }
+        // Under a shadow, a rectangle, rounded rectangle or circle in a turned context stays the
+        // simple shape it is (its outline is slanted once transformed): the renderer blurs its
+        // shadow half as wide at any angle (measured, `effects/shadow-shapes`).
+        let turned = abs(_ctm.b) > 1e-9 && abs(_ctm.a) > 1e-9
+        let shadowed = filters.contains { if case .shadow = $0.kind { return true } else { return false } }
+        if turned, shadowed, path.isRoundedRectangle {
+            let matrix = _ctm
+            withState(bounds: transformed.boundingRect) { list in
+                list.append(.save)
+                list.append(.concat(matrix))
+                list.append(.fillPath(path, color, eoFill: style.isEOFilled))
+                list.append(.restore)
+            }
+            return
+        }
         withState(bounds: transformed.boundingRect) { $0.append(.fillPath(transformed, color, eoFill: style.isEOFilled)) }
     }
 
@@ -510,16 +592,76 @@ public struct GraphicsContext {
         stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth))
     }
 
+    /// Paints `outline` (in the context's space) in a style with shadows. Under a transform
+    /// that is more than a move the whole is drawn in the context's space, so the shadow's
+    /// move and blur turn and scale with it (measured, `canvas/style-strokes`: under a quarter
+    /// turn a shadow moved along x falls down the page).
+    @MainActor private func paintShadowed(_ outline: Path, eoFill: Bool, stroked: Bool, style shadowed: any _ShadowedStyle) {
+        let environment = environment, matrix = _ctm
+        let moved = matrix.a == 1 && matrix.b == 0 && matrix.c == 0 && matrix.d == 1
+        let drawn = moved ? outline.applying(matrix) : outline
+        withState(bounds: outline.applying(matrix).boundingRect.insetBy(dx: -40, dy: -40), coverage: nil) { list in
+            if !moved { list.append(.save); list.append(.concat(matrix)) }
+            // A gradient under the shadows is laid out in the outline's box; an inner shadow
+            // on one is not drawn in a canvas (measured, `paint/shadow-bases`).
+            var root: any ShapeStyle = shadowed._shadowBase
+            while let next = root as? any _ShadowedStyle { root = next._shadowBase }
+            if root is any _GradientStyle, !shadowed._castsDrop {
+                AnyShapeStyle(root)._fill(drawn, in: drawn.boundingRect, eoFill: eoFill, environment: environment, scale: 1, into: &list)
+            } else {
+                shadowed._paintShadowed(drawn, eoFill: eoFill, bounds: drawn.boundingRect, nested: true, stroked: stroked, coverage: nil, environment: environment, into: &list) { list, base in
+                    if base is any _GradientStyle {
+                        AnyShapeStyle(base)._fill(drawn, in: drawn.boundingRect, eoFill: eoFill, environment: environment, scale: 1, into: &list)
+                    } else {
+                        list.append(.fillPath(drawn, base.resolveColor(in: environment), eoFill: eoFill))
+                    }
+                }
+            }
+            if !moved { list.append(.restore) }
+        }
+    }
+
     /// Strokes a path with the given shading and stroke style.
     @MainActor private func _stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         guard opacity > 0 else { return }
+        if blendMode != .clear, case .style(let shadingStyle) = shading.kind {
+            // A stroke in a style with shadows: its outline casts them (`canvas/style-strokes`).
+            if let shadowed = ((shadingStyle as? AnyShapeStyle)?.base ?? shadingStyle) as? any _ShadowedStyle {
+                paintShadowed(path.strokedPath(style), eoFill: false, stroked: true, style: shadowed)
+                return
+            }
+            // A gradient style on a stroke is laid out in the path's own box and turned with
+            // the context, as on a fill (`canvas/style-strokes`).
+            if shading.followsContext(_ctm), let gradient = shading.gradient(bounds: path.boundingRect, transform: .identity, environment: environment) {
+                let matrix = _ctm, outline = path.strokedPath(style).applying(matrix)
+                withState(bounds: outline.boundingRect, coverage: (outline, false)) { list in
+                    list.append(.save)
+                    list.append(.concat(matrix))
+                    list.append(.strokeGradient(path, style: style, gradient))
+                    list.append(.restore)
+                }
+                return
+            }
+        }
+        // A stroke is drawn in the context's space and transformed with it: under a scale
+        // that differs by axis, or a shear, its width differs by direction (a 4 pt line in a
+        // context scaled 2 × 1 is 8 pt wide on the upright sides and 4 pt on the level ones;
+        // measured, `canvas/stroke-forms`). A line width has one value, so there the outline
+        // of the stroke is filled.
+        let across = _ctm.a * _ctm.a + _ctm.b * _ctm.b
+        let along = _ctm.c * _ctm.c + _ctm.d * _ctm.d
+        let slant = _ctm.a * _ctm.c + _ctm.b * _ctm.d
+        if abs(across - along) > 1e-9 * max(across, along, 1) || abs(slant) > 1e-9 * max(across, along, 1) {
+            _fill(path.strokedPath(style), with: shading)
+            return
+        }
         let color = ink(shading.resolve(in: environment))
-        let scale = (transform.a * transform.a + transform.b * transform.b).squareRoot()
+        let scale = (_ctm.a * _ctm.a + _ctm.b * _ctm.b).squareRoot()
         var scaled = style
         scaled.lineWidth = style.lineWidth * (scale > 0 ? scale : 1)
-        let transformed = path.applying(transform)
+        let transformed = path.applying(_ctm)
         let bounds = transformed.boundingRect.insetBy(dx: -scaled.lineWidth, dy: -scaled.lineWidth)
-        if let gradient = shading.gradient(bounds: transformed.boundingRect, transform: transform, environment: environment) {
+        if blendMode != .clear, let gradient = shading.gradient(bounds: transformed.boundingRect, transform: _ctm, environment: environment) {
             withState(bounds: bounds, coverage: confinesBlend ? (transformed.strokedPath(scaled), false) : nil) { $0.append(.strokeGradient(transformed, style: scaled, gradient)) }
             return
         }
@@ -553,13 +695,37 @@ public struct GraphicsContext {
     @MainActor private func _draw(_ text: ResolvedText, in rect: CGRect, unconstrained: Bool = false) {
         guard opacity > 0 else { return }
         let layout = text.layout(width: rect.width.isFinite && !unconstrained ? rect.width : nil)
-        let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
+        let isTranslation = _ctm.a == 1 && _ctm.b == 0 && _ctm.c == 0 && _ctm.d == 1
         // A shading set on the resolved text replaces its runs' own colours (`.foreground`, the
         // default, keeps them).
         let shading: RGBA? = text._shading.map { $0.resolve(in: environment) }
-        withState(bounds: rect.applying(transform)) { list in
-            if !isTranslation { list.append(.save); list.append(.concat(transform)) }
-            let origin = isTranslation ? CGPoint(x: rect.minX + transform.tx, y: rect.minY + transform.ty) : rect.origin
+        var bounds = rect.applying(_ctm)
+        if blendMode == .clear || confinesBlend {
+            // Measured (canvas/blend-sources, and a probe at 10, 17, 24 and 40 pt): a mode that
+            // changes the canvas where the source is clear works on a box far larger than the
+            // text, each line's glyphs with the font's own bounding box around them: two font
+            // sizes above and below the baseline, one before the first glyph, and 2.23 past the
+            // last glyph's origin (1.66 past the line's end here, the advance of a middling
+            // glyph). `clear` erases the whole box.
+            var box = CGRect.null
+            for line in layout.lines {
+                for fragment in line.fragments where !fragment.text.isEmpty {
+                    let size = text.runs[min(max(fragment.run, 0), max(text.runs.count - 1, 0))].font.size
+                    box = box.union(CGRect(x: rect.minX + fragment.x - 1.03 * size, y: rect.minY + line.baseline - 2 * size,
+                                           width: fragment.width + 2.69 * size, height: 4 * size))
+                }
+            }
+            guard !box.isNull else { return }
+            bounds = box.applying(_ctm)
+            if blendMode == .clear {
+                let erased = Path(box).applying(_ctm)
+                withState(bounds: bounds) { $0.append(.fillPath(erased, RGBA(r: 0, g: 0, b: 0), eoFill: false)) }
+                return
+            }
+        }
+        withState(bounds: bounds) { list in
+            if !isTranslation { list.append(.save); list.append(.concat(_ctm)) }
+            let origin = isTranslation ? CGPoint(x: rect.minX + _ctm.tx, y: rect.minY + _ctm.ty) : rect.origin
             for line in layout.lines {
                 for fragment in line.fragments where !fragment.text.isEmpty {
                     let run = min(max(fragment.run, 0), max(text.runs.count - 1, 0))
@@ -683,11 +849,11 @@ public struct GraphicsContext {
             // layers as palette mode does, unless the image asks for another mode.
             var shadings = [shading]
             if case .palette(let list) = shading.kind { shadings = list.map(\.primary) }
-            let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
+            let isTranslation = _ctm.a == 1 && _ctm.b == 0 && _ctm.c == 0 && _ctm.d == 1
             foreground = _ShadedForeground(
                 color: Color(Color.Resolved((shadings.first ?? .foreground).resolve(in: environment))),
                 palette: shadings.dropFirst().map { Color(Color.Resolved($0.resolve(in: environment))) },
-                gradient: shadings.first?.gradient(bounds: isTranslation ? rect.applying(transform) : rect, transform: isTranslation ? transform : .identity, environment: environment))
+                gradient: shadings.first?.gradient(bounds: isTranslation ? rect.applying(_ctm) : rect, transform: isTranslation ? _ctm : .identity, environment: environment))
             resized = resized.renderingMode(.template)
         }
         // Palette mode with fewer than two shadings draws as hierarchical mode does in a canvas
@@ -711,14 +877,21 @@ public struct GraphicsContext {
     @MainActor private func paint(_ node: ViewNode, in rect: CGRect) {
         guard let owner = recorder.node else { return }
         node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(rect.size), by: owner)
-        let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
-        let absolute = rect.applying(transform)
+        let isTranslation = _ctm.a == 1 && _ctm.b == 0 && _ctm.c == 0 && _ctm.d == 1
+        let absolute = rect.applying(_ctm)
+        if blendMode == .clear {
+            // Measured (canvas/blend-sources): `clear` erases the image's whole rectangle,
+            // whatever the image's own alpha.
+            let box = Path(rect).applying(_ctm)
+            withState(bounds: absolute) { $0.append(.fillPath(box, RGBA(r: 0, g: 0, b: 0), eoFill: false)) }
+            return
+        }
         withState(bounds: absolute) { list in
             if isTranslation {
-                node.paint(into: &list, context: PaintContext(origin: CGPoint(x: rect.minX + transform.tx, y: rect.minY + transform.ty), scale: recorder.scale))
+                node.paint(into: &list, context: PaintContext(origin: CGPoint(x: rect.minX + _ctm.tx, y: rect.minY + _ctm.ty), scale: recorder.scale))
             } else {
                 list.append(.save)
-                list.append(.concat(transform))
+                list.append(.concat(_ctm))
                 node.paint(into: &list, context: PaintContext(origin: rect.origin, scale: recorder.scale))
                 list.append(.restore)
             }
@@ -745,7 +918,7 @@ public struct GraphicsContext {
         guard size.width > 0, size.height > 0 else { return nil }
         // The tiles start at the origin: the drawn rect spans the bounds from the tile grid's
         // first cell before them.
-        let start = rect.origin.applying(transform)
+        let start = rect.origin.applying(_ctm)
         let dx = ((bounds.minX - start.x) / size.width).rounded(.down) * size.width
         let dy = ((bounds.minY - start.y) / size.height).rounded(.down) * size.height
         let width = (((bounds.maxX - (start.x + dx)) / size.width).rounded(.up)) * size.width
@@ -775,7 +948,7 @@ public struct GraphicsContext {
         // The image as drawn behind one tile: stretched so that the part of the source inside
         // the image fills the tile.
         let drawn = CGSize(width: tile.width / inside.width, height: tile.height / inside.height)
-        let start = origin.applying(transform)
+        let start = origin.applying(_ctm)
         let first = CGPoint(x: start.x + sourceRect.minX * imageSize.width, y: start.y + sourceRect.minY * imageSize.height)
         let x = first.x + ((bounds.minX - first.x) / tile.width).rounded(.down) * tile.width
         let y = first.y + ((bounds.minY - first.y) / tile.height).rounded(.down) * tile.height

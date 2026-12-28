@@ -10,8 +10,12 @@
 `animate(withDuration:delay:usingSpringWithDamping:initialSpringVelocity:options:animations:completion:)`,
 `transition(with:duration:options:animations:completion:)` and
 `transition(from:to:duration:options:completion:)` (a cross dissolve fades a picture of the
-view's old look out over the new one; the flips and curls apply the changes at once; the
-completion runs after the duration), `performWithoutAnimation`, `setAnimationsEnabled`,
+view's old look out over the new one; the flips and curls apply the changes at once and turn
+pictures of the old and new looks: a flip turns them about the vertical axis (from the left or
+right) or the horizontal one (from the top or bottom) in depth under a perspective of -1/1000,
+the named edge swinging out towards the viewer, so a flip from the left and one from the right
+turn opposite ways (2026-12-27, modelled, not measured); a curl rolls the old page up to its top
+edge or the new one down; the completion runs after the duration), `performWithoutAnimation`, `setAnimationsEnabled`,
 `areAnimationsEnabled`. The `curveEaseInOut` (default), `curveEaseIn`, `curveEaseOut` and
 `curveLinear` options; `repeat` (the group cycles until its layers' animations are removed),
 `autoreverse` and `beginFromCurrentState` (a new block on a running property starts from the

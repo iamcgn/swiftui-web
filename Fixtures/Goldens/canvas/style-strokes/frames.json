@@ -1,0 +1,57 @@
+{
+  "fixture" : "canvas\/style-strokes",
+  "frames" : {
+    "blended" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 20
+    },
+    "scaledDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 100
+    },
+    "shearedStroke" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 220,
+      "y" : 20
+    },
+    "strokeDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 100
+    },
+    "strokeInner" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 100
+    },
+    "turnedDrop" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 320,
+      "y" : 100
+    },
+    "turnedFill" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 20,
+      "y" : 20
+    },
+    "turnedStroke" : {
+      "height" : 60,
+      "width" : 80,
+      "x" : 120,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 180,
+    "width" : 420
+  }
+}

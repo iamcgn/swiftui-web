@@ -1,0 +1,123 @@
+{
+  "fixture" : "transform\/forms",
+  "frames" : {
+    "chain" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 195,
+      "y" : 105
+    },
+    "flipX" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 35,
+      "y" : 35
+    },
+    "flipY" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 115,
+      "y" : 35
+    },
+    "gradientTurned" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 435,
+      "y" : 175
+    },
+    "groundScaled" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 195,
+      "y" : 175
+    },
+    "half" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 435,
+      "y" : 35
+    },
+    "moveThenTurn" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 115,
+      "y" : 105
+    },
+    "offsetSize" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 435,
+      "y" : 105
+    },
+    "originTurn" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 355,
+      "y" : 105
+    },
+    "scaleClipped" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 35,
+      "y" : 175
+    },
+    "scaledOverGround" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 115,
+      "y" : 175
+    },
+    "shadowTurned" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 275,
+      "y" : 175
+    },
+    "shear" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 275,
+      "y" : 105
+    },
+    "size" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 275,
+      "y" : 35
+    },
+    "stack" : {
+      "height" : 180,
+      "width" : 450,
+      "x" : 35,
+      "y" : 35
+    },
+    "strokeScaled" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 355,
+      "y" : 175
+    },
+    "turnThenMove" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 35,
+      "y" : 105
+    },
+    "unitAnchor" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 355,
+      "y" : 35
+    },
+    "zero" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 195,
+      "y" : 35
+    }
+  },
+  "size" : {
+    "height" : 250,
+    "width" : 520
+  }
+}

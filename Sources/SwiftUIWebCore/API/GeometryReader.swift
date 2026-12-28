@@ -76,8 +76,14 @@ public struct GeometryProxy {
         let node = self.node, space = coordinateSpace.coordinateSpace
         return MainActor.assumeIsolated {
             guard let named = node.ancestorCoordinateSpace(space) else { return nil }
-            let mine = node.frameInRoot, theirs = named.frameInRoot
-            return CGRect(x: theirs.minX - mine.minX, y: theirs.minY - mine.minY, width: theirs.width, height: theirs.height)
+            // Through the geometry effects between the two, as SwiftUI reads it (measured,
+            // position/bounds-of): a reader under a scale reads the space's bounds in its own,
+            // scaled, coordinates, and a turned reader reads none.
+            let mine = node.transformToRoot
+            guard mine.a * mine.d - mine.b * mine.c != 0 else { return nil }
+            let toMine = named.transformToRoot.concatenating(mine.inverted())
+            guard abs(toMine.b) < 1e-9, abs(toMine.c) < 1e-9 else { return nil }
+            return CGRect(origin: .zero, size: named.frame.size).applying(toMine)
         }
     }
 
@@ -85,6 +91,12 @@ public struct GeometryProxy {
     package var _originInRoot: CGPoint {
         let node = self.node
         return MainActor.assumeIsolated { node.frameInRoot.origin }
+    }
+
+    /// What takes this container's coordinates to the root's, geometry effects included.
+    package var _transformToRoot: CGAffineTransform {
+        let node = self.node
+        return MainActor.assumeIsolated { node.transformToRoot }
     }
 }
 

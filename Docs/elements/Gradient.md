@@ -75,6 +75,85 @@ of the shape's bounds at the paint scale; the bitmap crosses to the Canvas2D pai
 transforms apply) and to CoreGraphics as a `CGImage`. The last eight rasters are cached by
 their description, size and scale.
 
+## A colour's gradient (macOS 27.0.1, `gradient/color-gradient`, 2026-12-26)
+
+`Color.gradient` was a guess here (the colour mixed 15 % with white at the top). Measured from
+SwiftUI through `ImageRenderer`, 400 random colours and 40 greys, a 200 pt column each; a
+straight-line model fits every unclipped channel within 0.6 of 255:
+
+| The colour's luma (0.2126 r + 0.7152 g + 0.0722 b on the encoded components) | The gradient |
+|---|---|
+| under 0.25 | from a lighter colour at the top to the colour itself 70 % of the way down, the colour from there on; lighter: each channel plus 0.2, less 0.16 of the luma and 0.04 of the channel |
+| 0.25 to 0.5 | the same, the lighter colour plus 0.25, less 0.15 of the luma and 0.10 of the channel |
+| 0.5 to 0.75 | the same, plus 0.3, less 0.14 of the luma and 0.16 of the channel |
+| from 0.75 | the colour itself down to 30 %, then to a darker colour at the bottom: each channel less 0.175 of the luma, plus 0.075 of the channel |
+
+The stops are mixed in sRGB (black's column is a straight ramp from 51 to 0), the alpha is the
+colour's, and the gradient spans the shape's bounds top to bottom whatever its size. In the
+dark appearance the same rule runs on the colour as it resolves there. The fixture (system and
+plain colours, other shapes, a stroke, faded, dark; captured twice, identical): native pixels
+0.03 %. Not measured: on iOS.
+
+In the other gradient kinds (macOS 27.0.1, `gradient/color-gradient-kinds`, 2026-12-27,
+captured twice, identical): `.linearGradient`, `.radialGradient`, `.ellipticalGradient`,
+`.angularGradient` and `.conicGradient` made from a colour's gradient run through the same
+stops, so a radial one is lighter at its centre (a light colour: darker at its rim) and an
+angular one where it starts. Ours drew the flat colour there (4.43 % of the fixture's pixels
+off); now 0.05 %. `colorSpace(.perceptual)` and `.device` on a colour's gradient change no
+pixel past the tolerance in the cells measured (red top to bottom, blue across and radial).
+
+## Colour spaces (macOS 27.0.1, `gradient/color-space`, 2026-12-26)
+
+With no space named and with `.perceptual` a gradient is the same picture (the Oklab mix above).
+`colorSpace(.device)` mixes the stops in sRGB as they stand: black to white is 32, 64, 96 …
+at each eighth where the perceptual one is 7, 34, 65, 100, 136, 174, 214; red to blue passes
+(127, 0, 128) where the perceptual one passes (140, 83, 163). Ours ignored the space; it is
+now kept on the gradient, for the linear, radial, elliptical and conic styles made from an
+`AnyGradient` and for the gradient used as a style.
+
+The fixture is captured through SwiftUI's rasteriser. A window on this Mac's display mixes
+the stops in the display's colour space (black to white in the device space read 43, 115, 174,
+230 in the window's capture against 32, 96, 159, 223 from the rasteriser, and pure red came
+back as 255, 38, 0), so a window capture of a gradient depends on the monitor.
+
+## Angular gradients in the CoreGraphics painter (2026-12-26)
+
+The native painter draws a sweep as 256 wedges. Drawn antialiased, each wedge was part-covered
+along both edges and the ground showed through between neighbours: a moiré over the whole
+sweep and a paler picture. The wedges are now drawn without antialiasing inside the shape's
+antialiased clip. Native pixels: `gradient/basic` 1.29 % to 0.02 %, `canvas/gradient-options`
+1.30 % to 0.04 %, `gradient/text` 1.05 % to 0.42 %. The browser painters were not affected.
+
+## Angles, radii and stops out of the ordinary (macOS 27.0.1, `gradient/forms`, 2026-12-27)
+
+Eighteen 60 × 44 tiles, captured twice, identical. Tier C 8.04 % before, 0.10 % after.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| An angular gradient from 0° to 180° | the gradient over the half turn; the rest is halved: the quarter after the end keeps the end's colour, the quarter before the start the start's | the whole rest in the end's colour |
+| From 90° to 270° | the same, the switch at 0° | the same fault |
+| From 180° to 90° (the end before the start) | the sweep runs backwards from the start: the first colour at 180°, the last at 90°, the rest halved at 315° | the gradient spread over the other three quarters |
+| From 0° to 540° | the last turn shows: the gradient from a third of its way at 180° round to its end at 180° | the first turn |
+| A conic gradient at an angle, an angular one off centre | as ours | the same |
+| Radial: a start radius, a centre off the middle, an end radius smaller than the start, both radii zero; elliptical: radius fractions, a centre off the middle | as ours | the same |
+| Linear: points beyond the unit square, both points equal, stops out of order (sorted), two stops at one location, stops within 0.25 to 0.75, one colour | as ours | the same |
+
+An end before the start is resolved as the same sweep from the end with the stops reversed
+(`AngularGradient._resolveGradient`).
+
+Sweeps of nothing and of more than a turn (macOS 27.0.1, `gradient/angular-sweeps`,
+2026-12-27, twelve tiles, captured twice, identical). Before 19.29 % of pixels, now 0.34 %.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A start and an end at one angle (0°, 90°) | two flat halves: the half turn after the angle is the first colour, the half before it the last | the whole gradient over a turn |
+| Forwards by two and a half turns, three turns, two turns from 30°, a turn and a quarter | the last turn before the end shows | the same |
+| Exactly one turn from 45°, backwards one turn (360° to 0°) | the whole gradient, backwards with its colours the other way round | the same |
+| Backwards by a turn and a quarter, two turns, two and a half | the last turn before the end shows, as forwards: for 0° to -450° the seam is at -90° | the first turn, the seam at the start |
+| A sweep of one degree | the two halves of a partial sweep: the last colour after it, the first before | the same |
+
+Not measured: iOS.
+
 ## Not yet covered
 
 Animating a mesh's points or colours, Bézier control points on mesh vertices (positions only),

@@ -1,0 +1,81 @@
+{
+  "fixture" : "charts\/area-forms",
+  "frames" : {
+    "catmullRomStack" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 254
+    },
+    "center" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "gradient" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 377
+    },
+    "lined" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 254
+    },
+    "monotoneStack" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 131
+    },
+    "normalized" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "range" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 131
+    },
+    "sideways" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 377
+    },
+    "signed" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 377
+    },
+    "standard" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "stepStack" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 254
+    },
+    "unstacked" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 131
+    }
+  },
+  "size" : {
+    "height" : 500,
+    "width" : 560
+  }
+}

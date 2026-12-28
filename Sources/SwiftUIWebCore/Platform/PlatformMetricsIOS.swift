@@ -361,7 +361,8 @@ extension PlatformMetricsTable {
         // symbol (a 56.5 × 40.5 tray), the title 20 below it, the description 3 below the title
         // and 27 above what follows; 19 beneath (label 123.5, + description 181.5), the
         // small actions 3 further down and 16 from the bottom (202.5).
-        t.unavailableIconSize = 40.5
+        // 40 pt on the OS 27 symbol table gives the tray 56 × 40.5 (40.5 pt gave it on the OS 26 one).
+        t.unavailableIconSize = 40
         t.unavailableTopPadding = 16
         t.unavailableIconGap = 20
         t.unavailableDescriptionGap = 3

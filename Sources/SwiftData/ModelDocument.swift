@@ -64,7 +64,16 @@ extension DocumentGroup where Document == ModelDocument {
     /// A document group whose documents keep a schema's models.
     public init(editing schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)?, contentType: UTType, @ViewBuilder editor: @escaping () -> Content,
                 prepareDocument: @escaping @MainActor (ModelContext) -> Void = { _ in }) {
-        self.init(_descriptor: Self.modelDescriptor(schema: schema, contentType: contentType, isEditable: true, prepare: prepareDocument, content: editor))
+        self.init(_descriptor: Self.modelDescriptor(schema: schema, migrationPlan: migrationPlan, contentType: contentType, isEditable: true,
+                                                    prepare: prepareDocument, content: editor))
+    }
+
+    /// A document group whose documents keep the models of a migration plan's last schema; a file
+    /// an earlier schema wrote goes through the plan's stages when it opens.
+    public init(editing contentType: UTType, migrationPlan: any SchemaMigrationPlan.Type, @ViewBuilder editor: @escaping () -> Content,
+                prepareDocument: @escaping @MainActor (ModelContext) -> Void = { _ in }) {
+        self.init(editing: Self.lastSchema(of: migrationPlan), migrationPlan: migrationPlan, contentType: contentType, editor: editor,
+                  prepareDocument: prepareDocument)
     }
 
     /// A document group that views documents keeping models of a type.
@@ -79,11 +88,25 @@ extension DocumentGroup where Document == ModelDocument {
 
     /// A document group that views documents keeping a schema's models.
     public init(viewing schema: Schema, contentType: UTType, @ViewBuilder viewer: @escaping () -> Content) {
-        self.init(_descriptor: Self.modelDescriptor(schema: schema, contentType: contentType, isEditable: false, prepare: nil, content: viewer))
+        self.init(_descriptor: Self.modelDescriptor(schema: schema, migrationPlan: nil, contentType: contentType, isEditable: false, prepare: nil,
+                                                    content: viewer))
     }
 
-    private static func modelDescriptor(schema: Schema, contentType: UTType, isEditable: Bool, prepare: (@MainActor (ModelContext) -> Void)?,
-                                        content: @escaping () -> Content) -> _WindowDescriptor {
+    /// A document group that views documents keeping the models of a migration plan's last
+    /// schema; a file an earlier schema wrote goes through the plan's stages when it opens.
+    public init(viewing contentType: UTType, migrationPlan: any SchemaMigrationPlan.Type, @ViewBuilder viewer: @escaping () -> Content) {
+        self.init(_descriptor: Self.modelDescriptor(schema: Self.lastSchema(of: migrationPlan), migrationPlan: migrationPlan,
+                                                    contentType: contentType, isEditable: false, prepare: nil, content: viewer))
+    }
+
+    /// The plan's last versioned schema, which Apple's migration-plan document groups use.
+    private static func lastSchema(of plan: any SchemaMigrationPlan.Type) -> Schema {
+        guard let last = plan.schemas.last else { fatalError("DocumentGroup: \(plan) lists no versioned schemas") }
+        return Schema(versionedSchema: last)
+    }
+
+    private static func modelDescriptor(schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)?, contentType: UTType, isEditable: Bool,
+                                        prepare: (@MainActor (ModelContext) -> Void)?, content: @escaping () -> Content) -> _WindowDescriptor {
         let makeNew: @MainActor () -> _ModelDocumentState = {
             let container = _ModelDocumentState.makeContainer(schema: schema)
             prepare?(container.mainContext)
@@ -110,6 +133,16 @@ extension DocumentGroup where Document == ModelDocument {
             }
             let container = _ModelDocumentState.makeContainer(schema: schema)
             container.store.adopt(rows: stored.rows, counters: stored.counters)
+            // A file an earlier schema wrote: the plan's stages bring it up to this one, or it
+            // fails to open, as a container's store does.
+            if stored.version != schema.version.description {
+                guard let migrationPlan else {
+                    throw SwiftDataError.incompatibleSchema(name ?? url?.lastPathComponent ?? "document", stored: stored.version,
+                                                            expected: schema.version.description)
+                }
+                try container.store.migrate(from: stored.version, plan: migrationPlan)
+                try container.runDidMigrate()
+            }
             return _ModelDocumentState(container: container, contentType: contentType, url: url, fileName: name)
         }
         var newDocument: (@MainActor () -> any _AnyDocumentState)?

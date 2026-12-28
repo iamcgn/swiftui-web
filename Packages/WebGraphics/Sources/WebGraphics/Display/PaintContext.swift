@@ -14,6 +14,15 @@ public struct PaintContext {
     /// colour filters, blend modes): each painted leaf wraps its own drawing in these groups,
     /// outermost first, unless a compositing group collects the subtree into one.
     public var effects: [PendingEffect] = []
+    /// Masks the ancestors applied under an effect that spreads (a shadow, a blur): each
+    /// painted element is masked on its own, inside its effects, so every element of a masked
+    /// stack casts its own shadow (measured, `effects/mask-effects`).
+    public var elementMasks: [ElementMask] = []
+    /// Clips the ancestors applied under an effect that spreads, likewise: each element is
+    /// clipped on its own inside its effects (`clipShape` and `clipped` under a shadow).
+    public var elementClips: [DisplayCommand] = []
+    /// Whether an element has a mask or a clip of its own to draw inside.
+    public var confinesElements: Bool { !elementMasks.isEmpty || !elementClips.isEmpty }
     /// A colour that replaces every text's (a list's selected row in a focused list paints
     /// its text white); nil for the texts' own.
     public var foregroundOverride: RGBA?
@@ -47,6 +56,8 @@ public struct PaintContext {
         child.visibleRect = visibleRect
         child.clipRect = clipRect
         child.effects = effects
+        child.elementMasks = elementMasks
+        child.elementClips = elementClips
         child.foregroundOverride = foregroundOverride
         child.rasterized = rasterized
         return child
@@ -57,7 +68,7 @@ public struct PaintContext {
     /// draws nothing.
     /// `composite` says the drawing is a group's composite rather than one element's.
     public func withEffects(_ bounds: CGRect, into list: inout DisplayList, composite: Bool = false, _ body: (inout DisplayList) -> Void) {
-        guard !effects.isEmpty else {
+        guard !effects.isEmpty || confinesElements else {
             body(&list)
             return
         }
@@ -68,11 +79,18 @@ public struct PaintContext {
         guard list.commands.count > mark else { return }
         let painted = list.paintedExtent(from: mark)
         let box = painted.isNull ? bounds : bounds.union(painted)
-        let inner = Array(list.commands[mark...])
+        var inner = Array(list.commands[mark...])
         list.commands.removeSubrange(mark...)
-        let narrow = rasterized && !composite && effects.contains { if case .shadow = $0 { return true } else { return false } }
+
+        // An element cut by a clip of its own is no longer the simple shape it was.
+        let narrow = rasterized && !composite && !confinesElements && effects.contains { if case .shadow = $0 { return true } else { return false } }
             && PaintContext.drawsOneSimpleShape(inner)
-        for effect in PaintContext.layered(effects) { list.append(effect.begin(bounds: box, narrowShadow: narrow)) }
+        if !elementClips.isEmpty { inner = [.save] + elementClips + inner + [.restore] }
+        for mask in elementMasks {
+            inner = [.beginMask(bounds: mask.bounds)] + mask.commands + [.beginMasked] + inner + [.endGroup]
+        }
+        let stroke = narrow ? PaintContext.simpleStrokeWidth(inner) : nil
+        for effect in PaintContext.layered(effects) { list.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: stroke)) }
         list.commands += inner
         for _ in effects { list.append(.endGroup) }
     }
@@ -103,6 +121,30 @@ extension PaintContext {
     /// Whether `commands` draw one shape whose shadow SwiftUI's renderer blurs half as wide: a
     /// fill of a rectangle, a rounded rectangle or a circle, or a circle's solid stroke, under
     /// any transform or clip.
+    /// The width of the stroke, when the one simple shape `commands` draw is a stroked circle.
+    public static func simpleStrokeWidth(_ commands: [DisplayCommand]) -> CGFloat? {
+        for command in commands {
+            switch command {
+            case .strokePath(_, let style, _), .strokeGradient(_, let style, _): return style.lineWidth
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    /// How strong the renderer's shadow of a stroked circle is, of a blur of half the radius
+    /// of the stroke's ring. Measured on macOS 27.0.1 (`effects/shadow-rings`: circles of 40
+    /// stroked 2, 6 and 12 wide under a radius of 6, and 6 wide under 3 and 12; each profile
+    /// is that blur times one factor, within 0.003): the factor goes by the stroke's width
+    /// over the blur's sigma, 0.246 at 2/3, 0.347 at 1, 0.575 at 2, 0.86 at 4 (twice). The
+    /// curve through them is a fit, not a derivation.
+    public static func strokeShadowStrength(lineWidth: CGFloat, radius: CGFloat) -> Double {
+        guard radius > 0, lineWidth > 0 else { return 1 }
+        let x = Double(lineWidth) / (Double(radius) / 2)
+        let over = max(0, x - 2)
+        return 1 - _exp(-(0.426 * x + 0.065 * over * over))
+    }
+
     public static func drawsOneSimpleShape(_ commands: [DisplayCommand]) -> Bool {
         var found = false
         for command in commands {
@@ -126,6 +168,18 @@ extension PaintContext {
     }
 }
 
+/// A mask applied to each element on its own (see `PaintContext.elementMasks`): the mask's
+/// drawing and the bounds it is drawn over.
+public struct ElementMask: Equatable, Sendable {
+    public var bounds: CGRect
+    public var commands: [DisplayCommand]
+
+    public init(bounds: CGRect, commands: [DisplayCommand]) {
+        self.bounds = bounds
+        self.commands = commands
+    }
+}
+
 /// One distributed effect (see `PaintContext.effects`).
 public enum PendingEffect: Equatable, Sendable {
     case opacity(Double)
@@ -135,10 +189,16 @@ public enum PendingEffect: Equatable, Sendable {
 
     /// The command that opens this effect's group over `bounds` (closed by `endGroup`).
     /// `narrowShadow` halves a shadow's blur (`PaintContext.rasterized`).
-    public func begin(bounds: CGRect, narrowShadow: Bool = false) -> DisplayCommand {
+    /// `strokeWidth` is the width of the stroked circle a narrow shadow is cast by, whose
+    /// shadow is fainter the thinner it is (`PaintContext.strokeShadowStrength`).
+    public func begin(bounds: CGRect, narrowShadow: Bool = false, strokeWidth: CGFloat? = nil) -> DisplayCommand {
         switch self {
         case .opacity(let opacity): return .beginGroup(opacity: opacity)
-        case .shadow(let color, let radius, let offset): return .beginShadow(color, radius: narrowShadow ? radius / 2 : radius, offset: offset)
+        case .shadow(let color, let radius, let offset):
+            if narrowShadow, let strokeWidth {
+                return .beginShadow(color.multiplyingAlpha(by: PaintContext.strokeShadowStrength(lineWidth: strokeWidth, radius: radius)), radius: radius / 2, offset: offset)
+            }
+            return .beginShadow(color, radius: narrowShadow ? radius / 2 : radius, offset: offset)
         case .filter(let filter): return .beginFilter(filter, bounds: bounds)
         case .blend(let mode): return .beginBlend(mode, bounds: bounds)
         }

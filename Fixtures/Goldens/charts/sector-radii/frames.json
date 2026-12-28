@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/sector-radii",
+  "frames" : {
+    "fixedOuter" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 22
+    },
+    "insetOuter" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 170
+    },
+    "mixedOuter" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 318
+    },
+    "smallCorners" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 170
+    },
+    "smallOuter" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 16,
+      "y" : 22
+    },
+    "wideRing" : {
+      "height" : 136,
+      "width" : 136,
+      "x" : 168,
+      "y" : 318
+    }
+  },
+  "size" : {
+    "height" : 476,
+    "width" : 320
+  }
+}

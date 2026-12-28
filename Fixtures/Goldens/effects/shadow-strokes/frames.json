@@ -1,0 +1,69 @@
+{
+  "fixture" : "effects\/shadow-strokes",
+  "frames" : {
+    "canvasEllipseTurned" : {
+      "height" : 70,
+      "width" : 90,
+      "x" : 241,
+      "y" : 125
+    },
+    "canvasStroke" : {
+      "height" : 70,
+      "width" : 90,
+      "x" : 1,
+      "y" : 125
+    },
+    "canvasStrokeTurned" : {
+      "height" : 70,
+      "width" : 90,
+      "x" : 121,
+      "y" : 125
+    },
+    "group" : {
+      "height" : 210,
+      "width" : 538,
+      "x" : -29,
+      "y" : 15
+    },
+    "stroked" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 70,
+      "y" : 50
+    },
+    "strokedCircle" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 270,
+      "y" : 45
+    },
+    "strokedRounded" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 170,
+      "y" : 50
+    },
+    "strokedTurned" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 350,
+      "y" : 50
+    },
+    "symbol" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 361,
+      "y" : 138
+    },
+    "symbolOutline" : {
+      "height" : 44,
+      "width" : 44,
+      "x" : 435,
+      "y" : 138
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 480
+  }
+}

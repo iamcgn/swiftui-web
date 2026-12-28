@@ -1,0 +1,153 @@
+{
+  "fixture" : "position\/anchor-forms",
+  "frames" : {
+    "bounds0" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 28,
+      "y" : 30
+    },
+    "bounds1" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 124,
+      "y" : 30
+    },
+    "bounds2" : {
+      "height" : 30,
+      "width" : 45,
+      "x" : 220,
+      "y" : 30
+    },
+    "bounds3" : {
+      "height" : 30,
+      "width" : 20,
+      "x" : 316,
+      "y" : 30
+    },
+    "bounds4" : {
+      "height" : 32.320508075688764,
+      "width" : 53.971143170299683,
+      "x" : 412,
+      "y" : 29.999999999999996
+    },
+    "layerGuided" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 217,
+      "y" : 220
+    },
+    "layerOnGuide" : {
+      "height" : 10,
+      "width" : 20,
+      "x" : 366,
+      "y" : 235
+    },
+    "layerTall" : {
+      "height" : 50,
+      "width" : 16,
+      "x" : 126,
+      "y" : 210
+    },
+    "layerWide" : {
+      "height" : 16,
+      "width" : 90,
+      "x" : 89,
+      "y" : 227
+    },
+    "point0-0" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 28,
+      "y" : 120
+    },
+    "point0-1" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 28,
+      "y" : 120
+    },
+    "point0-2" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 28,
+      "y" : 120
+    },
+    "point1-0" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 124,
+      "y" : 120
+    },
+    "point1-1" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 124,
+      "y" : 120
+    },
+    "point1-2" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 124,
+      "y" : 120
+    },
+    "point2-0" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 220,
+      "y" : 120
+    },
+    "point2-1" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 220,
+      "y" : 120
+    },
+    "point2-2" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 220,
+      "y" : 120
+    },
+    "reader0" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 316,
+      "y" : 120
+    },
+    "reader1" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 424,
+      "y" : 112
+    },
+    "row1" : {
+      "height" : 70,
+      "width" : 464,
+      "x" : 28,
+      "y" : 30
+    },
+    "row2" : {
+      "height" : 70,
+      "width" : 464,
+      "x" : 28,
+      "y" : 120
+    },
+    "row3" : {
+      "height" : 60,
+      "width" : 332,
+      "x" : 94,
+      "y" : 210
+    },
+    "stack" : {
+      "height" : 240,
+      "width" : 464,
+      "x" : 28,
+      "y" : 30
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 520
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "fixture" : "lazy\/grid-adaptive-unbounded",
+  "frames" : {
+    "a0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 100,
+      "y" : 35
+    },
+    "a1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 123,
+      "y" : 35
+    },
+    "a2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 100,
+      "y" : 53
+    },
+    "a3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 123,
+      "y" : 53
+    },
+    "a4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 100,
+      "y" : 71
+    },
+    "adaptive" : {
+      "height" : 50,
+      "width" : 188,
+      "x" : 106,
+      "y" : 35
+    },
+    "adaptiveFixed" : {
+      "height" : 50,
+      "width" : 38,
+      "x" : 106,
+      "y" : 35
+    },
+    "adaptiveRows" : {
+      "height" : 38,
+      "width" : 50,
+      "x" : 244,
+      "y" : 35
+    },
+    "b0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 156,
+      "y" : 35
+    },
+    "b1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 176,
+      "y" : 35
+    },
+    "b2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 156,
+      "y" : 53
+    },
+    "b3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 176,
+      "y" : 53
+    },
+    "b4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 156,
+      "y" : 71
+    },
+    "c0" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 200,
+      "y" : 35
+    },
+    "c1" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 220,
+      "y" : 35
+    },
+    "c2" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 200,
+      "y" : 53
+    },
+    "c3" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 220,
+      "y" : 53
+    },
+    "c4" : {
+      "height" : 14,
+      "width" : 12,
+      "x" : 200,
+      "y" : 71
+    },
+    "d0" : {
+      "height" : 12,
+      "width" : 14,
+      "x" : 244,
+      "y" : 29
+    },
+    "d1" : {
+      "height" : 12,
+      "width" : 14,
+      "x" : 244,
+      "y" : 52
+    },
+    "d2" : {
+      "height" : 12,
+      "width" : 14,
+      "x" : 262,
+      "y" : 29
+    },
+    "d3" : {
+      "height" : 12,
+      "width" : 14,
+      "x" : 262,
+      "y" : 52
+    },
+    "d4" : {
+      "height" : 12,
+      "width" : 14,
+      "x" : 280,
+      "y" : 29
+    },
+    "flexibleAdaptive" : {
+      "height" : 50,
+      "width" : 32,
+      "x" : 156,
+      "y" : 35
+    },
+    "twoAdaptive" : {
+      "height" : 50,
+      "width" : 32,
+      "x" : 200,
+      "y" : 35
+    }
+  },
+  "size" : {
+    "height" : 120,
+    "width" : 400
+  }
+}

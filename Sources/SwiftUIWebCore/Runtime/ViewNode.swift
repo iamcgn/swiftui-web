@@ -176,7 +176,7 @@ open class ViewNode {
     package var zIndex: Double { 0 }
 
     /// The preferred spacing to neighbours.
-    package var layoutSpacing: ViewSpacing { ViewSpacing() }
+    package var layoutSpacing: ViewSpacing { ViewSpacing.plain }
 
     /// The value stored for a `LayoutValueKey`, or its default.
     package func layoutValue<K: LayoutValueKey>(for key: K.Type) -> K.Value { K.defaultValue }
@@ -339,7 +339,7 @@ open class ViewNode {
             list.append(.concat(CGAffineTransform(translationX: -centre.x, y: -centre.y).concatenating(CGAffineTransform(scaleX: scale, y: scale))
                                     .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))))
         }
-        if context.effects.isEmpty {
+        if context.effects.isEmpty && !context.confinesElements {
             paintSelf(into: &list, context: context)
         } else {
             context.withEffects(absoluteBounds(context), into: &list) { paintSelf(into: &$0, context: context) }

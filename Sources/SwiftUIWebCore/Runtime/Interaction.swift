@@ -416,7 +416,7 @@ package final class ButtonHostNode: LayoutNode<_ButtonHost>, _Interactive {
     /// itself (`_PlainSpacingModifier`). iOS 27.2 keeps the label's spacing below as well (14.81
     /// to that bordered button).
     override package var layoutSpacing: ViewSpacing {
-        guard PlatformMetrics.controlsUsePlainSpacing, var spacing = target?.layoutSpacing else { return ViewSpacing() }
+        guard PlatformMetrics.controlsUsePlainSpacing, var spacing = target?.layoutSpacing else { return ViewSpacing.plain }
         if PlatformMetrics.buttonLabelSpacesBelow { return spacing }
         for category in [ViewSpacing.Category.textToText, .textBaseline, .edgeBelowText, .edgeAboveText] { spacing[category, .bottom] = nil }
         spacing[nil, .bottom] = ViewSpacing.defaultDistance
@@ -498,7 +498,7 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
 /// `_PlainSpacingModifier`: transparent for layout, plain spacing outward.
 @MainActor
 package final class PlainSpacingNode<Content: View>: UnaryLayoutModifierNode<Content, _PlainSpacingModifier> {
-    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing() }
+    override package func spacing(of target: ViewNode) -> ViewSpacing { ViewSpacing.plain }
 }
 
 /// What a control's label reads as to assistive technologies: the texts inside (a text's own
