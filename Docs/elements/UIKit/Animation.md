@@ -300,6 +300,15 @@ A layer's `shadowRadius`, `shadowOffset` and `shadowColor` animate too, explicit
 implicitly, like `shadowOpacity`: the painted shadow takes the presented blur, offset and
 colour. An offset value can be a `CGSize` or a `CGPoint`.
 
+## Gradients (2026-12-28)
+
+A gradient layer's `colors`, `locations`, `startPoint` and `endPoint` animate, explicitly
+under those keys and implicitly on a committed standalone gradient layer. Lists of the same
+length move element by element, so a shimmer that animates the locations from `[0, 0.1, 0.2]`
+to `[0.8, 0.9, 1]` sweeps its band across the layer. Lists of different lengths show the start
+until the animation ends. A layer with no `locations` animates from or to its evenly spread
+stops. Colours can be `CGColor`s or `UIColor`s, and locations any kind of number.
+
 ## UIViewPropertyAnimator (2026-09-11)
 
 `Layers/PropertyAnimator.swift`. `init(duration:curve:animations:)`, `init(duration:controlPoint1:controlPoint2:)`,
