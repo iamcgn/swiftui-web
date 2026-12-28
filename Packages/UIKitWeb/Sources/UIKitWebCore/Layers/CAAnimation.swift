@@ -87,18 +87,27 @@ open class CAAnimation {
     /// changed): one ahead delays the start, one passed starts part way through, and 0 starts
     /// now. A speed above 0 plays it that many times as fast; a speed of 0 holds it at its
     /// `timeOffset` for as long as it stays on the layer. A timeOffset starts the run that far
-    /// in, wrapping round to the start for the rest of its length.
+    /// in, wrapping round to the start for the rest of its length. A negative speed runs the
+    /// animation's own time backwards from its `timeOffset` at that rate: a speed of -1 with a
+    /// timeOffset of the duration plays it in reverse, and it ends when it reaches the start
+    /// (at once with no timeOffset), holding the start values only when it fills backwards and
+    /// stays on the layer.
     func makeGroup(for layer: CALayer) -> UIViewAnimationGroup? {
         let entries = self.entries(for: layer, window: 0...1)
         guard !entries.isEmpty else { return nil }
         let frozen = speed == 0
-        let rate = speed > 0 ? Double(speed) : 1
+        let rate = speed != 0 ? abs(Double(speed)) : 1
         // Only a beginTime of 0 means now. A negative one is a time like any other: early in
         // the page's life the media clock is still small, so a stagger written as
         // CACurrentMediaTime() - 0.25 can come out below zero and still starts part way.
         let begin = beginTime != 0 && !frozen ? beginTime - layer.convertTime(layerMediaTime(), from: nil) : 0
         let group = UIViewAnimationGroup(duration: duration / rate, delay: max(0, begin), curve: curve)
         configure(group)
+        if speed < 0 {
+            group.playsBackwards = true
+            group.fillsForwards = fillMode == .forwards || fillMode == .both
+            group.retainsFinalValue = !isRemovedOnCompletion && (fillMode == .backwards || fillMode == .both)
+        }
         group.isFrozen = frozen
         group.timeOffset = timeOffset / rate
         if begin < 0 { group.start(after: -begin) }

@@ -172,3 +172,98 @@ import UIKit
         layer.timeOffset = 0
     }
 }
+
+// A negative speed runs an animation's own time backwards from its timeOffset (CAAnimation.makeGroup,
+// UIViewAnimationGroup.playsBackwards): the usual reverse is a speed of -1 with a timeOffset of
+// the duration, and the run ends when its time reaches the start.
+@Suite @MainActor struct NegativeAnimationSpeedTests {
+    final class Stops: CAAnimationDelegate {
+        var stops: [Bool] = []
+        func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }
+    }
+
+    private func setUp() -> (UIKitScene, CALayer) {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 200, height: 200), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        window.addSubview(box)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 200, height: 200))
+        return (scene, box.layer)
+    }
+
+    private func x(_ layer: CALayer) -> CGFloat { layer.presented(.position, model: .point(layer.position)).point.x }
+
+    private func slide(speed: Float, timeOffset: Double) -> CABasicAnimation {
+        let slide = CABasicAnimation(keyPath: "position.x")
+        slide.fromValue = 100
+        slide.toValue = 200
+        slide.duration = 1
+        slide.timingFunction = CAMediaTimingFunction(name: .linear)
+        slide.speed = speed
+        slide.timeOffset = timeOffset
+        return slide
+    }
+
+    @Test func aSpeedOfMinusOneFromTheEndPlaysInReverse() {
+        let (scene, layer) = setUp()
+        let reverse = slide(speed: -1, timeOffset: 1)
+        let stops = Stops()
+        reverse.delegate = stops
+        layer.add(reverse, forKey: "reverse")
+        #expect(abs(x(layer) - 200) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 175) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 125) < 0.01, "\(x(layer))")
+        #expect(stops.stops.isEmpty)
+        // Back at the start it ends and the model shows again.
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(x(layer) == 20 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+        #expect(layer.animation(forKey: "reverse") == nil)
+    }
+
+    @Test func aFasterReverseThatFillsBackwardsHoldsTheStart() {
+        let (scene, layer) = setUp()
+        let reverse = slide(speed: -2, timeOffset: 1)
+        reverse.isRemovedOnCompletion = false
+        reverse.fillMode = .backwards
+        let stops = Stops()
+        reverse.delegate = stops
+        layer.add(reverse, forKey: "reverse")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 150) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 100) < 0.01 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+        #expect(layer.animation(forKey: "reverse") != nil)
+    }
+
+    @Test func aNegativeSpeedWithNoOffsetEndsAtOnce() {
+        let (scene, layer) = setUp()
+        let reverse = slide(speed: -1, timeOffset: 0)
+        let stops = Stops()
+        reverse.delegate = stops
+        layer.add(reverse, forKey: "reverse")
+        _ = scene.advanceFrame(elapsed: 0.01)
+        #expect(x(layer) == 20 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+    }
+
+    @Test func anOffsetPastTheEndShowsTheModelUntilTheRunComesBack() {
+        let (scene, layer) = setUp()
+        let reverse = slide(speed: -1, timeOffset: 1.5)
+        layer.add(reverse, forKey: "reverse")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(x(layer) == 20, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 175) < 0.01, "\(x(layer))")
+        layer.removeAllAnimations()
+        // Filling forwards, the end shows while the time stands past it.
+        let filled = slide(speed: -1, timeOffset: 1.5)
+        filled.fillMode = .forwards
+        layer.add(filled, forKey: "filled")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 200) < 0.01, "\(x(layer))")
+    }
+}
