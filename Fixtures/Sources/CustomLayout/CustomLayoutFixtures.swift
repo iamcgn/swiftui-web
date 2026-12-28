@@ -314,7 +314,28 @@ public enum CustomLayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides, properties]
+    /// What a text answers a layout that offers it little (`customlayout/proposals`): each
+    /// layout is as wide as its text's answer (4 pt at least) and 6 pt taller, with the text
+    /// drawn at its ideal size under a bar of the answered width.
+    public static let proposals = Fixture("customlayout/proposals", size: CGSize(width: 300, height: 400)) {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<8, id: \.self) { kind in
+                MeasuredProposalLayout(kind: kind) {
+                    if kind == 6 { Text("A line of words to wrap").lineLimit(1) }
+                    else if kind == 7 { Text("Fixed words to wrap").fixedSize(horizontal: false, vertical: true) }
+                    else { Text("A line of words to wrap") }
+                    Color.purple
+                }
+                .border(Color.orange)
+                .probe("layout\(kind)")
+                .frame(width: 280, height: 48, alignment: .topLeading)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    public static let all: [Fixture] = [flow, radial, values, any, gridLayout, guides, properties, proposals]
 }
 
 /// Stacks its views downwards with no spacing and says which orientation it has
@@ -384,5 +405,32 @@ struct SpacedLayout: Layout {
             subview.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: .unspecified)
             y += size.height
         }
+    }
+}
+
+/// Measures its first view with one proposal (0: zero; 1: no width; 2: no height; 3: 60 pt
+/// wide and no height; 4: 60 by 0; 5: 20 pt wide, nothing given for the height; 6 and 7: zero
+/// again) and answers that size, 4 pt wide at least and 6 pt taller. The text is placed at its
+/// ideal size, 6 pt down, under the second view as a bar of the answered width.
+struct MeasuredProposalLayout: Layout {
+    var kind: Int
+    private var offer: ProposedViewSize {
+        switch kind {
+        case 1: return ProposedViewSize(width: 0, height: nil)
+        case 2: return ProposedViewSize(width: nil, height: 0)
+        case 3: return ProposedViewSize(width: 60, height: 0)
+        case 4: return ProposedViewSize(width: 60, height: 10)
+        case 5: return ProposedViewSize(width: 20, height: nil)
+        default: return .zero
+        }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let size = subviews[0].sizeThatFits(offer)
+        return CGSize(width: max(size.width, 4), height: size.height + 6)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let size = subviews[0].sizeThatFits(offer)
+        subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: max(size.width, 4), height: 4))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + 6), proposal: .unspecified)
     }
 }
