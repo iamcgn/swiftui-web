@@ -18,6 +18,7 @@ import SwiftUIWebHeadless
         var dropped: [[String]] = []
         var sessions: [DropSession] = []
         var phases: [String] = []
+        var updates: [DropSession] = []
     }
 
     struct Shelf: View {
@@ -48,7 +49,7 @@ import SwiftUIWebHeadless
                         configuration.acceptedItemCount = acceptedItemCount
                         return configuration
                     }
-                    .onDropSessionUpdated { log.phases.append($0.phase.description) }
+                    .onDropSessionUpdated { log.phases.append($0.phase.description); log.updates.append($0) }
                     ._probe("target")
             }
         }
@@ -103,6 +104,26 @@ import SwiftUIWebHeadless
         _ = Text("x").draggable(Fruit.self, id: \.name, item: Fruit(name: "Fig"))
         _ = Text("x").draggable(item: Fruit(name: "Fig"), containerNamespace: nil)
         _ = Text("x").dragContainer(for: Fruit.self, itemID: \.name) { (names: [String]) in names.map(Fruit.init) }
+    }
+
+    /// #1198: while a drag is over the destination, its updates carry the point in the
+    /// destination, how many items it holds and the dragged ids, and a move updates the point.
+    @Test func theUpdatesCarryTheDragInProgress() {
+        let log = Log()
+        let r = Runtime()
+        r.mount(Shelf(log: log, selection: ["Banana", "Cherry"]))
+        r.layout(in: CGSize(width: 320, height: 200))
+        let start = r.probeFrames["Banana"]!, target = r.probeFrames["target"]!
+        r.pointerDown(at: CGPoint(x: start.midX, y: start.midY))
+        r.pointerMoved(to: CGPoint(x: start.midX + 10, y: start.midY + 10))
+        r.pointerMoved(to: CGPoint(x: target.minX + 30, y: target.minY + 20))
+        r.pointerMoved(to: CGPoint(x: target.minX + 50, y: target.minY + 40))
+        let entering = log.updates.first { $0.phase == .entering }
+        #expect(entering?.location == CGPoint(x: 30, y: 20) && entering?.itemsCount == 2, "\(String(describing: entering))")
+        #expect(entering?.localSession?.draggedItemIDs(for: String.self) == ["Banana", "Cherry"])
+        #expect(log.updates.last?.phase == .active && log.updates.last?.location == CGPoint(x: 50, y: 40))
+        r.pointerUp(at: CGPoint(x: target.minX + 50, y: target.minY + 40))
+        #expect(log.dropped == [["Banana", "Cherry"]])
     }
 
     // MARK: The source's side: dragConfiguration and onDragSessionUpdated
@@ -175,6 +196,25 @@ import SwiftUIWebHeadless
         drag(Source(log: copies, allowMove: false, operation: .copy))
         #expect(copies.dropped == ["Date"])
         #expect(copies.phases.last == "dataTransferCompleted")
+    }
+
+    /// #1209: a drag the host's system session carried out of the page ends as a copy when
+    /// something took it, and as a cancel when nothing did.
+    @Test func aDragTakenOutsideThePageEndsCopied() {
+        for dropped in [true, false] {
+            let log = SourceLog()
+            let r = Runtime()
+            r.mount(Source(log: log))
+            r.layout(in: CGSize(width: 320, height: 200))
+            let start = r.probeFrames["Date"]!
+            r.pointerDown(at: CGPoint(x: start.midX, y: start.midY))
+            r.pointerMoved(to: CGPoint(x: start.midX + 10, y: start.midY))
+            #expect(!r.beginExternalDrag(at: CGPoint(x: start.midX + 10, y: start.midY)).isEmpty)
+            r.externalDragExited()
+            r.externalDragEnded(dropped: dropped)
+            #expect(!r.isDragging)
+            #expect(Array(log.phases.suffix(2)) == (dropped ? ["ending(copy)", "ended(copy)"] : ["ending(cancel)", "ended(cancel)"]), "\(dropped): \(log.phases)")
+        }
     }
 
     @Test func aDragReleasedOverNothingEndsCancelled() {

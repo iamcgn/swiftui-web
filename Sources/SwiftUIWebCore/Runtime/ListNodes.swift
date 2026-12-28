@@ -1165,12 +1165,26 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     }
 
     /// Ends a reorder: the row lands before the row whose top the drop point passed, among the
-    /// rows of the same `ForEach`.
+    /// rows of the same `ForEach`, or, over the rows of another `ForEach` reordering in its own
+    /// collection of the same container, among those, in that collection (#1199).
     private func finishReorder(at point: CGPoint) {
         defer { pressedRow = nil; reordering = false; dragOffset = 0 }
         guard let index = pressedRow, let owner = elements[index].owner, let move = owner._onMove else { return }
-        let siblings = elements.enumerated().filter { $0.element.kind == .row && $0.element.owner === owner }
         let from = elements[index].offset
+        if owner._reorderCollectionID != nil {
+            let rows = elements.filter { $0.kind == .row && $0.owner != nil }
+            let over = rows.first { $0.frame.minY <= point.y && point.y < $0.frame.maxY }
+                ?? rows.min { abs($0.frame.midY - point.y) < abs($1.frame.midY - point.y) }
+            if let other = over?.owner, other !== owner, other._reorderCollectionID != nil {
+                let theirs = rows.filter { $0.owner === other }
+                let destination = theirs.first { point.y < $0.frame.midY }?.offset ?? theirs.count
+                if owner._reorderAcross(from: from, to: destination, in: other) {
+                    runtime.setNeedsDisplay()
+                    return
+                }
+            }
+        }
+        let siblings = elements.enumerated().filter { $0.element.kind == .row && $0.element.owner === owner }
         var destination = siblings.count
         for (_, element) in siblings where point.y < element.frame.midY {
             destination = element.offset
@@ -1374,6 +1388,17 @@ package protocol _ForEachNodeProviding: AnyObject {
     var _onMove: ((IndexSet, Int) -> Void)? { get }
     /// The `ForEach`'s drop between its rows (`dropDestination`, `onInsert`).
     var _dropInsert: _ForEachDrop? { get }
+    /// The collection its rows reorder in (`reorderable(collectionID:)` in an enabled
+    /// `reorderContainer`), nil when it reorders no other way than `onMove`.
+    var _reorderCollectionID: AnyHashable? { get }
+    /// Moves the row at `from` to before the row at `destination` of `other`'s rows (its end
+    /// past them), in `other`'s collection; false when either does not reorder by collection.
+    func _reorderAcross(from: Int, to destination: Int, in other: any _ForEachNodeProviding) -> Bool
+}
+
+extension _ForEachNodeProviding {
+    package var _reorderCollectionID: AnyHashable? { nil }
+    package func _reorderAcross(from: Int, to destination: Int, in other: any _ForEachNodeProviding) -> Bool { false }
 }
 
 /// `swipeActions`: transparent to layout; adds its set to the ones below it in the chain.
