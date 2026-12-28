@@ -56,11 +56,15 @@ public enum LayoutFixtures {
         Color.red.frame(width: 50, height: 30).probe("box")
     }
 
-    public static let paddingDefault = Fixture("layout/padding-default", size: CGSize(width: 200, height: 100)) {
+    public static let paddingDefault = Fixture("layout/padding-default", size: CGSize(width: 200, height: 100)) { paddingDefaultBody() }
+
+    @MainActor static func paddingDefaultBody() -> some View {
         Color.red.probe("inner").padding().probe("outer")
     }
 
-    public static let paddingEdges = Fixture("layout/padding-edges", size: CGSize(width: 200, height: 100)) {
+    public static let paddingEdges = Fixture("layout/padding-edges", size: CGSize(width: 200, height: 100)) { paddingEdgesBody() }
+
+    @MainActor static func paddingEdgesBody() -> some View {
         Color.red.probe("inner").padding(.leading, 30).padding(.vertical).padding(EdgeInsets(top: 1, leading: 2, bottom: 3, trailing: 4)).probe("outer")
     }
 
@@ -738,7 +742,9 @@ public enum LayoutFixtures {
     /// `containerRelativeFrame` (`layout/container-relative-frame`): with no scroll view around
     /// it, and in scroll views: the whole length, a count with a span and spacing, a closure,
     /// both axes, an alignment, content margins and safe area padding on the scroll view.
-    public static let containerRelativeFrame = Fixture("layout/container-relative-frame", size: CGSize(width: 400, height: 380)) {
+    public static let containerRelativeFrame = Fixture("layout/container-relative-frame", size: CGSize(width: 400, height: 380)) { containerRelativeFrameBody() }
+
+    @MainActor static func containerRelativeFrameBody() -> some View {
         VStack(spacing: 6) {
             Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("rootHalf")
             ScrollView(.horizontal) {
@@ -808,7 +814,9 @@ public enum LayoutFixtures {
     /// (a view drawn past its frame, a size that would go below zero), padding larger than
     /// the room, nil lengths on named edges, insets with mixed signs, and alignment guides
     /// (implicit and explicit) read through padding.
-    public static let paddingForms = Fixture("layout/padding-forms", size: CGSize(width: 440, height: 300)) {
+    public static let paddingForms = Fixture("layout/padding-forms", size: CGSize(width: 440, height: 300)) { paddingFormsBody() }
+
+    @MainActor static func paddingFormsBody() -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 Color.red.frame(width: 40, height: 30).probe("negInner").padding(-8).probe("neg").border(.black)

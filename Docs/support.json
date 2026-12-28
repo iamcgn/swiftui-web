@@ -1206,12 +1206,15 @@
         {
           "api": "padding",
           "status": "partial",
-          "notes": "Layout exact; Tier B (Chromium) within tolerance. Forms measured on macOS 27 (layout/padding-forms, 2026-12-26, 32 probes exact): negative and mixed insets, a size that stops at zero under negative padding, nil lengths, padding larger than the room, guides read through padding. Padding around text measured (2026-12-26, layout/padding-text, 36 probes exact as they were: wrapping inside horizontal padding, baselines through vertical padding). Not measured: iOS.",
+          "notes": "Layout exact; Tier B (Chromium) within tolerance. Forms measured on macOS 27 (layout/padding-forms, 2026-12-26, 32 probes exact): negative and mixed insets, a size that stops at zero under negative padding, nil lengths, padding larger than the room, guides read through padding. Padding around text measured (2026-12-26, layout/padding-text, 36 probes exact as they were: wrapping inside horizontal padding, baselines through vertical padding). iOS 27.2 (2026-12-28, two identical captures): the default length is 16 on every edge and the edge and form fixtures give the macOS frames with 16 in place of the default (ios/layout/padding-default, ios/layout/padding-edges, ios/layout/padding-forms: 2, 2 and 32 probes exact, 0.00 %). Not measured on iOS: padding around text.",
           "fixtures": [
             "layout/padding-default",
             "layout/padding-edges",
             "layout/padding-forms",
-            "layout/padding-text"
+            "layout/padding-text",
+            "ios/layout/padding-default",
+            "ios/layout/padding-edges",
+            "ios/layout/padding-forms"
           ]
         },
         {
@@ -1229,11 +1232,13 @@
         {
           "api": "background / overlay",
           "status": "partial",
-          "notes": "Forms measured on macOS 27 (paint/layer-forms, 2026-12-25): several views in one layer are a group piled on their centre guides as a ZStack's are and aligned as one box (paint/layer-guides, 2026-12-27, with layers aligned on a custom guide), a lone view's alignment guides place it and a group's do not, the content's own guides are where its layer hangs, and borders of every width (default, wide, past half, zero, negative), half-transparent and gradient borders and styles in shapes match; an iPhone is not measured. View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
+          "notes": "Forms measured on macOS 27 (paint/layer-forms, 2026-12-25): several views in one layer are a group piled on their centre guides as a ZStack's are and aligned as one box (paint/layer-guides, 2026-12-27, with layers aligned on a custom guide), a lone view's alignment guides place it and a group's do not, the content's own guides are where its layer hangs, and borders of every width (default, wide, past half, zero, negative), half-transparent and gradient borders and styles in shapes match; iOS 27.2 gives the same frames and pixels (ios/paint/layer-forms 0.01 %, ios/paint/layer-guides 0.00 %, two identical captures, 2026-12-28). View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
           "fixtures": [
             "paint/background-overlay",
             "paint/layer-forms",
-            "paint/layer-guides"
+            "paint/layer-guides",
+            "ios/paint/layer-forms",
+            "ios/paint/layer-guides"
           ]
         },
         {
@@ -1310,9 +1315,10 @@
         {
           "api": "containerRelativeFrame (axes, count/span/spacing, a length closure, alignment)",
           "status": "partial",
-          "notes": "Measured on macOS 27 (layout/container-relative-frame, 2026-12-26; 36 frames exact): lengths from the nearest scroll view's visible size less its content margins and safe area padding, or the window's; a scroll view is the container only along the axes it scrolls (a horizontal length inside a vertical scroll view is the window's), and with both axes asked its length across is zero. Not measured: NavigationSplitView columns, sheets and other containers, iOS",
+          "notes": "Measured on macOS 27 (layout/container-relative-frame, 2026-12-26; 36 frames exact): lengths from the nearest scroll view's visible size less its content margins and safe area padding, or the window's; a scroll view is the container only along the axes it scrolls (a horizontal length inside a vertical scroll view is the window's), and with both axes asked its length across is zero. iOS 27.2 gives the same 36 frames (ios/layout/container-relative-frame, two identical captures, 0.00 %, 2026-12-28). Not measured: NavigationSplitView columns, sheets and other containers",
           "fixtures": [
-            "layout/container-relative-frame"
+            "layout/container-relative-frame",
+            "ios/layout/container-relative-frame"
           ]
         },
         {

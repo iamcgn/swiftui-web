@@ -213,7 +213,9 @@ public enum PaintFixtures {
 
     /// Background, overlay and border forms: several views in one layer, a layer larger than
     /// its content, alignment guides inside a layer, styles in shapes, and borders of every width.
-    public static let layerForms = Fixture("paint/layer-forms", size: CGSize(width: 520, height: 260)) {
+    public static let layerForms = Fixture("paint/layer-forms", size: CGSize(width: 520, height: 260)) { layerFormsBody() }
+
+    @MainActor static func layerFormsBody() -> some View {
         let hole = Path { $0.addRect(CGRect(x: 0, y: 0, width: 70, height: 40)); $0.addRect(CGRect(x: 20, y: 10, width: 30, height: 20)) }
         return VStack(spacing: 14) {
             HStack(spacing: 14) {
@@ -280,7 +282,9 @@ public enum PaintFixtures {
     /// the same two views in a `ZStack` for reference. Row 1: an overlay aligned on a custom
     /// guide: neither side sets it, the content sets it, the layer sets it, both set it; a
     /// background of two views aligned on it.
-    public static let layerGuides = Fixture("paint/layer-guides", size: CGSize(width: 520, height: 180)) {
+    public static let layerGuides = Fixture("paint/layer-guides", size: CGSize(width: 520, height: 180)) { layerGuidesBody() }
+
+    @MainActor static func layerGuidesBody() -> some View {
         let mine = Alignment(horizontal: LayerGuide.column, vertical: .center)
         return VStack(spacing: 24) {
             HStack(spacing: 20) {
