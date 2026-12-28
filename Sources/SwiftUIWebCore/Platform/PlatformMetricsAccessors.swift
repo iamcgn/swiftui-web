@@ -936,6 +936,9 @@ extension PlatformMetrics {
     package static var searchTokenLeading: CGFloat { current.searchTokenLeading }
     package static var searchTokenTextGap: CGFloat { current.searchTokenTextGap }
     package static var searchTokenCornerRadius: CGFloat { current.searchTokenCornerRadius }
+    package static var searchRunTokenTextGap: CGFloat { current.searchRunTokenTextGap }
+    package static var searchRunRestInset: CGFloat { current.searchRunRestInset }
+    package static var searchRunTextLeading: CGFloat { current.searchRunTextLeading }
     package static var searchTokenFill: RGBA { current.searchTokenFill }
     package static var searchScopeBandHeight: CGFloat { current.searchScopeBandHeight }
     package static var searchScopeBandInk: Double { current.searchScopeBandInk }

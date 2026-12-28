@@ -1225,6 +1225,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchTokenLeading: CGFloat = 1.5                             // the first token after the text's start (iOS 27.2; 0 before)
     package var searchTokenTextGap: CGFloat = 4                               // from the last token to the text
     package var searchTokenCornerRadius: CGFloat = 6
+    package var searchRunTokenTextGap: CGFloat = 2.5                         // right to left: from the last token to the text
+    package var searchRunRestInset: CGFloat = 39.5                           // right to left at rest: the first token's left edge from the capsule's
+    package var searchRunTextLeading: CGFloat = 2                            // …and text without tokens starts this much before that
     package var searchTokenFill = RGBA(r: 142, g: 142, b: 147)
     package var searchScopeBandHeight: CGFloat = 36                            // iOS 27.2 (the list starts 36 lower with scopes); 44 before
     package var searchScopeBandInk = 7.0 / 255                                // (248) over white

@@ -438,41 +438,103 @@ struct _IOSSearchBarView: View {
         }
     }
 
+    /// The clear circle that ends a presented field holding text.
+    @ViewBuilder private var clearButton: some View {
+        if presented && !text.isEmpty {
+            Button(action: { source.text.wrappedValue = "" }) {
+                Image(systemName: "xmark")
+                    .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: PlatformMetrics.searchClearDiameter, height: PlatformMetrics.searchClearDiameter)
+                    .background(Circle().fill(PlatformMetrics.searchGlyphsArePrimary ? Color.black : Color(PlatformMetrics.searchTokenFill)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Clear text")
+        }
+    }
+
+    private var magnifier: some View {
+        Image(systemName: "magnifyingglass")
+            .font(.system(size: PlatformMetrics.searchMagnifierSize, weight: PlatformMetrics.searchMagnifierWeight))
+            .foregroundStyle(PlatformMetrics.searchGlyphsArePrimary ? HierarchicalShapeStyle.primary : .secondary)
+            .frame(width: PlatformMetrics.searchTextInset - PlatformMetrics.searchMagnifierInset, alignment: .leading)
+    }
+
+    private var tokenCount: Int { source.tokens?.count() ?? 0 }
+
+    /// Right to left under the system's setting (iOS 27.2, captured twice on a simulator set
+    /// right to left; Docs/elements/Layout.md), a field holding tokens, or text at rest, is one
+    /// run: the tokens in reverse order from the left, then the text. Presented, the run ends
+    /// beside the magnifier, where typed text ends; at rest it starts after the clear circle's
+    /// place at the field's left.
+    private var rightToLeftRun: Bool { rightToLeft && (tokenCount > 0 || (!presented && !text.isEmpty)) }
+
+    /// The text field as wide as its text, so the tokens can sit against it.
+    private var huggingTextField: some View {
+        Text(text).font(.body).lineLimit(1).hidden()
+            .overlay(alignment: .topLeading) {
+                source.textField("")
+                    .textFieldStyle(.plain)
+                    .font(.body)
+                    .focused($focused)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
+            .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
+            .layoutPriority(1)   // before the empty space beside the run
+    }
+
+    @ViewBuilder private var runContent: some View {
+        if !presented { runSpace }
+        huggingTextField
+        if let tokens = source.tokens, tokens.count() > 0 {
+            HStack(spacing: PlatformMetrics.searchTokenGap) {
+                ForEach(Array(tokens.views().enumerated()), id: \.offset) { entry in
+                    _SearchTokenTag(content: entry.element)
+                }
+            }
+            .fixedSize()   // a long text gives way, not the tokens (three tokens and "cherry": the text is cut short)
+            .padding(.leading, text.isEmpty ? 0 : PlatformMetrics.searchRunTokenTextGap)
+            .padding(.trailing, presented ? 0 : PlatformMetrics.searchRunRestInset - (text.isEmpty ? PlatformMetrics.searchTokenLeading : 0))
+        } else if !presented {
+            Color.clear.frame(width: PlatformMetrics.searchRunRestInset - PlatformMetrics.searchRunTextLeading, height: 1)
+        }
+        if presented { runSpace }
+    }
+
+    /// The rest of the field beside the run: a press there focuses the field, as one on the
+    /// left-to-right field's wide text does.
+    private var runSpace: some View {
+        Color.clear.frame(maxWidth: .infinity).frame(height: PlatformMetrics.searchTextLineHeight)
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
+    }
+
     private var field: some View {
         HStack(spacing: 0) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: PlatformMetrics.searchMagnifierSize, weight: PlatformMetrics.searchMagnifierWeight))
-                .foregroundStyle(PlatformMetrics.searchGlyphsArePrimary ? HierarchicalShapeStyle.primary : .secondary)
-                .frame(width: PlatformMetrics.searchTextInset - PlatformMetrics.searchMagnifierInset, alignment: .leading)
-            if let tokens = source.tokens, tokens.count() > 0 {
-                HStack(spacing: PlatformMetrics.searchTokenGap) {
-                    ForEach(Array(tokens.views().enumerated()), id: \.offset) { entry in
-                        _SearchTokenTag(content: entry.element)
+            magnifier
+            if rightToLeftRun {
+                runContent
+            } else {
+                if let tokens = source.tokens, tokens.count() > 0 {
+                    HStack(spacing: PlatformMetrics.searchTokenGap) {
+                        ForEach(Array(tokens.views().enumerated()), id: \.offset) { entry in
+                            _SearchTokenTag(content: entry.element)
+                        }
                     }
+                    .padding(.leading, PlatformMetrics.searchTokenLeading)
+                    .padding(.trailing, PlatformMetrics.searchTokenTextGap)
                 }
-                .padding(.leading, PlatformMetrics.searchTokenLeading)
-                .padding(.trailing, PlatformMetrics.searchTokenTextGap)
+                source.textField(source.prompt ?? "Search")
+                    .textFieldStyle(.plain)
+                    .environment(\._textFieldEndsAtRightEdge, rightToLeft)
+                    .font(.body)
+                    .focused($focused)
+                    .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
             }
-            source.textField(source.prompt ?? "Search")
-                .textFieldStyle(.plain)
-                .environment(\._textFieldEndsAtRightEdge, rightToLeft)
-                .font(.body)
-                .focused($focused)
-                .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
-            if presented && !text.isEmpty {
-                Button(action: { source.text.wrappedValue = "" }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: PlatformMetrics.searchClearDiameter, height: PlatformMetrics.searchClearDiameter)
-                        .background(Circle().fill(PlatformMetrics.searchGlyphsArePrimary ? Color.black : Color(PlatformMetrics.searchTokenFill)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear text")
-            }
+            clearButton
         }
         .padding(.leading, PlatformMetrics.searchMagnifierInset)
-        .padding(.trailing, presented ? PlatformMetrics.searchClearTrailing : PlatformMetrics.searchMagnifierInset)
+        .padding(.trailing, presented ? PlatformMetrics.searchClearTrailing : (rightToLeftRun ? 0 : PlatformMetrics.searchMagnifierInset))
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: PlatformMetrics.searchFieldHeight)
         .background(Capsule().fill(Color(PlatformMetrics.searchFieldFill))

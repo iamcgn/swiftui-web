@@ -182,6 +182,38 @@ private struct Root: View {
         #expect(runtime.probeFrames["list"]?.minY == 116.5)
     }
 
+    /// Right to left, a field holding tokens is one run: the tokens in reverse order from the
+    /// left, then the text; at rest it starts 39.5 into the capsule, presented it ends beside
+    /// the magnifier (iOS 27.2 under the system's right-to-left setting).
+    @Test func tokensRunFromTheLeftInReverseOrderRightToLeft() {
+        func origins(_ runtime: Runtime) -> [String: CGFloat] {
+            var result: [String: CGFloat] = [:]
+            for command in runtime.render(scale: 2).commands {
+                if case .drawText(let string, _, let origin, _) = command, origin.y > 404 { result[string] = origin.x }   // the field's band
+            }
+            return result
+        }
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Fresh"), Fruit(name: "Apple")]
+        model.query = "All"
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, .rightToLeft))
+        // At rest: the second token first, 39.5 into the capsule (28 from the window's edge) and
+        // 4.5 into its tag; the first 3 after its 49 pt tag; the text 2.5 after that.
+        var x = origins(runtime)
+        func near(_ value: CGFloat?, _ expected: CGFloat) -> Bool { value.map { abs($0 - expected) < 0.01 } ?? false }
+        #expect(near(x["Apple"], 28 + 39.5 + 4.5))
+        #expect(near(x["Fresh"], 28 + 39.5 + 49 + 3 + 4.5))
+        #expect(near(x["All"], 28 + 39.5 + 49 + 3 + 49 + 2.5))
+        // Presented (one token, so the 40 pt text fits beside the clear circle): the run ends
+        // where typed text ends, 40.5 before the capsule's right edge, the token 2.5 before the text.
+        model.tokens = [Fruit(name: "Apple")]
+        model.presented = true
+        runtime.layout(in: size)
+        x = origins(runtime)
+        #expect(near(x["All"], 320 - 28 - 40.5 - 40))
+        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 2.5 - 49 + 4.5))
+    }
+
     @Test func keepingTheBarAndTextEntryActivation() {
         struct Kept: View {
             let model: SearchModel
