@@ -77,14 +77,16 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["archery"]?.size == CGSize(width: 16, height: 17.5), "\(r.probeFrames["archery"] as Any)")
         let painted = r.render(scale: 2).commands.map(\.description)
         #expect(painted.count >= 3)   // the archery figure draws the dashed square
-        // The iOS profile keeps the OS 26 sizes for the built-in symbols.
+        // The iOS profile reads the OS 27 sizes too (not the OS 26 table's 13 × 11.5).
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
         let ios = Runtime(environment: environment)
         ios.textEngine = RecordedTextEngine(entries: [:])
         ios.mount(Image(systemName: "star").font(.system(size: 10))._probe("s"))
         ios.layout(in: CGSize(width: 100, height: 100))
-        #expect(ios.probeFrames["s"]?.size == CGSize(width: 13, height: 11.5))
+        let star = try #require(SystemSymbolMetrics.size(named: "star", pointSize: 10, weight: .regular, scale: .medium))
+        #expect(ios.probeFrames["s"]?.size == CGSize(width: star.width, height: star.height), "\(ios.probeFrames["s"] as Any)")
+        #expect(SystemSymbolMetrics.size(named: "star", pointSize: 10, weight: .regular, scale: .medium, legacy: true).map { CGSize(width: $0.width, height: $0.height) } == CGSize(width: 13, height: 11.5))
     }
 
     /// iOS 27.2 lays symbols out at the OS 27 table's sizes (`ios/symbol/classes`,
