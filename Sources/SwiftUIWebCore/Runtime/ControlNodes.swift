@@ -846,21 +846,37 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
 
     // MARK: Interaction
 
-    /// The value at a point on the track: the inverse of `centerX(for:)`, with the same knob
-    /// travel the drawing uses (on iOS the thumb's half width at each end, not the inset).
-    private func value(at point: CGPoint) -> Double {
-        let start: CGFloat, travel: CGFloat
+    /// Where the knob's travel starts and how long it is, in local coordinates: the same travel
+    /// the drawing uses (on iOS the thumb's half width at each end, not the inset).
+    private var knobTravel: (start: CGFloat, length: CGFloat) {
         if PlatformMetrics.sliderFillsWithAccent {
             let width = PlatformMetrics.sliderKnobSize.width
-            start = width / 2
-            travel = max(1, frame.width - width)
-        } else {
-            start = PlatformMetrics.sliderKnobInset
-            travel = max(1, frame.width - 2 * PlatformMetrics.sliderKnobInset)
+            return (width / 2, max(1, frame.width - width))
         }
-        var t = min(max((point.x - start) / travel, 0), 1)
+        return (PlatformMetrics.sliderKnobInset, max(1, frame.width - 2 * PlatformMetrics.sliderKnobInset))
+    }
+
+    /// The value at a point on the track: the inverse of `centerX(for:)`.
+    private func value(at point: CGPoint) -> Double {
+        let travel = knobTravel
+        var t = min(max((point.x - travel.start) / travel.length, 0), 1)
         if rightToLeft { t = 1 - t }
-        var value = view.range.lowerBound + Double(t) * (view.range.upperBound - view.range.lowerBound)
+        return settled(view.range.lowerBound + Double(t) * (view.range.upperBound - view.range.lowerBound))
+    }
+
+    /// The value a grabbed thumb reaches when the finger has moved `dx` points: the value it had
+    /// when grabbed, plus the share of the travel the finger covered (#1364: mapping the drawn,
+    /// whole-point centre back gave a value a step away, so a small drag left could raise it).
+    private func value(grabbed: Double, movedBy dx: CGFloat) -> Double {
+        var share = Double(dx / knobTravel.length)
+        if rightToLeft { share = -share }
+        let range = view.range
+        return settled(min(max(grabbed + share * (range.upperBound - range.lowerBound), range.lowerBound), range.upperBound))
+    }
+
+    /// A value snapped to the slider's step and kept within the reachable values.
+    private func settled(_ raw: Double) -> Double {
+        var value = raw
         if let step = view.step, step > 0 {
             value = view.range.lowerBound + ((value - view.range.lowerBound) / step).rounded() * step
         }
@@ -874,11 +890,11 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         runtime.setNeedsDisplay()
     }
 
-    /// A press that grabbed the thumb: where it started, how far from the thumb's centre, and
-    /// the value then. The thumb then follows the finger by that offset, and a press that ends
-    /// where it began leaves the value as it was (#1343: the thumb's drawn centre is rounded
-    /// to a whole point, so mapping it back could land a step away).
-    private var grab: (startX: CGFloat, offset: CGFloat, value: Double)?
+    /// A press that grabbed the thumb: where it started and the value then. The value then moves
+    /// with the finger from there, so a press that ends where it began leaves it as it was
+    /// (#1343: the thumb's drawn centre is rounded to a whole point, so mapping it back could
+    /// land a step away).
+    private var grab: (startX: CGFloat, value: Double)?
 
     package func pressBegan() {}
     package func pressBegan(at point: CGPoint) {
@@ -891,7 +907,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         view.onEditingChanged.run(true)
         let center = knobCenterX
         if environment._sliderThumbVisibility != .hidden, abs(point.x - center) <= PlatformMetrics.sliderKnobSize.width / 2 {
-            grab = (point.x, point.x - center, view.value.get())
+            grab = (point.x, view.value.get())
             return
         }
         grab = nil
@@ -902,7 +918,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let previousMetrics = PlatformMetrics.select(environment.platformProfile)
         defer { PlatformMetrics.current = previousMetrics }
         if let grab {
-            if point.x == grab.startX { set(grab.value) } else { set(value(at: CGPoint(x: point.x - grab.offset, y: point.y))) }
+            set(point.x == grab.startX ? grab.value : value(grabbed: grab.value, movedBy: point.x - grab.startX))
             return
         }
         set(value(at: point))
