@@ -181,8 +181,7 @@ along `emitterSize.width`; `rectangle`: inside, or on the edge for the `outline`
 in the direction `emissionLongitude` (radians from the x axis, y down as in UIKit), moves
 under `xAcceleration` and `yAcceleration`, and scales, fades, recolours and spins at
 `scaleSpeed`, `alphaSpeed`, the colour speeds and `spin` until `lifetime` is up. Each value
-varies uniformly by its range either side (`emissionRange` either side of the longitude, so
-π emits all round); the random numbers come from the layer's `seed`. The layer's `birthRate`,
+varies uniformly by its range either side; the random numbers come from the layer's `seed`. The layer's `birthRate`,
 `lifetime`, `velocity`, `scale` and `spin` multiply the cells'. A particle draws the cell's
 `contents` CGImage, its size the image's pixels over `contentsScale` times the particle's
 scale, centred on the particle, turned by its angle, at its alpha; `renderMode` `oldestLast`
@@ -194,11 +193,21 @@ clock. A top-level cell's clock is the layer's, from when it starts emitting; a 
 `emitterCells` run on each particle's age, so each particle emits them from where it is (a
 rocket bursting into sparks), nested up to eight deep, even a particle born and dead within
 one frame emitting what it would have in its short life; particles do not take on their parent's
-velocity. A cell's `emissionLatitude` (2026-12-28, modelled, not measured) tilts its direction
-out of the layer's plane; the layer draws its particles flat, as one that doesn't preserve depth
-does, so only the velocity's part in the plane shows: the speed times the latitude's cosine, and
-none at a right angle. Open: depth itself (`preservesDepth`, `emitterZPosition`,
-`zAcceleration` and a range that spreads in a cone rather than a fan).
+velocity.
+
+Particles move in depth (2026-12-28, modelled on Apple's documentation, not measured). A
+cell's direction is `emissionLongitude` in the layer's plane, tilted out of it by
+`emissionLatitude`. `emissionRange` is the half angle of a cone around that direction, with
+every direction in the cone equally likely, so π sends particles every way. Particles are born
+at `emitterZPosition`. A `cuboid` in the `volume` mode spreads them through `emitterDepth`, and
+a `sphere` spreads them through its ball (or over its surface in the `outline` and `surface`
+modes). `zAcceleration` pulls them along z.
+
+A layer that doesn't preserve depth draws its particles flat, where they are in its plane, so
+only the velocity's part in the plane shows. With `preservesDepth`, each particle is drawn
+through the layer's `sublayerTransform` about its anchor. Under perspective a particle coming
+towards the viewer draws larger and further from the centre, and one behind the eye isn't
+drawn. `renderMode` `backToFront` draws the furthest particles first.
 
 ## CADisplayLink (2026-10-09)
 

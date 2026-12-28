@@ -26,6 +26,15 @@
 // speed carries them on from where they are. A `timeOffset` or `beginTime` change that moves
 // the layer's time forward runs the particles on by the difference at once, so a layer can
 // start with its particles already in flight; moving it back leaves them as they are.
+//
+// Particles move in depth too. A cell's direction is `emissionLongitude` in the layer's plane
+// tilted out of it by `emissionLatitude`, and `emissionRange` is the half angle of a cone
+// around that direction (π: every direction). They are born at `emitterZPosition`, spread
+// through `emitterDepth` by a cuboid and through the ball by a sphere in the volume mode, and
+// `zAcceleration` pulls them along z. A flat layer draws them where they are in its plane; with
+// `preservesDepth` they are drawn through the layer's `sublayerTransform` about its anchor, so
+// under perspective the near ones draw larger and further out. `backToFront` draws the
+// furthest first.
 
 #if os(WASI)
 import WebFoundation
@@ -210,6 +219,10 @@ open class CAEmitterLayer: CALayer {
         var colorSpeed: (r: Float, g: Float, b: Float, a: Float)
         /// The fraction of a particle each of its cell's own cells owes so far.
         var owed: [Double] = []
+        /// Its place, speed and acceleration along z (towards the viewer).
+        var z: CGFloat = 0
+        var velocityZ: CGFloat = 0
+        var accelerationZ: CGFloat = 0
     }
 
     /// The living particles, oldest first.
@@ -268,6 +281,8 @@ open class CAEmitterLayer: CALayer {
             p.velocity.dy += p.acceleration.dy * dt
             p.position.x += p.velocity.dx * dt
             p.position.y += p.velocity.dy * dt
+            p.velocityZ += p.accelerationZ * dt
+            p.z += p.velocityZ * dt
             p.scale += p.scaleSpeed * dt
             p.angle += p.spin * dt
             p.color.r += p.colorSpeed.r * Float(elapsed)
@@ -289,7 +304,8 @@ open class CAEmitterLayer: CALayer {
                 // Spread over the active part: the first born ages longest.
                 let bornAt = span.lo + (span.hi - span.lo) * (Double(n) + 0.5) / Double(births)
                 let age = to - bornAt
-                guard var particle = born(cell, at: birthPoint(), age: age) else { continue }
+                let start = birthPoint()
+                guard var particle = born(cell, at: start.point, z: start.z, age: age) else { continue }
                 // Oldest first: the particle ahead of what it has emitted already.
                 let slot = newborn.count
                 emitChildren(of: &particle, from: 0, to: min(age, particle.lifetime), into: &newborn, depth: 1)
@@ -313,12 +329,18 @@ open class CAEmitterLayer: CALayer {
             for n in 0..<births where particles.count + newborn.count < Self.particleLimit {
                 let bornAt = span.lo + (span.hi - span.lo) * (Double(n) + 0.5) / Double(births)
                 let age = parent.age - bornAt
-                guard var child = born(cell, at: Self.position(of: parent, ago: age), age: age) else { continue }
+                guard var child = born(cell, at: Self.position(of: parent, ago: age), z: Self.depth(of: parent, ago: age), age: age) else { continue }
                 let slot = newborn.count
                 emitChildren(of: &child, from: 0, to: min(age, child.lifetime), into: &newborn, depth: depth + 1)
                 if child.age < child.lifetime { newborn.insert(child, at: slot) }
             }
         }
+    }
+
+    /// How far along z a particle was `seconds` ago.
+    static func depth(of particle: Particle, ago seconds: Double) -> CGFloat {
+        let t = CGFloat(seconds)
+        return particle.z - particle.velocityZ * t + particle.accelerationZ * t * t / 2
     }
 
     /// Where a particle was `seconds` ago, under its constant acceleration.
@@ -329,20 +351,19 @@ open class CAEmitterLayer: CALayer {
             y: particle.position.y - particle.velocity.dy * t + particle.acceleration.dy * t * t / 2)
     }
 
-    private func born(_ cell: CAEmitterCell, at position: CGPoint, age: Double) -> Particle? {
+    private func born(_ cell: CAEmitterCell, at position: CGPoint, z: CGFloat, age: Double) -> Particle? {
         let life = Double(max(0, (cell.lifetime + cell.lifetimeRange * random.signed()) * lifetime))
         // One that has already died by now still counts while it has cells of its own: what it
         // emitted in its short life may be alive (the caller drops it after its children).
         guard life > age || (life > 0 && cell.emitterCells?.contains(where: { $0.isEnabled }) == true) else { return nil }
-        let direction = cell.emissionLongitude + cell.emissionRange * CGFloat(random.signed())
-        // Only the part in the layer's plane shows (the layer draws flat).
-        let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity) * CGFloat(_cos(Double(cell.emissionLatitude)))
+        let direction = emissionDirection(cell)
+        let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity)
         let rgba = cell.color.flatMap { RGBA(cgColor: $0) } ?? RGBA(r: 255, g: 255, b: 255)
         func component(_ value: Double, _ range: Float) -> Float { min(1, max(0, Float(value) + range * random.signed())) }
         var particle = Particle(
             cell: cell,
             position: position,
-            velocity: CGVector(dx: speed * CGFloat(_cos(Double(direction))), dy: speed * CGFloat(_sin(Double(direction)))),
+            velocity: CGVector(dx: speed * direction.x, dy: speed * direction.y),
             acceleration: CGVector(dx: cell.xAcceleration, dy: cell.yAcceleration),
             lifetime: life,
             scale: (cell.scale + cell.scaleRange * CGFloat(random.signed())) * CGFloat(scale),
@@ -350,9 +371,14 @@ open class CAEmitterLayer: CALayer {
             spin: (cell.spin + cell.spinRange * CGFloat(random.signed())) * CGFloat(spin),
             color: (component(rgba.red, cell.redRange), component(rgba.green, cell.greenRange), component(rgba.blue, cell.blueRange), component(rgba.alpha, cell.alphaRange)),
             colorSpeed: (cell.redSpeed, cell.greenSpeed, cell.blueSpeed, cell.alphaSpeed))
+        particle.z = z
+        particle.velocityZ = speed * direction.z
+        particle.accelerationZ = cell.zAcceleration
         // Born `age` seconds ago: moved on by then.
         let t = CGFloat(age)
         particle.age = age
+        particle.z += particle.velocityZ * t + particle.accelerationZ * t * t / 2
+        particle.velocityZ += particle.accelerationZ * t
         particle.position.x += particle.velocity.dx * t + particle.acceleration.dx * t * t / 2
         particle.position.y += particle.velocity.dy * t + particle.acceleration.dy * t * t / 2
         particle.velocity.dx += particle.acceleration.dx * t
@@ -363,9 +389,54 @@ open class CAEmitterLayer: CALayer {
         return particle
     }
 
-    /// A point of the emitter shape: the centre for a point, else one on the line, in the
-    /// rectangle or circle (or on its edge for the outline mode).
-    private func birthPoint() -> CGPoint {
+    /// A unit direction for a new particle: the cell's longitude in the plane, tilted out of
+    /// it by its latitude, then turned within the cone of its range (uniform over the cone).
+    private func emissionDirection(_ cell: CAEmitterCell) -> (x: CGFloat, y: CGFloat, z: CGFloat) {
+        let lon = Double(cell.emissionLongitude), lat = Double(cell.emissionLatitude)
+        let axis = (x: _cos(lat) * _cos(lon), y: _cos(lat) * _sin(lon), z: _sin(lat))
+        let range = min(Double.pi, abs(Double(cell.emissionRange)))
+        guard range > 0 else {
+            _ = random.signed()   // the draw the cone would take, so the sequence stays the same
+            return (CGFloat(axis.x), CGFloat(axis.y), CGFloat(axis.z))
+        }
+        // The angle from the axis: its cosine uniform from cos(range) to 1, so every direction
+        // in the cone is as likely; then the turn about the axis.
+        let cosTheta = 1 - Double(random.unit()) * (1 - _cos(range))
+        let sinTheta = max(0, 1 - cosTheta * cosTheta).squareRoot()
+        let phi = Double(random.unit()) * 2 * Double.pi
+        // Two directions square to the axis: along the longitude's turn in the plane, and up
+        // out of it.
+        let side = (x: -_sin(lon), y: _cos(lon), z: 0.0)
+        let up = (x: -_sin(lat) * _cos(lon), y: -_sin(lat) * _sin(lon), z: _cos(lat))
+        let a = sinTheta * _cos(phi), b = sinTheta * _sin(phi)
+        return (CGFloat(axis.x * cosTheta + side.x * a + up.x * b),
+                CGFloat(axis.y * cosTheta + side.y * a + up.y * b),
+                CGFloat(axis.z * cosTheta + side.z * a + up.z * b))
+    }
+
+    /// A point of the emitter shape and its depth: the centre for a point, else one on the
+    /// line, in the rectangle or circle (or on its edge for the outline mode); a cuboid spreads
+    /// it through `emitterDepth` in the volume mode, and a sphere through its ball (on its
+    /// surface for the outline and surface modes).
+    private func birthPoint() -> (point: CGPoint, z: CGFloat) {
+        let z = emitterZPosition
+        if emitterShape == .cuboid, emitterMode == .volume {
+            let point = planePoint()
+            return (point, z + emitterDepth / 2 * CGFloat(random.signed()))
+        }
+        if emitterShape == .sphere, emitterMode != .points {
+            let radius = Double(emitterSize.width) / 2
+            let cosA = Double(random.signed()), azimuth = Double(random.unit()) * 2 * Double.pi
+            let sinA = max(0, 1 - cosA * cosA).squareRoot()
+            let r = emitterMode == .volume ? radius * _pow(Double(random.unit()), 1.0 / 3) : radius
+            let c = emitterPosition
+            return (CGPoint(x: c.x + CGFloat(r * sinA * _cos(azimuth)), y: c.y + CGFloat(r * sinA * _sin(azimuth))), z + CGFloat(r * cosA))
+        }
+        return (planePoint(), z)
+    }
+
+    /// A point of the emitter shape in the layer's plane.
+    private func planePoint() -> CGPoint {
         let c = emitterPosition, w = emitterSize.width, h = emitterSize.height
         switch emitterShape {
         case .line:
@@ -397,16 +468,18 @@ open class CAEmitterLayer: CALayer {
     /// particle at its scale, turned by its angle, at its alpha; oldest last for that order.
     func paintParticles(into list: inout DisplayList, context: PaintContext) {
         startEmitting()
-        let ordered = renderMode == .oldestLast ? Array(particles.reversed()) : particles
+        var ordered = renderMode == .oldestLast ? Array(particles.reversed()) : particles
+        if renderMode == .backToFront { ordered.sort { $0.z < $1.z } }
         if renderMode == .additive { list.append(.beginGroup(opacity: 1)) }
         for particle in ordered {
             guard particle.color.a > 0, particle.scale > 0 else { continue }
             let cell = particle.cell
             #if !canImport(CoreGraphics) || os(WASI)
-            guard let image = cell.contents as? CGImage else { continue }
+            guard let image = cell.contents as? CGImage, let shown = shownPlace(of: particle) else { continue }
             let pixels = cell.contentsScale > 0 ? cell.contentsScale : 1
-            let size = CGSize(width: CGFloat(image.width) / pixels * particle.scale, height: CGFloat(image.height) / pixels * particle.scale)
-            let center = context.absoluteRect(CGRect(origin: particle.position, size: .zero)).origin
+            let size = CGSize(width: CGFloat(image.width) / pixels * particle.scale * shown.factor,
+                              height: CGFloat(image.height) / pixels * particle.scale * shown.factor)
+            let center = context.absoluteRect(CGRect(origin: shown.point, size: .zero)).origin
             let alpha = Double(min(1, particle.color.a))
             if alpha < 1 { list.append(.beginGroup(opacity: alpha)) }
             list.append(.save)
@@ -441,6 +514,21 @@ open class CAEmitterLayer: CALayer {
 }
 
 extension CAEmitterLayer {
+    /// Where a particle is drawn in the layer's plane and how much larger than its own size:
+    /// where it is for a flat layer; with `preservesDepth`, through the sublayer transform
+    /// about the anchor (nil when that puts it behind the eye).
+    func shownPlace(of particle: Particle) -> (point: CGPoint, factor: CGFloat)? {
+        guard preservesDepth, !CATransform3DIsIdentity(sublayerTransform) else { return (particle.position, 1) }
+        let m = sublayerTransform
+        let anchor = CGPoint(x: bounds.minX + bounds.width * anchorPoint.x, y: bounds.minY + bounds.height * anchorPoint.y)
+        let x = particle.position.x - anchor.x, y = particle.position.y - anchor.y, z = particle.z
+        let px = x * m.m11 + y * m.m21 + z * m.m31 + m.m41
+        let py = x * m.m12 + y * m.m22 + z * m.m32 + m.m42
+        let w = x * m.m14 + y * m.m24 + z * m.m34 + m.m44
+        guard w > 1e-6 else { return nil }
+        return (CGPoint(x: px / w + anchor.x, y: py / w + anchor.y), 1 / w)
+    }
+
     /// The colour a particle multiplies its image by, or nil for white (the image as it is).
     static func tint(_ color: (r: Float, g: Float, b: Float, a: Float)) -> RGBA? {
         func clamped(_ value: Float) -> Double { Double(min(1, max(0, value))) }
