@@ -1,0 +1,69 @@
+{
+  "fixture" : "layout\/rtl-list",
+  "frames" : {
+    "closed" : {
+      "height" : 16,
+      "width" : 68,
+      "x" : 227,
+      "y" : 206
+    },
+    "detailLabel" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 260,
+      "y" : 134
+    },
+    "detailRow" : {
+      "height" : 16,
+      "width" : 279,
+      "x" : 16,
+      "y" : 134
+    },
+    "detailValue" : {
+      "height" : 16,
+      "width" : 33.5,
+      "x" : 16,
+      "y" : 134
+    },
+    "list" : {
+      "height" : 320,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "open" : {
+      "height" : 16,
+      "width" : 41,
+      "x" : 241,
+      "y" : 182
+    },
+    "row1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 260,
+      "y" : 14
+    },
+    "row2" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 250,
+      "y" : 38
+    },
+    "row3" : {
+      "height" : 16,
+      "width" : 41.5,
+      "x" : 253.5,
+      "y" : 110
+    },
+    "shown" : {
+      "height" : 16,
+      "width" : 41,
+      "x" : 241,
+      "y" : 182
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 320
+  }
+}

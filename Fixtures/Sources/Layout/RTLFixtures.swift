@@ -284,6 +284,38 @@ public enum RTLFixtures {
         .probe("stack")
     }.platform(.iOS).colorScheme(.dark)
 
+    /// A macOS list right to left: rows, a section header, a detail row and disclosure groups.
+    public static let list = Fixture("layout/rtl-list", size: CGSize(width: 320, height: 320)) {
+        List {
+            Text("Apple").probe("row1")
+            Text("Banana").probe("row2")
+            Section("Fruit") {
+                Text("Cherry").probe("row3")
+                HStack { Text("Detail").probe("detailLabel"); Spacer(); Text("Value").foregroundStyle(.secondary).probe("detailValue") }.probe("detailRow")
+                DisclosureGroup("Fruits", isExpanded: .constant(true)) { Text("Shown").probe("shown") }.probe("open")
+                DisclosureGroup("Vegetables") { Text("Hidden") }.probe("closed")
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("list")
+    }
+
+    /// The iOS inset grouped list right to left, with the same rows.
+    public static let iOSList = Fixture("ios/list/rtl", size: CGSize(width: 320, height: 480)) {
+        List {
+            Text("Apple").probe("row1")
+            Text("Banana").probe("row2")
+            Section("Fruit") {
+                Text("Cherry").probe("row3")
+                HStack { Text("Detail").probe("detailLabel"); Spacer(); Text("Value").foregroundStyle(.secondary).probe("detailValue") }.probe("detailRow")
+                DisclosureGroup("Open", isExpanded: .constant(true)) { Text("Shown").probe("shown") }.probe("open")
+                DisclosureGroup("Closed") { Text("Hidden") }.probe("closed")
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("list")
+    }.platform(.iOS)
+
     /// Stroked shapes right to left: `stroke(style:)` and `stroke(lineWidth:)` make shapes, which
     /// are filled; whether they mirror as their base does shows with a wedge pointing one way.
     public static let stroked = Fixture("layout/rtl-stroked", size: CGSize(width: 240, height: 60)) {
@@ -311,7 +343,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

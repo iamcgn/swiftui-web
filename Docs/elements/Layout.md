@@ -228,6 +228,8 @@ composing the mirrors down the tree gives the measured result. The root and the 
 | `DisclosureGroup` | The chevron is right of the label and points left when closed | `layout/rtl-controls` |
 | A columns `Form` | The labels' column is on the right, the controls left of it | `layout/rtl-form` |
 | `stroke(style:)`, `stroke(lineWidth:)` (the shape), filled | Mirrored as the base shape is | `layout/rtl-stroked` |
+| `List` on macOS | Rows end 25 from the right edge; every separator runs margin to margin (16 to 304 of 320), also under an outline's rows, where left to right they start at the row's text; a disclosure group's chevron is right of its label (collapsed ink 299 to 304, pointing left; expanded 297 to 305), its content 13 further in | `layout/rtl-list` |
+| `List` on iOS (inset grouped) | The left-to-right list mirrored: separators from the card's left inset (36) to the row's text (284, or 264 under a disclosure group's content); the disclosure chevron at the row's left end, pointing left when closed | `ios/list/rtl` |
 | iOS switch | The 63 pt capsule starts at the 61 pt frame's left edge in both directions (20 … 83 on a frame at 20 … 81); only the knob changes ends | `ios/dark/rtl-controls` |
 | iOS rounded text field | Latin text stays at the left edge | `ios/dark/rtl-controls` |
 
@@ -240,6 +242,17 @@ The controls' rows were captured on 2026-12-27 (macOS 27.0.1 and iOS 27.2, two i
 captures each). Frames are exact; Tier C `layout/rtl-controls` 0.48 % (1.29 % before the pickers
 and the disclosure chevron mirrored), `layout/rtl-form` 0.43 %, `layout/rtl-radio` 0.65 %,
 `layout/rtl-stroked` 0.00 %, `ios/dark/rtl-controls` 0.20 % (0.54 %).
+
+Lists (2026-12-27, two identical captures each on macOS 27.0.1 and iOS 27.2): a list paints its
+separators and outline chevrons itself, so it mirrors them itself. `ios/list/rtl` 0.51 % to
+0.46 % with exact frames (the separators and chevrons were on the left-to-right sides);
+`layout/rtl-list` 0.88 % with exact frames (the count is text and chevron ink; the separators
+are too light to count and are checked by their runs: 16 to 304 on every row). A probe on a
+closed disclosure group in a list reports its label, as Apple's does (it reported an empty
+frame). Not matched: on macOS Apple's collapsed chevron is half a point right of the mirror
+image of the left-to-right one and the expanded one a point left of it; ours are the plain
+mirror image. Not measured: explicit `listRowSeparatorLeading` guides right to left, a
+navigation link row's chevron, swipe actions, the sidebar style.
 
 ## Not yet covered
 
