@@ -512,8 +512,21 @@ twice, identical; 3.83 % of pixels before, 0.69 % now):
 | `LineMark` with `position(by:)` | the line through the middles of its shares (a line with a `series` alone is not moved: `charts/across-forms`) | not moved |
 
 What is left of the 0.69 % is half a point at the edges of the thin bars on the continuous
-axis. Not measured: a ratio or an inset span on a continuous axis (ours: of the automatic
-extent), dodged areas (not moved), iOS.
+axis. Not measured: iOS.
+
+What that left (macOS 27.0.1, `charts/dodge-more`, 2026-12-27, four charts captured twice,
+identical; 8.40 % of pixels before, 0.32 % now):
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A continuous axis, `span: .ratio(0.5)` | the bars are not dodged: both at the value, at the automatic extent (8 pt), one over the other | two thin bars side by side |
+| The same, `span: .inset(2)` | the span is the insets taken off nothing, 4 pt the other way round: 1.4 pt bars centred a point after the value (the first) and a point before it (the second) | two thin bars side by side, the first before |
+| The same, `width: .fixed(4)` with `span: .fixed(24)` | 4 pt bars in the middles of the span's shares, 6 pt before and after the value | the bars next to each other at the value |
+| `AreaMark` with `position(by:)` on a band axis | each area through the middles of its shares, as a line: 9.33 pt before and after the middles of 53.33 pt bands | not moved |
+
+Not measured: spans on a continuous y axis (bars along it: a ratio or an inset is of the
+automatic extent), a ratio or inset width with a span on a continuous axis, stacked dodged
+areas, iOS.
 
 Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
 identical; 6.67 % of pixels before, 0.22 % now):
@@ -533,7 +546,7 @@ A span is `.fixed` points, a `.ratio` of the band or the band less an `.inset` o
 on a symmetric log scale now go while two ticks are nearer than 13 pt (a label's line; the
 measurements put the limit between 11.4 and 13.6).
 
-Not measured: a span on a continuous axis (ours leaves it alone), an inset span, iOS.
+Not measured: iOS (spans on a continuous axis and inset spans are above, `charts/dodge-spans` and `charts/dodge-more`).
 
 A chart's own size (macOS 27.0.1, `charts/chart-sizes`, 2026-12-27, captured twice, identical;
 also read from real SwiftUI with a `Layout` that asks its subview): a chart answers what it

@@ -210,6 +210,25 @@ private let plotSales = [
         #expect(plain.count == 2 && plain[0].height > plain[1].height * 2.9 && abs(plain[0].maxY - plain[1].maxY) < 0.01, "\(plain)")
     }
 
+    /// `charts/dodge-more`: on a continuous axis a ratio span leaves the bars undodged, an
+    /// inset span turns them round, and a fixed span holds bars of a fixed width.
+    @Test func spansOnAContinuousAxis() {
+        func bars(width: MarkDimension = .automatic, span: MarkDimension) -> [CGRect] {
+            fills(Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    BarMark(x: .value("X", Double(index)), y: .value("Y", 2), width: width).position(by: .value("Kind", "a"), span: span)
+                    BarMark(x: .value("X", Double(index)), y: .value("Y", 1), width: width).position(by: .value("Kind", "b"), span: span)
+                }
+            })
+        }
+        let ratio = bars(span: .ratio(0.5))
+        #expect(ratio.count == 6 && abs(ratio[2].midX - ratio[3].midX) < 0.01 && abs(ratio[2].width - ratio[3].width) < 0.01 && ratio[2].width > 4, "\(ratio)")
+        let inset = bars(span: .inset(2))
+        #expect(inset.count == 6 && abs(inset[2].midX - inset[3].midX - 2) < 0.01 && abs(inset[2].width - 1.4) < 0.01, "\(inset)")
+        let fixed = bars(width: .fixed(4), span: .fixed(24))
+        #expect(fixed.count == 6 && abs(fixed[3].midX - fixed[2].midX - 12) < 0.01 && fixed.allSatisfy { abs($0.width - 4) < 0.01 }, "\(fixed)")
+    }
+
     /// `charts/legend-mixes`: rows break by the entries' own widths, then every column is as
     /// wide as its widest entry, and a row carried past the edge does not widen the legend.
     @Test func aWrappedLegendsColumnsAreAsWideAsTheirWidestEntry() {

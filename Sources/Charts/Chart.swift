@@ -1314,6 +1314,31 @@ package struct _ChartPainter {
                     // A span given with the dodge is the room the marks share, of the band
                     // (measured, `charts/mark-odds`: a 30 pt span holds two 10.5 pt bars 15 pt
                     // apart; half of a 58.67 pt band, two 10.3 pt bars).
+                    // On a continuous axis there is no band for a span to be of: a ratio is of
+                    // nothing and an inset comes off nothing, so the bars of a ratio span are
+                    // undodged at their automatic extent, over each other, and those of an inset
+                    // span share twice the inset the other way round, the first value's bar
+                    // after the second's; a fixed span holds bars of a fixed width in its shares
+                    // (measured, `charts/dodge-more`: `.ratio(0.5)`, two 8 pt bars at the
+                    // value; `.inset(2)`, 1.4 pt bars centred a point after and before it;
+                    // `.fixed(24)` with `width: .fixed(4)`, 4 pt bars 6 pt before and after).
+                    if !model.x.isNominal, r.dodgeSpan != .automatic, let middle = geometry.x(model, xv) {
+                        let span: CGFloat
+                        switch r.dodgeSpan {
+                        case .fixed(let points): span = points
+                        case .inset(let inset): span = -2 * inset
+                        case .automatic, .ratio: span = 0
+                        }
+                        let share = span / CGFloat(dodges.count)
+                        let own: CGFloat
+                        if case .fixed(let fixed)? = r.width { own = fixed }
+                        else if share == 0 { own = rect.width }
+                        else { own = Self.dodgedSize(r.width, share: abs(share), nominal: true) }
+                        let centre = middle - span / 2 + (CGFloat(index) + 0.5) * share
+                        rect = r.edges.applied(to: CGRect(x: centre - own / 2, y: rect.minY, width: own, height: rect.height).offsetBy(dx: r.offset.width, dy: r.offset.height))
+                        withOpacity(r, frame: rect) { ctx in fillBar(rect, for: r, towards: yEnd <= yStart ? .top : .bottom, in: ctx) }
+                        return rect
+                    }
                     if let shared = dodgeSpan(r, geometry: geometry, scale: model.x, along: plot.width, start: plot.minX, value: xv, axis: .horizontal) {
                         rect = CGRect(x: shared.lowerBound, y: rect.minY, width: shared.upperBound - shared.lowerBound, height: rect.height)
                     }
@@ -1424,8 +1449,9 @@ package struct _ChartPainter {
 
     private func dodgeSpan(_ r: _MarkRecord, geometry: _ChartGeometry, scale: _Scale, along: CGFloat, start: CGFloat, value: _PlotValue, axis: Axis) -> ClosedRange<CGFloat>? {
         // On a continuous axis the room is about the value (measured, `charts/dodge-spans`:
-        // a 24 pt span holds two 8.4 pt bars 12 pt apart); a ratio or an inset there is of
-        // the automatic extent (not measured).
+        // a 24 pt span holds two 8.4 pt bars 12 pt apart). Bars across a continuous x axis
+        // with a span do not come here (`charts/dodge-more`); for bars along a continuous y
+        // axis a ratio or an inset is of the automatic extent (not measured).
         guard r.dodgeSpan != .automatic,
               let (a, b) = geometry.bandExtent(scale, along: along, start: start, value: value, dimension: scale.isNominal ? .ratio(1) : nil, inside: false, records: model.records, axis: axis) else { return nil }
         let band = abs(b - a), middle = (a + b) / 2
@@ -1664,11 +1690,13 @@ package struct _ChartPainter {
             let top = (r.yEnd ?? r.y).flatMap { geometry.y(model, $0) }
             guard let y = top else { continue }
             // A dodged line runs through the middles of its shares (`charts/dodge-spans`).
-            let dodged = kind == .line && r.positioned ? dodgedOffset(r, scale: model.x, value: xv, along: plot.width) : 0
+            // So does a dodged area, its lower edge with it (`charts/dodge-more`: two areas in
+            // 53.33 pt bands start 9.33 pt before and after the bands' middles).
+            let dodged = (kind == .line || kind == .area) && r.positioned ? dodgedOffset(r, scale: model.x, value: xv, along: plot.width) : 0
             points.append(CGPoint(x: x + dodged + r.offset.width, y: y + r.offset.height))
             pointRecords.append(r)
             let low = r.yStart.flatMap { geometry.y(model, $0) } ?? (model.y.isNominal ? plot.maxY : (geometry.y(model, .number(0)) ?? plot.maxY))
-            lows.append(CGPoint(x: x + r.offset.width, y: min(max(low, plot.minY), plot.maxY) + r.offset.height))
+            lows.append(CGPoint(x: x + dodged + r.offset.width, y: min(max(low, plot.minY), plot.maxY) + r.offset.height))
         }
         guard !points.isEmpty else { return nil }
         // A band across x is curved along y: both its edges are the method's curve with the
