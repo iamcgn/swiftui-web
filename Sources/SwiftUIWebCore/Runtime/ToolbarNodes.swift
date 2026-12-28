@@ -489,10 +489,18 @@ struct _ToolbarScopeRowView: View {
 struct _IOSBarItemsView: View {
     let items: [_ToolbarItemData]
 
-    private func pills(_ group: ToolbarItemPlacement.Group) -> some View {
-        ForEach(Array(items.enumerated()).filter { $0.element.placement.iOSGroup == group }, id: \.offset) { entry in
-            _IOSBarItem(item: entry.element, glass: group != .principal)
-                .fixedSize(horizontal: true, vertical: false)
+    @ViewBuilder private func pills(_ group: ToolbarItemPlacement.Group) -> some View {
+        let side = items.filter { $0.placement.iOSGroup == group }
+        // Items next to each other on one side share a capsule as a group's buttons do
+        // (ios/nav/toolbar-groups: "Bold" and a plus, 16 apart on one capsule). A prominent
+        // item beside others is not measured: those keep a capsule each.
+        if group != .principal, side.count > 1, !side.contains(where: { $0.placement.isProminentOnIOS }) {
+            _IOSBarRun(items: side).fixedSize(horizontal: true, vertical: false)
+        } else {
+            ForEach(Array(side.enumerated()), id: \.offset) { entry in
+                _IOSBarItem(item: entry.element, glass: group != .principal)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
         }
     }
 
@@ -512,6 +520,26 @@ struct _IOSBarItemsView: View {
         .padding(.top, PlatformMetrics.navigationBarItemTop)
         .frame(maxHeight: .infinity, alignment: .top)
         .font(.body)
+    }
+}
+
+/// Several toolbar items on one capsule of glass, 16 apart, each in the grouped button style.
+struct _IOSBarRun: View {
+    let items: [_ToolbarItemData]
+    var outset = PlatformMetrics.navigationBarGlassOutset
+
+    var body: some View {
+        HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
+            ForEach(Array(items.enumerated()), id: \.offset) { entry in
+                entry.element.view
+                    .buttonStyle(_IOSBarButtonStyle(prominent: false, grouped: true, held: entry.element.placement == .cancellationAction))
+                    .font(.body)
+                    .imageScale(.large)
+                    .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
+            }
+        }
+        .frame(minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
+        .background(_IOSBarGlass(pressed: false, verticalOutset: outset.height, horizontalOutset: outset.width))
     }
 }
 
@@ -561,13 +589,14 @@ struct _IOSBarButtonStyle: ButtonStyle {
         let label = configuration.label.fontWeight(prominent ? .semibold : held ? nil : PlatformMetrics.navigationBarItemWeight)
             .fixedSize(horizontal: true, vertical: false)
         // A title keeps 12 either side; a symbol alone is centred in the 36 pt frame, and in a
-        // group takes its width and 6.75 either side (a title in a group is not measured: 12).
+        // group takes its width and 6.75 either side; a title in a group keeps 7 either side
+        // in a cell at least 36 wide (ios/nav/toolbar-groups: "All" in 36, "Red" in its width + 14).
         let image = configuration._labelIsImage
         return Group {
             if grouped {
                 label
-                    .padding(.horizontal, image ? PlatformMetrics.navigationBarGroupItemPadding : PlatformMetrics.navigationBarItemPadding)
-                    .frame(minHeight: height, maxHeight: height)
+                    .padding(.horizontal, image ? PlatformMetrics.navigationBarGroupItemPadding : PlatformMetrics.navigationBarGroupTitlePadding)
+                    .frame(minWidth: image ? nil : height, minHeight: height, maxHeight: height)
             } else {
                 label
                     .padding(.horizontal, image ? 0 : PlatformMetrics.navigationBarItemPadding)
@@ -586,6 +615,7 @@ struct _IOSBarButtonStyle: ButtonStyle {
 struct _IOSBarGlass: View {
     let pressed: Bool
     let verticalOutset: CGFloat
+    var horizontalOutset = PlatformMetrics.navigationBarGlassOutset.width
 
     var body: some View {
         GeometryReader { proxy in
@@ -603,7 +633,7 @@ struct _IOSBarGlass: View {
                                    startPoint: .leading, endPoint: .trailing),
                     lineWidth: 0.5))
         }
-        .padding(.horizontal, -PlatformMetrics.navigationBarGlassOutset.width)
+        .padding(.horizontal, -horizontalOutset)
         .padding(.vertical, -verticalOutset)
     }
 }
@@ -616,6 +646,18 @@ struct _IOSBottomBarItemsView: View {
     let items: [_ToolbarItemData]
 
     var body: some View {
+        // Items that do not space themselves are one capsule in the middle of the bar, its
+        // glass 6.5 past the frame's sides (ios/nav/toolbar-groups: 84.5 to 235.5 of 320).
+        if !items.isEmpty, !items.contains(where: { $0.spacesItself || $0.placement.isProminentOnIOS }), items.count > 1 || items[0].isGroup {
+            _IOSBarRun(items: items, outset: CGSize(width: PlatformMetrics.bottomBarGroupGlassOutset, height: PlatformMetrics.bottomBarGlassOutset))
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        } else {
+            spaced
+        }
+    }
+
+    private var spaced: some View {
         HStack(spacing: PlatformMetrics.navigationBarItemSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { entry in
                 // A bottom bar's group is its row: every button keeps its own capsule.

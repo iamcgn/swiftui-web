@@ -1150,6 +1150,30 @@ public enum IOSFixtures {
     }.platform(.iOS)
 
     /// Toolbar items by placement under an inline title: a text button leading, two symbol
+    /// Bar items that share a group or stand side by side (iOS 27.2): titles in one group,
+    /// separate items next to each other, and a bottom bar's group without a spacer.
+    public static let toolbarGroups = Fixture("ios/nav/toolbar-groups", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        Button("All") {}
+                        Button("Red") {}
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Bold") {} }
+                    ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "plus") } }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("First") {}
+                        Button("Second") {}
+                    }
+                }
+                #endif
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
     /// buttons trailing, and a bottom bar with a button at either end.
     public static let toolbarItems = Fixture("ios/nav/toolbar-items", size: CGSize(width: 320, height: 300)) {
         NavigationStack {
@@ -1211,7 +1235,7 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [pickerPalette, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [pickerPalette, toolbarGroups, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

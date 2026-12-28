@@ -1141,6 +1141,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBarGlassShadowAlpha = 0.03
     package var navigationBarTitleGap: CGFloat = 11.5                      // an inline title that does not fit centred starts this far after the leading glass (80 after 68.5)
     package var bottomBarItemInset: CGFloat = 32                           // the bottom bar's frames from the window's sides (glass at 27.5)
+    package var navigationBarGroupTitlePadding: CGFloat = 7                // a title sharing a capsule: 7 either side, the cell at least 36 wide
+    package var bottomBarGroupGlassOutset: CGFloat = 6.5                   // a bottom bar's shared capsule reaches 6.5 past its buttons' sides
     package var bottomBarGlassOutset: CGFloat = 6                          // the bottom bar's glass is 48 high
     // A navigation stack inside a sheet (ios/sheet/nav): its bar, title and items sit 5.5 lower
     // than at the window's top (the row under an inline untitled bar at 104.5 from the card's

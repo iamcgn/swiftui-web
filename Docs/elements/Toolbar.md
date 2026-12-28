@@ -188,8 +188,20 @@ Held: a cancellation action's title is medium on iOS 27.2 too (the `ios/sheet/na
 text metrics record that string at the regular weight only, and regenerating that file needs
 the user's approval. The new fixtures use strings already recorded at the medium weight.
 
-Not measured: a title inside a group (kept at 12 either side), separate `ToolbarItem`s next to
-each other at one placement (kept on a capsule each, 8 apart), the distance at which a title
+Groups and neighbours (`ios/nav/toolbar-groups`, iOS 27.2, two identical captures, 2026-12-27):
+
+| Case | Apple | Here |
+|---|---|---|
+| Titles in a `ToolbarItemGroup` ("All", "Red") | one capsule 15.5 to 121; each title in a cell of its width plus 7 either side, at least 36 wide, cells 16 apart ("All" ink 28.5 to 46.5, "Red" 80.5 to 108.5) | the same (was a title's 12 either side: 15.5 to 139) |
+| Separate `ToolbarItem`s side by side at one placement ("Bold", a plus) | one shared capsule, 193 to 304.5, laid out as a group's buttons | the same (was a capsule each, 8 apart) |
+| A bottom bar group without a spacer ("First", "Second") | one capsule in the middle of the bar, 84.5 to 235.5 of 320: the same cells, the glass 6.5 past them at the sides and 6 above and below | the same (was two capsules from the leading inset) |
+
+`ios/nav/toolbar-groups` 1.96 % to 0.27 %. Whether a bottom bar's items space themselves is
+read off their content's type (a `Spacer` in it); a spacer hidden inside a custom view is not
+seen and such a bar is centred.
+
+Not measured: a prominent (confirmation) item beside others (kept on a capsule of its own),
+the distance at which a title
 leaves the centre (taken as the same 11.5), a title beside a back button, a principal item that
 does not fit between the groups, and the glass while pressed.
 

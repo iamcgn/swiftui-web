@@ -79,6 +79,9 @@ public struct _ToolbarItemData: @unchecked Sendable {
     /// the bar mounts the item (an `environment(\.editMode, …)` outside `toolbar` reaches its
     /// `EditButton`, as in SwiftUI).
     package var environment: EnvironmentValues?
+    /// Whether the item's content holds a `Spacer` (read off its type): an iOS bottom bar whose
+    /// items do not space themselves is one centred capsule (ios/nav/toolbar-groups).
+    package var spacesItself = false
 }
 
 /// Gives a toolbar item the environment captured where its `toolbar` modifier sits, keeping
@@ -157,7 +160,7 @@ public struct ToolbarItem<ID: Hashable, Content: View>: ToolbarContent, Customiz
     package var showsByDefault = true
 
     public var body: Never { return fatalError("ToolbarItem has no body") }
-    nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: id.map { AnyHashable($0) }, placement: placement, view: AnyView(content), isGroup: false, showsByDefault: showsByDefault)] } }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: id.map { AnyHashable($0) }, placement: placement, view: AnyView(content), isGroup: false, showsByDefault: showsByDefault, spacesItself: String(reflecting: Content.self).contains("Spacer"))] } }
 }
 
 /// A group of items sharing a placement: every view in the group is its own item.
@@ -180,7 +183,7 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent, CustomizableToolb
     }
 
     public var body: Never { return fatalError("ToolbarItemGroup has no body") }
-    nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(content), isGroup: true)] } }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(content), isGroup: true, spacesItself: String(reflecting: Content.self).contains("Spacer"))] } }
 }
 
 /// A labeled toolbar item group's content: a control group of the content under the label.
