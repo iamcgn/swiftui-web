@@ -74,7 +74,7 @@ public struct Button<Label: View>: View {
                 .layoutValue(key: _ButtonRoleKey.self, value: role)
         } else {
             let configuration = ButtonStyleConfiguration(
-                label: ButtonStyleConfiguration.Label(AnyView(label)), isPressed: isPressed, role: role)
+                label: ButtonStyleConfiguration.Label(AnyView(label)), isPressed: isPressed, role: role, _labelIsImage: Label.self == Image.self)
             // The role travels as a layout value for layouts that order or hide actions by it (iOS alerts).
             _ButtonHost(action: action, isPressed: $isPressed, label: AnyView(style.makeBodyErased(configuration)))
                 .layoutValue(key: _ButtonRoleKey.self, value: role)
@@ -193,6 +193,9 @@ public struct ButtonStyleConfiguration {
     public let label: Label
     public let isPressed: Bool
     public let role: ButtonRole?
+    /// Whether the button's label is an `Image` alone: an iOS bar button sizes a symbol
+    /// differently from a title (`_IOSBarButtonStyle`).
+    package var _labelIsImage = false
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all buttons

@@ -110,6 +110,30 @@ public enum LayoutFixtures {
         .probe("vstack")
     }
 
+    /// Dividers under the modifiers apps use to colour them, on iOS (macOS: `layout/divider-forms`).
+    @MainActor @ViewBuilder private static func styledDividers() -> some View {
+        VStack(spacing: 14) {
+            Divider().probe("plain")
+            Divider().foregroundStyle(.red).probe("foregroundStyle")
+            Divider().foregroundColor(.blue).probe("foregroundColor")
+            Divider().tint(.red).probe("tint")
+            Divider().background(Color.red).probe("background")
+            Divider().overlay(Color.blue).probe("overlay")
+            Divider().opacity(0.5).probe("opacity")
+            Divider().frame(height: 4).background(Color.green).probe("tall")
+            HStack(spacing: 14) {
+                Divider().probe("vertical")
+                Divider().foregroundStyle(.red).probe("verticalStyle")
+                Divider().overlay(Color.blue).probe("verticalOverlay")
+            }
+            .frame(height: 30)
+        }
+        .padding(20)
+        .probe("stack")
+    }
+
+    public static let iOSDividerStyled = Fixture("ios/divider/styled", size: CGSize(width: 200, height: 240)) { styledDividers() }.platform(.iOS)
+
     /// What a stack and a fixed frame do to the distances of the texts inside them: a row of
     /// texts, a row with a plain view among them, and texts in frames of a set height or width,
     /// each between dividers.
@@ -1194,7 +1218,7 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    public static let all: [Fixture] = [iOSDividerStyled, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/list\/rtl",
+  "frames" : {
+    "closed" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 448.75
+    },
+    "detailLabel" : {
+      "height" : 24.5,
+      "width" : 44,
+      "x" : 240,
+      "y" : 280.75
+    },
+    "detailRow" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 280.75
+    },
+    "detailValue" : {
+      "height" : 24.5,
+      "width" : 42,
+      "x" : 36,
+      "y" : 280.75
+    },
+    "list" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "open" : {
+      "height" : 24.5,
+      "width" : 51.5,
+      "x" : 212.5,
+      "y" : 392.75
+    },
+    "row1" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 239.5,
+      "y" : 50.75
+    },
+    "row2" : {
+      "height" : 24.5,
+      "width" : 57,
+      "x" : 227,
+      "y" : 106.75
+    },
+    "row3" : {
+      "height" : 24.5,
+      "width" : 52,
+      "x" : 232,
+      "y" : 224.75
+    },
+    "shown" : {
+      "height" : 24.5,
+      "width" : 51.5,
+      "x" : 212.5,
+      "y" : 392.75
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}

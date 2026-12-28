@@ -52,6 +52,22 @@ private struct FruitPicker: View {
         #expect(node(runtime).view.selected != AnyHashable(1) && node(runtime).view.selected != AnyHashable(2))
     }
 
+    /// picker/palette (macOS 27.0.1): outside a menu the palette style is the segmented
+    /// control, and symbol-only segments are the widest symbol plus 10.
+    @Test func paletteIsSegmentedAndSymbolSegmentsAreNarrow() {
+        let runtime = Runtime()
+        runtime.mount(Picker("Fruit", selection: .constant(2)) {
+            Image(systemName: "leaf").tag(1); Image(systemName: "moon").tag(2); Image(systemName: "star").tag(3)
+        }.pickerStyle(.palette).labelsHidden())
+        runtime.layout(in: size)
+        let picker = node(runtime)
+        #expect(picker.view.style == .segmented)
+        let frames = picker.options.map(\.frame)
+        #expect(frames.count == 3 && frames[0].width == frames[1].width && frames[1].minX == frames[0].maxX)
+        let widest = picker.options.compactMap { $0.shown?.sizeThatFits(ProposedViewSize(width: nil, height: nil)).width }.max() ?? 0
+        #expect(abs(frames[0].width - (widest + PlatformMetrics.segmentImagePadding)) < 0.01, "\(frames) \(widest)")
+    }
+
     @Test func optionalTagsMatchAnOptionalSelection() {
         let model = Sources()
         let runtime = Runtime()
