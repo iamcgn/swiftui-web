@@ -41,6 +41,32 @@ import Charts
         return (runtime, runtime.render(scale: 2).commands)
     }
 
+    /// `charts/dodge-sides`: dodged marks stack with their own group only.
+    @Test func dodgedMarksStackInTheirGroup() {
+        let bars = _ChartModel(records: records {
+            BarMark(x: .value("X", 1.0), y: .value("Y", 1.0)).position(by: .value("Kind", "b"))
+            BarMark(x: .value("X", 1.0), y: .value("Y", 2.0)).position(by: .value("Kind", "b"))
+            BarMark(x: .value("X", 1.0), y: .value("Y", 5.0)).position(by: .value("Kind", "a"))
+        }, configuration: _ChartConfiguration())
+        #expect(bars.records.map { $0.yEnd?.number ?? $0.y?.number } == [1, 3, 5])
+        let areas = _ChartModel(records: records {
+            AreaMark(x: .value("X", "K"), y: .value("Y", 3.0), series: .value("S", "a")).position(by: .value("Kind", "a"))
+            AreaMark(x: .value("X", "K"), y: .value("Y", 1.0), series: .value("S", "b")).position(by: .value("Kind", "b"))
+        }, configuration: _ChartConfiguration())
+        #expect(areas.records.map { $0.yStart?.number ?? 0 } == [0, 0])
+    }
+
+    /// `charts/plot-axes-more`: rules at y values alone have no x axis; with an x domain of
+    /// the app's the axis is kept.
+    @Test func rulesAlongOneAxisHaveNoOther() {
+        let rules = Chart { RuleMark(y: .value("Y", 2)); RuleMark(y: .value("Y", 5)) }
+        let labels = drawn(render(rules).1)
+        #expect(labels.contains("2") || labels.contains("4"), "\(labels)")
+        #expect(!labels.contains("0.5") && !labels.contains("1"), "\(labels)")
+        let fixed = drawn(render(rules.chartXScale(domain: 0...1)).1)
+        #expect(fixed.contains("0.5"), "\(fixed)")
+    }
+
     @Test func marksCollectIntoRecords() {
         let out = records {
             BarMark(x: .value("Month", "Jan"), y: .value("Sales", 42))
@@ -895,6 +921,22 @@ import Charts
         #expect(Set(lines.compactMap(\.styleSeries)) == ["A", "B", "C"])
         let mapped = model { $0.lineStyles = [("B", StrokeStyle(lineWidth: 3, dash: [6, 3]))] }.records.filter { $0.kind == .line }
         #expect(mapped[1].lineStyle?.lineWidth == 3 && mapped[1].lineStyle?.dash == [6, 3] && mapped[0].lineStyle?.dash == [])
+    }
+
+    /// `charts/title-fonts`: a title's strip is its text's line in whole points, nothing added
+    /// (a 25.5 pt `title2` line takes 26, a 16 pt subheadline line 16).
+    @Test func aTitlesStripIsItsOwnLine() {
+        func plot(_ height: CGFloat, _ position: AnnotationPosition) -> CGRect {
+            var rect = CGRect(x: 0, y: 0, width: 288, height: 120)
+            var configuration = _AxisConfiguration()
+            configuration.labelPosition = position
+            _ = _AxisTitleSlot(axis: .horizontal, configuration: configuration, size: CGSize(width: 49, height: height), yAxisLeading: false, padded: false, taking: &rect)
+            return rect
+        }
+        #expect(plot(25.5, .top) == CGRect(x: 0, y: 34, width: 288, height: 86))
+        #expect(plot(25.5, .bottom) == CGRect(x: 0, y: 0, width: 288, height: 86))
+        #expect(plot(16, .top) == CGRect(x: 0, y: 24, width: 288, height: 96))
+        #expect(plot(15, .leading) == CGRect(x: 23, y: 0, width: 265, height: 120))
     }
 
     /// Axis titles take strips off the chart's edges as Swift Charts' do (measured, `charts/titles`).

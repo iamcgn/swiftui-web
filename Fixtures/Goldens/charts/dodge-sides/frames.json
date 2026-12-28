@@ -1,0 +1,45 @@
+{
+  "fixture" : "charts\/dodge-sides",
+  "frames" : {
+    "insetWidth" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 118
+    },
+    "ratioWidth" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 118
+    },
+    "sideways" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "sidewaysFixed" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 10
+    },
+    "sidewaysRatio" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 10
+    },
+    "stackedAreas" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 228,
+    "width" : 516
+  }
+}

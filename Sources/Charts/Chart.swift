@@ -90,10 +90,27 @@ public struct ChartProxy {
 /// The chart's body: the plot canvas and the legend.
 struct _ChartBody: View {
     let records: [_MarkRecord]
-    @Environment(\._chartConfiguration) private var configuration
+    @Environment(\._chartConfiguration) private var givenConfiguration
+    /// The chart's configuration, an axis hidden when the marks are rules with no value along it and
+    /// the app gave it no domain: rules across the plot at y values alone have no x axis, and the
+    /// plot runs down to where its labels would end (`charts/plot-axes-more`).
+    private var configuration: _ChartConfiguration {
+        var configuration = givenConfiguration
+        let marks = records.filter { $0.kind != .sector }
+        // Only rules are measured; the other marks keep both axes.
+        guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
+        if configuration.xDomain == nil, !marks.contains(where: { $0.x != nil || $0.xStart != nil || $0.xEnd != nil }) { configuration.xAxis.visibility = .hidden }
+        if configuration.yDomain == nil, !marks.contains(where: { $0.y != nil || $0.yStart != nil || $0.yEnd != nil }) { configuration.yAxis.visibility = .hidden }
+        return configuration
+    }
     @Environment(\.platformProfile) private var platform
 
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
+    /// An axis title's font. On a Mac it is the subheadline style, whose line is 16 pt: the
+    /// strip a title takes is its text's own height, 25.5 pt for a `title2` text and 15 for a
+    /// `caption2` one (`charts/title-fonts`). iOS is not measured and keeps the labels' font
+    /// with a point above and below.
+    private var titleFont: Font { platform.name == "iOS" ? labelFont : .subheadline }
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
     @Environment(\.self) private var environment
@@ -266,8 +283,8 @@ struct _ChartBody: View {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
         // A title is the axis labels' text unless it styles itself (`charts/titles`).
-        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
-        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
         return entries
     }
 
@@ -635,12 +652,14 @@ package struct _ChartPainter {
         let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
         // The axis titles take strips off the chart's edges, the x axis's first.
+        // iOS's labels are 15 pt high; only there a text title has a point above and below.
+        let paddedTitles = labelHeight != 14
         var titles: [_AxisTitleSlot] = []
         if configuration.xAxisLabel != nil {
-            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, padded: configuration.xAxisLabelIsText, taking: &plot))
+            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.xAxisLabelIsText, taking: &plot))
         }
         if configuration.yAxisLabel != nil {
-            let slot = _AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, padded: configuration.yAxisLabelIsText, sharing: titles.first, taking: &plot)
+            let slot = _AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.yAxisLabelIsText, sharing: titles.first, taking: &plot)
             if !titles.isEmpty { titles[0].settle(with: slot) }
             titles.append(slot)
         }
@@ -1263,7 +1282,7 @@ package struct _ChartPainter {
             // it takes its dimension of the band (70 % unless given), a heat map's cell; on a
             // continuous one it is centred on the value.
             guard let (x0, x1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: r.width, inside: false, records: model.records, axis: .horizontal),
-                  let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: false, records: model.records, axis: .vertical) else { return nil }
+                  let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect

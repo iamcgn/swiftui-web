@@ -445,7 +445,7 @@ package struct _ChartModel {
         func stacks(_ r: _MarkRecord) -> Bool {
             // An area's `series:` names its series and does not dodge it: such areas stack
             // (measured, `charts/plots`).
-            ((r.kind == .bar && r.dodge == nil) || r.kind == .area) && r.stacking != .unstacked
+            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked
         }
         /// The position a record would stack at and its value, up y or (bars only) along x.
         func position(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
@@ -456,8 +456,13 @@ package struct _ChartModel {
                 guard let date = value.date else { return value.label }
                 return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
             }
-            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit), y, true) }
-            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit), x, false) }
+            // Dodged marks stack with those of their own group only: three bars of one group
+            // at one x reach their sum beside the other group's, and a dodged area stays on
+            // the axis beside the other (`charts/dodge-sides`). An area's `series:` alone is
+            // no group.
+            let group = r.kind == .bar || r.positioned ? r.dodge.map { "|d:" + $0 } ?? "" : ""
+            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit) + group, y, true) }
+            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit) + group, x, false) }
             return nil
         }
         // Marks of a series stack, and so do marks without one that share a position
@@ -468,7 +473,9 @@ package struct _ChartModel {
         var sharing: [String: Int] = [:]
         for r in records { if let p = position(r) { sharing[p.key, default: 0] += 1 } }
         func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
-            guard let p = position(r), r.series != nil || (sharing[p.key] ?? 0) > 1 || r.stacking == .center || r.stacking == .normalized else { return nil }
+            // A dodged mark alone in its group at a position is left as it is.
+            let dodged = (r.kind == .bar || r.positioned) && r.dodge != nil
+            guard let p = position(r), (r.series != nil && !dodged) || (sharing[p.key] ?? 0) > 1 || (!dodged && (r.stacking == .center || r.stacking == .normalized)) else { return nil }
             return p
         }
         // What a position's values are shares of or centred on: a normalized stack's 100 is the
@@ -1092,7 +1099,9 @@ package struct _AxisTitleSlot {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
-        let thickness = size.height + (padded ? Self.padding : 0)
+        // A title's height counts in whole points: a 25.5 pt `title2` line takes 26
+        // (`charts/title-fonts`).
+        let thickness = size.height.rounded(.up) + (padded ? Self.padding : 0)
         var corner: HorizontalAlignment?
         switch configuration.labelPosition {
         case .automatic:

@@ -509,6 +509,31 @@ public enum EffectsFixtures {
         .probe("group")
     }
 
+    /// What `effects/shadow-rings` left (`effects/shadow-ring-styles`), inside one
+    /// `drawingGroup`. Row 0: circles of 40 stroked 6 wide under a shadow of radius 6 with a
+    /// gradient, a half-clear red and a blue of a hierarchy's second level. Row 1: strokes 1
+    /// and 3 wide under radius 12, and 12 and 16 wide under radius 2 (widths over sigma of a
+    /// sixth, a half, 12 and 16).
+    public static let shadowRingStyles = Fixture("effects/shadow-ring-styles", size: CGSize(width: 400, height: 240)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                Circle().stroke(LinearGradient(colors: [.red, .blue], startPoint: .leading, endPoint: .trailing), lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("gradient")
+                Circle().stroke(Color.red.opacity(0.5), lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black, radius: 6).probe("clear")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .black.opacity(0.5), radius: 6).probe("faint")
+                Circle().stroke(Color.red, lineWidth: 6).frame(width: 40, height: 40).shadow(color: .blue, radius: 6, x: 4, y: 4).probe("moved")
+            }
+            HStack(spacing: 40) {
+                Circle().stroke(Color.red, lineWidth: 1).frame(width: 40, height: 40).shadow(color: .black, radius: 12).probe("sixth")
+                Circle().stroke(Color.red, lineWidth: 3).frame(width: 40, height: 40).shadow(color: .black, radius: 12).probe("half")
+                Circle().stroke(Color.red, lineWidth: 12).frame(width: 40, height: 40).shadow(color: .black, radius: 2).probe("twelve")
+                Circle().stroke(Color.red, lineWidth: 16).frame(width: 40, height: 40).shadow(color: .black, radius: 2).probe("sixteen")
+            }
+        }
+        .padding(30)
+        .drawingGroup()
+        .probe("group")
+    }
+
     struct ShadowStrokeCanvas: View {
         let turn: Double
         let ellipse: Bool
@@ -617,5 +642,5 @@ public enum EffectsFixtures {
         }
     }
 
-    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, shadowStrokes, shadowRings, maskEffects]
+    public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners, shadowGroup, visualEffect, nested, maskForms, shadowShapes, shadowStrokes, shadowRings, shadowRingStyles, maskEffects]
 }
