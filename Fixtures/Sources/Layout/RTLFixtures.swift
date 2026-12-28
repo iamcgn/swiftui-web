@@ -300,8 +300,10 @@ public enum RTLFixtures {
     /// A radio group right to left: the buttons on the right of their titles' column.
     public static let radio = Fixture("layout/rtl-radio", size: CGSize(width: 240, height: 150)) {
         VStack(alignment: .leading, spacing: 10) {
+            #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
             Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.radioGroup).probe("radio")
             Picker("Fruit", selection: .constant(2)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.radioGroup).labelsHidden().probe("hidden")
+            #endif
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
