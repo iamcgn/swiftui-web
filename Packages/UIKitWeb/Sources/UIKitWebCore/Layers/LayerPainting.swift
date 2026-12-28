@@ -203,6 +203,7 @@ extension CALayer {
         #else
         let paintedContents = false
         #endif
+        if !paintedContents, let tiled = self as? CATiledLayer { tiled.drawMissingTiles() }
         if !paintedContents, let drawn = drawnContent { paintDrawnContent(drawn, into: &list, context: child, rect: rect, size: bounds.size) }
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows

@@ -194,6 +194,29 @@ sublayers before it paints whenever its size changes, a sublayer is added or tak
 is due). A view's layer leaves its layout to its view. The delegate's requirements are each
 optional; `action(for:forKey:)` isn't asked.
 
+## CATiledLayer (2026-12-28)
+
+A `CATiledLayer` draws its content one tile at a time. Each tile is `tileSize` pixels (256 by
+256 by default), so at a scale of 2 a tile is 128 points. The layer calls `draw(in:)` once per
+tile with the context clipped to that tile, and `ctx.boundingBoxOfClipPath` returns the tile's
+rect. A view whose `layerClass` is `CATiledLayer` gets one `draw(_:)` call per tile instead,
+and the rect it receives is the tile.
+
+Only the tiles that can be seen are drawn: those on screen and inside every superlayer that
+masks to its bounds (a scroll view, for example). When scrolling or moving the layer brings
+another tile into view, that tile is drawn the next time the layer paints, and the tiles
+already drawn are kept. `setNeedsDisplay` throws them all away and draws the visible tiles
+again.
+
+On iOS the tiles are drawn on background threads and fade in over `fadeDuration()` (0.25 s).
+Here they're drawn at once, on the main thread, and show without fading. The drawing is
+recorded as vector commands, so it stays sharp at any zoom. That means one level of detail is
+enough: `levelsOfDetail` and `levelsOfDetailBias` are accepted but change nothing.
+
+`boundingBoxOfClipPath` also works on any recording context: it gives the clip's bounding box
+in the context's current coordinates. Without a clip it's the canvas of an image context, or
+an unbounded rect.
+
 ## Images (2026-10-09, `uikit/imageview/modes`, `uikit/imageview/tints`)
 
 `Controls/UIImageView.swift`. `UIImage(data:scale:)` reads the PNG or JPEG header for the
