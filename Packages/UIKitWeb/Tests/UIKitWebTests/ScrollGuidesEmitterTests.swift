@@ -413,3 +413,44 @@ import WebGraphics
         #expect(shortened.particles.filter { $0.lifetime > 1 }.allSatisfy { $0.age >= 0.5 })
     }
 }
+
+// emissionLatitude tilts a cell's direction out of the layer's plane; the layer draws flat, so
+// only the velocity's part in the plane shows (CAEmitterLayer.born).
+@Suite @MainActor struct EmissionLatitudeTests {
+    private func layer(latitude: CGFloat) -> CAEmitterLayer {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        let layer = CAEmitterLayer()
+        layer.bounds = CGRect(x: 0, y: 0, width: 200, height: 200)
+        layer.emitterPosition = CGPoint(x: 100, y: 0)
+        let cell = CAEmitterCell()
+        cell.birthRate = 4
+        cell.lifetime = 5
+        cell.velocity = 60
+        cell.emissionLongitude = .pi / 2
+        cell.emissionLatitude = latitude
+        layer.emitterCells = [cell]
+        return layer
+    }
+
+    @Test func aLatitudeShrinksTheSpeedInThePlane() {
+        let flat = layer(latitude: 0)
+        flat.step(1)
+        #expect(flat.particles.allSatisfy { abs($0.velocity.dy - 60) < 1e-9 && abs($0.velocity.dx) < 1e-9 })
+        let tilted = layer(latitude: .pi / 3)
+        tilted.step(1)
+        #expect(!tilted.particles.isEmpty)
+        #expect(tilted.particles.allSatisfy { abs($0.velocity.dy - 30) < 1e-6 }, "\(tilted.particles.map(\.velocity))")
+        // The same births, half as far down.
+        for (a, b) in zip(flat.particles, tilted.particles) {
+            #expect(abs(b.position.y - a.position.y / 2) < 1e-6)
+        }
+    }
+
+    @Test func aRightAngleSendsThemStraightOutOfThePlane() {
+        let out = layer(latitude: .pi / 2)
+        out.step(2)
+        #expect(out.particles.count == 8)
+        #expect(out.particles.allSatisfy { abs($0.position.y) < 1e-6 && abs($0.position.x - 100) < 1e-6 })
+    }
+}

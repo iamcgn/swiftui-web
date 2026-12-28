@@ -74,7 +74,10 @@ open class CAEmitterCell {
     open var lifetime: Float = 0
     open var lifetimeRange: Float = 0
     /// The direction particles leave in, radians from the x axis in the layer's plane, ±
-    /// `emissionRange`. The latitude (out of the plane) is kept and not used.
+    /// `emissionRange`. The latitude tilts it out of the plane, towards the viewer for a
+    /// positive angle: the layer draws its particles flat, as when it doesn't preserve depth,
+    /// so only the part of the velocity in the plane shows, the speed times the latitude's
+    /// cosine (a latitude of a right angle sends them straight out, where they stand still).
     open var emissionLatitude: CGFloat = 0
     open var emissionLongitude: CGFloat = 0
     open var emissionRange: CGFloat = 0
@@ -332,7 +335,8 @@ open class CAEmitterLayer: CALayer {
         // emitted in its short life may be alive (the caller drops it after its children).
         guard life > age || (life > 0 && cell.emitterCells?.contains(where: { $0.isEnabled }) == true) else { return nil }
         let direction = cell.emissionLongitude + cell.emissionRange * CGFloat(random.signed())
-        let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity)
+        // Only the part in the layer's plane shows (the layer draws flat).
+        let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity) * CGFloat(_cos(Double(cell.emissionLatitude)))
         let rgba = cell.color.flatMap { RGBA(cgColor: $0) } ?? RGBA(r: 255, g: 255, b: 255)
         func component(_ value: Double, _ range: Float) -> Float { min(1, max(0, Float(value) + range * random.signed())) }
         var particle = Particle(
