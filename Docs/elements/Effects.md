@@ -277,8 +277,13 @@ strength, as ours drew them. `effects/shadow-rings` 0.00 % of pixels, `effects/s
 0.51 to 0.20 %; a circle stroked in a canvas under a shadow filter takes the same factor
 (`canvas/shadow` 0.65 to 0.31 %). The two symbols of `effects/shadow-strokes` fit a blur at the
 whole radius at full strength (sigma 6, factors 0.98 and 0.97), as ours draws them: what is
-left there is the stand-in outlines. Not measured: a stroke with a gradient or a translucent colour, widths over sigma outside
-2/3 to 4, symbols at other sizes, an iPhone.
+left there is the stand-in outlines. 
+
+More rings (macOS 27.0.1, `effects/shadow-ring-styles`, 2026-12-28, eight circles of 40 in a
+drawing group, captured twice, identical): a stroke with a gradient, a half-clear stroke, a
+half-clear shadow colour and a shadow moved by an offset take the same factor, and widths
+over sigma of a sixth, a half, 12 and 16 follow the fitted curve. Ours: 0.00 % of pixels with
+nothing changed. Not measured: symbols at other sizes, an iPhone.
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).

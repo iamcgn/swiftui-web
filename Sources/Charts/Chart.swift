@@ -90,7 +90,19 @@ public struct ChartProxy {
 /// The chart's body: the plot canvas and the legend.
 struct _ChartBody: View {
     let records: [_MarkRecord]
-    @Environment(\._chartConfiguration) private var configuration
+    @Environment(\._chartConfiguration) private var givenConfiguration
+    /// The chart's configuration, an axis hidden when the marks are rules with no value along it and
+    /// the app gave it no domain: rules across the plot at y values alone have no x axis, and the
+    /// plot runs down to where its labels would end (`charts/plot-axes-more`).
+    private var configuration: _ChartConfiguration {
+        var configuration = givenConfiguration
+        let marks = records.filter { $0.kind != .sector }
+        // Only rules are measured; the other marks keep both axes.
+        guard !marks.isEmpty, marks.allSatisfy({ $0.kind == .rule }) else { return configuration }
+        if configuration.xDomain == nil, !marks.contains(where: { $0.x != nil || $0.xStart != nil || $0.xEnd != nil }) { configuration.xAxis.visibility = .hidden }
+        if configuration.yDomain == nil, !marks.contains(where: { $0.y != nil || $0.yStart != nil || $0.yEnd != nil }) { configuration.yAxis.visibility = .hidden }
+        return configuration
+    }
     @Environment(\.platformProfile) private var platform
 
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
@@ -1270,7 +1282,7 @@ package struct _ChartPainter {
             // it takes its dimension of the band (70 % unless given), a heat map's cell; on a
             // continuous one it is centred on the value.
             guard let (x0, x1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: r.width, inside: false, records: model.records, axis: .horizontal),
-                  let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: false, records: model.records, axis: .vertical) else { return nil }
+                  let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
             let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r, frame: rect) { ctx in fillStyled(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), for: r, in: ctx) }
             return rect

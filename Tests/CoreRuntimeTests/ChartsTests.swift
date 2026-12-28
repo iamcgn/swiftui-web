@@ -41,6 +41,17 @@ import Charts
         return (runtime, runtime.render(scale: 2).commands)
     }
 
+    /// `charts/plot-axes-more`: rules at y values alone have no x axis; with an x domain of
+    /// the app's the axis is kept.
+    @Test func rulesAlongOneAxisHaveNoOther() {
+        let rules = Chart { RuleMark(y: .value("Y", 2)); RuleMark(y: .value("Y", 5)) }
+        let labels = drawn(render(rules).1)
+        #expect(labels.contains("2") || labels.contains("4"), "\(labels)")
+        #expect(!labels.contains("0.5") && !labels.contains("1"), "\(labels)")
+        let fixed = drawn(render(rules.chartXScale(domain: 0...1)).1)
+        #expect(fixed.contains("0.5"), "\(fixed)")
+    }
+
     @Test func marksCollectIntoRecords() {
         let out = records {
             BarMark(x: .value("Month", "Jan"), y: .value("Sales", 42))

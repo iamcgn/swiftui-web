@@ -1164,7 +1164,18 @@ With their axes and legends (macOS 27.0.1, `charts/plot-axes`, 2026-12-27, six c
 captured twice, identical): `PointPlot`, `LinePlot`, `BarPlot` and `AreaPlot` over a
 collection and the function and parametric `LinePlot` give the chart the domains, marks,
 labels and legend entries the same marks would; ours matched as it was (0.33 % of pixels,
-the six charts' frames exact). Not measured: the other plots with axes, iOS.
+the six charts' frames exact). 
+
+The other plots with theirs (macOS 27.0.1, `charts/plot-axes-more`, 2026-12-28, six charts
+captured twice, identical): bars with `position(by:)`, a sector plot with its legend, an area
+under a function and a band between two were as ours drew them. Two were not. Rules at y
+values alone have no x axis: no labels, no vertical grid lines, and the plot runs down to
+where the labels would end (ours marked x at 0, 0.5 and 1). Rectangles over categories on
+both axes sit under the y labels written inside the bands, as sideways bars do: 70 % of the
+band less the label's 20 pt. 5.53 % of pixels before, 0.62 % now. The axis is left out only
+for rules; a chart of other marks with no value along an axis keeps it (not measured), as
+does one given a domain. Not measured: rules at x values alone (the same rule is applied to
+the y axis), iOS.
 
 ## Annotations (macOS 27.0.1, `charts/annotations`, `charts/annotation-domains`, 2026-12-26)
 

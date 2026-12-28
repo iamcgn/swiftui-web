@@ -2425,6 +2425,23 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// The other plots of `charts/plots` with their axes and legends (`charts/plot-axes-more`).
+    public static let plotAxesMore = Fixture("charts/plot-axes-more", size: CGSize(width: 560, height: 336)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                PlotFormChart(form: .groupedBars, axes: true).probe("groupedBars")
+                PlotFormChart(form: .rules, axes: true).probe("rules")
+                PlotFormChart(form: .cells, axes: true).probe("cells")
+            }
+            HStack(spacing: 8) {
+                PlotFormChart(form: .sectors, axes: true).probe("sectors")
+                PlotFormChart(form: .functionArea, axes: true).probe("functionArea")
+                PlotFormChart(form: .band, axes: true).probe("band")
+            }
+        }
+        .padding(8)
+    }
+
     /// Axis titles in other fonts (`charts/title-fonts`): the strip a title takes above and
     /// below the plot and beside it when its text is larger or smaller than the default.
     public static let titleFonts = Fixture("charts/title-fonts", size: CGSize(width: 320, height: 548)) {
@@ -2579,7 +2596,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {
