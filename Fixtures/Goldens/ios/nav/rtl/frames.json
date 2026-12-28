@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/nav\/rtl",
+  "frames" : {
+    "link" : {
+      "height" : 24.5,
+      "width" : 248,
+      "x" : 36,
+      "y" : 132.25
+    },
+    "list" : {
+      "height" : 363.5,
+      "width" : 320,
+      "x" : 0,
+      "y" : 116.5
+    },
+    "nav" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "row" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 251.5,
+      "y" : 188.25
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}
