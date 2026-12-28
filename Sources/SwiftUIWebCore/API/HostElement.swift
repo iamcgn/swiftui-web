@@ -74,4 +74,15 @@ extension Runtime {
 
     /// The elements painted by the last render, for the host.
     public func hostElements() -> [HostElement] { hostElementsLastFrame }
+
+    /// A platform view's page script sent a message (`HostElement.Kind.script`): the view hears it.
+    public func hostElement(_ identifier: Int, sent message: String) {
+        (platformHostElementObjects[identifier]?.object as? _HostElementReceiving)?._hostElementReceived(message)
+    }
+}
+
+/// A platform object behind a host element, held weakly.
+package struct _WeakHostObject {
+    package weak var object: AnyObject?
+    package init(_ object: AnyObject) { self.object = object }
 }
