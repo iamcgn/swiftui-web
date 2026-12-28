@@ -32,6 +32,11 @@ public struct PaintContext {
     /// as wide as it blurs anything else's and as the layers blur every shadow (measured,
     /// Docs/elements/Effects.md).
     public var rasterized = false
+    /// A faded view's shadow is not drawn under the view itself: an iPhone's layers punch
+    /// the view's own shape out of its shadow, so nothing of it shows through a view with
+    /// an opacity (measured on iOS 27.2, `ios/drawing/shadow`: a grey at half opacity over
+    /// its shadow reads 198 inside, the grey alone, where a Mac reads 177).
+    public var punchesShadows = false
 
     public init(origin: CGPoint, scale: CGFloat) {
         self.origin = origin
@@ -60,6 +65,7 @@ public struct PaintContext {
         child.elementClips = elementClips
         child.foregroundOverride = foregroundOverride
         child.rasterized = rasterized
+        child.punchesShadows = punchesShadows
         return child
     }
 
@@ -90,9 +96,36 @@ public struct PaintContext {
             inner = [.beginMask(bounds: mask.bounds)] + mask.commands + [.beginMasked] + inner + [.endGroup]
         }
         let stroke = narrow ? PaintContext.simpleStrokeWidth(inner) : nil
-        for effect in PaintContext.layered(effects) { list.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: stroke)) }
-        list.commands += inner
-        for _ in effects { list.append(.endGroup) }
+        let ordered = PaintContext.layered(effects)
+        guard punchesShadows, ordered.contains(where: { if case .shadow = $0 { return true } else { return false } }) else {
+            for effect in ordered { list.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: stroke)) }
+            list.commands += inner
+            for _ in effects { list.append(.endGroup) }
+            return
+        }
+        // A punched shadow: the shadow's group with what casts it erased from it, as far as
+        // that covers each pixel before it is faded, and then what casts it drawn over the hole.
+        func wrapped(_ effects: ArraySlice<PendingEffect>) -> [DisplayCommand] {
+            guard let effect = effects.first else { return inner }
+            let rest = wrapped(effects.dropFirst())
+            // Only a view faded directly inside its shadow is punched out (a second shadow
+            // around that one is cast whole, `ios/drawing/shadow-faded` `twice`): an opaque
+            // view covers its shadow anyway, and punching it would thin the shadow along its
+            // soft edge (`ios/drawing/shadow-rings` reads 0.58 % as it is and 1.20 % punched).
+            guard case .shadow = effect, case .opacity(let amount)? = effects.dropFirst().first, amount > 0 else {
+                return [effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: stroke)] + rest + [.endGroup]
+            }
+            let reach = box.insetBy(dx: -4096, dy: -4096)
+            return [.beginGroup(opacity: 1), effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: stroke)] + rest + [.endGroup,
+                    .beginBlend(.destinationOut, bounds: reach), .beginFilter(.colorMatrix(PaintContext.unfaded(amount)), bounds: box)] + rest + [.endGroup, .endGroup, .endGroup]
+                + rest
+        }
+        list.commands += wrapped(ordered[...])
+    }
+
+    /// The coverage a drawing had before it was faded to `amount`: its alpha over the amount.
+    static func unfaded(_ amount: Double) -> ColorMatrix {
+        ColorMatrix([1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1 / amount, 0])
     }
 
     /// The effects in the order their groups open. An opacity set outside a shadow fades the
