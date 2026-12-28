@@ -5,65 +5,35 @@
       "height" : 90,
       "width" : 288,
       "x" : 16,
-      "y" : 226
+      "y" : 220
     },
     "bottomTrailing" : {
       "height" : 90,
       "width" : 288,
       "x" : 16,
-      "y" : 328
+      "y" : 322
     },
     "overlay" : {
       "height" : 90,
       "width" : 288,
       "x" : 16,
-      "y" : 430
-    },
-    "overlayBottomLeading" : {
-      "height" : 90,
-      "width" : 288,
-      "x" : 16,
-      "y" : 532
-    },
-    "overlayCenter" : {
-      "height" : 90,
-      "width" : 288,
-      "x" : 16,
-      "y" : 634
-    },
-    "overlaySpaced" : {
-      "height" : 90,
-      "width" : 288,
-      "x" : 16,
-      "y" : 736
-    },
-    "sideBottom" : {
-      "height" : 90,
-      "width" : 288,
-      "x" : 16,
-      "y" : 940
-    },
-    "sideSpaced" : {
-      "height" : 90,
-      "width" : 288,
-      "x" : 16,
-      "y" : 838
+      "y" : 424
     },
     "topLeading" : {
       "height" : 90,
       "width" : 288,
       "x" : 16,
-      "y" : 22
+      "y" : 16
     },
     "topTrailing" : {
       "height" : 90,
       "width" : 288,
       "x" : 16,
-      "y" : 124
+      "y" : 118
     }
   },
   "size" : {
-    "height" : 1052,
+    "height" : 530,
     "width" : 320
   }
 }

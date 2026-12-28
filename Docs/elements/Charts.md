@@ -1264,13 +1264,14 @@ symbols 0.68 to 0.57 %.
 
 The sixteenth of a point is read from one chart height.
 
-Legends over the plot and bars' edges (`ios/charts/legend-corners`, 2026-12-28, captured
-twice, identical): a legend over the plot has a point less room at the plot's trailing end
+Legends over the plot and bars' edges (`ios/charts/legend-corners`, `ios/charts/legend-overlays`,
+2026-12-28, each captured twice, identical): a legend over the plot has a point less room at the plot's trailing end
 than on a Mac: at the top trailing corner it is 9 pt from the edge, and centred it is half a
 point to the leading side; the leading and vertical places are the Mac's. An upright bar that
 shares its stack covers an edge pixel by its share, as a bar alone does, where a Mac covers
-it by the square (a sideways bar is as on a Mac). Ours: legend-corners 0.88 to 0.25 %, legends
-0.83 to 0.23 %, stacking 0.46 to 0.12 %.
+it by the square (a sideways bar is as on a Mac). Ours: the ten charts as one fixture 0.88 to
+0.25 % (now two: legend-corners 0.18 %, legend-overlays 0.31 %), legends 0.83 to 0.23 %,
+stacking 0.46 to 0.12 %.
 
 Twelve more of the Mac's fixtures drawn on the simulator, the same views, nothing changed
 for them (each captured twice, identical; frames exact): `ios/charts/area-forms` 0.00 % of

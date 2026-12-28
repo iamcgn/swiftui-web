@@ -2118,16 +2118,24 @@ public enum ChartFixtures {
         .padding(16)
     }.platform(.iOS)
 
-    /// The legend's other places on an iPhone (`ios/charts/legend-corners`): the four corners,
-    /// over the plot with no alignment, at its bottom leading corner, centred and at the top
-    /// with a spacing, and at a side with a spacing and at the bottom.
-    public static let iOSLegendCorners = Fixture("ios/charts/legend-corners", size: CGSize(width: 320, height: 1052)) {
+    /// The legend's other places on an iPhone (`ios/charts/legend-corners`): the four corners
+    /// and over the plot with no alignment; (`ios/charts/legend-overlays`) over the plot at its
+    /// bottom leading corner, centred and at the top with a spacing, and at a side with a
+    /// spacing and at the bottom. Two fixtures: one of all ten is taller than the browser
+    /// comparison's window.
+    public static let iOSLegendCorners = Fixture("ios/charts/legend-corners", size: CGSize(width: 320, height: 530)) {
         VStack(spacing: 12) {
             LegendChart(fruits: true).chartLegend(position: .topLeading).frame(height: 90).probe("topLeading")
             LegendChart(fruits: true).chartLegend(position: .topTrailing).frame(height: 90).probe("topTrailing")
             LegendChart(fruits: true).chartLegend(position: .bottomLeading).frame(height: 90).probe("bottomLeading")
             LegendChart(fruits: true).chartLegend(position: .bottomTrailing).frame(height: 90).probe("bottomTrailing")
             LegendChart(fruits: true).chartLegend(position: .overlay).frame(height: 90).probe("overlay")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    public static let iOSLegendOverlays = Fixture("ios/charts/legend-overlays", size: CGSize(width: 320, height: 530)) {
+        VStack(spacing: 12) {
             LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .bottomLeading).frame(height: 90).probe("overlayBottomLeading")
             LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .center).frame(height: 90).probe("overlayCenter")
             LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .top, spacing: 20).frame(height: 90).probe("overlaySpaced")
@@ -2868,7 +2876,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {
