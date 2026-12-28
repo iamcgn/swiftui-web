@@ -2118,6 +2118,25 @@ public enum ChartFixtures {
         .padding(16)
     }.platform(.iOS)
 
+    /// The legend's other places on an iPhone (`ios/charts/legend-corners`): the four corners,
+    /// over the plot with no alignment, at its bottom leading corner, centred and at the top
+    /// with a spacing, and at a side with a spacing and at the bottom.
+    public static let iOSLegendCorners = Fixture("ios/charts/legend-corners", size: CGSize(width: 320, height: 1052)) {
+        VStack(spacing: 12) {
+            LegendChart(fruits: true).chartLegend(position: .topLeading).frame(height: 90).probe("topLeading")
+            LegendChart(fruits: true).chartLegend(position: .topTrailing).frame(height: 90).probe("topTrailing")
+            LegendChart(fruits: true).chartLegend(position: .bottomLeading).frame(height: 90).probe("bottomLeading")
+            LegendChart(fruits: true).chartLegend(position: .bottomTrailing).frame(height: 90).probe("bottomTrailing")
+            LegendChart(fruits: true).chartLegend(position: .overlay).frame(height: 90).probe("overlay")
+            LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .bottomLeading).frame(height: 90).probe("overlayBottomLeading")
+            LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .center).frame(height: 90).probe("overlayCenter")
+            LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .top, spacing: 20).frame(height: 90).probe("overlaySpaced")
+            LegendChart(fruits: true).chartLegend(position: .trailing, spacing: 20).frame(height: 90).probe("sideSpaced")
+            LegendChart(fruits: true).chartLegend(position: .leading, alignment: .bottom).frame(height: 90).probe("sideBottom")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
     /// Symbols on an iPhone (`ios/charts/symbols`): lines with a symbol given, lines and points
     /// sharing a symbol scale with its legend, and coloured lines with larger symbols.
     public static let iOSSymbols = Fixture("ios/charts/symbols", size: CGSize(width: 320, height: 428)) {
@@ -2834,7 +2853,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {
