@@ -113,4 +113,28 @@ import SwiftUI
         runtime.layout(in: size)
         #expect(runtime.probeFrames["row10"]?.minY == 0)
     }
+
+    /// #1197: a glide to a position the app set is not the user's; the binding keeps the app's
+    /// target throughout and only a real scroll marks it positioned by the user.
+    @Test func anAnimatedScrollToIsNotTheUsers() {
+        let model = Model()
+        let runtime = Runtime()
+        runtime.mount(Positioned(model: model))
+        runtime.layout(in: size)
+        withAnimation(.linear(duration: 1)) { model.position.scrollTo(id: 10) }
+        runtime.layout(in: size)
+        #expect(!model.position.isPositionedByUser)
+        _ = runtime.advanceScrollAnimations(elapsed: 0.5)
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["row10"]?.minY == 100, "halfway, rows have crossed the top")
+        #expect(!model.position.isPositionedByUser && model.position.viewID(type: Int.self) == 10)
+        _ = runtime.advanceScrollAnimations(elapsed: 0.6)
+        runtime.layout(in: size)
+        #expect(runtime.probeFrames["row10"]?.minY == 0)
+        #expect(!model.position.isPositionedByUser && model.position.viewID(type: Int.self) == 10)
+        // A wheel scroll is the user's.
+        runtime.scrollWheel(by: CGSize(width: 0, height: 60), at: CGPoint(x: 50, y: 50))
+        runtime.layout(in: size)
+        #expect(model.position.isPositionedByUser && model.position.viewID(type: Int.self) == 13, "\(String(describing: model.position.viewID(type: Int.self)))")
+    }
 }

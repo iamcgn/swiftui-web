@@ -237,7 +237,10 @@ extension SystemFormatStyle {
 
         public func discreteInput(before input: Date) -> Date? {
             guard input > startDate else { return nil }
-            return max(_LiveTimeFormatting.boundary(before: input, base: startDate, step: step(at: input)), startDate)
+            // The step of the output just before `input`: going back across the first hour,
+            // 59:59 counts in seconds although the hour itself counts in minutes (#1095).
+            let earlier = Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextDown)
+            return max(_LiveTimeFormatting.boundary(before: input, base: startDate, step: step(at: earlier)), startDate)
         }
 
         public func discreteInput(after input: Date) -> Date? {

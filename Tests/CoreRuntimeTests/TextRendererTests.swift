@@ -6,6 +6,7 @@ import Testing
 import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebHeadless
+import WebGraphics
 
 #if !os(WASI)
 private struct Highlight: TextAttribute {}
@@ -112,6 +113,46 @@ private struct RoundedFieldStyle: TextFieldStyle {
         let none = commands(Text("ABC").textRenderer(Slicing(seen: seen, empty: true)))
         #expect(seen.first.isEmpty)
         #expect(!none.contains { $0.hasPrefix("drawText(") }, "\(none)")
+    }
+
+    /// #1139: a slice's bounds are its own glyphs' widths, not an even share of the run, and
+    /// drawing it clips to them. A W is 20 pt here and every other character 5.
+    @Test func aSliceHasItsOwnGlyphsWidth() {
+        final class Proportional: TextEngine {
+            private lazy var layouter = TextLayouter(measure: { text, _ in text.reduce(CGFloat(0)) { $0 + ($1 == "W" ? 20 : 5) } },
+                                                     metrics: { font in SystemFontMetricsTables.systemFontMetrics(for: font) })
+            func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout { layouter.layout(runs, options: options, width: width) }
+            func metrics(for font: ResolvedFont) -> FontMetrics { SystemFontMetricsTables.systemFontMetrics(for: font).fontMetrics }
+        }
+        @MainActor final class Seen { var widths: [CGFloat] = []; var origins: [CGFloat] = []; var run: CGFloat = 0 }
+        struct FirstSlice: TextRenderer {
+            let seen: Seen
+            func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+                for run in layout.flatMap(\.self) {
+                    seen.run = run.typographicBounds.width
+                    seen.widths = run.indices.map { run[$0].typographicBounds.width }
+                    seen.origins = run.indices.map { run[$0].typographicBounds.origin.x - run.typographicBounds.origin.x }
+                    context.draw(run[run.startIndex])
+                }
+            }
+        }
+        func draw(_ string: String, _ seen: Seen) -> [String] {
+            let renderer = HeadlessRenderer(size: CGSize(width: 300, height: 100), textEngine: Proportional())
+            renderer.mount(Text(string).textRenderer(FirstSlice(seen: seen)))
+            return renderer.renderFrame().commands.map(\.description)
+        }
+        let wi = Seen()
+        let first = draw("Wi", wi)
+        func near(_ a: [CGFloat], _ b: [CGFloat]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-9 } }
+        #expect(wi.run == 25 && near(wi.widths, [20, 5]) && near(wi.origins, [0, 20]), "\(wi.run) \(wi.widths) \(wi.origins)")
+        #expect(first.contains { $0.hasPrefix("clipPath(") && $0.contains("20") }, "\(first)")
+        let iw = Seen()
+        _ = draw("iW", iw)
+        #expect(near(iw.widths, [5, 20]) && near(iw.origins, [0, 5]), "\(iw.widths) \(iw.origins)")
+        // A range of glyphs spans them.
+        let both = Seen()
+        _ = draw("iWi", both)
+        #expect(near(both.widths, [5, 20, 5]) && near(both.origins, [0, 5, 25]), "\(both.widths) \(both.origins)")
     }
 
     @Test func theContextsTransformMovesTheRuns() {
