@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/number-mixes",
+  "frames" : {
+    "areas" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 294,
+      "y" : 8
+    },
+    "minimumStride" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 151,
+      "y" : 8
+    },
+    "mixed" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 8,
+      "y" : 8
+    },
+    "quarters" : {
+      "height" : 110,
+      "width" : 135,
+      "x" : 437,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 126,
+    "width" : 580
+  }
+}

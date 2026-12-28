@@ -1,0 +1,171 @@
+{
+  "fixture" : "grid\/flexible-rows",
+  "frames" : {
+    "a" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 67,
+      "y" : 84
+    },
+    "a11" : {
+      "height" : 29,
+      "width" : 34,
+      "x" : 67,
+      "y" : 84
+    },
+    "a22" : {
+      "height" : 29,
+      "width" : 34,
+      "x" : 103,
+      "y" : 115
+    },
+    "b" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 149,
+      "y" : 84
+    },
+    "bFlex" : {
+      "height" : 42,
+      "width" : 34,
+      "x" : 149,
+      "y" : 102
+    },
+    "bText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 161.5,
+      "y" : 84
+    },
+    "c" : {
+      "height" : 80,
+      "width" : 40,
+      "x" : 231,
+      "y" : 74
+    },
+    "cFixed" : {
+      "height" : 12,
+      "width" : 40,
+      "x" : 231,
+      "y" : 74
+    },
+    "cFlex" : {
+      "height" : 32,
+      "width" : 40,
+      "x" : 231,
+      "y" : 88
+    },
+    "cMin" : {
+      "height" : 32,
+      "width" : 40,
+      "x" : 231,
+      "y" : 122
+    },
+    "d" : {
+      "height" : 60,
+      "width" : 70,
+      "x" : 283,
+      "y" : 84
+    },
+    "dFixed" : {
+      "height" : 10,
+      "width" : 59,
+      "x" : 294,
+      "y" : 131
+    },
+    "dFlex" : {
+      "height" : 42,
+      "width" : 59,
+      "x" : 294,
+      "y" : 84
+    },
+    "dText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 283,
+      "y" : 97
+    },
+    "e" : {
+      "height" : 22,
+      "width" : 22,
+      "x" : 99,
+      "y" : 185
+    },
+    "e11" : {
+      "height" : 10,
+      "width" : 10,
+      "x" : 99,
+      "y" : 185
+    },
+    "f" : {
+      "height" : 22,
+      "width" : 70,
+      "x" : 133,
+      "y" : 185
+    },
+    "f11" : {
+      "height" : 10,
+      "width" : 34,
+      "x" : 133,
+      "y" : 185
+    },
+    "g" : {
+      "height" : 50,
+      "width" : 22,
+      "x" : 215,
+      "y" : 171
+    },
+    "g11" : {
+      "height" : 24,
+      "width" : 10,
+      "x" : 215,
+      "y" : 171
+    },
+    "h" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 249,
+      "y" : 181
+    },
+    "hFlex" : {
+      "height" : 0,
+      "width" : 30,
+      "x" : 249,
+      "y" : 214
+    },
+    "hText" : {
+      "height" : 16,
+      "width" : 9,
+      "x" : 259.5,
+      "y" : 178
+    },
+    "i" : {
+      "height" : 60,
+      "width" : 30,
+      "x" : 291,
+      "y" : 166
+    },
+    "iFlex" : {
+      "height" : 43,
+      "width" : 30,
+      "x" : 291,
+      "y" : 183
+    },
+    "iMax" : {
+      "height" : 15,
+      "width" : 30,
+      "x" : 291,
+      "y" : 166
+    },
+    "stack" : {
+      "height" : 152,
+      "width" : 286,
+      "x" : 67,
+      "y" : 74
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 420
+  }
+}

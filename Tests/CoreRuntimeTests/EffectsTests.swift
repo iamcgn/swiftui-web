@@ -603,6 +603,42 @@ import SwiftUIWebHeadless
         #expect(!inner.contains { $0.hasPrefix("beginFilter") || $0.hasPrefix("beginMask(") } && inner.contains { $0.contains("radient") }, "\(inner)")
     }
 
+    /// `paint/shadow-text`, `ios/drawing/shadow-text`: a text's own style with shadows casts
+    /// them from the glyphs; a colour under them is black on a Mac and itself on an iPhone.
+    @Test func aTextsStyleWithShadows() {
+        func drawn(_ profile: PlatformProfile) -> [String] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = profile
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Text("Mask").foregroundStyle(Color.blue.shadow(.drop(radius: 3, y: 4))))
+            runtime.layout(in: CGSize(width: 200, height: 60))
+            return runtime.render(scale: 2).commands.map(\.description)
+        }
+        let mac = drawn(.macOS), phone = drawn(.iOS)
+        for list in [mac, phone] {
+            let shadow = list.firstIndex { $0.hasPrefix("beginShadow") }, text = list.firstIndex { $0.hasPrefix("drawText") }
+            #expect(shadow != nil && text != nil && shadow! < text! && list[shadow!].contains("r=3") && list[shadow!].contains("dy=4"), "\(list)")
+        }
+        #expect(mac.contains { $0.hasPrefix("drawText") && $0.contains("#000000") }, "\(mac)")
+        #expect(!phone.contains { $0.hasPrefix("drawText") && $0.contains("#000000") }, "\(phone)")
+    }
+
+    /// `paint/shadow-text-view` (macOS 27.0.1): from the view's style the glyphs cast the same
+    /// shadows and the colour is drawn with every channel squared (grey 128 is 64).
+    @Test func aViewsStyleWithShadowsOnAText() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .macOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Group { Text("Mask") }.foregroundStyle(Color(white: 0.5).shadow(.drop(radius: 3, y: 4))))
+        runtime.layout(in: CGSize(width: 200, height: 60))
+        let list = runtime.render(scale: 2).commands.map(\.description)
+        let shadow = list.firstIndex { $0.hasPrefix("beginShadow") }, text = list.firstIndex { $0.hasPrefix("drawText") }
+        #expect(shadow != nil && text != nil && shadow! < text! && list[shadow!].contains("r=3") && list[shadow!].contains("dy=4"), "\(list)")
+        #expect(list.contains { $0.hasPrefix("drawText") && $0.contains("#404040") }, "\(list)")
+    }
+
     /// `effects/shadow-rings` (macOS 27.0.1): in a drawing group a stroked circle's shadow
     /// blurs half as wide, as a simple shape's, and is fainter the thinner the stroke is.
     @Test func aStrokedCirclesShadowIsFainterTheThinnerItIs() {

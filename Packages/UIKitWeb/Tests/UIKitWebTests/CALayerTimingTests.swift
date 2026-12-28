@@ -267,3 +267,141 @@ import UIKit
         #expect(abs(x(layer) - 200) < 0.01, "\(x(layer))")
     }
 }
+
+// A layer's own negative speed (Layers/LayerTiming.swift): its local time runs backwards, so
+// its animations play back. A running one goes back to its start, a finished one that holds
+// its last frame plays back from its end, and back before its start an animation shows the
+// model (or its first frame, filling backwards) and stays on the layer. Modelled on Core
+// Animation's clock arithmetic, not measured.
+@Suite @MainActor struct NegativeLayerSpeedTests {
+    final class Stops: CAAnimationDelegate {
+        var stops: [Bool] = []
+        func animationDidStop(_ anim: CAAnimation, finished flag: Bool) { stops.append(flag) }
+    }
+
+    private func setUp() -> (UIKitScene, CALayer) {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 200, height: 200), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        window.addSubview(box)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 200, height: 200))
+        return (scene, box.layer)
+    }
+
+    private func x(_ layer: CALayer) -> CGFloat { layer.presented(.position, model: .point(layer.position)).point.x }
+
+    private func slide() -> CABasicAnimation {
+        let slide = CABasicAnimation(keyPath: "position.x")
+        slide.fromValue = 100
+        slide.toValue = 200
+        slide.duration = 1
+        slide.timingFunction = CAMediaTimingFunction(name: .linear)
+        return slide
+    }
+
+    /// Turns the layer's clock to `speed` without a jump in its local time.
+    private func turn(_ layer: CALayer, to speed: Float) {
+        let now = layer.convertTime(layerMediaTime(), from: nil)
+        let parent = layer.superlayer?.convertTime(layerMediaTime(), from: nil) ?? layerMediaTime()
+        layer.speed = speed
+        layer.timeOffset = now
+        layer.beginTime = parent
+    }
+
+    @Test func aRunningAnimationTurnsBackWithItsLayer() {
+        let (scene, layer) = setUp()
+        let stops = Stops()
+        let slide = slide()
+        slide.delegate = stops
+        layer.add(slide, forKey: "slide")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 150) < 0.01, "\(x(layer))")
+        turn(layer, to: -1)
+        #expect(abs(layer.convertTime(layerMediaTime(), from: nil) - layer.timeOffset) < 0.01)
+        #expect(abs(x(layer) - 150) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 125) < 0.01, "\(x(layer))")
+        // Back before its start it shows the model, and stays on the layer unfinished.
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(x(layer) == 20, "\(x(layer))")
+        #expect(layer.animation(forKey: "slide") != nil && stops.stops.isEmpty, "\(stops.stops)")
+        // Turned forward again it plays from its start and ends as usual.
+        turn(layer, to: 1)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 150) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.6)
+        #expect(x(layer) == 20 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+    }
+
+    @Test func aHeldAnimationPlaysBackFromItsEnd() {
+        let (scene, layer) = setUp()
+        let stops = Stops()
+        let slide = slide()
+        slide.isRemovedOnCompletion = false
+        slide.fillMode = .both
+        slide.delegate = stops
+        layer.add(slide, forKey: "slide")
+        _ = scene.advanceFrame(elapsed: 1)
+        #expect(abs(x(layer) - 200) < 0.01 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+        turn(layer, to: -1)
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 175) < 0.01, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 125) < 0.01, "\(x(layer))")
+        // Filling backwards, its first frame holds once its time is back before the start.
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(x(layer) - 100) < 0.01, "\(x(layer))")
+        #expect(layer.animation(forKey: "slide") != nil && stops.stops == [true], "\(stops.stops)")
+        // Nothing moves there, so the scene asks for no more frames for it.
+        #expect(!scene.advanceAnimations(elapsed: 0.1))
+    }
+
+    @Test func twiceBackwardsIsForwards() {
+        let (scene, layer) = setUp()
+        let window = try! #require(layer.superlayer)
+        window.speed = -1
+        layer.speed = -1
+        layer.add(slide(), forKey: "slide")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 125) < 0.01, "\(x(layer))")
+        layer.removeAllAnimations()
+        window.speed = 1
+        layer.speed = 1
+    }
+
+    @Test func aNewAnimationOnABackwardsLayerNeverStarts() {
+        let (scene, layer) = setUp()
+        layer.speed = -1
+        let stops = Stops()
+        let slide = slide()
+        slide.delegate = stops
+        layer.add(slide, forKey: "slide")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(x(layer) == 20, "\(x(layer))")
+        #expect(layer.animation(forKey: "slide") != nil && stops.stops.isEmpty)
+        layer.removeAllAnimations()
+        layer.speed = 1
+    }
+
+    @Test func aHeldAnimationRunsAgainWhenItsLayersTimeMovesBack() {
+        let (scene, layer) = setUp()
+        let stops = Stops()
+        let slide = slide()
+        slide.isRemovedOnCompletion = false
+        slide.fillMode = .forwards
+        slide.delegate = stops
+        layer.add(slide, forKey: "slide")
+        _ = scene.advanceFrame(elapsed: 1)
+        #expect(abs(x(layer) - 200) < 0.01, "\(x(layer))")
+        // Half a second back on the layer's clock: half way through the run again.
+        layer.timeOffset = -0.5
+        #expect(abs(x(layer) - 150) < 0.02, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(abs(x(layer) - 175) < 0.02, "\(x(layer))")
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(abs(x(layer) - 200) < 0.01 && stops.stops == [true], "\(x(layer)) \(stops.stops)")
+    }
+}

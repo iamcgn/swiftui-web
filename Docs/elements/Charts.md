@@ -372,10 +372,13 @@ axis is one where every mark's value on it is of an integer type), steps under 1
 for it, automatic marks share their decimal places, and marks without a series stack where
 two or more share a position. Tier C 1.58 % to 0.09 %.
 
-Not measured: an axis with `Int` and `Double` marks mixed (ours treats it as `Double`), whole
-numbers under a minimum stride below 1 (ours lifts the step to 1), shared decimal places for
-`.stride(by:)` values (ours leaves those as they were), areas without a series at one position
-(stacked like bars here).
+Those cases since (macOS 27.0.1, `charts/number-mixes`, 2026-12-28, four charts captured
+twice, identical; 2.10 % of pixels before, 0.49 % now): bars on whole numbers with points on
+fractions are marked 0, 1, 2, 3, as ours was; whole numbers under
+`.automatic(minimumStride: 0.5)` are marked 0, 1, 2, 3, as ours was; two areas without a series
+at the same positions stack, as ours did; marks by `.stride(by: 0.25)` are written "0",
+"0.25", "0.50", "0.75" where ours wrote "0", "0.2", "0.5", "0.8". Not measured: strides of
+0.125 and smaller, strides between 1 and 10 with a fraction other than 2.5.
 
 ## The legend's corners and side alignments (macOS 27.0.1, `charts/legend-corners`, 2026-12-25)
 
@@ -812,9 +815,9 @@ now 0.25 %.
 | `chartXScale(domain: .automatic(reversed: true))` | each label before its mark, ending 4 pt from it; the last value's label hangs out of the chart's leading edge, none is dropped | labels after their marks |
 | A date y scale with `.automatic(reversed: true)` | upwards: 2024 at the bottom | the same |
 
-A stride's labels take the decimal places of the stride's leading digit (one for 0.5, none for
-2.5), halves going to the even digit; 0.25 and smaller strides follow by the same rule and are
-not measured. Not measured: a log domain inside a decade on the x axis (the same rule), a
+A stride's labels take the decimal places a stride under 1 is written with (one for 0.5, two
+for 0.25: "0.25", "0.50", "0.75", measured in `charts/number-mixes`) and none for a stride of 1
+or more (2.5), halves going to the even digit. Not measured: a log domain inside a decade on the x axis (the same rule), a
 reversed x axis with dates or with labels long enough to meet, iOS.
 
 ## Whose weeks a date axis marks (macOS 27.0.1, `charts/week-calendar`, 2026-12-27)
