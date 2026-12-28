@@ -111,6 +111,7 @@ enum Goldens {
         "lazy/pinned-push-forms/push": ["sH"],
         "ios/unavailable/basic": ["inList"],   // `plain` sits under the 20 pt pop-up row
         "ios/search/active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // UIKit scrolls the hidden content list while the search presents
+        "ios/search/rtl-active/present": ["row-Apple", "row-Banana", "row-Cherry", "row-Date", "row-Elderberry"],   // the same right to left
         "tabview/basic/second": ["first"],
         // A collapsed sidebar in Apple's offscreen window keeps its frame and the detail its place.
         "splitview/visibility": ["sidebar", "row1", "detail"],

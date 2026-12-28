@@ -109,5 +109,42 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow()
 
-    public static let all: [Fixture] = [basic, active, tokens, presented, rightToLeft]
+    /// `ios/search/active` right to left: the scope bar and the suggestions.
+    public static let rightToLeftActive = Fixture(
+        "ios/search/rtl-active", size: phone,
+        model: { IOSSearchModel() },
+        steps: [FixtureStep("present") { $0.presented = true }, FixtureStep("typed") { $0.query = "an" }]
+    ) { model in
+        NavigationStack {
+            FruitList(query: model.query)
+                .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }),
+                            isPresented: Binding(get: { model.presented }, set: { model.presented = $0 }),
+                            prompt: "Find fruit")
+                .searchScopes(Binding(get: { model.scope }, set: { model.scope = $0 }), activation: .onSearchPresentation) {
+                    Text("All").tag(0)
+                    Text("Fresh").tag(1)
+                }
+                .searchSuggestions {
+                    ForEach(fruit.filter { model.query.isEmpty || $0.lowercased().contains(model.query.lowercased()) }, id: \.self) { name in
+                        Text(name).searchCompletion(name).probe("suggest-\(name)")
+                    }
+                }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS).capturesWindow()
+
+    /// `ios/search/tokens` right to left.
+    public static let rightToLeftTokens = Fixture("ios/search/rtl-tokens", size: phone) {
+        NavigationStack {
+            FruitList(query: "")
+                .searchable(text: .constant("ch"), tokens: .constant([SearchToken("Fresh"), SearchToken("Red")]), prompt: "Find fruit") { token in
+                    Text(token.name)
+                }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS).capturesWindow()
+
+    public static let all: [Fixture] = [basic, active, tokens, presented, rightToLeft, rightToLeftActive, rightToLeftTokens]
 }
