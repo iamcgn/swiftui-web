@@ -1139,7 +1139,13 @@ line). Captured twice, the captures agree. Pixels 6.31 % before, 0.56 % now (lim
 
 Left over, per chart: rectangles 2.7 %, the parametric line 2.6 %, sectors 2.4 %, stacked bars
 1.5 %, the area under a curve 1.3 % (the band-axis offset of about 0.2 pt noted above, and
-antialiasing along curves); the others under 0.4 %. Not measured: plots with axes, the same on iOS.
+antialiasing along curves); the others under 0.4 %. Not measured: the same on iOS.
+
+With their axes and legends (macOS 27.0.1, `charts/plot-axes`, 2026-12-27, six charts
+captured twice, identical): `PointPlot`, `LinePlot`, `BarPlot` and `AreaPlot` over a
+collection and the function and parametric `LinePlot` give the chart the domains, marks,
+labels and legend entries the same marks would; ours matched as it was (0.33 % of pixels,
+the six charts' frames exact). Not measured: the other plots with axes, iOS.
 
 ## Annotations (macOS 27.0.1, `charts/annotations`, `charts/annotation-domains`, 2026-12-26)
 

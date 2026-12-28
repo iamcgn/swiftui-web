@@ -2391,6 +2391,24 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// The plots of `charts/plots` with their axes and legends (`charts/plot-axes`): the
+    /// domains, marks and legend entries a plot gives a chart.
+    public static let plotAxes = Fixture("charts/plot-axes", size: CGSize(width: 560, height: 336)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                PlotFormChart(form: .points, axes: true).probe("points")
+                PlotFormChart(form: .lines, axes: true).probe("lines")
+                PlotFormChart(form: .bars, axes: true).probe("bars")
+            }
+            HStack(spacing: 8) {
+                PlotFormChart(form: .areas, axes: true).probe("areas")
+                PlotFormChart(form: .function, axes: true).probe("function")
+                PlotFormChart(form: .parametric, axes: true).probe("parametric")
+            }
+        }
+        .padding(8)
+    }
+
     /// Annotations against bars, points, rules, lines, areas and sectors: compared with Apple's
     /// pixels (annotations are drawn in the chart, they have no frames of their own).
     public static let annotations = Fixture("charts/annotations", size: CGSize(width: 560, height: 500)) {
@@ -2457,7 +2475,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {
@@ -2688,6 +2706,7 @@ struct PlotFormChart: View {
         var alpha: CGFloat { size / 160 }
     }
     var form: Form
+    var axes = false
     static let items: [Item] = [
         Item(id: 0, x: 0, y: 2, name: "a", group: "A", size: 40),
         Item(id: 1, x: 1, y: 5, name: "b", group: "A", size: 90),
@@ -2698,10 +2717,12 @@ struct PlotFormChart: View {
     ]
 
     var body: some View {
-        chart
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartLegend(.hidden)
+        if axes { chart } else {
+            chart
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartLegend(.hidden)
+        }
     }
 
     @ViewBuilder var chart: some View {
