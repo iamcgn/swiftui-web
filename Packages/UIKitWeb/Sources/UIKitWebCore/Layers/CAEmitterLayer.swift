@@ -290,7 +290,7 @@ open class CAEmitterLayer: CALayer {
                 // Oldest first: the particle ahead of what it has emitted already.
                 let slot = newborn.count
                 emitChildren(of: &particle, from: 0, to: min(age, particle.lifetime), into: &newborn, depth: 1)
-                newborn.insert(particle, at: slot)
+                if particle.age < particle.lifetime { newborn.insert(particle, at: slot) }
             }
         }
         particles.append(contentsOf: newborn)
@@ -313,7 +313,7 @@ open class CAEmitterLayer: CALayer {
                 guard var child = born(cell, at: Self.position(of: parent, ago: age), age: age) else { continue }
                 let slot = newborn.count
                 emitChildren(of: &child, from: 0, to: min(age, child.lifetime), into: &newborn, depth: depth + 1)
-                newborn.insert(child, at: slot)
+                if child.age < child.lifetime { newborn.insert(child, at: slot) }
             }
         }
     }
@@ -328,7 +328,9 @@ open class CAEmitterLayer: CALayer {
 
     private func born(_ cell: CAEmitterCell, at position: CGPoint, age: Double) -> Particle? {
         let life = Double(max(0, (cell.lifetime + cell.lifetimeRange * random.signed()) * lifetime))
-        guard life > age else { return nil }
+        // One that has already died by now still counts while it has cells of its own: what it
+        // emitted in its short life may be alive (the caller drops it after its children).
+        guard life > age || (life > 0 && cell.emitterCells?.contains(where: { $0.isEnabled }) == true) else { return nil }
         let direction = cell.emissionLongitude + cell.emissionRange * CGFloat(random.signed())
         let speed = (cell.velocity + cell.velocityRange * CGFloat(random.signed())) * CGFloat(velocity)
         let rgba = cell.color.flatMap { RGBA(cgColor: $0) } ?? RGBA(r: 255, g: 255, b: 255)
@@ -474,15 +476,20 @@ extension CAEmitterLayer: ClockAnimating {
         setNeedsDisplay()
     }
 
-    /// The longest a particle can live, its cells' cells' lives included.
+    /// The longest anything now or later on the layer can live: a particle the current cells
+    /// could give birth to, or one already living (its life fixed at birth, so a change to the
+    /// cells or the lifetime since can't shorten it), with its own cells' particles after it.
     private var longestLife: Double {
-        func life(_ cells: [CAEmitterCell]?, depth: Int) -> Double {
-            guard depth <= Self.nestingLimit else { return 0 }
-            return (cells ?? []).map { cell in
-                Double(max(0, (cell.lifetime + abs(cell.lifetimeRange)) * lifetime)) + life(cell.emitterCells, depth: depth + 1)
-            }.max() ?? 0
-        }
-        return life(emitterCells, depth: 1)
+        let living = particles.map { p in max(0, p.lifetime - p.age) + life(of: p.cell.emitterCells, depth: 2) }.max() ?? 0
+        return max(life(of: emitterCells, depth: 1), living)
+    }
+
+    /// The longest a particle of `cells` can live, its cells' cells' lives included.
+    private func life(of cells: [CAEmitterCell]?, depth: Int) -> Double {
+        guard depth <= Self.nestingLimit else { return 0 }
+        return (cells ?? []).map { cell in
+            Double(max(0, (cell.lifetime + abs(cell.lifetimeRange)) * lifetime)) + life(of: cell.emitterCells, depth: depth + 1)
+        }.max() ?? 0
     }
 }
 

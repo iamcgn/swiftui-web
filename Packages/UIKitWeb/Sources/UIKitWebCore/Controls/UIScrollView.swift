@@ -116,7 +116,7 @@ open class UIScrollView: UIView {
     public enum ContentInsetAdjustmentBehavior: Int, Sendable { case automatic = 0, scrollableAxes, never, always }
     public enum KeyboardDismissMode: Int, Sendable { case none = 0, onDrag, interactive }
 
-    open var contentSize = CGSize.zero { didSet { clampOffset(); setNeedsDisplay() } }
+    open var contentSize = CGSize.zero { didSet { clampOffset(); retargetScrollAnimation(); setNeedsDisplay() } }
 
     /// The guide for the scrolled content: its leading and top edges are the content's origin,
     /// and the size constraints give it (a subview pinned to its four edges, say) becomes
@@ -269,7 +269,7 @@ open class UIScrollView: UIView {
     /// each frame.
     open func setZoomScale(_ scale: CGFloat, animated: Bool) {
         let clamped = min(max(scale, minimumZoomScale), maximumZoomScale)
-        zoomAnimation = nil
+        endZoomAnimation()
         guard let view = zoomView else { _zoomScale = clamped; return }
         guard clamped != _zoomScale || view.transform.isIdentity != (clamped == 1) else { return }
         guard animated, clamped != _zoomScale else {
@@ -300,7 +300,7 @@ open class UIScrollView: UIView {
             setContentOffset(clamped(CGPoint(x: rect.minX * _zoomScale, y: rect.minY * _zoomScale)), animated: false)
             return
         }
-        zoomAnimation = nil
+        endZoomAnimation()
         animateZoom(to: scale, offset: offset(CGPoint(x: rect.minX * scale, y: rect.minY * scale), clampedAtScale: scale, of: view))
     }
 
@@ -319,7 +319,18 @@ open class UIScrollView: UIView {
     }
     private var zoomAnimation: ZoomAnimation?
 
+    /// Stops an animated zoom where it is. A pinch's bounce cut short still ends the pinch's
+    /// zoom: the bouncing stops and the delegate hears the zoom end at the scale it reached.
+    private func endZoomAnimation() {
+        guard let animation = zoomAnimation else { return }
+        zoomAnimation = nil
+        guard animation.bounce else { return }
+        isZoomBouncing = false
+        if let view = zoomView { delegate?._webDidEndZooming(self, view, _zoomScale) }
+    }
+
     private func animateZoom(to scale: CGFloat, offset: CGPoint, bounce: Bool = false) {
+        endZoomAnimation()
         stopMomentum()
         scrollAnimation = nil
         zoomAnimation = ZoomAnimation(fromScale: _zoomScale, toScale: scale, fromOffset: contentOffset, toOffset: offset, bounce: bounce)
@@ -337,7 +348,7 @@ open class UIScrollView: UIView {
     /// Moves an animated zoom on by `elapsed` seconds; false once it has landed.
     private func advanceZoomAnimation(elapsed: Double) -> Bool {
         guard var animation = zoomAnimation, let view = zoomView else {
-            zoomAnimation = nil
+            endZoomAnimation()
             return false
         }
         animation.elapsed += elapsed
@@ -376,7 +387,7 @@ open class UIScrollView: UIView {
             if pinch.state == .began {
                 // The recognizer begins once the fingers have moved: its scale already counts.
                 isZooming = true
-                if zoomAnimation != nil { zoomAnimation = nil; isZoomBouncing = false }
+                endZoomAnimation()
                 pinchStartScale = _zoomScale
                 pinchAnchor = CGPoint(x: (contentOffset.x + centre.x) / _zoomScale, y: (contentOffset.y + centre.y) / _zoomScale)
                 delegate?._webWillBeginZooming(self, view)
@@ -634,6 +645,17 @@ open class UIScrollView: UIView {
         return true
     }
 
+    /// The scrollable range changed under an animated `setContentOffset`: when its target is
+    /// out of the new range, or the offset had to move into it, the glide starts again from
+    /// where the content is to the target clamped to the new range, so it never lands beyond
+    /// the content.
+    private func retargetScrollAnimation() {
+        guard let animation = scrollAnimation else { return }
+        let target = clamped(animation.to)
+        guard target != animation.to || contentOffset != glidePosition(of: animation) else { return }
+        scrollAnimation = ScrollAnimation(from: contentOffset, to: target)
+    }
+
     private func glidePosition(of animation: ScrollAnimation) -> CGPoint {
         let t = UIKitWebCore.AnimationCurve.easeInOut.value(at: min(1, animation.elapsed / Self.scrollAnimationDuration))
         return CGPoint(x: animation.from.x + (animation.to.x - animation.from.x) * t,
@@ -831,6 +853,14 @@ open class UIScrollView: UIView {
 
     /// Carries the content by `elapsed` seconds of momentum; false when it has stopped.
     func advanceMomentum(elapsed: Double) -> Bool {
+        // A delegate told that one movement ended may start another (an animated
+        // setContentOffset from scrollViewDidEndScrollingAnimation, say): the scroll view keeps
+        // its place in the frames then, as the new movement registered while it still held one.
+        let moving = advanceMovement(elapsed: elapsed)
+        return moving || zoomAnimation != nil || scrollAnimation != nil || momentum != nil
+    }
+
+    private func advanceMovement(elapsed: Double) -> Bool {
         if zoomAnimation != nil { return advanceZoomAnimation(elapsed: elapsed) }
         if scrollAnimation != nil { return advanceScrollAnimation(elapsed: elapsed) }
         guard var velocity = momentum else { return false }

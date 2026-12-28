@@ -1172,11 +1172,18 @@ open class UICollectionView: UIScrollView {
             visibleDecorations[key(attribute)] = view
         }
         let decorations = elements.filter { $0.representedElementCategory == .decorationView && visibleDecorations[key($0)] != nil }
-        decorationsBehind = decorations.filter { $0.zIndex <= 0 }.count
-        for attribute in decorations.filter({ $0.zIndex > 0 }).sorted(by: { $0.zIndex < $1.zIndex }) {
-            guard let view = visibleDecorations[key(attribute)] else { continue }
-            bringSubviewToFront(view)
+        // Ordered by zIndex, the layout's order among equals: those at 0 or less fill the bottom
+        // of the stack, lowest first (one that has just come down from above moves there too),
+        // the rest come to the front, lowest first.
+        func ordered(_ group: [UICollectionViewLayoutAttributes]) -> [UICollectionReusableView] {
+            group.enumerated().sorted { ($0.element.zIndex, $0.offset) < ($1.element.zIndex, $1.offset) }.compactMap { visibleDecorations[key($0.element)] }
         }
+        let behind = ordered(decorations.filter { $0.zIndex <= 0 })
+        decorationsBehind = behind.count
+        for (index, view) in behind.enumerated() where subviews.firstIndex(where: { $0 === view }) != index {
+            insertSubview(view, at: index)
+        }
+        for view in ordered(decorations.filter { $0.zIndex > 0 }) { bringSubviewToFront(view) }
         // The dragged item's cell still rides above them all.
         if let cell = movingItem?.cell, subviews.last !== cell { bringSubviewToFront(cell) }
     }
