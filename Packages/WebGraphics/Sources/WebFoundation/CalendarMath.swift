@@ -309,10 +309,20 @@ package struct _CalendarMath: Hashable, Sendable {
         for (unit, length) in [(_CalendarUnit.weekOfYear, 604800.0), (.weekOfMonth, 604800.0), (.day, 86400.0), (.hour, 3600.0), (.minute, 60.0), (.second, 1.0)] where units.contains(unit) {
             let count = (remaining / length).rounded(.towardZero)
             // A count past what `Int` holds (seconds across 70 years on wasm) stops at its end.
-            result[unit] = Int(max(Double(Int.min), min(Double(Int.max), count)))
+            result[unit] = Self.saturated(count)
             remaining -= count * length
         }
-        if units.contains(.nanosecond) { result[.nanosecond] = Int((remaining * 1e9).rounded()) }
+        // Nanoseconds alone overflow sooner: 3 seconds of them pass wasm32's Int (#1303).
+        if units.contains(.nanosecond) { result[.nanosecond] = Self.saturated((remaining * 1e9).rounded()) }
         return result
+    }
+
+    /// A whole count as an `Int`, stopping at `Int`'s ends instead of trapping past them.
+    /// (`Double(Int.max)` is 2^63 on 64-bit, past `Int.max`, so the comparison is >=.)
+    package static func saturated(_ count: Double) -> Int {
+        if count.isNaN { return 0 }
+        if count >= Double(Int.max) { return Int.max }
+        if count <= Double(Int.min) { return Int.min }
+        return Int(count)
     }
 }
