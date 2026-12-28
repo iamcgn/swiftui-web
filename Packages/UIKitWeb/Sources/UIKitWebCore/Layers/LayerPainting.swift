@@ -125,7 +125,16 @@ extension CALayer {
     private func paintBody(into list: inout DisplayList, child: inout PaintContext, rect: CGRect, bounds: CGRect, opacity: Float, cornerRadius: CGFloat,
                            borderWidth: CGFloat, shadowOpacity: Float, background: RGBA?, border: RGBA?, effective: UIUserInterfaceStyle, context: PaintContext) {
         var groups = 0
-        if opacity < 1 {
+        // With group opacity off, the opacity applies to the layer's own drawing and to each
+        // sublayer on its own, so where sublayers overlap one shows through the other.
+        let separate = opacity < 1 && !allowsGroupOpacity && !(self.sublayers ?? []).isEmpty
+        func openPart() { if separate { list.append(.beginGroup(opacity: Double(opacity))) } }
+        func closePart() {
+            guard separate else { return }
+            // A part that drew nothing leaves no empty group behind.
+            if case .beginGroup? = list.commands.last { list.commands.removeLast() } else { list.append(.endGroup) }
+        }
+        if opacity < 1, !separate {
             list.append(.beginGroup(opacity: Double(opacity)))
             groups += 1
         }
@@ -166,6 +175,8 @@ extension CALayer {
         let radius = cornerRadius > 0 && maskedCorners == .all && !overRadius ? min(cornerRadius, min(rect.width, rect.height) / 2) : 0
         let popoverShape = popoverArrow.map { Self.popoverPath(rect, arrow: $0, pointsDown: popoverArrowPointsDown, cardHeight: popoverCardHeight, radius: cornerRadius) }
         if let color = background, color.alpha > 0 {
+            openPart()
+            defer { closePart() }
             if let popoverShape {
                 list.append(.fillPath(popoverShape, color))
             } else if overRadius {
@@ -198,6 +209,7 @@ extension CALayer {
         }
         // The content is scrolled by the bounds origin.
         child.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
+        openPart()
         if let shape = self as? CAShapeLayer {
             shape.paintShape(into: &list, context: child)
         } else if let gradient = self as? CAGradientLayer {
@@ -215,6 +227,7 @@ extension CALayer {
         if !paintedContents, let tiled = self as? CATiledLayer { tiled.drawMissingTiles() }
         if !paintedContents, let drawn = drawnContent { paintDrawnContent(drawn, into: &list, context: child, rect: rect, size: bounds.size) }
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
+        closePart()
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows
         // through its frame, cleared here, under its subviews and what is painted after it.
         if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind {
@@ -226,10 +239,14 @@ extension CALayer {
         let sublayers = sublayerTransform.isIdentity ? nil
             : sublayerTransform.about(CGPoint(x: rect.minX + rect.width * anchorPoint.x, y: rect.minY + rect.height * anchorPoint.y))
         if let replicator = self as? CAReplicatorLayer {
+            openPart()
             replicator.paintInstances(into: &list, context: child, rect: rect, sublayerTransform: sublayers, style: effective)
+            closePart()
         } else {
             for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+                openPart()
                 layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
+                closePart()
             }
         }
         if masksToBounds { list.append(.restore) }
@@ -244,7 +261,9 @@ extension CALayer {
             } else {
                 path = Path(inset)
             }
+            openPart()
             list.append(.strokePath(path, style: StrokeStyle(lineWidth: borderWidth), color))
+            closePart()
         }
         for _ in 0..<groups { list.append(.endGroup) }
     }
