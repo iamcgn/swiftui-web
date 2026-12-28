@@ -1,14 +1,19 @@
 // Shaders (iOS 17): a function from an app's Metal library, its arguments, and the three effects
 // that run one over a view (colorEffect, distortionEffect, layerEffect), plus a shader used as a
-// shape style. A browser has no Metal, and an app's shaders are written in the Metal Shading
-// Language, so none runs here: the API is all present so the app builds, a view under a shader
-// effect draws as it would without the effect, and a shader used as a fill draws nothing.
-// `compile(as:)` throws, as it does on a device when a shader can't be compiled.
+// shape style. A browser has no Metal: the MetalShaders build plugin translates a target's
+// `[[ stitchable ]]` functions to GLSL and adds them to `ShaderLibrary` as members carrying that
+// source (decision 0030); any other function goes through the dynamic members and has none. A
+// shader effect with a translated function paints the view into one group the WebGL painter runs
+// the function over (`DisplayFilter.shader`); the other painters, and a function with no source,
+// draw the view as it is. A shader used as a fill draws nothing yet. `compile(as:)` succeeds for
+// a translated function whose signature fits the use and the arguments, and throws otherwise, as
+// it does on a device for a shader that won't compile.
 #if os(WASI)
 import WebFoundation   // never full Foundation on wasm: it links ICU (decisions 0006, 0017)
 #else
 import Foundation
 #endif
+import WebGraphics
 
 /// A library of shader functions, from the app's Metal sources.
 @dynamicMemberLookup
@@ -48,10 +53,18 @@ public struct ShaderFunction: Equatable, Hashable, Sendable {
     public var library: ShaderLibrary
     /// The function's name.
     public var name: String
+    /// The function translated to GLSL by the MetalShaders plugin, or nil.
+    public var _source: _ShaderSource?
 
     public init(library: ShaderLibrary, name: String) {
         self.library = library
         self.name = name
+    }
+
+    public init(library: ShaderLibrary, name: String, _source: _ShaderSource?) {
+        self.library = library
+        self.name = name
+        self._source = _source
     }
 
     /// The shader that runs this function with `arguments`.
@@ -132,10 +145,61 @@ public struct Shader: Equatable, Sendable, ShapeStyle {
         self.arguments = arguments
     }
 
-    /// Compiles the shader ahead of its first use. Metal shaders can't run in a browser, so this
-    /// always throws, as it does on a device for a shader that won't compile.
+    /// Compiles the shader ahead of its first use: it succeeds for a function the MetalShaders
+    /// plugin translated whose signature fits the use and the arguments, and throws otherwise,
+    /// as it does on a device for a shader that won't compile.
     public func compile(as type: UsageType) async throws {
-        throw _ShaderUnavailable(name: function.name)
+        guard let source = function._source, source.fits(type, arguments: arguments) else { throw _ShaderUnavailable(name: function.name) }
+    }
+}
+
+/// A shader function translated from Metal to GLSL by the MetalShaders build plugin.
+public struct _ShaderSource: Hashable, Sendable {
+    /// What the function takes, in order.
+    public enum Parameter: String, Hashable, Sendable {
+        case position, color, layer, float, float2, float3, float4, int, floatArray, colorArray
+    }
+    /// The GLSL name of the function.
+    public let entry: String
+    public let parameters: [Parameter]
+    /// Whether it returns a colour (else a position, for a distortion).
+    public let returnsColor: Bool
+    /// The function with its helpers and uniforms.
+    public let glsl: String
+
+    public init(entry: String, parameters: [Parameter], returnsColor: Bool, glsl: String) {
+        self.entry = entry
+        self.parameters = parameters
+        self.returnsColor = returnsColor
+        self.glsl = glsl
+    }
+
+    /// The parameters the app's arguments fill (after the position, colour or layer).
+    var argumentParameters: [Parameter] { parameters.filter { $0 != .position && $0 != .color && $0 != .layer } }
+
+    /// Whether the function can serve as `use` with `arguments`.
+    func fits(_ use: Shader.UsageType, arguments: [Shader.Argument]) -> Bool {
+        let shape: Bool
+        switch use {
+        case .colorEffect: shape = returnsColor && parameters.starts(with: [.position, .color])
+        case .distortionEffect: shape = !returnsColor && parameters.first == .position && !parameters.contains(.color) && !parameters.contains(.layer)
+        case .layerEffect: shape = returnsColor && parameters.starts(with: [.position, .layer])
+        default: shape = returnsColor && parameters.first == .position && !parameters.contains(.color) && !parameters.contains(.layer)
+        }
+        let expected = argumentParameters
+        guard shape, expected.count == arguments.count else { return false }
+        return zip(expected, arguments).allSatisfy { parameter, argument in
+            switch (parameter, argument.value) {
+            case (.float, .float(let v)): v.count == 1
+            case (.float2, .float(let v)): v.count == 2
+            case (.float3, .float(let v)): v.count == 3
+            case (.float4, .float(let v)): v.count == 4
+            case (.float4, .color), (.float4, .boundingRect): true
+            case (.int, .float(let v)): v.count == 1
+            case (.floatArray, .floatArray), (.colorArray, .colorArray): true
+            default: false
+            }
+        }
     }
 }
 
@@ -144,31 +208,90 @@ public struct _ShaderUnavailable: Error, Sendable {
     public let name: String
 }
 
+extension Shader {
+    /// The shader as the painters run it for `use` over a view of `size`, or nil when it can't
+    /// run in a browser: a function the MetalShaders plugin didn't translate, one whose signature
+    /// doesn't fit, or an image or data argument.
+    package func _display(as use: UsageType, maxSampleOffset: CGSize, size: CGSize, environment: EnvironmentValues) -> DisplayShader? {
+        guard let source = function._source, source.fits(use, arguments: arguments) else { return nil }
+        func premultiplied(_ color: Color) -> [Double] {
+            let c = color.resolve(in: environment) as RGBA
+            return [c.red * c.alpha, c.green * c.alpha, c.blue * c.alpha, c.alpha]
+        }
+        var values: [DisplayShader.Value] = []
+        for (parameter, argument) in zip(source.argumentParameters, arguments) {
+            switch argument.value {
+            case .float(let v): values.append(parameter == .int ? .int(Int(v[0])) : .float(v.map { Double($0) }))
+            case .floatArray(let v): values.append(.floatArray(v.map { Double($0) }))
+            case .color(let color): values.append(.float(premultiplied(color)))
+            case .colorArray(let colors): values.append(.colorArray(colors.flatMap(premultiplied)))
+            case .boundingRect: values.append(.float([0, 0, Double(size.width), Double(size.height)]))
+            case .image, .data: return nil
+            }
+        }
+        let kind: DisplayShader.Kind = use == .colorEffect ? .color : use == .distortionEffect ? .distortion : .layer
+        return DisplayShader(kind: kind, entry: source.entry, glsl: source.glsl, values: values, maxSampleOffset: maxSampleOffset)
+    }
+}
+
+/// Runs a shader over the content's rendering: `colorEffect`, `distortionEffect` or `layerEffect`.
+public struct _ShaderEffect: Equatable {
+    public var shader: Shader
+    public var usage: Shader.UsageType
+    public var maxSampleOffset: CGSize
+    public var isEnabled: Bool
+
+    public init(shader: Shader, usage: Shader.UsageType, maxSampleOffset: CGSize, isEnabled: Bool) {
+        self.shader = shader
+        self.usage = usage
+        self.maxSampleOffset = maxSampleOffset
+        self.isEnabled = isEnabled
+    }
+}
+
+extension _ShaderEffect: ViewModifier {
+    public typealias Body = Never
+
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        ShaderEffectNode(context)
+    }
+}
+
 extension View {
-    /// Runs `shader` over each pixel's colour. Shaders don't run in a browser, so the view draws
-    /// without it.
-    nonisolated public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some View { self }
+    /// Runs `shader` over each pixel's colour: it takes the pixel's position and colour and
+    /// returns its new colour.
+    nonisolated public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some View {
+        modifier(_ShaderEffect(shader: shader, usage: .colorEffect, maxSampleOffset: .zero, isEnabled: isEnabled))
+    }
 
-    /// Runs `shader` to move each pixel. Shaders don't run in a browser, so the view draws
-    /// without it.
-    nonisolated public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { self }
+    /// Runs `shader` to move each pixel: it takes the pixel's position and returns where to take
+    /// its colour from, at most `maxSampleOffset` away.
+    nonisolated public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View {
+        modifier(_ShaderEffect(shader: shader, usage: .distortionEffect, maxSampleOffset: maxSampleOffset, isEnabled: isEnabled))
+    }
 
-    /// Runs `shader` over the view's rendered layer. Shaders don't run in a browser, so the view
-    /// draws without it.
-    nonisolated public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { self }
+    /// Runs `shader` over the view's rendered layer: it takes the pixel's position and samples
+    /// the layer, at most `maxSampleOffset` away.
+    nonisolated public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View {
+        modifier(_ShaderEffect(shader: shader, usage: .layerEffect, maxSampleOffset: maxSampleOffset, isEnabled: isEnabled))
+    }
 }
 
 extension VisualEffect {
-    /// Runs `shader` over each pixel's colour; it doesn't run in a browser, so this adds nothing.
-    public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some VisualEffect { _VisualEffectModified(_steps: _steps) }
-
-    /// Runs `shader` to move each pixel; it doesn't run in a browser, so this adds nothing.
-    public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some VisualEffect {
-        _VisualEffectModified(_steps: _steps)
+    private func shading(_ shader: Shader, _ usage: Shader.UsageType, _ maxSampleOffset: CGSize, _ isEnabled: Bool) -> _VisualEffectModified {
+        _VisualEffectModified(_steps: isEnabled ? _steps + [.shader(shader, usage: usage, maxSampleOffset: maxSampleOffset)] : _steps)
     }
 
-    /// Runs `shader` over the view's layer; it doesn't run in a browser, so this adds nothing.
+    /// Runs `shader` over each pixel's colour.
+    public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some VisualEffect { shading(shader, .colorEffect, .zero, isEnabled) }
+
+    /// Runs `shader` to move each pixel, at most `maxSampleOffset`.
+    public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some VisualEffect {
+        shading(shader, .distortionEffect, maxSampleOffset, isEnabled)
+    }
+
+    /// Runs `shader` over the view's layer, sampling at most `maxSampleOffset` away.
     public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some VisualEffect {
-        _VisualEffectModified(_steps: _steps)
+        shading(shader, .layerEffect, maxSampleOffset, isEnabled)
     }
 }

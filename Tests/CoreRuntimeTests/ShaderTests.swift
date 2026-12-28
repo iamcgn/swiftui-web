@@ -1,6 +1,7 @@
 // Shaders: an app's shader calls build (ShaderLibrary's dynamic members, the argument kinds, the
 // three effects on a view and on a visual effect, a shader as a fill). A view under a shader effect
-// paints as it would without it, a shader fill paints nothing, and compile(as:) throws.
+// whose function the MetalShaders plugin didn't translate paints as it would without it, a shader
+// fill paints nothing, and compile(as:) throws (MetalShadersTests cover translated functions).
 import Testing
 import SwiftUI
 import SwiftUIWebCore

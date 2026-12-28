@@ -121,7 +121,7 @@ SwiftUI	partial	GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), s
 SwiftUI	full	scenePadding(_:) / scenePadding(_:edges:) / ScenePadding.minimum
 SwiftUI	partial	ScrollView (axes, showsIndicators) / ScrollViewReader / ScrollViewProxy.scrollTo / onScrollTargetVisibilityChange(idType:threshold:_:)
 SwiftUI	partial	visualEffect / scrollTransition / VisualEffect / ScrollTransitionPhase / ScrollTransitionConfiguration / CoordinateSpace.scrollView
-SwiftUI	stub	Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect
+SwiftUI	partial	Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect
 SwiftUI	full	Image(_:bundle:) / Image(decorative:bundle:) / Image(_:bundle:label:) from asset catalogs
 SwiftUI	partial	Image.resizable(capInsets:resizingMode:) / renderingMode / interpolation / antialiased
 SwiftUI	partial	Image(systemName:) / Image(systemName:variableValue:) / Image.Scale / imageScale(_:) / View.fontWeight / View.bold
