@@ -266,25 +266,37 @@ trailing inset as the title does, and under an inline title it stays centred
 (`ios/nav/rtl-subtitle` 0.18 % to 0.03 %, `ios/nav/rtl-subtitle-inline` 0.07 %, two identical
 captures, 2026-12-28).
 
-The search field right to left (`ios/search/rtl`, iOS 27.2, 2026-12-28): the cancel circle
-(28 to 76) and the field (88 to 292) change sides, but the field itself is not mirrored. Its
-magnifier stays at the left, ink 47 to 63.5 at rest and 107 to 123.5 presented (19 from the
-capsule's edge where left to right it is 14, and half a point lower); the prompt and the
-text end at 271.5, 20.5 from the capsule's right edge, the caret after them and cut off at
-272; no clear circle shows beside typed text. At rest 0.84 % to 0.61 %, presented 1.43 % to
-0.88 %, typed 0.53 % to 0.34 %. Captures: the frames, the resting image and the typed step
-agree (no channel off by more than 2); the presented step's two agree but for the blinking
-caret (207 pixels in its column), and a first capture caught the list 1 pt higher in mid
-move and was discarded. The typed steps also show the caret after text written from
+The search field right to left (iOS 27.2, 2026-12-28). Two captures disagree, and ours follows
+the first:
+
+- Under the system's right-to-left setting (the same fixtures on a throwaway simulator with
+  `AppleTextDirection` and `NSForceRightToLeftWritingDirection` set; not a golden, since
+  `scripts/gen-goldens-sim.sh` cannot ask for it) the bar is the exact mirror of the
+  left-to-right one: magnifier ink 261.5 to 278, the cancel circle on the left (its cross 43.5
+  to 60), the clear circle 103 to 120, the prompt 183 to 250.5 and typed text 233.5 to 250
+  ending beside the magnifier, the caret after the text at 250 to 251.5. Ours: magnifier 262 to
+  277, clear circle 103 to 120, text ending at 250, caret 250 to 251.5.
+- With the direction forced through the environment alone (`ios/search/rtl`, the goldens) the
+  cancel circle and the field change sides but UIKit's field is not mirrored: the magnifier
+  stays at its left (47 to 63.5), the text ends at 271.5 and no clear circle shows. This is
+  what an app that only sets `layoutDirection` gets; ours does not follow it, so those goldens
+  read 0.74 % at rest, 1.03 % presented and 0.52 % typed (before the text ended at the right:
+  0.84 %, 1.43 %, 0.53 %).
+
+Navigation bars, toolbar items and the back button come out the same under both (checked on
+`ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,
+the resting image and the typed step agree; the presented step's two agree but for the
+blinking caret (207 pixels in its column), and a first capture caught the list 1 pt higher
+in mid move and was discarded. The typed steps also show the caret after text written from
 outside, which ours now follows (`ios/search/presented/typed` 0.35 % to 0.33 %,
 `ios/search/active/typed` 0.41 % to 0.38 %).
 
 Scopes and suggestions right to left (`ios/search/rtl-active`, two captures agreeing but for
-the caret): the suggestion rows mirror (frames exact), at rest 0.61 %, presented 0.82 %,
-typed 0.46 %. The hidden list's rows under the suggestions are left out of the frame
+the caret): the suggestion rows mirror (frames exact), at rest 0.74 %, presented 0.97 %,
+typed 0.64 %. The hidden list's rows under the suggestions are left out of the frame
 comparison, as in the left-to-right fixture (UIKit scrolls that list while the search
 presents). Tokens right to left (`ios/search/rtl-tokens`, two identical captures) are not
-matched, 1.98 %: Apple draws them in reverse order, Red 105 to 143.5 and Fresh 146.5 to
+matched, 2.34 %: Apple draws them in reverse order, Red 105 to 143.5 and Fresh 146.5 to
 198.5, with the text after them at 200.5 to 219; ours keeps the left-to-right order from
 the left and ends the text at the right. One case does not give the rule, so it is left.
 

@@ -914,8 +914,6 @@ extension PlatformMetrics {
     package static var searchClearDiameter: CGFloat { current.searchClearDiameter }
     package static var searchClearTrailing: CGFloat { current.searchClearTrailing }
     package static var searchClearGlyphSize: CGFloat { current.searchClearGlyphSize }
-    package static var searchMagnifierShiftRTL: CGPoint { current.searchMagnifierShiftRTL }
-    package static var searchTextTrailingRTL: CGFloat { current.searchTextTrailingRTL }
     package static var searchTokenHeight: CGFloat { current.searchTokenHeight }
     package static var searchTokenPadding: CGFloat { current.searchTokenPadding }
     package static var searchTokenGap: CGFloat { current.searchTokenGap }

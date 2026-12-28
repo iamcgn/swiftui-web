@@ -398,9 +398,12 @@ struct _IOSSearchBarView: View {
     @Environment(\.layoutDirection) private var layoutDirection
 
     private var text: String { source.text.wrappedValue }
-    /// Right to left the field and the cancel circle change sides but the field itself is not
-    /// mirrored: the magnifier stays at its left, 5 pt further in and half a point lower, the
-    /// text ends 20.5 from its right edge (its box 20) and there is no clear circle (ios/search/rtl).
+    /// Right to left the bar is the mirror of the left-to-right one (the magnifier at the
+    /// field's right, the clear circle at its left, the cancel circle on the left), and the
+    /// text ends beside the magnifier with the caret after it. Measured with the system's
+    /// right-to-left setting; a direction forced through the environment alone, as the
+    /// `ios/search/rtl` goldens are captured, leaves UIKit's field unmirrored, which is not
+    /// followed here (Docs/elements/Layout.md).
     private var rightToLeft: Bool { layoutDirection == .rightToLeft }
 
     var body: some View {
@@ -440,7 +443,6 @@ struct _IOSSearchBarView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: PlatformMetrics.searchMagnifierSize, weight: PlatformMetrics.searchMagnifierWeight))
                 .foregroundStyle(PlatformMetrics.searchGlyphsArePrimary ? HierarchicalShapeStyle.primary : .secondary)
-                .offset(rightToLeft ? CGSize(width: PlatformMetrics.searchMagnifierShiftRTL.x, height: PlatformMetrics.searchMagnifierShiftRTL.y) : .zero)
                 .frame(width: PlatformMetrics.searchTextInset - PlatformMetrics.searchMagnifierInset, alignment: .leading)
             if let tokens = source.tokens, tokens.count() > 0 {
                 HStack(spacing: PlatformMetrics.searchTokenGap) {
@@ -457,7 +459,7 @@ struct _IOSSearchBarView: View {
                 .font(.body)
                 .focused($focused)
                 .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
-            if presented && !text.isEmpty && !rightToLeft {
+            if presented && !text.isEmpty {
                 Button(action: { source.text.wrappedValue = "" }) {
                     Image(systemName: "xmark")
                         .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
@@ -470,8 +472,7 @@ struct _IOSSearchBarView: View {
             }
         }
         .padding(.leading, PlatformMetrics.searchMagnifierInset)
-        .padding(.trailing, rightToLeft ? PlatformMetrics.searchTextTrailingRTL : presented ? PlatformMetrics.searchClearTrailing : PlatformMetrics.searchMagnifierInset)
-        .environment(\.layoutDirection, .leftToRight)
+        .padding(.trailing, presented ? PlatformMetrics.searchClearTrailing : PlatformMetrics.searchMagnifierInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: PlatformMetrics.searchFieldHeight)
         .background(Capsule().fill(Color(PlatformMetrics.searchFieldFill))

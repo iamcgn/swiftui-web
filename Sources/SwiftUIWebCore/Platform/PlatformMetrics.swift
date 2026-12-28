@@ -1197,8 +1197,6 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchClearDiameter: CGFloat = 17
     package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
-    package var searchMagnifierShiftRTL = CGPoint(x: 5, y: 0.5)               // right to left the magnifier is 5 further in and half a point lower (ios/search/rtl)
-    package var searchTextTrailingRTL: CGFloat = 20                           // and the text's box ends this far from the capsule's right edge
     package var searchTokenHeight: CGFloat = 28.5
     package var searchTokenPadding: CGFloat = 4.5
     package var searchTokenGap: CGFloat = 3
