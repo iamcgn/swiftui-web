@@ -173,14 +173,14 @@
         {
           "api": "SystemFormatStyle (Timer, Stopwatch, DateOffset, DateReference) / FormatStyle.timer, stopwatch, offset, reference / Text(_:format:) with AttributedString output",
           "status": "partial",
-          "notes": "Text(.now, format: .timer(countingDownIn:)) and the stopwatch, offset and reference styles format the clock's date and re-resolve every second, as live date styles do. Timers and stopwatches write clock patterns with hundredths or tenths for a finer maxPrecision; offsets use a time pattern for minute/second or hour/minute/second fields and calendar units otherwise; references are relative within the threshold field's span and an English weekday-and-date or month-and-year beyond it. maxFieldCount trims unit lists only; output is English (2026-12-21).",
+          "notes": "Text(.now, format: .timer(countingDownIn:)) and the stopwatch, offset and reference styles format the clock's date and re-resolve when their output next changes (a stopwatch's hundredths, a timer's seconds), at least a frame and at most a second apart (2026-12-28, #1224). Timers and stopwatches write clock patterns with hundredths or tenths for a finer maxPrecision; offsets use a time pattern for minute/second or hour/minute/second fields and calendar units otherwise; references are relative within the threshold field's span and an English weekday-and-date or month-and-year beyond it. maxFieldCount trims unit lists only; output is English (2026-12-21).",
           "noFixture": "SystemFormatStyleTests check each style's output, the dates it changes at, Codable and the live text."
         },
         {
           "api": "TimeDataSource (currentDate, dateRange(endingAt:), dateRange(startingAt:), durationOffset(to:)) / Text(_:format:) with a time data source",
           "status": "full",
-          "notes": "2026-12-25 (iOS 18): the text formats the source's value from the clock each time it resolves and re-resolves every second, as the live system format styles do; String and AttributedString format outputs (an attributed output's attributes are not kept). durationOffset(to:) is the time until the date, negative once it passes.",
-          "noFixture": "TimeDataSourceTests (each source at chosen instants, liveness, equality)"
+          "notes": "2026-12-25 (iOS 18): the text formats the source's value from the clock each time it resolves; the current date with a system format style re-resolves when its output next changes (a frame to a second apart, #1224), other sources and formats every second; String and AttributedString format outputs (an attributed output's attributes are not kept). durationOffset(to:) is the time until the date, negative once it passes.",
+          "noFixture": "TimeDataSourceTests (each source at chosen instants, liveness, equality, when a live text wakes)"
         },
         {
           "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",

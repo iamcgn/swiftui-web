@@ -269,6 +269,19 @@ public struct Text: Equatable, Sendable {
         }
     }
 
+    /// How long until this live text's output next changes: what its formats tell (a
+    /// stopwatch's hundredths), at least a frame and at most a second (#1224).
+    package func liveRefreshDelay(now: Date) -> TimeInterval {
+        switch storage {
+        case .live(let live):
+            guard let next = live.nextChange?(now) else { return 1 }
+            return min(1, max(1.0 / 60, next.timeIntervalSince(now) + 0.001))
+        case .concatenated(let parts):
+            return parts.filter(\.isLive).map { $0.liveRefreshDelay(now: now) }.min() ?? 1
+        default: return 1
+        }
+    }
+
     /// The leaves of this text in order, each with the modifiers that apply to it.
     package func parts(inheriting parent: Modifiers = Modifiers(), context: _TextContext? = nil) -> [Part] {
         let effective = modifiers.inheriting(parent)
@@ -975,15 +988,17 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
 
     private var liveWake: Task<Void, Never>?
 
-    /// A text with a relative, offset or timer date re-resolves every second.
+    /// A text with a relative, offset or timer date re-resolves every second, or when its format
+    /// says its output next changes, if sooner (a stopwatch's hundredths, #1224).
     private func scheduleLiveRefresh() {
         guard view.isLive else {
             liveWake?.cancel(); liveWake = nil
             return
         }
         guard liveWake == nil else { return }
+        let delay = UInt64(view.liveRefreshDelay(now: Date()) * 1_000_000_000)
         liveWake = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? await Task.sleep(nanoseconds: delay)
             guard !Task.isCancelled, let self else { return }
             self.liveWake = nil
             self.invalidate()

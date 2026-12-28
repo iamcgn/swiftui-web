@@ -3,7 +3,9 @@
 // What the tests prove: `Text(.currentDate, format:)`, the date ranges and the duration offset
 // format their value from the clock each time the text resolves (and count as live); and a text
 // renderer's sizeThatFits sizes the text view, measuring the text through its proxy, while a
-// renderer without one leaves the text its own size.
+// renderer without one leaves the text its own size. A live text wakes when its system format's
+// output next changes (a stopwatch's hundredths, a timer's seconds), at least a frame and at most
+// a second away, and other formats each second (#1224).
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -63,6 +65,25 @@ private struct BoldSeconds: FormatStyle {
         #expect(Text(.currentDate, format: EpochSeconds()) == Text(.currentDate, format: EpochSeconds()))
         #expect(Text(.durationOffset(to: Date(timeIntervalSince1970: 1)), format: WholeSeconds())
             != Text(.durationOffset(to: Date(timeIntervalSince1970: 2)), format: WholeSeconds()))
+    }
+
+    @Test func liveTextsWakeWhenTheirFormatChanges() {
+        guard #available(macOS 15, iOS 18, *) else { return }
+        let start = Date(timeIntervalSince1970: 1000)
+        let stopwatch = Text(.currentDate, format: .stopwatch(startingAt: start))
+        // The next hundredth is 9 ms away: woken after a frame, not a second.
+        #expect(abs(stopwatch.liveRefreshDelay(now: start.addingTimeInterval(3.421)) - 1.0 / 60) < 0.0001)
+        // A timer counting up whole seconds wakes at the next second.
+        let timer = Text(.currentDate, format: .timer(countingUpIn: start..<start.addingTimeInterval(100)))
+        #expect(abs(timer.liveRefreshDelay(now: start.addingTimeInterval(3.4)) - 0.601) < 0.0001)
+        // The same styles through Text(_:format:) on a date.
+        #expect(Text(start, format: .stopwatch(startingAt: start)).liveRefreshDelay(now: start.addingTimeInterval(3.421)) < 0.02)
+        // A format that cannot tell, and another source, wake each second.
+        #expect(Text(.currentDate, format: EpochSeconds()).liveRefreshDelay(now: start) == 1)
+        #expect(Text(.durationOffset(to: start), format: WholeSeconds()).liveRefreshDelay(now: start) == 1)
+        // A text joined from parts wakes for the soonest.
+        let joined = Text("Lap ") + stopwatch
+        #expect(joined.liveRefreshDelay(now: start.addingTimeInterval(3.421)) < 0.02)
     }
 }
 
