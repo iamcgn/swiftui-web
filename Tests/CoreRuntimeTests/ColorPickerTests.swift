@@ -42,11 +42,11 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["opaque"]?.size == CGSize(width: 79.5, height: 24))
         let painted = commands(r)
         // The grey ground (25/255 black), the white and black halves of the swatch, the colour
-        // (#FF383C), the inner stroke; the disabled well paints everything at half opacity.
+        // (#FF383C), the inner stroke; the disabled well paints its ground and the colour at 134/255.
         #expect(painted.filter { $0.hasPrefix("fillPath") && $0.contains("#000000@0.098") }.count == 3)
-        #expect(painted.filter { $0.hasPrefix("fillPath") && $0.contains("#000000@0.049") }.count == 1)
+        #expect(painted.filter { $0.hasPrefix("fillPath") && $0.contains("#000000@0.0515") }.count == 1)
         #expect(painted.filter { $0.hasPrefix("fillPath") && $0.hasSuffix("#FF383C") }.count == 2)
-        #expect(painted.filter { $0.hasPrefix("fillPath") && $0.contains("#FF383C@0.5") }.count == 1)
+        #expect(painted.filter { $0.hasPrefix("fillPath") && $0.contains("#FF383C@0.525") }.count == 1)
         #expect(painted.filter { $0.hasPrefix("fillPath") && $0.hasSuffix("#0088FF") }.count == 1)
         #expect(painted.filter { $0.hasPrefix("strokePath") && $0.hasSuffix("#000000@0.1") }.count == 3)
         // Translucent colours keep their alpha over the diagonal ground.

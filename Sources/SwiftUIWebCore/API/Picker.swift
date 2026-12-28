@@ -86,7 +86,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                 }
             }
         } else if formStyle == .grouped {
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
+            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)),
                             content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
                             // macOS (form/grouped-controls): a segmented control sits on the label's baseline.
                             mode: style._kind == .segmented && !profile.isIOS ? .groupedBaseline : .grouped)

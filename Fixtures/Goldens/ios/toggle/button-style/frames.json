@@ -1,0 +1,75 @@
+{
+  "fixture" : "ios\/toggle\/button-style",
+  "frames" : {
+    "bordered" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 48.75,
+      "y" : 250.75
+    },
+    "disabledOn" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 151.75,
+      "y" : 250.75
+    },
+    "labelOff" : {
+      "height" : 38.5,
+      "width" : 81.5,
+      "x" : 138.25,
+      "y" : 202.25
+    },
+    "labelOn" : {
+      "height" : 38.5,
+      "width" : 81.5,
+      "x" : 48.75,
+      "y" : 202.25
+    },
+    "largeOn" : {
+      "height" : 54.5,
+      "width" : 91.5,
+      "x" : 179.75,
+      "y" : 137.75
+    },
+    "off" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 132.25,
+      "y" : 40.75
+    },
+    "on" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 48.75,
+      "y" : 40.75
+    },
+    "smallOff" : {
+      "height" : 31,
+      "width" : 57.5,
+      "x" : 114.25,
+      "y" : 149.5
+    },
+    "smallOn" : {
+      "height" : 31,
+      "width" : 57.5,
+      "x" : 48.75,
+      "y" : 149.5
+    },
+    "tintedOff" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 132.25,
+      "y" : 89.25
+    },
+    "tintedOn" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 48.75,
+      "y" : 89.25
+    }
+  },
+  "size" : {
+    "height" : 330,
+    "width" : 320
+  }
+}

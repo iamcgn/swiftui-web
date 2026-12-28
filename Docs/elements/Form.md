@@ -83,6 +83,29 @@ Two identical captures each. The columns are the 26.2 ones; the rows moved:
 
 Tier A exact; Tier C `form/basic` 1.33 %, `form/sections` 0.04 %, `form/steps` 0.21 %.
 
+## A checkbox between rows (macOS 27.0.1, `form/toggle-rows`, 2026-12-26)
+
+Two identical captures (frames and pixels). A checkbox row above and below every kind of row in
+a columns form:
+
+| Row | Gap under the checkbox above it | Gap to the checkbox below it |
+|---|---|---|
+| Labelled text field | 6 | 6 |
+| Labelled pop-up | 4.74 | 8.15 |
+| Labelled slider | 6 | 6 |
+| Labelled stepper | 4.74 | 8.15 |
+| Button | 6 | 6 |
+| Text | 4.74 | 8.15 |
+| `LabeledContent` with a text | 4.74 | 8.15 |
+
+A labelled pop-up or stepper row keeps a text's distances from a checkbox; in a plain stack the
+same labelled pop-up gets the checkbox's 6 (`toggle/spacing`). `ViewSpacing`'s `keepsOwn`
+category carries it (the row's own distance replaces a `fixed` neighbour's).
+
+`form/basic` had been drawing 6 between its toggle and pop-up rows (Apple: 4.74), hidden by a
+frame-test exemption left from the 26.2 golden; the exemption is gone and the fixture is exact.
+Tier A exact for both; Tier C `form/basic` 1.31 % → 0.41 %, `form/toggle-rows` 0.31 %.
+
 ## Grouped control rows (macOS 27.0.1, `form/grouped-controls`, 2026-12-25)
 
 Two identical captures. A 360 × 420 grouped form with two sections; every row is 300 wide at

@@ -191,8 +191,10 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// The bezel (its fill; the border is drawn outside) and where the content starts.
     package var bezel: CGRect {
         if view.stepper {
-            return CGRect(x: PlatformMetrics.dateStepperBezelInset + PlatformMetrics.textFieldBorderWidth, y: 0,
-                          width: contentWidth - 2 * PlatformMetrics.textFieldBorderWidth, height: frame.height)
+            // macOS 27 (datepicker/basic): the capsule's edge runs from the frame's leading edge
+            // to 17 before its trailing one, a point above the frame's top to its bottom.
+            let border = PlatformMetrics.textFieldBorderWidth
+            return CGRect(x: border, y: 0, width: frame.width - PlatformMetrics.dateStepperFieldTrailing - 2 * border, height: frame.height - border)
         }
         return CGRect(x: PlatformMetrics.textFieldBorderWidth, y: 0, width: contentWidth + 2 * PlatformMetrics.dateFieldInset - 2 * PlatformMetrics.textFieldBorderWidth,
                       height: frame.height)
@@ -204,7 +206,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     package var stepperRect: CGRect? {
         guard view.stepper else { return nil }
-        return CGRect(x: frame.width - PlatformMetrics.dateStepperSize.width, y: (frame.height - PlatformMetrics.dateStepperSize.height) / 2 + PlatformMetrics.dateStepperOffset,
+        return CGRect(x: frame.width - PlatformMetrics.dateStepperSize.width + PlatformMetrics.dateStepperOverhang, y: (frame.height - PlatformMetrics.dateStepperSize.height) / 2 + PlatformMetrics.dateStepperOffset,
                       width: PlatformMetrics.dateStepperSize.width, height: PlatformMetrics.dateStepperSize.height)
     }
 
@@ -243,7 +245,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         var x = frame.width
         var result: [(String, CGRect)] = []
         for text in pillTexts.reversed() {
-            let width = _textWidth(text, font: pillFont) + 2 * pillPadding(text)
+            let width = _textWidth(text, font: pillFont) + 2 * pillPadding(text) + PlatformMetrics.datePillLeadingExtra
             x -= width
             result.insert((text, CGRect(x: x, y: 0, width: width, height: pillHeight)), at: 0)
             x -= PlatformMetrics.datePillGap
@@ -253,7 +255,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     private var pillsWidth: CGFloat {
         let texts = pillTexts
-        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * pillPadding($1) } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
+        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * pillPadding($1) + PlatformMetrics.datePillLeadingExtra } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -307,8 +309,8 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
             for (text, rect) in pillRects {
                 let pill = context.absoluteRect(rect)
-                if enabled { list.append(.fillRRect(pill, cornerRadius: PlatformMetrics.datePillCornerRadius, black(PlatformMetrics.datePillAlpha))) }
-                let origin = CGPoint(x: pill.minX + pillPadding(text), y: pill.minY + (pill.height - lineHeight) / 2)
+                if enabled { list.append(.fillRRect(pill, cornerRadius: min(pill.height / 2, PlatformMetrics.datePillCornerRadius), black(PlatformMetrics.datePillAlpha))) }
+                let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + (pill.height - lineHeight) / 2 + PlatformMetrics.datePillTextDrop)
                 _drawText(text, font: font, lineTop: origin, color: color, into: &list)
             }
             return
@@ -358,17 +360,18 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                                    black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
             let divider = CGRect(x: stepper.minX + PlatformMetrics.dateStepperDividerInset, y: stepper.minY + PlatformMetrics.dateStepperDividerTop,
                                  width: stepper.width - 2 * PlatformMetrics.dateStepperDividerInset, height: 1)
-            list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
-            let x0 = stepper.minX + PlatformMetrics.dateStepperChevronInset, x1 = stepper.maxX - PlatformMetrics.dateStepperChevronInset
+            list.append(.fillRect(divider, black(PlatformMetrics.dateStepperDividerAlpha)))
+            let shift = PlatformMetrics.dateStepperChevronShift, mid = stepper.midX + shift
+            let x0 = stepper.minX + PlatformMetrics.dateStepperChevronInset + shift, x1 = stepper.maxX - PlatformMetrics.dateStepperChevronInset + shift
             var chevrons = Path()
             chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
-            chevrons.addLine(to: CGPoint(x: stepper.midX, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase - PlatformMetrics.dateStepperChevronRise))
+            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase - PlatformMetrics.dateStepperChevronRise))
             chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperUpChevronBase))
             chevrons.move(to: CGPoint(x: x0, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            chevrons.addLine(to: CGPoint(x: stepper.midX, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase + PlatformMetrics.dateStepperChevronRise))
+            chevrons.addLine(to: CGPoint(x: mid, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase + PlatformMetrics.dateStepperChevronRise))
             chevrons.addLine(to: CGPoint(x: x1, y: stepper.minY + PlatformMetrics.dateStepperDownChevronBase))
-            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .round),
-                                    black(enabled ? PlatformMetrics.stepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
+            list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.dateStepperChevronStroke, lineCap: .round, lineJoin: .miter),
+                                    black(enabled ? PlatformMetrics.dateStepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
         }
     }
 
@@ -571,7 +574,7 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
     /// The previous-month, today and next-month controls, trailing in the header row.
     package var controls: (previous: CGRect, today: CGRect, next: CGRect) {
         let box = box
-        let centerY = box.minY + PlatformMetrics.calendarHeaderCenter
+        let centerY = box.minY + PlatformMetrics.calendarHeaderCenter + PlatformMetrics.calendarControlDrop
         let arrow = PlatformMetrics.calendarArrowSize, dot = PlatformMetrics.calendarDotDiameter, gap = PlatformMetrics.calendarControlGap
         let next = CGRect(x: box.maxX - PlatformMetrics.calendarControlTrailing - arrow.width, y: centerY - arrow.height / 2, width: arrow.width, height: arrow.height)
         let today = CGRect(x: next.minX - gap - dot, y: centerY - dot / 2, width: dot, height: dot)
@@ -588,10 +591,31 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         if dark {
             list.append(.fillRRect(box, cornerRadius: PlatformMetrics.calendarBoxCornerRadius, black(PlatformMetrics.calendarBoxFillDark)))
         }
-        list.append(.strokePath(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: PlatformMetrics.calendarBoxCornerRadius, style: .circular),
-                                style: StrokeStyle(lineWidth: 1), black(dark ? PlatformMetrics.calendarBoxBorderAlphaDark : PlatformMetrics.calendarBoxBorderAlpha)))
+        if dark {
+            list.append(.strokePath(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: PlatformMetrics.calendarBoxCornerRadius, style: .circular),
+                                    style: StrokeStyle(lineWidth: 1), black(PlatformMetrics.calendarBoxBorderAlphaDark)))
+        } else {
+            // macOS 27.0.1 (datepicker/looks): a square white card on whole pixels, half a point
+            // below the frame's top, with a hairline of black at 20/255 on three sides, 61/255
+            // along the bottom and a 31/255 line under it; a (230) rule under the weekdays.
+            let line = PlatformMetrics.calendarCardLine
+            let card = CGRect(x: context.round(box.minX), y: box.minY + line, width: box.width, height: box.height - 2 * line)
+            list.append(.fillRect(card, RGBA(r: 255, g: 255, b: 255, a: 1)))
+            let edge = black(PlatformMetrics.calendarCardEdgeAlpha)
+            list.append(.fillRect(CGRect(x: card.minX, y: card.minY, width: card.width, height: line), edge))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
+            list.append(.fillRect(CGRect(x: card.maxX - line, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(PlatformMetrics.calendarCardBottomAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(PlatformMetrics.calendarCardShadowAlpha)))
+            let rule = PlatformMetrics.calendarRuleInset
+            list.append(.fillRect(CGRect(x: card.minX + rule, y: box.minY + PlatformMetrics.calendarRuleTop, width: card.width - 2 * rule, height: 1),
+                                  black(PlatformMetrics.calendarNeighbourAlpha)))
+        }
         let primary = Color.primary.resolve(in: environment)
         let grey = black(dark ? PlatformMetrics.calendarMutedAlphaDark : PlatformMetrics.calendarMutedAlpha)
+        // Light: the weekdays are the secondary colour (128), the neighbouring months' days (230).
+        let weekdayColor = dark ? grey : Color.secondary.resolve(in: environment)
+        let neighbour = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
         // Header: "Mar 2025" in 13 pt bold, the controls in the secondary colour.
         let (year, month) = visibleMonth
         let header = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .bold)
@@ -614,14 +638,15 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         }
         let today = context.absoluteRect(controls.today)
         list.append(.fillRRect(today, cornerRadius: today.width / 2, secondary))
-        // Weekdays, centred in their columns.
+        // Weekdays, right-aligned with the days under them (macOS 27.0.1, datepicker/looks: their
+        // ink ends 20 … 21 into each 18.5 pt column, where the days' ends 20.5).
         let weekdayFont = _fontFor(size: PlatformMetrics.calendarWeekdaySize, weight: .bold)
         let weekdayLine = environment.platformProfile.systemFontMetrics(for: weekdayFont).lineHeight
         for (column, name) in _DateMath.weekdayAbbreviations.enumerated() {
             let cell = context.absoluteRect(self.cell(row: 0, column: column))
             let width = _textWidth(name, font: weekdayFont)
-            _drawText(name, font: weekdayFont, lineTop: CGPoint(x: cell.midX - width / 2, y: box.minY + PlatformMetrics.calendarWeekdayCenter - weekdayLine / 2),
-                      color: grey, into: &list)
+            _drawText(name, font: weekdayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarWeekdayTrailing - width, y: box.minY + PlatformMetrics.calendarWeekdayCenter - weekdayLine / 2),
+                      color: weekdayColor, into: &list)
         }
         // Days, right-aligned 3 pt before the cell's trailing edge; the selection highlighted.
         let dayFont = _fontFor(size: PlatformMetrics.calendarDaySize)
@@ -640,7 +665,7 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
                 let text = "\(day.day)"
                 let width = _textWidth(text, font: dayFont)
                 // Days outside the picker's range are dimmed (datepicker/looks `rangeCalendar`).
-                let color = !day.inMonth ? grey : isInRange(row: row, day: day) ? primary : dimmed
+                let color = !day.inMonth ? neighbour : isInRange(row: row, day: day) ? primary : dimmed
                 _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2),
                           color: color, into: &list)
             }
@@ -819,12 +844,16 @@ package final class ClockNode: LeafNode<_ClockHost>, _Interactive {
         // Numerals around the dial and the period under the centre.
         let font = _fontFor(size: PlatformMetrics.buttonLabelSize)
         let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
-        let primary = Color.primary.resolve(in: environment)
+        // The face is light in both appearances, so its numerals, hands and cap are plain black
+        // (datepicker/looks, macOS 27.0.1: (0, 0, 0), not the label colour).
+        let primary = RGBA(r: 0, g: 0, b: 0, a: 1)
         for hour in 1...12 {
             let angle = Double.pi / 2 - Double(hour) * .pi / 6
             let text = "\(hour)"
             let width = _textWidth(text, font: font)
-            let position = CGPoint(x: center.x + PlatformMetrics.clockNumeralRadius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralRadius * CGFloat(_sin(angle)))
+            // 3 and 9 sit a little further out than the circle the others are on.
+            let radius = PlatformMetrics.clockNumeralRadius + (hour % 6 == 3 ? PlatformMetrics.clockNumeralSideExtra : 0)
+            let position = CGPoint(x: center.x + radius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralLift - radius * CGFloat(_sin(angle)))
             _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2, y: position.y - line / 2), color: primary, into: &list)
         }
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
@@ -873,11 +902,14 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
 
     private var isTime: Bool { !view.components.contains(.date) && view.components.contains(.hourAndMinute) }
 
-    /// The columns: the component, how its texts align, and the x of that edge.
-    package var columns: [(component: Calendar.Component, trailing: Bool, x: CGFloat)] {
-        isTime
-            ? [(.hour, true, PlatformMetrics.wheelHourTrailing), (.minute, false, PlatformMetrics.wheelMinuteLeading), (.era, false, PlatformMetrics.wheelPeriodLeading)]
-            : [(.month, false, PlatformMetrics.wheelMonthLeading), (.day, true, PlatformMetrics.wheelDayTrailing), (.year, false, PlatformMetrics.wheelYearLeading)]
+    /// The columns: the component, how its texts align, the x of that edge, and how far the
+    /// edge moves on each row away from the selection (`wheelColumnShifts`).
+    package var columns: [(component: Calendar.Component, trailing: Bool, x: CGFloat, shifts: [CGFloat])] {
+        let shifts = PlatformMetrics.wheelColumnShifts
+        func shift(_ index: Int) -> [CGFloat] { index < shifts.count ? shifts[index] : [] }
+        return isTime
+            ? [(.hour, true, PlatformMetrics.wheelHourTrailing, shift(3)), (.minute, false, PlatformMetrics.wheelMinuteLeading, shift(4)), (.era, false, PlatformMetrics.wheelPeriodLeading, shift(5))]
+            : [(.month, false, PlatformMetrics.wheelMonthLeading, shift(0)), (.day, true, PlatformMetrics.wheelDayTrailing, shift(1)), (.year, false, PlatformMetrics.wheelYearLeading, shift(2))]
     }
 
     /// The text of a column's row `offset` rows from the selection (nil past the column's ends).
@@ -885,13 +917,11 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
         switch component {
         case .month:
-            let month = parts.month + offset
-            guard month >= 1, month <= 12 else { return nil }
-            return _DateMath.monthNames[month - 1]
+            // The months and the days go round (ios/datepicker/wheel: December above January).
+            return _DateMath.monthNames[((parts.month - 1 + offset) % 12 + 12) % 12]
         case .day:
-            let day = parts.day + offset
-            guard day >= 1, day <= _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar) else { return nil }
-            return "\(day)"
+            let count = _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar)
+            return "\(((parts.day - 1 + offset) % count + count) % count + 1)"
         case .year:
             return "\(parts.year + offset)"
         case .hour:
@@ -920,26 +950,41 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
         let primary = Color.primary.resolve(in: environment)
         let offsets = PlatformMetrics.wheelRowOffsets
+        let xScales = PlatformMetrics.wheelRowXScales, yScales = PlatformMetrics.wheelRowScales
         for column in columns {
             for offset in -(offsets.count - 1)...(offsets.count - 1) {
                 guard let text = text(for: column.component, offset: offset) else { continue }
                 let distance = abs(offset)
-                let scale = PlatformMetrics.wheelRowScales[distance]
+                let scaleX = distance < xScales.count ? xScales[distance] : yScales[distance], scaleY = yScales[distance]
                 let centerY = bounds.midY + (offset < 0 ? -1 : 1) * offsets[distance]
-                let width = _textWidth(text, font: font) * scale
-                let x = column.trailing ? bounds.minX + column.x - width : bounds.minX + column.x
+                let glyphs = glyphs(of: text, font: font, tabular: isTime)
+                let edge = bounds.minX + column.x + (distance < column.shifts.count ? column.shifts[distance] : 0)
+                let x = column.trailing ? edge - glyphs.width * scaleX : edge
                 let color = distance == 0 ? primary : primary.multiplyingAlpha(by: PlatformMetrics.wheelRowAlphas[distance])
-                if scale == 1 {
-                    _drawText(text, font: font, lineTop: CGPoint(x: x, y: centerY - line / 2), color: color, into: &list)
-                } else {
-                    list.append(.save)
-                    list.append(.concat(CGAffineTransform(translationX: x, y: centerY).scaledBy(x: scale, y: scale)))
-                    _drawText(text, font: font, lineTop: CGPoint(x: 0, y: -line / 2), color: color, into: &list)
-                    list.append(.restore)
+                list.append(.save)
+                list.append(.concat(CGAffineTransform(translationX: x, y: centerY).scaledBy(x: scaleX, y: scaleY)))
+                for glyph in glyphs.runs {
+                    _drawText(glyph.text, font: font, lineTop: CGPoint(x: glyph.x, y: -line / 2), color: color, into: &list)
                 }
+                list.append(.restore)
             }
         }
         list.append(.restore)
+    }
+
+    /// A row's text as the runs to draw: the time wheel sets a number in tabular figures, each
+    /// digit centred in a cell `wheelDigitWidth` wide (ios/datepicker/wheel: its "11" is as wide
+    /// as its "10", 21.5; the date wheel's days and years are proportional); anything else is one run.
+    package func glyphs(of text: String, font: ResolvedFont, tabular: Bool) -> (runs: [(text: String, x: CGFloat)], width: CGFloat) {
+        let cell = PlatformMetrics.wheelDigitWidth
+        guard tabular, cell > 0, !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isNumber }) else { return ([(text, 0)], _textWidth(text, font: font)) }
+        var runs: [(text: String, x: CGFloat)] = []
+        for (index, digit) in text.enumerated() {
+            // A lone "0" has no recorded width in the fixtures' metrics; "00" has.
+            let advance = digit == "0" ? _textWidth("00", font: font) / 2 : _textWidth(String(digit), font: font)
+            runs.append((String(digit), CGFloat(index) * cell + (cell - advance) / 2))
+        }
+        return (runs, CGFloat(text.count) * cell)
     }
 
     // MARK: Interaction
@@ -991,8 +1036,10 @@ package final class WheelDateNode: LeafNode<_WheelDateHost>, _Interactive {
         guard rows != 0 else { return }
         var parts = _DateMath.parts(of: view.date, calendar: calendar)
         switch component {
-        case .month: parts.month = min(max(parts.month + rows, 1), 12)
-        case .day: parts.day = min(max(parts.day + rows, 1), _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar))
+        case .month: parts.month = ((parts.month - 1 + rows) % 12 + 12) % 12 + 1
+        case .day:
+            let count = _DateMath.daysInMonth(year: parts.year, month: parts.month, calendar: calendar)
+            parts.day = ((parts.day - 1 + rows) % count + count) % count + 1
         case .year: parts.year += rows
         case .hour:
             let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12

@@ -67,7 +67,7 @@ public struct Stepper<Label: View>: View {
                 control
             } else {
                 HStack(alignment: .center, spacing: profile.metrics.controlLabelSpacing) {
-                    _ControlLabel(label: label)
+                    _ControlLabel(label: label, dimsWhenDisabled: false)
                     Spacer(minLength: 0)
                     control
                 }
@@ -77,7 +77,7 @@ public struct Stepper<Label: View>: View {
                 .modifier(_PlainSpacingModifier())   // the row spaces like a control, not its label (ios/layout/controls)
             }
         } else {
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
+            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)),
                             content: AnyView(control),
                             mode: formStyle == .grouped ? .groupedBaseline : .centered)
         }

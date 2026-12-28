@@ -35,11 +35,12 @@ import SwiftUIWebHeadless
         }
     }
 
-    /// iOS 27.2: 63 wide from the 61 pt frame's leading edge, the knob 2 from either end.
+    /// iOS 27.2: 63 × 28 from the 61 pt frame's leading edge, the knob 2 from either end and 2 in
+    /// above and below.
     @Test func theSwitchCapsuleRunsTwoPastItsFrame() throws {
         for (isOn, knobX) in [(false, 2.0), (true, 63 - 2.0 - 37)] {
             let capsules = commands(Toggle("Hi", isOn: .constant(isOn)).labelsHidden().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)).filter { $0.hasPrefix("fillRRect") }
-            #expect(capsules.first?.hasPrefix("fillRRect(0, 0.5, 63, 27) r=13.5") == true)
+            #expect(capsules.first?.hasPrefix("fillRRect(0, 0, 63, 28) r=14") == true, "\(capsules)")
             #expect(capsules.last?.hasPrefix("fillRRect(\(Int(knobX)), 2, 37, 24)") == true)
         }
     }
@@ -55,6 +56,9 @@ import SwiftUIWebHeadless
     @Test func theDatePillIsTighterThanTheTimePill() {
         #expect(PlatformProfile.iOS.metrics.datePillDatePadding == 11.75)
         #expect(PlatformProfile.iOS.metrics.datePillPadding == 13.5)
+        // iOS 27.2: capsules (the radius is capped at half the height), half a point wider, 4 apart.
+        #expect(PlatformProfile.iOS.metrics.datePillCornerRadius >= PlatformProfile.iOS.metrics.datePillHeight / 2)
+        #expect(PlatformProfile.iOS.metrics.datePillLeadingExtra == 0.5 && PlatformProfile.iOS.metrics.datePillGap == 4)
     }
 }
 #endif

@@ -60,3 +60,8 @@ with the expanded step's "Inside" in its glyph-hinting class (36 for 36.5); Tier
 The animation's real curve and the content's reveal (SwiftUI clips it as the group grows; here
 it fades), the exact chevron glyph (approximate stroke), hover looks, keyboard toggling (Space
 works through the button).
+
+2026-12-26 (`button/disabled-more`, `dark/disabled-more`, `ios/controls/disabled-more`,
+`ios/dark/disabled-more`): a disabled group dims its label and not its chevron. macOS: the label at
+half strength (black at 108/255), the chevron the enabled (191, 191, 191); in dark the chevron is
+white. iOS: the label in the disabled ink ((60, 60, 67) at 76/255), the chevron as enabled.

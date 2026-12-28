@@ -48,7 +48,18 @@ import SwiftUIWebHeadless
         #expect(menu.filter { $0.hasPrefix("fillRRect") || $0.hasPrefix("strokePath") }.isEmpty)
         #expect(menu.contains { $0.hasPrefix("drawText(\"Hi\" system 17 w400") && $0.contains("#0088FF") }, "\(menu)")
         let disabled = commands(Menu("Hi") { Button("Hi") {} }.disabled(true))
-        #expect(disabled.contains { $0.hasPrefix("drawText(\"Hi\"") && $0.contains("#000000@0.26") })
+        #expect(disabled.contains { $0.hasPrefix("drawText(\"Hi\"") && $0.contains("#3C3C43@0.298") }, "\(disabled)")
+    }
+
+    /// iOS 27.2 (ios/color/tint-states, ios/controls/disabled-more): disabled labels are
+    /// tertiaryLabel; over a bordered or prominent fill they are at 0.75 of it.
+    @Test func disabledButtonLabelsAreTertiaryLabel() {
+        let plain = commands(Button("Hi") {}.buttonStyle(.borderless).disabled(true))
+        #expect(plain.contains { $0.hasPrefix("drawText(\"Hi\"") && $0.contains("#3C3C43@0.298") }, "\(plain)")
+        for bordered in [commands(Button("Hi") {}.buttonStyle(.bordered).disabled(true)),
+                         commands(Button("Hi") {}.buttonStyle(.borderedProminent).disabled(true))] {
+            #expect(bordered.contains { $0.hasPrefix("drawText(\"Hi\"") && $0.contains("#3C3C43@0.22") }, "\(bordered)")
+        }
     }
 
     @Test func controlsSpaceLikePlainViewsUnderText() {

@@ -74,3 +74,9 @@ host scrolling with the clamp at the end, the matches and highlights, Done, `fin
 NSTextView's letter and word spacing, the caret inside the text natively, `writingToolsBehavior`,
 the Replace row's looks, scroll indicators of the editor, the unverified ideal size, the top gap
 for fonts other than 13 and 22 pt.
+
+2026-12-26 (`dark/disabled-inputs`, `ios/controls/disabled-inputs`, `ios/dark/disabled-inputs`
+`editor`): in dark the ground is (30, 30, 30) on macOS and black on iOS, the text white (it was
+white ground and black text). iOS: the body text's cap top is 14.5 below the frame's top
+(`textEditorTopGap`), 5 in from the side; other font sizes and the line pitch are not measured.
+A disabled editor looks like an enabled one on both platforms.

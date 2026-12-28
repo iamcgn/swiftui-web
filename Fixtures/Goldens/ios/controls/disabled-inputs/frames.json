@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/controls\/disabled-inputs",
+  "frames" : {
+    "date" : {
+      "height" : 38.5,
+      "width" : 288,
+      "x" : 16,
+      "y" : 311.25
+    },
+    "editor" : {
+      "height" : 40,
+      "width" : 288,
+      "x" : 16,
+      "y" : 178.25
+    },
+    "emptyField" : {
+      "height" : 34,
+      "width" : 288,
+      "x" : 16,
+      "y" : 98.25
+    },
+    "field" : {
+      "height" : 34,
+      "width" : 288,
+      "x" : 16,
+      "y" : 54.25
+    },
+    "plainField" : {
+      "height" : 26,
+      "width" : 288,
+      "x" : 16,
+      "y" : 142.25
+    },
+    "slider" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 228.25
+    },
+    "stepper" : {
+      "height" : 32,
+      "width" : 288,
+      "x" : 16,
+      "y" : 269.25
+    },
+    "switchOff" : {
+      "height" : 28,
+      "width" : 61,
+      "x" : 89,
+      "y" : 397.75
+    },
+    "switchOn" : {
+      "height" : 28,
+      "width" : 61,
+      "x" : 16,
+      "y" : 397.75
+    },
+    "well" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 359.75
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}

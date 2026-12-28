@@ -95,9 +95,10 @@ public struct DatePicker<Label: View>: View {
             content = AnyView(_DateFieldHost(date: date, binding: binding, components: components, stepper: style._kind != .field,
                                              opensPopover: style._kind == .compact && !platform.isIOS))
         }
-        // A grouped form row (or any iOS list row) spans its width: the label leading, the field trailing.
-        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: content,
-                               mode: formStyle == .grouped || (platform.isIOS && inListRow) ? .groupedFull : .centered)
+        // A grouped form row (or any iOS list row) spans its width: the label leading, the field
+        // trailing; so does a labelled iOS picker anywhere (ios/controls/disabled-inputs `date`).
+        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: content,
+                               mode: formStyle == .grouped || (platform.isIOS && (inListRow || !labelsHidden)) ? .groupedFull : .centered)
     }
 }
 
@@ -428,7 +429,12 @@ extension _GraphicalDatePicker: View {
     package var body: some View {
         HStack(spacing: PlatformMetrics.graphicalDateTimeSpacing) {
             if components.contains(.date) { _CalendarHost(date: date, binding: binding) }
-            if components.contains(.hourAndMinute) { _ClockHost(date: date, binding: binding) }
+            if components.contains(.hourAndMinute) {
+                // Beside the calendar the dial sits up and to the left of where it is alone
+                // (datepicker/looks `both` against datepicker/clock, macOS 27.0.1).
+                let shift = components.contains(.date) ? PlatformMetrics.clockShiftBesideCalendar : .zero
+                _ClockHost(date: date, binding: binding).offset(x: shift.width, y: shift.height)
+            }
         }
     }
 }

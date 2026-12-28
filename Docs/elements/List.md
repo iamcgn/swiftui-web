@@ -174,6 +174,58 @@ the next row's top tint. The tints are the system colours at full strength ((255
 (0, 136, 255), (52, 199, 89)); the lines are 1 pt at 16…304 (36…284 in the iOS cards). Tier A
 exact; Tier C `list/separator-edges` 0.00 %, the iOS two 0.52 % and 0.63 %.
 
+## Where a separator starts and ends on iOS (`ios/list/separator-leading`, `ios/list/separator-leading-plain`, iOS 27.2, 2026-12-26)
+
+Two identical captures each (frames and pixels). The line under a row, in the inset grouped
+list (content 36 … 284) and the plain one (content from 16):
+
+| Row | Line, grouped | Line, plain |
+|---|---|---|
+| A text | 36 … 284 | 16 … 304 |
+| A 30 pt swatch, then a text in an `HStack` | 74 … 284: the text's leading edge | 54 … 304 |
+| A `Label` | 76 … 284: its title's leading edge | 56 … 304 |
+| Two texts either side of a spacer | 36 … 284: the first text | 16 … 304 |
+| The swatch row with `alignmentGuide(.listRowSeparatorLeading) { _ in 0 }` | 36 … 284 | 16 … 304 |
+| A text with the leading guide at its leading edge + 40 | 76 … 284 | 56 … 304 |
+| A row-wide stack with `alignmentGuide(.listRowSeparatorTrailing)` at its trailing edge − 40 | 36 … 244 | 16 … 264 |
+| A swatch over a text padded 30 on its leading side | 66 … 284: the text itself, inside its padding | 46 … 304 |
+| A colour with no text | 36 … 284 | 16 … 304 |
+
+So the line starts at the row's `listRowSeparatorLeading` guide, and without one at the leading
+edge of the first text in the row; it ends at the `listRowSeparatorTrailing` guide, else at the
+style's edge. A plain list's lines stop 16 short of the trailing edge (ours ran to the edge in
+every plain fixture). Both guides are alignments of their own, so an explicit value crosses the
+row's stacks to the list.
+
+macOS 27.0.1 draws the same ends (`list/separator-leading`, the same rows in the default style,
+two identical captures, 2026-12-26): 54 … 304 after the swatch, 38 … 304 in the label row,
+56 … 304 for the guide at 40, 16 … 264 for the trailing guide, 46 … 304 for the padded text and
+16 … 304 otherwise. The same fixture shows that macOS also rounds a row's height up to a whole
+pixel and centres the content in it, as iOS does: 28.74 pt of content make a 37 pt row
+(36.74 unrounded, the content 0.13 lower) and 16.2 pt a 24.5 pt row. Tier A exact, Tier C 0.00 %.
+
+A `Label` row (`ios/label/list`, iOS 27.2): the label is as tall as its title (24.5 with a
+28.5 pt gear), the icon centred on the title's centre and overflowing it, so the rows stay 56
+apart (ours grew to 57). A 1 pt difference in a symbol's own height is the symbol size table's
+(Docs/elements/Image.md), not this layout's.
+
+Tier A exact for the two new fixtures; Tier C 0.49 % each, `ios/label/list` 1.42 % → 0.89 %,
+`ios/list/separator-edges-plain` 0.63 % → 0.58 %.
+
+## Edit-mode accessories on iOS (`ios/list/editing`, `ios/list/multiselect`, iOS 27.2, 2026-12-26)
+
+Read from the committed 27.2 goldens (the numbers in the code were iOS 26's):
+
+| | iOS 27.2 | before |
+|---|---|---|
+| Delete disc, selection circle | 21.5 across, 21 in from the card's edge (37 … 58.5), its top on the pixel under the row's centre − 10.75 (62 … 83.5 around 72.5) | 22 across, 17 in |
+| Disc fill | (255, 56, 60) | (255, 58, 62) |
+| Minus | 10.5 × 1.5 at the disc's centre | 10.5 × 2 |
+| Reorder grip | three 21.5 × 1.5 lines 4.75 apart about the row's centre, ending 21.5 from the card's trailing edge (261 … 282.5) | 1 pt lines 5 apart, 18 in |
+
+Tier C `ios/list/editing` 1.41 % → 0.77 %, `ios/list/multiselect` 0.58 % → 0.21 %, its
+selected step 1.00 % → 0.72 %. The lines' rounded ends are not drawn.
+
 ## Section separators on iOS (`ios/list/section-separators`, `ios/list/section-separator-edges`, `ios/list/section-separators-grouped`, iOS 27.2, 2026-12-25)
 
 Two identical captures each. In the plain style a 0.5 pt line (16…304) runs under the last row of

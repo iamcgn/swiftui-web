@@ -69,8 +69,9 @@ import SwiftUIWebHeadless
         #expect(drawn[2].hasSuffix(", 8, 8) r=4 #000000"), "\(drawn)")
     }
 
-    /// A ring's value is 24 pt medium on its centre, not lifted; its end labels are 11 pt
-    /// medium, moved 20.3 under the ring's centre, the minimum starting 17.98 before it.
+    /// iOS 27.2 (ios/gauge/accessory): an open ring's value is 24 pt medium, 0.75 above its
+    /// centre (a capacity ring's is on it); its end labels are 11 pt medium, moved 18.8 under
+    /// the ring's centre, the minimum starting 17.98 before it.
     @Test func aRingsLabelsSitWhereApplesDo() throws {
         let gauge = Gauge(value: 0.3) { Text("C") } currentValueLabel: { Text("30") } minimumValueLabel: { Text("0") } maximumValueLabel: { Text("100") }
             .gaugeStyle(.accessoryCircular)
@@ -80,10 +81,13 @@ import SwiftUIWebHeadless
         let r = runtime(gauge._probe("ring"))
         #expect(try #require(r.probeFrames["ring"]) == CGRect(x: 131, y: 271, width: 58, height: 58))
         let iOS = drawn(r)
-        #expect(iOS.count == 6, "\(iOS)")
-        #expect(iOS.first?.hasPrefix("drawText(\"30\" system 24 w500 at ") == true, "\(iOS)")
-        #expect(iOS.dropFirst().prefix(2) == ["save", "concat(1, 0, 0, 1, 0, 20.3)"], "\(iOS)")
-        #expect(iOS.dropFirst(3).first?.hasPrefix("drawText(\"0\" system 11 w500 at 142,") == true, "\(iOS)")
+        #expect(iOS.count == 9, "\(iOS)")
+        #expect(iOS.prefix(2) == ["save", "concat(1, 0, 0, 1, 0, -0.75)"], "\(iOS)")
+        #expect(iOS.dropFirst(2).first?.hasPrefix("drawText(\"30\" system 24 w500 at ") == true, "\(iOS)")
+        #expect(iOS.dropFirst(4).prefix(2) == ["save", "concat(1, 0, 0, 1, 0, 18.8)"], "\(iOS)")
+        #expect(iOS.dropFirst(6).first?.hasPrefix("drawText(\"0\" system 11 w500 at 142,") == true, "\(iOS)")
+        let capacity = drawn(runtime(Gauge(value: 0.3) { Text("C") } currentValueLabel: { Text("30") }.gaugeStyle(.accessoryCircularCapacity)))
+        #expect(capacity.first?.hasPrefix("drawText(\"30\" system 24 w500 at ") == true, "\(capacity)")
         // macOS lifts the value a point and puts the labels 26 / √2 under the centre.
         let mac = drawn(runtime(gauge, iOS: false))
         #expect(mac.contains("concat(1, 0, 0, 1, 0, -1)") && mac.contains("concat(1, 0, 0, 1, 0, 18.385)"), "\(mac)")

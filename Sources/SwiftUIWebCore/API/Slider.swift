@@ -47,16 +47,16 @@ public struct Slider<Label: View, ValueLabel: View>: View {
         case nil:
             // iOS shows no label outside a form (ios/slider/basic `labelled` is the bare track).
             HStack(alignment: .center, spacing: PlatformMetrics.controlLabelSpacing) {
-                if !labelsHidden && !profile.isIOS { _ControlLabel(label: label)._pixelAligned() }
+                if !labelsHidden && !profile.isIOS { _ControlLabel(label: label, dimsWhenDisabled: false)._pixelAligned() }
                 track
             }
         case .columns:
             // The form draws the label in the default font on a 23 pt row (Docs/elements/Form.md).
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label).font(.system(size: PlatformMetrics.buttonLabelSize))),
+            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false).font(.system(size: PlatformMetrics.buttonLabelSize))),
                             content: AnyView(track), mode: .sliderColumns)
         case .grouped:
             // macOS (form/grouped-controls): the track takes the trailing 55 % of the row.
-            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)), content: AnyView(track), mode: profile.isIOS ? .grouped : .groupedSlider)
+            _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: AnyView(track), mode: profile.isIOS ? .grouped : .groupedSlider)
         }
     }
 }

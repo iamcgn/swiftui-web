@@ -50,9 +50,10 @@ import SwiftUIWebHeadless
         #expect(abs(try step(61) - (try step(60)) - 0.5) < 0.01)
     }
 
-    @Test func macOSRowsAreNotRounded() throws {
+    /// macOS 27.0.1 rounds the same way (list/separator-leading: a 16.2 pt row is 24.5).
+    @Test func macOSRowsAreRoundedToo() throws {
         let whole = try step(60, iOS: false), fraction = try step(60.2, iOS: false)
-        #expect(abs(fraction - whole - 0.1) < 0.01, "\(whole) \(fraction)")
+        #expect(abs(fraction - whole - 0.25) < 0.01, "\(whole) \(fraction)")
     }
 
     /// The bar's track (and the accessory capacity gauge's, which is the same bar): the system

@@ -1078,7 +1078,46 @@ public enum IOSFixtures {
         }
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    /// Where a row's separator starts and ends: at its first text, or at its
+    /// `listRowSeparatorLeading` / `listRowSeparatorTrailing` guides.
+    public static let listSeparatorLeading = Fixture("ios/list/separator-leading", size: CGSize(width: 320, height: 640)) {
+        List {
+            Text("Apple").probe("r0")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple").probe("t1") }.probe("r1")
+            Label { Text("Apple").probe("t2") } icon: { Color.blue.frame(width: 20, height: 20).probe("i2") }.probe("r2")
+            HStack { Text("One").probe("t3"); Spacer(); Text("Apple") }.probe("r3")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple").probe("t4") }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }.probe("r4")
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }.probe("r5")
+            HStack { Text("Apple"); Spacer() }.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 40 }.probe("r6")
+            VStack(alignment: .leading) { Color.red.frame(width: 60, height: 8); Text("Apple").padding(.leading, 30).probe("t7") }.probe("r7")
+            Color.green.frame(height: 20).probe("r8")
+            Text("Apple").probe("r9")
+        }
+        .probe("list")
+    }.platform(.iOS)
+
+    /// Where a row's separator starts and ends: at its first text, or at its
+    /// `listRowSeparatorLeading` / `listRowSeparatorTrailing` guides (plain style).
+    public static let listSeparatorLeadingPlain = Fixture("ios/list/separator-leading-plain", size: CGSize(width: 320, height: 640)) {
+        List {
+            Text("Apple").probe("r0")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple").probe("t1") }.probe("r1")
+            Label { Text("Apple").probe("t2") } icon: { Color.blue.frame(width: 20, height: 20).probe("i2") }.probe("r2")
+            HStack { Text("One").probe("t3"); Spacer(); Text("Apple") }.probe("r3")
+            HStack { Color.red.frame(width: 30, height: 20); Text("Apple").probe("t4") }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }.probe("r4")
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }.probe("r5")
+            HStack { Text("Apple"); Spacer() }.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] - 40 }.probe("r6")
+            VStack(alignment: .leading) { Color.red.frame(width: 60, height: 8); Text("Apple").padding(.leading, 30).probe("t7") }.probe("r7")
+            Color.green.frame(height: 20).probe("r8")
+            Text("Apple").probe("r9")
+        }
+        .listStyle(.plain)
+        .probe("list")
+    }.platform(.iOS)
+
+    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
