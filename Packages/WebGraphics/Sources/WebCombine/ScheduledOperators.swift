@@ -40,31 +40,42 @@ extension Publisher {
         }
     }
 
-    /// Delivers at most one value per `interval` of `scheduler`'s clock: the first, and with
-    /// `latest` the newest of the window when it closes.
+    /// Delivers at most one value per `interval` of `scheduler`'s clock, each on the scheduler:
+    /// a value arriving with none waiting is due at once, or an interval after the last one
+    /// delivered, and what goes out then is the first value that arrived meanwhile, or with
+    /// `latest` the newest (#1043).
     public func throttle<S: Scheduler>(for interval: S.SchedulerTimeType.Stride, scheduler: S,
                                        latest: Bool) -> _Pipe<Output, Failure> {
         let wait = _SchedulerWait(scheduler, interval, nil, nil)
         return _Pipe { receive, complete in
-            let window = _State<(open: Bool, held: Output?)>((false, nil))
+            let held = _State<Output?>(nil)
+            let lastSent = _State<S.SchedulerTimeType?>(nil)
+            let due = _State(false)
             let live = _State(true)
             let upstream = self._subscribeOnMain({ value in
-                if window.value.open {
-                    if latest { window.value.held = value }
-                    return
+                if latest || held.value == nil { held.value = value }
+                guard !due.value else { return }
+                due.value = true
+                let now = wait.scheduler.now
+                let deliver: () -> Void = {
+                    MainActor.assumeIsolated {
+                        due.value = false
+                        guard live.value, let value = held.value else { return }
+                        held.value = nil
+                        lastSent.value = wait.scheduler.now
+                        receive(value)
+                    }
                 }
-                receive(value)
-                window.value = (true, nil)
-                wait.after {
-                    let held = window.value.held
-                    window.value = (false, nil)
-                    if live.value, let held { receive(held) }
+                if let last = lastSent.value, now < last.advanced(by: interval) {
+                    wait.scheduler.schedule(after: last.advanced(by: interval), tolerance: wait.scheduler.minimumTolerance, options: nil, deliver)
+                } else {
+                    wait.scheduler.schedule(options: nil, deliver)
                 }
             }, { completion in
                 // A value held for the window's close dies with the stream: nothing follows the
                 // completion.
                 live.value = false
-                window.value = (false, nil)
+                held.value = nil
                 complete(completion)
             })
             return AnyCancellable { live.value = false; upstream.cancel() }
