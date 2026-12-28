@@ -55,9 +55,40 @@ import SwiftUIWebHeadless
         // The control is the row's trailing 94 pt; its plus half is on the right.
         let plusX = frame.maxX - 94 + 70.5
         for y in [frame.minY - 2, frame.midY, frame.maxY + 2] {
-            runtime.pointerDown(at: CGPoint(x: plusX, y: y)); runtime.pointerUp(at: CGPoint(x: plusX, y: y))
+            let point = CGPoint(x: plusX, y: y)
+            let hit = runtime.interactiveNode(at: point)
+            #expect(hit is StepperControlNode, "at \(y) in \(frame): \(hit.map { String(describing: type(of: $0)) } ?? "nothing"), path \(hitPath(runtime, point))")
+            runtime.pointerDown(at: point); runtime.pointerUp(at: point)
         }
         #expect(quantity.value == 6, "\(quantity.value)")
+    }
+
+    /// The nodes a hit test passes on the way down, with each one's frame and whether it
+    /// clips the hit, for a failure's message.
+    private func hitPath(_ runtime: Runtime, _ point: CGPoint) -> String {
+        var lines: [String] = []
+        func walk(_ node: ViewNode, _ local: CGPoint, _ depth: Int) {
+            guard depth < 40 else { return }
+            for child in node.paintOrderedChildren.reversed() {
+                guard let inner = child.hitTestPoint(fromParent: local) else { continue }
+                let inside = child.contains(inner)
+                guard inside || !child.clipsHitTesting else {
+                    lines.append("\(child.nodeDescription) clips at \(inner) in \(child.frame.size)")
+                    continue
+                }
+                if inside || child.paintOrderedChildren.isEmpty == false {
+                    lines.append("\(child.nodeDescription)\(inside ? "" : " (outside)")")
+                    walk(child, inner, depth + 1)
+                    return
+                }
+            }
+        }
+        for node in runtime.root.layoutChildren.reversed() {
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
+            walk(node, local, 0)
+            break
+        }
+        return lines.joined(separator: " > ")
     }
 
     @Test func theMacStepperStillDimsWhenDisabled() {
