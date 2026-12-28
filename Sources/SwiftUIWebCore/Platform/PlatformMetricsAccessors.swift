@@ -468,6 +468,7 @@ extension PlatformMetrics {
     package static var spinnerSmallSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)? { current.spinnerSmallSpokes }
     package static var spinnerLargeSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)? { current.spinnerLargeSpokes }
     package static var spinnerColorLight: RGBA? { current.spinnerColorLight }
+    package static var spinnerColorDark: RGBA? { current.spinnerColorDark }
     package static var spinnerTintAlphaScale: Double? { current.spinnerTintAlphaScale }
     package static var progressValueLabelStyle: Font.TextStyle? { current.progressValueLabelStyle }
     package static var spinnerMiniDiameter: CGFloat? { current.spinnerMiniDiameter }

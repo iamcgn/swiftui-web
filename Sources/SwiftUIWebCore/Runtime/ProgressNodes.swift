@@ -209,9 +209,9 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             }
             let style = StrokeStyle(lineWidth: width, lineCap: .round)
             // iOS: the spokes take a tint, at 5/3 of their alphas, and are a blue-grey in the
-            // light appearance (ios/progress/forms).
+            // light appearance (ios/progress/forms), (235, 235, 245) in the dark one (ios/dark/progress).
             let tint = PlatformMetrics.spinnerTintAlphaScale.flatMap { scale in environment._tint.map { ($0.resolve(in: environment), scale) } }
-            let plain = environment._isDark ? nil : PlatformMetrics.spinnerColorLight
+            let plain = environment._isDark ? PlatformMetrics.spinnerColorDark : PlatformMetrics.spinnerColorLight
             let spokeColor = { (alpha: Double) -> RGBA in
                 if let (color, scale) = tint { return RGBA(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha * min(1, alpha * scale)) }
                 if let plain { return RGBA(red: plain.red, green: plain.green, blue: plain.blue, alpha: alpha) }

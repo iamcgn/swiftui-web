@@ -265,6 +265,7 @@ extension PlatformMetricsTable {
         t.spinnerSmallSpokes = (box: 14, inner: 4, outer: 6, width: 2)
         t.spinnerLargeSpokes = (box: 35, inner: 7.5, outer: 15, width: 5)
         t.spinnerColorLight = RGBA(r: 60, g: 60, b: 66)
+        t.spinnerColorDark = RGBA(r: 235, g: 235, b: 245)   // ios/dark/progress (iOS 27.2): the dark secondary label's colour, the same alphas
         t.spinnerTintAlphaScale = 5.0 / 3
         t.progressValueLabelStyle = .caption
         t.spinnerMiniDiameter = nil

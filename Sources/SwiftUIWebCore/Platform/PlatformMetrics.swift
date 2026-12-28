@@ -643,6 +643,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerSmallSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
     package var spinnerLargeSpokes: (box: CGFloat, inner: CGFloat, outer: CGFloat, width: CGFloat)?
     package var spinnerColorLight: RGBA?                              // iOS: the spokes' colour in the light appearance, at the spinner's alphas; nil: the ink
+    package var spinnerColorDark: RGBA?                               // iOS: the same in the dark appearance (ios/dark/progress); nil: the ink
     package var spinnerTintAlphaScale: Double?                        // iOS: under a tint the spokes are the tint at the spinner's alphas times this; nil: a tint changes nothing
     package var progressValueLabelStyle: Font.TextStyle?              // iOS: the linear style's current value label; nil: the environment's font
     package var spinnerMiniDiameter: CGFloat? = 10                    // nil: the ring's mini diameter

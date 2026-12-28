@@ -127,6 +127,22 @@ Three fixtures, two identical captures each.
 - `dark/progress` (9 probes exact, 0.03 %): the ring, the small ring, the full ring, both
   spinners and the bars in the dark appearance; ours already matched.
 
+## iOS dark (iOS 27.2, `ios/dark/progress`, 2026-12-28)
+
+Four captures; three are identical and one caught the spinners at another moment of their fade
+(the left spoke at 130/255 where the others have 119/255, as `ios/progress/basic` against
+`ios/progress/forms`). The golden is one of the three.
+
+- The spokes are (235, 235, 245), the dark secondary label's colour, at the light spinner's
+  alphas (119, 75 and 42 of 255 in the capture). Ours drew them white. Over black the brightest
+  spoke is (110, 110, 114) in Apple's and (120, 120, 125) in ours, which holds the 130/255
+  moment; it was (130, 130, 130).
+- A red tint is the dark system red (255, 66, 69) at 5/3 of the alphas, as in light; the track
+  is (120, 120, 128) at 92/255; the bar's value label is the caption style in the secondary
+  colour. Ours already had these.
+- 10 probes exact. Tier C 0.12 % before and after: the colour change is under the comparison's
+  32-level threshold.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their
