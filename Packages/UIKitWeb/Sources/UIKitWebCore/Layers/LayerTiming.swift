@@ -11,6 +11,16 @@
 //     ...
 //     layer.speed = 1; layer.timeOffset = 0; layer.beginTime = 0
 //     layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - paused
+//
+// A negative speed runs the local time backwards, and the animations with it: a running one
+// plays back towards its start, and one that finished and holds its last frame
+// (isRemovedOnCompletion false, fillMode forwards) plays back from its end. Back before its
+// start an animation shows the model again, or its first frame when it fills backwards, and
+// stays on the layer for its time to come forward again. Turned round without a jump:
+//
+//     let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+//     let parent = layer.superlayer?.convertTime(CACurrentMediaTime(), from: nil) ?? CACurrentMediaTime()
+//     layer.speed = -1; layer.timeOffset = now; layer.beginTime = parent
 
 extension CALayer {
     /// The layer's local time at `time` on the root clock (CACurrentMediaTime()'s).
@@ -42,10 +52,22 @@ extension CALayer {
     /// The clock changed from the old speed, offset and begin: the local time jumps by the
     /// difference at this moment, and so do the animations here and below.
     func clockDidChange(speed oldSpeed: Float, timeOffset oldOffset: Double, beginTime oldBegin: Double) {
-        let parent = superlayer?.localTime(atMediaTime: layerMediaTime()) ?? layerMediaTime()
-        let old = (parent - oldBegin) * Double(oldSpeed) + oldOffset
-        let new = (parent - beginTime) * Double(speed) + timeOffset
+        let now = layerMediaTime()
+        let superlayer = self.superlayer
+        func oldLocal(_ media: Double) -> Double { ((superlayer?.localTime(atMediaTime: media) ?? media) - oldBegin) * Double(oldSpeed) + oldOffset }
+        let old = oldLocal(now)
+        let new = ((superlayer?.localTime(atMediaTime: now) ?? now) - beginTime) * Double(speed) + timeOffset
+        // Finished groups holding their last frame first catch up on the time that went by on
+        // the old clock, then jump with the rest, and run again if that puts them back in the
+        // run (a negative speed plays a held animation back).
+        var held: [UIViewAnimationGroup] = []
+        catchUpHeldAnimations(scale: 1, now: now, oldLocal: oldLocal, held: &held)
+        for group in held { group.heldSince = now }
         shiftAnimations(by: new - old)
+        for group in held where !group.isFinished {
+            group.heldSince = nil
+            UIKitScene.shared.add(group)
+        }
         // Emitters run on by a jump of the offset or the begin time; a new speed carries their
         // particles on from where they are.
         if oldSpeed == speed { jumpEmitters(by: new - old) }
@@ -64,6 +86,18 @@ extension CALayer {
     private func resumeEmitters() {
         (self as? CAEmitterLayer)?.startEmitting()
         for sublayer in sublayers ?? [] { sublayer.resumeEmitters() }
+    }
+
+    /// Moves each held group on this layer and below by the time its layer ran on the old clock
+    /// since the group finished (this layer's, scaled by the speeds down to the sublayer).
+    private func catchUpHeldAnimations(scale: Double, now: Double, oldLocal: (Double) -> Double, held: inout [UIViewAnimationGroup]) {
+        var seen = Set<ObjectIdentifier>()
+        for group in animatingGroups where seen.insert(ObjectIdentifier(group)).inserted {
+            guard let since = group.heldSince else { continue }
+            group.shift(by: (oldLocal(now) - oldLocal(since)) * scale, for: self)
+            if !held.contains(where: { $0 === group }) { held.append(group) }
+        }
+        for sublayer in sublayers ?? [] { sublayer.catchUpHeldAnimations(scale: scale * Double(sublayer.speed), now: now, oldLocal: oldLocal, held: &held) }
     }
 
     private func shiftAnimations(by delta: Double) {

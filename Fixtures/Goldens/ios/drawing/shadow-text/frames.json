@@ -1,0 +1,57 @@
+{
+  "fixture" : "ios\/drawing\/shadow-text",
+  "frames" : {
+    "text0" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 10
+    },
+    "text1" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 10
+    },
+    "text2" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 90
+    },
+    "text3" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 90
+    },
+    "text4" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 170
+    },
+    "text5" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 170
+    },
+    "text6" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 10,
+      "y" : 250
+    },
+    "text7" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 140,
+      "y" : 250
+    }
+  },
+  "size" : {
+    "height" : 330,
+    "width" : 270
+  }
+}

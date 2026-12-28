@@ -174,6 +174,50 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
   pentagram (even-odd), an arc path filled and stroked, a rotated box with an ellipse cut out
   match the simulator.
 
+## Layers that draw themselves (2026-12-28)
+
+A layer that isn't a view's draws its own content, modelled on Core Animation's documented
+behaviour, not measured: when it needs display (`setNeedsDisplay`, and a new layer's first
+frame), `display()` asks the delegate's `display(_:)`, then `draw(in:)` records into a context
+whose origin is the top left of the layer's bounds, as on iOS (UIKit drawing goes there once the
+context is pushed with `UIGraphicsPushContext`). A `CALayer` subclass overrides `draw(in:)`; the
+default asks the delegate's `draw(_:in:)` after `layerWillDraw(_:)`. A view's layer whose class
+overrides `draw(in:)` draws that too, in place of nothing (its view's `draw(_:)` is separate).
+The drawing is the layer's content: under its sublayers and border, hidden by `contents` when
+that is set. When only the size changes the drawing is kept and stretched to the new bounds
+(only the `resize` gravity stretches; the others keep its size), unless
+`needsDisplayOnBoundsChange` draws it again at the new size; any other repaint the layer
+asks for in the same frame draws it again too. Such a layer also lays out its
+sublayers before it paints whenever its size changes, a sublayer is added or taken away, or
+`setNeedsLayout()` asks: `layoutSublayers()`, whose default asks the delegate's
+`layoutSublayers(of:)` (`layoutIfNeeded()` runs it at once, and `needsLayout()` says whether it
+is due). A view's layer leaves its layout to its view. The delegate's requirements are each
+optional; `action(for:forKey:)` isn't asked.
+
+## CATiledLayer (2026-12-28)
+
+A `CATiledLayer` draws its content one tile at a time. Each tile is `tileSize` pixels (256 by
+256 by default), so at a scale of 2 a tile is 128 points. The layer calls `draw(in:)` once per
+tile with the context clipped to that tile, and `ctx.boundingBoxOfClipPath` returns the tile's
+rect. A view whose `layerClass` is `CATiledLayer` gets one `draw(_:)` call per tile instead,
+and the rect it receives is the tile.
+
+Only the tiles that can be seen are drawn: those on screen and inside every superlayer that
+masks to its bounds (a scroll view, for example). When scrolling brings another tile into
+view, that tile is drawn the next time the layer paints, and the tiles already drawn are kept.
+`setNeedsDisplay` throws them all away and draws the visible tiles again. So does changing
+the tiled layer's own position, bounds or transform, which iOS would only move: the picture
+is the same, it just costs a redraw.
+
+On iOS the tiles are drawn on background threads and fade in over `fadeDuration()` (0.25 s).
+Here they're drawn at once, on the main thread, and show without fading. The drawing is
+recorded as vector commands, so it stays sharp at any zoom. That means one level of detail is
+enough: `levelsOfDetail` and `levelsOfDetailBias` are accepted but change nothing.
+
+`boundingBoxOfClipPath` also works on any recording context: it gives the clip's bounding box
+in the context's current coordinates. Without a clip it's the canvas of an image context, or
+an unbounded rect.
+
 ## Images (2026-10-09, `uikit/imageview/modes`, `uikit/imageview/tints`)
 
 `Controls/UIImageView.swift`. `UIImage(data:scale:)` reads the PNG or JPEG header for the

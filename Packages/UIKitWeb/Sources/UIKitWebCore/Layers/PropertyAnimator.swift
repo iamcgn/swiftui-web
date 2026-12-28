@@ -262,6 +262,7 @@ extension CALayer {
         case .lineWidth: return .scalar(Double((self as? CAShapeLayer)?.lineWidth ?? 1))
         case .fillColor: return .color((self as? CAShapeLayer)?.fillColor.flatMap { RGBA(cgColor: $0) })
         case .strokeColor: return .color((self as? CAShapeLayer)?.strokeColor.flatMap { RGBA(cgColor: $0) })
+        case .transitionProgress: return .scalar(1)
         }
     }
 
@@ -282,6 +283,7 @@ extension CALayer {
         case .lineWidth: (self as? CAShapeLayer)?.lineWidth = CGFloat(value.scalar)
         case .fillColor: (self as? CAShapeLayer)?.fillColor = value.color.map { $0.cgColor }
         case .strokeColor: (self as? CAShapeLayer)?.strokeColor = value.color.map { $0.cgColor }
+        case .transitionProgress: break
         }
     }
 }

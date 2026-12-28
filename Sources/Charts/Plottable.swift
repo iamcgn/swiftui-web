@@ -156,17 +156,26 @@ package func _formatNumber(_ n: Double) -> String {
     return s
 }
 
-/// A mark's value among marks `stride` apart: the decimal places of the stride's leading
-/// digit, halves to the even digit, the zero left bare.
+/// A mark's value among marks `stride` apart: a stride under 1 gives every mark the decimal
+/// places it is written with itself (one for 0.5, two for 0.25: "0.25", "0.50", "0.75",
+/// `charts/number-mixes`), a stride of 1 or more none ("2", "5", "8" by 2.5), halves to the
+/// even digit, the zero left bare.
 package func _formatNumber(_ n: Double, stride: Double) -> String {
     guard stride > 0, n != 0, abs(n) < 1e15 else { return _formatNumber(n) }
-    let places = max(0, -Int((_log(stride) / _log(10) + 1e-9).rounded(.down)))
+    var places = 0
+    if stride < 1 {
+        var scaled = stride
+        while places < 6, abs(scaled - scaled.rounded()) > 1e-9 { scaled *= 10; places += 1 }
+    }
     var power = 1.0
     for _ in 0..<min(places, 12) { power *= 10 }
     let scaled = (abs(n) * power).rounded(.toNearestOrEven)
     let whole = Int(scaled / power), part = Int(scaled) - whole * Int(power)
     var digits = String(part)
     while digits.count < places { digits = "0" + digits }
+    // Past two places the zeros at the end go: by 0.125, "0.125", "0.25", "0.375"
+    // (`charts/stride-decimals`).
+    while digits.count > 2, digits.hasSuffix("0") { digits.removeLast() }
     let negative = n < 0 && scaled != 0
     return (negative ? "-" : "") + (whole >= 1000 ? _grouped(whole) : String(whole)) + (places > 0 ? "." + digits : "")
 }

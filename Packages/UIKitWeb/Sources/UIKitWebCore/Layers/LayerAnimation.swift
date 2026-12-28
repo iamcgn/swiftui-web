@@ -103,6 +103,8 @@ enum AnimatableProperty: Hashable {
     case position, bounds, opacity, backgroundColor, transform, cornerRadius, borderWidth, shadowOpacity, borderColor
     /// A shape layer's stroke window, line width and colours.
     case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
+    /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
+    case transitionProgress
 }
 
 /// The timing of an animation block.
@@ -184,6 +186,9 @@ final class UIViewAnimationGroup {
     /// forwards (`fillsForwards`), and the model otherwise.
     var playsBackwards = false
     var fillsForwards = false
+    /// A transition's picture of its layer as it showed when the transition was added (in the
+    /// layer's own space): what the layer passes from while the transition runs.
+    var transitionPicture: [DisplayCommand] = []
     struct Entry {
         weak var layer: CALayer?
         let property: AnimatableProperty
@@ -266,9 +271,12 @@ final class UIViewAnimationGroup {
         return duration * max(1, repeatCount) * (autoreverses ? 2 : 1)
     }
 
-    /// Done once every layer's clock has run the whole of it.
+    /// Done once every layer's clock has run the whole of it. A layer clock that runs backwards
+    /// (a negative speed on the layer or above it) never finishes a group: it plays the group
+    /// back to its start and leaves it there on its layers, as Core Animation keeps an animation
+    /// whose time runs back before its begin.
     var isFinished: Bool {
-        guard !isFrozen else { return false }
+        guard !isFrozen, timeScale >= 0 else { return false }
         let time = clocks.values.reduce(elapsed, min)
         return playsBackwards ? backwardTime(at: time) <= 0 : time >= delay + totalDuration
     }
@@ -293,10 +301,23 @@ final class UIViewAnimationGroup {
     var timeScale: Double { isFrozen ? 0 : (clockLayer?.effectiveSpeed ?? 1) }
 
     /// Whether any of the group's layers' clocks still runs (a frame is needed).
+    /// (A clock running backwards stops once it is back before the group's start.)
     var isTicking: Bool {
         guard !isFrozen else { return false }
-        return timeScale != 0 || entries.contains { ($0.layer?.effectiveSpeed ?? 0) != 0 }
+        func runs(_ speed: Double, _ time: Double) -> Bool { speed > 0 || (speed < 0 && time >= delay) }
+        return runs(timeScale, elapsed) || otherClockLayers().contains { runs($0.effectiveSpeed, elapsed(for: $0)) }
     }
+
+    /// The root clock's time when the group finished and stayed on its layers holding its last
+    /// frame (a Core Animation that isn't removed on completion), nil while it runs. Its layer's
+    /// time goes on meanwhile, so when that layer's clock changes the group catches up, and if
+    /// the change takes its time back into the run (a negative speed, an earlier timeOffset) it
+    /// runs again.
+    var heldSince: Double?
+
+    /// While a replicator draws one of its later instances: how many seconds of the root clock
+    /// that instance runs behind (CAReplicatorLayer.instanceDelay), 0 otherwise.
+    static var instanceLag: Double = 0
 
     /// `layer`'s local time jumped (its clock changed): its part of the group moves with it.
     func shift(by seconds: Double, for layer: CALayer) {
@@ -358,14 +379,23 @@ final class UIViewAnimationGroup {
         if !isFrozen {
             // Each other layer runs on at its own speed, from where it stood.
             // (A layer that has gone keeps no clock, so it can't hold the group back.)
-            clocks = Dictionary(uniqueKeysWithValues: otherClockLayers().map { (ObjectIdentifier($0), elapsed(for: $0) + seconds * $0.effectiveSpeed) })
+            clocks = Dictionary(uniqueKeysWithValues: otherClockLayers().map { (ObjectIdentifier($0), stepped(elapsed(for: $0), by: seconds * $0.effectiveSpeed)) })
         }
-        elapsed += seconds * timeScale
+        elapsed = stepped(elapsed, by: seconds * timeScale)
         if isFinished {
             if !retainsFinalValue { removeFromLayers() }
             return false
         }
         return true
+    }
+
+    /// A clock moved on by `step`. Running backwards it stops just before the group's start,
+    /// where nothing changes any more, rather than running on down as long as other things take
+    /// frames; a clock turned forward again plays the group from its start at once.
+    private func stepped(_ time: Double, by step: Double) -> Double {
+        let next = time + step
+        guard step < 0, next < delay else { return next }
+        return min(time, delay.nextDown)
     }
 
     func removeFromLayers() {
@@ -426,7 +456,9 @@ final class UIViewAnimationGroup {
     /// layer's own value, which an additive entry adds to).
     func presented(_ layer: CALayer, _ property: AnimatableProperty, model: AnimatableValue? = nil) -> AnimatableValue? {
         guard let entry = entries.first(where: { $0.layer === layer && $0.property == property }) else { return nil }
-        let time = elapsed(for: layer)
+        // A replicator's later instance shows the animation as it stood `instanceLag` root
+        // seconds ago, on the layer's clock.
+        let time = elapsed(for: layer) - (Self.instanceLag != 0 ? Self.instanceLag * layer.effectiveSpeed : 0)
         if !fillsBackwards, time < delay { return nil }
         if playsBackwards, !fillsForwards, backwardTime(at: time) > totalDuration { return nil }
         // The entry's own window of the cycle, eased by its curve (or the group's).
@@ -499,6 +531,8 @@ extension UIKitScene {
         guard !animationGroups.isEmpty else { return false }
         let finished = animationGroups.filter { !$0.advance(by: elapsed) }
         animationGroups.removeAll { group in finished.contains { $0 === group } }
+        let now = finished.contains { $0.retainsFinalValue } ? layerMediaTime() : 0
+        for group in finished where group.retainsFinalValue { group.heldSince = now }
         for group in finished {
             let completion = group.completion
             group.completion = nil

@@ -20,6 +20,8 @@ SDK="${SWIFTUIWEB_WASM_SDK:-swift-$(cat "$ROOT/.swift-version")-RELEASE_wasm}"
 # shellcheck disable=SC1091
 . "$(dirname "$0")/env.sh"
 case "$PKG" in *Gallery|*Gallery/) python3 "$(dirname "$0")/gen-fixture-sources.py";; esac   # fixture code shown in the gallery
+# The landing and progress pages' data, from Docs/support.json and Docs/todo.json (not committed).
+case "$PKG" in *Examples/Landing|*Examples/Landing/|*Examples/Progress|*Examples/Progress/) python3 "$ROOT/scripts/gen-progress.py" >/dev/null;; esac
 # The apps whose `#if os(iOS)` branches are the app the browser runs build from a copy with
 # that condition read as true (decision 0025, Apps/ios-conditions.txt).
 case "$PKG" in Apps|Apps/|*/Apps|*/Apps/) python3 "$ROOT/scripts/ios-conditions.py";; esac

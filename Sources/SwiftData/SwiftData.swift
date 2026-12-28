@@ -420,10 +420,24 @@ public final class _ModelStorage: @unchecked Sendable {
         identifier = PersistentIdentifier(entityName: entityName, number: Self.nextTemporary, store: nil)
         Self.nextTemporary += 1
     }
+    /// The data store backing of the container whose context last held the model. The model
+    /// keeps it when a context lets go of it (a pending delete, the context's release), so it
+    /// still shows the identifier the data store gave it (#1349).
+    var lastBacking: _DataStoreBacking?
+    /// The identifier last shown for `identifier`, for when the backing no longer maps it (the
+    /// row was deleted).
+    private var lastShown: (local: PersistentIdentifier, shown: PersistentIdentifier)?
     /// The identifier the model shows: the one a custom data store gave it when it saved it
     /// (`DataStoreSaveChangesResult.remappedIdentifiers`), the container's own otherwise (#1230).
+    /// It stays the model's identity after its context lets go of it (#1349).
     public var publicIdentifier: PersistentIdentifier {
-        context?.container.store.backing?.publicIdentifier(identifier) ?? identifier
+        if let backing = context?.container.store.backing { lastBacking = backing }
+        if let shown = lastBacking?.publicIdentifier(identifier), shown != identifier {
+            lastShown = (identifier, shown)
+            return shown
+        }
+        if let last = lastShown, last.local == identifier { return last.shown }
+        return identifier
     }
     /// Called by a `@Model`'s setters: the change reaches the context's autosave.
     public func didChange() {
@@ -844,6 +858,7 @@ public final class ModelContext: @unchecked Sendable {
             model._storage.identifier = container.store.nextIdentifier(for: type(of: model)._entityName)
         }
         model._storage.context = self
+        model._storage.lastBacking = container.store.backing
         model._storage.isDeleted = false
         pendingDeletes.removeAll { $0 === model }
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
@@ -898,6 +913,7 @@ public final class ModelContext: @unchecked Sendable {
         models[model._storage.identifier] = nil
         order.removeAll { $0 == model._storage.identifier }
         model._storage.isDeleted = true
+        _ = model._storage.publicIdentifier   // kept for after the save removes the row (#1349)
         model._storage.context = nil
         // The row goes at the next save (until then other contexts still see it, and rollback
         // brings the model back).
@@ -912,7 +928,11 @@ public final class ModelContext: @unchecked Sendable {
     }
 
     func deleteAll() {
-        for model in models.values { model._storage.isDeleted = true; model._storage.context = nil }
+        for model in models.values {
+            model._storage.isDeleted = true
+            _ = model._storage.publicIdentifier   // kept after the rows are gone (#1349)
+            model._storage.context = nil
+        }
         models.removeAll(); order.removeAll()
         noteChange()
     }
@@ -1263,6 +1283,7 @@ extension ModelContext {
     /// A model read back from the store: registered as it is, with its stored identity.
     func _adopt(_ model: any PersistentModel) {
         model._storage.context = self
+        model._storage.lastBacking = container.store.backing
         if models[model._storage.identifier] == nil { order.append(model._storage.identifier) }
         models[model._storage.identifier] = model
         model._storage.hasChanges = false
@@ -1272,6 +1293,7 @@ extension ModelContext {
         models[model._storage.identifier] = nil
         order.removeAll { $0 == model._storage.identifier }
         model._storage.isDeleted = true
+        _ = model._storage.publicIdentifier   // kept after the row is gone (#1349)
         model._storage.context = nil
     }
     /// A relationship written from stored identifiers resolves through the context.

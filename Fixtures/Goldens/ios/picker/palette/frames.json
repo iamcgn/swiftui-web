@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/picker\/palette",
+  "frames" : {
+    "palette" : {
+      "height" : 31,
+      "width" : 320,
+      "x" : 0,
+      "y" : 41.5
+    },
+    "paletteNarrow" : {
+      "height" : 31,
+      "width" : 160,
+      "x" : 0,
+      "y" : 84.5
+    },
+    "segmented" : {
+      "height" : 31,
+      "width" : 320,
+      "x" : 0,
+      "y" : 127.5
+    },
+    "stack" : {
+      "height" : 117,
+      "width" : 320,
+      "x" : 0,
+      "y" : 41.5
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 320
+  }
+}

@@ -18,6 +18,9 @@ public struct Path: Equatable, Sendable {
     private var current: CGPoint?
     private var start: CGPoint?
     private var bounds = CGRect.null
+    /// The bounds before the latest move was included: a move straight after a move takes its
+    /// place, and its point leaves the bounds with it (#1265).
+    private var boundsBeforeMove = CGRect.null
 
     public init() {}
 
@@ -178,7 +181,11 @@ public struct Path: Equatable, Sendable {
     /// Starts a subpath. A move straight after a move takes its place (macOS 27.0.1,
     /// `shape/paths.json` `move-twice`, `lines-after-move`).
     public mutating func move(to point: CGPoint) {
-        if case .move = elements.last { elements.removeLast() }
+        if case .move = elements.last {
+            elements.removeLast()
+            bounds = boundsBeforeMove
+        }
+        boundsBeforeMove = bounds
         elements.append(.move(to: point))
         current = point
         start = point

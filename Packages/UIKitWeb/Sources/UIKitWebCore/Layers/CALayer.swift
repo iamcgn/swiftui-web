@@ -27,8 +27,26 @@ public struct CATransform3D: Equatable, Sendable {
 
 public let CATransform3DIdentity = CATransform3D()
 
-/// What a layer's delegate is: a view is its layer's.
-public protocol CALayerDelegate: AnyObject {}
+/// What a layer's delegate is: a view is its layer's. Each requirement is optional, as in
+/// Core Animation: a delegate implements those it needs.
+@preconcurrency @MainActor
+public protocol CALayerDelegate: AnyObject {
+    /// Updates the layer's contents itself, in place of drawing.
+    func display(_ layer: CALayer)
+    /// Draws the layer's content with the context (the layer's bounds, origin at the top left).
+    func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext)
+    /// Called just before the layer draws.
+    func layerWillDraw(_ layer: CALayer)
+    /// Lays out the layer's sublayers (the layer's bounds changed or it was told to).
+    func layoutSublayers(of layer: CALayer)
+}
+
+extension CALayerDelegate {
+    public func display(_ layer: CALayer) {}
+    public func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext) {}
+    public func layerWillDraw(_ layer: CALayer) {}
+    public func layoutSublayers(of layer: CALayer) {}
+}
 public func CATransform3DMakeAffineTransform(_ m: CGAffineTransform) -> CATransform3D { CATransform3D(affine: m) }
 public func CATransform3DGetAffineTransform(_ t: CATransform3D) -> CGAffineTransform { t.affine }
 public func CATransform3DIsIdentity(_ t: CATransform3D) -> Bool { t.isIdentity }
@@ -269,8 +287,14 @@ open class CALayer: CALayerBase {
     public func setAffineTransform(_ m: CGAffineTransform) { transform = CATransform3D(affine: m) }
 
     func boundsDidChange(from old: CGRect) {
+        // A repaint; the drawn content is drawn again at a new size only when the layer asks
+        // for it (`needsDisplayOnBoundsChange`), and stretched otherwise.
+        let drawn = drawnContent
         setNeedsDisplay()
-        if old.size != bounds.size { setNeedsLayout() }
+        if old.size != bounds.size {
+            setNeedsLayout()
+            if !needsDisplayOnBoundsChange, drawn != nil { keepsDrawnContent = true }
+        }
     }
 
     // MARK: Appearance
@@ -342,6 +366,17 @@ open class CALayer: CALayerBase {
     open var contentsFormat: CALayerContentsFormat = .RGBA8Uint
     /// Whether `setNeedsDisplay` asked for `display` before the next paint.
     var needsDisplayCall = false
+    /// Whether the sublayers need laying out (`setNeedsLayout`, a new size, a sublayer added
+    /// or taken away) before the next paint: a standalone layer's `layoutSublayers` runs then.
+    var needsLayoutCall = false
+    /// What `draw(in:)` last drew, in the layer's bounds (nil when it drew nothing), and the
+    /// bounds' size then; painted as the layer's content (LayerPainting.swift).
+    var drawnContent: (commands: [DisplayCommand], size: CGSize)?
+    /// Whether a new size draws the content again; otherwise the drawing is stretched to the
+    /// new bounds by `contentsGravity` (only `resize` stretches; the others keep its size).
+    open var needsDisplayOnBoundsChange = false
+    /// The next `displayIfNeeded` keeps the drawn content (only the size changed).
+    private var keepsDrawnContent = false
     open var name: String?
     /// Whether the layer has been painted: a standalone layer's property changes animate
     /// implicitly only once it has a presentation, as in Core Animation (a layer added and
@@ -516,6 +551,7 @@ open class CALayer: CALayerBase {
         layer.superlayer = self
         sublayers = (sublayers ?? []) + [layer]
         setNeedsDisplay()
+        sublayersDidChange()
     }
 
     open func insertSublayer(_ layer: CALayer, at index: UInt32) {
@@ -525,6 +561,7 @@ open class CALayer: CALayerBase {
         list.insert(layer, at: min(Int(index), list.count))
         sublayers = list
         setNeedsDisplay()
+        sublayersDidChange()
     }
 
     open func insertSublayer(_ layer: CALayer, below sibling: CALayer?) {
@@ -542,8 +579,12 @@ open class CALayer: CALayerBase {
         superlayer.sublayers?.removeAll { $0 === self }
         if superlayer.sublayers?.isEmpty == true { superlayer.sublayers = nil }
         superlayer.setNeedsDisplay()
+        superlayer.sublayersDidChange()
         self.superlayer = nil
     }
+
+    /// A standalone layer lays its sublayers out again when they change.
+    private func sublayersDidChange() { if view == nil { needsLayoutCall = true } }
 
     /// Moves `layer` in the sublayer order (views reorder their subviews through it).
     func move(_ layer: CALayer, to index: Int) {
@@ -559,24 +600,70 @@ open class CALayer: CALayerBase {
     /// Marks the layer's content as needing to be drawn again (the next frame repaints the tree).
     open func setNeedsDisplay() {
         needsDisplayCall = true
+        keepsDrawnContent = false
         UIKitScene.shared.setNeedsFrame()
     }
 
     open func setNeedsDisplay(_ rect: CGRect) { setNeedsDisplay() }
 
     open func setNeedsLayout() {
-        view?.setNeedsLayout()
+        if let view { view.setNeedsLayout() } else { needsLayoutCall = true }
         UIKitScene.shared.setNeedsFrame()
     }
 
-    open func layoutIfNeeded() { view?.layoutIfNeeded() }
-    open func layoutSublayers() {}
-    /// Updates the contents: a view's layer asks its view (`display(_:)`), as Core Animation
-    /// asks the layer's delegate. Called before the paint after `setNeedsDisplay`.
-    open func display() { view?.display(self) }
+    /// Whether the layer will lay out its sublayers before the next paint.
+    open func needsLayout() -> Bool { view?.needsLayout ?? needsLayoutCall }
+
+    /// Lays the sublayers out now if they need it: a view's layer through its view, a
+    /// standalone layer by `layoutSublayers()` (each paint calls it first).
+    open func layoutIfNeeded() {
+        if let view { view.layoutIfNeeded(); return }
+        guard needsLayoutCall else { return }
+        needsLayoutCall = false
+        layoutSublayers()
+    }
+
+    /// Lays out the sublayers: the default asks the delegate (a view lays its subviews out on
+    /// its own, so a view's layer asks nothing).
+    open func layoutSublayers() {
+        guard view == nil else { return }
+        assignedDelegate?.layoutSublayers(of: self)
+    }
+
+    /// Updates the contents: a view's layer asks its view (`display(_:)`), any other layer its
+    /// delegate, as Core Animation asks the layer's delegate; then the layer draws
+    /// (`draw(in:)`). Called before the paint after `setNeedsDisplay`.
+    open func display() {
+        if let view { view.display(self) } else { assignedDelegate?.display(self) }
+        drawContent()
+    }
+
+    /// Draws the layer's content into the context: the default asks the delegate
+    /// (`draw(_:in:)`). A subclass overrides it to draw; the context's origin is the bounds'
+    /// top left, and UIKit drawing (`UIBezierPath`, `UIColor.setFill`) takes it once pushed with
+    /// `UIGraphicsPushContext`, as on iOS.
+    open func draw(in ctx: UIGraphicsRecordingContext) {
+        guard view == nil else { return }
+        assignedDelegate?.draw(self, in: ctx)
+    }
+
+    /// Records `draw(in:)` as the layer's drawn content, at its bounds' size now (a tiled
+    /// layer records it tile by tile).
+    func drawContent() {
+        let recorder = UIGraphicsRecordingContext(origin: .zero, scale: contentsScale)
+        if view == nil { assignedDelegate?.layerWillDraw(self) }
+        draw(in: recorder)
+        recorder.finish()
+        drawnContent = recorder.commands.isEmpty ? nil : (commands: recorder.commands, size: bounds.size)
+    }
     open func displayIfNeeded() {
         guard needsDisplayCall else { return }
         needsDisplayCall = false
+        if keepsDrawnContent {
+            // Only the size changed: the drawing is kept and stretched (no display call).
+            keepsDrawnContent = false
+            return
+        }
         display()
         needsDisplayCall = false   // what `display` set does not ask again
     }

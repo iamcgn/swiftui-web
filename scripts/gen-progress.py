@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Renders every tracking output from the two data files (decision 0016): Docs/TODO.md from
-Docs/todo.json; Docs/support-matrix.md and the landing page's SupportData.swift from
-Docs/support.json (the progress page's data blob joins once Examples/Progress exists). Validates
-the data first (unique ids, known enum values, referenced paths that exist, a framework per
-support section, a fixture or a reason per row that does something) so a bad edit fails here
-and not on a page. `--check` renders to memory and exits 1 when a committed output is stale
-(CI runs it). Edit the JSON, never the outputs."""
+Docs/todo.json, and from Docs/support.json the full support matrix and the landing and progress
+pages' data. Validates the data first (unique ids, known enum values, referenced paths that
+exist, a framework per support section, a fixture or a reason per row that does something) so a
+bad edit fails here and not on a page. Edit the JSON, never the outputs.
+
+Only Docs/TODO.md is committed, and `--check` (CI) fails when it is stale. The pages' data
+(SupportData.swift, ProgressData.swift) and the full matrix (Docs/support-matrix.full.md) are
+build outputs, written by scripts/build-wasm.sh before it builds those pages and ignored by git:
+each wrote a line per support row and the day of the last edit, so two pull requests that
+touched rows next to each other, or support.json on different days, conflicted in them even
+where support.json itself merged (Dec 28). The day the data was last edited comes from git."""
 import fnmatch, json, pathlib, re, sys
 from collections import Counter, OrderedDict
 
@@ -14,7 +19,7 @@ todo_path = root / "Docs/todo.json"
 support_path = root / "Docs/support.json"
 PROGRESS_URL = "https://iamcgn.github.io/swiftui-web/progress/"
 todo_md = root / "Docs/TODO.md"
-matrix_md = root / "Docs/support-matrix.md"
+matrix_md = root / "Docs/support-matrix.full.md"
 landing_swift = root / "Examples/Landing/Sources/Landing/SupportData.swift"
 progress_swift = root / "Examples/Progress/Sources/Progress/ProgressData.swift"
 goldens = root / "Fixtures/Goldens"
@@ -76,10 +81,25 @@ def load_todo():
     return data
 
 
+def edited_day(path):
+    """The day `path` was last edited: today while it has uncommitted changes, else its last
+    commit's day (in a shallow clone, the checked-out commit's), else today without git."""
+    import datetime, subprocess
+    today = datetime.date.today().isoformat()
+    try:
+        rel = str(path.relative_to(root))
+        dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", rel], capture_output=True, text=True, check=True).stdout.strip()
+        if dirty:
+            return today
+        day = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%cs", "--", rel], capture_output=True, text=True, check=True).stdout.strip()
+        return day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else today
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        return today
+
+
 def load_support():
     data = json.loads(support_path.read_text())
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", data.get("generated", "")):
-        fail("support.json needs a `generated` date (YYYY-MM-DD, the day of the last edit)")
+    data["generated"] = edited_day(support_path)
     declared = fixture_names()
     for section in data["sections"]:
         if section.get("framework") not in SUPPORT_FRAMEWORKS:
@@ -255,7 +275,7 @@ def render_progress(support, todo):
 // compile into code on wasm and bloat the binary): one line per support row and per todo item.
 
 enum ProgressData {{
-    /// The day the data was last edited (support.json's `generated`, or the newest `done` date).
+    /// The day the data was last edited (support.json's last commit, or the newest `done` date).
     static let edited = "{edited}"
     static let supportBlob = """
 {literal(rows)}
@@ -271,17 +291,19 @@ def main():
     check = "--check" in sys.argv
     todo = load_todo()
     support = load_support()
-    outputs = {todo_md: render_todo(todo), matrix_md: render_matrix(support), landing_swift: render_landing(support),
-               progress_swift: render_progress(support, todo)}
-    stale = [path for path, text in outputs.items() if not path.exists() or path.read_text() != text]
+    committed = {todo_md: render_todo(todo)}
+    built = {matrix_md: render_matrix(support), landing_swift: render_landing(support),
+             progress_swift: render_progress(support, todo)}
     if check:
+        stale = [path for path, text in committed.items() if not path.exists() or path.read_text() != text]
         if stale:
             fail("stale outputs, run scripts/gen-progress.py: " + ", ".join(str(p.relative_to(root)) for p in stale))
-        print("gen-progress: outputs current")
+        print("gen-progress: data valid, Docs/TODO.md current")
         return
-    for path, text in outputs.items():
-        path.write_text(text)
-        print(f"wrote {path.relative_to(root)}")
+    for path, text in {**committed, **built}.items():
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+            print(f"wrote {path.relative_to(root)}")
 
 
 if __name__ == "__main__":
