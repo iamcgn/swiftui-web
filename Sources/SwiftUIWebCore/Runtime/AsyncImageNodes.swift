@@ -26,7 +26,7 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
         let session = environment._asyncImageURLSession
         let request: URLRequest
         if let given = view.request {
-            guard let url = given.url else { return nil }
+            guard given.url != nil else { return nil }
             request = given
             if session == nil, RequestFields(given).isPlain { return nil }
         } else {
