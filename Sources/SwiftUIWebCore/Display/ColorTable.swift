@@ -166,12 +166,27 @@ extension EnvironmentValues {
     /// checkbox, a radio button and a slider's fill (0, 120, 249), (6, 126, 255) in dark,
     /// beside an accent colour of (0, 122, 255) (paint/accent, dark/accent); iOS has one blue.
     package var _controlAccent: RGBA {
-        if let tint = _tint { return tint.resolve(in: self) }
+        if let tint = _tint { return _controlShaded(tint.resolve(in: self)) }
         let own = _accentColor != nil || assetCatalog.color(named: "AccentColor", scheme: colorScheme, idiom: assetIdiom) != nil
         let metrics = platformProfile.metrics
         if !own, let platform = colorScheme == .dark ? metrics.controlAccentColorDark : metrics.controlAccentColor { return platform }
         return Color.accentColor.resolve(in: self)
     }
+
+    /// A tint as a macOS control fills with it: 2.4 % towards black, towards white in the
+    /// dark appearance (paint/tint, dark/tint: red (255, 56, 60) fills (249, 55, 59), the
+    /// dark (255, 66, 69) fills (255, 71, 74)). iOS fills with the tint itself.
+    package func _controlShaded(_ color: RGBA) -> RGBA {
+        let shade = platformProfile.metrics.controlTintShade
+        guard shade > 0 else { return color }
+        let toward: Double = colorScheme == .dark ? 1 : 0
+        return RGBA(red: color.red + (toward - color.red) * shade, green: color.green + (toward - color.green) * shade,
+                    blue: color.blue + (toward - color.blue) * shade, alpha: color.alpha)
+    }
+
+    /// What a button's label, a menu picker's value and the like are drawn in: the tint, else
+    /// the accent colour.
+    package var _tintOrAccent: Color { _tint ?? .accentColor }
 }
 
 /// The tint of the current environment (`tint(_:)`, the accent colour unless overridden).

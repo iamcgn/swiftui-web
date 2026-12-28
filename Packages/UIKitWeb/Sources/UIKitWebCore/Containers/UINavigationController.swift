@@ -681,6 +681,12 @@ open class UINavigationBar: UIView {
         titleLabel.isHidden = large || item?.titleView != nil || hostsActiveSearch
         backButton?.isHidden = hostsActiveSearch
         for button in leftButtons + rightButtons { button.isHidden = hostsActiveSearch }
+        // The buttons follow the appearance shown now: the scroll edge one at the top, the
+        // standard one once the content scrolls under the bar (#1310).
+        for button in leftButtons + rightButtons {
+            guard let barItem = button.item else { continue }
+            button.applyTitleAttributes(BarPlatterButton.titleAttributes(for: barItem, plain: look.buttonAppearance, done: look.doneButtonAppearance))
+        }
         let titleWidth = titleLabel.intrinsicContentSize.width
         // A split view's secondary under the sidebar centres its title in the uncovered part
         // (`leadingInset`); an overlaid column's title sits 3 left of centre (uikit/split/modes).
@@ -819,10 +825,13 @@ final class BarPlatterButton: UIControl {
     }
 
     /// A title button takes the font and colour its bar's appearance and its item give it.
+    /// Attributes without a font or colour give back the button's own, so a bar whose
+    /// appearance changes (the scroll edge one giving way to the standard one) shows the new
+    /// look rather than keeping the old one.
     func applyTitleAttributes(_ attributes: [NSAttributedString.Key: Any]) {
         guard case .title = kind else { return }
-        if let font = attributes.barFont { label.font = font }
-        if let color = attributes.barColor { label.textColor = color }
+        label.font = attributes.barFont ?? .systemFont(ofSize: 17, weight: isProminent ? .semibold : .medium)
+        label.textColor = attributes.barColor ?? (isProminent ? .white : .label)
     }
 
     /// The title attributes for `item` in a bar whose appearance gives `plain` and `done`

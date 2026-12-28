@@ -1,0 +1,81 @@
+{
+  "fixture" : "ios\/redacted\/controls",
+  "frames" : {
+    "bordered" : {
+      "height" : 38.5,
+      "width" : 87,
+      "x" : 119,
+      "y" : 181.5
+    },
+    "field" : {
+      "height" : 34,
+      "width" : 288,
+      "x" : 16,
+      "y" : 418.5
+    },
+    "menu" : {
+      "height" : 40.5,
+      "width" : 79.5,
+      "x" : 16,
+      "y" : 312
+    },
+    "progress" : {
+      "height" : 4,
+      "width" : 288,
+      "x" : 16,
+      "y" : 404.5
+    },
+    "prominent" : {
+      "height" : 38.5,
+      "width" : 95,
+      "x" : 16,
+      "y" : 181.5
+    },
+    "segmented" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 271
+    },
+    "slider" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 230
+    },
+    "stepper" : {
+      "height" : 32,
+      "width" : 288,
+      "x" : 16,
+      "y" : 362.5
+    },
+    "switchOff" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 143.5
+    },
+    "switchOn" : {
+      "height" : 28,
+      "width" : 288,
+      "x" : 16,
+      "y" : 105.5
+    },
+    "toggleOff" : {
+      "height" : 28,
+      "width" : 136,
+      "x" : 168,
+      "y" : 67.5
+    },
+    "toggleOn" : {
+      "height" : 28,
+      "width" : 136,
+      "x" : 16,
+      "y" : 67.5
+    }
+  },
+  "size" : {
+    "height" : 520,
+    "width" : 320
+  }
+}

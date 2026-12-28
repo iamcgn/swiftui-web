@@ -742,16 +742,31 @@ open class NSLayoutManager {
 
 /// The free part of one line's band across a container with exclusion paths (their bounds, in
 /// the container): a path crossing the band from the left half pushes the line start after it,
-/// one in the right half ends the line before it, and when less than a quarter of the width is
-/// left the paths are ignored for that band.
-func exclusionFreeSpan(band: CGRect, containerWidth: CGFloat, exclusions: [CGRect]) -> (left: CGFloat, right: CGFloat) {
+/// one in the right half ends the line before it. When less than a quarter of the width is left
+/// (a path across the whole line, say), nil: the band holds no text and the line moves below it,
+/// as TextKit moves a line past a full-width gap.
+func exclusionFreeSpan(band: CGRect, containerWidth: CGFloat, exclusions: [CGRect]) -> (left: CGFloat, right: CGFloat)? {
     var left: CGFloat = 0
     var right = containerWidth
     for rect in exclusions where rect.intersects(band) {
         if rect.midX < containerWidth / 2 { left = max(left, rect.maxX) } else { right = min(right, rect.minX) }
     }
-    if right - left < containerWidth / 4 { return (0, containerWidth) }
+    if right - left < containerWidth / 4 { return nil }
     return (left, right)
+}
+
+/// The first band from `y` down whose free part can hold text, and that part (exclusion paths
+/// are finite, so one is always found below them).
+func firstFreeBand(from y: CGFloat, pitch: CGFloat, containerWidth: CGFloat, exclusions: [CGRect]) -> (y: CGFloat, left: CGFloat, right: CGFloat) {
+    var y = y
+    let bottom = exclusions.map(\.maxY).max() ?? y
+    while y < bottom {
+        if let span = exclusionFreeSpan(band: CGRect(x: 0, y: y, width: containerWidth, height: pitch), containerWidth: containerWidth, exclusions: exclusions) {
+            return (y, span.left, span.right)
+        }
+        y += max(pitch, 1)
+    }
+    return (y, 0, containerWidth)
 }
 
 /// A layout manager's lines: each one's characters (UTF-16 offsets), its line fragment and used
@@ -926,8 +941,9 @@ final class LaidOutText {
                 paragraphEnd = position
                 while paragraphEnd < length, utf16[paragraphEnd] != 10, utf16[paragraphEnd] != 0x2029 { paragraphEnd += 1 }
             }
-            let band = CGRect(x: 0, y: y, width: containerWidth, height: source.pitch)
-            let span = exclusionFreeSpan(band: band, containerWidth: containerWidth, exclusions: source.exclusions)
+            let free = firstFreeBand(from: y, pitch: source.pitch, containerWidth: containerWidth, exclusions: source.exclusions)
+            y = free.y
+            let span = (left: free.left, right: free.right)
             let available = max(1, span.right - span.left - 2 * source.padding)
             let start = position
             var end: Int
@@ -989,12 +1005,13 @@ final class LaidOutText {
         return result
     }
 
-    /// The extra line fragment: under the last line when the text ends in a newline or a
-    /// paragraph separator, at the top when there is no text, else none.
+    /// The extra line fragment: under the last line when the text ends in a hard break (a
+    /// newline, a carriage return, a line separator U+2028 or a paragraph separator U+2029,
+    /// as TextKit counts them), at the top when there is no text, else none.
     private static func extraFragment(after lines: [Line], text: String, source: Source) -> (fragment: CGRect, used: CGRect)? {
-        let y: CGFloat
+        var y: CGFloat
         if let last = lines.last {
-            guard let final = text.utf16.last, final == 10 || final == 0x2029, last.characters.length > 0 else { return nil }
+            guard let final = text.utf16.last, [10, 13, 0x2028, 0x2029].contains(final), last.characters.length > 0 else { return nil }
             y = last.fragmentRect.maxY
         } else {
             y = 0
@@ -1002,8 +1019,9 @@ final class LaidOutText {
         let width = source.containerWidth ?? ((lines.map { $0.usedRect.width }.max() ?? 2 * source.padding))
         var span = (left: CGFloat(0), right: width)
         if source.containerWidth != nil, !source.exclusions.isEmpty {
-            span = exclusionFreeSpan(band: CGRect(x: 0, y: y, width: width, height: source.pitch), containerWidth: width,
-                                     exclusions: source.exclusions)
+            let free = firstFreeBand(from: y, pitch: source.pitch, containerWidth: width, exclusions: source.exclusions)
+            y = free.y
+            span = (free.left, free.right)
         }
         let used = 2 * source.padding
         let x: CGFloat

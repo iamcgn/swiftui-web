@@ -216,6 +216,18 @@ import UIKit
         #expect(turned == [true, true])
         #expect(pictures().isEmpty && (pager.viewControllers?.first as? Page)?.index == 2)
 
+        // A turn a completion starts as the change cuts its turn short ends too: nothing is
+        // left over the page, and every completion is heard.
+        pager.setViewControllers([source.pages[0]], direction: .reverse, animated: false)
+        var chained = false
+        pager.setViewControllers([source.pages[1]], direction: .forward, animated: true) { _ in
+            pager.setViewControllers([source.pages[0]], direction: .reverse, animated: true) { _ in chained = true }
+        }
+        pager.setViewControllers([source.pages[2]], direction: .forward, animated: true)
+        #expect(chained)
+        _ = scene.advanceFrame(elapsed: 0.6)
+        #expect(pictures().isEmpty && (pager.viewControllers?.first as? Page)?.index == 2)
+
         // A page folds towards its spine: the leading edge, or the trailing one for a spine at the end.
         #expect(pager.turnedToSpine(CGSize(width: 320, height: 400)).tx < 0)
         let rightToLeft = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal, options: [.spineLocation: UIPageViewController.SpineLocation.max])
@@ -223,5 +235,36 @@ import UIKit
         let vertical = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .vertical)
         let down = vertical.turnedToSpine(CGSize(width: 320, height: 400))
         #expect(down.ty < 0 && down.a == 1 && down.d < 0.01)
+    }
+    /// Issue 1326: a turn started from the completion of one that finished on its own is a
+    /// turn of its own: its picture stays over the page and its completion waits for it.
+    @Test func aTurnStartedAsAnotherFinishesRunsItsOwnCourse() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.textEngine = try! Goldens.textEngine()
+        scene.configureScreen(size: CGSize(width: 320, height: 400), scale: 2)
+        let source = Source()
+        let pager = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
+        pager.setViewControllers([source.pages[0]], direction: .forward, animated: false)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        window.rootViewController = pager
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 400))
+        func pictures() -> [UIImageView] { pager.view.subviews.compactMap { $0 as? UIImageView } }
+
+        var first: [Bool] = [], second: [Bool] = []
+        pager.setViewControllers([source.pages[1]], direction: .forward, animated: true) { finished in
+            first.append(finished)
+            pager.setViewControllers([source.pages[2]], direction: .forward, animated: true) { second.append($0) }
+        }
+        _ = scene.advanceFrame(elapsed: 0.55)
+        // The first turn is over; the second is under way with its picture over the page.
+        #expect(first == [true] && second.isEmpty)
+        #expect((pager.viewControllers?.first as? Page)?.index == 2)
+        #expect(pictures().count == 1)
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(second.isEmpty && pictures().count == 1)
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(second == [true] && pictures().isEmpty)
     }
 }
