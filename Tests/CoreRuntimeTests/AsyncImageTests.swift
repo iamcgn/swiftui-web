@@ -39,6 +39,22 @@ private final class ColorImageProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+/// Answers every request to counter.test with the next of "PNG-1", "PNG-2", ...
+private final class CountingImageProtocol: URLProtocol {
+    nonisolated(unsafe) static var count = 0
+    static let lock = NSLock()
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "counter.test" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let n = Self.lock.withLock { Self.count += 1; return Self.count }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("PNG-\(n)".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 @Suite(.serialized) @MainActor struct AsyncImageTests {
     private func commands(_ runtime: Runtime) -> [String] { runtime.render(scale: 2).commands.map(\.description) }
 
@@ -201,6 +217,60 @@ private final class ColorImageProtocol: URLProtocol {
         plain.mount(AsyncImage(request: URLRequest(url: URL(string: "https://example.test/plain.png")!)))
         plain.layout(in: CGSize(width: 100, height: 100))
         #expect(loader.asked.contains("https://example.test/plain.png") && plain.requestedImages.isEmpty)
+    }
+
+    @Observable final class Shown { var first = true; var second = true }
+
+    struct RequestPair: View {
+        let model: Shown
+        let request: URLRequest
+        var body: some View {
+            HStack {
+                if model.first { AsyncImage(request: request) { phase in if let image = phase.image { image._probe("first") } } }
+                if model.second { AsyncImage(request: request) { phase in if let image = phase.image { image._probe("second") } } }
+            }
+        }
+    }
+
+    /// #1382: two views showing one request share its load, but once the last of them goes,
+    /// a view shown again loads again, so a reloadIgnoringLocalCacheData request gets the
+    /// server's new answer rather than the one kept from before.
+    @Test func aRequestShownAgainLoadsAgain() async throws {
+        CountingImageProtocol.lock.withLock { CountingImageProtocol.count = 0 }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [CountingImageProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let request = URLRequest(url: URL(string: "https://counter.test/swatch.png")!, cachePolicy: .reloadIgnoringLocalCacheData)
+        let loader = FakeLoader()
+        let runtime = Runtime()
+        runtime.imageLoader = loader
+        let model = Shown()
+        runtime.mount(RequestPair(model: model, request: request).asyncImageURLSession(session))
+        func settle() async throws {
+            runtime.layout(in: CGSize(width: 300, height: 100))
+            for _ in 0..<250 where runtime.requestedImages.values.contains(where: { $0.state == .loading }) {
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            runtime.layout(in: CGSize(width: 300, height: 100))
+        }
+        func served() -> Int { CountingImageProtocol.lock.withLock { CountingImageProtocol.count } }
+        func dataURL(_ text: String) -> String { "data:image/png;base64," + Data(text.utf8).base64EncodedString() }
+        try await settle()
+        // Shown together, the two share one load.
+        #expect(served() == 1 && runtime.requestedImages.count == 1)
+        #expect(loader.asked.contains(dataURL("PNG-1")))
+        // Hiding one keeps the answer for the other.
+        model.second = false
+        try await settle()
+        #expect(served() == 1 && runtime.requestedImages.count == 1)
+        // Hiding the last drops it; showing one again asks the server again.
+        model.first = false
+        try await settle()
+        #expect(runtime.requestedImages.isEmpty)
+        model.first = true
+        try await settle()
+        #expect(served() == 2, "\(served())")
+        #expect(loader.asked.contains(dataURL("PNG-2")), "\(loader.asked)")
     }
 }
 #endif

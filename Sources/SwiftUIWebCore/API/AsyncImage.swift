@@ -159,7 +159,8 @@ extension Runtime {
     }
 
     /// Starts the session load the first time a view asks for it; views sharing a request and
-    /// session share it, and the last one to unmount while it's loading cancels it.
+    /// session share it. When the last one unmounts the load goes (cancelled if it's still
+    /// loading), so a view shown again loads again under the request's cache policy (#1382).
     package func retainRequestedImage(_ key: RequestedImageKey, session: URLSession) {
         if let load = requestedImages[key] {
             load.uses += 1
@@ -194,10 +195,10 @@ extension Runtime {
         guard let load = requestedImages[key] else { return }
         load.uses -= 1
         guard load.uses <= 0 else { return }
-        if case .loading = load.state {
-            load.task?.cancel()
-            requestedImages[key] = nil
-        }
+        // Once the last view goes the answer goes too, loaded or failed, so a view shown again
+        // loads again and the request's cache policy, not this table, decides what it gets (#1382).
+        load.task?.cancel()
+        requestedImages[key] = nil
     }
 
     package func releaseImageLoad(_ url: String) {
