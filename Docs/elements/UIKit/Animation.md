@@ -337,6 +337,23 @@ to `[0.8, 0.9, 1]` sweeps its band across the layer. Lists of different lengths 
 until the animation ends. A layer with no `locations` animates from or to its evenly spread
 stops. Colours can be `CGColor`s or `UIColor`s, and locations any kind of number.
 
+## More layer keys (2026-12-28)
+
+These keys animate too, explicitly and implicitly on a committed standalone layer:
+
+- A shape layer's `lineDashPhase` (marching ants), `lineDashPattern` (lists of the same length
+  move element by element) and `miterLimit`.
+- A layer's `zPosition`, `anchorPoint` with `anchorPoint.x` and `anchorPoint.y`, `contentsRect`
+  (a sprite sheet steps through its frames with a discrete keyframe animation) and `shadowPath`
+  (paths with the same elements move point by point).
+- `bounds.origin`, `bounds.origin.x`, `bounds.origin.y`, `bounds.size`, `shadowOffset.width`
+  and `shadowOffset.height`, each keeping the rest of the model's value.
+
+Values can be boxed, as Foundation-style code passes them: `NSNumber` for numbers and
+`NSValue(cgPoint:)`, `NSValue(cgSize:)` and `NSValue(cgRect:)` for geometry. A box of the wrong
+kind gives no value. Divergences: the sublayer transform still turns about the model's anchor
+point, and sublayers are ordered by their model `zPosition`.
+
 ## UIViewPropertyAnimator (2026-09-11)
 
 `Layers/PropertyAnimator.swift`. `init(duration:curve:animations:)`, `init(duration:controlPoint1:controlPoint2:)`,

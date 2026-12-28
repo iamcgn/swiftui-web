@@ -38,6 +38,8 @@ extension CALayer {
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
+        let anchorPoint = animating ? presented(.anchorPoint, model: .point(self.anchorPoint)).point : self.anchorPoint
+        let zPosition = animating ? CGFloat(presented(.zPosition, model: .scalar(Double(self.zPosition))).scalar) : self.zPosition
         let opacity = (animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity) * inheritedOpacity
         // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
         let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
@@ -158,7 +160,7 @@ extension CALayer {
         let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
         if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
-            if let shadowPath {
+            if let shadowPath = shadowAnimating ? presented(.shadowPath, model: .path(self.shadowPath)).pathValue : self.shadowPath {
                 // The shadow path casts the shadow on its own, in the layer's background colour
                 // (nothing without one), under what the layer paints.
                 if let fill = background, fill.alpha > 0 {
@@ -341,6 +343,9 @@ extension CAShapeLayer {
         let strokeStart = min(1, max(0, scalar(.strokeStart, self.strokeStart)))
         let strokeEnd = min(1, max(0, scalar(.strokeEnd, self.strokeEnd)))
         let lineWidth = scalar(.lineWidth, self.lineWidth)
+        let dashPhase = scalar(.lineDashPhase, lineDashPhase), miterLimit = scalar(.miterLimit, self.miterLimit)
+        let modelDash = (lineDashPattern ?? []).map { Double($0) }
+        let dash = (animating ? presented(.lineDashPattern, model: .numbers(modelDash)).numbers : modelDash).map { CGFloat(max(0, $0)) }
         let shift = CGAffineTransform(translationX: context.origin.x, y: context.origin.y)
         if let color = color(.fillColor, fillColor), color.alpha > 0 {
             list.append(.fillPath(path.applying(shift), color, eoFill: fillRule == .evenOdd))
@@ -348,7 +353,7 @@ extension CAShapeLayer {
         if let color = color(.strokeColor, strokeColor), color.alpha > 0, lineWidth > 0, strokeEnd > strokeStart {
             let stroked = strokeStart > 0 || strokeEnd < 1 ? path.trimmedPath(from: strokeStart, to: strokeEnd) : path
             list.append(.strokePath(stroked.applying(shift), style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit,
-                                                                               dash: lineDashPattern ?? [], dashPhase: lineDashPhase), color))
+                                                                               dash: dash, dashPhase: dashPhase), color))
         }
     }
 }

@@ -245,9 +245,16 @@ open class CALayer: CALayerBase {
     }
     /// The point of `bounds`, in unit coordinates, that `position` places and transforms pivot on.
     open var anchorPoint = CGPoint(x: 0.5, y: 0.5) {
-        didSet { if anchorPoint != oldValue { setNeedsDisplay() } }
+        didSet {
+            if anchorPoint != oldValue {
+                UIViewAnimationContext.record(self, .anchorPoint, from: .point(oldValue), to: .point(anchorPoint))
+                setNeedsDisplay()
+            }
+        }
     }
-    open var zPosition: CGFloat = 0
+    open var zPosition: CGFloat = 0 {
+        didSet { if zPosition != oldValue { UIViewAnimationContext.record(self, .zPosition, from: .scalar(Double(oldValue)), to: .scalar(Double(zPosition))) } }
+    }
     /// Kept, not drawn: the painter is 2D, so a layer's back never faces the viewer.
     open var isDoubleSided = true
     /// Kept, not drawn: the transform CoreAnimation applies to the sublayers (a perspective
@@ -368,7 +375,12 @@ open class CALayer: CALayerBase {
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
     /// bounds). Painted as that shape in the layer's background colour under the layer, so a
     /// transparent layer's shadow path casts nothing (open).
-    open var shadowPath: Path? { didSet { setNeedsDisplay() } }
+    open var shadowPath: Path? {
+        didSet {
+            if shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(shadowPath)) }
+            setNeedsDisplay()
+        }
+    }
     open var contentsScale: CGFloat = 2
     /// Whether Core Animation caches the layer's composite as a bitmap, and the scale it caches
     /// at (SwiftUIExperiments' pixel animations rasterize at the screen's scale). The display
@@ -384,7 +396,12 @@ open class CALayer: CALayerBase {
     open var contents: Any? { didSet { setNeedsDisplay() } }
     open var contentsGravity: CALayerContentsGravity = .resize { didSet { setNeedsDisplay() } }
     /// The part of the image shown, in unit coordinates (all of it by default).
-    open var contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1) { didSet { setNeedsDisplay() } }
+    open var contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1) {
+        didSet {
+            if contentsRect != oldValue { UIViewAnimationContext.record(self, .contentsRect, from: .rect(oldValue), to: .rect(contentsRect)) }
+            setNeedsDisplay()
+        }
+    }
     /// The part of the image that stretches, in unit coordinates of the image: the parts
     /// around it keep their size when the image is scaled (its corners) or stretch along one
     /// edge only, as a resizable image's insets do (CGImageDrawing.swift).
@@ -863,9 +880,21 @@ open class CAShapeLayer: CALayer {
     }
     open var lineCap: CGLineCap = .butt { didSet { setNeedsDisplay() } }
     open var lineJoin: CGLineJoin = .miter { didSet { setNeedsDisplay() } }
-    open var lineDashPattern: [CGFloat]? { didSet { setNeedsDisplay() } }
-    open var lineDashPhase: CGFloat = 0 { didSet { setNeedsDisplay() } }
-    open var miterLimit: CGFloat = 10 { didSet { setNeedsDisplay() } }
+    open var lineDashPattern: [CGFloat]? {
+        didSet {
+            if lineDashPattern != oldValue {
+                UIViewAnimationContext.record(self, .lineDashPattern, from: .numbers((oldValue ?? []).map { Double($0) }),
+                                              to: .numbers((lineDashPattern ?? []).map { Double($0) }))
+            }
+            setNeedsDisplay()
+        }
+    }
+    open var lineDashPhase: CGFloat = 0 {
+        didSet { recordScalar(.lineDashPhase, oldValue, lineDashPhase); setNeedsDisplay() }
+    }
+    open var miterLimit: CGFloat = 10 {
+        didSet { recordScalar(.miterLimit, oldValue, miterLimit); setNeedsDisplay() }
+    }
     open var strokeStart: CGFloat = 0 {
         didSet { recordScalar(.strokeStart, oldValue, strokeStart); setNeedsDisplay() }
     }
