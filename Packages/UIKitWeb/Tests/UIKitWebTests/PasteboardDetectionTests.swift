@@ -39,14 +39,28 @@ import UIKit
         let board = UIPasteboard.withUniqueName()
         board.string = "mail ana@example.org or +1 312 555 0100 about swift.org"
         let values = try await board.detectedValues(for: all)
-        #expect(values[.emailAddress] as? String == "ana@example.org")
-        #expect(values[.phoneNumber] as? String == "+1 312 555 0100")
+        #expect(values[.emailAddress] as? [String] == ["ana@example.org"])
+        #expect(values[.phoneNumber] as? [String] == ["+1 312 555 0100"])
         #expect((values[.link] as? URL)?.absoluteString == "http://swift.org")
         #expect(values[.probableWebSearch] as? String == "mail ana@example.org or +1 312 555 0100 about swift.org")
         #expect(values[.probableWebURL] == nil && values[.postalAddress] == nil)
         board.string = "12"
         let number = try await board.detectedValues(for: [.number])
         #expect((number[.number] as? NSNumber)?.doubleValue == 12)
+    }
+
+    /// Every email address and phone number is kept, in order (issue 1296).
+    @Test func emailsAndPhoneNumbersComeAsArraysOfEveryMatch() async throws {
+        let board = UIPasteboard.withUniqueName()
+        board.string = "First: alice@example.invalid; second: bob@example.invalid"
+        let emails = try await board.detectedValues(for: [.emailAddress])
+        #expect(emails[.emailAddress] as? [String] == ["alice@example.invalid", "bob@example.invalid"])
+        board.string = "Call (202) 555-0100 or 312.555.0199"
+        let phones = try await board.detectedValues(for: [.phoneNumber])
+        #expect(phones[.phoneNumber] as? [String] == ["(202) 555-0100", "312.555.0199"], "\(String(describing: phones[.phoneNumber]))")
+        board.string = "nothing here"
+        let none = try await board.detectedValues(for: [.emailAddress, .phoneNumber])
+        #expect(none.isEmpty)
     }
 
     @Test func eachItemIsReadOnItsOwn() async throws {
