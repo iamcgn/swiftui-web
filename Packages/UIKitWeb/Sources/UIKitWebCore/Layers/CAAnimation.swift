@@ -668,6 +668,11 @@ public enum CATransaction {
     private static var stack: [Transaction] = []
     private static var pending: Transaction?
 
+    /// Drops the implicit transaction not yet committed: the changes it holds belonged to
+    /// windows the scene let go (`UIKitScene.removeAllWindows`), so they don't start animating
+    /// at the next frame.
+    static func discardPending() { pending = nil }
+
     public static func begin() { stack.append(Transaction()) }
 
     public static func commit() {

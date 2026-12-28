@@ -115,6 +115,14 @@ import UIKit
         #expect(opacity(layer) == 0.5, "\(opacity(layer))")
     }
 
+    @Test func aChangeNotYetCommittedGoesWithTheWindows() {
+        let (scene, _, layer) = actionHost()
+        layer.opacity = 0.5   // an implicit animation the next frame would start
+        scene.removeAllWindows()
+        _ = scene.advanceFrame(elapsed: 1.0 / 60)
+        #expect(!scene.isAnimating)
+    }
+
     @Test func disabledActionsAreNotAsked() {
         let (scene, _, layer) = actionHost()
         layer.actions = ["opacity": slow("opacity")]
