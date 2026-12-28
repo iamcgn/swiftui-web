@@ -89,6 +89,24 @@ public enum IOSDarkFixtures {
         .probe("list")
     }.platform(.iOS).colorScheme(.dark)
 
+    /// Where the slider's thumb sits for a value and a width: dark, so that the white thumb shows.
+    public static let darkSliderThumb = Fixture("ios/dark/slider-thumb", size: CGSize(width: 320, height: 400)) {
+        VStack(alignment: .leading, spacing: 8) {
+            Slider(value: .constant(1)).frame(width: 280).probe("one")
+            Slider(value: .constant(0.25)).frame(width: 280).probe("quarter")
+            Slider(value: .constant(0.75)).frame(width: 280).probe("threeQuarters")
+            Slider(value: .constant(0.1)).frame(width: 280).probe("tenth")
+            Slider(value: .constant(0.5)).frame(width: 121).probe("narrowHalf")
+            Slider(value: .constant(1)).frame(width: 121).probe("narrowOne")
+            Slider(value: .constant(0)).frame(width: 121).probe("narrowZero")
+            Slider(value: .constant(0.3)).frame(width: 247).probe("oddThird")
+            Slider(value: .constant(30), in: 0...100, step: 10).frame(width: 280).probe("stepped")
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
     public static let darkForm = Fixture("ios/dark/form", size: CGSize(width: 320, height: 480)) {
         Form {
             Section("Account") {
@@ -198,5 +216,5 @@ public enum IOSDarkFixtures {
         }
     }.platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
+    public static let all: [Fixture] = [darkSliderThumb, darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }

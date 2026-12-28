@@ -77,5 +77,29 @@ import SwiftUIWebHeadless
         #expect(abs((toggle.minY - text.maxY) - 14.54345703125) < 1e-6)
         #expect(abs((below.minY - toggle.maxY) - 8.041515904562814) < 1e-6)
     }
+
+    /// ios/dark/slider-thumb, ios/dark/form (iOS 27.2): the 37 × 24 thumb on whole points, 4
+    /// under the frame's top; a switch centred on its row's line before the pixel grid.
+    @Test func sliderThumbAndRowSwitchPositions() {
+        let quarter = commands(Slider(value: .constant(0.25)).frame(width: 280).frame(width: 320, height: 31, alignment: .topLeading))
+        #expect(quarter.contains { $0.hasPrefix("fillRRect(61, 138.5, 37, 24) r=12 #FFFFFF") })
+        let full = commands(Slider(value: .constant(1)).frame(width: 280).frame(width: 320, height: 31, alignment: .topLeading))
+        #expect(full.contains { $0.hasPrefix("fillRRect(243, 138.5, 37, 24) r=12 #FFFFFF") })
+        let form = commands(Form { Section("Account") {
+            TextField("Name", text: .constant("Ada"))
+            Toggle("Notifications", isOn: .constant(true))
+        } })
+        let track = form.first { $0.contains(" 63, 28) r=14") }
+        #expect(track != nil)
+        // The capsule's top is on a half point (a whole pixel at 2x), never a quarter.
+        if let y = track.flatMap({ Double($0.split(separator: ",")[1].trimmingCharacters(in: .whitespaces)) }) { #expect((y * 2).rounded() == y * 2) }
+    }
+
+    /// ios/progress/basic (iOS 27.2): the spinner stays inside its 20 pt frame.
+    @Test func spinnerFitsItsFrame() {
+        let spokes = commands(ProgressView().frame(width: 320, height: 300, alignment: .topLeading)).filter { $0.hasPrefix("strokePath") }
+        #expect(spokes.count == 8)
+        #expect(spokes.contains { $0.contains("0.5098") } && spokes.filter { $0.contains("0.1647") }.count == 4)
+    }
 }
 #endif

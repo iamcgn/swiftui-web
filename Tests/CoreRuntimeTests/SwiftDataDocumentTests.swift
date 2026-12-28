@@ -3,7 +3,9 @@
 //
 // What the tests prove: a new document's editor sees the models prepareDocument inserted and
 // those it inserts itself; saving writes the document's models out and opening that file reads
-// them into a new window's container; a viewing group makes no new documents.
+// them into a new window's container; a viewing group makes no new documents. Apple's
+// migration-plan forms (`DocumentGroup(editing:migrationPlan:)`, `(viewing:migrationPlan:)`)
+// use the plan's last schema, and a file an earlier schema wrote opens through its stages (#1231).
 import Testing
 import SwiftUI
 import SwiftData
@@ -40,6 +42,33 @@ private struct NoteViewer: App {
     }
 }
 
+enum DocNotesV1: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
+    static var models: [any PersistentModel.Type] { [DocNote.self] }
+}
+
+enum DocNotesV2: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
+    static var models: [any PersistentModel.Type] { [DocNote.self] }
+}
+
+enum DocNotesPlan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [DocNotesV1.self, DocNotesV2.self] }
+    static var stages: [MigrationStage] { [.lightweight(fromVersion: DocNotesV1.self, toVersion: DocNotesV2.self)] }
+}
+
+private struct PlannedNotebook: App {
+    var body: some Scene {
+        DocumentGroup(editing: .json, migrationPlan: DocNotesPlan.self) { NoteList() }
+    }
+}
+
+private struct PlannedViewer: App {
+    var body: some Scene {
+        DocumentGroup(viewing: .json, migrationPlan: DocNotesPlan.self) { NoteList() }
+    }
+}
+
 @Suite @MainActor struct SwiftDataDocumentTests {
     private func relayout(_ r: Runtime) {
         for _ in 0..<3 { r.layout(in: CGSize(width: 600, height: 400)) }
@@ -73,6 +102,44 @@ private struct NoteViewer: App {
         #expect(opened !== state)
         let texts = try opened.container.mainContext.fetch(FetchDescriptor<DocNote>()).map(\.text).sorted()
         #expect(texts == ["first", "second"])
+    }
+
+    @Test func migrationPlanGroupsOpenOlderFilesThroughThePlan() throws {
+        // A file the version 1 group (Schema([DocNote]), 1.0.0) wrote.
+        let first = Runtime()
+        first.installWindows(Notebook._windows())
+        first.mount(Notebook._rootView())
+        relayout(first)
+        var saved: Data?
+        first.documentSaveHandler = { data, _, _, _ in saved = data; return nil }
+        #expect(first.saveDocument())
+        let bytes = try #require(saved)
+
+        let r = Runtime()
+        r.installWindows(PlannedNotebook._windows())
+        r.mount(PlannedNotebook._rootView())
+        relayout(r)
+        let new = try #require(r.frontmostDocument as? _ModelDocumentState)
+        #expect(new.container.schema.version == Schema.Version(2, 0, 0))
+        r.documentOpenHandler = { _, completion in completion(bytes, "old.json", nil) }
+        #expect(r.openDocument())
+        relayout(r)
+        let opened = try #require(r.frontmostDocument as? _ModelDocumentState)
+        #expect(opened !== new)
+        #expect(try opened.container.mainContext.fetch(FetchDescriptor<DocNote>()).map(\.text) == ["first"])
+        #expect(element(r, "first") != nil)
+
+        // The viewing form reads the same file, and makes no new documents.
+        let viewer = Runtime()
+        viewer.installWindows(PlannedViewer._windows())
+        viewer.mount(PlannedViewer._rootView())
+        relayout(viewer)
+        #expect(!viewer.newDocument())
+        viewer.documentOpenHandler = { _, completion in completion(bytes, "old.json", nil) }
+        #expect(viewer.openDocument())
+        relayout(viewer)
+        let viewed = try #require(viewer.frontmostDocument as? _ModelDocumentState)
+        #expect(try viewed.container.mainContext.fetch(FetchDescriptor<DocNote>()).map(\.text) == ["first"])
     }
 
     @Test func viewingGroupsMakeNoNewDocuments() {

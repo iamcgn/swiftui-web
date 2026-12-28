@@ -22,6 +22,8 @@ extension PlatformMetricsTable {
         t.segmentedTextAlpha = 137.0 / 255
         t.segmentedSelectedTextAlpha = 152.0 / 255
         t.segmentedDividerAlpha = 43.0 / 255
+        t.segmentedDividerInset = 6
+        t.tabDividerAlpha = 43.0 / 255
         // macOS 26.2: a segment 21 wider than its title, the slider knob's shadow below it, a
         // checkbox 6 from a text on either side.
         t.segmentPadding = 21

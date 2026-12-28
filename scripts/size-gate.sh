@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Fails when the release wasm bundle exceeds the brotli budget (decision 0006: 4 MiB for Counter
-# since Nov 24, 2026; 3 MiB before).
+# Reports the release wasm bundle's size against its brotli budget. The budgets are not enforced
+# until parity (owner, 2026-12-27: "let's remove the size limit for now and come back to it once
+# we have parity"): a bundle over its budget prints a warning and the size, and the step passes.
+# Set SIZE_GATE_ENFORCE=1 to fail again. Budgets in force until then (decision 0006): Counter,
+# UIKitCounter and UIKitSettings 4 MiB (the default here; 3 MiB before Nov 24, 2026), the gallery
+# 4.5 MiB and the progress page 4 MiB (scripts/build-landing.sh).
 # Usage: scripts/size-gate.sh Examples/Counter [budget-bytes]
 set -euo pipefail
 PKG="${1:-Examples/Counter}"; BUDGET="${2:-4194304}"
@@ -9,4 +13,7 @@ WASM="$(ls "$DIR"/*.wasm | head -1)"
 RAW=$(stat -f%z "$WASM" 2>/dev/null || stat -c%s "$WASM")
 BR=$(brotli -q 11 -c "$WASM" | wc -c | tr -d ' ')
 echo "$WASM: raw $RAW bytes, brotli $BR bytes (budget $BUDGET)"
-[[ "$BR" -le "$BUDGET" ]] || { echo "size gate FAILED"; exit 1; }
+if [[ "$BR" -gt "$BUDGET" ]]; then
+  if [[ "${SIZE_GATE_ENFORCE:-0}" == 1 ]]; then echo "size gate FAILED"; exit 1; fi
+  echo "::warning::$PKG is $((BR - BUDGET)) bytes over its brotli budget of $BUDGET (not enforced until parity)"
+fi

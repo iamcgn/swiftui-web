@@ -139,3 +139,10 @@ Corey raised Counter's budget from 3,145,728 to 4,194,304 bytes brotli when WebG
 painter for all drawing (decision 0026): Counter was about 13 KB under 3 MiB and the WebGL
 painter alone is about 21 KB. The gate (`scripts/size-gate.sh`) and the rest of this decision
 stay as they are; UIKitCounter and UIKitSettings share the default.
+
+**2026-12-27: budgets reported, not enforced, until parity.** The owner asked to "remove the size
+limit for now and come back to it once we have parity", after the gallery reached 4,836,591 bytes
+brotli against its 4.5 MiB budget. `scripts/size-gate.sh` still prints every size and warns when a
+bundle is over its budget, but the step passes; `SIZE_GATE_ENFORCE=1` turns the failure back on.
+The budgets to restore at parity: Counter, UIKitCounter and UIKitSettings 4 MiB, the gallery
+4.5 MiB, the progress page 4 MiB.

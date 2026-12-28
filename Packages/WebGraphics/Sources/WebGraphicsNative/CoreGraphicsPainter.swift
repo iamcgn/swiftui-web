@@ -11,6 +11,9 @@ public final class CoreGraphicsPainter {
     public let textEngine: CoreTextEngine
     /// The directory the asset manifest's files are relative to.
     public var assetBase: URL?
+    /// Whether glyphs are drawn with macOS's font smoothing, which thickens their stems. iOS
+    /// draws text without it, so a painter standing in for an iOS screen turns it off.
+    public var smoothsFonts = true
     private var images: [String: CGImage] = [:]
     private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
@@ -466,6 +469,7 @@ public final class CoreGraphicsPainter {
         ctx.textMatrix = .identity
         ctx.translateBy(x: origin.x, y: origin.y)
         ctx.scaleBy(x: 1, y: -1)
+        ctx.setShouldSmoothFonts(smoothsFonts)
         if let gradient {
             ctx.setTextDrawingMode(.clip)
             CTLineDraw(line, ctx)

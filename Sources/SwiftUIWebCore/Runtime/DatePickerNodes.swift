@@ -310,7 +310,14 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
             for (text, rect) in pillRects {
                 let pill = context.absoluteRect(rect)
                 if enabled { list.append(.fillRRect(pill, cornerRadius: min(pill.height / 2, PlatformMetrics.datePillCornerRadius), black(PlatformMetrics.datePillAlpha))) }
-                let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + (pill.height - lineHeight) / 2 + PlatformMetrics.datePillTextDrop)
+                // The text is a label of its line's height taken up to the pixel grid (20.5 for
+                // the 17 pt font's 20.29) and centred in the pill on that grid, as UIKit places
+                // it: 9 down in the date's 38.5 pt pill and 10, not 9.75, in the time's 40 pt
+                // one (ios/datepicker/compact: the date alone reads half a point higher than
+                // plain centring puts it).
+                let labelHeight = (lineHeight * context.scale).rounded(.up) / context.scale
+                let top = context.round((pill.height - labelHeight) / 2) + (labelHeight - lineHeight) / 2 - 0.25
+                let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + top + PlatformMetrics.datePillTextDrop)
                 _drawText(text, font: font, lineTop: origin, color: color, into: &list)
             }
             return
@@ -613,9 +620,11 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         }
         let primary = Color.primary.resolve(in: environment)
         let grey = black(dark ? PlatformMetrics.calendarMutedAlphaDark : PlatformMetrics.calendarMutedAlpha)
-        // Light: the weekdays are the secondary colour (128), the neighbouring months' days (230).
+        // Light: the weekdays are the secondary colour (128), the neighbouring months' days the muted grey (189; macOS 27.0.1, datepicker/graphical).
         let weekdayColor = dark ? grey : Color.secondary.resolve(in: environment)
-        let neighbour = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
+        let neighbour = grey
+        // A neighbouring month's day outside the picker's range is fainter still (datepicker/looks `rangeCalendar`: 230).
+        let neighbourDimmed = dark ? grey : black(PlatformMetrics.calendarNeighbourAlpha)
         // Header: "Mar 2025" in 13 pt bold, the controls in the secondary colour.
         let (year, month) = visibleMonth
         let header = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .bold)
@@ -665,8 +674,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
                 let text = "\(day.day)"
                 let width = _textWidth(text, font: dayFont)
                 // Days outside the picker's range are dimmed (datepicker/looks `rangeCalendar`).
-                let color = !day.inMonth ? neighbour : isInRange(row: row, day: day) ? primary : dimmed
-                _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2),
+                let inRange = isInRange(row: row, day: day)
+                let color = !day.inMonth ? (inRange ? neighbour : neighbourDimmed) : inRange ? primary : dimmed
+                _drawText(text, font: dayFont, lineTop: CGPoint(x: cell.maxX - PlatformMetrics.calendarDayTrailing - width, y: cell.midY - dayLine / 2 + PlatformMetrics.calendarDayDrop),
                           color: color, into: &list)
             }
         }

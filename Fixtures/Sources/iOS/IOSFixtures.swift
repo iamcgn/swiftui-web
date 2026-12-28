@@ -963,6 +963,15 @@ public enum IOSFixtures {
     /// The texts inside the rings carry no probes: Apple reports frames taller than their glyphs'
     /// font (31 for the value, 16 for the end labels), which reads as larger text scaled to fit.
     public static let gaugeAccessory = Fixture("ios/gauge/accessory", size: CGSize(width: 320, height: 440)) {
+        gaugeAccessoryBody()
+    }.platform(.iOS)
+
+    /// The accessory gauges in dark: the rings', tracks' and markers' colours.
+    public static let darkGaugeAccessory = Fixture("ios/dark/gauge-accessory", size: CGSize(width: 320, height: 440)) {
+        gaugeAccessoryBody()
+    }.platform(.iOS).colorScheme(.dark)
+
+    @MainActor @ViewBuilder static func gaugeAccessoryBody() -> some View {
         VStack(spacing: 20) {
             HStack(spacing: 14) {
                 Gauge(value: 0.4) { Text("A") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircular).probe("circular")
@@ -982,7 +991,7 @@ public enum IOSFixtures {
         }
         .padding(20)
         .probe("stack")
-    }.platform(.iOS)
+    }
 
     /// Pickers as rows of an iOS form: the inline style lists its options as rows with a
     /// checkmark on the selected one (its label the section's header when it is a section of
@@ -1117,7 +1126,7 @@ public enum IOSFixtures {
         .probe("list")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
