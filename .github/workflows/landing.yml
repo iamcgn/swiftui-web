@@ -69,7 +69,9 @@ jobs:
           if [ "$EVENT" != pull_request ]; then
             page=true
           elif [ "$ACTION" != closed ]; then
-            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+            # A rename counts by both its names: a page file renamed out of the page still breaks
+            # the page's build (#1348).
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
             while IFS= read -r f; do
               case "$f" in
                 Examples/Landing/Sources/Landing/SupportData.swift|Examples/Progress/Sources/Progress/ProgressData.swift) ;;
