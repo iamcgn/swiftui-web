@@ -154,6 +154,11 @@ package final class VisualEffectNode<Content: View>: UnaryLayoutModifierNode<Con
             if matrix != .identity { effects.effects.append(.filter(.colorMatrix(matrix))) }
         case .blend(let mode):
             if mode != .normal { effects.effects.append(.blend(mode)) }
+        case .shader(let shader, let usage, let maxSampleOffset):
+            guard let display = shader._display(as: usage, maxSampleOffset: maxSampleOffset, size: size, environment: environment) else { break }
+            return context.withShader(display, frame: context.absoluteRect(target.presentedFrame), into: &list) { list, context in
+                paint(inner, target, node, &list, context)
+            }
         case .scale(let scale, let anchor):
             return transformed(CGAffineTransform(scaleX: scale.width, y: scale.height), anchor: anchor)
         case .offset(let offset):

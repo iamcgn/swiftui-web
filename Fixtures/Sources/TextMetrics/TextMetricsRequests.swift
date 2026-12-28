@@ -488,7 +488,7 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default")))
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default"), width: 360))
         // DatePicker fixtures: body labels, the field's 13 pt components, the calendar's 13 pt bold
-        // header, 10 pt bold weekdays and 11 pt days, the clock's 13 pt numerals and 13 pt medium period.
+        // header, 10 pt bold weekdays and 10 pt days (11 on 26.6), the clock's 13 pt numerals and 13 pt medium period.
         for word in ["Date", "When", "Time", "Range", "Off", "Compact", "Field", "Stepper", "Both", "Clock", "Calendar", "Echo"] {
             requests.append(TextMetricRequest(word, .style("body")))
             requests.append(TextMetricRequest(word, defaultFont))
@@ -499,6 +499,8 @@ public enum TextMetricsRequests {
         for word in ["Mar 2025", "Feb 2025", "Apr 2025", "Jan 2026", "Dec 2025"] { requests.append(TextMetricRequest(word, defaultFont(weight: "bold"))) }
         for word in ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] { requests.append(TextMetricRequest(word, .system(size: 10, weight: "bold", design: "default"))) }
         for day in 1...31 { requests.append(TextMetricRequest("\(day)", .system(size: 11, weight: "regular", design: "default"))) }
+        // macOS 27.0.1: the calendar's days are 10 pt (datepicker/graphical, 2026-12-27).
+        for day in 1...31 { requests.append(TextMetricRequest("\(day)", .system(size: 10, weight: "regular", design: "default"))) }
         for hour in 1...12 { requests.append(TextMetricRequest("\(hour)", defaultFont)) }
         for word in ["PM", "AM"] { requests.append(TextMetricRequest(word, defaultFont(weight: "medium"))) }
         // TextEditor fixtures: the paragraph wrapped in the editor's 270 pt, the title font, the echo texts.

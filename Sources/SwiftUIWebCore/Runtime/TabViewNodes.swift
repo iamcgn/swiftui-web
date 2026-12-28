@@ -335,9 +335,9 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
         for index in tabs.indices.dropFirst() where index != selectedIndex && index - 1 != selectedIndex {
             let x = context.round(context.origin.x + tabs[index].segment.minX - PlatformMetrics.tabDividerWidth)
-            let line = CGRect(x: x, y: barRect.minY + PlatformMetrics.segmentedDividerInset, width: PlatformMetrics.tabDividerWidth,
-                              height: barRect.height - 2 * PlatformMetrics.segmentedDividerInset)
-            list.append(.fillRect(line, black(PlatformMetrics.segmentedDividerAlpha)))
+            let line = CGRect(x: x, y: barRect.minY + PlatformMetrics.tabDividerInset, width: PlatformMetrics.tabDividerWidth,
+                              height: barRect.height - 2 * PlatformMetrics.tabDividerInset)
+            list.append(.fillRect(line, black(PlatformMetrics.tabDividerAlpha)))
         }
         for tab in tabs {
             if let shown = tab.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
@@ -350,21 +350,36 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             let content = tabs[selectedIndex].node
             content.paint(into: &list, context: context.child(at: content.presentedFrame))
         }
-        let barRect = context.absoluteRect(bar)
-        let radius = bar.height / 2
-        // The shadow: a few rings below the capsule, fading out over 20 pt (approximate: the real one is blurred).
-        for (spread, alpha) in [(2.0, 0.035), (6.0, 0.025), (11.0, 0.018), (17.0, 0.012)] {
-            list.append(.fillRRect(barRect.insetBy(dx: -spread / 2, dy: -spread / 2).offsetBy(dx: 0, dy: spread / 2), cornerRadius: radius + spread / 2, black(alpha)))
+        // The glass reaches `tabBarGlassOutset` past the capsule the pills are laid out in
+        // (ios/tabs/basic, iOS 27.2: its rim 2.5 pt outside on every side, 275 × 63 for three tabs).
+        let outset = PlatformMetrics.tabBarGlassOutset
+        let barRect = context.absoluteRect(bar).insetBy(dx: -outset, dy: -outset)
+        let radius = barRect.height / 2
+        let glass = Path(roundedRect: barRect, cornerRadius: radius)
+        // The shadow falls below the glass only and is faint: 3/255 for 5 pt, 2 to 7.5 and 1 to
+        // 10.5, a point of 1/255 at the sides (the real one is blurred). Nothing of it shows
+        // through the glass.
+        var outside = Path(barRect.insetBy(dx: -24, dy: -24))
+        outside.addPath(glass)
+        list.append(.save)
+        list.append(.clipPath(outside, eoFill: true))
+        for (side, drop) in [(1.0, 9.5), (0.0, 7.5), (0.0, 5.0)] {
+            list.append(.fillRRect(barRect.insetBy(dx: -side, dy: -side).offsetBy(dx: 0, dy: drop), cornerRadius: radius + side, black(PlatformMetrics.tabBarShadowStepAlpha)))
         }
-        // The glass: the content blurred under a thin white tint (the capsule fill over white;
-        // ios/representable/hostingsafearea-tabs over colour), the refraction not drawn — or a
-        // `toolbarBackground(_, for: .tabBar)` style in the capsule, nothing when hidden.
+        list.append(.restore)
+        // The glass: the content blurred under a thin white tint and a trace of grey (253 over
+        // white; ios/representable/hostingsafearea-tabs over colour) inside a half-point rim,
+        // the refraction not drawn — or a `toolbarBackground(_, for: .tabBar)` style in the
+        // capsule, nothing when hidden.
         let background = runtime.toolbarBackground(for: .tabBar)
         if let style = background.style {
-            style._fill(Path(roundedRect: barRect, cornerRadius: radius), in: barRect, eoFill: false, environment: environment, scale: context.scale, into: &list)
+            style._fill(glass, in: barRect, eoFill: false, environment: environment, scale: context.scale, into: &list)
         } else if background.visibility != .hidden {
-            list.append(.backdropBlur(Path(roundedRect: barRect, cornerRadius: radius), bounds: barRect, radius: PlatformMetrics.tabBarGlassSigma))
+            list.append(.backdropBlur(glass, bounds: barRect, radius: PlatformMetrics.tabBarGlassSigma))
             list.append(.fillRRect(barRect, cornerRadius: radius, PlatformMetrics.tabBarCapsuleFill))
+            list.append(.fillRRect(barRect, cornerRadius: radius, black(PlatformMetrics.tabBarGlassShadeAlpha)))
+            let line = 1 / context.scale
+            list.append(.strokePath(Path(roundedRect: barRect.insetBy(dx: line / 2, dy: line / 2), cornerRadius: radius - line / 2), style: StrokeStyle(lineWidth: line), black(PlatformMetrics.tabBarRimAlpha)))
         }
         if let selectedIndex, selectedIndex < tabs.count {
             let pill = context.absoluteRect(tabs[selectedIndex].segment)

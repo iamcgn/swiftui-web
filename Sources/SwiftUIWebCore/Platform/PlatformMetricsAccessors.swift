@@ -90,6 +90,8 @@ extension PlatformMetrics {
     package static var textFieldHorizontalPadding: CGFloat { current.textFieldHorizontalPadding }
     package static var textFieldVerticalPadding: CGFloat { current.textFieldVerticalPadding }
     package static var textFieldCornerRadius: CGFloat { current.textFieldCornerRadius }
+    package static var textFieldLinePadding: CGFloat? { current.textFieldLinePadding }
+    package static var textFieldLineCornerRadius: CGFloat? { current.textFieldLineCornerRadius }
     package static var textFieldBorderWidth: CGFloat { current.textFieldBorderWidth }
     package static var textFieldBorderAlpha: Double { current.textFieldBorderAlpha }
     package static var textFieldDisabledFillAlpha: Double { current.textFieldDisabledFillAlpha }
@@ -181,6 +183,8 @@ extension PlatformMetrics {
     package static var segmentedSelectedTextAlpha: Double { current.segmentedSelectedTextAlpha }
     package static var segmentedDividerAlpha: Double { current.segmentedDividerAlpha }
     package static var segmentedDividerInset: CGFloat { current.segmentedDividerInset }
+    package static var tabDividerAlpha: Double { current.tabDividerAlpha }
+    package static var tabDividerInset: CGFloat { current.tabDividerInset }
     package static var radioSize: CGFloat { current.radioSize }
     package static var radioLabelSpacing: CGFloat { current.radioLabelSpacing }
     package static var radioRowSpacing: CGFloat { current.radioRowSpacing }
@@ -329,6 +333,10 @@ extension PlatformMetrics {
     package static var tabBarCapsuleHeight: CGFloat { current.tabBarCapsuleHeight }
     package static var tabBarCapsuleFill: RGBA { current.tabBarCapsuleFill }
     package static var tabBarGlassSigma: CGFloat { current.tabBarGlassSigma }
+    package static var tabBarGlassOutset: CGFloat { current.tabBarGlassOutset }
+    package static var tabBarGlassShadeAlpha: Double { current.tabBarGlassShadeAlpha }
+    package static var tabBarRimAlpha: Double { current.tabBarRimAlpha }
+    package static var tabBarShadowStepAlpha: Double { current.tabBarShadowStepAlpha }
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
     package static var tabPillTop: CGFloat { current.tabPillTop }
@@ -447,6 +455,9 @@ extension PlatformMetrics {
     package static var spinnerInnerRadius: CGFloat { current.spinnerInnerRadius }
     package static var spinnerOuterRadius: CGFloat { current.spinnerOuterRadius }
     package static var spinnerSpokeWidth: CGFloat { current.spinnerSpokeWidth }
+    package static var spinnerTrail: Int?                                    // iOS: the spokes over which the fade runs; nil { current.spinnerTrail }
+    package static var spinnerHeadOffset: Int { current.spinnerHeadOffset }
+    package static var spinnerFadeDirection: Double { current.spinnerFadeDirection }
     package static var spinnerMaxAlpha: Double { current.spinnerMaxAlpha }
     package static var spinnerMinAlpha: Double { current.spinnerMinAlpha }
     package static var tabBarHeight: CGFloat { current.tabBarHeight }
@@ -548,6 +559,7 @@ extension PlatformMetrics {
     package static var calendarCellMargin: CGFloat { current.calendarCellMargin }
     package static var calendarCellSize: CGSize { current.calendarCellSize }
     package static var calendarDayTrailing: CGFloat { current.calendarDayTrailing }
+    package static var calendarDayDrop: CGFloat { current.calendarDayDrop }
     package static var calendarWeekdayTrailing: CGFloat { current.calendarWeekdayTrailing }
     package static var calendarWeekdaySize: CGFloat { current.calendarWeekdaySize }
     package static var calendarDaySize: CGFloat { current.calendarDaySize }
@@ -659,6 +671,7 @@ extension PlatformMetrics {
     package static var colorWellTopShadeAlpha: Double { current.colorWellTopShadeAlpha }
     package static var colorWellDisabledOpacity: Double { current.colorWellDisabledOpacity }
     package static var colorWellBaseline: CGFloat { current.colorWellBaseline }
+    package static var colorWellFormLabelDrop: CGFloat { current.colorWellFormLabelDrop }
     package static var colorPanelSwatchSize: CGFloat { current.colorPanelSwatchSize }
     package static var colorPanelSwatchSpacing: CGFloat { current.colorPanelSwatchSpacing }
     package static var sidebarDefaultWidth: CGFloat { current.sidebarDefaultWidth }

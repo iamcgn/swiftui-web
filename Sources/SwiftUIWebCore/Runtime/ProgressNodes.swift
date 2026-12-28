@@ -197,8 +197,13 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             for index in 0..<PlatformMetrics.spinnerSpokes {
                 // The darkest spoke points left at the start and steps clockwise; the others
                 // fade clockwise behind it.
-                let angle = Double.pi + Double(index + phase) * 2 * .pi / Double(PlatformMetrics.spinnerSpokes)
-                let alpha = PlatformMetrics.spinnerMaxAlpha - (PlatformMetrics.spinnerMaxAlpha - PlatformMetrics.spinnerMinAlpha) * Double(index) / Double(PlatformMetrics.spinnerSpokes - 1)
+                // iOS 27.2 (ios/progress/basic): the fade runs the other way round and ends after
+                // four spokes, the rest staying at the faintest; its capture has the darkest
+                // spoke up and to the left.
+                let turn = Double(PlatformMetrics.spinnerHeadOffset + phase) + PlatformMetrics.spinnerFadeDirection * Double(index)
+                let angle = Double.pi + turn * 2 * .pi / Double(PlatformMetrics.spinnerSpokes)
+                let steps = PlatformMetrics.spinnerTrail ?? PlatformMetrics.spinnerSpokes - 1
+                let alpha = PlatformMetrics.spinnerMaxAlpha - (PlatformMetrics.spinnerMaxAlpha - PlatformMetrics.spinnerMinAlpha) * Double(min(index, steps)) / Double(steps)
                 var spoke = Path()
                 spoke.move(to: CGPoint(x: center.x + inner * CGFloat(_cos(angle)), y: center.y + inner * CGFloat(_sin(angle))))
                 spoke.addLine(to: CGPoint(x: center.x + outer * CGFloat(_cos(angle)), y: center.y + outer * CGFloat(_sin(angle))))

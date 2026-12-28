@@ -570,8 +570,13 @@ package protocol _StrokeOutline {
 @MainActor
 package func _fillCommand<S: Shape>(_ shape: S, in bounds: CGRect, color: RGBA, fillStyle: FillStyle = FillStyle(), direction: LayoutDirection = .leftToRight) -> DisplayCommand {
     if let outline = shape as? any _StrokeOutline {
-        return .strokePath(outline._basePath(in: CGRect(origin: .zero, size: bounds.size)).offsetBy(dx: bounds.minX, dy: bounds.minY),
-                           style: outline._strokeStyle, color)
+        // The base path mirrors as the outline would (layout/rtl-stroked, macOS 27.0.1: a wedge
+        // under `stroke(style:)` or `stroke(lineWidth:)` points the other way right to left).
+        var base = outline._basePath(in: CGRect(origin: .zero, size: bounds.size))
+        if shape.layoutDirectionBehavior.flips(in: direction) {
+            base = base.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: bounds.width, ty: 0))
+        }
+        return .strokePath(base.offsetBy(dx: bounds.minX, dy: bounds.minY), style: outline._strokeStyle, color)
     }
     if !fillStyle.isEOFilled {
         if S.self == Rectangle.self {

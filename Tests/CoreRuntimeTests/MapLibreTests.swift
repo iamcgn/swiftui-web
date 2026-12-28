@@ -26,6 +26,16 @@ private let collection = Data("""
     }
     func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) { events.append("select \(annotation.title ?? "")") }
     func mapView(_ mapView: MLNMapView, didDeselect annotation: MLNAnnotation) { events.append("deselect \(annotation.title ?? "")") }
+    func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: Error) { events.append("failed") }
+    func mapViewDidBecomeIdle(_ mapView: MLNMapView) { events.append("idle") }
+}
+
+/// A map view on a style read from a file, as an app's bundled style loads (no network).
+@MainActor private func mapOnFileStyle() throws -> MLNMapView {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("maplibre-style-\(UUID().uuidString).json")
+    try Data(#"{"version": 8, "name": "Base", "sources": {}, "layers": [{"id": "background", "type": "background"}]}"#.utf8).write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    return MLNMapView(frame: CGRect(x: 0, y: 0, width: 512, height: 512), styleURL: url)
 }
 
 @Suite struct MapLibreTests {
@@ -126,5 +136,87 @@ private let collection = Data("""
         #expect(recorder.events.suffix(2) == ["select Station", "deselect Station"])
         map.removeAnnotation(pin)
         #expect(map.annotations == nil && map.dequeueReusableAnnotationView(withIdentifier: "pin") === view)
+    }
+
+    @Test @MainActor func thePageGetsTheCameraAndTheStyleUntilItTakesIt() throws {
+        let map = try mapOnFileStyle()
+        map.setCenter(CLLocationCoordinate2D(latitude: 52.5, longitude: 13.4), zoomLevel: 7, animated: false)
+        guard case .script(let name, let code, let state)? = map._hostElementKind else { Issue.record("no element"); return }
+        #expect(name == "maplibre" && code.contains("__swiftuiwebElements.modules.maplibre") && code.contains("integrity"))
+        let lines = state.split(separator: "\n", maxSplits: 1).map(String.init)
+        #expect(lines.count == 2)
+        let camera = try #require(try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any])
+        // JSON numbers come back as integers or doubles, depending on the Foundation.
+        func number(_ value: Any?) -> Double? { (value as? Double) ?? (value as? Int).map(Double.init) }
+        let center = (camera["center"] as? [Any])?.compactMap(number)
+        #expect(number(camera["zoom"]) == 7 && abs((center?.first ?? 0) - 13.4) < 1e-9, "\(camera)")
+        let payload = try #require(try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
+        #expect((payload["style"] as? [String: Any])?["name"] as? String == "Base" && (payload["images"] as? [String: Any])?.isEmpty == true)
+        // Taking this revision drops the style from the state; a change brings it back.
+        let revision = try #require(number(camera["styleRevision"]).map { Int($0) })
+        map._hostElementReceived(#"{"event":"styled","revision":\#(revision)}"#)
+        guard case .script(_, _, let lighter)? = map._hostElementKind else { Issue.record("no element"); return }
+        #expect(!lighter.contains("\n"))
+        map.style?.addLayer(MLNBackgroundStyleLayer(identifier: "tint"))
+        guard case .script(_, _, let restyled)? = map._hostElementKind else { Issue.record("no element"); return }
+        #expect(restyled.contains("\n") && restyled.contains("tint"))
+        // A new element on the page asks for the style again.
+        map._hostElementReceived(#"{"event":"styled","revision":\#(revision + 1)}"#)
+        map._hostElementReceived(#"{"event":"restyle"}"#)
+        guard case .script(_, _, let again)? = map._hostElementKind else { Issue.record("no element"); return }
+        #expect(again.contains("\n"))
+        // The style's images go with it, as PNG data URLs.
+        let pixel = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        map.style?.setImage(try #require(UIImage(data: pixel)), forName: "pin")
+        guard case .script(_, _, let withImage)? = map._hostElementKind else { Issue.record("no element"); return }
+        let imageLine = String(try #require(withImage.split(separator: "\n", maxSplits: 1).last))
+        let images = try #require((try JSONSerialization.jsonObject(with: Data(imageLine.utf8)) as? [String: Any])?["images"] as? [String: Any])
+        #expect(((images["pin"] as? [String: Any])?["url"] as? String)?.hasPrefix("data:image/png;base64,iVBOR") == true)
+    }
+
+    @Test @MainActor func thePageReportsDrawingAndFailures() throws {
+        let map = try mapOnFileStyle()
+        let recorder = Recorder()
+        map.delegate = recorder
+        map._hostElementReceived(#"{"event":"idle"}"#)
+        map._hostElementReceived(#"{"event":"error","message":"tiles"}"#)
+        map._hostElementReceived("not json")
+        #expect(recorder.events == ["idle", "failed"])
+    }
+
+    @Test @MainActor func gesturesMoveTheCameraUnderTheFinger() throws {
+        let map = try mapOnFileStyle()
+        let recorder = Recorder()
+        map.setCenter(CLLocationCoordinate2D(latitude: 40, longitude: -3.7), zoomLevel: 5, animated: false)
+        map.delegate = recorder
+        let point = CGPoint(x: 300, y: 200)
+        let under = map.convert(point, toCoordinateFrom: map)
+        map.pan(by: CGPoint(x: -40, y: 25))
+        let moved = map.convert(under, toPointTo: map)
+        #expect(abs(moved.x - 260) < 1e-6 && abs(moved.y - 225) < 1e-6)
+        let anchor = map.convert(point, toCoordinateFrom: map)
+        map.zoomIn(around: point)
+        #expect(abs(map.zoomLevel - 6) < 1e-9)
+        let still = map.convert(anchor, toPointTo: map)
+        #expect(abs(still.x - point.x) < 1e-6 && abs(still.y - point.y) < 1e-6)
+        #expect(recorder.events.allSatisfy { $0 == "will" || $0 == "did" } && !recorder.events.isEmpty)
+    }
+
+    /// A layer the app draws itself, as OscarWeather's radar and wind layers do with Metal.
+    final class CountingLayer: MLNCustomStyleLayer, @unchecked Sendable {
+        var draws = 0
+        override func draw(in mapView: MLNMapView, with context: MLNStyleLayerDrawingContext) { draws += 1 }
+    }
+
+    @Test @MainActor func aCustomLayerIsLeftOutAndTheMapStillDraws() throws {
+        let map = try mapOnFileStyle()
+        let radar = CountingLayer(identifier: "radar")
+        map.style?.addLayer(radar)
+        radar.setNeedsDisplay()
+        guard case .script(_, _, let state)? = map._hostElementKind else { Issue.record("no element"); return }
+        let payload = String(try #require(state.split(separator: "\n", maxSplits: 1).last))
+        let style = try #require((try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])?["style"] as? [String: Any])
+        #expect((style["layers"] as? [[String: Any]])?.compactMap { $0["id"] as? String } == ["background"])
+        #expect(radar.draws == 0 && map.style?.layer(withIdentifier: "radar") === radar)
     }
 }

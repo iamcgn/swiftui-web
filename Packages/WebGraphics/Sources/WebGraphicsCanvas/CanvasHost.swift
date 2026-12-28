@@ -22,6 +22,11 @@ public final class CanvasSceneHost {
     private let overlay: JSObject
     /// The platform elements over the canvas (`<video>`, `<iframe>`; `HostedScene.hostElements`).
     private let elementsLayer: JSObject
+    /// What page scripts draw (`HostElement.Kind.script`: a map), beneath the canvas, made on
+    /// the first such element; the view clears its frame on the canvas so it shows through.
+    private var underlayLayer: JSObject?
+    /// Hands what a script element sends to the scene (made with the first such element).
+    private var scriptSend: JSClosure?
     private var hostElementViews: [Int: (wrapper: JSObject, element: JSObject, state: HostElement)] = [:]
     /// The live region announcements are spoken from.
     private let announcer: JSObject
@@ -1308,7 +1313,7 @@ public final class CanvasSceneHost {
             seen.insert(element.identifier)
             var entry = hostElementViews[element.identifier]
             if let existing = entry, !Self.sameElementKind(existing.state.kind, element.kind) {
-                _ = existing.wrapper.remove!()
+                removeHostElement(existing)
                 entry = nil
             }
             if entry == nil {
@@ -1326,6 +1331,10 @@ public final class CanvasSceneHost {
                     created = document.createElement!("iframe").object!
                     _ = created.setAttribute!("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups")
                     _ = created.setAttribute!("referrerpolicy", "no-referrer")
+                case .script(let name, let code, _):
+                    created = document.createElement!("div").object!
+                    _ = created.setAttribute!("data-element", name)
+                    installElementScript(name: name, code: code)
                 case .camera:
                     // The capture session's stream (SwiftUIWebCanvas's CaptureHost keeps it in
                     // `__swiftuiWebCapture`). Touches go through to the canvas: the app's own
@@ -1344,7 +1353,10 @@ public final class CanvasSceneHost {
                 style.display = .string("block")
                 // A frame is clear: a page paints its own background, and one that refuses to
                 // be framed paints nothing (WebKit), so what the view drew beneath shows.
-                if case .web = element.kind { style.background = .string("transparent") } else { style.background = .string("black") }
+                switch element.kind {
+                case .web, .script: style.background = .string("transparent")
+                default: style.background = .string("black")
+                }
                 _ = wrapper.appendChild!(created)
                 if case .web = element.kind {
                     // A page that refuses to be framed (`X-Frame-Options`, `frame-ancestors`:
@@ -1360,7 +1372,14 @@ public final class CanvasSceneHost {
                     open.style.object!.cssText = .string("position:absolute;right:12px;bottom:12px;padding:6px 12px;border-radius:999px;background:rgba(28,28,30,0.78);color:#fff;font:600 13px -apple-system,system-ui,sans-serif;text-decoration:none;pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,0.3)")
                     _ = wrapper.appendChild!(open)
                 }
-                _ = elementsLayer.appendChild!(wrapper)
+                if case .script = element.kind {
+                    // Beneath the canvas, where the pointer is the canvas's: the app's own
+                    // gestures move what the script draws.
+                    wrapperStyle.pointerEvents = .string("none")
+                    _ = scriptLayer().appendChild!(wrapper)
+                } else {
+                    _ = elementsLayer.appendChild!(wrapper)
+                }
                 entry = (wrapper, created, HostElement(identifier: element.identifier, kind: element.kind, frame: .null, visibleFrame: .null))
             }
             guard var current = entry else { continue }
@@ -1373,19 +1392,86 @@ public final class CanvasSceneHost {
                 style.left = .string("\(element.frame.minX - visible.minX)px"); style.top = .string("\(element.frame.minY - visible.minY)px")
                 style.width = .string("\(element.frame.width)px"); style.height = .string("\(element.frame.height)px")
             }
-            applyHostElementState(current.element, from: current.state.kind, to: element.kind, fresh: current.state.frame.isNull)
+            if case .script(let name, _, let state) = element.kind {
+                let fresh = current.state.frame.isNull
+                if case .script(_, _, let old) = current.state.kind, !fresh, old == state {
+                } else {
+                    let elements = JSObject.global.__swiftuiwebElements.object
+                    if fresh, let send = scriptSend {
+                        _ = elements?.mount?(name, current.element, state, element.identifier, send)
+                    } else {
+                        _ = elements?.update?(name, current.element, state)
+                    }
+                }
+            } else {
+                applyHostElementState(current.element, from: current.state.kind, to: element.kind, fresh: current.state.frame.isNull)
+            }
             current.state = element
             hostElementViews[element.identifier] = current
         }
         for (identifier, entry) in hostElementViews where !seen.contains(identifier) {
-            _ = entry.wrapper.remove!()
+            removeHostElement(entry)
             hostElementViews[identifier] = nil
         }
     }
 
+    private func removeHostElement(_ entry: (wrapper: JSObject, element: JSObject, state: HostElement)) {
+        if case .script(let name, _, _) = entry.state.kind {
+            _ = JSObject.global.__swiftuiwebElements.object?.unmount?(name, entry.element)
+        }
+        _ = entry.wrapper.remove!()
+    }
+
+    /// The layer beneath the canvas for script elements, and the closure their sends come back
+    /// through; the canvas is made positioned so it stacks over the layer.
+    private func scriptLayer() -> JSObject {
+        if let underlayLayer { return underlayLayer }
+        let layer = document.createElement!("div").object!
+        layer.style.object!.cssText = .string("position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden")
+        canvas.style.object!.position = .string("relative")
+        _ = container.insertBefore!(layer, canvas)
+        underlayLayer = layer
+        return layer
+    }
+
+    /// Runs an element script once, after the registry its `mount` and `update` go through:
+    /// a script that loads more (a library) keeps the latest state until it is ready.
+    private func installElementScript(name: String, code: String) {
+        if scriptSend == nil {
+            scriptSend = JSClosure { [weak self] arguments in
+                if let self, let identifier = arguments.first?.number, arguments.count > 1, let message = arguments[1].string {
+                    self.scene.hostElement(Int(identifier), sent: message)
+                    self.scheduleFrame()
+                }
+                return .undefined
+            }
+            if JSObject.global.__swiftuiwebElements.isUndefined {
+                let script = document.createElement!("script").object!
+                script.textContent = .string(Self.elementRegistry)
+                _ = document.head.object!.appendChild!(script)
+            }
+        }
+        let registry = JSObject.global.__swiftuiwebElements
+        if registry.modules.object?[name].isUndefined ?? true {
+            let script = document.createElement!("script").object!
+            script.textContent = .string(code)
+            _ = document.head.object!.appendChild!(script)
+        }
+    }
+
+    /// `__swiftuiwebElements`: mounts, updates and unmounts script elements by module name,
+    /// each element's sends tagged with its identifier.
+    private static let elementRegistry = """
+    window.__swiftuiwebElements = { modules: {},
+      mount(n, el, s, id, send) { const m = this.modules[n]; if (m) m.mount(el, s, (t) => send(id, String(t))); },
+      update(n, el, s) { const m = this.modules[n]; if (m) m.update(el, s); },
+      unmount(n, el) { const m = this.modules[n]; if (m && m.unmount) m.unmount(el); } };
+    """
+
     private static func sameElementKind(_ a: HostElement.Kind, _ b: HostElement.Kind) -> Bool {
         switch (a, b) {
         case (.video, .video), (.web, .web): return true
+        case (.script(let a, _, _), .script(let b, _, _)): return a == b
         case (.camera(let a, _, _, _), .camera(let b, _, _, _)): return a == b
         default: return false
         }

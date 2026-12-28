@@ -37,7 +37,8 @@ extension CALayer {
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
         let opacity = animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity
-        let affine = animating ? presented(.transform, model: .transform(self.transform.affine)).transform : self.transform.affine
+        // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
+        let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
         let cornerRadius = animating ? CGFloat(presented(.cornerRadius, model: .scalar(Double(self.cornerRadius))).scalar) : self.cornerRadius
         let borderWidth = animating ? CGFloat(presented(.borderWidth, model: .scalar(Double(self.borderWidth))).scalar) : self.borderWidth
         let shadowOpacity = animating ? Float(presented(.shadowOpacity, model: .scalar(Double(self.shadowOpacity))).scalar) : self.shadowOpacity
@@ -54,15 +55,22 @@ extension CALayer {
         // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
         // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
         // that depth a turn gives the layer meets the superlayer's perspective; then flattened
-        // onto the plane it is drawn on. A running animation's transform is affine and takes the model's place.
+        // onto the plane it is drawn on. A running animation's transform takes the model's place.
         let anchor = CGPoint(x: context.origin.x + position.x, y: context.origin.y + position.y)
-        var own = affine == self.transform.affine ? self.transform : CATransform3D(affine: affine)
+        var own = shown
         // zPosition places the layer along z after its own transform, as Core Animation's
         // frame transform does: under a superlayer's perspective it moves the layer towards
         // the eye or away (bigger or smaller); without one it changes nothing drawn.
         if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
         var whole = own.about(anchor)
         if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
+        if let transformLayer = self as? CATransformLayer {
+            // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
+            var inner = child
+            inner.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
+            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, style: effective)
+            return
+        }
         let projection = whole.flatProjection
         let perspective = projection.m13 != 0 || projection.m23 != 0
         if perspective {
@@ -195,6 +203,13 @@ extension CALayer {
         let paintedContents = false
         #endif
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
+        // What a page script draws beneath the canvas for this view (a MapLibre map) shows
+        // through its frame, cleared here, under its subviews and what is painted after it.
+        if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind {
+            list.append(.beginBlend(.destinationOut, bounds: rect))
+            list.append(.fillRect(rect, .black))
+            list.append(.endGroup)
+        }
         // The sublayer transform applies about the layer's anchor in its bounds.
         let sublayers = sublayerTransform.isIdentity ? nil
             : sublayerTransform.about(CGPoint(x: rect.minX + rect.width * anchorPoint.x, y: rect.minY + rect.height * anchorPoint.y))

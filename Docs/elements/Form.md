@@ -159,3 +159,11 @@ picker rows (the known hinting class), pixels ≤ 0.75 %. wasm js tests pass.
 The grouped card's 26.2 corner radius and the small switch's exact size, the disclosure
 chevron's exact shape, forms in windows with a
 toolbar, keyboard focus order between rows.
+
+## The slider row's label (macOS 27.0.1, `form/basic`, re-read 2026-12-27)
+
+"Volume" spans ink rows 316 … 335 of the 2x image with the 17 pt row starting at 306.76: the
+label's line starts at the row's top, as the track does. Ours had it a point and a half
+down (ink 319 … 338). `form/basic` 0.28 % → 0.13 %, `form/toggle-rows` 0.23 % → 0.13 %.
+Still open there: the stepper row's label reads half a point high on Apple.
+

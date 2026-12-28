@@ -22,7 +22,10 @@ public enum DisplayOp: Double, Sendable {
     case drawTextGradient = 17
     /// colour, radius, dx, dy; ended by endGroup
     case beginShadow = 18
-    /// bounds, kind (0 colour matrix: 20 values; 1 blur: radius, opaque); ended by endGroup
+    /// bounds, kind (0 colour matrix: 20 values; 1 blur: radius, opaque; 2 shader: GLSL string
+    /// (marked by a leading U+0001), entry string, shader kind, max sample offset w/h, value count,
+    /// values (type 0 float: count, components; 1 int: 1, value; 2 float array: count, values;
+    /// 3 colour array: colour count, four components each)); ended by endGroup
     case beginFilter = 19
     /// blend mode index, bounds; ended by endGroup
     case beginBlend = 20
@@ -113,6 +116,17 @@ public enum DisplayListEncoder {
                 switch filter {
                 case .colorMatrix(let matrix): out.ops.append(0); out.ops += matrix.values
                 case .blur(let radius, let opaque): out.ops += [1, radius, opaque ? 1 : 0]
+                case .shader(let shader):
+                    out.ops += [2, intern(DisplayShader.glslMark + shader.glsl), intern(shader.entry), Double(shader.kind.rawValue),
+                                shader.maxSampleOffset.width, shader.maxSampleOffset.height, Double(shader.values.count)]
+                    for value in shader.values {
+                        switch value {
+                        case .float(let v): out.ops += [0, Double(v.count)] + v
+                        case .int(let v): out.ops += [1, 1, Double(v)]
+                        case .floatArray(let v): out.ops += [2, Double(v.count)] + v
+                        case .colorArray(let v): out.ops += [3, Double(v.count / 4)] + v
+                        }
+                    }
                 }
             case .beginBlend(let mode, let bounds):
                 out.ops += [DisplayOp.beginBlend.rawValue, Double(mode._index)]; rect(bounds)
@@ -225,11 +239,22 @@ public enum DisplayListDecoder {
             case .beginShadow: let c = color(); out.append("beginShadow \(c) r\(next()) \(next()),\(next())")
             case .beginFilter:
                 let bounds = f(rect())
-                if next() == 0 {
+                switch next() {
+                case 0:
                     let values = (0..<20).map { _ in next() }
                     out.append("beginFilter \(bounds) matrix \(values)")
-                } else {
+                case 1:
                     out.append("beginFilter \(bounds) blur \(next())\(next() == 1 ? " opaque" : "")")
+                default:
+                    let glsl = encoded.strings[Int(next())], entry = encoded.strings[Int(next())]
+                    let kind = Int(next()), offset = "\(next()),\(next())"
+                    var values: [String] = []
+                    for _ in 0..<Int(next()) {
+                        let type = Int(next()), count = Int(next())
+                        let numbers = (0..<(type == 3 ? count * 4 : count)).map { _ in next() }
+                        values.append("\(["f", "i", "fa", "ca"][type])\(numbers)")
+                    }
+                    out.append("beginFilter \(bounds) shader \(kind) \(entry) glsl\(glsl.hasPrefix(DisplayShader.glslMark) ? "" : "?") \(offset) \(values.joined(separator: " "))")
                 }
             case .beginBlend: let mode = Int(next()); out.append("beginBlend \(mode) \(f(rect()))")
             case .beginMask: out.append("beginMask \(f(rect()))")
