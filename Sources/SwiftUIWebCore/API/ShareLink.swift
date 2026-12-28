@@ -188,8 +188,11 @@ private final class _ShareTexts: Equatable, @unchecked Sendable {
     }
 }
 
-/// A view that controls a sharing presentation.
-public struct ShareLink<Label: View>: View {
+/// A view that controls a sharing presentation. Its four type parameters are Apple's: the
+/// items shared, the preview's image and icon types (`Never` without a preview) and the label
+/// (#1226), so a client that spells the type, such as
+/// `ShareLink<CollectionOfOne<URL>, Never, Never, DefaultShareLinkLabel>`, compiles.
+public struct ShareLink<Data: RandomAccessCollection, PreviewImage, PreviewIcon, Label: View>: View where Data.Element: Transferable {
     package let items: [_ShareItem]
     private let texts: _ShareTexts
     package let label: Label
@@ -204,19 +207,9 @@ public struct ShareLink<Label: View>: View {
         self.label = label
     }
 
-    /// Creates an instance that presents the share interface for the items with a custom label.
-    public init(items: [URL], subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
-        self.init(shareItems: items.map { _ShareItem(.url($0.absoluteString)) }, subject: subject, message: message, previewTitle: nil, label: label())
-    }
-
-    @_disfavoredOverload
-    public init(items: [String], subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
-        self.init(shareItems: items.map { _ShareItem(.text($0)) }, subject: subject, message: message, previewTitle: nil, label: label())
-    }
-
     /// Creates an instance that shares `Transferable` items with a preview for each.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil,
-                                                                       preview: (I) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
+    @MainActor public init(items: Data, subject: Text? = nil, message: Text? = nil,
+                           preview: (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
         var ready: [_ShareItem] = []
         var pending: [_PendingShareItem] = []
         for item in items {
@@ -231,21 +224,12 @@ public struct ShareLink<Label: View>: View {
     }
 
     /// Creates an instance that shares a `Transferable` item with a preview.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil,
-                                                                       preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) {
+    @MainActor public init<I: Transferable>(item: I, subject: Text? = nil, message: Text? = nil,
+                                            preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<I> {
         let ready = _ShareItem(item)
         let later = ready == nil ? _ShareItem.pending(item) : nil
         self.init(shareItems: ready.map { [$0] } ?? [], pendingItems: later.map { [_PendingShareItem(position: 0, prepare: $0)] } ?? [], subject: subject, message: message,
                   previewTitle: preview.title, label: label())
-    }
-
-    public init(item: URL, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
-        self.init(items: [item], subject: subject, message: message, label: label)
-    }
-
-    @_disfavoredOverload
-    public init(item: String, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
-        self.init(items: [item], subject: subject, message: message, label: label)
     }
 
     public var body: some View {
@@ -272,82 +256,127 @@ public struct ShareLink<Label: View>: View {
     }
 }
 
+
+extension ShareLink where PreviewImage == Never, PreviewIcon == Never {
+    /// Creates an instance that presents the share interface for the links with a custom label.
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data.Element == URL {
+        self.init(shareItems: items.map { _ShareItem(.url($0.absoluteString)) }, subject: subject, message: message, previewTitle: nil, label: label())
+    }
+
+    /// Creates an instance that presents the share interface for the texts with a custom label.
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data.Element == String {
+        self.init(shareItems: items.map { _ShareItem(.text($0)) }, subject: subject, message: message, previewTitle: nil, label: label())
+    }
+
+    public init(item: URL, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<URL> {
+        self.init(items: CollectionOfOne(item), subject: subject, message: message, label: label)
+    }
+
+    public init(item: String, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<String> {
+        self.init(items: CollectionOfOne(item), subject: subject, message: message, label: label)
+    }
+}
+
 /// The label a share link shows when it has none of its own: "Share…" with the share symbol.
 public struct DefaultShareLinkLabel: View {
     nonisolated public init() {}
     public var body: some View { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
 }
 
-extension ShareLink where Label == DefaultShareLinkLabel {
+extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == DefaultShareLinkLabel {
     /// The default label: "Share…" with the share symbol (`DefaultShareLinkLabel`).
-    public init(item: URL, subject: Text? = nil, message: Text? = nil) {
+    public init(item: URL, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<URL> {
         self.init(item: item, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
-    @_disfavoredOverload
-    public init(item: String, subject: Text? = nil, message: Text? = nil) {
+    public init(item: String, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<String> {
         self.init(item: item, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
-    public init(items: [URL], subject: Text? = nil, message: Text? = nil) {
+    public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == URL {
         self.init(items: items, subject: subject, message: message) { DefaultShareLinkLabel() }
     }
 
+    public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == String {
+        self.init(items: items, subject: subject, message: message) { DefaultShareLinkLabel() }
+    }
+}
+
+extension ShareLink where Label == DefaultShareLinkLabel {
     /// Shares a `Transferable` item with a preview under the default label.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init<I: Transferable>(item: I, subject: Text? = nil, message: Text? = nil,
+                                            preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> {
         self.init(item: item, subject: subject, message: message, preview: preview) { DefaultShareLinkLabel() }
     }
 
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(items: [I], subject: Text? = nil, message: Text? = nil, preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) {
         self.init(items: items, subject: subject, message: message, preview: preview) { DefaultShareLinkLabel() }
     }
 }
 
-extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
+extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == SwiftUIWebCore.Label<Text, Image> {
     /// A titled share link with the share symbol.
-    public init(_ titleKey: LocalizedStringKey, item: URL, subject: Text? = nil, message: Text? = nil) {
+    public init(_ titleKey: LocalizedStringKey, item: URL, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<URL> {
         self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, item: URL, subject: Text? = nil, message: Text? = nil) {
+    public init<S: StringProtocol>(_ title: S, item: URL, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<URL> {
         self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 
+    public init(_ titleKey: LocalizedStringKey, item: String, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<String> {
+        self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
+    }
+
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, item: String, subject: Text? = nil, message: Text? = nil) {
+    public init<S: StringProtocol>(_ title: S, item: String, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<String> {
         self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 
     /// A titled share link for several links, with the share symbol.
-    public init(_ titleKey: LocalizedStringKey, items: [URL], subject: Text? = nil, message: Text? = nil) {
+    public init(_ titleKey: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == URL {
         self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, items: [URL], subject: Text? = nil, message: Text? = nil) {
+    public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == URL {
         self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 
+    /// A titled share link for several texts, with the share symbol.
+    public init(_ titleKey: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == String {
+        self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil) where Data.Element == String {
+        self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
+    }
+}
+
+extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
     /// A titled share link for several `Transferable` items, each with its preview.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(_ titleKey: LocalizedStringKey, items: [I], subject: Text? = nil, message: Text? = nil,
-                                                                       preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init(_ titleKey: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil,
+                           preview: (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) {
         self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
     }
 
     @_disfavoredOverload
-    @MainActor public init<S: StringProtocol, I: Transferable, PreviewImage, PreviewIcon>(_ title: S, items: [I], subject: Text? = nil, message: Text? = nil,
-                                                                                          preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil,
+                                              preview: (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) {
         self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 
     /// A titled share link for a `Transferable` item with a preview.
-    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(_ titleKey: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init<I: Transferable>(_ titleKey: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil,
+                                            preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> {
         self.init(item: item, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
     }
 
     @_disfavoredOverload
-    @MainActor public init<S: StringProtocol, I: Transferable, PreviewImage, PreviewIcon>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
+    @MainActor public init<S: StringProtocol, I: Transferable>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil,
+                                                               preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> {
         self.init(item: item, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 }
