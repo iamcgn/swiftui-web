@@ -165,9 +165,9 @@
           ]
         },
         {
-          "api": "TextRenderer / textRenderer / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute",
+          "api": "TextRenderer / textRenderer / TextProxy / sizeThatFits(proposal:text:) / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute",
           "status": "partial",
-          "notes": "A renderer draws its text views from their laid-out lines and runs in a context at the text's origin; each run carries its text's custom attributes and draws its glyphs, inline images and decorations as the text would, through the context's transform, opacity and clips. sizeThatFits and displayPadding are not consulted (2026-11-18). Runs and slices report the characters they show (Text.Layout.CharacterIndex); a run is one glyph group, so a slice of part of it takes that share of its width and characters. Text.LayoutKey gathers every text view's lines, runs and characters with an anchor at its origin; those runs carry geometry, not drawing (2026-12-21)",
+          "notes": "A renderer draws its text views from their laid-out lines and runs in a context at the text's origin; each run carries its text's custom attributes and draws its glyphs, inline images and decorations as the text would, through the context's transform, opacity and clips. displayPadding is not consulted (2026-11-18). Runs and slices report the characters they show (Text.Layout.CharacterIndex); a run is one glyph group, so a slice of part of it takes that share of its width and characters. Text.LayoutKey gathers every text view's lines, runs and characters with an anchor at its origin; those runs carry geometry, not drawing (2026-12-21) 2026-12-25: a renderer's sizeThatFits(proposal:text:) sizes the text view, and its TextProxy measures the text as it lays out (TimeDataSourceTests).",
           "noFixture": "TextRendererTests and TextLayoutKeyTests check the runs, their attributes and characters, the gathered layouts and what the renderer paints."
         },
         {
@@ -175,6 +175,12 @@
           "status": "partial",
           "notes": "Text(.now, format: .timer(countingDownIn:)) and the stopwatch, offset and reference styles format the clock's date and re-resolve every second, as live date styles do. Timers and stopwatches write clock patterns with hundredths or tenths for a finer maxPrecision; offsets use a time pattern for minute/second or hour/minute/second fields and calendar units otherwise; references are relative within the threshold field's span and an English weekday-and-date or month-and-year beyond it. maxFieldCount trims unit lists only; output is English (2026-12-21).",
           "noFixture": "SystemFormatStyleTests check each style's output, the dates it changes at, Codable and the live text."
+        },
+        {
+          "api": "TimeDataSource (currentDate, dateRange(endingAt:), dateRange(startingAt:), durationOffset(to:)) / Text(_:format:) with a time data source",
+          "status": "full",
+          "notes": "2026-12-25 (iOS 18): the text formats the source's value from the clock each time it resolves and re-resolves every second, as the live system format styles do; String and AttributedString format outputs (an attributed output's attributes are not kept). durationOffset(to:) is the time until the date, negative once it passes.",
+          "noFixture": "TimeDataSourceTests (each source at chosen instants, liveness, equality)"
         },
         {
           "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",

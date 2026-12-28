@@ -54,8 +54,9 @@ SwiftUI	partial	Section (content/header/footer, title forms, isExpanded forms, d
 SwiftUI	partial	DynamicProperty (custom, nested)
 SwiftUI	partial	#Preview / PreviewTrait / PreviewModifier / PreviewProvider / PreviewPlatform
 SwiftUI	partial	Text (verbatim/localized/interpolation, concatenation with mixed styles)
-SwiftUI	partial	TextRenderer / textRenderer / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute
+SwiftUI	partial	TextRenderer / textRenderer / TextProxy / sizeThatFits(proposal:text:) / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute
 SwiftUI	partial	SystemFormatStyle (Timer, Stopwatch, DateOffset, DateReference) / FormatStyle.timer, stopwatch, offset, reference / Text(_:format:) with AttributedString output
+SwiftUI	full	TimeDataSource (currentDate, dateRange(endingAt:), dateRange(startingAt:), durationOffset(to:)) / Text(_:format:) with a time data source
 SwiftUI	partial	lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy
 SwiftUI	approximate	allowsTightening / minimumScaleFactor
 SwiftUI	partial	VStack / HStack / ZStack
