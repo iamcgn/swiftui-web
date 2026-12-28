@@ -48,15 +48,18 @@ import SwiftUIWebHeadless
         // The label sits over the 16 pt bar and the value label under it at the stack spacing
         // (the goldens prove the font-derived 8.15 and 4.74; this engine has no font table, so
         // 8); bounds labels flank the bar 8 apart; the bar fills the width.
-        #expect(r.probeFrames["bare"] == CGRect(x: 20, y: 20, width: 280, height: 40))
-        #expect(r.probeFrames["label"]?.midX == 160 && r.probeFrames["label"]?.minY == 20)
+        // The four gauges are 290 tall in the 200 pt root: a frame with a maximum alone is as
+        // tall as its content and the root centres it (layout/flex-frame-overflow), so the
+        // column starts 45 above the root's top.
+        #expect(r.probeFrames["bare"] == CGRect(x: 20, y: -25, width: 280, height: 40))
+        #expect(r.probeFrames["label"]?.midX == 160 && r.probeFrames["label"]?.minY == -25)
         #expect(r.probeFrames["valued"]?.height == 64)
         #expect(r.probeFrames["value"]?.midX == 160)
         #expect(r.probeFrames["min"]?.minX == 20 && r.probeFrames["max"]?.maxX == 300)
         let painted = commands(r)
         // Track black 18/255 with 1.5 corners, the fill 40 % of 280 in green; the red tint; 25 of 50 is half.
-        #expect(painted.contains { $0.hasPrefix("fillRRect(20, 44, 280, 16) r=1.5") })
-        #expect(painted.contains { $0.hasPrefix("fillRRect(20, 44, 112, 16) r=1.5 #34C759") })
+        #expect(painted.contains { $0.hasPrefix("fillRRect(20, -1, 280, 16) r=1.5") })
+        #expect(painted.contains { $0.hasPrefix("fillRRect(20, -1, 112, 16) r=1.5 #34C759") })
         #expect(painted.contains { $0.contains("140, 16) r=1.5 #FF383C") })
         // Bounds: the bar spans between the labels (8 + 8.5 + 8 … 300 − 22.5 − 8).
         #expect(painted.contains { $0.hasPrefix("fillRRect(36.5, ") && $0.contains(", 233, 16) r=1.5") })

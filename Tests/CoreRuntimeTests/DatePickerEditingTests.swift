@@ -139,7 +139,16 @@ import SwiftUIWebHeadless
         }, iOS: true)
         #expect(runtime.probeFrames["date"]?.size == CGSize(width: 320, height: 216))
         let wheel = runtime.root.descendants(where: { $0 is WheelDateNode }).first as! WheelDateNode
-        #expect(wheel.text(for: .month, offset: 0) == "March" && wheel.text(for: .month, offset: -1) == "February" && wheel.text(for: .month, offset: 10) == nil)
+        #expect(wheel.text(for: .month, offset: 0) == "March" && wheel.text(for: .month, offset: -1) == "February" && wheel.text(for: .month, offset: 10) == "January")
+        // iOS 27.2 (ios/datepicker/wheel): the months and days go round, and the time wheel's
+        // numbers are tabular (two cells of 14.25) where the date wheel's are one proportional run.
+        #expect(wheel.text(for: .month, offset: -3) == "December" && wheel.text(for: .day, offset: 17) == "1")
+        let wheelFont = wheel._fontFor(size: 23)
+        let tabular = wheel.glyphs(of: "11", font: wheelFont, tabular: true)
+        #expect(tabular.runs.map(\.text) == ["1", "1"] && tabular.width == 28.5)
+        #expect(wheel.glyphs(of: "11", font: wheelFont, tabular: false).runs.count == 1)
+        #expect(wheel.glyphs(of: "AM", font: wheelFont, tabular: true).runs.count == 1)
+        #expect(wheel.columns.map(\.shifts.count) == [5, 5, 5])
         let frame = runtime.probeFrames["date"]!
         // A press one row above the band in the day column selects the 14th.
         let day = CGPoint(x: frame.minX + 185, y: frame.midY - 31)

@@ -478,6 +478,50 @@ public enum LayoutFixtures {
 
     /// Flexible frames offered no size (under `fixedSize`, in a scroll view): the size the
     /// frame takes, and what its content is offered inside it.
+    /// A flexible frame around content larger than its offer: which of the offer, the content
+    /// and the frame's own bounds decides its size, and where the 100 pt box then puts it.
+    public static let flexFrameOverflow = Fixture("layout/flex-frame-overflow", size: CGSize(width: 360, height: 320)) {
+        VStack(spacing: 8) {
+            Color.green.frame(width: 150, height: 12).probe("maxInfIn")
+                .frame(maxWidth: .infinity, alignment: .topLeading).probe("maxInf")
+                .frame(width: 100, height: 14).probe("maxInfBox")
+            Color.orange.frame(width: 150, height: 12).probe("maxFiniteIn")
+                .frame(maxWidth: 120, alignment: .leading).probe("maxFinite")
+                .frame(width: 100, height: 14).probe("maxFiniteBox")
+            Color.red.frame(width: 150, height: 12).probe("maxSmallIn")
+                .frame(maxWidth: 60, alignment: .leading).probe("maxSmall")
+                .frame(width: 100, height: 14).probe("maxSmallBox")
+            Color.blue.frame(width: 150, height: 12).probe("minOnlyIn")
+                .frame(minWidth: 50, alignment: .leading).probe("minOnly")
+                .frame(width: 100, height: 14).probe("minOnlyBox")
+            Color.purple.frame(width: 150, height: 12).probe("minMaxIn")
+                .frame(minWidth: 50, maxWidth: .infinity, alignment: .leading).probe("minMax")
+                .frame(width: 100, height: 14).probe("minMaxBox")
+            Color.pink.frame(width: 150, height: 12).probe("minMaxFiniteIn")
+                .frame(minWidth: 50, maxWidth: 120, alignment: .leading).probe("minMaxFinite")
+                .frame(width: 100, height: 14).probe("minMaxFiniteBox")
+            Color.teal.frame(minWidth: 150).frame(height: 12).probe("flexibleIn")
+                .frame(maxWidth: .infinity, alignment: .leading).probe("flexible")
+                .frame(width: 100, height: 14).probe("flexibleBox")
+            Color.gray.frame(width: 40, height: 12).probe("narrowIn")
+                .frame(minWidth: 150, alignment: .leading).probe("narrow")
+                .frame(width: 100, height: 14).probe("narrowBox")
+            HStack(spacing: 30) {
+                Color.green.frame(width: 12, height: 70).probe("maxHeightIn")
+                    .frame(maxHeight: .infinity, alignment: .top).probe("maxHeight")
+                    .frame(width: 14, height: 40).probe("maxHeightBox")
+                Color.orange.frame(width: 12, height: 70).probe("minHeightIn")
+                    .frame(minHeight: 20, alignment: .top).probe("minHeight")
+                    .frame(width: 14, height: 40).probe("minHeightBox")
+                Color.red.frame(width: 12, height: 70).probe("bothIn")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).probe("both")
+                    .frame(width: 8, height: 40).probe("bothBox")
+            }
+            .frame(height: 80)
+        }
+        .probe("stack")
+    }
+
     public static let flexFrameUnsized = Fixture("layout/flex-frame-unsized", size: CGSize(width: 460, height: 300)) { flexFrameUnsizedBody() }
 
     @MainActor static func flexFrameUnsizedBody() -> some View {
@@ -634,7 +678,7 @@ public enum LayoutFixtures {
         }
     }
 
-    public static let all: [Fixture] = [flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
+    public static let all: [Fixture] = [flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, viewThatFits, 
         rootCentering, paddingDefault, paddingEdges, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

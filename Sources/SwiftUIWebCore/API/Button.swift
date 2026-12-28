@@ -302,7 +302,7 @@ struct _PlatformButtonBody: View {
 /// destructive button stays red under a tint; a bordered or prominent one takes the tint
 /// (`tintFirst`; ios/color/tint-states: destructive buttons under a green tint).
 func _iosButtonTint(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetricsTable, tint: Color? = nil, tintFirst: Bool = false) -> Color {
-    guard enabled else { return Color.primary.opacity(metrics.disabledLabelOpacity) }
+    guard enabled else { return metrics.disabledLabelInk }
     if tintFirst, let tint { return tint }
     let red = metrics.destructiveColor   // components already 0…1
     return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : tint ?? Color.accentColor
@@ -402,7 +402,11 @@ struct _IOSBorderedButtonBody: View {
         let tint = _iosButtonTint(configuration.role, enabled: isEnabled, metrics: metrics, tint: ownTint, tintFirst: true)
         let size = _ButtonSizeMetrics(controlSize, metrics: metrics, isIOS: true)
         // A disabled prominent button wears the bordered fill with a faint label (ios/button/looks).
-        let label: Color = prominent ? (isEnabled ? Color.white : Color.primary.opacity(metrics.buttonProminentDisabledLabelAlpha)) : tint
+        // Disabled, bordered and prominent wear the same fill and the same fainter label
+        // (ios/color/tint-states: both read (80, 80, 86) at 89/255 over the fill).
+        let disabledLabel: Color = metrics.disabledInk.map { $0.opacity(metrics.buttonBorderedDisabledInkScale) }
+            ?? (prominent ? Color.primary.opacity(metrics.buttonProminentDisabledLabelAlpha) : tint)
+        let label: Color = isEnabled ? (prominent ? Color.white : tint) : disabledLabel
         let fill: Color = prominent
             ? (isEnabled ? tint : (metrics.buttonProminentDisabledUsesPlainFill ? metrics.buttonFill : Color.primary.opacity(0.12)))
             : (isEnabled ? ownTint.map { _tintedButtonFill($0, metrics: metrics, scheme: colorScheme) } : nil) ?? metrics.buttonFill
@@ -663,4 +667,10 @@ extension View {
     nonisolated public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View {
         modifier(_TapGestureModifier(count: count, action: _ActionBox(plain: action)))
     }
+}
+
+extension PlatformMetricsTable {
+    /// A disabled control's label ink: the platform's colour for it (`disabledInk`, iOS's
+    /// tertiaryLabel) or the label colour at `disabledLabelOpacity`.
+    var disabledLabelInk: Color { disabledInk ?? Color.primary.opacity(disabledLabelOpacity) }
 }

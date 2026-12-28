@@ -180,9 +180,27 @@ package struct _DisclosureRow {
     }
 }
 
+/// The row's button: the plain style's pressed look without its disabled dimming, which the
+/// row applies to the label alone (the chevron of a disabled group keeps its strength:
+/// button/disabled-more, ios/controls/disabled-more).
+struct _DisclosureRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 extension _DisclosureRow: View {
-    package var body: some View {
+    package var body: some View { _DisclosureRowBody(isExpanded: isExpanded, label: label) }
+}
+
+struct _DisclosureRowBody: View {
+    let isExpanded: Binding<Bool>
+    let label: AnyView
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
         let binding = isExpanded
+        let isEnabled = isEnabled
         // A press expands or collapses with the default animation, as SwiftUI does; a binding
         // changed elsewhere snaps unless its own transaction animates.
         let row = Button(action: { withAnimation(PlatformMetrics.disclosureAnimation) { binding.wrappedValue.toggle() } }) {
@@ -190,7 +208,8 @@ extension _DisclosureRow: View {
                 // iOS: the label in the accent colour at the leading edge, the chevron at the
                 // trailing one (ios/disclosure/basic).
                 HStack(spacing: 0) {
-                    label.foregroundStyle(Color.accentColor)
+                    // Disabled: the secondary colour at half, (60, 60, 67) at 76/255.
+                    label.foregroundStyle(isEnabled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(PlatformMetrics.buttonPlainDisabledAlpha)))
                     Spacer(minLength: 0)
                     _DisclosureChevron(isExpanded: binding.wrappedValue)
                 }
@@ -198,13 +217,13 @@ extension _DisclosureRow: View {
             } else {
                 HStack(spacing: PlatformMetrics.disclosureChevronSpacing) {
                     _DisclosureChevron(isExpanded: binding.wrappedValue)
-                    label
+                    label.opacity(isEnabled ? 1 : PlatformMetrics.buttonPlainDisabledAlpha)
                 }
                 .padding(.vertical, PlatformMetrics.disclosureRowPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(_DisclosureRowButtonStyle())
         // iOS: the row keeps the default distances whatever its label is (8 between two closed
         // groups, not a text's 14.81: ios/disclosure/basic).
         return Group { if PlatformMetrics.disclosureChevronTrailing { row.modifier(_GroupBoxSpacing()) } else { row } }
@@ -218,11 +237,15 @@ extension DisclosureGroupStyle where Self == AutomaticDisclosureGroupStyle {
 /// The chevron: down when expanded, pointing right when collapsed; the secondary grey.
 package struct _DisclosureChevron: View {
     package let isExpanded: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     package var body: some View {
-        _DisclosureChevronShape(isExpanded: isExpanded)
+        // macOS: (191, 191, 191) in light and white in dark (dark/disabled-more; a disabled
+        // group's chevron is the enabled one's in light, so the dark one is taken to be too).
+        let macOS = colorScheme == .dark ? Color.white : Color.black.opacity(PlatformMetrics.disclosureChevronAlpha)
+        return _DisclosureChevronShape(isExpanded: isExpanded)
             .stroke(style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round))
-            .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : Color.black.opacity(PlatformMetrics.disclosureChevronAlpha))
+            .foregroundStyle(PlatformMetrics.disclosureChevronTrailing ? Color.primary : macOS)
             .frame(width: PlatformMetrics.disclosureChevronWidth, height: PlatformMetrics.disclosureChevronHeight)
     }
 }

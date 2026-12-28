@@ -36,7 +36,7 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
     package var firstBaseline: CGFloat {
         let font = resolvedFont
         let cap = environment.platformProfile.systemFontMetrics(for: font).capHeight
-        return cap + max(0, font.size - PlatformMetrics.textEditorBaseSize) * PlatformMetrics.textEditorTopGrowth
+        return cap + PlatformMetrics.textEditorTopGap + max(0, font.size - PlatformMetrics.textEditorBaseSize) * PlatformMetrics.textEditorTopGrowth
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -101,11 +101,14 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         if view.paintsBackground {
-            list.append(.fillRect(bounds, RGBA(red: 1, green: 1, blue: 1, alpha: 1)))
+            // The text background: white, and in dark (30, 30, 30) on macOS and black on iOS
+            // (dark/disabled-inputs, ios/dark/disabled-inputs `editor`).
+            list.append(.fillRect(bounds, environment._isDark ? environment._controlBackground : RGBA(red: 1, green: 1, blue: 1, alpha: 1)))
         }
         guard let layout else { return }
         let rect = context.absoluteRect(textRect)
-        let color = environment.foregroundColor?.resolve(in: environment) ?? PlatformMetrics.textEditorTextColor
+        let color = environment.foregroundColor?.resolve(in: environment)
+            ?? (environment._isDark ? RGBA(red: 1, green: 1, blue: 1, alpha: 1) : PlatformMetrics.textEditorTextColor)
         let font = DisplayFont(resolvedFont)
         let pitch = linePitch
         clampOffset()

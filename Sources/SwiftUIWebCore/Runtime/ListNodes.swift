@@ -32,6 +32,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         package var contentFrame: CGRect = .zero   // where the node is placed
         package var separator: Bool = true          // a separator below the cell
         package var separatorTint: Color?
+        /// Where the separator starts and ends, from the content's leading edge: the row's
+        /// `listRowSeparatorLeading` / `listRowSeparatorTrailing` guides, else on iOS its first
+        /// text's leading edge (ios/list/separator-leading); nil for the style's own edges.
+        package var separatorLeading: CGFloat?
+        package var separatorTrailing: CGFloat?
         /// A line at the cell's top: the section's top separator, drawn only when asked for.
         package var topSeparator: Bool = false
         package var topSeparatorTint: Color?
@@ -66,7 +71,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         environment._sectionStyling = _SectionStyling(font: profile.headerFont ?? .subheadline.weight(.semibold), foreground: .secondary, footerFont: profile.footerFont)
         let metrics = environment.platformProfile.metrics   // read explicitly: updates run outside a profile selection
         environment._labelIconLayout = _LabelIconLayout(iconWidth: metrics.listLabelIconWidth, spacing: metrics.listLabelIconSpacing,
-                                                        tint: .accentColor, scale: metrics.listLabelIconScale)
+                                                        tint: .accentColor, scale: metrics.listLabelIconScale,
+                                                        titleHeightOnly: metrics.listLabelIsTitleHeight)
         environment._inListRow = true
         return environment
     }
@@ -272,13 +278,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 let available = max(0, contentWidth - insets.leading - insets.trailing)
                 let size = element.node.sizeThatFits(ProposedViewSize(width: available, height: nil))
                 var height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight, size.height + insets.top + insets.bottom)
-                // iOS rounds a row's height up to a whole pixel and centres the content in it
+                // A row's height is rounded up to a whole pixel and the content centred in it
                 // (ios/dark/form-controls: a 55.31 pt gauge makes an 85.5 pt row at 2x, the
-                // gauge 15.1 below its top).
-                if iOSLayout {
-                    let scale = max(1, environment.displayScale)
-                    height = (height * scale - 0.001).rounded(.up) / scale
-                }
+                // gauge 15.1 below its top; macOS 27.0.1, list/separator-leading: 28.74 and
+                // 16.2 pt of content make 37 and 24.5 pt rows).
+                let scale = max(1, environment.displayScale)
+                height = (height * scale - 0.001).rounded(.up) / scale
                 element.frame = CGRect(x: 0, y: y, width: width, height: height)
                 let contentY = y + (height - size.height) / 2
                 let shift = swipe?.row == index ? presentedSwipeOffset(swipe!) : 0
@@ -369,6 +374,20 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         return CGSize(width: width, height: plan(width: width).height)
     }
 
+    /// After the rows are placed: each separator's ends from the row above it.
+    private func resolveSeparatorGuides() {
+        for index in elements.indices where elements[index].kind == .row && elements[index].separator {
+            let element = elements[index]
+            let dimensions = element.node.dimensions(in: ProposedViewSize(element.contentFrame.size))
+            elements[index].separatorTrailing = dimensions[explicit: .listRowSeparatorTrailing]
+            if let leading = dimensions[explicit: .listRowSeparatorLeading] {
+                elements[index].separatorLeading = leading
+            } else if PlatformMetrics.listSeparatorStartsAtText, let text = element.node.descendants(where: { $0 is TextNode }).first {
+                elements[index].separatorLeading = text.frameInRoot.minX - element.node.frameInRoot.minX
+            }
+        }
+    }
+
     override package func layoutContents(proposal: ProposedViewSize) {
         edgeOutset = measuredEdgeOutset()
         let width = frame.width + edgeOutset.left + edgeOutset.right
@@ -380,6 +399,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         }
         elements = plan.elements
+        defer { resolveSeparatorGuides() }
         var live = Set<ObjectIdentifier>()
         for element in elements {
             let target = element.contentFrame
@@ -517,9 +537,10 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
-            let x = element.contentFrame.minX
+            let x = element.contentFrame.minX + (element.separatorLeading ?? 0)
+            let maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
-                              width: max(0, layoutMaxX - profile.separatorTrailing - x), height: PlatformMetrics.listSeparatorThickness)
+                              width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(line), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
@@ -724,9 +745,15 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     /// when the row can be deleted, three grey lines at its trailing edge when it can be moved.
     private func paintEditAccessories(for element: Element, into list: inout DisplayList, context: PaintContext) {
         let midY = element.frame.midY
+        // The disc's top sits on the pixel at or under the row's centre less half its size.
+        let scale = max(1, environment.displayScale)
+        func discTop(_ size: CGFloat) -> CGFloat {
+            let top = context.origin.y + midY - size / 2
+            return (top * scale - 0.001).rounded(.up) / scale - context.origin.y
+        }
         if selectionCircles, let id = selectionValue(of: element), let selection = view.selection {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size))
+            let disc = context.absoluteRect(CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: discTop(size), width: size, height: size))
             if selection.isSelected(id) {
                 list.append(.fillPath(Path(ellipseIn: disc), PlatformMetrics.listSelectionCircleFill))
                 var check = Path()
@@ -740,7 +767,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
         } else if canDelete(element) {
             let size = PlatformMetrics.listEditCircleSize
-            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: midY - size / 2, width: size, height: size)
+            let disc = CGRect(x: layoutMinX + profile.margin + PlatformMetrics.listEditCircleInset, y: discTop(size), width: size, height: size)
             list.append(.fillPath(Path(ellipseIn: context.absoluteRect(disc)), PlatformMetrics.listEditCircleFill))
             let minus = PlatformMetrics.listEditMinusSize
             // The minus turns a quarter turn into a bar while the row's Delete is revealed.

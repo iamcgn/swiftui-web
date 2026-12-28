@@ -100,3 +100,7 @@ Ours paints the ring as 72 flat sectors between those twelve colours, without th
 lightening. Not measured: the pressed look, the sheet the well opens (ours opens the preset
 popover), the least gap between a long label and the well. In the dark appearance the well
 is the same ring and disc (`ios/dark/form-controls`).
+
+2026-12-26 (`colorpicker/basic` `disabled`, `button/disabled-inputs` `well`): a disabled well
+shows an opaque colour alone at 134/255, without the white and black halves under it, on a ground
+of black at 13/255. A translucent colour's disabled look is not measured and keeps the halves.
