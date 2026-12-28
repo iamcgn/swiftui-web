@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/title-fonts",
+  "frames" : {
+    "largeBottom" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 148
+    },
+    "largeTop" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "largeTrailing" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 280
+    },
+    "small" : {
+      "height" : 120,
+      "width" : 288,
+      "x" : 16,
+      "y" : 412
+    }
+  },
+  "size" : {
+    "height" : 548,
+    "width" : 320
+  }
+}

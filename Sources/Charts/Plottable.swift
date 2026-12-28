@@ -173,6 +173,9 @@ package func _formatNumber(_ n: Double, stride: Double) -> String {
     let whole = Int(scaled / power), part = Int(scaled) - whole * Int(power)
     var digits = String(part)
     while digits.count < places { digits = "0" + digits }
+    // Past two places the zeros at the end go: by 0.125, "0.125", "0.25", "0.375"
+    // (`charts/stride-decimals`).
+    while digits.count > 2, digits.hasSuffix("0") { digits.removeLast() }
     let negative = n < 0 && scaled != 0
     return (negative ? "-" : "") + (whole >= 1000 ? _grouped(whole) : String(whole)) + (places > 0 ? "." + digits : "")
 }

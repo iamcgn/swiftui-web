@@ -31,7 +31,8 @@ extension CALayer {
     /// by `sublayerTransform`, the superlayer's sublayer transform about its anchor (absolute).
     /// A transform with perspective or depth terms that tilt the layer's plane paints the layer
     /// in a projection group (Docs/elements/UIKit/Animation.md, "Perspective").
-    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil) {
+    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil,
+               untransformed: Bool = false) {
         // The presented geometry and looks: the running animations' values, else the model's.
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
@@ -51,7 +52,7 @@ extension CALayer {
         let effective = view?.effectiveStyle(style) ?? style
         // The layer's origin in the superlayer's space, without the transform.
         let origin = CGPoint(x: position.x - bounds.width * anchorPoint.x, y: position.y - bounds.height * anchorPoint.y)
-        var child = context.child(at: CGRect(origin: origin, size: bounds.size))
+        let child = context.child(at: CGRect(origin: origin, size: bounds.size))
         let rect = child.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
         // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
@@ -65,6 +66,8 @@ extension CALayer {
         if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
         var whole = own.about(anchor)
         if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
+        // A transition's picture of the layer is taken in its own plane.
+        if untransformed { whole = CATransform3DIdentity }
         if let transformLayer = self as? CATransformLayer {
             // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
             var inner = child
@@ -81,8 +84,11 @@ extension CALayer {
             guard corners.contains(where: { projection.w(at: $0) > 1e-6 }) else { return }
             if !isDoubleSided, projection.showsBack { return }
             var inner = DisplayList()
-            paintBody(into: &inner, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
-                      shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+            paintTransition(into: &inner, rect: rect) { body in
+                var bodyChild = child
+                paintBody(into: &body, child: &bodyChild, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                          shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+            }
             guard !inner.commands.isEmpty else { return }
             var extent = rect.union(inner.paintedExtent())
             for command in inner.commands {
@@ -107,8 +113,11 @@ extension CALayer {
             list.append(.save)
             list.append(.concat(flat))
         }
-        paintBody(into: &list, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
-                  shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+        paintTransition(into: &list, rect: rect) { body in
+            var bodyChild = child
+            paintBody(into: &body, child: &bodyChild, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                      shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+        }
         if transformed { list.append(.restore) }
     }
 
@@ -203,6 +212,7 @@ extension CALayer {
         #else
         let paintedContents = false
         #endif
+        if !paintedContents, let tiled = self as? CATiledLayer { tiled.drawMissingTiles() }
         if !paintedContents, let drawn = drawnContent { paintDrawnContent(drawn, into: &list, context: child, rect: rect, size: bounds.size) }
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows
