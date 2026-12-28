@@ -23,7 +23,7 @@ import FoundationNetworking
 
 /// A stand-in server: answers `images.test` with bytes that name the X-Test-Color header (gray
 /// without one), and records the requests it saw.
-private final class ColorImageProtocol: URLProtocol, @unchecked Sendable {
+private final class ColorImageProtocol: URLProtocol {
     nonisolated(unsafe) static var seen: [URLRequest] = []
     static let lock = NSLock()
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "images.test" }
