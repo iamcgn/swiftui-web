@@ -1550,6 +1550,27 @@ public enum ChartFixtures {
         .background(Color.white)
     }
 
+    /// What `charts/dodge-more` left (`charts/dodge-sides`): dodged bars along x at numbers
+    /// on y, with the automatic span, a ratio span and a fixed span; a ratio and an inset
+    /// width in a fixed span on a continuous x axis; and dodged areas that stack.
+    public static let dodgeSides = Fixture("charts/dodge-sides", size: CGSize(width: 516, height: 228)) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                DodgeSideChart().probe("sideways")
+                DodgeSideChart(span: .ratio(0.5)).probe("sidewaysRatio")
+                DodgeSideChart(height: .fixed(4), span: .fixed(24)).probe("sidewaysFixed")
+            }
+            HStack(spacing: 8) {
+                DodgeSpanChart(kind: .numbers(.ratio(0.5), .fixed(24))).probe("ratioWidth")
+                DodgeSpanChart(kind: .numbers(.inset(2), .fixed(24))).probe("insetWidth")
+                DodgeSideChart(areas: true).probe("stackedAreas")
+            }
+        }
+        .padding(10)
+        .frame(width: 516, height: 228, alignment: .topLeading)
+        .background(Color.white)
+    }
+
     /// What `charts/dodge-spans` left (`charts/dodge-more`): on a continuous axis a ratio span,
     /// an inset span and a fixed span with a fixed width; dodged areas on a band axis.
     public static let dodgeMore = Fixture("charts/dodge-more", size: CGSize(width: 692, height: 120)) {
@@ -1587,6 +1608,30 @@ public enum ChartFixtures {
                     case .areas:
                         AreaMark(x: .value("X", "K\(index)"), y: .value("Y", length), series: .value("S", "a"), stacking: .unstacked).foregroundStyle(.blue.opacity(0.6)).position(by: .value("Kind", "a"))
                         AreaMark(x: .value("X", "K\(index)"), y: .value("Y", 1), series: .value("S", "b"), stacking: .unstacked).foregroundStyle(.green.opacity(0.6)).position(by: .value("Kind", "b"))
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+            .frame(width: 160, height: 100)
+        }
+    }
+
+    /// One chart of `charts/dodge-sides`.
+    struct DodgeSideChart: View {
+        var height: MarkDimension = .automatic
+        var span: MarkDimension = .automatic
+        var areas = false
+        var body: some View {
+            Group {
+                if areas {
+                    Chart(0..<3, id: \.self) { index in
+                        AreaMark(x: .value("X", "K\(index)"), y: .value("Y", Double(index % 3 + 1)), series: .value("S", "a")).foregroundStyle(.blue.opacity(0.6)).position(by: .value("Kind", "a"))
+                        AreaMark(x: .value("X", "K\(index)"), y: .value("Y", 1), series: .value("S", "b")).foregroundStyle(.green.opacity(0.6)).position(by: .value("Kind", "b"))
+                    }
+                } else {
+                    Chart(0..<3, id: \.self) { index in
+                        BarMark(x: .value("X", Double(index % 3 + 1)), y: .value("Y", Double(index)), height: height).foregroundStyle(.blue).position(by: .value("Kind", "a"), span: span)
+                        BarMark(x: .value("X", 1), y: .value("Y", Double(index)), height: height).foregroundStyle(.green).position(by: .value("Kind", "b"), span: span)
                     }
                 }
             }
@@ -2596,7 +2641,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

@@ -41,6 +41,21 @@ import Charts
         return (runtime, runtime.render(scale: 2).commands)
     }
 
+    /// `charts/dodge-sides`: dodged marks stack with their own group only.
+    @Test func dodgedMarksStackInTheirGroup() {
+        let bars = _ChartModel(records: records {
+            BarMark(x: .value("X", 1.0), y: .value("Y", 1.0)).position(by: .value("Kind", "b"))
+            BarMark(x: .value("X", 1.0), y: .value("Y", 2.0)).position(by: .value("Kind", "b"))
+            BarMark(x: .value("X", 1.0), y: .value("Y", 5.0)).position(by: .value("Kind", "a"))
+        }, configuration: _ChartConfiguration())
+        #expect(bars.records.map { $0.yEnd?.number ?? $0.y?.number } == [1, 3, 5])
+        let areas = _ChartModel(records: records {
+            AreaMark(x: .value("X", "K"), y: .value("Y", 3.0), series: .value("S", "a")).position(by: .value("Kind", "a"))
+            AreaMark(x: .value("X", "K"), y: .value("Y", 1.0), series: .value("S", "b")).position(by: .value("Kind", "b"))
+        }, configuration: _ChartConfiguration())
+        #expect(areas.records.map { $0.yStart?.number ?? 0 } == [0, 0])
+    }
+
     /// `charts/plot-axes-more`: rules at y values alone have no x axis; with an x domain of
     /// the app's the axis is kept.
     @Test func rulesAlongOneAxisHaveNoOther() {

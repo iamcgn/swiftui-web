@@ -540,9 +540,14 @@ identical; 8.40 % of pixels before, 0.32 % now):
 | The same, `width: .fixed(4)` with `span: .fixed(24)` | 4 pt bars in the middles of the span's shares, 6 pt before and after the value | the bars next to each other at the value |
 | `AreaMark` with `position(by:)` on a band axis | each area through the middles of its shares, as a line: 9.33 pt before and after the middles of 53.33 pt bands | not moved |
 
-Not measured: spans on a continuous y axis (bars along it: a ratio or an inset is of the
-automatic extent), a ratio or inset width with a span on a continuous axis, stacked dodged
-areas, iOS.
+More (macOS 27.0.1, `charts/dodge-sides`, 2026-12-28, six charts captured twice, identical;
+6.82 % of pixels before, 0.28 % now): dodged marks stack with those of their own group only.
+Three bars of one `position(by:)` value at one x reach their sum (0 + 1 + 2 makes the axis
+run to 3) beside the other group's bars, with the automatic span, a ratio span and a fixed
+one; ours drew them over each other. Two dodged areas with the default stacking each start at
+the axis, where ours set the second on the first. A ratio and an inset width in a fixed span
+on a continuous axis were as ours drew them. Not measured: bars along x at numbers on y
+(a bar with numbers on both axes stands on x), iOS.
 
 Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
 identical; 6.67 % of pixels before, 0.22 % now):
