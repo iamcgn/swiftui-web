@@ -232,6 +232,8 @@ composing the mirrors down the tree gives the measured result. The root and the 
 | `stroke(style:)`, `stroke(lineWidth:)` (the shape), filled | Mirrored as the base shape is | `layout/rtl-stroked` |
 | `List` on macOS | Rows end 25 from the right edge; every separator runs margin to margin (16 to 304 of 320), also under an outline's rows, where left to right they start at the row's text; a disclosure group's chevron is right of its label (collapsed ink 299 to 304, pointing left; expanded 297 to 305), its content 13 further in | `layout/rtl-list` |
 | `List` on iOS (inset grouped) | The left-to-right list mirrored: separators from the card's left inset (36) to the row's text (284, or 264 under a disclosure group's content); the disclosure chevron at the row's left end, pointing left when closed | `ios/list/rtl` |
+| iOS navigation stack | The large title ends at the trailing inset (right-aligned, 16 from the right edge); a navigation link row's chevron is at the row's left end, pointing left | `ios/nav/rtl` |
+| iOS bar items | Leading items on the right, trailing on the left, the bottom bar mirrored; an inline title that cannot be centred ends 12 before the leading items' glass (it ends at 239.5, the glass starts at 251.5) | `ios/nav/rtl-toolbar` |
 | iOS switch | The 63 pt capsule starts at the 61 pt frame's left edge in both directions (20 … 83 on a frame at 20 … 81); only the knob changes ends | `ios/dark/rtl-controls` |
 | iOS rounded text field | Latin text stays at the left edge | `ios/dark/rtl-controls` |
 
@@ -254,7 +256,13 @@ closed disclosure group in a list reports its label, as Apple's does (it reporte
 frame). Not matched: on macOS Apple's collapsed chevron is half a point right of the mirror
 image of the left-to-right one and the expanded one a point left of it; ours are the plain
 mirror image. Not measured: explicit `listRowSeparatorLeading` guides right to left, a
-navigation link row's chevron, swipe actions, the sidebar style.
+swipe actions, the sidebar style.
+
+iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl` 2.23 % to
+0.11 % (the large title was left-aligned and the link chevron stayed on the right);
+`ios/nav/rtl-toolbar` 1.27 % to 0.55 % (the inline title went to the wrong side of the bar;
+what remains is the gear's drawing and the glass). Not measured right to left: a large title's
+subtitle (left where it was), the back button, a pushed screen, the search field.
 
 ## Not yet covered
 

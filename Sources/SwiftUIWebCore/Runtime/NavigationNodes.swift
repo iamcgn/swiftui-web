@@ -985,13 +985,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 // medium, secondary) follows it, both scrolling (and fading) together
                 // (ios/nav/subtitle, ios/nav/subtitle-scroll).
                 let subtitled = profile.isIOS && bar.subtitle != nil
-                let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
+                var origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
                                      y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + (subtitled ? PlatformMetrics.navigationSubtitleLargeTitleShift : 0) + metrics.baseline - scroll)
+                let subtitleX = origin.x
+                // Right to left the large title ends at the trailing inset (ios/nav/rtl); a
+                // subtitle under it is not measured that way and stays where it was.
+                if profile.isIOS, environment.layoutDirection == .rightToLeft {
+                    origin.x = bounds.maxX - PlatformMetrics.navigationTitleInset - runtime.layoutText(title, font: font, width: nil).size.width
+                }
                 func drawSubtitle(alpha: Double) {
                     guard subtitled, let subtitle = bar.subtitle else { return }
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity * alpha)
                     list.append(.drawText(subtitle, DisplayFont(Font.caption2.weight(.medium).resolve(profile: profile)),
-                                          origin: CGPoint(x: origin.x, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
+                                          origin: CGPoint(x: subtitleX, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
                 }
                 if scroll > 0, profile.isIOS {
                     // iOS 26 (ios/nav/scroll `row1`, 40 pt of scroll): the title keeps its colour as
@@ -1043,7 +1049,14 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                     var x = bounds.midX - width / 2
                     if profile.isIOS {
                         let edges = itemsGlassEdges, gap = PlatformMetrics.navigationBarTitleGap
-                        if let leading = edges.leading, let trailing = edges.trailing, x + width > bounds.minX + trailing - gap {
+                        // The edges are the row's spacer's, as drawn: right to left the leading
+                        // items are on the right and the title ends the gap before their glass
+                        // (ios/nav/rtl-toolbar: it ends at 239.5, the glass starts at 251.5).
+                        if environment.layoutDirection == .rightToLeft {
+                            if let left = edges.leading, let right = edges.trailing, x < bounds.minX + left + gap {
+                                x = bounds.minX + right - gap - width
+                            }
+                        } else if let leading = edges.leading, let trailing = edges.trailing, x + width > bounds.minX + trailing - gap {
                             x = bounds.minX + leading + gap
                         }
                     }

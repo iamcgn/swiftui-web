@@ -316,6 +316,45 @@ public enum RTLFixtures {
         .probe("list")
     }.platform(.iOS)
 
+    /// An iOS navigation stack right to left: the large title, a link row's chevron, a plain row.
+    public static let iOSNavigation = Fixture("ios/nav/rtl", size: CGSize(width: 320, height: 480)) {
+        NavigationStack {
+            List {
+                NavigationLink("Detail") { Text("Pushed") }.probe("link")
+                Text("Row").probe("row")
+            }
+            .navigationTitle("Settings")
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// An iOS bar's items right to left: the inline title, leading and trailing items, a bottom bar.
+    public static let iOSToolbar = Fixture("ios/nav/rtl-toolbar", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                .navigationTitle("Settings")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("All") {} }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {} label: { Image(systemName: "plus") }
+                        Button {} label: { Image(systemName: "gear") }
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("First") {}
+                        Spacer()
+                        Button("Second") {}
+                    }
+                }
+                #endif
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
     /// Stroked shapes right to left: `stroke(style:)` and `stroke(lineWidth:)` make shapes, which
     /// are filled; whether they mirror as their base does shows with a wedge pointing one way.
     public static let stroked = Fixture("layout/rtl-stroked", size: CGSize(width: 240, height: 60)) {
@@ -343,7 +382,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

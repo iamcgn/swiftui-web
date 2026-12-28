@@ -663,7 +663,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 chevron.move(to: CGPoint(x: right - size.width, y: midY - size.height / 2))
                 chevron.addLine(to: CGPoint(x: right, y: midY))
                 chevron.addLine(to: CGPoint(x: right - size.width, y: midY + size.height / 2))
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
+                // Right to left it is at the row's left end, pointing left (ios/nav/rtl).
+                list.append(.strokePath(visual(chevron), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
             }
         }
         // Rows removed under an animation linger as ghosts until their transition ends.
