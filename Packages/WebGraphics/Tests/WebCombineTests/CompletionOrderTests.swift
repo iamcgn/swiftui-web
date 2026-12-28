@@ -193,7 +193,7 @@ import WebFoundation
             @Published var value = 0
         }
         var model: Model? = Model()
-        weak var weakModel = model
+        weak let weakModel = model
         let projection = model!.$value
         model!.value = 41
         model = nil
