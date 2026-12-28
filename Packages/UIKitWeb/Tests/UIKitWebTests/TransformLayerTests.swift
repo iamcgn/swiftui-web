@@ -117,3 +117,87 @@ private func fillOrder(_ commands: [DisplayCommand]) -> [String] {
         #expect(holder.hitTest(CGPoint(x: 125, y: 125)) == nil)
     }
 }
+
+/// A transform layer's opacity goes to each sublayer on its own, not to one group over them all.
+@Suite @MainActor struct TransformLayerOpacityTests {
+    private func groups(_ commands: [DisplayCommand]) -> [String] {
+        // The faces' fills (red and blue) and the groups around them.
+        commands.map(\.description).filter { $0.hasPrefix("beginGroup") || ($0.hasPrefix("fillRect") && ($0.contains("#FF0000") || $0.contains("#0000FF"))) }
+            .map { $0.hasPrefix("fillRect") ? "fill" : $0 }
+    }
+
+    @Test func eachFaceTakesTheTransformLayersOpacity() {
+        let (_, host) = hostWindow()
+        let holder = CATransformLayer()
+        holder.frame = CGRect(x: 50, y: 50, width: 100, height: 100)
+        holder.opacity = 0.5
+        holder.addSublayer(face(0, 1, z: -10))
+        let front = face(1, 0, z: 10)
+        front.opacity = 0.5
+        holder.addSublayer(front)
+        host.layer.addSublayer(holder)
+        #expect(groups(render()) == ["beginGroup(opacity: 0.5)", "fill", "beginGroup(opacity: 0.25)", "fill"], "\(groups(render()))")
+    }
+
+    @Test func anOpaqueTransformLayerAddsNoGroup() {
+        let (_, host) = hostWindow()
+        let holder = CATransformLayer()
+        holder.frame = CGRect(x: 50, y: 50, width: 100, height: 100)
+        holder.addSublayer(face(1, 0, z: 0))
+        host.layer.addSublayer(holder)
+        #expect(groups(render()) == ["fill"])
+    }
+}
+
+/// Points convert through a transform layer in depth, as it is drawn: a face standing 250 in
+/// front under `m34 = -1/500` is twice its size in its host, and takes touches across all of it.
+@Suite @MainActor struct TransformLayerConversionTests {
+    private func scene(z: CGFloat) -> (UIView, CATransformLayer, CALayer) {
+        let (_, host) = hostWindow()
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1 / 500
+        host.layer.sublayerTransform = perspective
+        let holder = CATransformLayer()
+        holder.frame = host.bounds
+        let card = face(1, 0, z: z)
+        card.position = CGPoint(x: 100, y: 100)
+        holder.addSublayer(card)
+        host.layer.addSublayer(holder)
+        return (host, holder, card)
+    }
+
+    @Test func aFaceInFrontConvertsAtItsDrawnSize() {
+        let (host, _, card) = scene(z: 250)
+        let left = card.convert(CGPoint(x: 0, y: 50), to: host.layer)
+        let right = card.convert(CGPoint(x: 100, y: 50), to: host.layer)
+        #expect(abs(left.x) < 1e-6 && abs(right.x - 200) < 1e-6, "\(left) \(right)")
+        let back = card.convert(CGPoint(x: 200, y: 100), from: host.layer)
+        #expect(abs(back.x - 100) < 1e-6 && abs(back.y - 50) < 1e-6, "\(back)")
+    }
+
+    @Test func aFaceInThePlaneConvertsAsItIs() {
+        let (host, _, card) = scene(z: 0)
+        let left = card.convert(CGPoint(x: 0, y: 50), to: host.layer)
+        let right = card.convert(CGPoint(x: 100, y: 50), to: host.layer)
+        #expect(abs(left.x - 50) < 1e-6 && abs(right.x - 150) < 1e-6, "\(left) \(right)")
+    }
+
+    @Test func aFaceInFrontTakesTouchesWhereItIsDrawn() {
+        let (_, holder, card) = scene(z: 250)
+        #expect(holder.hitTest(CGPoint(x: 190, y: 100)) === card)
+        let (_, flatHolder, _) = scene(z: 0)
+        #expect(flatHolder.hitTest(CGPoint(x: 190, y: 100)) == nil)
+    }
+
+    @Test func theNearerOfTwoOverlappingFacesTakesTheTouch() {
+        let (_, host) = hostWindow()
+        let holder = CATransformLayer()
+        holder.frame = CGRect(x: 50, y: 50, width: 100, height: 100)
+        let near = face(1, 0, z: 20)
+        let far = face(0, 1, z: -20)
+        holder.addSublayer(near)
+        holder.addSublayer(far)
+        host.layer.addSublayer(holder)
+        #expect(holder.hitTest(CGPoint(x: 100, y: 100)) === near)
+    }
+}

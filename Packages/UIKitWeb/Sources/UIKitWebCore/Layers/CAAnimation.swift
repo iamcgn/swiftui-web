@@ -184,7 +184,8 @@ open class CABasicAnimation: CAPropertyAnimation {
         let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
         let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : shown)
         var to = toValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : model)
-        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: isAdditive ? zero : model) }) { to = from.adding(by) }
+        // A byValue is a change, so it is read against nothing (a position.x change keeps no y).
+        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: zero) }) { to = from.adding(by) }
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: from, to: to)
         entry.start = window.lowerBound
         entry.end = window.upperBound
@@ -533,12 +534,29 @@ struct LayerKeyPath {
         }
     }
 
-    /// The layer's model value of the property.
-    @MainActor func value(of layer: CALayer) -> AnimatableValue { layer.modelValue(property) }
+    /// The layer's model value of the property (split into its parts for a key path that
+    /// names one of the transform's).
+    @MainActor func value(of layer: CALayer) -> AnimatableValue { split(layer.modelValue(property)) }
 
     /// The value painting shows now (a running animation's, else the model's).
     @MainActor func current(of layer: CALayer) -> AnimatableValue {
-        layer.presented(property, model: value(of: layer))
+        split(layer.presented(property, model: layer.modelValue(property)))
+    }
+
+    /// Whether the key path names one part of the transform.
+    var namesTransformPart: Bool {
+        switch component {
+        case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ, .translation: return true
+        case .whole, .x, .y, .width, .height: return false
+        }
+    }
+
+    /// A transform split into its parts when the key path names one, so the part it sets
+    /// replaces the model's own (a z translation of 100 animated to 200 shows 200, not 300) and
+    /// interpolates against it as a number.
+    func split(_ value: AnimatableValue) -> AnimatableValue {
+        guard namesTransformPart, let transform = value.layerTransform else { return value }
+        return .transform3D(LayerTransform.decomposing(transform.matrix))
     }
 
     /// An animation value (a number, point, rect, colour or transform) as the property's value,
@@ -588,7 +606,7 @@ struct LayerKeyPath {
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ:
             // The part as a number on the model's transform, so it interpolates as one.
             guard let number else { return nil }
-            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
             let parts: [Int]
             switch component {
             case .scale: parts = [LayerTransform.scaleX, LayerTransform.scaleY]
@@ -604,7 +622,7 @@ struct LayerKeyPath {
             }
             return .transform3D(parts.reduce(base) { $0.setting($1, to: number) })
         case .translation:
-            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
             let offset: CGSize? = (any as? CGSize) ?? (any as? CGPoint).map { CGSize(width: $0.x, height: $0.y) }
             guard let offset else { return nil }
             return .transform3D(base.setting(LayerTransform.translationX, to: Double(offset.width)).setting(LayerTransform.translationY, to: Double(offset.height)))

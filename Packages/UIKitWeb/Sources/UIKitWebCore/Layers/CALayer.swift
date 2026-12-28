@@ -829,6 +829,11 @@ open class CALayer: CALayerBase {
         } else {
             local = point.applying(transformToSuperlayer.inverted())
         }
+        return hitTest(local: local)
+    }
+
+    /// The deepest sublayer (or this layer) containing `local`, given in this layer's own space.
+    func hitTest(local: CGPoint) -> CALayer? {
         guard !isHidden, opacity > 0, bounds.contains(local) || !masksToBounds else { return nil }
         for layer in (sublayers ?? []).reversed() {
             if let hit = layer.hitTest(local) { return hit }
