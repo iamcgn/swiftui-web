@@ -222,8 +222,21 @@ import WebCombine
         #expect(relativeFormatter.localizedString(for: date.addingTimeInterval(-3599), relativeTo: date) == "59 minutes ago")
     }
 
+    /// The registration domain is one for every instance, as on Foundation (#1299), so a test
+    /// that registers starts from an empty domain and puts the previous one back (#1353).
+    private func freshRegistrationDomain() -> [String: Any] {
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.registrationDomain)
+        UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.registrationDomain)
+        return previous
+    }
+    private func restoreRegistrationDomain(_ previous: [String: Any]) {
+        UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.registrationDomain)
+    }
+
     // Decision 0021: `UserDefaults` over the host's store, `Bundle` for SPM resource accessors.
     @Test func userDefaultsRoundTripThroughTheHostStore() throws {
+        let registration = freshRegistrationDomain()
+        defer { restoreRegistrationDomain(registration) }
         nonisolated(unsafe) var saved: [String: String] = [:]
         UserDefaults._hostStore = (load: { saved[$0] }, save: { saved[$0] = $1 })
         defer { UserDefaults._hostStore = nil }
@@ -254,6 +267,8 @@ import WebCombine
     // A change posts didChangeNotification; added suites answer after the suite's own values
     // and before the registered defaults; persistent and volatile domains read and replace.
     @Test func userDefaultsDomainsSuitesAndChangeNotifications() throws {
+        let registration = freshRegistrationDomain()
+        defer { restoreRegistrationDomain(registration) }
         nonisolated(unsafe) var saved: [String: String] = [:]
         UserDefaults._hostStore = (load: { saved[$0] }, save: { saved[$0] = $1 })
         defer { UserDefaults._hostStore = nil }
@@ -293,6 +308,8 @@ import WebCombine
 
     // Every instance shares the registration domain, as Foundation's do (#1299).
     @Test func userDefaultsShareTheRegistrationDomain() throws {
+        let registration = freshRegistrationDomain()
+        defer { restoreRegistrationDomain(registration) }
         let suffix = String(Int.random(in: 0..<1_000_000))
         let a = try #require(UserDefaults(suiteName: "registration.a." + suffix))
         let b = try #require(UserDefaults(suiteName: "registration.b." + suffix))
@@ -305,6 +322,22 @@ import WebCombine
         // A suite's own value still wins over the shared fallback.
         b.set(4, forKey: key)
         #expect(b.integer(forKey: key) == 4 && a.integer(forKey: key) == 17)
+    }
+
+    // The three tests pass in any order and twice over, and leave the shared domain as they
+    // found it (#1353).
+    @Test func userDefaultsTestsLeaveTheRegistrationDomainAsTheyFoundIt() throws {
+        let key = "registration.untouched." + String(Int.random(in: 0..<1_000_000))
+        let registration = freshRegistrationDomain()
+        defer { restoreRegistrationDomain(registration) }
+        UserDefaults.standard.register(defaults: [key: 5])
+        try userDefaultsShareTheRegistrationDomain()
+        try userDefaultsRoundTripThroughTheHostStore()
+        try userDefaultsDomainsSuitesAndChangeNotifications()
+        try userDefaultsRoundTripThroughTheHostStore()
+        try userDefaultsShareTheRegistrationDomain()
+        let after = UserDefaults.standard.volatileDomain(forName: UserDefaults.registrationDomain)
+        #expect(after.count == 1 && after[key] as? Int == 5)
     }
 
     @Test func listFormatterJoinsAsProse() {
