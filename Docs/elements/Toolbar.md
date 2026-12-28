@@ -161,3 +161,42 @@ Toolbar customisation and identifiers, `ToolbarCommands`, toolbars of sheets and
 `toolbarBackground` materials, the sidebar toggle item, a real `NSToolbar` in the native host,
 the macOS scope row and suggestion menu's real look (uncapturable), the iOS field minimising on
 scroll (`searchToolbarBehavior`), suggested tokens, the keyboard's room under a presented search.
+
+## iOS bar items by placement (iOS 27.2, `ios/nav/toolbar-items`, `-principal`, `-large`, 2026-12-27)
+
+Three fixtures, two identical captures each (320 × 300, light). Read from the goldens at 2×.
+
+| What | iOS 27.2 | Ours before |
+|---|---|---|
+| A button's frame | the label and 12 either side, 36 high, at least 36 wide, 14 below the bar's top, 20 from the window's side (`ios/sheet/nav`'s probe: 116.5 × 36 at 238.5, 14) | the same |
+| The glass under it | a capsule 4.5 past the frame's sides and 4 above and below: 44 high, 15.5 from the window's side | the 36 pt frame itself |
+| A title's weight | medium: stems 1.81 pt at 17 pt (body regular 1.45, the inline title's semibold 2.07); a confirmation action semibold | regular |
+| A symbol alone | centred in the 36 pt frame (a 44 pt circle of glass), drawn at the large image scale (a plus's ink is 17.5 wide) | the symbol and 12 either side, medium scale (14 wide) |
+| A `ToolbarItemGroup` | its buttons share one capsule, 16 apart, each symbol its width and 6.75 either side (three pluses: 37 wide each, the capsule 152.5 … 304.5) | a pill each, 8 apart |
+| A principal item | centred in the bar, whatever is either side (ink 127.5 … 192 between a 44 pt and a 75 pt capsule) | centred between the two groups |
+| An inline title beside items | centred, unless the trailing glass would be nearer than about 12: then it starts 11.5 after the leading glass (at 80 after glass ending 68.5, the trailing glass at 199.5; and at 114 after 102.5 in an earlier capture) | always centred, under the items |
+| The bottom bar | frames 32 from the window's sides; the glass 48 high (6 above and below the frame), 28 above the window's bottom; the band is 86 | 20 from the sides, 36 high |
+| The glass, on white | a one-pixel rim inside its edge: 237 along the flat top, 234 along the bottom, 190 where the edge is vertical, about 223 to 236 over two pixels round the ends; the interior 249 at the top to 253 at the bottom; a shadow of 3 levels fading over 7 pt below | white at 45 %, a 6 % rim, a wider shadow |
+| The glass, on the grouped background (242) | rim 224 / 221 / 177; interior 243 to 248; a highlight line of 254 inside the top and bottom rims | |
+
+The rim is drawn as a half-point stroke whose alpha runs from 65/255 at the capsule's ends to
+18/255 over the flat part; the fill is a vertical gradient (244 to 251.5 at 58 %). The highlight
+line inside the rim is not drawn.
+
+Held: a cancellation action's title is medium on iOS 27.2 too (the `ios/sheet/nav` golden's
+"Dismiss" has 1.8 pt stems and its glass is 97.5 wide), but it stays regular here: the iOS
+text metrics record that string at the regular weight only, and regenerating that file needs
+the user's approval. The new fixtures use strings already recorded at the medium weight.
+
+Not measured: a title inside a group (kept at 12 either side), separate `ToolbarItem`s next to
+each other at one placement (kept on a capsule each, 8 apart), the distance at which a title
+leaves the centre (taken as the same 11.5), a title beside a back button, a principal item that
+does not fit between the groups, and the glass while pressed.
+
+For the symbol table: iOS 27.2's `gear` at this scale is 24.5 wide and a different drawing from
+ours (23.5), and the group's spacing implies it is 6 pt wider than `plus` (ours: 3.5); bar
+symbols are drawn heavier than ours (the plus's stroke about 2 pt against 1.5).
+
+Tier C: `ios/nav/toolbar-items` 1.97 % to 0.58 %, `ios/nav/toolbar-principal` 1.05 % to 0.64 %,
+`ios/nav/toolbar-large` 0.35 % to 0.15 %, `ios/sheet/nav` and `ios/sheet/nav-titled` 0.02 % to
+0.01 %; no other iOS fixture moved.

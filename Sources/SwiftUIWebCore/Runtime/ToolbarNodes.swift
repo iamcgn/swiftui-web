@@ -482,29 +482,31 @@ struct _ToolbarScopeRowView: View {
     }
 }
 
-/// The items of an iOS navigation bar (ios/sheet/nav, iOS 27): the leading group at the bar's
-/// leading inset, the trailing group at its trailing one, principal items centred, each
-/// button a glass pill (`_IOSBarButtonStyle`).
+/// The items of an iOS navigation bar (ios/sheet/nav, ios/nav/toolbar-*, iOS 27.2): the
+/// leading group at the bar's leading inset, the trailing group at its trailing one, principal
+/// items centred, each button on a capsule of glass (`_IOSBarButtonStyle`). The buttons of a
+/// `ToolbarItemGroup` share one capsule, 16 apart (ios/nav/toolbar-large).
 struct _IOSBarItemsView: View {
     let items: [_ToolbarItemData]
 
     private func pills(_ group: ToolbarItemPlacement.Group) -> some View {
         ForEach(Array(items.enumerated()).filter { $0.element.placement.iOSGroup == group }, id: \.offset) { entry in
-            entry.element.view
-                .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS))
-                .font(.body)
+            _IOSBarItem(item: entry.element, glass: group != .principal)
                 .fixedSize(horizontal: true, vertical: false)
-                .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
         }
     }
 
     var body: some View {
-        HStack(spacing: PlatformMetrics.navigationBarItemSpacing) {
-            pills(.leading)
-            Spacer(minLength: PlatformMetrics.navigationBarItemSpacing)
-            pills(.principal)
-            Spacer(minLength: PlatformMetrics.navigationBarItemSpacing)
-            pills(.trailing)
+        // Principal items are centred in the bar, whatever is on either side
+        // (ios/nav/toolbar-principal: centred at 160 between a 44 pt and a 75 pt capsule).
+        ZStack {
+            HStack(spacing: PlatformMetrics.navigationBarItemSpacing) {
+                pills(.leading)
+                Spacer(minLength: PlatformMetrics.navigationBarItemSpacing)
+                pills(.trailing)
+            }
+            HStack(spacing: PlatformMetrics.navigationBarItemSpacing) { pills(.principal) }
+                .frame(height: PlatformMetrics.navigationBarItemHeight)
         }
         .padding(.horizontal, PlatformMetrics.navigationBarItemInset)
         .padding(.top, PlatformMetrics.navigationBarItemTop)
@@ -513,38 +515,112 @@ struct _IOSBarItemsView: View {
     }
 }
 
-/// An iOS 26 navigation bar button: the label in the body size (semibold for a confirmation
-/// action) in a 36 pt capsule of glass (approximate: a faint rim and a soft shadow over the
-/// bar, the interior a touch lighter than what is behind it), pressed darker.
-struct _IOSBarButtonStyle: ButtonStyle {
-    let prominent: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .fontWeight(prominent ? .semibold : nil)
-            .padding(.horizontal, PlatformMetrics.navigationBarItemPadding)
-            .frame(minWidth: PlatformMetrics.navigationBarItemHeight, minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
-            .background(
-                Capsule()
-                    .fill(Color(.sRGB, white: 1, opacity: configuration.isPressed ? 0.3 : 0.45))
-                    .shadow(color: Color(.sRGB, white: 0, opacity: 0.08), radius: 4, y: 2)
-            )
-            .overlay(Capsule().strokeBorder(Color(.sRGB, white: 0, opacity: 0.06), lineWidth: 0.5))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+/// One toolbar item in an iOS bar: its buttons in the bar's style, a group's on one capsule.
+struct _IOSBarItem: View {
+    let item: _ToolbarItemData
+    var glass = true
+    var verticalOutset = PlatformMetrics.navigationBarGlassOutset.height
+
+    var body: some View {
+        let prominent = item.placement.isProminentOnIOS
+        let held = item.placement == .cancellationAction
+        Group {
+            if item.isGroup && glass {
+                HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
+                    item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, grouped: true, held: held))
+                }
+                .frame(minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
+                .background(_IOSBarGlass(pressed: false, verticalOutset: verticalOutset))
+            } else {
+                item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, held: held, verticalOutset: verticalOutset))
+            }
+        }
+        .font(.body)
+        .imageScale(.large)
+        .modifier(_ToolbarItemEnvironment(captured: item.environment))
     }
 }
 
-/// An iOS screen's bottom toolbar (`ToolbarItem(placement: .bottomBar)`): the items in a row
-/// across the bottom of the navigation stack, each in the bar's glass pills; an item that
-/// spaces itself (`HStack { Spacer(); Button }`) takes the row's free width. Unmeasured: the
-/// row sits where the search field rests (ios/search), 20 pt in from the window's sides.
+/// An iOS 27.2 bar button (ios/nav/toolbar-items, -principal, -large; ios/sheet/nav): the label
+/// in the body size, medium (semibold for a confirmation action), 12 in from the sides of a
+/// 36 pt frame at least 36 wide, on a capsule of glass that reaches 4.5 past the frame's sides
+/// and 4 above and below it (a 44 pt capsule). In a group the buttons have no capsule of their
+/// own and a symbol takes its width and 6.75 either side (a plus: 37 wide); a symbol alone
+/// is centred in the 36 pt frame.
+struct _IOSBarButtonStyle: ButtonStyle {
+    let prominent: Bool
+    var grouped = false
+    /// A cancellation action's title is medium on iOS 27.2 too (ios/sheet/nav: stems 1.8 pt),
+    /// but stays regular here until the iOS text metrics hold its strings at that weight (the
+    /// goldens' "Dismiss" is recorded regular only; Docs/elements/Toolbar.md).
+    var held = false
+    var verticalOutset = PlatformMetrics.navigationBarGlassOutset.height
+    func makeBody(configuration: Configuration) -> some View {
+        let height = PlatformMetrics.navigationBarItemHeight
+        // A bar label is one line at its own width, whatever the row offers.
+        let label = configuration.label.fontWeight(prominent ? .semibold : held ? nil : PlatformMetrics.navigationBarItemWeight)
+            .fixedSize(horizontal: true, vertical: false)
+        // A title keeps 12 either side; a symbol alone is centred in the 36 pt frame, and in a
+        // group takes its width and 6.75 either side (a title in a group is not measured: 12).
+        let image = configuration._labelIsImage
+        return Group {
+            if grouped {
+                label
+                    .padding(.horizontal, image ? PlatformMetrics.navigationBarGroupItemPadding : PlatformMetrics.navigationBarItemPadding)
+                    .frame(minHeight: height, maxHeight: height)
+            } else {
+                label
+                    .padding(.horizontal, image ? 0 : PlatformMetrics.navigationBarItemPadding)
+                    .frame(minWidth: height, minHeight: height, maxHeight: height)
+                    .background(_IOSBarGlass(pressed: configuration.isPressed, verticalOutset: verticalOutset))
+            }
+        }
+        .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// The glass under an iOS bar button, read on white and on the grouped background (iOS 27.2):
+/// a fill that is the background a little darker at the top and lighter at the bottom, a
+/// one-pixel rim inside its edge that is faint along the flat sides (18/255) and darker round
+/// the ends (to 65/255 where the edge is vertical), and a faint shadow below.
+struct _IOSBarGlass: View {
+    let pressed: Bool
+    let verticalOutset: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let end = min(0.5, proxy.size.height / 2 / max(proxy.size.width, 1))
+            let faint = PlatformMetrics.navigationBarGlassRimAlpha, dark = PlatformMetrics.navigationBarGlassRimEndAlpha
+            Capsule()
+                .fill(LinearGradient(colors: [Color(.sRGB, white: 244.0 / 255, opacity: pressed ? 0.4 : 0.58), Color(.sRGB, white: 251.5 / 255, opacity: pressed ? 0.4 : 0.58)],
+                                     startPoint: .top, endPoint: .bottom))
+                .shadow(color: Color(.sRGB, white: 0, opacity: PlatformMetrics.navigationBarGlassShadowAlpha), radius: 4, y: 3)
+                .overlay(Capsule().strokeBorder(
+                    LinearGradient(stops: [.init(color: Color(.sRGB, white: 0, opacity: dark), location: 0),
+                                           .init(color: Color(.sRGB, white: 0, opacity: faint), location: end),
+                                           .init(color: Color(.sRGB, white: 0, opacity: faint), location: 1 - end),
+                                           .init(color: Color(.sRGB, white: 0, opacity: dark), location: 1)],
+                                   startPoint: .leading, endPoint: .trailing),
+                    lineWidth: 0.5))
+        }
+        .padding(.horizontal, -PlatformMetrics.navigationBarGlassOutset.width)
+        .padding(.vertical, -verticalOutset)
+    }
+}
+
+/// An iOS screen's bottom toolbar (`ToolbarItem(placement: .bottomBar)`, ios/nav/toolbar-items,
+/// iOS 27.2): the items in a row across the bottom of the navigation stack, 32 in from the
+/// window's sides, each on the bar's glass, which is 48 high here (6 above and below the
+/// frame); an item that spaces itself (`HStack { Spacer(); Button }`) takes the row's free width.
 struct _IOSBottomBarItemsView: View {
     let items: [_ToolbarItemData]
 
     var body: some View {
         HStack(spacing: PlatformMetrics.navigationBarItemSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { entry in
+                // A bottom bar's group is its row: every button keeps its own capsule.
                 entry.element.view
-                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS))
+                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, verticalOutset: PlatformMetrics.bottomBarGlassOutset))
                     .font(.body)
                     .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
             }

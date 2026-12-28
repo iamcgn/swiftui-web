@@ -385,6 +385,35 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     private var itemsBarNodes: [ViewNode] { itemsBar?.layoutChildren ?? [] }
 
+    /// Where the leading items' glass ends and the trailing items' begins, in the stack's
+    /// coordinates (nil without such items): the bar's row is the leading items, a spacer and
+    /// the trailing items, so the spacer's edges tell.
+    private var itemsGlassEdges: (leading: CGFloat?, trailing: CGFloat?) {
+        // The shallowest spacer in the items' tree is the row's (an item's own are deeper); its
+        // frame is in the node that placed it, and so on up to this stack.
+        func firstSpacer(_ root: ViewNode) -> ViewNode? {
+            var level: [ViewNode] = [root]
+            while !level.isEmpty {
+                if let found = level.first(where: { $0 is SpacerNode }) { return found }
+                level = level.flatMap(\.structuralChildren)
+            }
+            return nil
+        }
+        guard let spacer = itemsBar.flatMap(firstSpacer) else { return (nil, nil) }
+        var rect = spacer.frame
+        var placer = spacer.layoutParent
+        while let node = placer, node !== self {
+            rect = rect.offsetBy(dx: node.frame.minX, dy: node.frame.minY)
+            placer = node.layoutParent
+        }
+        guard placer === self else { return (nil, nil) }
+        let first = rect, last = rect
+        let inset = PlatformMetrics.navigationBarItemInset, spacing = PlatformMetrics.navigationBarItemSpacing
+        let outset = PlatformMetrics.navigationBarGlassOutset.width
+        return (first.minX > inset + 0.01 ? first.minX - spacing + outset : nil,
+                last.maxX < frame.width - inset - 0.01 ? last.maxX + spacing - outset : nil)
+    }
+
     /// Mounts, updates or drops the top bar's title control (iOS) and centres it in the inline
     /// band: the title with a chevron that opens the title menu, or the rename field.
     private func layoutTitleBar(_ bar: Bar?) {
@@ -449,7 +478,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         return bottomBarShown ? PlatformMetrics.searchBandHeight : 0
     }
 
-    private var bottomBarRowWidth: CGFloat { max(0, frame.width - 2 * PlatformMetrics.navigationBarItemInset) }
+    private var bottomBarRowWidth: CGFloat { max(0, frame.width - 2 * PlatformMetrics.bottomBarItemInset) }
 
     /// Places the bottom toolbar's row in its band, above the search field's band if any (the
     /// row's pills centred where the field at rest is).
@@ -457,7 +486,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         guard bottomBarShown, band > 0 else { return }
         let y = frame.height - below - band + PlatformMetrics.searchFieldTop + (PlatformMetrics.searchFieldHeight - PlatformMetrics.navigationBarItemHeight) / 2
         for node in bottomBarNodes {
-            node.place(at: CGPoint(x: PlatformMetrics.navigationBarItemInset, y: y), anchor: .topLeading,
+            node.place(at: CGPoint(x: PlatformMetrics.bottomBarItemInset, y: y), anchor: .topLeading,
                        proposal: ProposedViewSize(width: bottomBarRowWidth, height: PlatformMetrics.navigationBarItemHeight), by: self)
         }
     }
@@ -1006,7 +1035,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)
                     list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineBaseline), secondary))
                 } else {
-                    let origin = CGPoint(x: bounds.midX - width / 2, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
+                    // Centred in the bar, unless the trailing items' glass would then be nearer
+                    // than the gap: the title then starts that gap after the leading items' glass
+                    // (ios/nav/toolbar-items, iOS 27.2: at 80 after glass ending at 68, the
+                    // trailing glass at 200; the gap at which it leaves the centre is taken to
+                    // be the same 12).
+                    var x = bounds.midX - width / 2
+                    if profile.isIOS {
+                        let edges = itemsGlassEdges, gap = PlatformMetrics.navigationBarTitleGap
+                        if let leading = edges.leading, let trailing = edges.trailing, x + width > bounds.minX + trailing - gap {
+                            x = bounds.minX + leading + gap
+                        }
+                    }
+                    let origin = CGPoint(x: x, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
                     list.append(.drawText(title, DisplayFont(font), origin: origin, color))
                 }
             }

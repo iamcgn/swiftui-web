@@ -841,6 +841,16 @@ extension PlatformMetrics {
     package static var navigationBarItemInset: CGFloat { current.navigationBarItemInset }
     package static var navigationBarItemPadding: CGFloat { current.navigationBarItemPadding }
     package static var navigationBarItemSpacing: CGFloat { current.navigationBarItemSpacing }
+    package static var navigationBarGlassOutset: CGSize { current.navigationBarGlassOutset }
+    package static var navigationBarItemWeight: Font.Weight { current.navigationBarItemWeight }
+    package static var navigationBarGroupSpacing: CGFloat { current.navigationBarGroupSpacing }
+    package static var navigationBarGroupItemPadding: CGFloat { current.navigationBarGroupItemPadding }
+    package static var navigationBarGlassRimAlpha: Double { current.navigationBarGlassRimAlpha }
+    package static var navigationBarGlassRimEndAlpha: Double { current.navigationBarGlassRimEndAlpha }
+    package static var navigationBarGlassShadowAlpha: Double { current.navigationBarGlassShadowAlpha }
+    package static var navigationBarTitleGap: CGFloat { current.navigationBarTitleGap }
+    package static var bottomBarItemInset: CGFloat { current.bottomBarItemInset }
+    package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }
     package static var navigationBackButtonInset: CGFloat { current.navigationBackButtonInset }
     package static var navigationBackButtonDiameter: CGFloat { current.navigationBackButtonDiameter }
