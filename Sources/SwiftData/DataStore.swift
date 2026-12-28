@@ -248,6 +248,11 @@ extension _StoredValue {
 class _DataStoreBacking {
     func read(_ store: _ModelStore) throws -> (rows: [PersistentIdentifier: [String: _StoredValue]], counters: [String: Int]) { ([:], [:]) }
     func write(_ store: _ModelStore) throws {}
+    /// The identifier a model shows (`persistentModelID`): the data store's own for a row it
+    /// gave one, the container's otherwise.
+    func publicIdentifier(_ local: PersistentIdentifier) -> PersistentIdentifier { local }
+    /// The container's identifier for one a model shows.
+    func localIdentifier(_ shown: PersistentIdentifier) -> PersistentIdentifier { shown }
 }
 
 /// The backing for a data store whose snapshots are `DefaultSnapshot`s (checked when it is made).
@@ -256,8 +261,24 @@ final class _DefaultSnapshotBacking<S: DataStore>: _DataStoreBacking {
     let editingState = EditingState()
     /// The data store's identifier for each of the container's rows it knows by another.
     private var outward: [PersistentIdentifier: PersistentIdentifier] = [:]
+    /// The container's identifier for each identifier of the data store's in `outward`.
+    private var inward: [PersistentIdentifier: PersistentIdentifier] = [:]
     /// The rows as the data store last saved them.
     private var saved: [PersistentIdentifier: [String: _StoredValue]] = [:]
+    /// Rows the data store holds an older copy of than `saved` says: the references a save sent
+    /// again after a remap, when that second save failed. The next save sends them again (#1229).
+    private var stale: Set<PersistentIdentifier> = []
+
+    override func publicIdentifier(_ local: PersistentIdentifier) -> PersistentIdentifier { outward[local] ?? local }
+    override func localIdentifier(_ shown: PersistentIdentifier) -> PersistentIdentifier { inward[shown] ?? shown }
+    private func remember(_ own: PersistentIdentifier, as theirs: PersistentIdentifier) {
+        if let old = outward[own] { inward[old] = nil }
+        outward[own] = theirs
+        inward[theirs] = own
+    }
+    private func forget(_ own: PersistentIdentifier) {
+        if let old = outward.removeValue(forKey: own) { inward[old] = nil }
+    }
 
     init(_ dataStore: S) { self.dataStore = dataStore }
 
@@ -274,22 +295,22 @@ final class _DefaultSnapshotBacking<S: DataStore>: _DataStoreBacking {
         // anew (and remembered) for the ones it made itself.
         var counters: [String: Int] = [:]
         for id in order where id.primaryKey == nil { counters[id.entityName] = max(counters[id.entityName] ?? 0, id.number) }
-        var inward: [PersistentIdentifier: PersistentIdentifier] = [:]
+        var toOwn: [PersistentIdentifier: PersistentIdentifier] = [:]
         for id in order.sorted(by: { ($0.entityName, $0.primaryKey ?? "") < ($1.entityName, $1.primaryKey ?? "") }) {
             if id.primaryKey == nil {
-                inward[id] = PersistentIdentifier(entityName: id.entityName, number: id.number, store: store.name)
+                toOwn[id] = PersistentIdentifier(entityName: id.entityName, number: id.number, store: store.name)
             } else {
                 let number = (counters[id.entityName] ?? 0) + 1
                 counters[id.entityName] = number
                 let own = PersistentIdentifier(entityName: id.entityName, number: number, store: store.name)
-                inward[id] = own
-                outward[own] = id
+                toOwn[id] = own
+                remember(own, as: id)
             }
         }
         var rows: [PersistentIdentifier: [String: _StoredValue]] = [:]
         for id in order {
-            guard let own = inward[id], let snapshot = snapshots[id] else { continue }
-            rows[own] = snapshot.values.mapValues { $0._remapped(inward) }
+            guard let own = toOwn[id], let snapshot = snapshots[id] else { continue }
+            rows[own] = snapshot.values.mapValues { $0._remapped(toOwn) }
         }
         saved = rows
         return (rows, counters)
@@ -310,7 +331,7 @@ final class _DefaultSnapshotBacking<S: DataStore>: _DataStoreBacking {
         }
         let sort: (PersistentIdentifier, PersistentIdentifier) -> Bool = { ($0.entityName, $0.number) < ($1.entityName, $1.number) }
         let inserted = rows.keys.filter { saved[$0] == nil }.sorted(by: sort)
-        let updated = rows.keys.filter { saved[$0] != nil && saved[$0] != rows[$0] }.sorted(by: sort)
+        let updated = rows.keys.filter { saved[$0] != nil && (saved[$0] != rows[$0] || stale.contains($0)) }.sorted(by: sort)
         let deleted = saved.keys.filter { rows[$0] == nil }.sorted(by: sort)
         guard !inserted.isEmpty || !updated.isEmpty || !deleted.isEmpty else { return }
         let request = DataStoreSaveChangesRequest(editingState: editingState,
@@ -318,17 +339,24 @@ final class _DefaultSnapshotBacking<S: DataStore>: _DataStoreBacking {
                                                   updated: updated.map { snapshot($0, rows[$0]!) },
                                                   deleted: deleted.map { snapshot($0, saved[$0]!) })
         let result = try dataStore.save(request)
+        // The data store now holds these rows as sent: what it remapped, kept under its own
+        // identifiers, even if the second save below fails.
         let remapped = Set(inserted.filter { result.remappedIdentifiers[$0] != nil })
-        for id in remapped { outward[id] = result.remappedIdentifiers[id] }
-        for id in deleted { outward[id] = nil }
+        for id in remapped { remember(id, as: result.remappedIdentifiers[id]!) }
+        for id in deleted { forget(id) }
         saved = rows
+        stale.subtract(updated)
+        stale.subtract(deleted)
         // Models that refer to one the data store just gave an identifier of its own still name
-        // the old one in what it stored: they go again as updates naming the new one.
+        // the old one in what it stored: they go again as updates naming the new one. Until that
+        // save succeeds they count as unsaved, so a retry sends them again.
         guard !remapped.isEmpty else { return }
         let referring = rows.keys.filter { id in rows[id]!.values.contains { $0._refers(to: remapped) } }.sorted(by: sort)
         guard !referring.isEmpty else { return }
+        stale.formUnion(referring)
         _ = try dataStore.save(DataStoreSaveChangesRequest(editingState: editingState, inserted: [],
                                                            updated: referring.map { snapshot($0, rows[$0]!) }, deleted: []))
+        stale.subtract(referring)
     }
 }
 
