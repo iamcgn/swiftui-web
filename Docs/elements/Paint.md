@@ -333,9 +333,18 @@ A drop shadow of a text's style is moved the way a view's is on both platforms (
 own is moved up on a Mac). Left over: on the Mac the white inner shadow of the fifth cell
 stops about 7 pt above the baseline on Apple's side and runs on in ours (2,506 pixels of
 that cell); glyph edge pixels under inner shadows and beside translucent glyphs (600 to 850
-pixels a cell, by up to 36 levels). Not measured: a style with shadows given to a text by
-the view's `foregroundStyle` (ours: the base style, as before), a drop under an inner
+pixels a cell, by up to 36 levels). Not measured: a drop under an inner
 shadow, underlines, several lines, other sizes.
+
+From the view (macOS 27.0.1, `paint/shadow-text-view`, 2026-12-28, captured twice,
+identical): the same style given by the view's `foregroundStyle` casts the same shadows from
+the glyphs, and the colour is not black but the colour with every channel squared: grey 128
+is drawn 64, (51, 102, 153) is (10, 41, 92), blue (0, 73, 255), red (255, 12, 14), green
+(11, 155, 31), orange (255, 78, 6). A gradient under the shadow is drawn as given. Before,
+ours drew the base style with no shadow (11.33 % of the first four-cell capture off); now
+0.10 %. Six colour cells and the gradient cell are within 5 levels everywhere; the inner
+shadow cell differs at glyph edges as the text's own does. Not measured: an iPhone (ours:
+the shadows, the colour as given), a hierarchical level or material under the shadows.
 
 ### Other bases, and three shadows (macOS 27.0.1, `paint/shadow-bases`, 2026-12-27)
 

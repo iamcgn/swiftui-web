@@ -1326,7 +1326,9 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     ///   shape's own is moved up on a Mac); under glyphs that are not opaque it is not seen
     ///   through them.
     /// - An inner shadow is a symbol's: at its radius, of the moved outside alone.
-    private func paintShadowed(_ text: String, font: DisplayFont, origin: CGPoint, style: any _ShadowedStyle, bounds: CGRect, inherited: RGBA, into list: inout DisplayList) {
+    /// - A style the text takes from the view (`own` false) casts the same shadows; on a Mac
+    ///   its colour is drawn with every channel squared (`paint/shadow-text-view`).
+    private func paintShadowed(_ text: String, font: DisplayFont, origin: CGPoint, style: any _ShadowedStyle, own: Bool, bounds: CGRect, inherited: RGBA, into list: inout DisplayList) {
         let environment = environment
         let black = RGBA(red: 0, green: 0, blue: 0, alpha: 1)
         var root: any ShapeStyle = style._shadowBase
@@ -1336,7 +1338,11 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let fill: RGBA = root is ForegroundStyle ? inherited : root is HierarchicalShapeStyle ? root.resolveColor(in: environment)
             : root._asColor.map { color in
                 let resolved = color.resolve(in: environment)
-                return environment.platformProfile.isIOS ? resolved : RGBA(red: 0, green: 0, blue: 0, alpha: resolved.alpha)
+                if environment.platformProfile.isIOS { return resolved }
+                // The view's style keeps its colour with every channel squared (measured:
+                // grey 128 is 64, (51, 102, 153) is (10, 41, 92), system red (255, 12, 14)).
+                return own ? RGBA(red: 0, green: 0, blue: 0, alpha: resolved.alpha)
+                    : RGBA(red: resolved.red * resolved.red, green: resolved.green * resolved.green, blue: resolved.blue * resolved.blue, alpha: resolved.alpha)
             } ?? inherited
         func glyphs(_ list: inout DisplayList) {
             if let gradient { list.append(.drawTextGradient(text, font, origin: origin, gradient)) } else { list.append(.drawText(text, font, origin: origin, fill)) }
@@ -1447,7 +1453,11 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                 if let shadowed = (runGradients.indices.contains(run) ? runGradients[run] : nil) as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
                     // The text's own style with shadows: the glyphs cast them, and a colour
                     // under them is black at its opacity (`paint/shadow-text`).
-                    paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, bounds: bounds, inherited: color, into: &runList)
+                    paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: true, bounds: bounds, inherited: color, into: &runList)
+                } else if own == nil, context.foregroundOverride == nil, let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
+                    // The view's foreground style with shadows: the glyphs cast them too, in the
+                    // style's own colour (`paint/shadow-text-view`).
+                    paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: false, bounds: bounds, inherited: color, into: &runList)
                 } else if let gradient = own ?? inheritedGradient, colors.indices.contains(run) ? colors[run] == nil : true {
                     runList.append(.drawTextGradient(fragment.text, font, origin: origin, gradient))
                 } else {
