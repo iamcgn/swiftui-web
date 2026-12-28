@@ -630,10 +630,11 @@ extension CALayer {
     public func removeAnimation(forKey key: String) {
         guard let entry = explicitAnimations.removeValue(forKey: key) else { return }
         entry.group.removeFromLayers()
+        // One that already finished told its delegate then (and gave up its completion).
+        let running = entry.group.completion != nil
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
-        // One that already finished told its delegate then.
-        if !entry.group.isFinished { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
+        if running { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
         setNeedsDisplay()
     }
 

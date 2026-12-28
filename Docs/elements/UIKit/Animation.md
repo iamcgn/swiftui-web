@@ -208,6 +208,23 @@ does, so only the velocity's part in the plane shows: the speed times the latitu
 none at a right angle. Open: depth itself (`preservesDepth`, `emitterZPosition`,
 `zAcceleration` and a range that spreads in a cone rather than a fan).
 
+## CAReplicatorLayer (2026-12-28)
+
+A replicator draws its sublayers `instanceCount` times (none at 0 or below), modelled on Core
+Animation's documented behaviour, not measured. Instance 0 is the sublayers as they are; each
+instance after it takes the one before through `instanceTransform` about the centre of the
+replicator's bounds, before the replicator's own `sublayerTransform`, so a twelfth of a turn and
+a count of 12 ring a spinner's spokes round the middle. Each instance's colour multiplies what
+it draws (a colour-matrix group, plus an opacity group for its alpha): `instanceColor` for the
+first, with `instanceRedOffset`, `instanceGreenOffset`, `instanceBlueOffset` and
+`instanceAlphaOffset` added once more for each instance after it and clamped to 0…1; an instance
+whose alpha reaches 0 isn't drawn. Each instance shows its sublayers' animations
+`instanceDelay` seconds later than the one before, on the replicator's clock, so before an
+instance's time reaches an animation's start that instance shows the model (or the first frame,
+filling backwards). The copies are drawn only: hit testing and the layer tree hold the sublayers
+once, and `preservesDepth` is kept but the instances are drawn flat in order, last on top.
+Instance properties change at once rather than animating.
+
 ## CADisplayLink (2026-10-09)
 
 `Layers/CADisplayLink.swift`. `CADisplayLink(target:handler:)` and `CADisplayLink(handler:)`

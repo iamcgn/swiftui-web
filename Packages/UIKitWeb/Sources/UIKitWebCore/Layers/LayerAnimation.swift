@@ -310,6 +310,10 @@ final class UIViewAnimationGroup {
     /// runs again.
     var heldSince: Double?
 
+    /// While a replicator draws one of its later instances: how many seconds of the root clock
+    /// that instance runs behind (CAReplicatorLayer.instanceDelay), 0 otherwise.
+    static var instanceLag: Double = 0
+
     /// `layer`'s local time jumped (its clock changed): its part of the group moves with it.
     func shift(by seconds: Double, for layer: CALayer) {
         guard !isFrozen else { return }
@@ -447,7 +451,9 @@ final class UIViewAnimationGroup {
     /// layer's own value, which an additive entry adds to).
     func presented(_ layer: CALayer, _ property: AnimatableProperty, model: AnimatableValue? = nil) -> AnimatableValue? {
         guard let entry = entries.first(where: { $0.layer === layer && $0.property == property }) else { return nil }
-        let time = elapsed(for: layer)
+        // A replicator's later instance shows the animation as it stood `instanceLag` root
+        // seconds ago, on the layer's clock.
+        let time = elapsed(for: layer) - (Self.instanceLag != 0 ? Self.instanceLag * layer.effectiveSpeed : 0)
         if !fillsBackwards, time < delay { return nil }
         if playsBackwards, !fillsForwards, backwardTime(at: time) > totalDuration { return nil }
         // The entry's own window of the cycle, eased by its curve (or the group's).

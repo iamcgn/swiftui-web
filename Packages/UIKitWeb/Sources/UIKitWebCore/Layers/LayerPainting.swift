@@ -213,8 +213,12 @@ extension CALayer {
         // The sublayer transform applies about the layer's anchor in its bounds.
         let sublayers = sublayerTransform.isIdentity ? nil
             : sublayerTransform.about(CGPoint(x: rect.minX + rect.width * anchorPoint.x, y: rect.minY + rect.height * anchorPoint.y))
-        for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
-            layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
+        if let replicator = self as? CAReplicatorLayer {
+            replicator.paintInstances(into: &list, context: child, rect: rect, sublayerTransform: sublayers, style: effective)
+        } else {
+            for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+                layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
+            }
         }
         if masksToBounds { list.append(.restore) }
         if borderWidth > 0, let color = border, color.alpha > 0 {
