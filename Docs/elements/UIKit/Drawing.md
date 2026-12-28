@@ -186,8 +186,8 @@ overrides `draw(in:)` draws that too, in place of nothing (its view's `draw(_:)`
 The drawing is the layer's content: under its sublayers and border, hidden by `contents` when
 that is set. When only the size changes the drawing is kept and stretched to the new bounds
 (only the `resize` gravity stretches; the others keep its size), unless
-`needsDisplayOnBoundsChange` draws it again at the new size; a repaint the layer asks for
-for another reason, in the same frame, draws it again too. Such a layer also lays out its
+`needsDisplayOnBoundsChange` draws it again at the new size; any other repaint the layer
+asks for in the same frame draws it again too. Such a layer also lays out its
 sublayers before it paints whenever its size changes, a sublayer is added or taken away, or
 `setNeedsLayout()` asks: `layoutSublayers()`, whose default asks the delegate's
 `layoutSublayers(of:)` (`layoutIfNeeded()` runs it at once, and `needsLayout()` says whether it
