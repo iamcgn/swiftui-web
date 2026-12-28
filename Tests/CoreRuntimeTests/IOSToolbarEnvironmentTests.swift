@@ -85,7 +85,8 @@ import SwiftUIWebHeadless
         let delete = try #require(element(r, "Delete all"))
         #expect(delete.frame.minY > size.height - PlatformMetrics.searchBandHeight)
         #expect(delete.frame.maxY < size.height)
-        #expect(delete.frame.maxX > size.width - PlatformMetrics.navigationBarItemInset - 1)
+        // 32 in from the window's side (ios/nav/toolbar-items, iOS 27.2).
+        #expect(delete.frame.maxX > size.width - PlatformMetrics.bottomBarItemInset - 1)
 
         r.activate(semanticsIdentifier: delete.identifier)
         r.layout(in: size)
