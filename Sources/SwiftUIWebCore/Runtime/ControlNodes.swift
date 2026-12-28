@@ -461,18 +461,6 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func black(_ alpha: Double) -> RGBA { environment._ink(alpha) }
 
     private var rightToLeft: Bool { environment.layoutDirection == .rightToLeft }
-
-    /// How many steps a stepped slider draws a dot for: nil past `limit`. The count is checked
-    /// as a Double before it becomes an Int, since a very fine step (1e-10 over 0...1) has more
-    /// steps than an Int holds on wasm32 and converting that traps (#1128).
-    private func stepCount(limit: Int = 200) -> Int? {
-        guard let step = view.step, step > 0 else { return nil }
-        let span = view.range.upperBound - view.range.lowerBound
-        guard span > 0 else { return nil }
-        let steps = (span / step).rounded()
-        guard steps.isFinite, steps >= 1, steps <= Double(limit) else { return nil }
-        return Int(steps)
-    }
     /// Where a rectangle of the plan is drawn: mirrored in the node right to left, as the
     /// system mirrors the placed children.
     private func visual(_ rect: CGRect) -> CGRect {
@@ -757,6 +745,18 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     }
 
     private var rightToLeft: Bool { environment.layoutDirection == .rightToLeft }
+
+    /// How many steps a stepped slider draws a dot for: nil past `limit`. The count is checked
+    /// as a Double before it becomes an Int, since a very fine step (1e-10 over 0...1) has more
+    /// steps than an Int holds on wasm32 and converting that traps (#1128).
+    private func stepCount(limit: Int = 200) -> Int? {
+        guard let step = view.step, step > 0 else { return nil }
+        let span = view.range.upperBound - view.range.lowerBound
+        guard span > 0 else { return nil }
+        let steps = (span / step).rounded()
+        guard steps.isFinite, steps >= 1, steps <= Double(limit) else { return nil }
+        return Int(steps)
+    }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
