@@ -114,7 +114,9 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             if bottomBar {
                 // The selected tab takes `tint(_:)` when set, as UIKit's tab bar takes tintColor.
                 let tint: Color = selected ? (environment._tint ?? .accentColor) : .primary
-                text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: .medium)).foregroundStyle(tint))
+                // The selected tab's label is semibold, the others medium (ios/tabs/basic against
+                // ios/tabs/second: the same label has about 11 % more ink selected).
+                text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: selected ? .semibold : .medium)).foregroundStyle(tint))
                 // A tab bar draws the filled variant of its symbols (ios/tabs/badges: house.fill, bell.fill, envelope.fill).
                 let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize)).foregroundStyle(tint).symbolVariant(.fill))
                 if index < icons.count {

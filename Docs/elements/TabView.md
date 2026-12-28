@@ -92,3 +92,14 @@ measured (no iOS 26.0 capture of four tabs). `IOSTabBarWidthTests` cover the ari
 The page style's slide animation and the dots' background, badges on list rows, the bar's focus
 ring, keyboard access to the bar without focusing it, the hidden tabs' retained state, the
 macOS 26.6 segment look (the raised white selection; the 26.2 goldens stay).
+
+## The selected tab's label weight (iOS 27.2, 2026-12-28)
+
+Read from the existing goldens `ios/tabs/basic` (Home selected) and `ios/tabs/second` (Search
+selected): the same 10 pt label has about 11 % more ink selected than unselected ("Home" 295
+against 266, "Search" 354 against 319, summed over the label's rows) and is half a pixel wider.
+The selected label is semibold, the others medium; ours drew every label medium. With the
+strings recorded at semibold (iOS text metrics, 12 entries), ours has the same ink as Apple's
+for both selected labels (295.3 and 353.5). Frames exact; the pixel figures, which count pixels
+off by more than 32, do not see it (0.45 % → 0.46 % and 0.44 %).
+
