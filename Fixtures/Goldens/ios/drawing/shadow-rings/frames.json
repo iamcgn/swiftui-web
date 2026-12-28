@@ -1,0 +1,75 @@
+{
+  "fixture" : "ios\/drawing\/shadow-rings",
+  "frames" : {
+    "border" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 140,
+      "y" : 140
+    },
+    "capsule" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 300,
+      "y" : 145
+    },
+    "dashed" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 220,
+      "y" : 140
+    },
+    "ellipse" : {
+      "height" : 30,
+      "width" : 60,
+      "x" : 40,
+      "y" : 145
+    },
+    "far" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 380,
+      "y" : 60
+    },
+    "filled" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 400,
+      "y" : 140
+    },
+    "group" : {
+      "height" : 180,
+      "width" : 460,
+      "x" : 10,
+      "y" : 30
+    },
+    "near" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 300,
+      "y" : 60
+    },
+    "six" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 140,
+      "y" : 60
+    },
+    "thick" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 220,
+      "y" : 60
+    },
+    "thin" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 60,
+      "y" : 60
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 480
+  }
+}

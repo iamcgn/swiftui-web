@@ -246,7 +246,9 @@ One did not: `size(width:height:anchor:)` places the path it makes by the path's
 not by the size's rectangle. `Circle().size(width: 40, height: 30, anchor: .bottomTrailing)`
 in 80 by 60 is the 30 pt circle touching the trailing and bottom edges (ours left 5 pt, the
 circle centred in a 40 pt wide rectangle), and with `.topLeading` it starts at the leading
-edge; a capsule, whose path fills its rectangle, is where it was. Not measured: iOS.
+edge; a capsule, whose path fills its rectangle, is where it was. On an iPhone (iOS 27.2,
+`ios/drawing/composed-forms`, the same views, 2026-12-28, captured twice, identical) the same:
+exact frames, 0.04 % of pixels with nothing changed.
 
 ## Not yet covered
 

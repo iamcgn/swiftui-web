@@ -1,0 +1,21 @@
+{
+  "fixture" : "dark\/charts",
+  "frames" : {
+    "bars" : {
+      "height" : 168,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "lines" : {
+      "height" : 168,
+      "width" : 288,
+      "x" : 16,
+      "y" : 196
+    }
+  },
+  "size" : {
+    "height" : 380,
+    "width" : 320
+  }
+}

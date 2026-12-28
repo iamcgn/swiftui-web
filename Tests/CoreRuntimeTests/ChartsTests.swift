@@ -41,6 +41,70 @@ import Charts
         return (runtime, runtime.render(scale: 2).commands)
     }
 
+    /// `ios/charts/bar`, `ios/charts/titles`: an iPhone's labels are the Mac's 11 pt, and a
+    /// title's strip is its line rounded up with nothing added (32.5 pt take 33).
+    @Test func chartsOnAnIPhone() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Chart { BarMark(x: .value("X", "a"), y: .value("Y", 2)) })
+        runtime.layout(in: CGSize(width: 320, height: 240))
+        let texts = runtime.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("drawText") }
+        #expect(!texts.isEmpty && texts.allSatisfy { $0.contains("system 11 ") }, "\(texts)")
+        var rect = CGRect(x: 0, y: 0, width: 288, height: 120)
+        var configuration = _AxisConfiguration()
+        configuration.labelPosition = .top
+        _ = _AxisTitleSlot(axis: .horizontal, configuration: configuration, size: CGSize(width: 60, height: 32.5), yAxisLeading: false, padded: false, taking: &rect)
+        #expect(rect == CGRect(x: 0, y: 41, width: 288, height: 79))
+    }
+
+    /// `dark/charts`, `ios/dark/charts`: a mark without a series keeps (0, 122, 255) in the
+    /// dark on a Mac and takes the system's blue on an iPhone; the grid's dashes are 3 pt on
+    /// a Mac and 2 pt on an iPhone (`ios/charts/bar`).
+    @Test func plainMarksInTheDarkAndTheGridsDashes() {
+        func commands(_ profile: PlatformProfile, _ scheme: ColorScheme) -> [String] {
+            var environment = EnvironmentValues()
+            environment.platformProfile = profile
+            environment.colorScheme = scheme
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Chart { BarMark(x: .value("X", "a"), y: .value("Y", 2)) })
+            runtime.layout(in: CGSize(width: 320, height: 240))
+            return runtime.render(scale: 2).commands.map(\.description)
+        }
+        func bar(_ list: [String]) -> String { list.first { $0.hasPrefix("fill") && $0.contains("#00") } ?? "" }
+        let mac = commands(.macOS, .dark), phone = commands(.iOS, .dark), light = commands(.iOS, .light)
+        #expect(bar(mac).contains("#007AFF"), "\(bar(mac))")
+        #expect(bar(light).contains("#007AFF"), "\(bar(light))")
+        #expect(!bar(phone).isEmpty && !bar(phone).contains("#007AFF"), "\(bar(phone))")
+        #expect(mac.contains { $0.contains("dash=[3,3]") }, "\(mac.filter { $0.contains("dash") }.prefix(2))")
+        #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
+    }
+
+    /// `ios/charts/sideways-bands`, `ios/charts/legends`: on an iPhone a band's label inside
+    /// the plot takes 20.5 pt of the band (20 on a Mac), so the bar in what is left is thinner,
+    /// and the x labels under a plot that ends between pixels are set down to the next one.
+    @Test func bandsWithTheirLabelsInsideOnAnIPhone() {
+        func bar(block: CGFloat?) -> (top: CGFloat, thickness: CGFloat, band: CGFloat)? {
+            let configuration = _ChartConfiguration()
+            var model = _ChartModel(records: records {
+                BarMark(x: .value("Sales", 30), y: .value("Month", "Jan"))
+                BarMark(x: .value("Sales", 55), y: .value("Month", "Feb"))
+                BarMark(x: .value("Sales", 80), y: .value("Month", "Mar"))
+            }, configuration: configuration)
+            var geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 304, height: 140), labelHeight: 15, labelWidth: { _ in 20 })
+            if let block { geometry.insideBlock = block }
+            let plot = geometry.plot
+            guard let extent = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: .category("Jan"), dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
+            return (min(extent.0, extent.1) - plot.minY, abs(extent.1 - extent.0), plot.height / 3)
+        }
+        // The label's 20 pt and 70 % of the rest on a Mac, 20.5 pt and 70 % of the rest on an iPhone.
+        let mac = bar(block: nil), phone = bar(block: 20.5)
+        #expect(mac.map { abs($0.thickness - 0.7 * ($0.band - 20)) < 1e-6 && abs($0.top - 20 - 0.15 * ($0.band - 20)) < 1e-6 } == true, "\(String(describing: mac))")
+        #expect(phone.map { abs($0.thickness - 0.7 * ($0.band - 20.5)) < 1e-6 && abs($0.top - 20.5 - 0.15 * ($0.band - 20.5)) < 1e-6 } == true, "\(String(describing: phone))")
+    }
+
     /// `charts/dodge-sides`: dodged marks stack with their own group only.
     @Test func dodgedMarksStackInTheirGroup() {
         let bars = _ChartModel(records: records {

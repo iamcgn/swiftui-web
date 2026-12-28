@@ -42,5 +42,19 @@ public enum IOSDrawingFixtures {
         }
     }
 
-    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy]
+    /// The Mac's drawing and lazy grid fixtures on an iPhone, the same views: a fixture named
+    /// `ios/drawing/x` draws what the Mac's `x` does (`canvas-shadow` is `canvas/shadow`).
+    public static let angularSweeps = Fixture("ios/drawing/angular-sweeps", size: GradientFixtures.angularSweeps.size) { GradientFixtures.angularSweeps.content() }.platform(.iOS)
+    public static let gradientForms = Fixture("ios/drawing/gradient-forms", size: GradientFixtures.forms.size) { GradientFixtures.forms.content() }.platform(.iOS)
+    public static let composedForms = Fixture("ios/drawing/composed-forms", size: ShapeFixtures.composedForms.size) { ShapeFixtures.composedForms.content() }.platform(.iOS)
+    public static let gradientStrokes = Fixture("ios/drawing/gradient-strokes", size: CanvasFixtures.gradientStrokes.size) { CanvasFixtures.gradientStrokes.content() }.platform(.iOS)
+    public static let canvasShadow = Fixture("ios/drawing/canvas-shadow", size: CanvasFixtures.shadow.size) { CanvasFixtures.shadow.content() }.platform(.iOS)
+    public static let shadowRings = Fixture("ios/drawing/shadow-rings", size: EffectsFixtures.shadowRings.size) { EffectsFixtures.shadowRings.content() }.platform(.iOS)
+    public static let shadowStrokes = Fixture("ios/drawing/shadow-strokes", size: EffectsFixtures.shadowStrokes.size) { EffectsFixtures.shadowStrokes.content() }.platform(.iOS)
+    public static let shadowBases = Fixture("ios/drawing/shadow-bases", size: PaintFixtures.shadowBases.size) { PaintFixtures.shadowBases.content() }.platform(.iOS)
+    public static let layerForms = Fixture("ios/drawing/layer-forms", size: PaintFixtures.layerForms.size) { PaintFixtures.layerForms.content() }.platform(.iOS)
+    public static let gridAdaptiveUnbounded = Fixture("ios/lazy/grid-adaptive-unbounded", size: LazyPinnedFixtures.gridAdaptiveUnbounded.size) { LazyPinnedFixtures.gridAdaptiveUnbounded.content() }.platform(.iOS)
+    public static let gridUnboundedSections = Fixture("ios/lazy/grid-unbounded-sections", size: LazyPinnedFixtures.gridUnboundedSections.size) { LazyPinnedFixtures.gridUnboundedSections.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections]
 }

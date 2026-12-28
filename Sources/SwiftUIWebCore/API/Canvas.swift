@@ -434,9 +434,11 @@ public struct GraphicsContext {
             return box
         }
         // SwiftUI's renderer draws a canvas: the shadow of one simple shape blurs half as wide
-        // (`PaintContext.rasterized`, `canvas/shadow`).
+        // (`PaintContext.rasterized`, `canvas/shadow`). An iPhone's blurs it at the radius
+        // like any other drawing's (iOS 27.2, `ios/drawing/canvas-shadow`: 3.05 % of pixels
+        // with the Mac's rule, 0.00 % without).
         let narrow = split == stages.endIndex && effects.contains { if case .shadow = $0 { return true } else { return false } }
-            && PaintContext.drawsOneSimpleShape(inner.commands)
+            && PaintContext.drawsOneSimpleShape(inner.commands) && !recorder.environment.platformProfile.isIOS
         var begins: [DisplayCommand] = []
         for effect in effects.reversed() {
             begins.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: narrow ? PaintContext.simpleStrokeWidth(inner.commands) : nil))

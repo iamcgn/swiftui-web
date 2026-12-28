@@ -283,7 +283,14 @@ More rings (macOS 27.0.1, `effects/shadow-ring-styles`, 2026-12-28, eight circle
 drawing group, captured twice, identical): a stroke with a gradient, a half-clear stroke, a
 half-clear shadow colour and a shadow moved by an offset take the same factor, and widths
 over sigma of a sixth, a half, 12 and 16 follow the fitted curve. Ours: 0.00 % of pixels with
-nothing changed. Not measured: symbols at other sizes, an iPhone.
+nothing changed. Not measured: symbols at other sizes.
+
+On an iPhone (iOS 27.2, `ios/drawing/canvas-shadow`, `ios/drawing/shadow-rings`,
+`ios/drawing/shadow-strokes`, the same views, 2026-12-28, each captured twice, identical) the
+renderer has no faster way: the shadow of a filled rectangle, rounded rectangle or circle and
+of a circle's stroke, in a `Canvas` and in a `drawingGroup`, blurs at its radius like any
+other drawing's. Ours kept the Mac's halved blur there: canvas-shadow 3.05 to 0.00 % of
+pixels, shadow-rings 1.97 to 0.58 %; shadow-strokes 0.22 % (0.20 before).
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
@@ -326,7 +333,8 @@ Captured twice, identical, through SwiftUI's rasteriser. Changed to follow it:
 Matched as they were: a guide on a mask's only view, a mask larger than its content (the
 content's own extent is all there is to show), a mask on a mask, a mask over and under an
 overlay, and the view form with an offset shape. Tier A exact; Tier C 4.52 % before, 0.17 %
-after. Not measured: an iPhone.
+after. On an iPhone (iOS 27.2, `ios/drawing/layer-forms`, the same views, 2026-12-28,
+captured twice, identical) the same: exact frames, 0.01 % of pixels with nothing changed.
 
 Effects around a mask over two elements (macOS 27.0.1, `effects/mask-effects`, 2026-12-27,
 captured twice, identical): a shadow set outside a mask is each element's own. A red and a
