@@ -37,6 +37,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         /// text's leading edge (ios/list/separator-leading); nil for the style's own edges.
         package var separatorLeading: CGFloat?
         package var separatorTrailing: CGFloat?
+        package var separatorLeadingIsExplicit = false
         /// A line at the cell's top: the section's top separator, drawn only when asked for.
         package var topSeparator: Bool = false
         package var topSeparatorTint: Color?
@@ -382,8 +383,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             elements[index].separatorTrailing = dimensions[explicit: .listRowSeparatorTrailing]
             if let leading = dimensions[explicit: .listRowSeparatorLeading] {
                 elements[index].separatorLeading = leading
+                elements[index].separatorLeadingIsExplicit = true
             } else if PlatformMetrics.listSeparatorStartsAtText, let text = element.node.descendants(where: { $0 is TextNode }).first {
-                elements[index].separatorLeading = text.frameInRoot.minX - element.node.frameInRoot.minX
+                // From the row's leading edge, which is its right one right to left (ios/list/rtl).
+                elements[index].separatorLeading = environment.layoutDirection == .rightToLeft
+                    ? element.node.frameInRoot.maxX - text.frameInRoot.maxX
+                    : text.frameInRoot.minX - element.node.frameInRoot.minX
             }
         }
     }
@@ -534,14 +539,30 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         // Separators first: below each element that has one, from its content's leading edge to
         // the style's trailing margin; none next to a selected row, and a row background covers
         // its own (list/modifiers).
+        // The list paints these itself, so it mirrors them itself right to left (layout/rtl-list,
+        // ios/list/rtl): separators, and the disclosure chevrons below.
+        let rightToLeft = environment.layoutDirection == .rightToLeft
+        let mirrorAxis = layoutMinX + layoutMaxX
+        func visual(_ rect: CGRect) -> CGRect {
+            rightToLeft ? CGRect(x: mirrorAxis - rect.maxX, y: rect.minY, width: rect.width, height: rect.height) : rect
+        }
+        func visual(_ path: Path) -> Path {
+            rightToLeft ? path.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * context.origin.x + mirrorAxis, ty: 0)) : path
+        }
         for (index, element) in elements.enumerated() where element.separator {
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
-            let x = element.contentFrame.minX + (element.separatorLeading ?? 0)
+            var x = element.contentFrame.minX + (element.separatorLeading ?? 0)
+            // macOS right to left: every line runs margin to margin, whatever the row's depth or
+            // the outline's indent (layout/rtl-list: 16 to 304; left to right list/outline
+            // starts them at the row's text).
+            if rightToLeft, !environment.platformProfile.isIOS, !element.separatorLeadingIsExplicit {
+                x = layoutMinX + profile.separatorTrailing
+            }
             let maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
-            list.append(.fillRect(context.absoluteRect(line), color))
+            list.append(.fillRect(context.absoluteRect(visual(line)), color))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
@@ -549,7 +570,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let x = profile.cards ? layoutMinX + profile.margin : element.contentFrame.minX
             let trailing = profile.cards ? profile.margin : profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.minY, width: max(0, layoutMaxX - trailing - x), height: PlatformMetrics.listSeparatorThickness)
-            list.append(.fillRect(context.absoluteRect(line), color))
+            list.append(.fillRect(context.absoluteRect(visual(line)), color))
         }
         // Every other row of an alternating list is filled edge to edge (list/alternating).
         if profile.alternatesRowBackgrounds {
@@ -575,7 +596,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 if PlatformMetrics.disclosureChevronTrailing {
                     let path = _DisclosureChevronShape.trailingPath(maxX: context.origin.x + element.contentFrame.maxX, midY: context.origin.y + element.frame.midY,
                                                                     isExpanded: row.isExpanded)
-                    list.append(.strokePath(path, style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round), environment._ink(1)))
+                    list.append(.strokePath(visual(path), style: StrokeStyle(lineWidth: PlatformMetrics.disclosureChevronStroke, lineCap: .round, lineJoin: .round), environment._ink(1)))
                 }
                 // The disclosure chevron: 1 pt grey, pointing right, or down while expanded.
                 let centre = CGPoint(x: context.origin.x + PlatformMetrics.listOutlineChevronCentre + CGFloat(row.depth) * PlatformMetrics.listOutlineLevelIndent,
@@ -592,7 +613,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y + size.height / 2))
                 }
                 if !PlatformMetrics.disclosureChevronTrailing {
-                    list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
+                    list.append(.strokePath(visual(chevron), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round), environment._ink(PlatformMetrics.listOutlineChevronAlpha)))
                 }
             }
             if element.kind == .row, let background = backgrounds[ObjectIdentifier(element.node)] {
@@ -642,7 +663,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 chevron.move(to: CGPoint(x: right - size.width, y: midY - size.height / 2))
                 chevron.addLine(to: CGPoint(x: right, y: midY))
                 chevron.addLine(to: CGPoint(x: right - size.width, y: midY + size.height / 2))
-                list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
+                // Right to left it is at the row's left end, pointing left (ios/nav/rtl).
+                list.append(.strokePath(visual(chevron), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round), (environment._isDark ? PlatformMetrics.listLinkChevronColorDark : PlatformMetrics.listLinkChevronColor).multiplyingAlpha(by: PlatformMetrics.listLinkChevronAlpha * (link.isDisabledLink ? PlatformMetrics.disabledLinkRowOpacity : 1))))
             }
         }
         // Rows removed under an animation linger as ghosts until their transition ends.

@@ -1,0 +1,57 @@
+{
+  "fixture" : "paint\/shadow-text",
+  "frames" : {
+    "text0" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 5,
+      "y" : 5
+    },
+    "text1" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 135,
+      "y" : 5
+    },
+    "text2" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 265,
+      "y" : 5
+    },
+    "text3" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 395,
+      "y" : 5
+    },
+    "text4" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 5,
+      "y" : 85
+    },
+    "text5" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 135,
+      "y" : 85
+    },
+    "text6" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 265,
+      "y" : 85
+    },
+    "text7" : {
+      "height" : 70,
+      "width" : 120,
+      "x" : 395,
+      "y" : 85
+    }
+  },
+  "size" : {
+    "height" : 160,
+    "width" : 520
+  }
+}

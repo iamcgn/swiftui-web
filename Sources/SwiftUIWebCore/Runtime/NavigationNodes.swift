@@ -385,6 +385,35 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     private var itemsBarNodes: [ViewNode] { itemsBar?.layoutChildren ?? [] }
 
+    /// Where the leading items' glass ends and the trailing items' begins, in the stack's
+    /// coordinates (nil without such items): the bar's row is the leading items, a spacer and
+    /// the trailing items, so the spacer's edges tell.
+    private var itemsGlassEdges: (leading: CGFloat?, trailing: CGFloat?) {
+        // The shallowest spacer in the items' tree is the row's (an item's own are deeper); its
+        // frame is in the node that placed it, and so on up to this stack.
+        func firstSpacer(_ root: ViewNode) -> ViewNode? {
+            var level: [ViewNode] = [root]
+            while !level.isEmpty {
+                if let found = level.first(where: { $0 is SpacerNode }) { return found }
+                level = level.flatMap(\.structuralChildren)
+            }
+            return nil
+        }
+        guard let spacer = itemsBar.flatMap(firstSpacer) else { return (nil, nil) }
+        var rect = spacer.frame
+        var placer = spacer.layoutParent
+        while let node = placer, node !== self {
+            rect = rect.offsetBy(dx: node.frame.minX, dy: node.frame.minY)
+            placer = node.layoutParent
+        }
+        guard placer === self else { return (nil, nil) }
+        let first = rect, last = rect
+        let inset = PlatformMetrics.navigationBarItemInset, spacing = PlatformMetrics.navigationBarItemSpacing
+        let outset = PlatformMetrics.navigationBarGlassOutset.width
+        return (first.minX > inset + 0.01 ? first.minX - spacing + outset : nil,
+                last.maxX < frame.width - inset - 0.01 ? last.maxX + spacing - outset : nil)
+    }
+
     /// Mounts, updates or drops the top bar's title control (iOS) and centres it in the inline
     /// band: the title with a chevron that opens the title menu, or the rename field.
     private func layoutTitleBar(_ bar: Bar?) {
@@ -449,7 +478,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         return bottomBarShown ? PlatformMetrics.searchBandHeight : 0
     }
 
-    private var bottomBarRowWidth: CGFloat { max(0, frame.width - 2 * PlatformMetrics.navigationBarItemInset) }
+    private var bottomBarRowWidth: CGFloat { max(0, frame.width - 2 * PlatformMetrics.bottomBarItemInset) }
 
     /// Places the bottom toolbar's row in its band, above the search field's band if any (the
     /// row's pills centred where the field at rest is).
@@ -457,7 +486,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         guard bottomBarShown, band > 0 else { return }
         let y = frame.height - below - band + PlatformMetrics.searchFieldTop + (PlatformMetrics.searchFieldHeight - PlatformMetrics.navigationBarItemHeight) / 2
         for node in bottomBarNodes {
-            node.place(at: CGPoint(x: PlatformMetrics.navigationBarItemInset, y: y), anchor: .topLeading,
+            node.place(at: CGPoint(x: PlatformMetrics.bottomBarItemInset, y: y), anchor: .topLeading,
                        proposal: ProposedViewSize(width: bottomBarRowWidth, height: PlatformMetrics.navigationBarItemHeight), by: self)
         }
     }
@@ -834,7 +863,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         backButton.isShown = (bars.last ?? nil)?.back ?? false
         if backButton.isShown {
             let inset = PlatformMetrics.navigationBackButtonInset
-            backButton.place(at: CGPoint(x: inset, y: inset + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
+            backButton.place(at: CGPoint(x: PlatformMetrics.navigationBackButtonLeading, y: inset + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
         }
     }
 
@@ -956,13 +985,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 // medium, secondary) follows it, both scrolling (and fading) together
                 // (ios/nav/subtitle, ios/nav/subtitle-scroll).
                 let subtitled = profile.isIOS && bar.subtitle != nil
-                let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
+                var origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
                                      y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + (subtitled ? PlatformMetrics.navigationSubtitleLargeTitleShift : 0) + metrics.baseline - scroll)
+                let subtitleX = origin.x
+                // Right to left the large title ends at the trailing inset (ios/nav/rtl); a
+                // subtitle under it is not measured that way and stays where it was.
+                if profile.isIOS, environment.layoutDirection == .rightToLeft {
+                    origin.x = bounds.maxX - PlatformMetrics.navigationTitleInset - runtime.layoutText(title, font: font, width: nil).size.width
+                }
                 func drawSubtitle(alpha: Double) {
                     guard subtitled, let subtitle = bar.subtitle else { return }
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity * alpha)
                     list.append(.drawText(subtitle, DisplayFont(Font.caption2.weight(.medium).resolve(profile: profile)),
-                                          origin: CGPoint(x: origin.x, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
+                                          origin: CGPoint(x: subtitleX, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
                 }
                 if scroll > 0, profile.isIOS {
                     // iOS 26 (ios/nav/scroll `row1`, 40 pt of scroll): the title keeps its colour as
@@ -1006,12 +1041,31 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)
                     list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineBaseline), secondary))
                 } else {
-                    let origin = CGPoint(x: bounds.midX - width / 2, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
+                    // Centred in the bar, unless the trailing items' glass would then be nearer
+                    // than the gap: the title then starts that gap after the leading items' glass
+                    // (ios/nav/toolbar-items, iOS 27.2: at 80 after glass ending at 68, the
+                    // trailing glass at 200; the gap at which it leaves the centre is taken to
+                    // be the same 12).
+                    var x = bounds.midX - width / 2
+                    if profile.isIOS {
+                        let edges = itemsGlassEdges, gap = PlatformMetrics.navigationBarTitleGap
+                        // The edges are the row's spacer's, as drawn: right to left the leading
+                        // items are on the right and the title ends the gap before their glass
+                        // (ios/nav/rtl-toolbar: it ends at 239.5, the glass starts at 251.5).
+                        if environment.layoutDirection == .rightToLeft {
+                            if let left = edges.leading, let right = edges.trailing, x < bounds.minX + left + gap {
+                                x = bounds.minX + right - gap - width
+                            }
+                        } else if let leading = edges.leading, let trailing = edges.trailing, x + width > bounds.minX + trailing - gap {
+                            x = bounds.minX + leading + gap
+                        }
+                    }
+                    let origin = CGPoint(x: x, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
                     list.append(.drawText(title, DisplayFont(font), origin: origin, color))
                 }
             }
         }
-        if bar.back { backButton.paintLook(into: &list, at: bounds.origin, opacity: opacity, context: context) }
+        if bar.back { backButton.paintLook(into: &list, at: bounds.origin, barWidth: bounds.width, opacity: opacity, context: context) }
     }
 
     override package var paintedChildren: [ViewNode] {
@@ -1108,22 +1162,32 @@ package final class NavigationBackButtonNode: LeafNode<_NavigationBackButton>, _
         SemanticsNode(role: .button, label: "Back", frame: frameInRoot, identifier: identifier)
     }
 
-    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). The chevron is
-    /// the accent colour, as on iOS: Catalyst's inactive window draws it grey (Docs/elements/iOS.md).
-    package func paintLook(into list: inout DisplayList, at barOrigin: CGPoint, opacity: Double = 1, context: PaintContext) {
+    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). iOS 27.2
+    /// (ios/nav/push-inline `push`, ios/nav/rtl-push): the circle is a bar item's glass, 15.5
+    /// from the bar's leading side, and the chevron is the label colour in light (15, 15, 15 on
+    /// the glass), its ink 31 to 42 across. Right to left the button is at the right and points
+    /// right, its ink 277.5 to 288.5 of 320. Dark is not measured and keeps the accent colour.
+    package func paintLook(into list: inout DisplayList, at barOrigin: CGPoint, barWidth: CGFloat, opacity: Double = 1, context: PaintContext) {
         let inset = PlatformMetrics.navigationBackButtonInset
         let diameter = PlatformMetrics.navigationBackButtonDiameter
-        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + inset, y: barOrigin.y - context.origin.y + inset, width: diameter, height: diameter))
+        let rightToLeft = environment.layoutDirection == .rightToLeft
+        let leading = rightToLeft ? barWidth - PlatformMetrics.navigationBackButtonLeading - diameter : PlatformMetrics.navigationBackButtonLeading
+        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + leading, y: barOrigin.y - context.origin.y + inset, width: diameter, height: diameter))
         let fill = environment.colorScheme == .dark ? PlatformMetrics.navigationBackFillDark : PlatformMetrics.navigationBackFill
         list.append(.fillRRect(circle, cornerRadius: diameter / 2, fill.multiplyingAlpha(by: opacity)))
         if isPressed { list.append(.fillRRect(circle, cornerRadius: diameter / 2, environment._ink(PlatformMetrics.navigationBackPressedAlpha * opacity))) }
         let size = PlatformMetrics.navigationBackChevronSize
-        let centre = CGPoint(x: circle.midX + PlatformMetrics.navigationBackChevronOffset.x, y: circle.midY + PlatformMetrics.navigationBackChevronOffset.y)
+        // Right to left the chevron is half a point right of the circle's centre (left to right
+        // a point left of it).
+        let centre = CGPoint(x: circle.midX + (rightToLeft ? PlatformMetrics.navigationBackChevronOffsetRTL : PlatformMetrics.navigationBackChevronOffset.x),
+                             y: circle.midY + PlatformMetrics.navigationBackChevronOffset.y)
+        let reach = (rightToLeft ? -1 : 1) * size.width / 2
         var chevron = Path()
-        chevron.move(to: CGPoint(x: centre.x + size.width / 2, y: centre.y - size.height / 2))
-        chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y))
-        chevron.addLine(to: CGPoint(x: centre.x + size.width / 2, y: centre.y + size.height / 2))
-        let tint = (environment.isEnabled ? Color.accentColor.resolve(in: environment) : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
+        chevron.move(to: CGPoint(x: centre.x + reach, y: centre.y - size.height / 2))
+        chevron.addLine(to: CGPoint(x: centre.x - reach, y: centre.y))
+        chevron.addLine(to: CGPoint(x: centre.x + reach, y: centre.y + size.height / 2))
+        let enabledTint = environment.colorScheme == .dark ? Color.accentColor.resolve(in: environment) : PlatformMetrics.navigationBackChevronInk
+        let tint = (environment.isEnabled ? enabledTint : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
         list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: PlatformMetrics.navigationBackChevronStroke, lineCap: .round, lineJoin: .round), tint))
     }
 }

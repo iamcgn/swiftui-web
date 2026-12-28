@@ -2391,6 +2391,40 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// What `charts/int-axis` left (`charts/number-mixes`): whole and fractional marks on one
+    /// axis, whole numbers under a minimum stride below 1, two areas without a series at the
+    /// same positions, and a stride of a quarter.
+    public static let numberMixes = Fixture("charts/number-mixes", size: CGSize(width: 580, height: 126)) {
+        HStack(spacing: 8) {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    BarMark(x: .value("X", "K\(index)"), y: .value("Y", index + 1))
+                    PointMark(x: .value("X", "K\(index)"), y: .value("Z", Double(index) * 0.5 + 0.25)).foregroundStyle(.orange)
+                }
+            }
+            .probe("mixed")
+            Chart {
+                ForEach(0..<3, id: \.self) { index in BarMark(x: .value("X", "K\(index)"), y: .value("Y", index + 1)) }
+            }
+            .chartYAxis { AxisMarks(values: .automatic(minimumStride: 0.5)) }
+            .probe("minimumStride")
+            Chart {
+                ForEach(0..<4, id: \.self) { index in
+                    AreaMark(x: .value("X", index), y: .value("Y", index % 2 + 1)).foregroundStyle(.blue.opacity(0.6))
+                    AreaMark(x: .value("X", index), y: .value("Y", 2 - index % 2)).foregroundStyle(.green.opacity(0.6))
+                }
+            }
+            .probe("areas")
+            Chart {
+                ForEach(0..<4, id: \.self) { index in LineMark(x: .value("X", index), y: .value("Y", Double(index) * 0.25)) }
+            }
+            .chartYAxis { AxisMarks(values: .stride(by: 0.25)) }
+            .probe("quarters")
+        }
+        .frame(height: 110)
+        .padding(8)
+    }
+
     /// The plots of `charts/plots` with their axes and legends (`charts/plot-axes`): the
     /// domains, marks and legend entries a plot gives a chart.
     public static let plotAxes = Fixture("charts/plot-axes", size: CGSize(width: 560, height: 336)) {
@@ -2475,7 +2509,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, numberMixes, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

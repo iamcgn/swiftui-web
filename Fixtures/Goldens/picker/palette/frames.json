@@ -1,0 +1,45 @@
+{
+  "fixture" : "picker\/palette",
+  "frames" : {
+    "disabled" : {
+      "height" : 24,
+      "width" : 243,
+      "x" : 38.5,
+      "y" : 180
+    },
+    "hidden" : {
+      "height" : 24,
+      "width" : 207,
+      "x" : 38.5,
+      "y" : 72
+    },
+    "stack" : {
+      "height" : 168,
+      "width" : 243,
+      "x" : 38.5,
+      "y" : 36
+    },
+    "symbols" : {
+      "height" : 24,
+      "width" : 115.5,
+      "x" : 38.5,
+      "y" : 108
+    },
+    "symbolSegments" : {
+      "height" : 24,
+      "width" : 115.5,
+      "x" : 38.5,
+      "y" : 144
+    },
+    "text" : {
+      "height" : 24,
+      "width" : 243,
+      "x" : 38.5,
+      "y" : 36
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 320
+  }
+}
