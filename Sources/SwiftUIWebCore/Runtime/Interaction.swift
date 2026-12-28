@@ -359,19 +359,22 @@ extension Runtime {
     /// Increments or decrements an adjustable element (arrow keys on a stepper or slider).
     public func adjust(semanticsIdentifier: Int, increment: Bool) {
         if performAdjustableAction(semanticsIdentifier: semanticsIdentifier, increment: increment) { return }
-        guard let node = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }) as? any _Adjustable else {
+        guard let found = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }), let node = found as? any _Adjustable else {
             platformTree(handling: semanticsIdentifier)?.adjust(semanticsIdentifier: semanticsIdentifier, increment: increment)
             return
         }
+        // A disabled slider or stepper keeps its value (#1014, #1015).
+        guard found.environment.isEnabled else { return }
         node.adjust(increment: increment)
     }
 
     /// Sets a slider's value from its range input.
     public func setValue(semanticsIdentifier: Int, value: Double) {
-        guard let node = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }) as? any _Adjustable else {
+        guard let found = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }), let node = found as? any _Adjustable else {
             platformTree(handling: semanticsIdentifier)?.setValue(semanticsIdentifier: semanticsIdentifier, value: value)
             return
         }
+        guard found.environment.isEnabled else { return }
         node.setValue(value)
     }
 }

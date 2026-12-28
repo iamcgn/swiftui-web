@@ -1502,7 +1502,7 @@
         {
           "api": "accessibilityLabel / Hint / Value / Identifier / Hidden / AddTraits / RemoveTraits / accessibilityElement(children:) / accessibilityAction / accessibilityActions / accessibilityAdjustableAction / accessibilitySortPriority / accessibilityHeading / accessibilityRepresentation / accessibilityChildren / AccessibilityFocusState / accessibilityRotor / accessibilityCustomContent",
           "status": "full",
-          "notes": "Applied on the semantics tree that the canvas host mirrors as an ARIA DOM overlay (headings at their level, images, groups, switches, range inputs, spinbuttons, live regions, custom actions as inner buttons, rotors as navigation landmarks); representations and children laid out over the view; accessibility focus over the keyboard focus; VoiceOver by hand still pending (pf-browser-sessions)",
+          "notes": "Applied on the semantics tree that the canvas host mirrors as an ARIA DOM overlay (headings at their level, images, groups, switches, range inputs, spinbuttons, live regions, custom actions as inner buttons, rotors as navigation landmarks); representations and children laid out over the view; accessibility focus over the keyboard focus; VoiceOver by hand still pending (pf-browser-sessions) Tab skips a view hidden from accessibility, so Return never presses a control that isn't announced; a disabled element's default, named and adjustable actions do nothing, and the arrow keys leave a disabled slider or stepper alone (#1013 to #1015, 2026-12-28).",
           "fixtures": [
             "accessibility/basic",
             "accessibility/actions"
