@@ -631,9 +631,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerFadeDirection = 1.0                            // 1: the fainter spokes follow clockwise; -1 (iOS): anticlockwise
     package var spinnerMaxAlpha = 53.0 / 255
     package var spinnerMinAlpha = 17.0 / 255
-    package var progressRingMiniDiameter: CGFloat = 12                // unverified on macOS
+    // macOS 27.0.1 control sizes (progress/sizes, 2026-12-28): the ring is 16 at mini and small
+    // and 32 from regular up, its stroke 5 at every size; the spinner 10, 16 and 32; the bar a
+    // 6 pt pill in a 12 pt row at mini and small; a small view's label is 11 pt.
+    package var progressRingMiniDiameter: CGFloat = 16
     package var progressRingSmallDiameter: CGFloat = 16
-    package var progressRingLargeDiameter: CGFloat?                   // nil: the regular diameter (unverified on macOS)
+    package var progressRingLargeDiameter: CGFloat?                   // nil: the regular diameter
     /// iOS: the spokes of the small and the large spinner, which are not the regular one scaled:
     /// (the side of the square they are drawn in, from the frame's top left; the inner and the
     /// outer radius of a spoke's centre line; its width).
@@ -642,6 +645,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerColorLight: RGBA?                              // iOS: the spokes' colour in the light appearance, at the spinner's alphas; nil: the ink
     package var spinnerTintAlphaScale: Double?                        // iOS: under a tint the spokes are the tint at the spinner's alphas times this; nil: a tint changes nothing
     package var progressValueLabelStyle: Font.TextStyle?              // iOS: the linear style's current value label; nil: the environment's font
+    package var spinnerMiniDiameter: CGFloat? = 10                    // nil: the ring's mini diameter
+    package var progressRowHeightSmall: CGFloat? = 12                 // the bar's row at mini and small; nil: the regular row
+    package var progressBarHeightSmall: CGFloat? = 6
+    package var progressSmallLabelSize: CGFloat? = 11                 // a small view's label, when no font is set; nil: the environment's font
 
     // TabView (macOS 26.2: fixtures tabview/*, Docs/elements/TabView.md)
     package var tabBarHeight: CGFloat = 24

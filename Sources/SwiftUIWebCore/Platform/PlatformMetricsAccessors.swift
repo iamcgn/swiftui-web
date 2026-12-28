@@ -470,6 +470,10 @@ extension PlatformMetrics {
     package static var spinnerColorLight: RGBA? { current.spinnerColorLight }
     package static var spinnerTintAlphaScale: Double? { current.spinnerTintAlphaScale }
     package static var progressValueLabelStyle: Font.TextStyle? { current.progressValueLabelStyle }
+    package static var spinnerMiniDiameter: CGFloat? { current.spinnerMiniDiameter }
+    package static var progressRowHeightSmall: CGFloat? { current.progressRowHeightSmall }
+    package static var progressBarHeightSmall: CGFloat? { current.progressBarHeightSmall }
+    package static var progressSmallLabelSize: CGFloat? { current.progressSmallLabelSize }
     package static var tabBarHeight: CGFloat { current.tabBarHeight }
     package static var tabBarCornerRadius: CGFloat { current.tabBarCornerRadius }
     package static var tabSegmentPadding: CGFloat { current.tabSegmentPadding }

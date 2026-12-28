@@ -70,14 +70,17 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.progressBarIdealWidth
-        return CGSize(width: width, height: PlatformMetrics.progressRowHeight)
+        return CGSize(width: width, height: (isSmall ? PlatformMetrics.progressRowHeightSmall : nil) ?? PlatformMetrics.progressRowHeight)
     }
+
+    /// macOS (progress/sizes): at the mini and small control sizes the bar is a 6 pt pill in a 12 pt row.
+    private var isSmall: Bool { environment.controlSize == .mini || environment.controlSize == .small }
 
     override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .plainControl }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
-        let height = PlatformMetrics.progressBarHeight
+        let height = (isSmall ? PlatformMetrics.progressBarHeightSmall : nil) ?? PlatformMetrics.progressBarHeight
         let track = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
         list.append(.fillRRect(track, cornerRadius: height / 2, Self.trackColor(environment)))
         // macOS 27: a half-point line just inside the track's edge (progress/basic, dark/controls).
@@ -178,7 +181,8 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         if let fraction = presentedFraction {
-            let stroke = PlatformMetrics.progressRingStroke * view.diameter / PlatformMetrics.progressRingDiameter(.regular)
+            // The stroke is 5 pt at every size (progress/sizes: the 16 pt ring's hole is 6 across).
+            let stroke = min(PlatformMetrics.progressRingStroke, view.diameter / 2)
             let radius = view.diameter / 2 - stroke / 2
             var track = Path()
             track.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))

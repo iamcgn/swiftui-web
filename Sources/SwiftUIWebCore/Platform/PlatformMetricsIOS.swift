@@ -267,6 +267,10 @@ extension PlatformMetricsTable {
         t.spinnerColorLight = RGBA(r: 60, g: 60, b: 66)
         t.spinnerTintAlphaScale = 5.0 / 3
         t.progressValueLabelStyle = .caption
+        t.spinnerMiniDiameter = nil
+        t.progressRowHeightSmall = nil                                  // the bar is 4 pt at every control size
+        t.progressBarHeightSmall = nil
+        t.progressSmallLabelSize = nil
         t.spinnerHeadOffset = 1
         t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over

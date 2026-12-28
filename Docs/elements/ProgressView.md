@@ -93,6 +93,23 @@ the left spoke at 119/255 instead of 108).
 - A total, a value past 1 and a value of 0 fill as expected; `controlSize` does not change the
   bar (4 pt at small and large); a tint fills the bar with the tint.
 
+## macOS control sizes (macOS 27.0.1, `progress/sizes`, 2026-12-28)
+
+Two captures, identical. 20 probes exact; pixels 6.97 % → 0.12 %.
+
+| | mini | small | regular | large | extra large |
+|---|---|---|---|---|---|
+| Ring | 16 | 16 | 32 | 32 | 32 |
+| Spinner | 10 | 16 | 32 | 32 | 32 |
+| Bar's row / pill | 12 / 6 | 12 / 6 | 20 / 8 | 20 / 8 | 20 / 8 |
+
+- The ring's stroke is 5 pt at every size: the 16 pt ring's hole is 6 across (ours had scaled the
+  stroke to 2.5, and drew the mini ring 12 and the mini spinner 12).
+- At mini and small the bar is a 6 pt pill in a 12 pt row (ours kept the regular 8 in 20).
+- A small view's label is 11 pt (14 tall; "Loading" over a small bar is 26 tall, "Ring" under a
+  small ring 23.5 wide), a large one's the regular 13 pt. Ours applies it when no font is set.
+  The mini label is not measured and keeps the environment's font.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their
