@@ -85,8 +85,16 @@ extension UIPasteboard {
         if patterns.contains(.number), let number = Double(trimmed), number.isFinite { values[.number] = NSNumber(value: number) }
         let words = PasteboardPatterns.words(text)
         if patterns.contains(.link), let address = words.first(where: PasteboardPatterns.isAddress), let url = PasteboardPatterns.url(address) { values[.link] = url }
-        if patterns.contains(.emailAddress), let email = words.first(where: PasteboardPatterns.isEmailAddress) { values[.emailAddress] = email }
-        if patterns.contains(.phoneNumber), let phone = PasteboardPatterns.phoneNumber(in: text) { values[.phoneNumber] = phone }
+        // Email addresses and phone numbers come as arrays of strings, every match in order, as
+        // UIKit documents for these two patterns.
+        if patterns.contains(.emailAddress) {
+            let emails = words.filter(PasteboardPatterns.isEmailAddress)
+            if !emails.isEmpty { values[.emailAddress] = emails }
+        }
+        if patterns.contains(.phoneNumber) {
+            let phones = PasteboardPatterns.phoneNumbers(in: text)
+            if !phones.isEmpty { values[.phoneNumber] = phones }
+        }
         return values
     }
 }
@@ -136,7 +144,10 @@ enum PasteboardPatterns {
 
     /// The first run of 7 to 15 digits joined by spaces, dots, dashes and brackets, with an
     /// optional leading +, as written.
-    static func phoneNumber(in text: String) -> String? {
+    /// Every phone number in the text, in order: 7 to 15 digits joined by spaces, dots, dashes
+    /// or brackets, with nothing alphanumeric touching either end.
+    static func phoneNumbers(in text: String) -> [String] {
+        var found: [String] = []
         let joiners: Set<Character> = [" ", ".", "-", "(", ")"]
         let characters = Array(text)
         var index = 0
@@ -156,10 +167,10 @@ enum PasteboardPatterns {
             if (7...15).contains(digits), !before.isLetter, !before.isNumber, !after.isLetter, !after.isNumber {
                 var number = String(characters[start...end])
                 if number.hasPrefix("("), !number.contains(")") { number.removeFirst() }
-                return number
+                found.append(number)
             }
             index = max(cursor, index + 1)
         }
-        return nil
+        return found
     }
 }
