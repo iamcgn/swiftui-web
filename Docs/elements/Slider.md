@@ -32,7 +32,7 @@ slider instead of becoming a pan (`dragAxes`, see ScrollView.md, 2026-09-05).
 | Property | Value | Probe |
 |---|---|---|
 | Row | 16 pt tall, flexible width (fills 320, a `frame(width: 120)`, the rest of an `HStack`); 18.5 tall with a body label | `half`, `narrow`, `rowSlider`, `labelled` |
-| Track | 5 pt tall, centred (y + 5.5), round ends, full width; black 25/255, the part before the knob 58/255 (disabled 42/255) | pixels rows 33…38 of `half` |
+| Track | 6 pt tall on macOS 27.0.1 (pixels 65 … 77 of `half` at 2x, re-read 2026-12-26; 5 pt on 26.2), centred (y + 5), round ends, full width; black 25/255, the part before the knob 58/255 (disabled 42/255) | pixels rows 33…38 of `half` |
 | Knob | a 22 × 16 white pill whose centre travels from 11 to width − 11 (148…172 at 0.5 of 320, 0…22 at 0, 298…320 at 1), with a blurred shadow (below) | pixels of `half`, `zero`, `full`, `slider/steps` |
 | Ticks | 2 pt dots at y + 14, one per step from the first to the last knob position (21 for 0…100 by 5, 14.9 apart) | pixels of `stepped` |
 | Label | body font, 8 pt before the track ("Volume" 45: the track starts at 53) | `labelled`, `minMax` |

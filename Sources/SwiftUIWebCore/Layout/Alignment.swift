@@ -61,8 +61,18 @@ public struct HorizontalAlignment: Equatable, Hashable, Sendable {
     public static let leading = HorizontalAlignment(_Leading.self)
     public static let center = HorizontalAlignment(_HCenter.self)
     public static let trailing = HorizontalAlignment(_Trailing.self)
-    public static let listRowSeparatorLeading = HorizontalAlignment(_Leading.self)
-    public static let listRowSeparatorTrailing = HorizontalAlignment(_Trailing.self)
+    /// Where a list row's separator starts: guides of their own, so an explicit value crosses
+    /// the row's stacks to the list. Without one the list starts the line at the row's first
+    /// text on iOS (ios/list/separator-leading).
+    public static let listRowSeparatorLeading = HorizontalAlignment(_ListRowSeparatorLeading.self)
+    public static let listRowSeparatorTrailing = HorizontalAlignment(_ListRowSeparatorTrailing.self)
+
+    package enum _ListRowSeparatorLeading: AlignmentID {
+        public static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }
+    }
+    package enum _ListRowSeparatorTrailing: AlignmentID {
+        public static func defaultValue(in context: ViewDimensions) -> CGFloat { context.width }
+    }
 
     package enum _Leading: AlignmentID {
         public static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }

@@ -396,6 +396,8 @@ public enum TextMetricsRequests {
                 for weight in ["regular", "medium", "semibold"] { requests.append(TextMetricRequest(word, .system(size: size, weight: weight, design: "default"))) }
             }
         }
+        // iOS 27.2 segmented pickers draw the selected title in medium (ios/controls/disabled-more, ios/color/tint).
+        requests.append(TextMetricRequest("One", .system(size: 13, weight: "medium", design: "default")))
         // Form rows, headers and footers.
         for word in ["Name", "Enabled", "Fruit", "Volume", "Count", "Save", "Plain", "Hello", "Account", "Options", "Footer"] {
             requests.append(TextMetricRequest(word, defaultFont))

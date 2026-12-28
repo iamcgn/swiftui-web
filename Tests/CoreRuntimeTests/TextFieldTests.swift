@@ -53,7 +53,7 @@ import SwiftUIWebHeadless
     @Test func stylesSecureAndDisabled() {
         let plain = runtime(TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.plain)._probe("field"))
         #expect(plain.probeFrames["field"] == CGRect(x: 0, y: 42, width: 200, height: 16))
-        #expect(plain.render(scale: 2).commands.map(\.description) == ["save", "clipRect(0, 42, 200, 16)", "drawText(\"Hello\" system 13 w400 at 0,55 #000000@0.85)", "restore"])
+        #expect(plain.render(scale: 2).commands.map(\.description) == ["save", "clipRect(0, 42, 200, 16)", "drawText(\"Hello\" system 13 w400 at 0,55 #000000@\(249.0 / 255))", "restore"])
         let square = runtime(TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.squareBorder)._probe("field"))
         #expect(square.probeFrames["field"]?.height == 24)
         // Secure: one 5.5 pt bullet per character at an 8 pt pitch, none for the placeholder.

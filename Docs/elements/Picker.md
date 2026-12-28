@@ -135,3 +135,8 @@ outside a list on iOS, a label with `labelsHidden`, the pressed row's highlight,
 ## Not yet covered
 
 The real menu look (highlighted rows), `palette` icons, the macOS 26.6 metrics above.
+
+2026-12-26 (`button/disabled-more`, `dark/disabled-more`; macOS 27.0.1): a disabled segmented
+picker keeps its track (black at 20/255), shows the selected segment at 35/255 and draws every
+title at 66/255 (`segmented`). iOS's disabled segmented and menu pickers are in
+`ios/controls/disabled-more` and its dark twin, and matched without a change.

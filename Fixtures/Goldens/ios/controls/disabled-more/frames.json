@@ -1,0 +1,75 @@
+{
+  "fixture" : "ios\/controls\/disabled-more",
+  "frames" : {
+    "borderless" : {
+      "height" : 24.5,
+      "width" : 36.5,
+      "x" : 16,
+      "y" : 218.25
+    },
+    "disclosure" : {
+      "height" : 32.5,
+      "width" : 288,
+      "x" : 16,
+      "y" : 252.75
+    },
+    "gauge" : {
+      "height" : 32.5,
+      "width" : 288,
+      "x" : 16,
+      "y" : 309.25
+    },
+    "label" : {
+      "height" : 24.5,
+      "width" : 57.5,
+      "x" : 60.5,
+      "y" : 218.25
+    },
+    "menu" : {
+      "height" : 24.5,
+      "width" : 24.5,
+      "x" : 16,
+      "y" : 176.75
+    },
+    "menuPicker" : {
+      "height" : 40.5,
+      "width" : 84.5,
+      "x" : 16,
+      "y" : 119.25
+    },
+    "progress" : {
+      "height" : 4,
+      "width" : 288,
+      "x" : 16,
+      "y" : 295.25
+    },
+    "segmented" : {
+      "height" : 31,
+      "width" : 288,
+      "x" : 16,
+      "y" : 78.25
+    },
+    "text" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 126,
+      "y" : 218.25
+    },
+    "toggleOff" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 132,
+      "y" : 169.75
+    },
+    "toggleOn" : {
+      "height" : 38.5,
+      "width" : 75.5,
+      "x" : 48.5,
+      "y" : 169.75
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 320
+  }
+}

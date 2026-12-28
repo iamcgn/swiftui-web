@@ -12,6 +12,8 @@ extension PlatformMetricsTable {
     package static func applyIOS(to t: PlatformMetricsTable) {
         t.scenePadding = 16                      // not measured on iOS: the default padding, as before
         t.disabledLabelOpacity = 0.24                                   // ios/toggle/basic `disabled`: 52 over the label's 215
+        t.disabledInk = Color(storage: .dynamic(light: RGBA(r: 60, g: 60, b: 67, a: 76.0 / 255), dark: RGBA(r: 235, g: 235, b: 245, a: 76.0 / 255)))
+        t.buttonBorderedDisabledInkScale = 0.75
         // Buttons (ios/button/basic): body labels, 12 pt sideways and 7 pt vertical padding in a capsule.
         t.buttonHorizontalPadding = 12
         t.buttonVerticalPadding = 7
@@ -48,11 +50,11 @@ extension PlatformMetricsTable {
         t.dividerColor = RGBA(r: 60, g: 60, b: 67, a: 74.0 / 255)
         t.dividerColorDark = RGBA(r: 84, g: 84, b: 88, a: 0.6)
         // Toggle (ios/toggle/basic, ios/controls/settings): iOS 27.2's switch has a 61 × 28 frame
-        // at the row's trailing edge and a 63 × 27 capsule from the frame's leading edge (2 past
+        // at the row's trailing edge and a 63 × 28 capsule from the frame's leading edge (2 past
         // its trailing one), a 37 × 24 white pill knob 2 in from either end, green (52, 199, 89)
         // when on. iOS 26.0 and 27.0: a 66 × 30 frame, a 68 × 30 capsule, a 38 × 25 knob 2.5 in.
         t.switchFrameSize = CGSize(width: 61, height: 28)
-        t.switchSize = CGSize(width: 63, height: 27)
+        t.switchSize = CGSize(width: 63, height: 28)                    // re-read 2026-12-26: pixels 27 … 55 of the `on` row, the knob 2 in above and below (was 27)
         t.switchKnobSize = CGSize(width: 37, height: 24)
         t.switchKnobInset = 2
         // The off track is the tertiary label colour on 27.2: (60, 60, 67) at 76/255, and
@@ -82,10 +84,15 @@ extension PlatformMetricsTable {
         t.stepperCornerRadius = 16
         t.stepperFill = 17.0 / 255
         t.stepperGlyphAlpha = 1
+        t.stepperGlyphStroke = 1.75                                     // iOS 27.2: the minus covers 22.06 pt² over its 13 pt (1.7), the plus's upright reads 1.74 across
+        t.stepperPlusDrop = 0.5                                         // iOS 27.2: the plus's ink centres 0.46 below the minus's line
         t.stepperDividerVerticalInset = 4
         t.stepperDisabledDims = false
         t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
         t.textFieldDisabledDimsText = false
+        t.textFieldPlainTextAlpha = nil
+        t.textFieldPlainPlaceholderAlpha = nil
+        t.textFieldDisabledFillAlpha = 230.0 / 255                      // ios/controls/disabled-inputs `field`: (250, 250, 250) over the border
         t.stepperDisabledFill = 17.0 / 255
         t.stepperDividerAlpha = 57.0 / 255                              // (185) on the (238) fill
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.
@@ -106,11 +113,16 @@ extension PlatformMetricsTable {
         t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
         t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
+        t.textEditorBaseSize = 17
+        t.textEditorTopGap = 14.5                                       // ios/controls/disabled-inputs `editor`: the body cap top 14.5 below the frame's (other sizes unverified)
+        t.textFieldPlainDrawOffset = 1                                  // iOS 27.2: the glyphs' cap top 7 below the frame's top, not 6
         t.textFieldVerticalTextOffset = -1                              // ios/textfield/vertical: the first line's box 3.75 below a bordered field's top
         t.textFieldVerticalTextShift = -1.5
         t.textFieldVerticalBorderAlpha = 28.0 / 255                     // (227) over white
         t.textFieldVerticalPlaceholder = RGBA(r: 197, g: 197, b: 199)
-        t.textFieldPlaceholder = RGBA(r: 189, g: 189, b: 190)
+        // iOS 27.2: placeholderText, (60, 60, 67) at 30 % — (197, 197, 199) on white (ios/textfield/basic,
+        // ios/controls/settings) and (193, 193, 195) on a disabled field's fill (ios/controls/disabled-inputs).
+        t.textFieldPlaceholder = RGBA(r: 60, g: 60, b: 67, a: 0.3)
         // iOS 27.2's search field (ios/search/basic): a glass capsule with a dark edge and a white
         // rim, a black semibold magnifier and a placeholder at (146, 145, 150) over the field.
         t.searchFieldEdgeAlpha = 0.25
@@ -128,7 +140,11 @@ extension PlatformMetricsTable {
         t.popUpHeight = 40.5
         t.popUpTextInset = 12
         t.popUpChevronGap = 6.25
-        t.popUpRowChevronRoom = 13
+        // iOS 27.2 (ios/form/basic `picker`): the value ends 16 before the row's trailing edge (text 218.5 …
+        // 268 of 284), the 7 pt chevrons 6.25 after it and 2.75 before the edge (ink 273.5 … 282, 240 … 252.5).
+        t.popUpRowChevronRoom = 16
+        t.popUpRowChevronTrailing = 2.75
+        t.popUpRowChevronDrop = -0.25
         // The menu button's chevrons (ios/picker/basic): ink 8.5 × 12.5, 2.5 between the pair,
         // 14 from the trailing edge and 6.5 after the value, whose text sits a point low.
         t.popUpChevronWidth = 7
@@ -149,8 +165,11 @@ extension PlatformMetricsTable {
         t.segmentedSelectedIsWhite = true
         t.segmentedTextAlpha = 1
         t.segmentedSelectedTextAlpha = 1
-        t.segmentedFontWeight = 500
-        t.segmentedSelectedFontWeight = 600
+        // iOS 27.2 (ios/picker/basic): unselected titles in regular, the selected one in medium
+        // (ink of "Small" 395 against SF 13 pt regular's 387 and medium's 463; iOS 26 drew
+        // medium and semibold).
+        t.segmentedFontWeight = 400
+        t.segmentedSelectedFontWeight = 500
         t.segmentedTextTop = 8
         // Lists and forms: inset grouped cards on a grey ground, 56 pt rows (ios/list/basic, ios/form/basic).
         t.listRowMinimumHeight = 56
@@ -159,6 +178,7 @@ extension PlatformMetricsTable {
         t.listLabelIconWidth = 24
         t.listLabelIconSpacing = 16
         t.listLabelIconScale = .large
+        t.listLabelIsTitleHeight = true                                 // row2: a 28.5 pt gear, the label 24.5, the row 56
         t.controlsUsePlainSpacing = true                                // ios/layout/controls
         t.menuIsPlainLabel = true                                       // ios/menu/basic: "Options" is 62 wide, its body label
         t.menuDisabledLabelAlpha = 67.0 / 255
@@ -202,6 +222,7 @@ extension PlatformMetricsTable {
         t.buttonTintedFillAlpha = 46.0 / 255
         t.buttonTintedFillAlphaDark = 64.0 / 255
         t.buttonTintedFillRedAlphaDark = 51.0 / 255
+        t.gaugeAccessoryCapacityKeepsValueGap = false
         t.buttonTintedFillYellowAlpha = 51.0 / 255
         t.buttonTintedDisabledFillAlpha = nil
         t.buttonProminentFill = nil
@@ -219,7 +240,8 @@ extension PlatformMetricsTable {
         t.gaugeRingValueHeight = 31
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
-        t.gaugeRingLabelOffset = 20.3
+        t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
+        t.gaugeRingOpenValueLift = 0.75                                 // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
         t.gaugeRingEndOffset = 17.98
         t.spinnerMaxAlpha = 98.0 / 255
         t.spinnerMinAlpha = 30.0 / 255

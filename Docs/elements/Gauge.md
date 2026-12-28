@@ -68,7 +68,7 @@ Two captures each, identical. The styles are built as on macOS; what differs:
 | Accessory linear capacity | the progress bar: the body label, a 4 pt capsule 4 under it (accent on (120, 120, 125) at 51/255), a caption value in the secondary colour 4 under that; 54 tall | `linearCapacity`, `capacityLabel`, `capacityValue` |
 | Accessory linear | an 8 pt track and knob in the label colour at full strength (macOS: 216/255); the labels 17 pt semibold rounded (17 pt bold has the same frames; the rounded glyphs are the closer picture, and a browser without the rounded font sets "100" a point narrower), 8 from the track and centred on it; the knob's centre runs from 4 inside one end to 4 inside the other | `linear`, `linearValue`, `linearMin`, `linearMax` |
 | Rings | 58 pt, radius 26, 6 pt stroke in the label colour at full strength; a capacity ring's track is 89/255 of it | `circular`, `circularCapacity` |
-| A ring's texts | the value on the ring's centre (no lift); the end labels' centres 20.3 under it, the minimum starting and the maximum ending 17.98 from it | first capture's `circularValue`, `circularMin`, `circularMax`, `circularLabel` |
+| A ring's texts | iOS 27.2, re-measured 2026-12-26 on `ios/gauge/accessory`: an open ring's value 0.75 above the ring's centre (ink 34.5 … 52 of the 58 pt frame; the capacity ring's value is on the centre, 35 … 53); the end labels' centres 18.8 under it (ink 59 … 67; 20.3 before), the minimum starting and the maximum ending 17.98 from it. `ios/gauge/accessory` 1.06 % to 0.91 %. Open: Apple's open-ring value ink is 17.5 tall where ours is 18 | first capture's `circularValue`, `circularMin`, `circularMax`, `circularLabel` |
 
 Not matched: the texts inside a ring. Apple reported them 30.5 × 31 ("40"), 7.5 × 16 ("0"),
 20 × 16 ("100") and 8.5 × 16 ("D"): frames taller than any font of those widths, which reads as
@@ -86,3 +86,7 @@ knob track are not measured in dark.
 
 Marked value labels, the watchOS tinted accessory looks, the exact marker halo radius and the
 sub-pixel snapping of the ring labels.
+
+2026-12-26 (`button/disabled-more` `gauge`; macOS 27.0.1): an accessory linear capacity gauge with
+a label and no current value label is 36 tall on macOS, the gap for the value row kept under the
+bar (`gaugeAccessoryCapacityKeepsValueGap`); on iOS it is not kept (`ios/controls/disabled-more`).

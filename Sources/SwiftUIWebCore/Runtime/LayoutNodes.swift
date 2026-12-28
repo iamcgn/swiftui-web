@@ -424,10 +424,18 @@ package final class FlexFrameNode<Content: View>: UnaryLayoutModifierNode<Conten
             if let ideal { return Swift.max(ideal, min ?? ideal) }
             return child.clamped(min, max)
         }
-        if max != nil {
-            return proposal.clamped(min, max)
+        // macOS 27.0.1 (layout/flex-frame-overflow, a 100 pt offer around 150 pt of content): with
+        // both bounds the offer decides (100); with a maximum alone the frame is never smaller
+        // than its content (150 under `.infinity`, 120 under 120, 60 under 60); with a minimum
+        // alone it is never larger than the offer unless the minimum is (100, and 150 for
+        // `minWidth: 150` around 40 pt). Offered nothing, the content stands in for the offer,
+        // which is the rule above.
+        switch (min, max) {
+        case let (min?, max?): return proposal.clamped(min, max)
+        case let (nil, max?): return Swift.min(max, Swift.max(child, proposal))
+        case let (min?, nil): return Swift.max(min, Swift.min(child, proposal))
+        case (nil, nil): return child
         }
-        return child.clamped(min, nil)
     }
 
     override package func size(forChild childSize: CGSize, proposal: ProposedViewSize) -> CGSize {

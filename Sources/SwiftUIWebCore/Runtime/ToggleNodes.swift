@@ -194,7 +194,8 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
             let shadow = knob.insetBy(dx: -spread * ring, dy: -spread * ring).intersection(track)
             list.append(.fillRRect(shadow, cornerRadius: shadow.height / 2, RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.switchKnobShadowRingAlpha * (enabled ? 1 : 0.5))))
         }
-        list.append(.fillRRect(knob, cornerRadius: knob.height / 2, environment._knob.multiplyingAlpha(by: enabled ? 1 : 0.6)))
+        // A disabled switch keeps its knob's colour (button/disabled-inputs, dark/disabled-inputs).
+        list.append(.fillRRect(knob, cornerRadius: knob.height / 2, environment._knob))
     }
 
     /// The iOS 26 switch (ios/toggle/basic): a green (on) or grey (off) capsule filling its frame
@@ -217,19 +218,28 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         let off = dark ? PlatformMetrics.switchOffColorDark : PlatformMetrics.switchOffColor
         let onColor = environment._tint.map { $0.resolve(in: environment) } ?? (dark ? PlatformMetrics.switchOnColorDark : PlatformMetrics.switchOnColor)
         let fill = view.isOn ? onColor.multiplyingAlpha(by: dim) : off.multiplyingAlpha(by: dim)
-        list.append(.fillRRect(track, cornerRadius: track.height / 2, fill))
         let inset = PlatformMetrics.switchKnobInset
         let knobSize = PlatformMetrics.switchKnobSize
         // The knob sits `inset` from the capsule's end on either side.
         let onTrailing = view.isOn != (environment.layoutDirection == .rightToLeft)
         let knobX = onTrailing ? track.maxX - inset - knobSize.width : track.minX + inset
         let knob = CGRect(x: knobX, y: track.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
+        if enabled {
+            list.append(.fillRRect(track, cornerRadius: track.height / 2, fill))
+        } else {
+            // Disabled, the whole switch is at half strength as one layer: the track stops at
+            // the knob, which is white at half alpha over what lies behind the switch
+            // (ios/controls/disabled-inputs, ios/dark/disabled-inputs: white at 128/255).
+            var ring = Path(roundedRect: track, cornerRadius: track.height / 2)
+            ring.addPath(Path(roundedRect: knob, cornerRadius: knob.height / 2))
+            list.append(.fillPath(ring, fill, eoFill: true))
+        }
         // No shadow under the knob on iOS 26 (ios/toggle/basic, ios/dark/controls: the track's
         // colour runs to the knob's edge on every side); a profile that sets the alpha draws one.
         if PlatformMetrics.switchKnobShadowAlpha > 0 {
             list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1).insetBy(dx: -0.5, dy: -0.5), cornerRadius: knob.height / 2 + 0.5,
                                    RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.switchKnobShadowAlpha * dim)))
         }
-        list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255, a: 1)))
+        list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255, a: dim)))
     }
 }

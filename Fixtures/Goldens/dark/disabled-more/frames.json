@@ -1,0 +1,87 @@
+{
+  "fixture" : "dark\/disabled-more",
+  "frames" : {
+    "borderless" : {
+      "height" : 16,
+      "width" : 29.5,
+      "x" : 16,
+      "y" : 184.5
+    },
+    "disclosure" : {
+      "height" : 24,
+      "width" : 288,
+      "x" : 16,
+      "y" : 210.5
+    },
+    "gauge" : {
+      "height" : 36,
+      "width" : 288,
+      "x" : 16,
+      "y" : 274.5
+    },
+    "label" : {
+      "height" : 16,
+      "width" : 81.5,
+      "x" : 53.5,
+      "y" : 184.5
+    },
+    "menu" : {
+      "height" : 24,
+      "width" : 67,
+      "x" : 16,
+      "y" : 150.5
+    },
+    "menuPicker" : {
+      "height" : 24,
+      "width" : 92.5,
+      "x" : 16,
+      "y" : 63.5
+    },
+    "progress" : {
+      "height" : 20,
+      "width" : 288,
+      "x" : 16,
+      "y" : 244.5
+    },
+    "radio" : {
+      "height" : 43,
+      "width" : 46,
+      "x" : 16,
+      "y" : 97.5
+    },
+    "segmented" : {
+      "height" : 24,
+      "width" : 98,
+      "x" : 16,
+      "y" : 29.5
+    },
+    "symbol" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 143,
+      "y" : 184.5
+    },
+    "text" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 167.5,
+      "y" : 184.5
+    },
+    "toggleOff" : {
+      "height" : 24,
+      "width" : 65,
+      "x" : 164,
+      "y" : 150.5
+    },
+    "toggleOn" : {
+      "height" : 24,
+      "width" : 65,
+      "x" : 91,
+      "y" : 150.5
+    }
+  },
+  "size" : {
+    "height" : 340,
+    "width" : 320
+  }
+}

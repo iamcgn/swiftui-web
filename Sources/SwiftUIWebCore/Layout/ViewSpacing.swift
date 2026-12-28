@@ -18,6 +18,10 @@ public struct ViewSpacing: Sendable, Equatable {
         /// view's since: it is the default distance from anything, a text included (measured,
         /// `customlayout/properties`).
         case unset
+        /// The distance a view keeps from a `fixed` neighbour instead of that neighbour's own
+        /// (macOS 27: a form's labelled pop-up or stepper row stays 4.74 under a checkbox and
+        /// 8.15 above one, as a text does; form/toggle-rows).
+        case keepsOwn
     }
 
     package struct Key: Hashable, Sendable {
@@ -93,6 +97,8 @@ public struct ViewSpacing: Sendable, Equatable {
         // A fixed distance on either side wins unless the other side is a text (which declares
         // no default category on that edge and keeps its font's distance).
         let ownFixed = minima[Key(category: .fixed, edge: selfEdge)], nextFixed = next.minima[Key(category: .fixed, edge: nextEdge)]
+        if ownFixed != nil, nextFixed == nil, let kept = next.minima[Key(category: .keepsOwn, edge: nextEdge)] { return kept }
+        if nextFixed != nil, ownFixed == nil, let kept = minima[Key(category: .keepsOwn, edge: selfEdge)] { return kept }
         if let ownFixed, nextFixed != nil || next.minima[Key(category: nil, edge: nextEdge)] != nil { return max(ownFixed, nextFixed ?? 0) }
         if let nextFixed, minima[Key(category: nil, edge: selfEdge)] != nil { return nextFixed }
         var result: CGFloat?

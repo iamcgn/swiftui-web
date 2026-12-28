@@ -182,12 +182,16 @@ package struct _LabelIconLayout: Equatable {
     package var tint: Color
     /// The image scale the icon takes (iOS list rows: large), or the environment's.
     package var scale: Image.Scale?
+    /// Whether the label is as tall as its title alone, a taller icon overflowing it (iOS 27.2
+    /// list rows: a 28.5 pt gear leaves the label 24.5 and the row 56; ios/label/list).
+    package var titleHeightOnly: Bool
 
-    package init(iconWidth: CGFloat, spacing: CGFloat, tint: Color, scale: Image.Scale? = nil) {
+    package init(iconWidth: CGFloat, spacing: CGFloat, tint: Color, scale: Image.Scale? = nil, titleHeightOnly: Bool = false) {
         self.iconWidth = iconWidth
         self.spacing = spacing
         self.tint = tint
         self.scale = scale
+        self.titleHeightOnly = titleHeightOnly
     }
 }
 
@@ -230,11 +234,14 @@ package struct _TitleAndIconLabel: View {
         let icon = configuration.icon
         if let iconLayout {
             let iconWidth = slotWidth(iconLayout)
-            HStack(alignment: ._iconCenter, spacing: spacing) {
+            // iOS list rows: the icon's centre on the title's (ios/label/list: 63, 119 and 175 for
+            // both; ios/list/separator-leading `i2`, a 20 pt swatch).
+            HStack(alignment: iconLayout.titleHeightOnly ? .center : ._iconCenter, spacing: spacing) {
+                let height: CGFloat? = iconLayout.titleHeightOnly ? 0 : nil
                 if let scale = iconLayout.scale {
-                    icon.imageScale(scale).foregroundStyle(iconLayout.tint).frame(width: iconWidth)
+                    icon.imageScale(scale).foregroundStyle(iconLayout.tint).frame(width: iconWidth, height: height)
                 } else {
-                    icon.foregroundStyle(iconLayout.tint).frame(width: iconWidth)
+                    icon.foregroundStyle(iconLayout.tint).frame(width: iconWidth, height: height)
                 }
                 _IconAlignedTitle(content: configuration.title)
             }

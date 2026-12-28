@@ -39,7 +39,7 @@ the point the shorter stepper moves them. `form/grouped` was already a macOS 27 
 | Property | Value | Probe |
 |---|---|---|
 | Size | label + 8 + 20 × 24: "Count" (body, 36.5) makes 64.5 × 24; hidden labels leave the 20 × 24 control | `basic`, `hidden` |
-| Control | fill black 20/255, corners a quarter of the height (6); chevrons in 1.5 pt round strokes at black 137/255; a 1 pt divider at 52/255 across the middle, 3 pt in from each side | pixels of `basic` |
+| Control | fill black 20/255, corners a quarter of the height (6); chevrons in 1.5 pt strokes with round ends and a mitred apex at black 127/255 ((118) on the (235) bezel); a 1 pt divider at 35/255 ((203)) across the middle, 3.1 pt in from each side (macOS 27.0.1, re-measured 2026-12-26) | pixels of `basic` |
 | Disabled | fill 10/255, chevrons 132/255, label dimmed | `disabled` |
 | Label | body font at every control size, vertically centred | `basic`, `sizes` |
 | Custom label | a `Label` keeps its layout: 24 + 8 + 36.5 + 8 + 20 = 96.5 | `labelStepper` |
@@ -53,9 +53,9 @@ the point the shorter stepper moves them. `form/grouped` was already a macOS 27 
 | Control | 13 × 16 | 17 × 20 | 20 × 24 | 23 × 28 | 30 × 36 |
 | With "Count" | 57.5 × 18.5 | 61.5 × 20 | 64.5 × 24 | 67.5 × 28 | 74.5 × 36 |
 | Corners | 4 | 5 | 6 | 7 | 9 |
-| Divider inset | 2 | 3 | 3 | 4 | 5 |
-| Up chevron: feet x, feet y, rise | 2.5 to 10, 4.75, 2.5 | 4 to 12.5, 7.25, 3.5 | 4.5 to 15.5, 8.75, 5 | 6 to 17, 9.75, 5 | 9.5 to 20.5, 11.75, 5 |
-| Down chevron feet y | 12.25 | 13.75 | 15.75 | 18.75 | 24.75 |
+| Divider inset | 2 | 3 | 3.1 | 4 | 5 |
+| Up chevron: feet x, feet y, rise | 2.5 to 10, 4.75, 2.5 | 4 to 12.5, 7.25, 3.5 | 5.3 to 15, 8.5, 4.85 | 6 to 17, 9.75, 5 | 9.5 to 20.5, 11.75, 5 |
+| Down chevron feet y | 12.25 | 13.75 | 15.5 | 18.75 | 24.75 |
 
 The label is the body font at every size, 8 pt before the control (so a mini stepper with its
 label is 18.5 tall, the label's line). The mini bezel is drawn 20 tall, 2 pt past its 16 pt

@@ -296,6 +296,10 @@ extension _AccessoryLinearCapacityGauge: View {
                     current.font(PlatformMetrics.gaugeAccessoryCapacityValueStyle.map { Font.system($0) } ?? .system(size: PlatformMetrics.gaugeAccessoryCapacityValueSize))
                         .foregroundColor(.secondary)
                         .padding(.top, PlatformMetrics.gaugeAccessoryValueExtraGap)
+                } else if PlatformMetrics.gaugeAccessoryCapacityKeepsValueGap {
+                    // macOS (button/disabled-more `gauge`): with no current value label the gap
+                    // under the bar stays, 36 tall for a label and a bar.
+                    Color.clear.frame(width: 0, height: 0)
                 }
             }
             if let maximum = configuration.maximumValueLabel { maximum }
@@ -381,7 +385,7 @@ extension _AccessoryCircularGauge: View {
             if let current = configuration.currentValueLabel {
                 current.font(.system(size: PlatformMetrics.gaugeRingValueSize, weight: .medium))
                     .frame(height: PlatformMetrics.gaugeRingValueHeight)
-                    .offset(y: -PlatformMetrics.gaugeRingValueLift)
+                    .offset(y: -PlatformMetrics.gaugeRingValueLift - (capacity ? 0 : PlatformMetrics.gaugeRingOpenValueLift))
             }
             if !capacity {
                 if bounded {

@@ -105,7 +105,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func labelEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = .body
-        if !enabled { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
+        // macOS keeps a disabled picker's label as it is (button/disabled-inputs `labelledPicker`).
+        if !enabled, isIOS { environment.foregroundColor = PlatformMetrics.current.disabledLabelInk }
         return environment
     }
 
@@ -129,7 +130,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func optionEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = style == .radioGroup ? .body : .system(size: PlatformMetrics.buttonLabelSize)
-        if !enabled { environment.foregroundColor = Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) }
+        if !enabled { environment.foregroundColor = PlatformMetrics.current.disabledLabelInk }
         return environment
     }
 
@@ -144,7 +145,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
             // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
             // macOS: the ink at the segment alpha, white in dark (dark/form-grouped: 228 over the 80 pill).
-            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : alpha / 2)
+            // Disabled on macOS (button/disabled-more): both titles at 66/255.
+            let disabledAlpha = isIOS ? alpha / 2 : PlatformMetrics.segmentedDisabledTextAlpha
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : (environment._isDark ? Color.white : Color.black)).opacity(enabled ? alpha : disabledAlpha)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
@@ -156,7 +159,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu, .radioGroup:
             if isIOS && style == .menu {
                 // iOS: the value in the accent colour (secondary inside a row), body font.
-                color = !enabled ? Color.primary.opacity(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary : environment._tintOrAccent
+                color = !enabled ? PlatformMetrics.current.disabledLabelInk : iOSRow ? Color.secondary : environment._tintOrAccent
                 font = .body
             } else {
                 // macOS under a tint (paint/tint): a pop-up's value in the tint.
@@ -413,7 +416,17 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         (label?.layoutChildren ?? []) + options.compactMap { style == .menu && !isSelected($0) ? nil : $0.shown }
     }
     override package var layoutSpacing: ViewSpacing {
-        PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : style == .segmented ? .plainControl : .textLikeControl
+        if PlatformMetrics.controlsUsePlainSpacing { return ViewSpacing.plain }
+        if style == .segmented { return .plainControl }
+        var spacing = ViewSpacing.textLikeControl
+        // macOS 27 (form/toggle-rows): in a columns form the labelled pop-up row keeps a text's
+        // distances from a checkbox (4.74 under it, 8.15 above it); in a plain stack the
+        // checkbox's 6 applies (toggle/spacing). `FormRowNode` does the same for a stepper.
+        if label != nil, environment._formStyle == .columns {
+            spacing[.keepsOwn, .top] = PlatformMetrics.controlSpacingAbove
+            spacing[.keepsOwn, .bottom] = PlatformMetrics.controlSpacingBelow
+        }
+        return spacing
     }
     override package var structuralChildren: [ViewNode] { [label as ViewNode?, content].compactMap { $0 } + titles }
     override package var nodeDescription: String { "Picker" }
@@ -446,9 +459,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             if let shown = options.first(where: isSelected)?.shown {
                 shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
             }
-            let x1 = control.maxX - (iOSRow ? 0 : PlatformMetrics.popUpChevronTrailing)
+            let x1 = control.maxX - (iOSRow ? PlatformMetrics.popUpRowChevronTrailing : PlatformMetrics.popUpChevronTrailing)
             let x0 = x1 - PlatformMetrics.popUpChevronWidth
-            let midX = (x0 + x1) / 2, midY = control.midY, rise = PlatformMetrics.popUpChevronRise
+            let midX = (x0 + x1) / 2, midY = control.midY + (iOSRow ? PlatformMetrics.popUpRowChevronDrop : 0), rise = PlatformMetrics.popUpChevronRise
             var chevrons = Path()
             let feet = PlatformMetrics.popUpChevronOffset
             chevrons.move(to: CGPoint(x: x0, y: midY - feet))
@@ -517,8 +530,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let alpha = environment._isDark ? PlatformMetrics.segmentedTintAlphaDark : PlatformMetrics.segmentedFill
             list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: enabled ? alpha : alpha / 2)))
         } else {
-            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
-                                   black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+            // A disabled control keeps its track (button/disabled-more: 20/255 either way).
+            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius, black(PlatformMetrics.segmentedFill)))
         }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
@@ -526,8 +539,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
-                : black(Self.over(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill,
-                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2))
+                : black(Self.over(PlatformMetrics.segmentedFill,
+                                  toShow: enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedDisabledSelectedFill))
             list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
@@ -925,8 +938,9 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
                 return
             }
             glyphs.move(to: CGPoint(x: minusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: minusX + half, y: midY))
-            glyphs.move(to: CGPoint(x: plusX - half, y: midY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: midY))
-            glyphs.move(to: CGPoint(x: plusX, y: midY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: midY + half))
+            let plusY = midY + PlatformMetrics.stepperPlusDrop
+            glyphs.move(to: CGPoint(x: plusX - half, y: plusY)); glyphs.addLine(to: CGPoint(x: plusX + half, y: plusY))
+            glyphs.move(to: CGPoint(x: plusX, y: plusY - half)); glyphs.addLine(to: CGPoint(x: plusX, y: plusY + half))
             list.append(.strokePath(glyphs, style: StrokeStyle(lineWidth: PlatformMetrics.stepperGlyphStroke, lineCap: .butt),
                                     black((darkFill != nil ? 1 : PlatformMetrics.stepperGlyphAlpha) * (dims ? 0.35 : 1))))
             return
@@ -950,7 +964,8 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         chevrons.move(to: CGPoint(x: x0, y: bounds.minY + geometry.downBase))
         chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + geometry.downBase + geometry.chevronRise))
         chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + geometry.downBase))
-        let style = StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .round)
+        // The chevrons meet in a point (stepper/basic: one pixel at the apex, then three, then five).
+        let style = StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .miter)
         list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.stepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
     }
 

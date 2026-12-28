@@ -1,0 +1,213 @@
+{
+  "fixture" : "layout\/flex-frame-overflow",
+  "frames" : {
+    "both" : {
+      "height" : 70,
+      "width" : 12,
+      "x" : 218,
+      "y" : 213
+    },
+    "bothBox" : {
+      "height" : 40,
+      "width" : 8,
+      "x" : 220,
+      "y" : 228
+    },
+    "bothIn" : {
+      "height" : 70,
+      "width" : 12,
+      "x" : 218,
+      "y" : 213
+    },
+    "flexible" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 105,
+      "y" : 165
+    },
+    "flexibleBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 164
+    },
+    "flexibleIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 105,
+      "y" : 165
+    },
+    "maxFinite" : {
+      "height" : 12,
+      "width" : 120,
+      "x" : 120,
+      "y" : 55
+    },
+    "maxFiniteBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 54
+    },
+    "maxFiniteIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 120,
+      "y" : 55
+    },
+    "maxHeight" : {
+      "height" : 70,
+      "width" : 12,
+      "x" : 133,
+      "y" : 213
+    },
+    "maxHeightBox" : {
+      "height" : 40,
+      "width" : 14,
+      "x" : 132,
+      "y" : 228
+    },
+    "maxHeightIn" : {
+      "height" : 70,
+      "width" : 12,
+      "x" : 133,
+      "y" : 213
+    },
+    "maxInf" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 105,
+      "y" : 33
+    },
+    "maxInfBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 32
+    },
+    "maxInfIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 105,
+      "y" : 33
+    },
+    "maxSmall" : {
+      "height" : 12,
+      "width" : 60,
+      "x" : 150,
+      "y" : 77
+    },
+    "maxSmallBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 76
+    },
+    "maxSmallIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 150,
+      "y" : 77
+    },
+    "minHeight" : {
+      "height" : 40,
+      "width" : 12,
+      "x" : 177,
+      "y" : 228
+    },
+    "minHeightBox" : {
+      "height" : 40,
+      "width" : 14,
+      "x" : 176,
+      "y" : 228
+    },
+    "minHeightIn" : {
+      "height" : 70,
+      "width" : 12,
+      "x" : 177,
+      "y" : 228
+    },
+    "minMax" : {
+      "height" : 12,
+      "width" : 100,
+      "x" : 130,
+      "y" : 121
+    },
+    "minMaxBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 120
+    },
+    "minMaxFinite" : {
+      "height" : 12,
+      "width" : 100,
+      "x" : 130,
+      "y" : 143
+    },
+    "minMaxFiniteBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 142
+    },
+    "minMaxFiniteIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 130,
+      "y" : 143
+    },
+    "minMaxIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 130,
+      "y" : 121
+    },
+    "minOnly" : {
+      "height" : 12,
+      "width" : 100,
+      "x" : 130,
+      "y" : 99
+    },
+    "minOnlyBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 98
+    },
+    "minOnlyIn" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 130,
+      "y" : 99
+    },
+    "narrow" : {
+      "height" : 12,
+      "width" : 150,
+      "x" : 105,
+      "y" : 187
+    },
+    "narrowBox" : {
+      "height" : 14,
+      "width" : 100,
+      "x" : 130,
+      "y" : 186
+    },
+    "narrowIn" : {
+      "height" : 12,
+      "width" : 40,
+      "x" : 105,
+      "y" : 187
+    },
+    "stack" : {
+      "height" : 256,
+      "width" : 100,
+      "x" : 130,
+      "y" : 32
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 360
+  }
+}

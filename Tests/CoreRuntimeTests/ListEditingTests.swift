@@ -194,7 +194,7 @@ import SwiftUIWebHeadless
         #expect(model.deleted.isEmpty)
         #expect(r.probeFrames["Apple"]!.minX == apple.minX - 74)
         let painted = r.render(scale: 2).commands.map(\.description)
-        #expect(painted.contains { $0.hasPrefix("fillRect(") && $0.contains(", 2, 10.5)") && $0.contains("#FFFFFF") }, "the bar is the minus turned upright")
+        #expect(painted.contains { $0.hasPrefix("fillRect(") && $0.contains(", 1.5, 10.5)") && $0.contains("#FFFFFF") }, "the bar is the minus turned upright")
         // The Delete button deletes the row.
         r.pointerDown(at: CGPoint(x: 304 - 37, y: apple.midY)); r.pointerUp(at: CGPoint(x: 304 - 37, y: apple.midY))
         #expect(model.deleted == [0])
@@ -206,6 +206,22 @@ import SwiftUIWebHeadless
         r.pointerDown(at: CGPoint(x: 150, y: fixed.midY)); r.pointerUp(at: CGPoint(x: 150, y: fixed.midY))
         settle(r)
         #expect(r.probeFrames["Apple"]!.minX == apple.minX && model.deleted.isEmpty)
+    }
+
+    /// iOS 27.2 (ios/list/editing): the delete disc 21 in from the card (its 10.5 × 1.5 minus at
+    /// 42.5 … 53) and the grip's three 21.5 × 1.5 lines 4.75 apart, ending 21.5 from the card.
+    @Test func iOSEditAccessoriesSitWhereTheSimulatorDrawsThem() throws {
+        let r = runtime(Editing(model: Model()), iOS: true)
+        let painted = r.render(scale: 2).commands.map(\.description)
+        func rects(_ prefix: String, _ size: String) -> [CGFloat] {
+            painted.filter { $0.hasPrefix(prefix) && $0.contains(size) }
+                .compactMap { $0.dropFirst("fillRect(".count).split(separator: ",").dropFirst().first.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } }.map { CGFloat($0) }
+        }
+        #expect(!rects("fillRect(42.5, ", ", 10.5, 1.5) #FFFFFF").isEmpty, "\(painted.filter { $0.contains("#FFFFFF") })")
+        let grip = rects("fillRect(261, ", ", 21.5, 1.5)")
+        try #require(grip.count >= 3, "\(painted.filter { $0.contains(", 21.5, ") })")
+        // 4.75 apart, each line's top on the 2x pixel grid.
+        #expect(abs(grip[1] - grip[0] - 4.75) <= 0.25 && abs(grip[2] - grip[1] - 4.75) <= 0.25 && grip[2] - grip[0] == 9.5, "\(grip)")
     }
 
     // MARK: Swipe actions and pull to refresh (iOS)

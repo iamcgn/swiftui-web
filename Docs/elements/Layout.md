@@ -97,6 +97,35 @@ now measures the children a second time with the stack's cross size when none wa
 `ZStackLayout` places with its own size on the axes nothing was offered on; a stack offered
 nothing along its axis offers its children nothing along it at placement.
 
+## A flexible frame around content larger than its offer (macOS 27.0.1, 2026-12-26)
+
+`layout/flex-frame-overflow` (two identical captures). First seen by agent 2 in
+`layout/padding-text` at a 460 pt offer; measured here on its own. Each cell is 150 pt of
+rigid content in a flexible frame, inside a 100 pt box (so the offer is 100); the last row is
+70 pt of content offered 40 high.
+
+| Frame | The frame | Where |
+|---|---|---|
+| `maxWidth: .infinity` | 150: the content | centred in the box (25 out on each side), content at its leading edge |
+| `maxWidth: 120` | 120 | centred, the content from its leading edge |
+| `maxWidth: 60` | 60 | centred |
+| `minWidth: 50` | 100: the offer | fills the box, the content from its leading edge |
+| `minWidth: 50, maxWidth: .infinity` | 100 | |
+| `minWidth: 50, maxWidth: 120` | 100 | |
+| `maxWidth: .infinity` around `Color.frame(minWidth: 150)` | 150 | centred |
+| `minWidth: 150` around 40 pt | 150 | centred, the content at its leading edge |
+| `maxHeight: .infinity` around 70 pt, offered 40 | 70 | centred |
+| `minHeight: 20` around 70 pt, offered 40 | 40 | |
+| `maxWidth: .infinity, maxHeight: .infinity` around 12 x 70, offered 8 x 40 | 12 x 70 | centred |
+
+So, per axis: with both bounds the offer decides, clamped to them; with a maximum alone the
+frame is min(max, max(content, offer)), never smaller than its content; with a minimum alone
+it is max(min, min(content, offer)), never larger than the offer unless the minimum is. With
+no offer the content stands in for the offer, which is the rule of the next section: the two
+are one rule. Ours kept the offer under a maximum alone (100 for the first row) and took the
+content under a minimum alone (150 for the fourth). `FlexFrameNode.resolve` now follows the
+table; frames exact, Tier C 0.00 %.
+
 ## A flexible frame offered nothing (macOS 27.0.1 and iOS 27.2, 2026-12-26)
 
 `layout/flex-frame-unsized` and `ios/layout/flex-frame-unsized` (two identical captures each,

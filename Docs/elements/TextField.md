@@ -119,3 +119,16 @@ selection) and puts the caret where the method says inside it; `insertText` comm
 marked range; `firstRect(forCharacterRange:)` places the candidate window at the caret and
 `characterIndex(for:)` answers from the advances. `NativeTextAndWindowTests.selectionAwareEditingAndMarkedText`;
 a Japanese IME session by hand stays with `pf-browser-sessions`.
+
+2026-12-26 (`button/disabled-inputs`, `ios/controls/disabled-inputs` and their dark twins): a
+disabled plain field's text is black at 112/255 on macOS (white at 112/255 in dark), stronger than
+a bezelled field's; an iOS disabled rounded field is (250, 250, 250) in light and keeps its text's
+colour. iOS 27.2 draws a plain field's text with its cap top 7 below the frame's top (ours was 6;
+also `ios/textfield/basic` `plain`), so the text rectangle sits a point lower than the baseline guide.
+
+2026-12-26, macOS 27.0.1 (`textfield/styles` `plain`, `plainEmpty`; `textfield/vertical`): a plain
+field's text is black at 249/255 (a bezelled field's is the label colour, (33) opaque over its
+white), its prompt black at 191/255, and disabled its text is black at 112/255. Light appearance
+measured; in dark the text is white at 249/255 (not measured; the disabled 112/255 is, on
+`dark/disabled-inputs`) and the prompt keeps its dark colour. Tier C: `textfield/vertical` 1.30 % (2.43), `textfield/styles` 0.05 %
+(0.40), `textfield/formatted` 0.35 % (0.97).

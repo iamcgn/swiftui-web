@@ -108,7 +108,10 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
         let swatch = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous)
         list.withSavedState { list in
             list.append(.clipPath(swatch))
-            list.append(.fillRect(rect, RGBA(red: 1, green: 1, blue: 1, alpha: opacity)))
+            // A disabled well shows an opaque colour alone, at the well's strength
+            // (colorpicker/basic `disabled`: red at 134/255 with nothing under it).
+            let checker = opacity >= 1 || color.alpha < 1
+            if checker { list.append(.fillRect(rect, RGBA(red: 1, green: 1, blue: 1, alpha: opacity))) }
             var triangle = Path()
             let rise = rect.width / 4
             triangle.move(to: CGPoint(x: rect.minX, y: rect.midY + rise))
@@ -116,7 +119,7 @@ package final class ColorWellNode: LeafNode<_ColorWellHost>, _Interactive, _Drop
             triangle.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
             triangle.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
             triangle.closeSubpath()
-            list.append(.fillPath(triangle, RGBA(red: 0, green: 0, blue: 0, alpha: opacity)))
+            if checker { list.append(.fillPath(triangle, RGBA(red: 0, green: 0, blue: 0, alpha: opacity))) }
             list.append(.fillPath(swatch, RGBA(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha * opacity)))
             list.append(.fillRect(CGRect(x: rect.minX + 1, y: rect.minY, width: rect.width - 2, height: 0.5),
                                   RGBA(red: 0, green: 0, blue: 0, alpha: PlatformMetrics.colorWellTopShadeAlpha * opacity)))
