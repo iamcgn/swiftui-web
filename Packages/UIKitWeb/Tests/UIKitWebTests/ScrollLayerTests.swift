@@ -50,7 +50,7 @@ import UIKit
         content.addSublayer(tile)
         tile.scroll(CGPoint(x: 10, y: 0))
         #expect(scroll.bounds.origin == CGPoint(x: 210, y: 300))
-        scroll.scroll(to: .zero)
+        scroll.scroll(to: CGPoint.zero)
         tile.scrollRectToVisible(tile.bounds)
         #expect(scroll.bounds.origin == CGPoint(x: 150, y: 250))
         // The scroll layer shows all of the tile now, and the top left quarter of the content.
