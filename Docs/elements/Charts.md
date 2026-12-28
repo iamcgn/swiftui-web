@@ -1218,7 +1218,7 @@ The first charts captured on the simulator, each twice with identical pixels.
 |---|---|---|
 | Axis labels and legend text | the Mac's 11 pt, not 12 | 12 pt |
 | The x labels' room | a point more than the Mac's: the plot of `ios/charts/bar` ends at 171 pt where `charts/bar`'s ends at 172 (a 15 pt line and 2 pt where the Mac has 14 and 2) | half a point less than the Mac's |
-| A legend's row | 17 pt (16 on a Mac), the entry centred in it | 16 pt |
+| A legend's row | 16.5 pt (16 on a Mac), the entry centred in it, and 5.94 pt between a legend above or below and the plot where the Mac has 5.5 (see the legends below; first read as a 17 pt row) | 16 pt |
 | The default axis title | 11 pt in a 17 pt strip: the second caption style, whose line is 16.5 pt, counted in whole points | 12 pt, its line and 2 pt |
 | A `title2` title above | 33 pt (its 32.5 pt line); a `caption2` title at the leading side 17 pt | the line and 2 pt |
 | A framed title of 24 pt | 24 pt, as on a Mac | the same |
@@ -1240,6 +1240,32 @@ system colours, as ours drew them. A mark without a series is the system's dark 
 (0, 145, 255) on an iPhone, where ours kept (0, 122, 255); on a Mac it keeps (0, 122, 255)
 in the dark too. Ours: 0.26 % and 0.22 % of pixels.
 
-Not measured on an iPhone: scales and their types, legends at the sides and wrapped,
-annotations, dodging, stacking methods, symbols, plots, a larger Dynamic Type size.
+Legends, bands, stacks, scales and symbols (`ios/charts/legends`, `ios/charts/sideways-bands`,
+`ios/charts/stacking`, `ios/charts/scales`, `ios/charts/symbols`, 2026-12-28, each captured
+twice, identical):
+
+- A legend's row is the text's 13.5 pt line and 3 pt, 16.5 pt: entries down a side are
+  24.5 pt apart (25 on a Mac, 16 and 8). A legend below with a spacing of 20 leaves the plot
+  half a point more than a 17 pt row would. With no spacing given the plot of a 90 pt chart
+  ends a sixteenth of a point lower than 16.5 and 5.5 pt leave it (its last line covers its
+  two pixels 22 to 37 where a line on the half point covers them 29 to 29), and the x labels
+  are a pixel lower than under a plot on whole points: ours takes 5.9375 pt for the default
+  spacing and sets the x labels' top down to the next pixel. `ios/charts/line` went from
+  0.35 to 0.00 % and `ios/dark/charts` from 0.26 to 0.00 % with it.
+- A band's label inside the plot (bars along x over categories) is centred on the band's
+  first line, so the first one stands half over the plot's top edge, where a Mac draws it
+  5 pt under the line; it takes 20.5 pt of the band where a Mac's takes 20, the bar 70 % of
+  the rest as there (a 29 pt band's bar is 5.95 pt, from 21.8 pt down). The same in bands of
+  16.5, 26.5, 39.75 and 56.5 pt. `ios/charts/marks` went from 0.77 to 0.10 % with it.
+- Stacking methods, scale types, position ranges and symbols follow the Mac's rules.
+
+Ours: legends 1.50 to 0.83 %, sideways-bands 0.40 %, stacking 0.77 to 0.46 %, scales 0.02 %,
+symbols 0.68 to 0.57 %.
+
+Left: a legend over the plot at the top trailing corner is 1 pt further from the plot's
+trailing edge than ours draws it (8 pt on a Mac); the other corners are not measured on an
+iPhone. The sixteenth of a point is read from one chart height.
+
+Not measured on an iPhone: wrapped legends and legends at the corners, annotations, dodging,
+plots, a larger Dynamic Type size.
 

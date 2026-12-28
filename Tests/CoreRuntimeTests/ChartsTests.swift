@@ -82,6 +82,29 @@ import Charts
         #expect(phone.contains { $0.contains("dash=[2,2]") }, "\(phone.filter { $0.contains("dash") }.prefix(2))")
     }
 
+    /// `ios/charts/sideways-bands`, `ios/charts/legends`: on an iPhone a band's label inside
+    /// the plot takes 20.5 pt of the band (20 on a Mac), so the bar in what is left is thinner,
+    /// and the x labels under a plot that ends between pixels are set down to the next one.
+    @Test func bandsWithTheirLabelsInsideOnAnIPhone() {
+        func bar(block: CGFloat?) -> (top: CGFloat, thickness: CGFloat, band: CGFloat)? {
+            let configuration = _ChartConfiguration()
+            var model = _ChartModel(records: records {
+                BarMark(x: .value("Sales", 30), y: .value("Month", "Jan"))
+                BarMark(x: .value("Sales", 55), y: .value("Month", "Feb"))
+                BarMark(x: .value("Sales", 80), y: .value("Month", "Mar"))
+            }, configuration: configuration)
+            var geometry = _ChartPainter.geometry(finishing: &model, configuration: configuration, size: CGSize(width: 304, height: 140), labelHeight: 15, labelWidth: { _ in 20 })
+            if let block { geometry.insideBlock = block }
+            let plot = geometry.plot
+            guard let extent = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: .category("Jan"), dimension: nil, inside: geometry.yLabelsInside, records: model.records, axis: .vertical) else { return nil }
+            return (min(extent.0, extent.1) - plot.minY, abs(extent.1 - extent.0), plot.height / 3)
+        }
+        // The label's 20 pt and 70 % of the rest on a Mac, 20.5 pt and 70 % of the rest on an iPhone.
+        let mac = bar(block: nil), phone = bar(block: 20.5)
+        #expect(mac.map { abs($0.thickness - 0.7 * ($0.band - 20)) < 1e-6 && abs($0.top - 20 - 0.15 * ($0.band - 20)) < 1e-6 } == true, "\(String(describing: mac))")
+        #expect(phone.map { abs($0.thickness - 0.7 * ($0.band - 20.5)) < 1e-6 && abs($0.top - 20.5 - 0.15 * ($0.band - 20.5)) < 1e-6 } == true, "\(String(describing: phone))")
+    }
+
     /// `charts/dodge-sides`: dodged marks stack with their own group only.
     @Test func dodgedMarksStackInTheirGroup() {
         let bars = _ChartModel(records: records {

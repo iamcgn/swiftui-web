@@ -983,6 +983,9 @@ package struct _ChartGeometry {
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// What a label inside a band takes of it: 20 pt on a Mac, 20.5 on an iPhone
+    /// (`ios/charts/sideways-bands`).
+    package var insideBlock: CGFloat = _ChartGeometry.insideLabelBlock
     /// An automatic tick's length beside the plot (`charts/ticks`).
     package static let automaticTick: CGFloat = 4
 
@@ -1004,7 +1007,7 @@ package struct _ChartGeometry {
             let hi = max(a, b)
             if inside {
                 // The label takes the band's top; the bar sits in what is left (measured 2026-10-12).
-                lo += Self.insideLabelBlock
+                lo += insideBlock
             }
             // Inset marks on a band x axis: the labels' room comes off the band's start
             // (`charts/band-label-options`).

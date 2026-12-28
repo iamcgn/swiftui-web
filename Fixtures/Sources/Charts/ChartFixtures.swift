@@ -380,10 +380,13 @@ public enum ChartFixtures {
 
     /// Two series of bars, for the legend's places.
     struct LegendChart: View {
+        /// The series named by strings the iOS text metrics hold.
+        var fruits = false
+
         var body: some View {
             Chart(ChartFixtures.sales + ChartFixtures.stores) { sale in
                 BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
-                    .foregroundStyle(by: .value("Kind", sale.kind))
+                    .foregroundStyle(by: .value("Kind", fruits ? (sale.kind == "Online" ? "Apple" : "Banana") : sale.kind))
             }
         }
     }
@@ -2068,6 +2071,80 @@ public enum ChartFixtures {
         .padding(16)
     }.platform(.iOS)
 
+    /// Stacking on an iPhone (`ios/charts/stacking`): standard, normalized and centred bars,
+    /// normalized areas and sideways bars.
+    public static let iOSStacking = Fixture("ios/charts/stacking", size: CGSize(width: 320, height: 620)) {
+        VStack(spacing: 12) {
+            StackedBars(name: "standard", stacking: .standard)
+            StackedBars(name: "normalized", stacking: .normalized)
+            StackedBars(name: "center", stacking: .center)
+            StackedAreas(name: "areaNormalized", stacking: .normalized)
+            SidewaysBars(name: "sideways", stacking: .standard)
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// Scale types and position ranges on an iPhone (`ios/charts/scales`): the charts of
+    /// `charts/scale-types`.
+    public static let iOSScales = Fixture("ios/charts/scales", size: CGSize(width: 320, height: 580)) {
+        ScaleTypeCharts()
+            .padding(16)
+    }.platform(.iOS)
+
+    /// Sideways bands on an iPhone (`ios/charts/sideways-bands`): the charts of
+    /// `charts/sideways-bands`, bars along x in bands of five heights with their labels inside.
+    public static let iOSSidewaysBands = Fixture("ios/charts/sideways-bands", size: CGSize(width: 320, height: 660)) {
+        VStack(spacing: 12) {
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 70).probe("h70")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 100).probe("h100")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 140).probe("h140")
+            SidewaysBandChart(names: ["Jan", "Feb", "Mar"]).frame(height: 190).probe("h190")
+            SidewaysBandChart(names: ["Jan", "Feb"]).frame(height: 100).probe("two")
+        }
+        .padding(8)
+    }.platform(.iOS)
+
+    /// The legend's places on an iPhone (`ios/charts/legends`): above, at each side, below at
+    /// the trailing end, below with a spacing and over the plot at a corner.
+    public static let iOSLegends = Fixture("ios/charts/legends", size: CGSize(width: 320, height: 644)) {
+        VStack(spacing: 12) {
+            LegendChart(fruits: true).chartLegend(position: .top).frame(height: 90).probe("top")
+            LegendChart(fruits: true).chartLegend(position: .trailing).frame(height: 90).probe("trailing")
+            LegendChart(fruits: true).chartLegend(position: .leading).frame(height: 90).probe("leading")
+            LegendChart(fruits: true).chartLegend(position: .bottom, alignment: .trailing).frame(height: 90).probe("bottomTrailing")
+            LegendChart(fruits: true).chartLegend(position: .bottom, spacing: 20).frame(height: 90).probe("spaced")
+            LegendChart(fruits: true).chartLegend(position: .overlay, alignment: .topTrailing).frame(height: 90).probe("overlay")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// Symbols on an iPhone (`ios/charts/symbols`): lines with a symbol given, lines and points
+    /// sharing a symbol scale with its legend, and coloured lines with larger symbols.
+    public static let iOSSymbols = Fixture("ios/charts/symbols", size: CGSize(width: 320, height: 428)) {
+        VStack(spacing: 12) {
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(reading.sensor == "A" ? BasicChartSymbolShape.circle : reading.sensor == "B" ? .square : .cross)
+            }
+            .probe("given")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+                PointMark(x: .value("X", reading.x + 0.5), y: .value("Y", reading.y))
+                    .symbol(by: .value("Sensor", reading.sensor))
+            }
+            .probe("withPoints")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .foregroundStyle(by: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+                    .symbolSize(160)
+            }
+            .probe("sized")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
     /// Charts in the dark on a Mac (`dark/charts`): bars, and lines with a legend.
     public static let darkCharts = Fixture("dark/charts", size: CGSize(width: 320, height: 380)) {
         VStack(spacing: 12) {
@@ -2142,40 +2219,47 @@ public enum ChartFixtures {
     /// symmetric log y scales, an x range padded at both ends, a y range padded at each end
     /// under a fixed domain, a reversed y domain, a log x scale, bands in a padded x range and
     /// a log scale over a domain that is not whole decades.
-    public static let scaleTypes = Fixture("charts/scale-types", size: CGSize(width: 320, height: 580)) {
-        VStack(spacing: 12) {
-            HStack(spacing: 16) {
-                ScaleChart(values: [1, 10, 100, 1000, 5000]).chartYScale(type: .log).probe("log")
-                ScaleChart(values: [0, 4, 16, 36, 100]).chartYScale(type: .squareRoot).probe("squareRoot")
-            }
-            HStack(spacing: 16) {
-                ScaleChart(values: [0, 2, 4, 6, 10]).chartYScale(type: .power(exponent: 2)).probe("power")
-                ScaleChart(values: [-100, -10, 0, 10, 100]).chartYScale(type: .symmetricLog).probe("symmetricLog")
-            }
-            HStack(spacing: 16) {
-                ScaleChart(values: [20, 60, 40, 80, 50]).chartXScale(range: .plotDimension(padding: 20)).probe("xPadding")
-                ScaleChart(values: [20, 60, 40, 80, 50]).chartYScale(domain: 0...100, range: .plotDimension(startPadding: 10, endPadding: 30)).probe("yPadding")
-            }
-            HStack(spacing: 16) {
-                ScaleChart(values: [20, 60, 40, 80, 50]).chartYScale(domain: .automatic(reversed: true)).probe("reversed")
-                Chart(Array([1.0, 10, 100, 1000].enumerated()), id: \.offset) { entry in
-                    PointMark(x: .value("Value", entry.element), y: .value("Step", Double(entry.offset)))
+    struct ScaleTypeCharts: View {
+        var body: some View {
+            VStack(spacing: 12) {
+                HStack(spacing: 16) {
+                    ScaleChart(values: [1, 10, 100, 1000, 5000]).chartYScale(type: .log).probe("log")
+                    ScaleChart(values: [0, 4, 16, 36, 100]).chartYScale(type: .squareRoot).probe("squareRoot")
                 }
-                .chartXScale(type: .log)
-                .frame(width: 136, height: 100)
-                .probe("logX")
-            }
-            HStack(spacing: 16) {
-                Chart(Array(ChartFixtures.sales.prefix(4))) { sale in
-                    BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                HStack(spacing: 16) {
+                    ScaleChart(values: [0, 2, 4, 6, 10]).chartYScale(type: .power(exponent: 2)).probe("power")
+                    ScaleChart(values: [-100, -10, 0, 10, 100]).chartYScale(type: .symmetricLog).probe("symmetricLog")
                 }
-                .chartXScale(range: .plotDimension(padding: 20))
-                .frame(width: 136, height: 100)
-                .probe("bandPadding")
-                ScaleChart(values: [3, 20, 45, 150, 400]).chartYScale(domain: 2...500, type: .log).probe("logDomain")
+                HStack(spacing: 16) {
+                    ScaleChart(values: [20, 60, 40, 80, 50]).chartXScale(range: .plotDimension(padding: 20)).probe("xPadding")
+                    ScaleChart(values: [20, 60, 40, 80, 50]).chartYScale(domain: 0...100, range: .plotDimension(startPadding: 10, endPadding: 30)).probe("yPadding")
+                }
+                HStack(spacing: 16) {
+                    ScaleChart(values: [20, 60, 40, 80, 50]).chartYScale(domain: .automatic(reversed: true)).probe("reversed")
+                    Chart(Array([1.0, 10, 100, 1000].enumerated()), id: \.offset) { entry in
+                        PointMark(x: .value("Value", entry.element), y: .value("Step", Double(entry.offset)))
+                    }
+                    .chartXScale(type: .log)
+                    .frame(width: 136, height: 100)
+                    .probe("logX")
+                }
+                HStack(spacing: 16) {
+                    Chart(Array(ChartFixtures.sales.prefix(4))) { sale in
+                        BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                    }
+                    .chartXScale(range: .plotDimension(padding: 20))
+                    .frame(width: 136, height: 100)
+                    .probe("bandPadding")
+                    ScaleChart(values: [3, 20, 45, 150, 400]).chartYScale(domain: 2...500, type: .log).probe("logDomain")
+                }
             }
         }
-        .padding(16)
+    }
+
+    /// The Mac's `charts/scale-types`; `ios/charts/scales` draws the same charts.
+    public static let scaleTypes = Fixture("charts/scale-types", size: CGSize(width: 320, height: 580)) {
+        ScaleTypeCharts()
+            .padding(16)
     }
 
     /// Profit and loss of two shops over four quarters, losses among them (`charts/stacking-signs`).
@@ -2750,7 +2834,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {
