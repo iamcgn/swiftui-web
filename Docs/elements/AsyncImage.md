@@ -12,7 +12,7 @@ Apple docs: [AsyncImage](https://developer.apple.com/documentation/swiftui/async
 | `AsyncImage(url:scale:transaction:content:)`, `AsyncImagePhase` (`empty`, `success`, `failure`, `image`, `error`) | implemented; a phase change applies with the transaction (its animation drives the content's transitions, 2026-10-11) |
 | `Runtime.imageLoader` (`_ImageLoading`), `Runtime.imageLoadDidFinish()`, `_ImageLoading.cancel(_:)` | the host hook: the browser host loads with `Image` elements, the native host with `Data(contentsOf:)` off the main thread; `cancel` drops a load no view needs |
 | Sharing and caching by URL, cancellation on unmount | implemented 2026-10-11: views of one URL share its load (the loaders cache by URL), the runtime counts the views per URL (`retainImageLoad`/`releaseImageLoad`) and the last to unmount while the URL is still loading cancels it (the browser clears the element's source; a later request starts over); a loaded URL stays cached |
-| `URLSession` configuration | missing (the browser fetches with its own policy) |
+| `URLSession` configuration | implemented 2026-12-28 (#1191): a request that asks for more than its URL (method, headers, body, cache policy or timeout), and any image under `asyncImageURLSession(_:)`, loads through a URL session with the whole request; the bytes reach the host's loader as a data URL. Views sharing a request and session share the load |
 
 ## Behaviour
 
@@ -59,4 +59,4 @@ badge, fails on a missing file and keeps the placeholder for no URL.
 
 ## Not yet covered
 
-`URLSession` configuration, and `Image(nsImage:)`/`Image(cgImage:)`.
+`Image(nsImage:)` and `Image(cgImage:)`.
