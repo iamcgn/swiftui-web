@@ -183,10 +183,9 @@ The rim is drawn as a half-point stroke whose alpha runs from 65/255 at the caps
 18/255 over the flat part; the fill is a vertical gradient (244 to 251.5 at 58 %). The highlight
 line inside the rim is not drawn.
 
-Held: a cancellation action's title is medium on iOS 27.2 too (the `ios/sheet/nav` golden's
-"Dismiss" has 1.8 pt stems and its glass is 97.5 wide), but it stays regular here: the iOS
-text metrics record that string at the regular weight only, and regenerating that file needs
-the user's approval. The new fixtures use strings already recorded at the medium weight.
+A cancellation action's title is medium like every other bar button's (the `ios/sheet/nav`
+goldens' "Dismiss" has 1.8 pt stems and its glass is 97.5 wide). It was held at regular until
+the iOS text metrics recorded "Dismiss" and "Save" at the medium weight (2026-12-28).
 
 Groups and neighbours (`ios/nav/toolbar-groups`, iOS 27.2, two identical captures, 2026-12-27):
 

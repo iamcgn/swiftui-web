@@ -532,7 +532,7 @@ struct _IOSBarRun: View {
         HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { entry in
                 entry.element.view
-                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, grouped: true, held: entry.element.placement == .cancellationAction))
+                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, grouped: true))
                     .font(.body)
                     .imageScale(.large)
                     .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
@@ -551,16 +551,15 @@ struct _IOSBarItem: View {
 
     var body: some View {
         let prominent = item.placement.isProminentOnIOS
-        let held = item.placement == .cancellationAction
         Group {
             if item.isGroup && glass {
                 HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
-                    item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, grouped: true, held: held))
+                    item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, grouped: true))
                 }
                 .frame(minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
                 .background(_IOSBarGlass(pressed: false, verticalOutset: verticalOutset))
             } else {
-                item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, held: held, verticalOutset: verticalOutset))
+                item.view.buttonStyle(_IOSBarButtonStyle(prominent: prominent, verticalOutset: verticalOutset))
             }
         }
         .font(.body)
@@ -578,15 +577,11 @@ struct _IOSBarItem: View {
 struct _IOSBarButtonStyle: ButtonStyle {
     let prominent: Bool
     var grouped = false
-    /// A cancellation action's title is medium on iOS 27.2 too (ios/sheet/nav: stems 1.8 pt),
-    /// but stays regular here until the iOS text metrics hold its strings at that weight (the
-    /// goldens' "Dismiss" is recorded regular only; Docs/elements/Toolbar.md).
-    var held = false
     var verticalOutset = PlatformMetrics.navigationBarGlassOutset.height
     func makeBody(configuration: Configuration) -> some View {
         let height = PlatformMetrics.navigationBarItemHeight
         // A bar label is one line at its own width, whatever the row offers.
-        let label = configuration.label.fontWeight(prominent ? .semibold : held ? nil : PlatformMetrics.navigationBarItemWeight)
+        let label = configuration.label.fontWeight(prominent ? .semibold : PlatformMetrics.navigationBarItemWeight)
             .fixedSize(horizontal: true, vertical: false)
         // A title keeps 12 either side; a symbol alone is centred in the 36 pt frame, and in a
         // group takes its width and 6.75 either side; a title in a group keeps 7 either side
