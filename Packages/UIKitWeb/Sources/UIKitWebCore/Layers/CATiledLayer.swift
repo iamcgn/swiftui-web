@@ -6,7 +6,7 @@
 // they first show, and kept until `setNeedsDisplay`. Drawing is recorded as vector commands, so
 // it stays sharp at every zoom and the tiles are drawn at the screen's scale alone.
 #if os(WASI)
-import WebFoundation   // CFTimeInterval
+import WebFoundation
 #else
 import Foundation
 #endif
@@ -22,7 +22,7 @@ open class CATiledLayer: CALayer {
     open var levelsOfDetailBias: Int = 0
 
     /// How long a newly drawn tile takes to fade in on iOS. Tiles here show at once.
-    open class func fadeDuration() -> CFTimeInterval { 0.25 }
+    open class func fadeDuration() -> Double { 0.25 }   // CFTimeInterval, which is Double
 
     /// A tile's place in the grid, counted from the layer's origin.
     struct Tile: Hashable {
