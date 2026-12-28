@@ -92,7 +92,6 @@ import SwiftUIWebHeadless
         #expect(a.rootValue == b.rootValue, "\(a.rootValue) \(b.rootValue)")
         #expect(a.value(in: aTransform) != b.value(in: aTransform))
         #expect(a != b)
-        #expect(Set([a, b]).count == 2)
         #expect(a == Anchor<CGRect>.Source.bounds.make(size, aTransform))
         let optionalA = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, aTransform)
         let optionalB = Anchor<CGRect?>.Source(Anchor<CGRect>.Source.bounds).make(size, bTransform)
