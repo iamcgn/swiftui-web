@@ -121,6 +121,24 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["slider"] == CGRect(x: 30, y: 30, width: 300, height: 18.5))
     }
 
+    // A label wider than the row's other 45 % leaves the track the room after it and the gap,
+    // so the two never overlap (#1260); a short label keeps the 55 % track.
+    @Test func groupedSliderTrackStaysClearOfAWideLabel() throws {
+        let wide = runtime(Form { Slider(value: .constant(0.5)) { Text("Long slider setting").frame(width: 180, alignment: .leading)._probe("label") }._probe("slider") }.formStyle(.grouped))
+        let row = try #require(wide.probeFrames["slider"]), label = try #require(wide.probeFrames["label"])
+        #expect(row.width == 300)
+        let track = try #require(sliderTrackFrame(wide))
+        #expect(track.minX >= label.maxX + PlatformMetrics.controlLabelSpacing - 1e-9, "track \(track), label \(label)")
+        #expect(abs(track.maxX - row.maxX) < 1e-9)
+        let short = runtime(Form { Slider(value: .constant(0.5)) { Text("Name") }._probe("slider") }.formStyle(.grouped))
+        let shortTrack = try #require(sliderTrackFrame(short))
+        #expect(shortTrack.width == 165)
+    }
+
+    private func sliderTrackFrame(_ runtime: Runtime) -> CGRect? {
+        runtime.root.descendants(where: { $0 is SliderTrackNode }).first?.frameInRoot
+    }
+
     // dark/form-grouped: segment titles are white in dark, and the grouped prompt is white at 0.8.
     @Test func groupedRowsInDark() {
         let r = runtime(Form {
