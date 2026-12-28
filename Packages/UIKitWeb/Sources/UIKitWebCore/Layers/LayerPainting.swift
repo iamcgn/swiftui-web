@@ -31,12 +31,13 @@ extension CALayer {
     /// by `sublayerTransform`, the superlayer's sublayer transform about its anchor (absolute).
     /// A transform with perspective or depth terms that tilt the layer's plane paints the layer
     /// in a projection group (Docs/elements/UIKit/Animation.md, "Perspective").
-    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil) {
+    /// `inheritedOpacity` is a transform layer's above it, which each of its sublayers takes on.
+    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil, inheritedOpacity: Float = 1) {
         // The presented geometry and looks: the running animations' values, else the model's.
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
-        let opacity = animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity
+        let opacity = (animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity) * inheritedOpacity
         // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
         let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
         let cornerRadius = animating ? CGFloat(presented(.cornerRadius, model: .scalar(Double(self.cornerRadius))).scalar) : self.cornerRadius
@@ -68,7 +69,7 @@ extension CALayer {
             // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
             var inner = child
             inner.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
-            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, style: effective)
+            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, opacity: opacity, style: effective)
             return
         }
         let projection = whole.flatProjection
