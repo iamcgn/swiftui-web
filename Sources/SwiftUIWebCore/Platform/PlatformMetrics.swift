@@ -1154,7 +1154,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBackFillDark = RGBA(r: 70, g: 70, b: 70, a: 0.66)   // unmeasured
     package var navigationBackPressedAlpha = 0.1
     package var navigationBackChevronSize = CGSize(width: 8, height: 16)      // tip to tip; 11 × 19 with the stroke
-    package var navigationBackChevronOffset = CGPoint(x: -1.5, y: 0.5)        // its centre from the circle's
+    package var navigationBackChevronOffset = CGPoint(x: -1, y: 0)            // its centre from the circle's (iOS 27.2: ink 31 to 42, 22.5 to 41.5)
+    package var navigationBackChevronOffsetRTL: CGFloat = 0.5                 // right to left: ink 277.5 to 288.5 in a circle centred at 282.5
+    package var navigationBackButtonLeading: CGFloat = 15.5                   // the glass starts where a bar item's does
+    package var navigationBackChevronInk = RGBA(r: 15, g: 15, b: 15, a: 1)    // light: the label colour on the glass
     package var navigationBackChevronStroke: CGFloat = 3
     package var navigationPushDuration = 0.35
     package var navigationPushParallax: CGFloat = 0.3                         // the lower screen's travel, as a fraction of the width

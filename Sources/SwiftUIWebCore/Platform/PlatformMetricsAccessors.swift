@@ -867,6 +867,9 @@ extension PlatformMetrics {
     package static var navigationBarTitleGap: CGFloat { current.navigationBarTitleGap }
     package static var bottomBarItemInset: CGFloat { current.bottomBarItemInset }
     package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
+    package static var navigationBackChevronOffsetRTL: CGFloat { current.navigationBackChevronOffsetRTL }
+    package static var navigationBackButtonLeading: CGFloat { current.navigationBackButtonLeading }
+    package static var navigationBackChevronInk: RGBA { current.navigationBackChevronInk }
     package static var navigationBarGroupTitlePadding: CGFloat { current.navigationBarGroupTitlePadding }
     package static var bottomBarGroupGlassOutset: CGFloat { current.bottomBarGroupGlassOutset }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }

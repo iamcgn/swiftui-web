@@ -863,7 +863,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         backButton.isShown = (bars.last ?? nil)?.back ?? false
         if backButton.isShown {
             let inset = PlatformMetrics.navigationBackButtonInset
-            backButton.place(at: CGPoint(x: inset, y: inset + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
+            backButton.place(at: CGPoint(x: PlatformMetrics.navigationBackButtonLeading, y: inset + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
         }
     }
 
@@ -1065,7 +1065,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 }
             }
         }
-        if bar.back { backButton.paintLook(into: &list, at: bounds.origin, opacity: opacity, context: context) }
+        if bar.back { backButton.paintLook(into: &list, at: bounds.origin, barWidth: bounds.width, opacity: opacity, context: context) }
     }
 
     override package var paintedChildren: [ViewNode] {
@@ -1162,22 +1162,32 @@ package final class NavigationBackButtonNode: LeafNode<_NavigationBackButton>, _
         SemanticsNode(role: .button, label: "Back", frame: frameInRoot, identifier: identifier)
     }
 
-    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). The chevron is
-    /// the accent colour, as on iOS: Catalyst's inactive window draws it grey (Docs/elements/iOS.md).
-    package func paintLook(into list: inout DisplayList, at barOrigin: CGPoint, opacity: Double = 1, context: PaintContext) {
+    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). iOS 27.2
+    /// (ios/nav/push-inline `push`, ios/nav/rtl-push): the circle is a bar item's glass, 15.5
+    /// from the bar's leading side, and the chevron is the label colour in light (15, 15, 15 on
+    /// the glass), its ink 31 to 42 across. Right to left the button is at the right and points
+    /// right, its ink 277.5 to 288.5 of 320. Dark is not measured and keeps the accent colour.
+    package func paintLook(into list: inout DisplayList, at barOrigin: CGPoint, barWidth: CGFloat, opacity: Double = 1, context: PaintContext) {
         let inset = PlatformMetrics.navigationBackButtonInset
         let diameter = PlatformMetrics.navigationBackButtonDiameter
-        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + inset, y: barOrigin.y - context.origin.y + inset, width: diameter, height: diameter))
+        let rightToLeft = environment.layoutDirection == .rightToLeft
+        let leading = rightToLeft ? barWidth - PlatformMetrics.navigationBackButtonLeading - diameter : PlatformMetrics.navigationBackButtonLeading
+        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + leading, y: barOrigin.y - context.origin.y + inset, width: diameter, height: diameter))
         let fill = environment.colorScheme == .dark ? PlatformMetrics.navigationBackFillDark : PlatformMetrics.navigationBackFill
         list.append(.fillRRect(circle, cornerRadius: diameter / 2, fill.multiplyingAlpha(by: opacity)))
         if isPressed { list.append(.fillRRect(circle, cornerRadius: diameter / 2, environment._ink(PlatformMetrics.navigationBackPressedAlpha * opacity))) }
         let size = PlatformMetrics.navigationBackChevronSize
-        let centre = CGPoint(x: circle.midX + PlatformMetrics.navigationBackChevronOffset.x, y: circle.midY + PlatformMetrics.navigationBackChevronOffset.y)
+        // Right to left the chevron is half a point right of the circle's centre (left to right
+        // a point left of it).
+        let centre = CGPoint(x: circle.midX + (rightToLeft ? PlatformMetrics.navigationBackChevronOffsetRTL : PlatformMetrics.navigationBackChevronOffset.x),
+                             y: circle.midY + PlatformMetrics.navigationBackChevronOffset.y)
+        let reach = (rightToLeft ? -1 : 1) * size.width / 2
         var chevron = Path()
-        chevron.move(to: CGPoint(x: centre.x + size.width / 2, y: centre.y - size.height / 2))
-        chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y))
-        chevron.addLine(to: CGPoint(x: centre.x + size.width / 2, y: centre.y + size.height / 2))
-        let tint = (environment.isEnabled ? Color.accentColor.resolve(in: environment) : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
+        chevron.move(to: CGPoint(x: centre.x + reach, y: centre.y - size.height / 2))
+        chevron.addLine(to: CGPoint(x: centre.x - reach, y: centre.y))
+        chevron.addLine(to: CGPoint(x: centre.x + reach, y: centre.y + size.height / 2))
+        let enabledTint = environment.colorScheme == .dark ? Color.accentColor.resolve(in: environment) : PlatformMetrics.navigationBackChevronInk
+        let tint = (environment.isEnabled ? enabledTint : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
         list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: PlatformMetrics.navigationBackChevronStroke, lineCap: .round, lineJoin: .round), tint))
     }
 }

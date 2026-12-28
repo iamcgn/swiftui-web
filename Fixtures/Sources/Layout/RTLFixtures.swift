@@ -330,6 +330,32 @@ public enum RTLFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// A pushed iOS screen right to left: the back button and the inline title.
+    public static let iOSPush = Fixture(
+        "ios/nav/rtl-push", size: CGSize(width: 320, height: 480),
+        model: { IOSNavigationModel() },
+        steps: [FixtureStep("push") { $0.path = [1] }]
+    ) { model in
+        NavigationStack(path: Binding(get: { model.path }, set: { model.path = $0 })) {
+            List {
+                NavigationLink("Detail", value: 1).probe("link")
+            }
+            .navigationTitle("Settings")
+            .navigationDestination(for: Int.self) { _ in
+                VStack { Text("Pushed").probe("pushed") }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .navigationTitle("Detail")
+                    #if canImport(SwiftUIWebCore) || os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .probe("detail")
+            }
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
     /// An iOS bar's items right to left: the inline title, leading and trailing items, a bottom bar.
     public static let iOSToolbar = Fixture("ios/nav/rtl-toolbar", size: CGSize(width: 320, height: 300)) {
         NavigationStack {
@@ -382,7 +408,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

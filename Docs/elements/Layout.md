@@ -262,7 +262,17 @@ iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl
 0.11 % (the large title was left-aligned and the link chevron stayed on the right);
 `ios/nav/rtl-toolbar` 1.27 % to 0.55 % (the inline title went to the wrong side of the bar;
 what remains is the gear's drawing and the glass). Not measured right to left: a large title's
-subtitle (left where it was), the back button, a pushed screen, the search field.
+subtitle (left where it was), the search field.
+
+The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
+circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and
+its chevron is the label colour on it ((15, 15, 15); it was the accent colour), ink 31 to 42 by
+22.5 to 41.5. Right to left it is at the right end of the bar (260.5 to 304.5) and points
+right, ink 277.5 to 288.5: half a point right of the circle's centre where left to right it
+is a point left. `ios/nav/push/push` and `push-inline/push` 0.11 % to 0.03 %,
+`ios/nav/rtl-push/push` 0.20 % to 0.11 %, `ios/dark/nav/push` 0.40 % to 0.07 % (its place;
+the dark chevron's colour is not measured and stays the accent). Not drawn: the glass's rim
+and shadow round the back button (190/255 at its sides in the golden).
 
 ## Not yet covered
 
