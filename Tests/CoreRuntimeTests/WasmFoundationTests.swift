@@ -137,6 +137,32 @@ import WebCombine
         }
     }
 
+    /// Dates past what 32 bits of seconds hold (2038 and on, 1901 and back): `Int` is 32 bits
+    /// here, and this arithmetic trapped. The values are Foundation's (held to it natively in
+    /// WebFoundationTests' far-date cases).
+    @Test func datesOutsideThirtyTwoBitsOfSeconds() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = calendar.date(from: DateComponents(year: 2012, month: 1, day: 1))!
+        #expect(calendar.date(byAdding: .year, value: 100, to: start)?.timeIntervalSince1970 == 51_864 * 86_400.0)   // 2112-01-01
+        let turn = Date(timeIntervalSince1970: 4_102_444_800)   // 2100-01-01
+        #expect(calendar.dateComponents([.year, .month, .day, .hour, .weekday], from: turn) == DateComponents(year: 2100, month: 1, day: 1, hour: 0, weekday: 6))
+        #expect(calendar.date(from: DateComponents(year: 2100, month: 1, day: 1)) == turn && calendar.startOfDay(for: turn.addingTimeInterval(5_000)) == turn)
+        let past = Date(timeIntervalSince1970: 2_147_483_648)   // one second past the 32-bit end: 2038-01-19 03:14:08
+        #expect(calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: past) == DateComponents(year: 2038, month: 1, day: 19, hour: 3, minute: 14, second: 8))
+        let before = Date(timeIntervalSince1970: -2_147_483_649)   // 1901-12-13 20:45:51
+        #expect(calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: before) == DateComponents(year: 1901, month: 12, day: 13, hour: 20, minute: 45, second: 51))
+        #expect(calendar.date(byAdding: .day, value: 36_525, to: past)?.timeIntervalSince1970 == 2_147_483_648 + 36_525 * 86_400.0)
+        #expect(calendar.date(byAdding: .hour, value: 1_000_000, to: past)?.timeIntervalSince1970 == 2_147_483_648 + 3_600_000_000.0)
+        #expect(calendar.dateComponents([.year], from: before, to: turn).year == 198)
+        // ISO 8601 coding of such a date, both ways.
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let json = try? encoder.encode([turn])
+        #expect(json.map { String(decoding: $0, as: UTF8.self) } == "[\"2100-01-01T00:00:00Z\"]")
+        #expect(json.flatMap { try? decoder.decode([Date].self, from: $0) } == [turn])
+    }
+
     @Test func calendarsAndWrapping() {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = .gmt

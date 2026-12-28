@@ -1,0 +1,45 @@
+{
+  "fixture" : "position\/bounds-of",
+  "frames" : {
+    "bounds0" : {
+      "height" : 70,
+      "width" : 80,
+      "x" : 58,
+      "y" : 45
+    },
+    "bounds1" : {
+      "height" : 70,
+      "width" : 80,
+      "x" : 161,
+      "y" : 37
+    },
+    "bounds2" : {
+      "height" : 70,
+      "width" : 80,
+      "x" : 237.5,
+      "y" : 40
+    },
+    "bounds3" : {
+      "height" : 6,
+      "width" : 6,
+      "x" : 360,
+      "y" : 40
+    },
+    "bounds4" : {
+      "height" : 6,
+      "width" : 6,
+      "x" : 437,
+      "y" : 45
+    },
+    "stack" : {
+      "height" : 70,
+      "width" : 464,
+      "x" : 28,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 110,
+    "width" : 520
+  }
+}

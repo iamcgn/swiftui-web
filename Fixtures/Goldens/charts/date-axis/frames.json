@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/date-axis",
+  "frames" : {
+    "days" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 284,
+      "y" : 146
+    },
+    "fewHours" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 284,
+      "y" : 284
+    },
+    "hours" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 8,
+      "y" : 284
+    },
+    "manyYears" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 284,
+      "y" : 422
+    },
+    "months" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 284,
+      "y" : 8
+    },
+    "threeDays" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 8,
+      "y" : 422
+    },
+    "weeks" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 8,
+      "y" : 146
+    },
+    "years" : {
+      "height" : 130,
+      "width" : 268,
+      "x" : 8,
+      "y" : 8
+    }
+  },
+  "size" : {
+    "height" : 560,
+    "width" : 560
+  }
+}

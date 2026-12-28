@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/dodge-spans",
+  "frames" : {
+    "insetSpan" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 118
+    },
+    "lines" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 514,
+      "y" : 118
+    },
+    "numbers" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 10
+    },
+    "numbersInset" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 10
+    },
+    "numbersRatio" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 178,
+      "y" : 10
+    },
+    "numbersSpan" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 514,
+      "y" : 10
+    },
+    "rules" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 346,
+      "y" : 118
+    },
+    "sizeAndSpan" : {
+      "height" : 100,
+      "width" : 160,
+      "x" : 10,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 236,
+    "width" : 692
+  }
+}

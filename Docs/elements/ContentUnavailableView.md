@@ -7,7 +7,7 @@ Apple docs: [ContentUnavailableView](https://developer.apple.com/documentation/s
 | API | Notes |
 |---|---|
 | `ContentUnavailableView(label:description:actions:)` (description and actions optional), `ContentUnavailableView(_ title, image:description:)`, `ContentUnavailableView(_ title, systemImage:description:)`, `.search`, `.search(text:)` | implemented |
-| The icon above the title | implemented 2026-10-11 (macOS 27 and iOS): a 36 pt symbol (or a catalog image at its size) in the tertiary colour, 24 above the title (iOS, measured 2026-12-23: 40.5 pt, the secondary colour, 20 above); dropped when the column does not fit the height on offer |
+| The icon above the title | implemented 2026-10-11 (macOS 27 and iOS): a 36 pt symbol (or a catalog image at its size) in the tertiary colour, 24 above the title (iOS, measured 2026-12-23: 40 pt on the OS 27 symbol table, the secondary colour, 20 above); dropped when the column does not fit the height on offer |
 
 ## Behaviour (macOS 27 / iOS, 2026-10-11, corrected the same day under decision 0019)
 
@@ -36,7 +36,7 @@ new search."; `search(text:)` quotes the text.
 | In a `List` | a row of the column's height (328 × 169.5 with a description) 14 below the list's top | `inList` |
 | In a `NavigationStack` | 129.5 tall (20 + 36.5 + 24 + 23 + 26) centred in the 190 stack | `inNav` |
 | iPhone | the column centred vertically in its space; the search preset's description wraps to two lines in a 158 pt cell; a list row 123.5 tall (iOS 27 list insets, ignored) | `titled`, `search`, `inList` |
-| iPhone, its own sizes (iOS 27.0, `ios/unavailable/sizes`, 2026-12-23) | a label 123.5: 16 above the `tray` (56.5 × 40.5; 56 × 40.5 here at 40.5 pt), the title 20 below it (`title3` bold, a 28 line, the primary colour), 19 beneath. With a description 181.5: the description (`title3`, secondary) 3 below the title and 27 + 19 above the bottom. With actions 202.5: the action 30 below the description (27 + 3), at the small control size (a plain button's title in `subheadline`, "Retry" 36.5 × 21, the accent colour), 16 from the bottom. The symbol is the secondary colour, (60, 60, 67) at 60 % | `label*`, `described*`, `actions*` |
+| iPhone, its own sizes (iOS 27.0, `ios/unavailable/sizes`, 2026-12-23) | a label 123.5: 16 above the `tray` (56.5 × 40.5; 56 × 40.5 here at 40 pt), the title 20 below it (`title3` bold, a 28 line, the primary colour), 19 beneath. With a description 181.5: the description (`title3`, secondary) 3 below the title and 27 + 19 above the bottom. With actions 202.5: the action 30 below the description (27 + 3), at the small control size (a plain button's title in `subheadline`, "Retry" 36.5 × 21, the accent colour), 16 from the bottom. The symbol is the secondary colour, (60, 60, 67) at 60 % | `label*`, `described*`, `actions*` |
 
 The 26.2 look (a large-title text alone, top-aligned) is gone: macOS 27 draws the design iOS had.
 The first measurement of 2026-10-11 came from a harness macOS 27 drew with its pre-26

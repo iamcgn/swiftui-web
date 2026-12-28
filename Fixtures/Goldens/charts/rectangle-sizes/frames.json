@@ -1,0 +1,57 @@
+{
+  "fixture" : "charts\/rectangle-sizes",
+  "frames" : {
+    "automatic" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 284,
+      "y" : 134
+    },
+    "categories" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 284,
+      "y" : 8
+    },
+    "dates" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 422,
+      "y" : 8
+    },
+    "even" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 8,
+      "y" : 8
+    },
+    "grid" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 422,
+      "y" : 134
+    },
+    "single" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 146,
+      "y" : 134
+    },
+    "uneven" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 146,
+      "y" : 8
+    },
+    "widthOnly" : {
+      "height" : 118,
+      "width" : 130,
+      "x" : 8,
+      "y" : 134
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 560
+  }
+}

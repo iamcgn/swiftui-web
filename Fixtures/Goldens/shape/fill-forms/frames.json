@@ -1,0 +1,39 @@
+{
+  "fixture" : "shape\/fill-forms",
+  "frames" : {
+    "cornerSize" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 80
+    },
+    "fillStroke" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 26
+    },
+    "scaled" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 17,
+      "y" : 134
+    },
+    "stack" : {
+      "height" : 172,
+      "width" : 430,
+      "x" : 5,
+      "y" : 14
+    },
+    "trimStroke" : {
+      "height" : 40,
+      "width" : 56,
+      "x" : 367,
+      "y" : 134
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 440
+  }
+}

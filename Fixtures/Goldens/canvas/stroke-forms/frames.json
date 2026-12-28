@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/stroke-forms",
+  "frames" : {
+    "canvas" : {
+      "height" : 220,
+      "width" : 400,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 400
+  }
+}

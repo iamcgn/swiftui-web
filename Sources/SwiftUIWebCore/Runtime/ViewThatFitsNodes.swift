@@ -48,7 +48,7 @@ package final class ViewThatFitsNode<Content: View>: LayoutNode<ViewThatFits<Con
         choose(for: proposal)?.dimensions(in: proposal) ?? ViewDimensions(size: .zero)
     }
 
-    override package var layoutSpacing: ViewSpacing { chosen?.layoutSpacing ?? candidates.first?.layoutSpacing ?? ViewSpacing() }
+    override package var layoutSpacing: ViewSpacing { chosen?.layoutSpacing ?? candidates.first?.layoutSpacing ?? ViewSpacing.plain }
 
     override package func layoutContents(proposal: ProposedViewSize) {
         guard let node = choose(for: proposal) else { chosenIndex = nil; return }

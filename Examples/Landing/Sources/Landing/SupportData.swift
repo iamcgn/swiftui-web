@@ -154,6 +154,7 @@ SwiftUI	partial	opacity / clipShape / clipped / cornerRadius
 SwiftUI	partial	preference / transformPreference / onPreferenceChange / coordinateSpace
 SwiftUI	partial	onTapGesture
 SwiftUI	partial	scrollIndicators / scrollDisabled / scrollBounceBehavior / scrollClipDisabled / defaultScrollAnchor
+SwiftUI	partial	containerRelativeFrame (axes, count/span/spacing, a length closure, alignment)
 SwiftUI	stub	scrollEdgeEffectStyle(_:for:) / scrollEdgeEffectHidden(_:for:) / ScrollEdgeEffectStyle (automatic, hard, soft)
 SwiftUI	partial	onChange(of:initial:_:) (two- and zero-argument actions), deprecated onChange(of:perform:)
 SwiftUI	full	aspectRatio(_:contentMode:) / aspectRatio(_ size:contentMode:) / scaledToFit / scaledToFill / ContentMode

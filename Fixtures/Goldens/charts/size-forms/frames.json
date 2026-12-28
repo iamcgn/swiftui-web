@@ -1,0 +1,69 @@
+{
+  "fixture" : "charts\/size-forms",
+  "frames" : {
+    "bandBoth" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 376,
+      "y" : 216
+    },
+    "bandPast" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 192,
+      "y" : 216
+    },
+    "bandRange" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 8,
+      "y" : 216
+    },
+    "categoryNegative" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "dodgedAutomatic" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 376,
+      "y" : 112
+    },
+    "dodgedFixed" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 192,
+      "y" : 112
+    },
+    "negativeInset" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "stack" : {
+      "height" : 320,
+      "width" : 560,
+      "x" : 0,
+      "y" : 0
+    },
+    "stackedFixed" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "stackedInset" : {
+      "height" : 96,
+      "width" : 176,
+      "x" : 8,
+      "y" : 112
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 560
+  }
+}

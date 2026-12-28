@@ -16,6 +16,7 @@ Apple docs: [Layout](https://developer.apple.com/documentation/swiftui/layout),
 | Spacing between a `Spacer` and its neighbours | 0 (no categories in common) | `layout/spacer` |
 | `Divider` thickness | 1 pt; fills the cross axis | `layout/divider` |
 | `Divider` colour (macOS 27.0.1) | black at 25/255, white at 25/255 in dark; it fills its frame | `layout/divider`, `dark/divider` |
+| `Divider` forms (macOS 27.0.1, captured twice, identical) | under `foregroundStyle(.red)` the line is the red at 18 % (the style's fourth level); `tint` does not colour it; in a taller frame the 1 pt line stays centred; padding, a background (behind), an overlay (over), `opacity`, a `ZStack` and `scaleEffect` matched as they were. Not measured on iOS | `layout/divider-forms` |
 | `Divider` on iOS 27.2 | 0.5 pt of (60, 60, 67) at 74/255, (84, 84, 88) at 153/255 in dark: UIKit's separator, not a list's line | `ios/divider/basic`, `ios/dark/divider` |
 | `Color` ideal size (`fixedSize`) | 10 × 10 | `layout/fixed-size` |
 
@@ -189,8 +190,8 @@ maxHeight: 20`); ours clamped it to 20.
     control column crosses a `GroupBox` this way (`groupbox/form`).
   - Text baselines cross as before (the topmost first and bottommost last baseline in a row,
     the first child's first and last child's last in a column).
-  - Not measured: a custom guide asked for by a frame or an overlay rather than a stack,
-    right-to-left.
+  - A custom guide asked for by an overlay or a background is in `paint/layer-guides`
+    (Paint.md). Not measured: one asked for by a frame, right-to-left.
 
 ## Right-to-left layout (sw-rtl, measured 2026-10-09 on macOS 26.6, `layout/rtl-*`)
 
@@ -244,6 +245,75 @@ and the disclosure chevron mirrored), `layout/rtl-form` 0.43 %, `layout/rtl-radi
 ## Not yet covered
 
 `Layout.updateCache` reuse across passes, `GeometryReader`, text spacing categories (step 6).
+
+## Padding forms (macOS 27.0.1, `layout/padding-forms`, 2026-12-26)
+
+32 probes, exact; pixels 0.00 %. One rule was missing: a size under negative padding stops at
+zero (a 20 pt square under -15 is an empty view; the square keeps its -15 inset, so the empty
+view sits at its centre). Ours answered 10 by 10 before (2 probes and the row off). Matching
+as they were: negative padding draws the content past the frame (40 by 30 under -8 is 24 by
+14), insets of mixed signs, a nil length on named edges (the default 16), no edges and zero;
+padding larger than the room offers the content zero and overflows the frame (30 on each side
+in 40: the content is empty, the padded view 60); a minimum inside padding overflows likewise;
+negative padding offers the content more (60 in a 40 frame); the bottom guide of a padded view
+is its padded bottom, and an explicit guide set inside padding is still read through it (moved
+by the padding, on either edge, and by negative padding), one set outside is read as set.
+
+Not measured: padding on iOS, `padding3D`.
+
+## Padding around text (macOS 27.0.1, `layout/padding-text`, 2026-12-26)
+
+36 probes, exact as they were; pixels 0.00 % (captured twice, the captures agree). No change
+was needed: a paragraph wraps in what horizontal padding leaves (137 wide in 200 less 25 on
+each side, 134 beside 66 of leading padding, 196.5 by 32 inside 30 all round in 260);
+negative padding offers it more (137 wide in a 100 pt frame under -25); a text's first and
+last baselines are read through vertical padding on either side, through negative padding,
+and through a padded background, in a row aligned on the first or the last baseline, also for
+paragraphs of several lines.
+
+The fixture is 520 wide so that nothing overflows its `frame(maxWidth: .infinity)`: a
+one-sided flexible frame around content wider than the offer follows the rule measured with
+the frame row (see the flexible frame's section).
+
+## Alignment guide forms (macOS 27.0.1, `layout/guide-forms`, 2026-12-26)
+
+27 probes, exact; pixels 0.00 %; no code change. Matching: explicit guides on both axes in
+overlays, backgrounds, a ZStack (which grows to hold what the guides move out) and a fixed or
+flexible frame; a guide for an alignment the container does not use changes nothing; of two
+guides for one alignment the outer wins, and it can read the inner through `$0[.leading]` or
+`$0[explicit:]` (nil when none is set); a guide read for another axis's closure; an explicit
+guide passes through padding, an offset, a fixed size and a background, and stops at a frame
+(the frame places its content by the guide and answers with its own).
+
+## fixedSize forms (macOS 27.0.1, `layout/fixed-size-forms`, 2026-12-26)
+
+14 probes, exact; pixels 0.00 %; no code change. Matching: a frame's ideal under `fixedSize()`
+(with and without limits around it), one axis fixed at a time, neither, a fixed size larger
+than its frame (centred, or by the frame's alignment, drawn past it), padding inside, an
+aspect ratio with and without an ideal on either side of it, a plain colour (10 by 10).
+
+Two differences were seen while measuring and are not in the fixture, both outside this row's
+code: flexible children of a stack that is offered no size do not take the stack's cross size
+(stack layout), and the content of a flexible frame offered no size is not placed at the
+frame's resolved size (`frame(minWidth: 50).fixedSize()` around a colour: the frame is 50, the
+colour stays 10 where SwiftUI's fills it).
+
+## containerRelativeFrame (macOS 27.0.1, `layout/container-relative-frame`, 2026-12-26)
+
+36 frames, captured twice, identical.
+
+| What | SwiftUI |
+|---|---|
+| No scroll view around it | the window's length, whatever the parent's width: half of 400 is 200, and a span of 3 of 4 columns with 8 between is 298 inside a 200 wide stack |
+| In a horizontal scroll view 320 wide, `count: 3, spacing: 10` | 100 each; `count: 4, span: 2` 155 |
+| The whole length, a closure | 320; the closure's result (0.4 of 320) |
+| `contentMargins(.horizontal, 20)` or `safeAreaPadding(.horizontal, 20)` on the scroll view | the length is what is left inside: two columns of 280 are 135 |
+| `.horizontal` inside a vertical scroll view | the window's 400, not the scroll view's 120: a scroll view is the container only along the axes it scrolls |
+| Both axes inside a vertical scroll view, half the length | 40 tall (half of 80) and 0 wide: the scroll view is the container, and its length across is zero |
+| Both axes in a scroll view of both axes | its visible size |
+| The alignment | places the view in the length taken |
+
+Ours took the nearest scroll view for both axes; the two axis rules are new.
 
 ## ViewThatFits (macOS 26.6, `layout/view-that-fits`, 2026-10-04)
 

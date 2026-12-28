@@ -27,6 +27,12 @@ public struct DisplayGradient: Equatable, Sendable {
 
     public init(kind: Kind, stops: [Stop]) {
         self.kind = kind
-        self.stops = stops
+        // Stops are taken in the order of their locations, those at one location in the order
+        // given (measured, `gradient/forms`); the painters need them ascending.
+        if zip(stops, stops.dropFirst()).contains(where: { $0.location > $1.location }) {
+            self.stops = stops.enumerated().sorted { ($0.element.location, $0.offset) < ($1.element.location, $1.offset) }.map(\.element)
+        } else {
+            self.stops = stops
+        }
     }
 }

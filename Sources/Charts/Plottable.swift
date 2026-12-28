@@ -57,7 +57,7 @@ public enum _PlotValue: Hashable, Sendable {
     /// (day, month, year and any time of day), so two dates never share one series.
     package var seriesName: String {
         guard case .date(let d) = self else { return label }
-        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
+        let c = _Scale.defaultCalendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
         var name = "\(_monthNames[max(0, min(11, (c.month ?? 1) - 1))]) \(c.day ?? 1), \(c.year ?? 0)"
         if (c.hour ?? 0) != 0 || (c.minute ?? 0) != 0 || (c.second ?? 0) != 0 {
             name += " " + _formatDate(d, unit: .minute)
@@ -156,6 +156,21 @@ package func _formatNumber(_ n: Double) -> String {
     return s
 }
 
+/// A mark's value among marks `stride` apart: the decimal places of the stride's leading
+/// digit, halves to the even digit, the zero left bare.
+package func _formatNumber(_ n: Double, stride: Double) -> String {
+    guard stride > 0, n != 0, abs(n) < 1e15 else { return _formatNumber(n) }
+    let places = max(0, -Int((_log(stride) / _log(10) + 1e-9).rounded(.down)))
+    var power = 1.0
+    for _ in 0..<min(places, 12) { power *= 10 }
+    let scaled = (abs(n) * power).rounded(.toNearestOrEven)
+    let whole = Int(scaled / power), part = Int(scaled) - whole * Int(power)
+    var digits = String(part)
+    while digits.count < places { digits = "0" + digits }
+    let negative = n < 0 && scaled != 0
+    return (negative ? "-" : "") + (whole >= 1000 ? _grouped(whole) : String(whole)) + (places > 0 ? "." + digits : "")
+}
+
 func _grouped(_ n: Int) -> String {
     let digits = Array(String(abs(n)))
     var out: [Character] = []
@@ -166,22 +181,53 @@ func _grouped(_ n: Int) -> String {
     return (n < 0 ? "-" : "") + String(out.reversed())
 }
 
-/// Temporal axis labels: the unit's natural short form (months as "Jan", days as "12",
-/// years as "2026", hours as "3 PM").
-package func _formatDate(_ date: Date, unit: Calendar.Component?) -> String {
-    let calendar = Calendar.current
-    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+/// Temporal axis labels: the unit's short form (months as "Jan", days and weeks as "Jan 12",
+/// years as "2026", hours as "3 PM"); a date with no unit as its day.
+///
+/// Marks by the minute read "7:05 AM" and those by the second "7:00:05 AM", the whole hours
+/// among them too ("7:00 AM"); `year` adds the year to a month ("Dec 2025") or a day
+/// ("Dec 21, 2025"), as Swift Charts does when an axis's marks fall in more than one year
+/// (measured, `charts/date-forms`).
+package func _formatDate(_ date: Date, unit: Calendar.Component?, year: Bool = false, calendar: Calendar = _Scale.defaultCalendar) -> String {
+    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+    func two(_ n: Int) -> String { (n < 10 ? "0" : "") + String(n) }
+    // Measured under a British locale (`charts/locale-dates`): the day before the month
+    // without a comma ("21 Dec 2025"), and a 24-hour clock with two digits ("07:05", an
+    // hour alone "07"). Other locales are written as the US writes them.
+    let british = _writesDayFirst(calendar.locale)
     switch unit ?? .day {
     case .year: return String(components.year ?? 0)
-    case .month: return _monthNames[max(0, min(11, (components.month ?? 1) - 1))]
-    case .hour, .minute:
+    case .month:
+        let month = _monthNames[max(0, min(11, (components.month ?? 1) - 1))]
+        return year ? "\(month) \(components.year ?? 0)" : month
+    case .hour, .minute, .second:
         let hour = components.hour ?? 0
         let minute = components.minute ?? 0
+        if british {
+            if unit == .second { return "\(two(hour)):\(two(minute)):\(two(components.second ?? 0))" }
+            if unit == .minute || minute != 0 { return "\(two(hour)):\(two(minute))" }
+            return two(hour)
+        }
         let twelve = hour % 12 == 0 ? 12 : hour % 12
         let suffix = hour < 12 ? "AM" : "PM"
-        return minute == 0 ? "\(twelve) \(suffix)" : "\(twelve):\(minute < 10 ? "0" : "")\(minute)"
-    default: return String(components.day ?? 0)
+        // "7 AM" with the narrow no-break space the system's formatter writes.
+        if unit == .second { return "\(twelve):\(two(minute)):\(two(components.second ?? 0))\u{202F}\(suffix)" }
+        if unit == .minute || minute != 0 { return "\(twelve):\(two(minute))\u{202F}\(suffix)" }
+        return "\(twelve)\u{202F}\(suffix)"
+    // A day or a week's start, as Swift Charts labels it: "Jan 18".
+    default:
+        if unit == nil { return String(components.day ?? 0) }
+        let month = _monthNames[max(0, min(11, (components.month ?? 1) - 1))]
+        if british { return year ? "\(components.day ?? 0) \(month) \(components.year ?? 0)" : "\(components.day ?? 0) \(month)" }
+        let day = "\(month) \(components.day ?? 0)"
+        return year ? "\(day), \(components.year ?? 0)" : day
     }
+}
+
+/// Whether dates are written as Britain writes them: measured for `en_GB` only.
+package func _writesDayFirst(_ locale: Locale?) -> Bool {
+    guard let identifier = locale?.identifier else { return false }
+    return identifier.replacingOccurrences(of: "-", with: "_").hasPrefix("en_GB")
 }
 
 let _monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

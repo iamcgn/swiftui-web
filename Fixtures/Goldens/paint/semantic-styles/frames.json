@@ -1,0 +1,15 @@
+{
+  "fixture" : "paint\/semantic-styles",
+  "frames" : {
+    "halves" : {
+      "height" : 200,
+      "width" : 400,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 400
+  }
+}

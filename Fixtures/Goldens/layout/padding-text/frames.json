@@ -1,0 +1,225 @@
+{
+  "fixture" : "layout\/padding-text",
+  "frames" : {
+    "b0" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 10,
+      "y" : 232
+    },
+    "b1" : {
+      "height" : 40,
+      "width" : 31,
+      "x" : 49,
+      "y" : 220
+    },
+    "b1Text" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 49,
+      "y" : 232
+    },
+    "b2" : {
+      "height" : 36,
+      "width" : 31,
+      "x" : 88,
+      "y" : 212
+    },
+    "b2Text" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 88,
+      "y" : 232
+    },
+    "b3" : {
+      "height" : 36,
+      "width" : 31,
+      "x" : 127,
+      "y" : 232
+    },
+    "b3Text" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 127,
+      "y" : 232
+    },
+    "b4" : {
+      "height" : 8,
+      "width" : 14.5,
+      "x" : 166,
+      "y" : 236
+    },
+    "b4Text" : {
+      "height" : 16,
+      "width" : 22.5,
+      "x" : 162,
+      "y" : 232
+    },
+    "b5" : {
+      "height" : 48,
+      "width" : 63,
+      "x" : 188.5,
+      "y" : 216
+    },
+    "b5Inner" : {
+      "height" : 32,
+      "width" : 47,
+      "x" : 196.5,
+      "y" : 224
+    },
+    "f1" : {
+      "height" : 84,
+      "width" : 138,
+      "x" : 11,
+      "y" : 278
+    },
+    "f1Text" : {
+      "height" : 64,
+      "width" : 118,
+      "x" : 21,
+      "y" : 288
+    },
+    "f2" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 158,
+      "y" : 288
+    },
+    "f3" : {
+      "height" : 104,
+      "width" : 100,
+      "x" : 197,
+      "y" : 288
+    },
+    "f3Text" : {
+      "height" : 96,
+      "width" : 95.5,
+      "x" : 199.25,
+      "y" : 288
+    },
+    "firstParagraphs" : {
+      "height" : 114,
+      "width" : 287,
+      "x" : 10,
+      "y" : 278
+    },
+    "firstRow" : {
+      "height" : 56,
+      "width" : 241.5,
+      "x" : 10,
+      "y" : 212
+    },
+    "free" : {
+      "height" : 16,
+      "width" : 439.5,
+      "x" : 30,
+      "y" : 186
+    },
+    "freePadded" : {
+      "height" : 16,
+      "width" : 479.5,
+      "x" : 10,
+      "y" : 186
+    },
+    "l1" : {
+      "height" : 84,
+      "width" : 138,
+      "x" : 11,
+      "y" : 424
+    },
+    "l1Text" : {
+      "height" : 64,
+      "width" : 118,
+      "x" : 21,
+      "y" : 434
+    },
+    "l2" : {
+      "height" : 16,
+      "width" : 31,
+      "x" : 158,
+      "y" : 482
+    },
+    "l3" : {
+      "height" : 104,
+      "width" : 100,
+      "x" : 197,
+      "y" : 402
+    },
+    "l3Text" : {
+      "height" : 96,
+      "width" : 95.5,
+      "x" : 199.25,
+      "y" : 402
+    },
+    "lastParagraphs" : {
+      "height" : 106,
+      "width" : 287,
+      "x" : 10,
+      "y" : 402
+    },
+    "negative" : {
+      "height" : 64,
+      "width" : 137,
+      "x" : 285,
+      "y" : 84
+    },
+    "negativePadded" : {
+      "height" : 64,
+      "width" : 87,
+      "x" : 310,
+      "y" : 84
+    },
+    "wrapAll" : {
+      "height" : 32,
+      "width" : 196.5,
+      "x" : 40,
+      "y" : 114
+    },
+    "wrapAllBox" : {
+      "height" : 92,
+      "width" : 260,
+      "x" : 10,
+      "y" : 84
+    },
+    "wrapAllPadded" : {
+      "height" : 92,
+      "width" : 256.5,
+      "x" : 10,
+      "y" : 84
+    },
+    "wrapH" : {
+      "height" : 64,
+      "width" : 137,
+      "x" : 35,
+      "y" : 10
+    },
+    "wrapHBox" : {
+      "height" : 64,
+      "width" : 200,
+      "x" : 10,
+      "y" : 10
+    },
+    "wrapHPadded" : {
+      "height" : 64,
+      "width" : 187,
+      "x" : 10,
+      "y" : 10
+    },
+    "wrapLeading" : {
+      "height" : 64,
+      "width" : 134,
+      "x" : 286,
+      "y" : 10
+    },
+    "wrapLeadingPadded" : {
+      "height" : 64,
+      "width" : 200,
+      "x" : 220,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 540,
+    "width" : 520
+  }
+}

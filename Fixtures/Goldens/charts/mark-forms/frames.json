@@ -1,0 +1,81 @@
+{
+  "fixture" : "charts\/mark-forms",
+  "frames" : {
+    "candles" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 377
+    },
+    "cells" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 254
+    },
+    "largePoints" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "points" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "rectangles" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 254
+    },
+    "ruleSpans" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 131
+    },
+    "rulesX" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 131
+    },
+    "rulesY" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 131
+    },
+    "seriesPoints" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "sizedRectangles" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 377
+    },
+    "spanBars" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 377
+    },
+    "wicks" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 254
+    }
+  },
+  "size" : {
+    "height" : 500,
+    "width" : 560
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "fixture" : "charts\/sideways-bands",
+  "frames" : {
+    "h70" : {
+      "height" : 70,
+      "width" : 304,
+      "x" : 8,
+      "y" : 6
+    },
+    "h100" : {
+      "height" : 100,
+      "width" : 304,
+      "x" : 8,
+      "y" : 88
+    },
+    "h140" : {
+      "height" : 140,
+      "width" : 304,
+      "x" : 8,
+      "y" : 200
+    },
+    "h190" : {
+      "height" : 190,
+      "width" : 304,
+      "x" : 8,
+      "y" : 352
+    },
+    "two" : {
+      "height" : 100,
+      "width" : 304,
+      "x" : 8,
+      "y" : 554
+    }
+  },
+  "size" : {
+    "height" : 660,
+    "width" : 320
+  }
+}

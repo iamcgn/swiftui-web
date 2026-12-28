@@ -1,0 +1,51 @@
+{
+  "fixture" : "scroll\/clip-disabled",
+  "frames" : {
+    "clipped" : {
+      "height" : 30,
+      "width" : 200,
+      "x" : 110,
+      "y" : 21
+    },
+    "open" : {
+      "height" : 30,
+      "width" : 200,
+      "x" : 110,
+      "y" : 75
+    },
+    "stack" : {
+      "height" : 258,
+      "width" : 312,
+      "x" : 54,
+      "y" : 21
+    },
+    "tallBorder" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 306,
+      "y" : 129
+    },
+    "tallClipped" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 138,
+      "y" : 129
+    },
+    "tallOff" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 222,
+      "y" : 129
+    },
+    "tallOpen" : {
+      "height" : 50,
+      "width" : 60,
+      "x" : 54,
+      "y" : 129
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 420
+  }
+}

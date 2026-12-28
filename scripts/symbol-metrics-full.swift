@@ -1,8 +1,8 @@
 // Measures the layout size of every SF Symbol in the system catalog (CoreGlyphs's
-// symbol_order.plist, plus the legacy aliases of name_aliases.strings) at the twelve variants of `SystemSymbolMetricsTable` — the macOS text-style
+// symbol_order.plist, plus the legacy aliases of name_aliases.strings) at the variants of `SystemSymbolMetricsTable` — the macOS text-style
 // point sizes at the regular weight, 13 pt semibold and bold, 13 pt at the small and large image
-// scales — through SwiftUI in an offscreen `NSHostingView`, the way the `symbol/catalog-*`
-// goldens are measured (a text on each row's baseline gives the descent). Writes
+// scales, then iOS's 20, 28 and 34 pt, the 17 pt weights and image scales, and 36 pt — through SwiftUI in an offscreen `NSHostingView`, the way the `symbol/catalog-*`
+// goldens are measured (a mark on each row's first baseline gives the descent). Writes
 // `Fixtures/Goldens/symbol/metrics-full.txt`: one line per symbol, `name` then
 // `width height descent` per variant, half points.
 //
@@ -28,12 +28,20 @@ struct Variant {
     let size: CGFloat
     let weight: Font.Weight?
     let scale: Image.Scale
-    var metricsKey: String { "system:\(Int(size)):\(weight == .bold ? 700 : weight == .semibold ? 600 : 400):default||Star" }
 }
 
+// The first twelve are the table's original columns; the rest were added for iOS's text styles
+// (title3 20, title 28, large title 34) and for the weights and image scales at the 17 pt body.
 let variants: [Variant] = [10, 11, 12, 13, 15, 17, 22, 26].map { Variant(key: "\($0)", size: CGFloat($0), weight: nil, scale: .medium) } + [
     Variant(key: "13-semibold", size: 13, weight: .semibold, scale: .medium), Variant(key: "13-bold", size: 13, weight: .bold, scale: .medium),
     Variant(key: "13-small", size: 13, weight: nil, scale: .small), Variant(key: "13-large", size: 13, weight: nil, scale: .large),
+] + [20, 28, 34].map { Variant(key: "\($0)", size: CGFloat($0), weight: nil, scale: .medium) } + [
+    Variant(key: "17-light", size: 17, weight: .light, scale: .medium), Variant(key: "17-medium", size: 17, weight: .medium, scale: .medium),
+    Variant(key: "17-semibold", size: 17, weight: .semibold, scale: .medium), Variant(key: "17-bold", size: 17, weight: .bold, scale: .medium),
+    Variant(key: "17-heavy", size: 17, weight: .heavy, scale: .medium),
+    Variant(key: "17-small", size: 17, weight: nil, scale: .small), Variant(key: "17-large", size: 17, weight: nil, scale: .large),
+    // The icon of macOS's ContentUnavailableView.
+    Variant(key: "36", size: 36, weight: nil, scale: .medium),
 ]
 
 let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent()
@@ -44,12 +52,6 @@ let catalog = NSArray(contentsOfFile: glyphs + "symbol_order.plist") as? [String
 let aliases = (NSDictionary(contentsOfFile: glyphs + "name_aliases.strings") as? [String: String] ?? [:]).keys
     .filter { $0.count < 32 && !$0.hasPrefix("_") && !catalog.contains($0) }.sorted()
 let order = catalog + aliases
-let metricsFile = root.appendingPathComponent("Fixtures/Goldens/text-metrics.json")
-let metrics = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: metricsFile))) as? [String: Any])?["entries"] as? [String: [String: Any]] ?? [:]
-func firstBaseline(_ variant: Variant) -> CGFloat {
-    CGFloat((metrics[variant.metricsKey]?["firstBaseline"] as? Double) ?? Double(variant.size))
-}
-
 /// Lays out `names` in rows of ten at `variant` and returns each symbol's (width, height, descent).
 @MainActor func measure(_ names: [String], _ variant: Variant) -> [String: (CGFloat, CGFloat, CGFloat)] {
     let collector = Collector()
@@ -57,7 +59,9 @@ func firstBaseline(_ variant: Variant) -> CGFloat {
     let view = AnyView(VStack(alignment: .leading, spacing: 4) {
         ForEach(Array(rows.enumerated()), id: \.offset) { row in
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Star").probe("row\(row.offset)")
+                Text("Star")
+                // A zero-height mark on the row's first baseline: where the symbols' descent is read from.
+                Color.clear.frame(width: 1, height: 0).alignmentGuide(.firstTextBaseline) { _ in 0 }.probe("row\(row.offset)")
                 ForEach(row.element, id: \.self) { name in Image(systemName: name).probe(name) }
             }
         }
@@ -76,10 +80,9 @@ func firstBaseline(_ variant: Variant) -> CGFloat {
     hosting.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: Date().addingTimeInterval(0.02))
     var result: [String: (CGFloat, CGFloat, CGFloat)] = [:]
-    let baseline = firstBaseline(variant)
     for (index, row) in rows.enumerated() {
-        guard let text = collector.frames["row\(index)"] else { continue }
-        let rowBaseline = text.minY + baseline
+        guard let mark = collector.frames["row\(index)"] else { continue }
+        let rowBaseline = mark.minY
         for name in row {
             guard let frame = collector.frames[name] else { continue }
             func half(_ v: CGFloat) -> CGFloat { (v * 2).rounded() / 2 }
@@ -92,16 +95,36 @@ func firstBaseline(_ variant: Variant) -> CGFloat {
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 Task { @MainActor in
-    var table: [String: [CGFloat]] = [:]
-    let batch = 200
-    for variant in variants {
-        for start in stride(from: 0, to: order.count, by: batch) {
-            let names = Array(order[start..<min(start + batch, order.count)])
-            let measured = measure(names, variant)
+    // One process per variant: SwiftUI's graph does not give back what 9,000 symbols took, and
+    // it runs out of room after about seventeen variants in one process.
+    if let flag = CommandLine.arguments.firstIndex(of: "--variant"), let index = Int(CommandLine.arguments[flag + 1]) {
+        var out = ""
+        for start in stride(from: 0, to: order.count, by: 200) {
+            let names = Array(order[start..<min(start + 200, order.count)])
+            let measured = measure(names, variants[index])
             for name in names {
                 guard let m = measured[name] else { continue }
-                table[name, default: []] += [m.0, m.1, m.2]
+                out += "\(name) \(m.0) \(m.1) \(m.2)\n"
             }
+        }
+        FileHandle.standardOutput.write(out.data(using: .utf8)!)
+        exit(0)
+    }
+    var table: [String: [CGFloat]] = [:]
+    for (index, variant) in variants.enumerated() {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        child.arguments = ["--variant", "\(index)"]
+        let pipe = Pipe()
+        child.standardOutput = pipe
+        try! child.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        child.waitUntilExit()
+        guard child.terminationStatus == 0 else { fatalError("variant \(variant.key) failed") }
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            guard parts.count == 4 else { continue }
+            table[String(parts[0]), default: []] += parts.dropFirst().compactMap { Double($0).map { CGFloat($0) } }
         }
         FileHandle.standardError.write("\(variant.key): \(table.count) symbols\n".data(using: .utf8)!)
     }
