@@ -66,8 +66,8 @@ extension Publisher {
                         receive(value)
                     }
                 }
-                if let last = lastSent.value, now < last.advanced(by: interval) {
-                    wait.scheduler.schedule(after: last.advanced(by: interval), tolerance: wait.scheduler.minimumTolerance, options: nil, deliver)
+                if let last = lastSent.value, now < last.advanced(by: wait.interval) {
+                    wait.scheduler.schedule(after: last.advanced(by: wait.interval), tolerance: wait.scheduler.minimumTolerance, options: nil, deliver)
                 } else {
                     wait.scheduler.schedule(options: nil, deliver)
                 }
