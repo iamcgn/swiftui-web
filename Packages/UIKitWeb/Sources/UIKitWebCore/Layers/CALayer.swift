@@ -234,7 +234,7 @@ open class CALayer: CALayerBase {
     open var transform = CATransform3DIdentity {
         didSet {
             if transform != oldValue {
-                UIViewAnimationContext.record(self, .transform, from: .transform(oldValue.affine), to: .transform(transform.affine))
+                UIViewAnimationContext.record(self, .transform, from: .layerTransform(oldValue), to: .layerTransform(transform))
                 setNeedsDisplay()
             }
         }
@@ -597,11 +597,13 @@ open class CALayer: CALayerBase {
 
     /// A rect through a rotation or skew comes back as its bounding box, as Core Animation's does.
     open func convert(_ rect: CGRect, from layer: CALayer?) -> CGRect {
+        if projectsToRoot || layer?.projectsToRoot == true { return projectedBox(rect) { self.convert($0, from: layer) } }
         let toRoot = layer?.transformToRoot ?? .identity
         return rect.applying(toRoot.concatenating(transformToRoot.inverted()))
     }
 
     open func convert(_ rect: CGRect, to layer: CALayer?) -> CGRect {
+        if projectsToRoot || layer?.projectsToRoot == true { return projectedBox(rect) { self.convert($0, to: layer) } }
         let fromRoot = layer?.transformToRoot.inverted() ?? .identity
         return rect.applying(transformToRoot.concatenating(fromRoot))
     }
@@ -629,7 +631,7 @@ open class CALayer: CALayerBase {
     var presentedTransformToSuperlayer: CGAffineTransform {
         let shownPosition = presented(.position, model: .point(position)).point
         let shownBounds = presented(.bounds, model: .rect(bounds)).rect
-        let shownTransform = presented(.transform, model: .transform(transform.affine)).transform
+        let shownTransform = presented(.transform, model: modelValue(.transform)).transform
         let origin = CGPoint(x: shownPosition.x - shownBounds.width * anchorPoint.x - shownBounds.minX,
                              y: shownPosition.y - shownBounds.height * anchorPoint.y - shownBounds.minY)
         let translate = CGAffineTransform(translationX: origin.x, y: origin.y)
@@ -639,14 +641,26 @@ open class CALayer: CALayerBase {
             .concatenating(CGAffineTransform(translationX: shownPosition.x, y: shownPosition.y)))
     }
 
-    func convertToRoot(_ point: CGPoint) -> CGPoint { point.applying(transformToRoot) }
-    func convertFromRoot(_ point: CGPoint) -> CGPoint { point.applying(transformToRoot.inverted()) }
+    func convertToRoot(_ point: CGPoint) -> CGPoint {
+        guard projectsToRoot else { return point.applying(transformToRoot) }
+        return projectToRoot(point) ?? unreachablePoint
+    }
+    func convertFromRoot(_ point: CGPoint) -> CGPoint {
+        guard projectsToRoot else { return point.applying(transformToRoot.inverted()) }
+        return unprojectFromRoot(point) ?? unreachablePoint
+    }
 
     open func contains(_ point: CGPoint) -> Bool { bounds.contains(point) }
 
     /// The deepest sublayer (or this layer) containing `point`, given in the superlayer's space.
     open func hitTest(_ point: CGPoint) -> CALayer? {
-        let local = point.applying(transformToSuperlayer.inverted())
+        let local: CGPoint
+        if projectsToSuperlayer {
+            guard !isProjectedAway, let unprojected = unprojectFromSuperlayer(point) else { return nil }
+            local = unprojected
+        } else {
+            local = point.applying(transformToSuperlayer.inverted())
+        }
         guard !isHidden, opacity > 0, bounds.contains(local) || !masksToBounds else { return nil }
         for layer in (sublayers ?? []).reversed() {
             if let hit = layer.hitTest(local) { return hit }
