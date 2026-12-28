@@ -70,3 +70,15 @@ Tier A exact for `stepper/basic`, `stepper/steps` (steps included) and `stepper/
 ## Not yet covered
 
 The pressed look of a half, keyboard control.
+
+## The chevrons at the other control sizes (macOS 27.0.1, `stepper/sizes`, 2026-12-27)
+
+Ink boxes of the up chevron at 2x, Apple against ours before: mini 15 × 9 px (19 × 8), small
+18 × 11 (21 × 10), large and extra large 23 × 13 (26 × 13), the regular size's glyph, not a
+larger one. The feet now span 5.5 pt (mini), 7 (small) and 9.5 (large, extra large), a
+quarter point right of centre as at regular; the mini and small chevrons rise 3 and 4 and
+their down chevrons start half a point higher. `stepper/sizes` 0.35 % → 0.18 %. A rise a
+quarter point lower at mini, large and extra large gives the same ink boxes as Apple's but
+more differing pixels (0.21 %), so the mitre's tip is not quite Apple's; left at the better
+figure.
+

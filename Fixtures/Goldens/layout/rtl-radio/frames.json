@@ -1,0 +1,27 @@
+{
+  "fixture" : "layout\/rtl-radio",
+  "frames" : {
+    "hidden" : {
+      "height" : 43,
+      "width" : 66,
+      "x" : 158,
+      "y" : 80
+    },
+    "radio" : {
+      "height" : 43,
+      "width" : 102,
+      "x" : 122,
+      "y" : 27
+    },
+    "stack" : {
+      "height" : 128,
+      "width" : 240,
+      "x" : 0,
+      "y" : 11
+    }
+  },
+  "size" : {
+    "height" : 150,
+    "width" : 240
+  }
+}

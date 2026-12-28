@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/dark\/slider-thumb",
+  "frames" : {
+    "narrowHalf" : {
+      "height" : 31,
+      "width" : 121,
+      "x" : 20,
+      "y" : 184.5
+    },
+    "narrowOne" : {
+      "height" : 31,
+      "width" : 121,
+      "x" : 20,
+      "y" : 223.5
+    },
+    "narrowZero" : {
+      "height" : 31,
+      "width" : 121,
+      "x" : 20,
+      "y" : 262.5
+    },
+    "oddThird" : {
+      "height" : 31,
+      "width" : 247,
+      "x" : 20,
+      "y" : 301.5
+    },
+    "one" : {
+      "height" : 31,
+      "width" : 280,
+      "x" : 20,
+      "y" : 28.5
+    },
+    "quarter" : {
+      "height" : 31,
+      "width" : 280,
+      "x" : 20,
+      "y" : 67.5
+    },
+    "stack" : {
+      "height" : 343,
+      "width" : 320,
+      "x" : 0,
+      "y" : 28.5
+    },
+    "stepped" : {
+      "height" : 31,
+      "width" : 280,
+      "x" : 20,
+      "y" : 340.5
+    },
+    "tenth" : {
+      "height" : 31,
+      "width" : 280,
+      "x" : 20,
+      "y" : 145.5
+    },
+    "threeQuarters" : {
+      "height" : 31,
+      "width" : 280,
+      "x" : 20,
+      "y" : 106.5
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 320
+  }
+}

@@ -91,6 +91,95 @@ import SwiftUIWebHeadless
         #expect(abs(rtlCenter - (frame.minX + frame.maxX - ltrCenter)) < 1e-9, "\(ltrKnob) vs \(rtlKnob)")
     }
 
+    /// macOS 27.0.1, layout/rtl-controls and layout/rtl-radio: the pop-up button and the segments
+    /// sit left of the label, the chevrons at the button's left, the segments in their
+    /// left-to-right order, a radio button right of its title.
+    @Test func pickersMirrorTheirControls() {
+        let menu = runtime(Picker("One", selection: .constant(1)) { Text("A").tag(1); Text("B").tag(2) }._probe("picker"))
+        let frame = menu.probeFrames["picker"]!
+        let menuCommands = commands(menu)
+        let button = menuCommands.first { $0.hasPrefix("fillRRect") }!
+        let labelX = Double(menuCommands[0].split(separator: " at ")[1].split(separator: ",")[0])!
+        #expect(x(button) + width(button) < labelX && labelX < frame.maxX, "\(menuCommands)")
+        let chevrons = menu.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .strokePath(let path, _, _) = command { return path.boundingRect }
+            return nil
+        }
+        #expect(chevrons.count == 1 && chevrons[0].minX == x(button) + 11 && chevrons[0].width == 5.75, "\(chevrons)")
+
+        var selection = 1
+        let binding = Binding(get: { selection }, set: { selection = $0 })
+        let segmented = runtime(Picker("One", selection: binding) { Text("A").tag(1); Text("B").tag(2) }.pickerStyle(.segmented)._probe("picker"))
+        let fills = commands(segmented).filter { $0.hasPrefix("fillRRect") }
+        // The track, then the selected first segment at the track's left end.
+        guard fills.count >= 2 else { Issue.record("\(commands(segmented))"); return }
+        #expect(x(fills[1]) == x(fills[0]), "\(commands(segmented))")
+        // A press in the right half selects the second option.
+        let track = CGRect(x: x(fills[0]), y: numbers(fills[0])[1], width: width(fills[0]), height: numbers(fills[0])[3])
+        segmented.pointerDown(at: CGPoint(x: track.maxX - 6, y: track.midY)); segmented.pointerUp(at: CGPoint(x: track.maxX - 6, y: track.midY))
+        #expect(selection == 2)
+
+        let radio = runtime(Picker("One", selection: .constant(1)) { Text("A").tag(1); Text("B").tag(2) }.pickerStyle(.radioGroup).labelsHidden()._probe("picker"))
+        let radioCommands = commands(radio)
+        let group = radio.probeFrames["picker"]!
+        let circles = radio.render(scale: 2).commands.compactMap { command -> CGRect? in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect }
+            return nil
+        }
+        guard let circle = circles.first, let title = radioCommands.first(where: { $0.hasPrefix("drawText") }) else {
+            Issue.record("\(radioCommands)"); return
+        }
+        let titleX = Double(title.split(separator: " at ")[1].split(separator: ",")[0])!
+        #expect(circle.minX > titleX && abs(circle.maxX - group.maxX) < 1e-9, "\(circles) \(radioCommands) in \(group)")
+    }
+
+    /// layout/rtl-stroked: a shape made by `stroke(style:)` mirrors as its base does.
+    @Test func strokedShapesMirror() {
+        struct Wedge: Shape {
+            func path(in rect: CGRect) -> Path {
+                var path = Path()
+                path.move(to: CGPoint(x: rect.minX, y: rect.minY)); path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)); path.addLine(to: CGPoint(x: rect.minX + 10, y: rect.maxY))
+                return path
+            }
+        }
+        func points(_ runtime: Runtime) -> [CGFloat] {
+            for command in runtime.render(scale: 2).commands {
+                if case .strokePath(let path, _, _) = command { return [path.boundingRect.minX, path.currentPoint!.x] }
+            }
+            return []
+        }
+        let view = Wedge().stroke(lineWidth: 2).fill(.red).frame(width: 40, height: 20)._probe("wedge")
+        let rtl = runtime(view), ltr = ltrRuntime(view)
+        let frame = rtl.probeFrames["wedge"]!
+        // The last point is 10 in from the left edge, and from the right one when mirrored.
+        #expect(points(ltr) == [ltr.probeFrames["wedge"]!.minX, ltr.probeFrames["wedge"]!.minX + 10])
+        #expect(points(rtl) == [frame.minX, frame.maxX - 10])
+    }
+
+    /// iOS 27.2, ios/dark/rtl-controls: the stepper's plus is on the left and increments there;
+    /// the switch's capsule starts at its frame's left edge as it does left to right.
+    @Test func iOSStepperAndSwitchRightToLeft() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        environment.layoutDirection = .rightToLeft
+        var value = 3
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = RecordedTextEngine(entries: [:])
+        runtime.mount(VStack {
+            Stepper(value: Binding(get: { value }, set: { value = $0 })) { EmptyView() }.labelsHidden()._probe("stepper")
+            Toggle(isOn: .constant(true)) { EmptyView() }.labelsHidden()._probe("toggle")
+        })
+        runtime.layout(in: CGSize(width: 320, height: 300))
+        let stepper = runtime.probeFrames["stepper"]!, toggle = runtime.probeFrames["toggle"]!
+        let all = runtime.render(scale: 2).commands
+        let capsule = all.map(\.description).filter { $0.hasPrefix("fillRRect") }.first { abs(numbers($0)[1] - toggle.minY) < 1 }!
+        #expect(x(capsule) == toggle.minX && width(capsule) == 63, "\(capsule) in \(toggle)")
+        runtime.pointerDown(at: CGPoint(x: stepper.minX + 20, y: stepper.midY)); runtime.pointerUp(at: CGPoint(x: stepper.minX + 20, y: stepper.midY))
+        #expect(value == 4)
+        runtime.pointerDown(at: CGPoint(x: stepper.maxX - 20, y: stepper.midY)); runtime.pointerUp(at: CGPoint(x: stepper.maxX - 20, y: stepper.midY))
+        #expect(value == 3)
+    }
+
     @Test func pressesLandOnMirroredFrames() {
         var pressed: [String] = []
         let r = runtime(HStack(spacing: 10) {

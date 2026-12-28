@@ -229,7 +229,89 @@ public enum RTLFixtures {
         .environment(\.layoutDirection, .rightToLeft)
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective]
+    /// The controls under a right-to-left layout direction: which of them mirror, and how.
+    public static let controls = Fixture("layout/rtl-controls", size: CGSize(width: 360, height: 420)) {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Enabled", isOn: .constant(true)).probe("checkbox")
+            Toggle("Enabled", isOn: .constant(true)).toggleStyle(.switch).probe("switch")
+            Toggle("Enabled", isOn: .constant(false)).toggleStyle(.switch).probe("switchOff")
+            Slider(value: .constant(0.25)).frame(width: 200).probe("slider")
+            Slider(value: .constant(0.25)) { Text("Volume") }.frame(width: 260).probe("labelledSlider")
+            Stepper("Count", value: .constant(1)).probe("stepper")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.probe("picker")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.segmented).frame(width: 220).probe("segmented")
+            ProgressView(value: 0.25).frame(width: 200).probe("progress")
+            DisclosureGroup("Fruit") { Text("Apple") }.frame(width: 200).probe("disclosure")
+            Button("Save") {}.probe("button")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("stack")
+    }
+
+    /// A columns form right to left: the labels' column and the controls change sides.
+    public static let form = Fixture("layout/rtl-form", size: CGSize(width: 360, height: 320)) {
+        Form {
+            TextField("Name", text: .constant("Hello")).probe("field")
+            Toggle("Enabled", isOn: .constant(true)).probe("toggle")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.probe("picker")
+            Slider(value: .constant(0.25)) { Text("Volume") }.probe("slider")
+            Stepper("Count", value: .constant(1)).probe("stepper")
+            Button("Save") {}.probe("button")
+            Text("Plain").probe("text")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("form")
+    }
+
+    /// iOS right to left, dark so that the slider's thumb shows.
+    public static let iOSControls = Fixture("ios/dark/rtl-controls", size: CGSize(width: 320, height: 480)) {
+        VStack {
+            Text("Hello").probe("text")
+            Toggle("Enabled", isOn: .constant(true)).probe("toggle")
+            Toggle("Enabled", isOn: .constant(false)).probe("toggleOff")
+            Button("OK") {}.probe("plain")
+            TextField("Placeholder", text: .constant("Hello")).textFieldStyle(.roundedBorder).probe("rounded")
+            Slider(value: .constant(0.25)).probe("slider")
+            Slider(value: .constant(1)).frame(width: 121).probe("narrowOne")
+            Stepper("Quantity: 3", value: .constant(3)).probe("stepper")
+            Picker("Size", selection: .constant(1)) { Text("Small").tag(1); Text("Medium").tag(2) }.pickerStyle(.segmented).probe("segmented")
+            ProgressView(value: 0.25).probe("progress")
+        }
+        .padding(.horizontal, 20)
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
+    /// Stroked shapes right to left: `stroke(style:)` and `stroke(lineWidth:)` make shapes, which
+    /// are filled; whether they mirror as their base does shows with a wedge pointing one way.
+    public static let stroked = Fixture("layout/rtl-stroked", size: CGSize(width: 240, height: 60)) {
+        HStack(spacing: 20) {
+            FixtureWedge().stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).foregroundStyle(.blue).frame(width: 30, height: 30).probe("style")
+            FixtureWedge().stroke(lineWidth: 3).fill(.red).frame(width: 30, height: 30).probe("width")
+            FixtureWedge().stroke(.green, lineWidth: 3).frame(width: 30, height: 30).probe("view")
+            FixtureWedge().fill(.orange).frame(width: 30, height: 30).probe("fill")
+        }
+        .padding(15)
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    /// A radio group right to left: the buttons on the right of their titles' column.
+    public static let radio = Fixture("layout/rtl-radio", size: CGSize(width: 240, height: 150)) {
+        VStack(alignment: .leading, spacing: 10) {
+            #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.radioGroup).probe("radio")
+            Picker("Fruit", selection: .constant(2)) { Text("Apple").tag(1); Text("Banana").tag(2) }.pickerStyle(.radioGroup).labelsHidden().probe("hidden")
+            #endif
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("stack")
+    }
+
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).
@@ -242,6 +324,17 @@ struct FixtureSlide: GeometryEffect {
 /// A rectangle as a custom shape, which mirrors in a right-to-left layout as custom shapes do.
 struct FixtureSlab: Shape {
     func path(in rect: CGRect) -> Path { Path(rect) }
+}
+
+/// An open wedge whose point is at the right edge in a left-to-right layout.
+struct FixtureWedge: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        return path
+    }
 }
 
 /// A card with a different colour at each corner, so a mirrored projection shows.

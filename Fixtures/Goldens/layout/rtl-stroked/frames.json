@@ -1,0 +1,33 @@
+{
+  "fixture" : "layout\/rtl-stroked",
+  "frames" : {
+    "fill" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 30,
+      "y" : 15
+    },
+    "style" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 180,
+      "y" : 15
+    },
+    "view" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 80,
+      "y" : 15
+    },
+    "width" : {
+      "height" : 30,
+      "width" : 30,
+      "x" : 130,
+      "y" : 15
+    }
+  },
+  "size" : {
+    "height" : 60,
+    "width" : 240
+  }
+}
