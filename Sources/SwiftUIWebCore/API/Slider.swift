@@ -211,9 +211,11 @@ extension Slider {
         var marks: [Double] = []
         let lower = Double(bounds.lowerBound), upper = Double(bounds.upperBound), spacing = Double(step)
         if spacing > 0, upper >= lower {
-            let count = Int(((upper - lower) / spacing).rounded(.down))
-            if count <= 1000 {
-                for index in 0...count {
+            // The count is checked as a Double first: a very fine step has more steps than an Int
+            // holds on wasm32, and converting that traps (#1128).
+            let steps = ((upper - lower) / spacing).rounded(.down)
+            if steps.isFinite, steps <= 1000 {
+                for index in 0...Int(steps) {
                     let at = lower + Double(index) * spacing
                     if let mark = tick(V(at)) { marks.append(Double(mark.value)) }
                 }
