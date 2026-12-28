@@ -277,8 +277,16 @@ agree (no channel off by more than 2); the presented step's two agree but for th
 caret (207 pixels in its column), and a first capture caught the list 1 pt higher in mid
 move and was discarded. The typed steps also show the caret after text written from
 outside, which ours now follows (`ios/search/presented/typed` 0.35 % to 0.33 %,
-`ios/search/active/typed` 0.41 % to 0.38 %). Not measured right to left: tokens, scopes,
-suggestions.
+`ios/search/active/typed` 0.41 % to 0.38 %).
+
+Scopes and suggestions right to left (`ios/search/rtl-active`, two captures agreeing but for
+the caret): the suggestion rows mirror (frames exact), at rest 0.61 %, presented 0.82 %,
+typed 0.46 %. The hidden list's rows under the suggestions are left out of the frame
+comparison, as in the left-to-right fixture (UIKit scrolls that list while the search
+presents). Tokens right to left (`ios/search/rtl-tokens`, two identical captures) are not
+matched, 1.98 %: Apple draws them in reverse order, Red 105 to 143.5 and Fresh 146.5 to
+198.5, with the text after them at 200.5 to 219; ours keeps the left-to-right order from
+the left and ends the text at the right. One case does not give the rule, so it is left.
 
 The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
 circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and
@@ -419,3 +427,13 @@ Among children that grow without end the one with the larger least size is serve
 wherever it stands, as though "without end" were one large length the least size is taken from.
 Children of the same bounded flexibility are served in order, whatever their least sizes.
 `StackLayoutEngine.distributeWithOffers` breaks the tie that way.
+
+## containerRelativeFrame in an iOS sheet (iOS 27.2, 2026-12-28)
+
+`ios/sheet/container-relative` (a medium detent) and `ios/sheet/container-relative-large`,
+two identical captures each. The lengths are relative to the size the sheet's content is
+laid out in, not the window: in the medium card (359 by 344 on screen, its content laid out
+375 wide and drawn at 359/375) a bar a quarter of the container's height is 86 pt on screen
+where ours was 159.5 (a quarter of the window), and half the width is 179.5 on screen.
+`present` 7.79 % to 0.34 %; the large detent's 0.27 %. A scroll view inside the sheet is
+still the container along its own axis.
