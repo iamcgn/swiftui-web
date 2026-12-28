@@ -221,13 +221,16 @@ final class UIViewAnimationGroup {
     var progress: Double { scrubsLinearly ? cycleFraction : curve.value(at: cycleFraction) }
 
     /// The linear position in the current cycle (0…1; back from 1 on an autoreversing odd cycle).
-    var cycleFraction: Double {
-        guard duration > 0 else { return elapsed >= delay ? 1 : 0 }
-        if isFinished {
+    var cycleFraction: Double { cycleFraction(at: elapsed) }
+
+    /// The linear position in the cycle when the clock reads `time`.
+    private func cycleFraction(at time: Double) -> Double {
+        guard duration > 0 else { return time >= delay ? 1 : 0 }
+        if !isFrozen, time >= delay + totalDuration {
             guard timeOffset != 0 else { return autoreverses ? 0 : 1 }
             return cyclePosition(atTime: totalDuration + timeOffset, endingACycle: true)
         }
-        return cyclePosition(atTime: max(0, elapsed - delay) + timeOffset, endingACycle: false)
+        return cyclePosition(atTime: max(0, time - delay) + timeOffset, endingACycle: false)
     }
 
     /// The position in the cycle at `time` into the run; a time on a cycle's boundary counts as
@@ -247,19 +250,55 @@ final class UIViewAnimationGroup {
         return duration * max(1, repeatCount) * (autoreverses ? 2 : 1)
     }
 
-    var isFinished: Bool { !isFrozen && elapsed >= delay + totalDuration }
+    /// Done once every layer's clock has run the whole of it.
+    var isFinished: Bool { !isFrozen && clocks.values.reduce(elapsed, min) >= delay + totalDuration }
 
     /// The layer whose clock runs the group: its first entry's (a Core Animation's own layer).
+    /// Its time is `elapsed`; each other layer in a block keeps its own time in `clocks`, since
+    /// a layer's time runs at its own speed, which its siblings don't share.
     var clockLayer: CALayer? { entries.first?.layer }
+    private var clocks: [ObjectIdentifier: Double] = [:]
+
+    /// How long `layer` has run the group on its own clock.
+    func elapsed(for layer: CALayer?) -> Double {
+        guard let layer, layer !== clockLayer else { return elapsed }
+        return clocks[ObjectIdentifier(layer)] ?? elapsed
+    }
+
+    /// The other layers' clocks start where the group's stands (a set or restarted clock).
+    private func alignClocks() { clocks.removeAll() }
 
     /// How fast the group runs against the scene's clock: 0 when frozen, otherwise the
     /// product of the layer speeds above its layer.
     var timeScale: Double { isFrozen ? 0 : (clockLayer?.effectiveSpeed ?? 1) }
 
-    /// The layer's local time jumped (its clock changed): the group moves with it.
-    func shift(by seconds: Double) {
+    /// Whether any of the group's layers' clocks still runs (a frame is needed).
+    var isTicking: Bool {
+        guard !isFrozen else { return false }
+        return timeScale != 0 || entries.contains { ($0.layer?.effectiveSpeed ?? 0) != 0 }
+    }
+
+    /// `layer`'s local time jumped (its clock changed): its part of the group moves with it.
+    func shift(by seconds: Double, for layer: CALayer) {
         guard !isFrozen else { return }
-        elapsed += seconds
+        if layer === clockLayer {
+            // The other layers' clocks stay where they stand.
+            for other in otherClockLayers() { clocks[ObjectIdentifier(other)] = elapsed(for: other) }
+            elapsed += seconds
+        } else {
+            let key = ObjectIdentifier(layer)
+            clocks[key] = (clocks[key] ?? elapsed) + seconds
+        }
+    }
+
+    /// The layers other than the clock layer that entries animate, each once.
+    private func otherClockLayers() -> [CALayer] {
+        var layers: [CALayer] = []
+        for entry in entries {
+            guard let layer = entry.layer, layer !== clockLayer, !layers.contains(where: { $0 === layer }) else { continue }
+            layers.append(layer)
+        }
+        return layers
     }
 
     /// `UIView.animate`'s `.beginFromCurrentState`: a property already animating starts from
@@ -290,11 +329,17 @@ final class UIViewAnimationGroup {
     /// Starts the clock part way through the run (a Core Animation whose beginTime has passed).
     func start(after offset: Double) {
         elapsed = max(0, offset)
+        alignClocks()
     }
 
     /// Moves the clock; returns whether the group still runs. A finished group leaves its
     /// layers unless it retains its final value (`removeFromLayers` takes it off then).
     func advance(by seconds: Double) -> Bool {
+        if !isFrozen {
+            // Each other layer runs on at its own speed, from where it stood.
+            // (A layer that has gone keeps no clock, so it can't hold the group back.)
+            clocks = Dictionary(uniqueKeysWithValues: otherClockLayers().map { (ObjectIdentifier($0), elapsed(for: $0) + seconds * $0.effectiveSpeed) })
+        }
         elapsed += seconds * timeScale
         if isFinished {
             if !retainsFinalValue { removeFromLayers() }
@@ -310,6 +355,7 @@ final class UIViewAnimationGroup {
     /// Scrubbing (`UIViewPropertyAnimator.fractionComplete`): the clock set to a fraction of the run.
     func setFraction(_ fraction: Double) {
         elapsed = delay + min(1, max(0, fraction)) * totalDuration
+        alignClocks()
     }
 
     /// The linear fraction of the run played so far (before easing).
@@ -341,6 +387,7 @@ final class UIViewAnimationGroup {
         self.curve = curve
         self.duration = max(0.001, duration)
         elapsed = delay
+        alignClocks()
         scrubsLinearly = false
     }
 
@@ -359,9 +406,10 @@ final class UIViewAnimationGroup {
     /// layer's own value, which an additive entry adds to).
     func presented(_ layer: CALayer, _ property: AnimatableProperty, model: AnimatableValue? = nil) -> AnimatableValue? {
         guard let entry = entries.first(where: { $0.layer === layer && $0.property == property }) else { return nil }
-        if !fillsBackwards, elapsed < delay { return nil }
+        let time = elapsed(for: layer)
+        if !fillsBackwards, time < delay { return nil }
         // The entry's own window of the cycle, eased by its curve (or the group's).
-        let cycle = cycleFraction
+        let cycle = cycleFraction(at: time)
         let local = entry.end > entry.start ? min(1, max(0, (cycle - entry.start) / (entry.end - entry.start))) : 1
         let eased = scrubsLinearly ? local : (entry.curve ?? curve).value(at: local)
         let value: AnimatableValue
@@ -437,7 +485,7 @@ extension UIKitScene {
         }
         // Frames are needed while something moves: a frozen or paused group holds still
         // (a change to a layer's clock asks for a frame again).
-        return animationGroups.contains { $0.timeScale != 0 }
+        return animationGroups.contains { $0.isTicking }
     }
 
     func add(_ group: UIViewAnimationGroup) {

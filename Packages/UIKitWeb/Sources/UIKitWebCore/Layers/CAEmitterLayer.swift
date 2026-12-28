@@ -476,15 +476,20 @@ extension CAEmitterLayer: ClockAnimating {
         setNeedsDisplay()
     }
 
-    /// The longest a particle can live, its cells' cells' lives included.
+    /// The longest anything now or later on the layer can live: a particle the current cells
+    /// could give birth to, or one already living (its life fixed at birth, so a change to the
+    /// cells or the lifetime since can't shorten it), with its own cells' particles after it.
     private var longestLife: Double {
-        func life(_ cells: [CAEmitterCell]?, depth: Int) -> Double {
-            guard depth <= Self.nestingLimit else { return 0 }
-            return (cells ?? []).map { cell in
-                Double(max(0, (cell.lifetime + abs(cell.lifetimeRange)) * lifetime)) + life(cell.emitterCells, depth: depth + 1)
-            }.max() ?? 0
-        }
-        return life(emitterCells, depth: 1)
+        let living = particles.map { p in max(0, p.lifetime - p.age) + life(of: p.cell.emitterCells, depth: 2) }.max() ?? 0
+        return max(life(of: emitterCells, depth: 1), living)
+    }
+
+    /// The longest a particle of `cells` can live, its cells' cells' lives included.
+    private func life(of cells: [CAEmitterCell]?, depth: Int) -> Double {
+        guard depth <= Self.nestingLimit else { return 0 }
+        return (cells ?? []).map { cell in
+            Double(max(0, (cell.lifetime + abs(cell.lifetimeRange)) * lifetime)) + life(of: cell.emitterCells, depth: depth + 1)
+        }.max() ?? 0
     }
 }
 

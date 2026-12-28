@@ -17,72 +17,44 @@ env:
   SWIFT_VERSION: "6.4.4"
 jobs:
   pick:
-    # Which of the laptop's two runners takes the macos and browser jobs. Every Mac job of this
-    # repository's own claude/ branches and of main runs on the laptop (Corey, Dec 23: no more
-    # GitHub Macs); a fork's pull request, or one from a branch outside claude/, keeps GitHub's
-    # macos-15, so outside code never runs on the laptop (the rule of PR 428). The laptop has two
-    # runners on one machine: laptop-sweep (Corey's login; the Objective-C sweeps hold it for
-    # hours) and laptop-sweep-2 (label laptop-ci, its own macOS user, never taken by a sweep). A
-    # runner is up when its heartbeat passed within 45 minutes, and idle when no other run's job
-    # is waiting for it or running on it. The browser job goes to laptop-ci, or to laptop-sweep
-    # when only that one is up. The macos job goes to laptop-sweep when it is up and idle, so the
-    # two jobs run side by side, and to laptop-ci otherwise. With the laptop offline both wait in
-    # laptop-ci's queue until it is back.
+    # Where the macos and browser jobs run. Every Mac job of this repository's own claude/
+    # branches and of main runs on the laptop (Corey, Dec 23: no more GitHub Macs); a fork's pull
+    # request, or one from a branch outside claude/, keeps GitHub's macos-15, so outside code never
+    # runs on the laptop (the rule of PR 428; both runners' job-started hooks also refuse it). The
+    # laptop's two runners, laptop-sweep (Corey's login) and laptop-sweep-2 (label laptop-ci, its
+    # own macOS user), take these jobs from one queue: the labels every self-hosted runner has by
+    # default, self-hosted, macOS and ARM64, so whichever runner is free takes the next job. Until
+    # Dec 27 each job was tied to one runner here, and the label never changed: laptop-sweep sat
+    # idle for three hours while 14 jobs waited for laptop-ci, and laptop-ci's own heartbeat,
+    # waiting in that queue, made it look down. Sweeps, the SDK build, the site deploy and the
+    # heartbeats stay pinned to their runner's own label. The heartbeats no longer steer this.
     runs-on: ubuntu-24.04
-    permissions: { actions: read }
+    permissions: {}
     outputs:
       mac: ${{ steps.pick.outputs.mac }}
       native: ${{ steps.pick.outputs.native }}
     steps:
       - id: pick
         env:
-          GH_TOKEN: ${{ github.token }}
           OURS: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/')) }}
         run: |
-          # When a heartbeat workflow last passed (seconds since the epoch; empty if never), and
-          # how many unfinished jobs, other than this run's, want a runner label.
-          beat() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?status=success&per_page=1" \
-                     -q '.workflow_runs[0].updated_at | fromdate' 2>/dev/null || true; }
-          # GitHub drops scheduled runs when busy (Dec 24: the laptop-sweep beat stopped for four
-          # hours while that runner sat idle and every Mac job queued on laptop-ci), so a beat
-          # counts for three hours. A runner counted up while it is down only makes a job wait
-          # for it, as it would wait for laptop-ci: there are no GitHub Macs to fall back to.
-          up() { local b; b=$(beat "$1"); [ -n "$b" ] && [ $(( $(date +%s) - b )) -le 10800 ]; }
-          waiting() {
-            local busy=0 run n status
-            for status in queued in_progress; do
-              for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$status&per_page=100" -q '.workflow_runs[].id' 2>/dev/null); do
-                [ "$run" = "$GITHUB_RUN_ID" ] && continue
-                n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-                      -q "[.jobs[] | select(.status != \"completed\" and (.labels | index(\"$1\")))] | length" 2>/dev/null || echo 1)
-                busy=$(( busy + n ))
-              done
-            done
-            echo "$busy"
-          }
           mac=hosted; native=hosted
           if [ "$OURS" != true ]; then
             why="not main or a claude/ branch of this repository, so GitHub's macos-15"
           else
-            ci_up=false; sweep_up=false
-            up laptop-ci-heartbeat.yml && ci_up=true
-            up laptop-heartbeat.yml && sweep_up=true
-            if [ "$ci_up" != true ] && [ "$sweep_up" = true ]; then mac=laptop; else mac=ci; fi
-            if [ "$sweep_up" = true ] && [ "$(waiting laptop-sweep)" -eq 0 ]; then native=laptop
-            elif [ "$ci_up" != true ] && [ "$sweep_up" = true ]; then native=laptop
-            else native=ci; fi
-            why="laptop-ci heartbeat up: $ci_up, laptop-sweep heartbeat up: $sweep_up"
+            mac=laptop; native=laptop
+            why="the laptop's shared queue: whichever of its two runners is free"
           fi
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "native=$native" >> "$GITHUB_OUTPUT"
-          name() { case "$1" in ci) echo "the laptop's laptop-ci runner";; laptop) echo "the laptop's laptop-sweep runner";; *) echo "GitHub's macos-15";; esac; }
+          name() { case "$1" in laptop) echo "the laptop";; *) echo "GitHub's macos-15";; esac; }
           echo "::notice::browser runs on $(name $mac), macos on $(name $native) ($why)"
   macos:
     needs: pick
     # Even if the pick failed (then on GitHub's Mac): a skipped required check would pass. A
     # draft pull request skips it (nothing queued on the laptop); marking it ready runs it.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.native == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -159,7 +131,7 @@ jobs:
     # Even if the pick failed (then on GitHub's Mac). A draft pull request queues nothing on the
     # laptop: this job and macos skip, browser then fails, and marking it ready runs them.
     if: ${{ !cancelled() && github.event.pull_request.draft != true }}
-    runs-on: ${{ needs.pick.outputs.mac == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
+    runs-on: ${{ needs.pick.outputs.mac == 'laptop' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { submodules: true, persist-credentials: false }   # Apps/upstream: the apps of decision 0021 at their pins

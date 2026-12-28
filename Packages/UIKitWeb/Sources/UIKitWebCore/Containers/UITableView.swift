@@ -1457,8 +1457,11 @@ open class UITableViewCell: UIView {
     /// configuration's fit (at least 56); constrained content's compressed fitting size (a
     /// label 12 above and below gives 61 for two 15 pt lines); a default cell's wrapping text
     /// label plus the row's margins (104 for four 17 pt lines); else the style's 56 or 73.
-    func preferredHeight(width: CGFloat) -> CGFloat {
+    func preferredHeight(width rowWidth: CGFloat) -> CGFloat {
         updateConfigurationIfNeeded()
+        // Measured at the width the content is laid out in: the row less the card's margin
+        // on each side, as layoutSubviews lays it out.
+        let width = rowWidth - 2 * cardMargin
         if let content = configuredContent?.view as UIView? {
             // The fit, at least 56. A list content view's fit carries the table's separator
             // (uikit/table/configured: 57, 76.5); a hosted content view's does not, so the row
@@ -1470,7 +1473,7 @@ open class UITableViewCell: UIView {
             return max(minimum, fitted) + (content is any _HostedCellContentView ? 1 : 0)
         }
         if contentView.subviews.contains(where: { !$0.translatesAutoresizingMaskIntoConstraints }) {
-            if bounds.width != width { frame.size.width = width }
+            if bounds.width != rowWidth { frame.size.width = rowWidth }
             contentView.frame = CGRect(x: 0, y: 0, width: width, height: contentView.frame.height)
             // The row's width is required, the height what fits, as UIKit sizes cells.
             let fitted = contentView.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height

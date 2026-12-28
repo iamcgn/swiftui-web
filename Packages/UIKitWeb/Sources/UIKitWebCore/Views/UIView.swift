@@ -61,6 +61,9 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         set {
             let old = layer.bounds
             layer.bounds = newValue
+            // The subviews' safe areas are measured from where they sit in the visible bounds,
+            // so moving the bounds origin alone can change them too.
+            if old.origin != layer.bounds.origin { setNeedsSafeAreaCheck() }
             if old.size != newValue.size { sizeDidChange(from: old.size) }
         }
     }
