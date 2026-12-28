@@ -535,6 +535,29 @@ public enum PaintFixtures {
         .background(Color.white)
     }
 
+    /// The view's style with shadows on an iPhone (`ios/drawing/shadow-text-view`): the
+    /// cells of `paint/shadow-text-view`, two to a row.
+    public static let iOSShadowTextView = Fixture("ios/drawing/shadow-text-view", size: CGSize(width: 270, height: 330)) {
+        let gradient = LinearGradient(colors: [.yellow, .red], startPoint: .leading, endPoint: .trailing)
+        let text = Group { Text("Mask").font(.system(size: 40, weight: .bold)) }
+        let colors: [Color] = [.blue, .red, .green, .orange, Color(white: 0.5), Color(red: 0.2, green: 0.4, blue: 0.6)]
+        return VStack(spacing: 10) {
+            ForEach(0..<3, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row * 2..<row * 2 + 2, id: \.self) { index in
+                        text.foregroundStyle(colors[index].shadow(.drop(radius: 3, y: 4))).frame(width: 120, height: 70).probe("drop\(index)")
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                text.foregroundStyle(gradient.shadow(.drop(radius: 3, y: 4))).frame(width: 120, height: 70).probe("gradient")
+                text.foregroundStyle(Color.blue.shadow(.inner(color: .white, radius: 1, y: 2))).frame(width: 120, height: 70).probe("inner")
+            }
+        }
+        .frame(width: 270, height: 330)
+        .background(Color.white)
+    }.platform(.iOS)
+
     /// The same on an iPhone (`ios/drawing/shadow-text`).
     public static let iOSShadowText = Fixture("ios/drawing/shadow-text", size: CGSize(width: 270, height: 330)) {
         VStack(spacing: 10) {
@@ -567,7 +590,7 @@ public enum PaintFixtures {
         }
     }
 
-    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, shadowBases, shadowText, shadowTextView, iOSShadowTargets, iOSShadowText]
+    public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors, accent, accentKey, tint, tintStates, darkTintStates, iOSTintStates, iOSDarkTintStates, clippingForms, semanticStyles, styleLevels, layerForms, layerGuides, shadowStyles, iOSShadowStyles, styleBlends, shadowTargets, shadowBases, shadowText, shadowTextView, iOSShadowTargets, iOSShadowText, iOSShadowTextView]
 }
 
 /// A cell of `paint/style-blends`: the content, inset 6 pt, over a yellow and a cyan half.

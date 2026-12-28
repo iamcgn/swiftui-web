@@ -1991,6 +1991,45 @@ public enum ChartFixtures {
         .padding(16)
     }
 
+    /// The first charts on an iPhone (`ios/charts/bar`, `ios/charts/line`, `ios/charts/titles`):
+    /// the bars of `charts/bar`, the lines and legend of `charts/line` (the series named by
+    /// strings the iOS text metrics hold), and default and larger axis titles.
+    public static let iOSBar = Fixture("ios/charts/bar", size: CGSize(width: 320, height: 240)) {
+        Chart(sales) { sale in
+            BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+        }
+        .padding(16)
+        .probe("chart")
+    }.platform(.iOS)
+
+    public static let iOSLine = Fixture("ios/charts/line", size: CGSize(width: 320, height: 240)) {
+        Chart(sales + stores) { sale in
+            LineMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                .foregroundStyle(by: .value("Kind", sale.kind == "Online" ? "Apple" : "Banana"))
+            PointMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                .foregroundStyle(by: .value("Kind", sale.kind == "Online" ? "Apple" : "Banana"))
+        }
+        .padding(16)
+        .probe("chart")
+    }.platform(.iOS)
+
+    public static let iOSTitles = Fixture("ios/charts/titles", size: CGSize(width: 320, height: 416)) {
+        VStack(spacing: 12) {
+            TitleChart()
+                .chartXAxisLabel("Month")
+                .chartYAxisLabel("Sales")
+                .probe("defaults")
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").font(.title2) }
+                .chartYAxisLabel(position: .leading) { Text("Sales").font(.caption2) }
+                .probe("fonts")
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").foregroundStyle(.red).frame(height: 24, alignment: .top).background(Color.yellow) }
+                .probe("framed")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
     /// Axis titles (`charts/titles`): the default places of plain titles, the top and leading
     /// places, a title at a corner, and titles with an alignment and a spacing. The coloured
     /// titles are there to be found in the picture.
@@ -2641,7 +2680,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

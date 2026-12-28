@@ -41,6 +41,24 @@ import Charts
         return (runtime, runtime.render(scale: 2).commands)
     }
 
+    /// `ios/charts/bar`, `ios/charts/titles`: an iPhone's labels are the Mac's 11 pt, and a
+    /// title's strip is its line rounded up with nothing added (32.5 pt take 33).
+    @Test func chartsOnAnIPhone() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(Chart { BarMark(x: .value("X", "a"), y: .value("Y", 2)) })
+        runtime.layout(in: CGSize(width: 320, height: 240))
+        let texts = runtime.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("drawText") }
+        #expect(!texts.isEmpty && texts.allSatisfy { $0.contains("system 11 ") }, "\(texts)")
+        var rect = CGRect(x: 0, y: 0, width: 288, height: 120)
+        var configuration = _AxisConfiguration()
+        configuration.labelPosition = .top
+        _ = _AxisTitleSlot(axis: .horizontal, configuration: configuration, size: CGSize(width: 60, height: 32.5), yAxisLeading: false, padded: false, taking: &rect)
+        #expect(rect == CGRect(x: 0, y: 41, width: 288, height: 79))
+    }
+
     /// `charts/dodge-sides`: dodged marks stack with their own group only.
     @Test func dodgedMarksStackInTheirGroup() {
         let bars = _ChartModel(records: records {

@@ -225,7 +225,7 @@ line of the subheadline style (11 pt), not a 14 pt line with a point on either s
 is also why a text in a framed title sat 1 pt lower in Swift Charts (`charts/title-sides`
 0.12 to 0.08 %). Ours added 2 pt to every text: 5.03 % of pixels off, now 0.53 %. Left:
 a `title2` title at the trailing side takes half a point more in Swift Charts than ours
-(26.5 against 26). iOS is not measured and keeps the labels' font with the 2 pt.
+(26.5 against 26). An iPhone's titles are in the section on iOS, below.
 
 ## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
 
@@ -1209,4 +1209,22 @@ the case is not in the fixture), a sector's other positions, an overlay's inset 
 spacing given, `fit` against a plot smaller than the chart (the axes were hidden), iOS. Open:
 the chart proxy (`chartOverlay`, `chartBackground`) is made without the annotations' sizes and
 does not see a widened domain.
+
+## On an iPhone (iOS 27.2, `ios/charts/bar`, `ios/charts/line`, `ios/charts/titles`, 2026-12-28)
+
+The first charts captured on the simulator, each twice with identical pixels.
+
+| What | iOS 27.2 | Ours before |
+|---|---|---|
+| Axis labels and legend text | the Mac's 11 pt, not 12 | 12 pt |
+| The x labels' room | a point more than the Mac's: the plot of `ios/charts/bar` ends at 171 pt where `charts/bar`'s ends at 172 (a 15 pt line and 2 pt where the Mac has 14 and 2) | half a point less than the Mac's |
+| A legend's row | 17 pt (16 on a Mac), the entry centred in it | 16 pt |
+| The default axis title | 11 pt in a 17 pt strip: the second caption style, whose line is 16.5 pt, counted in whole points | 12 pt, its line and 2 pt |
+| A `title2` title above | 33 pt (its 32.5 pt line); a `caption2` title at the leading side 17 pt | the line and 2 pt |
+| A framed title of 24 pt | 24 pt, as on a Mac | the same |
+
+Ours now: bar 3.38 to 0.47 % of pixels, line 4.72 to 0.76 %, titles 4.97 to 0.37 %. The series
+of `ios/charts/line` are named "Apple" and "Banana", strings the iOS text metrics already
+hold. Everything else about a chart on an iPhone is the Mac's rules unmeasured: the other
+marks, scales, date axes, legends at the sides, annotations, dark mode.
 

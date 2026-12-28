@@ -105,12 +105,14 @@ struct _ChartBody: View {
     }
     @Environment(\.platformProfile) private var platform
 
-    private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
-    /// An axis title's font. On a Mac it is the subheadline style, whose line is 16 pt: the
-    /// strip a title takes is its text's own height, 25.5 pt for a `title2` text and 15 for a
-    /// `caption2` one (`charts/title-fonts`). iOS is not measured and keeps the labels' font
-    /// with a point above and below.
-    private var titleFont: Font { platform.name == "iOS" ? labelFont : .subheadline }
+    /// The labels' font: 11 pt on a Mac and on an iPhone alike (`ios/charts/bar`).
+    private var labelFont: Font { Font.system(size: 11) }
+    private var labelRoom: CGFloat { _axisLabelLineHeight(platform) }
+    /// An axis title's font: the subheadline style on a Mac and the second caption style on
+    /// an iPhone, 11 pt both. The strip a title takes is its text's own line (16 pt and
+    /// 16.5 pt for these; 25.5 pt for a `title2` text on a Mac, `charts/title-fonts`, and
+    /// 32.5 pt on an iPhone, `ios/charts/titles`), counted in whole points.
+    private var titleFont: Font { platform.name == "iOS" ? .caption2 : .subheadline }
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
     @Environment(\.self) private var environment
@@ -138,7 +140,7 @@ struct _ChartBody: View {
         let model = self.model
         let annotations = symbolEntries(model)
         let canvas = Canvas { context, size in
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: context, size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: context, size: size)
             painter.paint()
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
@@ -209,7 +211,7 @@ struct _ChartBody: View {
         let configuration = configuration, labelFont = labelFont, environment = environment
         let placed = _ChartPlotPlace()
         let axes = Canvas { context, size in
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: context, size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: context, size: size)
             painter.layer = .axes
             painter.paint()
         } symbols: {
@@ -218,7 +220,7 @@ struct _ChartBody: View {
         let marks = Canvas { context, size in
             var moved = context
             moved.translateBy(x: -placed.plot.minX, y: -placed.plot.minY)
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: moved, size: placed.chart)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: moved, size: placed.chart)
             painter.layer = .marks
             painter.paint()
         } symbols: {
@@ -228,7 +230,7 @@ struct _ChartBody: View {
         let under = [configuration.xAxisStyle, configuration.yAxisStyle].compactMap { $0 }
         let layout = _ChartPlotLayout(placed: placed, underlays: under.count, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
             let recorder = _GraphicsRecorder(environment: environment, textEngine: Runtime.hostTextEngine ?? ZeroTextEngine(), scale: 1)
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, context: GraphicsContext(recorder: recorder), size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: GraphicsContext(recorder: recorder), size: size)
             painter.layer = .none
             painter.titleSizes = titleSizes
             painter.paint()
@@ -290,7 +292,7 @@ struct _ChartBody: View {
 
     /// A label's width without the engine: an average glyph of 0.56 em.
     private func estimatedWidth(_ text: String) -> CGFloat {
-        CGFloat(text.count) * (platform.name == "iOS" ? 12 : 11) * 0.56
+        CGFloat(text.count) * 11 * 0.56
     }
 
     /// The legend (`charts/legend-scales`): an entry per colour series, or per line style or
@@ -309,7 +311,7 @@ struct _ChartBody: View {
         let styles = model.styleNames.filter { !named.contains($0) && !symbols.contains($0) }
         let entries: [(name: String, style: AnyShapeStyle)] = model.series + symbols.map { ($0, plain) } + styles.map { ($0, plain) }
         if !entries.isEmpty || !model.sizeLegend.isEmpty {
-            _LegendFlow(column: column) {
+            _LegendFlow(rowHeight: labelRoom + 2, column: column) {
                 ForEach(Array(entries.enumerated()), id: \.offset) { entry in
                     HStack(spacing: 5) {
                         if let stroke = model.lineStylesBySeries[entry.element.name] {
@@ -394,14 +396,17 @@ struct _ChartPlotLayout: Layout {
 /// A legend's entries: left to right 8 pt apart in rows at least 16 pt high, a new row 8 pt
 /// below where the next entry does not fit (measured, `charts/legend-scales`).
 package struct _LegendFlow: Layout {
-    static let spacing: CGFloat = 8, rowHeight: CGFloat = 16
+    static let spacing: CGFloat = 8
+    /// A row's least height: the labels' room and 2 pt, 16 pt on a Mac and 17 on an iPhone
+    /// (`ios/charts/line`).
+    var rowHeight: CGFloat = 16
     /// At a chart's side the entries run down, each in a row of its own, and go on in a new
     /// column 8 pt after the widest entry where the next does not fit in the height (measured,
     /// `charts/legend-wraps`: nine entries beside a 90 pt chart are columns of four, four and
     /// one).
     var column = false
 
-    package init(column: Bool = false) { self.column = column }
+    package init(rowHeight: CGFloat = 16, column: Bool = false) { self.rowHeight = rowHeight; self.column = column }
 
     /// The entries break into rows by their own widths; then each column is as wide as its
     /// widest entry, which can carry a row past the chart's edge (measured,
@@ -413,7 +418,7 @@ package struct _LegendFlow: Layout {
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
             if rows.isEmpty || (width.map { x + size.width > $0 + 0.01 } ?? false) && !rows[rows.count - 1].items.isEmpty {
-                rows.append(([], Self.rowHeight))
+                rows.append(([], rowHeight))
                 x = 0
             }
             rows[rows.count - 1].items.append((index, size))
@@ -429,7 +434,7 @@ package struct _LegendFlow: Layout {
         var columns: [(items: [(index: Int, size: CGSize)], width: CGFloat, height: CGFloat)] = []
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(.unspecified)
-            let row = max(Self.rowHeight, size.height)
+            let row = max(rowHeight, size.height)
             if columns.isEmpty || (height.map { columns[columns.count - 1].height + Self.spacing + row > $0 + 0.01 } ?? false) {
                 columns.append(([], 0, 0))
             }
@@ -460,7 +465,7 @@ package struct _LegendFlow: Layout {
             for column in columns(subviews, height: bounds.height) {
                 var y = bounds.minY
                 for item in column.items {
-                    let row = max(Self.rowHeight, item.size.height)
+                    let row = max(rowHeight, item.size.height)
                     subviews[item.index].place(at: CGPoint(x: x, y: y + (row - item.size.height) / 2), proposal: ProposedViewSize(item.size))
                     y += row + Self.spacing
                 }
@@ -572,6 +577,10 @@ package struct _ChartPainter {
     var model: _ChartModel
     let configuration: _ChartConfiguration
     let labelFont: Font
+    /// The least room a line of labels takes (`_axisLabelLineHeight`).
+    var labelRoom: CGFloat = 14
+    /// How far the x labels are set down for a line shorter than 14 pt, found by `paint()`.
+    var labelDrop: CGFloat = 0
     var context: GraphicsContext
     let size: CGSize
     /// What `paint()` draws: everything, the axes alone (grid, ticks, labels, titles), the
@@ -652,8 +661,8 @@ package struct _ChartPainter {
         let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
         // The axis titles take strips off the chart's edges, the x axis's first.
-        // iOS's labels are 15 pt high; only there a text title has a point above and below.
-        let paddedTitles = labelHeight != 14
+        // A title's strip is its own line, a text's too (`charts/title-fonts`).
+        let paddedTitles = false
         var titles: [_AxisTitleSlot] = []
         if configuration.xAxisLabel != nil {
             titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.xAxisLabelIsText, taking: &plot))
@@ -738,7 +747,13 @@ package struct _ChartPainter {
 
     mutating func paint() {
         let sample = context.resolve(label("0"))
-        let labelHeight = sample.measure(in: CGSize(width: 1000, height: 1000)).height
+        // An iPhone's labels are the Mac's 11 pt in a 15 pt room (`ios/charts/bar`: the plot
+        // ends a point higher than `charts/bar`'s).
+        let ownLine = sample.measure(in: CGSize(width: 1000, height: 1000)).height
+        let labelHeight = max(ownLine, labelRoom)
+        // A shorter line's text stands where a 14 pt line's would (the x labels of
+        // `ios/charts/bar`, whose line is 13.5 pt).
+        labelDrop = max(0, 14 - ownLine)
         let raw = model
         func measured(_ model: inout _ChartModel) -> _ChartGeometry {
             Self.geometry(finishing: &model, configuration: configuration, size: size, labelHeight: labelHeight, labelWidth: { text in
@@ -1042,7 +1057,7 @@ package struct _ChartPainter {
                 // marks' labels are inside the plot, their middle 11.5 pt above its bottom edge
                 // (measured, `charts/label-options`).
                 let y = options.preset == .inset && !model.x.isNominal ? plot.maxY - 11.75 - geometry.labelHeight / 2
-                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0)
+                    : plot.maxY + (options.down ?? _ChartGeometry.labelGap) + _ChartGeometry.labelBelow - _ChartGeometry.labelGap + (geometry.lowered ? 0.25 : 0) + labelDrop
                 if !model.x.isNominal, !model.x.flipped, options.preset == .aligned || options.turn != 0 {
                     let tickX = plot.minX + tick.fraction * plot.width
                     if options.turn != 0 {
