@@ -881,6 +881,10 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     package func pressBegan() {}
     package func pressBegan(at point: CGPoint) {
         guard environment.isEnabled else { return }
+        // Input runs outside layout and paint, so the node selects its own profile's metrics
+        // (an iOS slider's thumb and travel, not the page's macOS ones).
+        let previousMetrics = PlatformMetrics.select(environment.platformProfile)
+        defer { PlatformMetrics.current = previousMetrics }
         editing = true
         view.onEditingChanged.run(true)
         let center = knobCenterX
@@ -893,6 +897,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
     }
     package func pressMoved(to point: CGPoint) {
         guard editing else { return }
+        let previousMetrics = PlatformMetrics.select(environment.platformProfile)
+        defer { PlatformMetrics.current = previousMetrics }
         if let grab {
             if point.x == grab.startX { set(grab.value) } else { set(value(at: CGPoint(x: point.x - grab.offset, y: point.y))) }
             return
