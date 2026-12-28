@@ -2873,6 +2873,12 @@
           "status": "partial",
           "notes": "2026-12-25: each document is an in-memory model container of its own, which the editor gets as its modelContainer. A new document runs prepareDocument on its main context. Save writes the document's models as the store's JSON in the group's content type, and Open reads such a file into a new window's container. The file is the store's JSON, not Core Data's package, so documents don't open in Apple's apps; a viewing group makes no new documents; the migration plan is not applied to files an older schema wrote.",
           "noFixture": "SwiftDataDocumentTests (a new document with prepared and inserted models, save, open in a new window, a viewing group)"
+          },
+          {
+          "api": "SwiftData custom stores: DataStore / DataStoreConfiguration / DataStoreFetchRequest / DataStoreFetchResult / DataStoreSaveChangesRequest / DataStoreSaveChangesResult / DataStoreSnapshot / DefaultSnapshot / DataStoreSnapshotCodingKey / DataStoreError / EditingState / DataStoreBatching / HistoryProviding / PersistentIdentifier.identifier(for:entityName:primaryKey:) / ModelContainer(for:migrationPlan:configurations:) with a custom configuration",
+          "status": "partial",
+          "notes": "2026-12-25 (iOS 18): a container over a custom configuration opens with every entity the data store fetches, and each save sends it the models inserted, updated and deleted since the last one as DefaultSnapshots. Identifiers the store makes from its own primary keys are kept beside the container's, so updates, deletes and relationships name them; models that refer to a newly remapped one are sent again as updates. Only stores whose snapshots are DefaultSnapshot open (others throw unsupportedFeature); fetches go to the store once, at open, and later fetches run in memory; one data store per container; cachedSnapshots, batch deletes and HistoryProviding are declared but not called.",
+          "noFixture": "SwiftDataDataStoreTests (a JSON-store-shaped memory store: saves, reopen with relationships, snapshot JSON round trip)"
         },
         {
           "api": "CoreData: NSPersistentContainer / NSManagedObjectContext / NSManagedObject / NSFetchRequest / NSPredicate / NSSortDescriptor / NSBatchDeleteRequest / @FetchRequest / @SectionedFetchRequest / .xcdatamodeld codegen / persistent history",
