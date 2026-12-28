@@ -1013,6 +1013,7 @@ package struct _ChartPainter {
         let plot = geometry.plot
         if geometry.xLabelsVisible {
             let count = model.x.ticks.count
+            var greedyEnd: CGFloat?
             for (i, tick) in model.x.ticks.enumerated() {
                 guard let part = labelPart(xParts(for: tick, index: i, count: count)) else { continue }
                 let text = context.resolve(label(labelText(for: tick, part: part)))
@@ -1100,7 +1101,24 @@ package struct _ChartPainter {
                     // apart, "Feb 2026", 50.2 pt, whole between marks 55.5 apart;
                     // `charts/small-forms`: between marks 19.7 pt apart "1.0", 14.8 pt, is
                     // "1…", 13.8 pt, and "0.5" is "…" alone, "0…" being 15.5).
-                    if i + 1 < count, !model.x.flipped {
+                    // The labels' collision resolution decides what happens to one that does not
+                    // fit (measured, `charts/label-collisions`, eleven five-digit labels 24.6 pt
+                    // apart): `.automatic` and `.truncate` cut it short as above; `.disabled`
+                    // draws every label whole, one over the next; `.greedy` draws a label whole
+                    // when it starts at or after the end of the last one drawn plus the minimum
+                    // spacing, and leaves it out otherwise ("0", "10,000", "30,000"…; with a
+                    // minimum spacing of 24, "0", "20,000", "50,000", "80,000").
+                    var cuts = true
+                    switch part.collisionResolution.kind {
+                    case .automatic, .truncate: break
+                    case .disabled: cuts = false
+                    case .greedy(_, let spacing):
+                        cuts = false
+                        guard x <= plot.maxX + 0.5 else { continue }
+                        if let end = greedyEnd, x < end + (spacing ?? 0) { continue }
+                        greedyEnd = x + width
+                    }
+                    if cuts, i + 1 < count, !model.x.flipped {
                         let room = plot.minX + model.x.ticks[i + 1].fraction * plot.width - x - 1
                         if room > 0, width > room {
                             guard x <= plot.maxX + 0.5 else { continue }

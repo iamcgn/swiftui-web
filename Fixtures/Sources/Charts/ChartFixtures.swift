@@ -1327,6 +1327,47 @@ public enum ChartFixtures {
         }
     }
 
+    /// Crowded axis labels under each collision resolution (`charts/label-collisions`): eleven
+    /// five-digit labels along 288 pt, automatic, greedy, greedy with a minimum spacing,
+    /// truncated and disabled; and seven values up 60 pt, automatic and disabled.
+    public static let labelCollisions = Fixture("charts/label-collisions", size: CGSize(width: 320, height: 520)) {
+        VStack(spacing: 10) {
+            LabelCollisionChart(resolution: .automatic).probe("automatic")
+            LabelCollisionChart(resolution: .greedy).probe("greedy")
+            LabelCollisionChart(resolution: .greedy(minimumSpacing: 24)).probe("greedySpaced")
+            LabelCollisionChart(resolution: .truncate).probe("truncate")
+            LabelCollisionChart(resolution: .disabled).probe("disabled")
+            HStack(spacing: 10) {
+                LabelCollisionChart(resolution: .automatic, upright: true).probe("uprightAutomatic")
+                LabelCollisionChart(resolution: .disabled, upright: true).probe("uprightDisabled")
+            }
+        }
+        .padding(16)
+    }
+
+    struct LabelCollisionChart: View {
+        let resolution: AxisValueLabelCollisionResolution
+        var upright = false
+        var body: some View {
+            Chart {
+                ForEach(0..<11, id: \.self) { index in
+                    LineMark(x: .value("X", Double(index) * 10000), y: .value("Y", Double(index % 4) * 10000))
+                }
+            }
+            .chartXAxis {
+                if upright { AxisMarks() } else {
+                    AxisMarks(values: Array(stride(from: 0.0, through: 100000, by: 10000))) { AxisGridLine(); AxisTick(); AxisValueLabel(collisionResolution: resolution) }
+                }
+            }
+            .chartYAxis {
+                if upright {
+                    AxisMarks(values: Array(stride(from: 0.0, through: 30000, by: 5000))) { AxisGridLine(); AxisTick(); AxisValueLabel(collisionResolution: resolution) }
+                } else { AxisMarks() }
+            }
+            .frame(height: upright ? 90 : 62)
+        }
+    }
+
     /// Where an axis label sits against its mark (`charts/label-anchors`): `anchor` at the
     /// top leading corner, the bottom trailing corner and the centre; `centered`;
     /// `offsetsMarks` on and off.
@@ -2399,7 +2440,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

@@ -32,7 +32,8 @@ glyphs are the same, the axis and mark geometry follows the measurements below.
 | `clipShape`, `shadow`, `blur` and `alignsMarkStylesWithPlotArea` on marks; `chartXAxisStyle` / `chartYAxisStyle`; `chartScrollableAxes` with `chartXVisibleDomain` / `chartYVisibleDomain` at rest | implemented as measured (`charts/mark-effects`, `charts/axis-styles`, below); scrolling itself is not |
 | `SectorMark`: pies and donuts, each sector a share of the angles' sum clockwise from the top, its outer radius as a ratio of the plot's radius, points or an inset, its inner radius the same against the outer one, neighbours twice the angular inset apart, no axes or grid | implemented (rounded sector corners and `ChartProxy.angle(forValue:)` open) |
 | `AxisTick(centered:length:stroke:)` with `.foregroundStyle` | implemented as measured (`charts/ticks`, below); the default x marks run their dashed line on through the labels' block, the default y marks draw no tick (`charts/bar`, `charts/stacking`) |
-| `MapKit`-style `chartPlotStyle` gestures, label collision strategies (`AxisValueLabelCollisionResolution`) beyond the measured dropping and cutting of labels | missing |
+| `AxisValueLabel(collisionResolution:)` on a continuous x axis: `.automatic`, `.truncate`, `.disabled`, `.greedy(minimumSpacing:)` | implemented as measured (`charts/label-collisions`, below); `priority` is accepted and not followed |
+| `MapKit`-style `chartPlotStyle` gestures | missing |
 
 ## The measurements (macOS 27, `charts/*` goldens)
 
@@ -639,7 +640,18 @@ in the chart and the x labels a quarter more; that is reproduced as measured and
 explained (it is the same on whole and on half points; a band axis does not do it). The
 options are followed on continuous axes with the y axis at either side, and on band axes as
 below. Not measured: presets and turned labels on date axes, `multiLabelAlignment`,
-collision resolutions, iOS.
+iOS.
+
+Labels that do not fit (macOS 27.0.1, `charts/label-collisions`, 2026-12-27; eleven
+five-digit x labels on marks 24.6 pt apart): under `.automatic` and `.truncate` each label is
+cut short with an ellipsis a point before the next mark ("1…"); under `.disabled` every label
+is drawn whole, one over the next; under `.greedy` a label is drawn whole when it starts at
+or after the end of the last one drawn, and left out otherwise ("0", "10,000", "30,000",
+"50,000", "70,000", "90,000"), and with `minimumSpacing: 24` when it starts 24 pt after that
+end ("0", "20,000", "50,000", "80,000"). The marks' lines and ticks stay. Seven y labels
+4.7 pt apart are drawn the same under `.automatic` and `.disabled`. Not measured: greedy's
+default minimum spacing (between 0 and 18 pt by this fixture; 0 is used), `priority`, band
+and date axes, y labels that would be cut, iOS.
 
 Where a label sits against its mark (macOS 27.0.1, `charts/label-anchors`, 2026-12-27, six
 charts on continuous axes captured twice, identical; 1.82 % of pixels before, 0.89 % now):

@@ -259,6 +259,27 @@ private let plotSales = [
         #expect(crosses.filter { $0.hasPrefix("fillPath(") }.count == 2 && crosses.filter { $0.hasPrefix("clipPath(") }.isEmpty, "\(crosses)")
     }
 
+    /// `charts/label-collisions`: which x labels are drawn under each collision resolution.
+    @Test func labelsThatCollideAreCutLeftOutOrDrawnOver() {
+        func labels(_ resolution: AxisValueLabelCollisionResolution) -> [String] {
+            let runtime = Runtime()
+            runtime.textEngine = MetricsTextEngine()
+            runtime.mount(Chart {
+                ForEach(0..<11, id: \.self) { index in LineMark(x: .value("X", Double(index) * 10000), y: .value("Y", Double(index % 4))) }
+            }
+            .chartXAxis { AxisMarks(values: Array(stride(from: 0.0, through: 100000, by: 10000))) { AxisValueLabel(collisionResolution: resolution) } }
+            .chartYAxis(.hidden))
+            runtime.layout(in: CGSize(width: 246, height: 62))
+            return runtime.render(scale: 1).commands.map(\.description).filter { $0.contains("0") && ($0.contains(",000") || $0.contains("…")) }
+        }
+        let automatic = labels(.automatic), greedy = labels(.greedy), spaced = labels(.greedy(minimumSpacing: 24)), disabled = labels(.disabled)
+        #expect(automatic.count == 9 && automatic.allSatisfy { $0.contains("…") }, "\(automatic)")
+        #expect(labels(.truncate) == automatic)
+        #expect(disabled.count == 9 && disabled.allSatisfy { !$0.contains("…") }, "\(disabled)")
+        #expect(greedy.count == 5 && ["10,000", "30,000", "50,000", "70,000", "90,000"].allSatisfy { value in greedy.contains { $0.contains(value) } }, "\(greedy)")
+        #expect(spaced.count == 3 && ["20,000", "50,000", "80,000"].allSatisfy { value in spaced.contains { $0.contains(value) } }, "\(spaced)")
+    }
+
     /// Measured on macOS 27.0.1 (`charts/annotations`, `charts/annotation-domains`).
     @Test func annotationsWidenAnAutomaticDomainAndSitAgainstTheMarksFrame() {
         func tag(_ height: CGFloat) -> some View { Color.red.frame(width: 10, height: height) }

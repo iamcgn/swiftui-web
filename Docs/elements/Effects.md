@@ -275,8 +275,10 @@ those points and not derived; why the renderer's shadow of a ring is fainter is 
 A stroked ellipse, a dashed circle and a stroked capsule blur at the whole radius at full
 strength, as ours drew them. `effects/shadow-rings` 0.00 % of pixels, `effects/shadow-strokes`
 0.51 to 0.20 %; a circle stroked in a canvas under a shadow filter takes the same factor
-(`canvas/shadow` 0.65 to 0.31 %). Not measured: a stroke with a gradient or a translucent colour, widths over sigma outside
-2/3 to 4, the symbols' sigma, symbols at other sizes, an iPhone.
+(`canvas/shadow` 0.65 to 0.31 %). The two symbols of `effects/shadow-strokes` fit a blur at the
+whole radius at full strength (sigma 6, factors 0.98 and 0.97), as ours draws them: what is
+left there is the stand-in outlines. Not measured: a stroke with a gradient or a translucent colour, widths over sigma outside
+2/3 to 4, symbols at other sizes, an iPhone.
 
 Tier C: `canvas/shadow` 0.65 % (2.60 % before), `effects/shadow-group` 0.36 % (3.28 %),
 `effects/corners` step 0.35 % (1.56 %), `effects/compositing` 0.02 % (0.18 %).
