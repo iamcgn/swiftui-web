@@ -161,7 +161,7 @@ SwiftUI	full	labelsHidden()
 SwiftUI	partial	disabled(_:) / EnvironmentValues.isEnabled
 SwiftUI	partial	onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)
 SwiftUI	partial	autocorrectionDisabled(_:)
-SwiftUI	partial	listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint
+SwiftUI	partial	listRowInsets / listRowInsets(_:_:) / listRowBackground / listRowSeparator / listRowSeparatorTint / HorizontalAlignment.listRowSeparatorLeading / listRowSeparatorTrailing
 SwiftUI	partial	listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility
 SwiftUI	partial	navigationDestination(for:) / navigationDestination(isPresented:) / navigationTitle / navigationTitle(Binding<String>)
 SwiftUI	partial	navigationSubtitle / navigationBarBackButtonHidden
