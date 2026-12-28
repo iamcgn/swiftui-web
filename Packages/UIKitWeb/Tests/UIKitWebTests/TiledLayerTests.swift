@@ -61,9 +61,9 @@ private func sorted(_ rects: [CGRect]) -> [CGRect] {
         #expect(tiled.tiles.count == 4, "kept tiles are not drawn again")
     }
 
-    /// Only the tiles inside the clipping host are drawn; moving the layer brings others into
-    /// view, which are added while the drawn ones are kept; setNeedsDisplay draws the visible
-    /// ones again.
+    /// Only the tiles inside the clipping host are drawn; scrolling the host brings others
+    /// into view, which are added while the drawn ones are kept; setNeedsDisplay draws the
+    /// visible ones again.
     @Test func onlyVisibleTilesAreDrawn() {
         let host = hostWindow()
         let tiled = NotingTiledLayer()
@@ -76,10 +76,7 @@ private func sorted(_ rects: [CGRect]) -> [CGRect] {
         CATransaction.commit()
         render()
         #expect(tiled.tiles.count == 4, "\(tiled.tiles)")
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        tiled.position = CGPoint(x: 200, y: 100)   // rows 1 and 2 of its left half now show
-        CATransaction.commit()
+        host.bounds = CGRect(x: 0, y: 100, width: 200, height: 200)   // scrolled down by one row
         render()
         #expect(sorted(Array(tiled.tiles.dropFirst(4))) == [CGRect(x: 0, y: 200, width: 100, height: 100), CGRect(x: 100, y: 200, width: 100, height: 100)])
         tiled.setNeedsDisplay()

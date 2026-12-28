@@ -203,10 +203,11 @@ rect. A view whose `layerClass` is `CATiledLayer` gets one `draw(_:)` call per t
 and the rect it receives is the tile.
 
 Only the tiles that can be seen are drawn: those on screen and inside every superlayer that
-masks to its bounds (a scroll view, for example). When scrolling or moving the layer brings
-another tile into view, that tile is drawn the next time the layer paints, and the tiles
-already drawn are kept. `setNeedsDisplay` throws them all away and draws the visible tiles
-again.
+masks to its bounds (a scroll view, for example). When scrolling brings another tile into
+view, that tile is drawn the next time the layer paints, and the tiles already drawn are kept.
+`setNeedsDisplay` throws them all away and draws the visible tiles again. So does changing
+the tiled layer's own position, bounds or transform, which iOS would only move: the picture
+is the same, it just costs a redraw.
 
 On iOS the tiles are drawn on background threads and fade in over `fadeDuration()` (0.25 s).
 Here they're drawn at once, on the main thread, and show without fading. The drawing is
