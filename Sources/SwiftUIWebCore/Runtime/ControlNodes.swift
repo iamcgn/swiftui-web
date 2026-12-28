@@ -341,7 +341,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             return Plan(options: options, label: CGRect(x: 0, y: (height - labelSize.height) / 2, width: labelSize.width, height: labelSize.height),
                         control: control, size: CGSize(width: labelWidth + width, height: height))
         case .segmented:
-            let segment = widest + PlatformMetrics.segmentPadding
+            // Options that are symbols alone sit in narrower segments (picker/palette).
+            let imagesOnly = !options.isEmpty && options.allSatisfy { $0.title.isEmpty && $0.shown === $0.node }
+            let segment = widest + (imagesOnly ? PlatformMetrics.segmentImagePadding : PlatformMetrics.segmentPadding)
             let width = segment * CGFloat(options.count)
             let height = max(PlatformMetrics.segmentedHeight, labelSize.height)
             let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.segmentedHeight) / 2, width: width, height: PlatformMetrics.segmentedHeight)
@@ -746,6 +748,18 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
 
     private var rightToLeft: Bool { environment.layoutDirection == .rightToLeft }
 
+    /// How many steps a stepped slider draws a dot for: nil past `limit`. The count is checked
+    /// as a Double before it becomes an Int, since a very fine step (1e-10 over 0...1) has more
+    /// steps than an Int holds on wasm32 and converting that traps (#1128).
+    private func stepCount(limit: Int = 200) -> Int? {
+        guard let step = view.step, step > 0 else { return nil }
+        let span = view.range.upperBound - view.range.lowerBound
+        guard span > 0 else { return nil }
+        let steps = (span / step).rounded()
+        guard steps.isFinite, steps >= 1, steps <= Double(limit) else { return nil }
+        return Int(steps)
+    }
+
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         let enabled = environment.isEnabled
@@ -767,10 +781,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent))
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
-            } else if let step = view.step, step > 0 {
-                let span = view.range.upperBound - view.range.lowerBound
-                let count = span > 0 ? Int((span / step).rounded()) : 0
-                if count > 0 && count <= 200 {
+            } else if view.step != nil {
+                if let count = stepCount() {
                     let size = PlatformMetrics.sliderTickSize
                     let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
                     for index in 0...count {
@@ -805,10 +817,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         }
         if let ticks = view.ticks {
             appendTicks(ticks, into: &list, bounds: bounds, top: bounds.minY + PlatformMetrics.sliderTickTop, alpha: PlatformMetrics.sliderFilledAlpha)
-        } else if let step = view.step, step > 0 {
-            let span = view.range.upperBound - view.range.lowerBound
-            let count = span > 0 ? Int((span / step).rounded()) : 0
-            if count > 0 && count <= 200 {
+        } else if view.step != nil {
+            if let count = stepCount() {
                 let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
                 for index in 0...count {
                     let x = bounds.minX + PlatformMetrics.sliderKnobInset + travel * CGFloat(index) / CGFloat(count)
@@ -836,11 +846,37 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
 
     // MARK: Interaction
 
+    /// Where the knob's travel starts and how long it is, in local coordinates: the same travel
+    /// the drawing uses (on iOS the thumb's half width at each end, not the inset).
+    private var knobTravel: (start: CGFloat, length: CGFloat) {
+        if PlatformMetrics.sliderFillsWithAccent {
+            let width = PlatformMetrics.sliderKnobSize.width
+            return (width / 2, max(1, frame.width - width))
+        }
+        return (PlatformMetrics.sliderKnobInset, max(1, frame.width - 2 * PlatformMetrics.sliderKnobInset))
+    }
+
+    /// The value at a point on the track: the inverse of `centerX(for:)`.
     private func value(at point: CGPoint) -> Double {
-        let travel = max(1, frame.width - 2 * PlatformMetrics.sliderKnobInset)
-        var t = min(max((point.x - PlatformMetrics.sliderKnobInset) / travel, 0), 1)
+        let travel = knobTravel
+        var t = min(max((point.x - travel.start) / travel.length, 0), 1)
         if rightToLeft { t = 1 - t }
-        var value = view.range.lowerBound + Double(t) * (view.range.upperBound - view.range.lowerBound)
+        return settled(view.range.lowerBound + Double(t) * (view.range.upperBound - view.range.lowerBound))
+    }
+
+    /// The value a grabbed thumb reaches when the finger has moved `dx` points: the value it had
+    /// when grabbed, plus the share of the travel the finger covered (#1364: mapping the drawn,
+    /// whole-point centre back gave a value a step away, so a small drag left could raise it).
+    private func value(grabbed: Double, movedBy dx: CGFloat) -> Double {
+        var share = Double(dx / knobTravel.length)
+        if rightToLeft { share = -share }
+        let range = view.range
+        return settled(min(max(grabbed + share * (range.upperBound - range.lowerBound), range.lowerBound), range.upperBound))
+    }
+
+    /// A value snapped to the slider's step and kept within the reachable values.
+    private func settled(_ raw: Double) -> Double {
+        var value = raw
         if let step = view.step, step > 0 {
             value = view.range.lowerBound + ((value - view.range.lowerBound) / step).rounded() * step
         }
@@ -854,20 +890,43 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         runtime.setNeedsDisplay()
     }
 
+    /// A press that grabbed the thumb: where it started and the value then. The value then moves
+    /// with the finger from there, so a press that ends where it began leaves it as it was
+    /// (#1343: the thumb's drawn centre is rounded to a whole point, so mapping it back could
+    /// land a step away).
+    private var grab: (startX: CGFloat, value: Double)?
+
     package func pressBegan() {}
     package func pressBegan(at point: CGPoint) {
         guard environment.isEnabled else { return }
+        // Input runs outside layout and paint, so the node selects its own profile's metrics
+        // (an iOS slider's thumb and travel, not the page's macOS ones).
+        let previousMetrics = PlatformMetrics.select(environment.platformProfile)
+        defer { PlatformMetrics.current = previousMetrics }
         editing = true
         view.onEditingChanged.run(true)
+        let center = knobCenterX
+        if environment._sliderThumbVisibility != .hidden, abs(point.x - center) <= PlatformMetrics.sliderKnobSize.width / 2 {
+            grab = (point.x, view.value.get())
+            return
+        }
+        grab = nil
         set(value(at: point))
     }
     package func pressMoved(to point: CGPoint) {
         guard editing else { return }
+        let previousMetrics = PlatformMetrics.select(environment.platformProfile)
+        defer { PlatformMetrics.current = previousMetrics }
+        if let grab {
+            set(point.x == grab.startX ? grab.value : value(grabbed: grab.value, movedBy: point.x - grab.startX))
+            return
+        }
         set(value(at: point))
     }
     package func pressEnded(inside: Bool) {
         guard editing else { return }
         editing = false
+        grab = nil
         view.onEditingChanged.run(false)
     }
     /// A finger that moves sideways on the track drives the knob; scroll views around it wait.

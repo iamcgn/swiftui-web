@@ -1,0 +1,63 @@
+{
+  "fixture" : "effects\/shadow-ring-styles",
+  "frames" : {
+    "clear" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 140,
+      "y" : 60
+    },
+    "faint" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 220,
+      "y" : 60
+    },
+    "gradient" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 60,
+      "y" : 60
+    },
+    "group" : {
+      "height" : 180,
+      "width" : 340,
+      "x" : 30,
+      "y" : 30
+    },
+    "half" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 140,
+      "y" : 140
+    },
+    "moved" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 300,
+      "y" : 60
+    },
+    "sixteen" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 300,
+      "y" : 140
+    },
+    "sixth" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 60,
+      "y" : 140
+    },
+    "twelve" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 220,
+      "y" : 140
+    }
+  },
+  "size" : {
+    "height" : 240,
+    "width" : 400
+  }
+}

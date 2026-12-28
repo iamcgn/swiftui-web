@@ -217,6 +217,12 @@ package struct _ChartModel {
     package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
     /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
+    /// In the dark on an iPhone they paint the system's blue, as the first series does
+    /// (`ios/dark/charts`: bars without a series are (0, 145, 255)); on a Mac they keep
+    /// (0, 122, 255) in the dark (`dark/charts`).
+    package static func defaultColor(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark && environment.platformProfile.name == "iOS" ? .blue : defaultColor
+    }
 
     /// The calendar the chart's dates are read in: the environment's in a view, else
     /// `_Scale.defaultCalendar`.
@@ -445,7 +451,7 @@ package struct _ChartModel {
         func stacks(_ r: _MarkRecord) -> Bool {
             // An area's `series:` names its series and does not dodge it: such areas stack
             // (measured, `charts/plots`).
-            ((r.kind == .bar && r.dodge == nil) || r.kind == .area) && r.stacking != .unstacked
+            (r.kind == .bar || r.kind == .area) && r.stacking != .unstacked
         }
         /// The position a record would stack at and its value, up y or (bars only) along x.
         func position(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
@@ -456,8 +462,13 @@ package struct _ChartModel {
                 guard let date = value.date else { return value.label }
                 return _PlotValue.date(unit.flatMap { _unitStart(calendar, $0, date) } ?? date).seriesName
             }
-            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit), y, true) }
-            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit), x, false) }
+            // Dodged marks stack with those of their own group only: three bars of one group
+            // at one x reach their sum beside the other group's, and a dodged area stays on
+            // the axis beside the other (`charts/dodge-sides`). An area's `series:` alone is
+            // no group.
+            let group = r.kind == .bar || r.positioned ? r.dodge.map { "|d:" + $0 } ?? "" : ""
+            if let y = r.y?.number, r.yStart == nil, let x = r.x { return ("x:" + place(x, r.xUnit) + group, y, true) }
+            if let x = r.x?.number, r.xStart == nil, let y = r.y, r.kind == .bar { return ("y:" + place(y, r.yUnit) + group, x, false) }
             return nil
         }
         // Marks of a series stack, and so do marks without one that share a position
@@ -468,7 +479,9 @@ package struct _ChartModel {
         var sharing: [String: Int] = [:]
         for r in records { if let p = position(r) { sharing[p.key, default: 0] += 1 } }
         func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
-            guard let p = position(r), r.series != nil || (sharing[p.key] ?? 0) > 1 || r.stacking == .center || r.stacking == .normalized else { return nil }
+            // A dodged mark alone in its group at a position is left as it is.
+            let dodged = (r.kind == .bar || r.positioned) && r.dodge != nil
+            guard let p = position(r), (r.series != nil && !dodged) || (sharing[p.key] ?? 0) > 1 || (!dodged && (r.stacking == .center || r.stacking == .normalized)) else { return nil }
             return p
         }
         // What a position's values are shares of or centred on: a normalized stack's 100 is the
@@ -970,6 +983,9 @@ package struct _ChartGeometry {
     package static let labelBelow: CGFloat = 5
     package static let xAxisExtra: CGFloat = 6
     package static let insideLabelBlock: CGFloat = 20
+    /// What a label inside a band takes of it: 20 pt on a Mac, 20.5 on an iPhone
+    /// (`ios/charts/sideways-bands`).
+    package var insideBlock: CGFloat = _ChartGeometry.insideLabelBlock
     /// An automatic tick's length beside the plot (`charts/ticks`).
     package static let automaticTick: CGFloat = 4
 
@@ -991,7 +1007,7 @@ package struct _ChartGeometry {
             let hi = max(a, b)
             if inside {
                 // The label takes the band's top; the bar sits in what is left (measured 2026-10-12).
-                lo += Self.insideLabelBlock
+                lo += insideBlock
             }
             // Inset marks on a band x axis: the labels' room comes off the band's start
             // (`charts/band-label-options`).
@@ -1092,7 +1108,10 @@ package struct _AxisTitleSlot {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
-        let thickness = size.height + (padded ? Self.padding : 0)
+        // A title's height counts in whole points, rounded up: a 25.5 pt `title2` line takes
+        // 26 on a Mac (`charts/title-fonts`); on an iPhone its 32.5 pt take 33 and a 16.5 pt
+        // `caption2` line 17 (`ios/charts/titles`).
+        let thickness = size.height.rounded(.up) + (padded ? Self.padding : 0)
         var corner: HorizontalAlignment?
         switch configuration.labelPosition {
         case .automatic:

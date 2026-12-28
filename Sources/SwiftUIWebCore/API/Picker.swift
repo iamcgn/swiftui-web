@@ -472,10 +472,12 @@ public struct InlinePickerStyle: PickerStyle {
     public var _kind: _PickerStyleKind { .radioGroup }
 }
 
-/// A picker style that presents the options as a compact row of icons (a menu here).
+/// A picker style that presents the options as a compact row. Outside a menu Apple draws it
+/// as the segmented control on both platforms (picker/palette, macOS 27.0.1;
+/// ios/picker/palette, iOS 27.2: the same frames and pixels as `.segmented`).
 public struct PalettePickerStyle: PickerStyle {
     public init() {}
-    public var _kind: _PickerStyleKind { .menu }
+    public var _kind: _PickerStyleKind { .segmented }
 }
 
 /// A picker style that shows the selected option in a row that opens a list of the options

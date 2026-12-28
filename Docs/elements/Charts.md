@@ -215,9 +215,17 @@ More pairs (macOS 27.0.1, `charts/title-sides`, 2026-12-27, captured twice, iden
 
 Ours used the first title's strip for both, gave corner titles a row and a column each and
 kept the labels' column beside a corner title's: 5.46 % of pixels off, now 0.12 %. Left: a
-text inside a framed title sits 1 pt lower in Swift Charts than ours. Not measured: a title in
-a larger font (a `title2` text took a 26 pt row where its text is 20 pt tall; ours gives it
-22), pairs in the other corners (mirrored), iOS.
+text inside a framed title sits 1 pt lower in Swift Charts than ours. Not measured: pairs in the other corners (mirrored), iOS.
+
+Titles in other fonts (macOS 27.0.1, `charts/title-fonts`, 2026-12-28, four charts captured
+twice, identical): a title's strip is its text's own line, in whole points, with nothing
+added: a `title2` text (a 25.5 pt line) takes 26 pt above or below the plot, a `caption2`
+text 15 pt above it and 15 pt at the leading side. The default title's 16 pt is then the
+line of the subheadline style (11 pt), not a 14 pt line with a point on either side, which
+is also why a text in a framed title sat 1 pt lower in Swift Charts (`charts/title-sides`
+0.12 to 0.08 %). Ours added 2 pt to every text: 5.03 % of pixels off, now 0.53 %. Left:
+a `title2` title at the trailing side takes half a point more in Swift Charts than ours
+(26.5 against 26). An iPhone's titles are in the section on iOS, below.
 
 ## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
 
@@ -372,10 +380,18 @@ axis is one where every mark's value on it is of an integer type), steps under 1
 for it, automatic marks share their decimal places, and marks without a series stack where
 two or more share a position. Tier C 1.58 % to 0.09 %.
 
-Not measured: an axis with `Int` and `Double` marks mixed (ours treats it as `Double`), whole
-numbers under a minimum stride below 1 (ours lifts the step to 1), shared decimal places for
-`.stride(by:)` values (ours leaves those as they were), areas without a series at one position
-(stacked like bars here).
+Those cases since (macOS 27.0.1, `charts/number-mixes`, 2026-12-28, four charts captured
+twice, identical; 2.10 % of pixels before, 0.49 % now): bars on whole numbers with points on
+fractions are marked 0, 1, 2, 3, as ours was; whole numbers under
+`.automatic(minimumStride: 0.5)` are marked 0, 1, 2, 3, as ours was; two areas without a series
+at the same positions stack, as ours did; marks by `.stride(by: 0.25)` are written "0",
+"0.25", "0.50", "0.75" where ours wrote "0", "0.2", "0.5", "0.8". 
+
+More strides (macOS 27.0.1, `charts/stride-decimals`, 2026-12-28, four charts captured twice,
+identical): by 0.125 the marks are written "0", "0.125", "0.25", "0.375" (two places, more
+only where the value has them), by 0.05 "0.05", "0.10", "0.15", "0.20", by 1.5 "0", "2", "3",
+"4" and by 2.5 "0", "2", "5", "8" (no places, halves to the even digit). Ours wrote "0.250"
+by an eighth: 1.07 % of pixels off, now 0.00 %. Not measured: strides under 0.01, iOS.
 
 ## The legend's corners and side alignments (macOS 27.0.1, `charts/legend-corners`, 2026-12-25)
 
@@ -524,9 +540,14 @@ identical; 8.40 % of pixels before, 0.32 % now):
 | The same, `width: .fixed(4)` with `span: .fixed(24)` | 4 pt bars in the middles of the span's shares, 6 pt before and after the value | the bars next to each other at the value |
 | `AreaMark` with `position(by:)` on a band axis | each area through the middles of its shares, as a line: 9.33 pt before and after the middles of 53.33 pt bands | not moved |
 
-Not measured: spans on a continuous y axis (bars along it: a ratio or an inset is of the
-automatic extent), a ratio or inset width with a span on a continuous axis, stacked dodged
-areas, iOS.
+More (macOS 27.0.1, `charts/dodge-sides`, 2026-12-28, six charts captured twice, identical;
+6.82 % of pixels before, 0.28 % now): dodged marks stack with those of their own group only.
+Three bars of one `position(by:)` value at one x reach their sum (0 + 1 + 2 makes the axis
+run to 3) beside the other group's bars, with the automatic span, a ratio span and a fixed
+one; ours drew them over each other. Two dodged areas with the default stacking each start at
+the axis, where ours set the second on the first. A ratio and an inset width in a fixed span
+on a continuous axis were as ours drew them. Not measured: bars along x at numbers on y
+(a bar with numbers on both axes stands on x), iOS.
 
 Odd marks (macOS 27.0.1, `charts/mark-odds`, 2026-12-27, nine charts, captured twice,
 identical; 6.67 % of pixels before, 0.22 % now):
@@ -761,9 +782,12 @@ from 20 to 50 by 0.1 pt, one from 40 to 75 by 0.04 pt), as if the plot's bottom 
 such offset. Shallow lines turn that into edge pixels along their whole length, most of the
 1.81 %. The square's outline is a quarter of a point narrower in Apple's.
 
-Not measured: a plus or an asterisk given to a line (ours: filled, as the cross), a symbol
-scale of the chart's own on lines (ours: outlines of the shapes it gives), a line through
-another line's symbol (ours draws it; only a line's own symbols cut it), symbols on areas, iOS.
+Those cases (macOS 27.0.1, `charts/line-symbol-forms`, 2026-12-28, four charts captured
+twice, identical): a plus and an asterisk given to a line are filled, a pentagon is an
+outline; a symbol scale of the chart's own gives lines the outlines of its shapes (a plus
+filled) and the legend the filled ones; another line runs through a line's symbol, drawn over
+it; `symbol` on an area draws nothing. Ours did all four already: 0.24 % of pixels.
+Not measured: iOS.
 
 ## Areas and rectangles, more forms (macOS 27.0.1, `charts/more-mark-forms`, 2026-12-27)
 
@@ -812,9 +836,9 @@ now 0.25 %.
 | `chartXScale(domain: .automatic(reversed: true))` | each label before its mark, ending 4 pt from it; the last value's label hangs out of the chart's leading edge, none is dropped | labels after their marks |
 | A date y scale with `.automatic(reversed: true)` | upwards: 2024 at the bottom | the same |
 
-A stride's labels take the decimal places of the stride's leading digit (one for 0.5, none for
-2.5), halves going to the even digit; 0.25 and smaller strides follow by the same rule and are
-not measured. Not measured: a log domain inside a decade on the x axis (the same rule), a
+A stride's labels take the decimal places a stride under 1 is written with (one for 0.5, two
+for 0.25: "0.25", "0.50", "0.75", measured in `charts/number-mixes`) and none for a stride of 1
+or more (2.5), halves going to the even digit. Not measured: a log domain inside a decade on the x axis (the same rule), a
 reversed x axis with dates or with labels long enough to meet, iOS.
 
 ## Whose weeks a date axis marks (macOS 27.0.1, `charts/week-calendar`, 2026-12-27)
@@ -1145,7 +1169,18 @@ With their axes and legends (macOS 27.0.1, `charts/plot-axes`, 2026-12-27, six c
 captured twice, identical): `PointPlot`, `LinePlot`, `BarPlot` and `AreaPlot` over a
 collection and the function and parametric `LinePlot` give the chart the domains, marks,
 labels and legend entries the same marks would; ours matched as it was (0.33 % of pixels,
-the six charts' frames exact). Not measured: the other plots with axes, iOS.
+the six charts' frames exact). 
+
+The other plots with theirs (macOS 27.0.1, `charts/plot-axes-more`, 2026-12-28, six charts
+captured twice, identical): bars with `position(by:)`, a sector plot with its legend, an area
+under a function and a band between two were as ours drew them. Two were not. Rules at y
+values alone have no x axis: no labels, no vertical grid lines, and the plot runs down to
+where the labels would end (ours marked x at 0, 0.5 and 1). Rectangles over categories on
+both axes sit under the y labels written inside the bands, as sideways bars do: 70 % of the
+band less the label's 20 pt. 5.53 % of pixels before, 0.62 % now. The axis is left out only
+for rules; a chart of other marks with no value along an axis keeps it (not measured), as
+does one given a domain. Not measured: rules at x values alone (the same rule is applied to
+the y axis), iOS.
 
 ## Annotations (macOS 27.0.1, `charts/annotations`, `charts/annotation-domains`, 2026-12-26)
 
@@ -1174,4 +1209,63 @@ the case is not in the fixture), a sector's other positions, an overlay's inset 
 spacing given, `fit` against a plot smaller than the chart (the axes were hidden), iOS. Open:
 the chart proxy (`chartOverlay`, `chartBackground`) is made without the annotations' sizes and
 does not see a widened domain.
+
+## On an iPhone (iOS 27.2, `ios/charts/bar`, `ios/charts/line`, `ios/charts/titles`, 2026-12-28)
+
+The first charts captured on the simulator, each twice with identical pixels.
+
+| What | iOS 27.2 | Ours before |
+|---|---|---|
+| Axis labels and legend text | the Mac's 11 pt, not 12 | 12 pt |
+| The x labels' room | a point more than the Mac's: the plot of `ios/charts/bar` ends at 171 pt where `charts/bar`'s ends at 172 (a 15 pt line and 2 pt where the Mac has 14 and 2) | half a point less than the Mac's |
+| A legend's row | 16.5 pt (16 on a Mac), the entry centred in it, and 5.94 pt between a legend above or below and the plot where the Mac has 5.5 (see the legends below; first read as a 17 pt row) | 16 pt |
+| The default axis title | 11 pt in a 17 pt strip: the second caption style, whose line is 16.5 pt, counted in whole points | 12 pt, its line and 2 pt |
+| A `title2` title above | 33 pt (its 32.5 pt line); a `caption2` title at the leading side 17 pt | the line and 2 pt |
+| A framed title of 24 pt | 24 pt, as on a Mac | the same |
+| The grid's and ticks' dashes | 2 pt on, 2 off (3 and 3 on a Mac) | 3 and 3 |
+
+Ours now: bar 3.38 to 0.00 % of pixels, line 4.72 to 0.35 %, titles 4.97 to 0.06 %. The series
+of `ios/charts/line` are named "Apple" and "Banana", strings the iOS text metrics already
+hold.
+
+More of them (`ios/charts/marks`, `ios/charts/dates`, captured twice, identical): an area
+under a rule with the x axis hidden, sideways bars over categories with the labels inside the
+bands, a pie and a ring, and date axes across years, days and hours follow the Mac's rules
+with the differences above: 0.77 % and 0.02 % of pixels.
+
+In the dark (`ios/dark/charts` on iOS 27.2, `dark/charts` on macOS 27.0.1, 2026-12-28, each
+captured twice, identical): labels and legend text are the secondary label colour ((235, 235, 245)
+at 60 % on an iPhone, white at 55 % on a Mac), the grid the same colours at 15 % and 12 %, the series the dark
+system colours, as ours drew them. A mark without a series is the system's dark blue
+(0, 145, 255) on an iPhone, where ours kept (0, 122, 255); on a Mac it keeps (0, 122, 255)
+in the dark too. Ours: 0.26 % and 0.22 % of pixels.
+
+Legends, bands, stacks, scales and symbols (`ios/charts/legends`, `ios/charts/sideways-bands`,
+`ios/charts/stacking`, `ios/charts/scales`, `ios/charts/symbols`, 2026-12-28, each captured
+twice, identical):
+
+- A legend's row is the text's 13.5 pt line and 3 pt, 16.5 pt: entries down a side are
+  24.5 pt apart (25 on a Mac, 16 and 8). A legend below with a spacing of 20 leaves the plot
+  half a point more than a 17 pt row would. With no spacing given the plot of a 90 pt chart
+  ends a sixteenth of a point lower than 16.5 and 5.5 pt leave it (its last line covers its
+  two pixels 22 to 37 where a line on the half point covers them 29 to 29), and the x labels
+  are a pixel lower than under a plot on whole points: ours takes 5.9375 pt for the default
+  spacing and sets the x labels' top down to the next pixel. `ios/charts/line` went from
+  0.35 to 0.00 % and `ios/dark/charts` from 0.26 to 0.00 % with it.
+- A band's label inside the plot (bars along x over categories) is centred on the band's
+  first line, so the first one stands half over the plot's top edge, where a Mac draws it
+  5 pt under the line; it takes 20.5 pt of the band where a Mac's takes 20, the bar 70 % of
+  the rest as there (a 29 pt band's bar is 5.95 pt, from 21.8 pt down). The same in bands of
+  16.5, 26.5, 39.75 and 56.5 pt. `ios/charts/marks` went from 0.77 to 0.10 % with it.
+- Stacking methods, scale types, position ranges and symbols follow the Mac's rules.
+
+Ours: legends 1.50 to 0.83 %, sideways-bands 0.40 %, stacking 0.77 to 0.46 %, scales 0.02 %,
+symbols 0.68 to 0.57 %.
+
+Left: a legend over the plot at the top trailing corner is 1 pt further from the plot's
+trailing edge than ours draws it (8 pt on a Mac); the other corners are not measured on an
+iPhone. The sixteenth of a point is read from one chart height.
+
+Not measured on an iPhone: wrapped legends and legends at the corners, annotations, dodging,
+plots, a larger Dynamic Type size.
 

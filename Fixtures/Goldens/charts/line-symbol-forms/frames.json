@@ -1,0 +1,33 @@
+{
+  "fixture" : "charts\/line-symbol-forms",
+  "frames" : {
+    "area" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 421
+    },
+    "scale" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 151
+    },
+    "strokes" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "through" : {
+      "height" : 123,
+      "width" : 288,
+      "x" : 16,
+      "y" : 286
+    }
+  },
+  "size" : {
+    "height" : 560,
+    "width" : 320
+  }
+}

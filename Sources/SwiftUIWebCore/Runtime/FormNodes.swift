@@ -92,7 +92,9 @@ package final class FormLabeledRowNode: LayoutNode<_FormLabeledRow> {
                 return Plan(labelSize: .zero, contentSize: contentSize, contentProposal: contentProposal, labelOrigin: .zero, contentOrigin: .zero,
                             size: CGSize(width: width, height: contentSize.height))
             }
-            let trackProposal = ProposedViewSize(width: width * PlatformMetrics.formGroupedSliderFraction, height: nil)
+            // 55 % of the row, but never under the label: a wide label leaves the track the room
+            // after it and the gap (#1260).
+            let trackProposal = ProposedViewSize(width: min(width * PlatformMetrics.formGroupedSliderFraction, max(0, width - labelWidth)), height: nil)
             let trackSize = contentTarget?.sizeThatFits(trackProposal) ?? .zero
             return Plan(labelSize: labelSize, contentSize: trackSize, contentProposal: trackProposal,
                         labelOrigin: .zero, contentOrigin: CGPoint(x: width - trackSize.width, y: 0),

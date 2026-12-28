@@ -472,7 +472,9 @@ package final class CompositingGroupNode<Content: View>: UnaryLayoutModifierNode
         }
         // A drawing group is an image of the view's bounds, drawn by SwiftUI's renderer: the
         // content is cut off there.
-        inner.rasterized = true
+        // (The Mac's renderer blurs a simple shape's shadow half as wide; an iPhone's does
+        // not: iOS 27.2, `ios/drawing/shadow-rings`, `ios/drawing/canvas-shadow`.)
+        inner.rasterized = !environment.platformProfile.isIOS
         context.withEffects(bounds, into: &list, composite: true) { list in
             let mark = list.commands.count
             list.append(.save)

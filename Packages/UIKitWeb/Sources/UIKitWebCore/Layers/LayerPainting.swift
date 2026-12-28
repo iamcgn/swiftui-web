@@ -32,7 +32,8 @@ extension CALayer {
     /// A transform with perspective or depth terms that tilt the layer's plane paints the layer
     /// in a projection group (Docs/elements/UIKit/Animation.md, "Perspective").
     /// `inheritedOpacity` is a transform layer's above it, which each of its sublayers takes on.
-    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil, inheritedOpacity: Float = 1) {
+    func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil,
+               inheritedOpacity: Float = 1, untransformed: Bool = false) {
         // The presented geometry and looks: the running animations' values, else the model's.
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
@@ -47,11 +48,12 @@ extension CALayer {
         let border: RGBA? = animating ? presented(.borderColor, model: .color(borderColor.flatMap { RGBA(cgColor: $0) })).color : borderColor.flatMap { RGBA(cgColor: $0) }
         isCommitted = true
         guard !isHidden, opacity > 0 else { return }
+        if view == nil { layoutIfNeeded() }
         displayIfNeeded()
         let effective = view?.effectiveStyle(style) ?? style
         // The layer's origin in the superlayer's space, without the transform.
         let origin = CGPoint(x: position.x - bounds.width * anchorPoint.x, y: position.y - bounds.height * anchorPoint.y)
-        var child = context.child(at: CGRect(origin: origin, size: bounds.size))
+        let child = context.child(at: CGRect(origin: origin, size: bounds.size))
         let rect = child.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         // The whole transform in absolute coordinates: the layer's (and its zPosition) about its
         // position, then the superlayer's sublayer transform, multiplied as 4 × 4 matrices so
@@ -65,6 +67,8 @@ extension CALayer {
         if zPosition != 0 { own = CATransform3DConcat(own, CATransform3DMakeTranslation(0, 0, zPosition)) }
         var whole = own.about(anchor)
         if let parentSublayer { whole = CATransform3DConcat(whole, parentSublayer) }
+        // A transition's picture of the layer is taken in its own plane.
+        if untransformed { whole = CATransform3DIdentity }
         if let transformLayer = self as? CATransformLayer {
             // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
             var inner = child
@@ -81,8 +85,11 @@ extension CALayer {
             guard corners.contains(where: { projection.w(at: $0) > 1e-6 }) else { return }
             if !isDoubleSided, projection.showsBack { return }
             var inner = DisplayList()
-            paintBody(into: &inner, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
-                      shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+            paintTransition(into: &inner, rect: rect) { body in
+                var bodyChild = child
+                paintBody(into: &body, child: &bodyChild, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                          shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+            }
             guard !inner.commands.isEmpty else { return }
             var extent = rect.union(inner.paintedExtent())
             for command in inner.commands {
@@ -107,8 +114,11 @@ extension CALayer {
             list.append(.save)
             list.append(.concat(flat))
         }
-        paintBody(into: &list, child: &child, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
-                  shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+        paintTransition(into: &list, rect: rect) { body in
+            var bodyChild = child
+            paintBody(into: &body, child: &bodyChild, rect: rect, bounds: bounds, opacity: opacity, cornerRadius: cornerRadius, borderWidth: borderWidth,
+                      shadowOpacity: shadowOpacity, background: background, border: border, effective: effective, context: context)
+        }
         if transformed { list.append(.restore) }
     }
 
@@ -116,7 +126,16 @@ extension CALayer {
     private func paintBody(into list: inout DisplayList, child: inout PaintContext, rect: CGRect, bounds: CGRect, opacity: Float, cornerRadius: CGFloat,
                            borderWidth: CGFloat, shadowOpacity: Float, background: RGBA?, border: RGBA?, effective: UIUserInterfaceStyle, context: PaintContext) {
         var groups = 0
-        if opacity < 1 {
+        // With group opacity off, the opacity applies to the layer's own drawing and to each
+        // sublayer on its own, so where sublayers overlap one shows through the other.
+        let separate = opacity < 1 && !allowsGroupOpacity && !(self.sublayers ?? []).isEmpty
+        func openPart() { if separate { list.append(.beginGroup(opacity: Double(opacity))) } }
+        func closePart() {
+            guard separate else { return }
+            // A part that drew nothing leaves no empty group behind.
+            if case .beginGroup? = list.commands.last { list.commands.removeLast() } else { list.append(.endGroup) }
+        }
+        if opacity < 1, !separate {
             list.append(.beginGroup(opacity: Double(opacity)))
             groups += 1
         }
@@ -129,7 +148,15 @@ extension CALayer {
             list.append(.beginMasked)
             groups += 1
         }
-        if shadowOpacity > 0, let shadowColor, let color = RGBA(cgColor: shadowColor) {
+        // The shadow's colour, blur and offset as they show now (a running animation's).
+        let shadowAnimating = !animatingGroups.isEmpty
+        let shadowModel = shadowColor.flatMap { RGBA(cgColor: $0) }
+        let shownShadowColor = shadowAnimating ? presented(.shadowColor, model: .color(shadowModel)).color : shadowModel
+        let shadowRadius = shadowAnimating ? CGFloat(presented(.shadowRadius, model: .scalar(Double(self.shadowRadius))).scalar) : self.shadowRadius
+        let offsetPoint = shadowAnimating ? presented(.shadowOffset, model: .point(CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height))).point
+            : CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height)
+        let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
+        if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
             if let shadowPath {
                 // The shadow path casts the shadow on its own, in the layer's background colour
@@ -157,6 +184,8 @@ extension CALayer {
         let radius = cornerRadius > 0 && maskedCorners == .all && !overRadius ? min(cornerRadius, min(rect.width, rect.height) / 2) : 0
         let popoverShape = popoverArrow.map { Self.popoverPath(rect, arrow: $0, pointsDown: popoverArrowPointsDown, cardHeight: popoverCardHeight, radius: cornerRadius) }
         if let color = background, color.alpha > 0 {
+            openPart()
+            defer { closePart() }
             if let popoverShape {
                 list.append(.fillPath(popoverShape, color))
             } else if overRadius {
@@ -189,6 +218,7 @@ extension CALayer {
         }
         // The content is scrolled by the bounds origin.
         child.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
+        openPart()
         if let shape = self as? CAShapeLayer {
             shape.paintShape(into: &list, context: child)
         } else if let gradient = self as? CAGradientLayer {
@@ -203,7 +233,10 @@ extension CALayer {
         #else
         let paintedContents = false
         #endif
+        if !paintedContents, let tiled = self as? CATiledLayer { tiled.drawMissingTiles() }
+        if !paintedContents, let drawn = drawnContent { paintDrawnContent(drawn, into: &list, context: child, rect: rect, size: bounds.size) }
         if !paintedContents { view?.drawContent(into: &list, context: child, style: effective) }
+        closePart()
         // What a page script draws beneath the canvas for this view (a MapLibre map) shows
         // through its frame, cleared here, under its subviews and what is painted after it.
         if let provider = view as? _UIHostElementProviding, case .script? = provider._hostElementKind {
@@ -214,8 +247,16 @@ extension CALayer {
         // The sublayer transform applies about the layer's anchor in its bounds.
         let sublayers = sublayerTransform.isIdentity ? nil
             : sublayerTransform.about(CGPoint(x: rect.minX + rect.width * anchorPoint.x, y: rect.minY + rect.height * anchorPoint.y))
-        for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
-            layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
+        if let replicator = self as? CAReplicatorLayer {
+            openPart()
+            replicator.paintInstances(into: &list, context: child, rect: rect, sublayerTransform: sublayers, style: effective)
+            closePart()
+        } else {
+            for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+                openPart()
+                layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
+                closePart()
+            }
         }
         if masksToBounds { list.append(.restore) }
         if borderWidth > 0, let color = border, color.alpha > 0 {
@@ -229,7 +270,9 @@ extension CALayer {
             } else {
                 path = Path(inset)
             }
+            openPart()
             list.append(.strokePath(path, style: StrokeStyle(lineWidth: borderWidth), color))
+            closePart()
         }
         for _ in 0..<groups { list.append(.endGroup) }
     }
@@ -237,6 +280,20 @@ extension CALayer {
     /// CoreAnimation's rounded rectangle with a radius past half a side: the quarter arcs are
     /// laid out as if they fit, the straight edges run backwards, and the nonzero fill of the
     /// crossing path is a lens.
+    /// What `draw(in:)` drew, at the layer's place; drawn at another size than the bounds have
+    /// now, it is stretched to them when the gravity resizes.
+    private func paintDrawnContent(_ drawn: (commands: [DisplayCommand], size: CGSize), into list: inout DisplayList, context: PaintContext, rect: CGRect, size: CGSize) {
+        let commands = UIView.DrawingCache.translated(drawn.commands, by: context.origin)
+        let stretch = contentsGravity == .resize && drawn.size != size && drawn.size.width > 0 && drawn.size.height > 0
+        guard stretch else { list.commands.append(contentsOf: commands); return }
+        list.append(.save)
+        list.append(.concat(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: size.width / drawn.size.width, y: size.height / drawn.size.height)
+            .translatedBy(x: -rect.minX, y: -rect.minY)))
+        list.commands.append(contentsOf: commands)
+        list.append(.restore)
+    }
+
     static func unclampedCornerPath(_ rect: CGRect, radius r: CGFloat) -> Path {
         let k: CGFloat = 0.5522847498 * r
         var path = Path()
@@ -271,8 +328,9 @@ extension CAShapeLayer {
     /// values (a progress ring's `strokeEnd`), else the model's. The fill takes the whole path;
     /// `strokeStart` and `strokeEnd` trim only the stroke, as in Core Animation.
     func paintShape(into list: inout DisplayList, context: PaintContext) {
-        guard let path else { return }
         let animating = !animatingGroups.isEmpty
+        // A running animation's path, else the model's.
+        guard let path = animating ? presented(.path, model: .path(self.path)).pathValue : self.path else { return }
         func scalar(_ property: AnimatableProperty, _ model: CGFloat) -> CGFloat {
             animating ? CGFloat(presented(property, model: .scalar(Double(model))).scalar) : model
         }

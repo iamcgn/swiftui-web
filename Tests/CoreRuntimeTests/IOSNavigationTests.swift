@@ -87,10 +87,10 @@ import SwiftUIWebHeadless
         #expect(r.probeFrames["pushed"] == CGRect(x: 131.25, y: 286, width: 57.5, height: 24.5))
         #expect(texts(r) == ["Pushed", "Detail"])
         let back = r.semanticsTree().first { $0.label == "Back" }
-        #expect(back?.role == .button && back?.frame == CGRect(x: 10, y: 10, width: 44, height: 44))
-        // The circle, then the accent chevron.
-        #expect(commands(r).contains { $0.hasPrefix("fillRRect(10, 10, 44, 44) r=22 #F6F6F6@0.66") })
-        #expect(commands(r).contains { $0.hasPrefix("strokePath(3 elements) w=3") && $0.hasSuffix("#0088FF") })
+        #expect(back?.role == .button && back?.frame == CGRect(x: 15.5, y: 10, width: 44, height: 44))
+        // The circle where a bar item's glass is, then the chevron in the label colour (iOS 27.2).
+        #expect(commands(r).contains { $0.hasPrefix("fillRRect(15.5, 10, 44, 44) r=22 #F6F6F6@0.66") })
+        #expect(commands(r).contains { $0.hasPrefix("strokePath(3 elements) w=3") && $0.hasSuffix("#0F0F0F") })
         // Pressing it pops through the binding.
         r.pointerDown(at: CGPoint(x: 32, y: 32)); r.pointerUp(at: CGPoint(x: 32, y: 32))
         #expect(box.path == [])

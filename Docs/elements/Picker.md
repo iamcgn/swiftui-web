@@ -15,9 +15,9 @@ Apple docs: [Picker](https://developer.apple.com/documentation/swiftui/picker),
 | Image and `Label` options | implemented: an option holding an image shows itself in a segment or the pop-up (a text option shows its title in the style's font); the radio group laid options out as themselves already |
 | `Divider` and `Section` in a pop-up's content | implemented: the open menu shows a separator and a small secondary header between the rows (`PickerNode.menuEntries`) |
 | Keyboard focus | implemented, approximate: a focused segmented control draws the accent ring around its selected segment, a radio group around its selected circle (no focused golden) |
-| `palette` style | the menu style (its icon row is not drawn) |
+| `palette` style | outside a menu, the segmented control on macOS and iOS, as Apple draws it (`picker/palette`, `ios/picker/palette`); inside a menu its icon row is not drawn |
 | `tag(_:)` | implemented as a layout value; a `ForEach` option without a tag uses its id |
-| `PickerStyle`: `.automatic` (= pop-up on macOS), `.menu`, `.segmented`, `.radioGroup`, `.inline` (= radio group on macOS), `.palette` (= menu); `pickerStyle(_:)` | implemented; custom styles are not (Apple's protocol is closed) |
+| `PickerStyle`: `.automatic` (= pop-up on macOS), `.menu`, `.segmented`, `.radioGroup`, `.inline` (= radio group on macOS), `.palette` (= segmented outside a menu); `pickerStyle(_:)` | implemented; custom styles are not (Apple's protocol is closed) |
 | Opening the pop-up menu | implemented through the presentation layer (`Docs/elements/Presentation.md`): a menu of the options below the button, the selected row checked; a row press selects and closes, a press outside closes (look approximate) |
 | Segmented and radio selection by press | implemented |
 | `controlSize(_:)` on the pop-up | implemented 2026-12-23, measured (`picker/sizes`, below); the segmented control and the radio group keep one size |
@@ -129,8 +129,26 @@ a list of the options as checkable rows.
 
 Not measured: the pushed page (its title, whether choosing pops it), the inline style
 outside a list on iOS, a label with `labelsHidden`, the pressed row's highlight, the
-`.wheel` and `.palette` styles (still a menu here). The dark appearance is measured in
+`.wheel` style (still a menu here). The dark appearance is measured in
 `ios/dark/form-controls` (Docs/elements/iOS.md): the same frames, the dark accent and labels.
+
+## The palette style outside a menu (macOS 27.0.1 `picker/palette`, iOS 27.2 `ios/picker/palette`, 2026-12-27)
+
+Two identical captures on each platform. Apple draws a palette picker that is not in a menu
+exactly as the segmented control: on macOS the text picker is 243 × 24 with its label and
+207 × 24 with the label hidden (the frames of `picker/basic`'s segmented picker), the same
+selected pill, dividers and disabled inks; on iOS it fills the width, 31 pt tall, pixel for
+pixel the segmented picker beside it, at 320 and at 160 wide.
+
+Symbol-only options (macOS, both styles): three symbols make a 79.5 pt control, 26.5 pt per
+segment, where text segments are the widest title plus 24. Here that is the widest symbol
+(16.5) plus 10 (`segmentImagePadding`). One set of symbols was measured, so "widest plus 10"
+rather than a fixed 26.5 is an assumption.
+
+Pixels: `picker/palette` 0.53 % (the rest is the symbols' drawing), `ios/picker/palette` 1.20 %.
+
+Not measured: the palette inside a menu (its icon row), symbol-only segments on iOS,
+`paletteSelectionEffect`.
 
 ## Not yet covered
 

@@ -284,6 +284,103 @@ public enum RTLFixtures {
         .probe("stack")
     }.platform(.iOS).colorScheme(.dark)
 
+    /// A macOS list right to left: rows, a section header, a detail row and disclosure groups.
+    public static let list = Fixture("layout/rtl-list", size: CGSize(width: 320, height: 320)) {
+        List {
+            Text("Apple").probe("row1")
+            Text("Banana").probe("row2")
+            Section("Fruit") {
+                Text("Cherry").probe("row3")
+                HStack { Text("Detail").probe("detailLabel"); Spacer(); Text("Value").foregroundStyle(.secondary).probe("detailValue") }.probe("detailRow")
+                DisclosureGroup("Fruits", isExpanded: .constant(true)) { Text("Shown").probe("shown") }.probe("open")
+                DisclosureGroup("Vegetables") { Text("Hidden") }.probe("closed")
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("list")
+    }
+
+    /// The iOS inset grouped list right to left, with the same rows.
+    public static let iOSList = Fixture("ios/list/rtl", size: CGSize(width: 320, height: 480)) {
+        List {
+            Text("Apple").probe("row1")
+            Text("Banana").probe("row2")
+            Section("Fruit") {
+                Text("Cherry").probe("row3")
+                HStack { Text("Detail").probe("detailLabel"); Spacer(); Text("Value").foregroundStyle(.secondary).probe("detailValue") }.probe("detailRow")
+                DisclosureGroup("Open", isExpanded: .constant(true)) { Text("Shown").probe("shown") }.probe("open")
+                DisclosureGroup("Closed") { Text("Hidden") }.probe("closed")
+            }
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("list")
+    }.platform(.iOS)
+
+    /// An iOS navigation stack right to left: the large title, a link row's chevron, a plain row.
+    public static let iOSNavigation = Fixture("ios/nav/rtl", size: CGSize(width: 320, height: 480)) {
+        NavigationStack {
+            List {
+                NavigationLink("Detail") { Text("Pushed") }.probe("link")
+                Text("Row").probe("row")
+            }
+            .navigationTitle("Settings")
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// A pushed iOS screen right to left: the back button and the inline title.
+    public static let iOSPush = Fixture(
+        "ios/nav/rtl-push", size: CGSize(width: 320, height: 480),
+        model: { IOSNavigationModel() },
+        steps: [FixtureStep("push") { $0.path = [1] }]
+    ) { model in
+        NavigationStack(path: Binding(get: { model.path }, set: { model.path = $0 })) {
+            List {
+                NavigationLink("Detail", value: 1).probe("link")
+            }
+            .navigationTitle("Settings")
+            .navigationDestination(for: Int.self) { _ in
+                VStack { Text("Pushed").probe("pushed") }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .navigationTitle("Detail")
+                    #if canImport(SwiftUIWebCore) || os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .probe("detail")
+            }
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// An iOS bar's items right to left: the inline title, leading and trailing items, a bottom bar.
+    public static let iOSToolbar = Fixture("ios/nav/rtl-toolbar", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            Text("Content").frame(maxWidth: .infinity, maxHeight: .infinity).probe("content")
+                .navigationTitle("Settings")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("All") {} }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {} label: { Image(systemName: "plus") }
+                        Button {} label: { Image(systemName: "gear") }
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button("First") {}
+                        Spacer()
+                        Button("Second") {}
+                    }
+                }
+                #endif
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
     /// Stroked shapes right to left: `stroke(style:)` and `stroke(lineWidth:)` make shapes, which
     /// are filled; whether they mirror as their base does shows with a wedge pointing one way.
     public static let stroked = Fixture("layout/rtl-stroked", size: CGSize(width: 240, height: 60)) {
@@ -311,7 +408,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).

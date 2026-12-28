@@ -26,6 +26,29 @@ public final class CAMediaTimingFunction: @unchecked Sendable {
     public init(controlPoints c1x: Float, _ c1y: Float, _ c2x: Float, _ c2y: Float) {
         curve = AnimationCurveBox(.cubic(Double(c1x), Double(c1y), Double(c2x), Double(c2y)))
     }
+
+    /// One of the curve's four control points as x and y: 0 is (0, 0), 1 and 2 are the
+    /// bezier's own, 3 is (1, 1). The named curves give the points CSS's keywords use.
+    public func getControlPoint(at idx: Int, values ptr: UnsafeMutablePointer<Float>) {
+        let (c1x, c1y, c2x, c2y): (Double, Double, Double, Double)
+        switch curve.curve {
+        case .linear: (c1x, c1y, c2x, c2y) = (0, 0, 1, 1)
+        case .easeIn: (c1x, c1y, c2x, c2y) = (0.42, 0, 1, 1)
+        case .easeOut: (c1x, c1y, c2x, c2y) = (0, 0, 0.58, 1)
+        case .easeInOut: (c1x, c1y, c2x, c2y) = (0.42, 0, 0.58, 1)
+        case .cubic(let a, let b, let c, let d): (c1x, c1y, c2x, c2y) = (a, b, c, d)
+        default: (c1x, c1y, c2x, c2y) = (0.25, 0.1, 0.25, 1)
+        }
+        let point: (Double, Double)
+        switch idx {
+        case ...0: point = (0, 0)
+        case 1: point = (c1x, c1y)
+        case 2: point = (c2x, c2y)
+        default: point = (1, 1)
+        }
+        ptr[0] = Float(point.0)
+        ptr[1] = Float(point.1)
+    }
 }
 
 /// The curve behind a timing function (the enum stays internal).
@@ -133,7 +156,7 @@ open class CAAnimation {
 /// An animation of one of a layer's properties, named by key path.
 @preconcurrency @MainActor
 open class CAPropertyAnimation: CAAnimation {
-    public let keyPath: String?
+    open var keyPath: String?
     open var isAdditive = false
     open var isCumulative = false
     /// Turns a `transform` animation's numbers into its transform (CAValueFunction.swift).
@@ -173,12 +196,16 @@ open class CABasicAnimation: CAPropertyAnimation {
     open var byValue: Any?
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
-        guard let keyPath, let property = LayerKeyPath(keyPath) else { return [] }
+        // Run as a layer's action, one naming no key path animates the action's key.
+        guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         // Additive: the values are deltas from zero added to the model while it plays.
         let zero = model.zero
+        // With no start of its own it starts from what shows now, or, run as an action, from
+        // what showed before the change.
+        let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
         let from = fromValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
-            ?? defaultValue(isAdditive ? zero : property.current(of: layer), property)
+            ?? defaultValue(isAdditive ? zero : shown, property)
         var to = toValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
             ?? defaultValue(isAdditive ? zero : model, property)
         // A byValue is a change, so it is read against nothing (a position.x change keeps no y).
@@ -298,7 +325,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     var paced: Bool { calculationMode == .paced || calculationMode == .cubicPaced }
 
     override func entries(for layer: CALayer, window: ClosedRange<Double>) -> [UIViewAnimationGroup.Entry] {
-        guard let keyPath, let property = LayerKeyPath(keyPath) else { return [] }
+        guard let keyPath = keyPath ?? CALayer.actionKey(for: layer), let property = LayerKeyPath(keyPath) else { return [] }
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
         if let path, property.property == .position, property.component == .whole,
@@ -519,6 +546,10 @@ struct LayerKeyPath {
         case "lineWidth": property = .lineWidth; component = .whole
         case "fillColor": property = .fillColor; component = .whole
         case "strokeColor": property = .strokeColor; component = .whole
+        case "path": property = .path; component = .whole
+        case "shadowRadius": property = .shadowRadius; component = .whole
+        case "shadowOffset": property = .shadowOffset; component = .whole
+        case "shadowColor": property = .shadowColor; component = .whole
         default: return nil
         }
     }
@@ -563,8 +594,13 @@ struct LayerKeyPath {
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress, .shadowRadius:
                 return number.map { .scalar($0) }
+            case .shadowOffset:
+                if let size = any as? CGSize { return .point(CGPoint(x: size.width, y: size.height)) }
+                return (any as? CGPoint).map { .point($0) }
+            case .path:
+                return Self.path(any).map { .path($0) }
             case .position:
                 return (any as? CGPoint).map { .point($0) }
             case .bounds:
@@ -572,7 +608,7 @@ struct LayerKeyPath {
             case .transform:
                 if let transform = any as? CATransform3D { return .layerTransform(transform) }
                 return (any as? CGAffineTransform).map { .transform($0) }
-            case .backgroundColor, .borderColor, .fillColor, .strokeColor:
+            case .backgroundColor, .borderColor, .fillColor, .strokeColor, .shadowColor:
                 return Self.color(any).map { .color($0) }
             }
         case .x: return number.map { .point(CGPoint(x: CGFloat($0), y: model.point.y)) }
@@ -620,6 +656,21 @@ extension LayerKeyPath {
     }
 }
 
+extension LayerKeyPath {
+    /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
+    /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
+    @MainActor static func path(_ any: Any) -> Path? {
+        if let path = any as? Path { return path }
+        if let bezier = any as? UIBezierPath { return bezier.cgPath }
+        #if canImport(CoreGraphics) && !os(WASI)
+        if CFGetTypeID(any as CFTypeRef) == CGPath.typeID { return Path(cgPath: any as! CGPath) }
+        return nil
+        #else
+        return (any as? CGPath)?.path
+        #endif
+    }
+}
+
 extension AnimatableValue {
     /// `byValue`: the sum with another value of the same kind (transforms concatenate, a
     /// colour's components add).
@@ -647,6 +698,7 @@ extension AnimatableValue {
         case .transform: return .transform(.identity)
         case .transform3D: return .transform3D(LayerTransform(base: CATransform3DIdentity))
         case .color: return .color(RGBA(red: 0, green: 0, blue: 0, alpha: 0))
+        case .path: return .path(nil)
         }
     }
 }
@@ -654,8 +706,11 @@ extension AnimatableValue {
 extension CALayer {
     /// Adds an explicit animation: its presented value runs from the start; the model stays.
     public func add(_ anim: CAAnimation, forKey key: String?) {
+        // A transition starts from the layer as it shows now (a running one included).
+        let picture = anim is CATransition ? transitionPicture() : []
         guard let group = anim.makeGroup(for: self) else { return }
-        let name = key ?? "animation\(explicitAnimations.count)"
+        group.transitionPicture = picture
+        let name = key ?? (anim is CATransition ? kCATransition : "animation\(explicitAnimations.count)")
         removeAnimation(forKey: name)
         explicitAnimations[name] = (anim, group)
         anim.delegate?.animationDidStart(anim)
@@ -672,10 +727,11 @@ extension CALayer {
     public func removeAnimation(forKey key: String) {
         guard let entry = explicitAnimations.removeValue(forKey: key) else { return }
         entry.group.removeFromLayers()
+        // One that already finished told its delegate then (and gave up its completion).
+        let running = entry.group.completion != nil
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
-        // One that already finished told its delegate then.
-        if !entry.group.isFinished { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
+        if running { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
         setNeedsDisplay()
     }
 
@@ -704,6 +760,11 @@ public enum CATransaction {
 
     private static var stack: [Transaction] = []
     private static var pending: Transaction?
+
+    /// Drops the implicit transaction not yet committed: the changes it holds belonged to
+    /// windows the scene let go (`UIKitScene.removeAllWindows`), so they don't start animating
+    /// at the next frame.
+    static func discardPending() { pending = nil }
 
     public static func begin() { stack.append(Transaction()) }
 

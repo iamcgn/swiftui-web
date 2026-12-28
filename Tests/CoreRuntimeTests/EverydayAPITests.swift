@@ -150,6 +150,37 @@ private struct RawStored: View {
         #expect(abs(none.0 - 90) < 1e-9 && none.1.map(\.location) == [0, 0.5, 0.5, 1] && none.1[1].color.red > 0.9 && none.1[2].color.blue > 0.9, "\(none)")
     }
 
+    /// On an iPhone (iOS 27.2, `ios/drawing/angular-sweeps`, `ios/drawing/gradient-forms`): an
+    /// end before the start draws no gradient, a start and an end at one angle put the last
+    /// colour after it, the sweep is stretched with the shape, stops out of order keep their
+    /// order, and a linear gradient between two points at one place is the last colour.
+    @Test func gradientsOutOfTheOrdinaryOnAnIPhone() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let red = Color(red: 1, green: 0, blue: 0), blue = Color(red: 0, green: 0, blue: 1)
+        func angular(_ start: Double, _ end: Double, in size: CGSize = CGSize(width: 100, height: 100)) -> (Double, [DisplayGradient.Stop]) {
+            let gradient = AngularGradient(gradient: Gradient(colors: [red, blue]), center: .center, startAngle: .degrees(start), endAngle: .degrees(end))
+                ._resolveGradient(in: CGRect(origin: .zero, size: size), environment: environment)
+            if case .angular(_, let angle) = gradient.kind { return (angle * 180 / .pi, gradient.stops) }
+            return (.nan, [])
+        }
+        let back = angular(180, 90)
+        #expect(abs(back.0 - 90) < 1e-9 && back.1.map(\.location) == [0, 0.25, 0.25, 0.625, 0.625, 1], "\(back)")
+        #expect(back.1[0].color.red > 0.9 && back.1[2].color.blue > 0.9 && back.1[5].color.red > 0.9)
+        let turn = angular(360, 0)
+        #expect(turn.1.allSatisfy { $0.color.red > 0.9 }, "\(turn)")
+        let none = angular(90, 90)
+        #expect(none.1.suffix(4).map(\.location) == [0, 0.5, 0.5, 1] && none.1[3].color.blue > 0.9 && none.1[4].color.red > 0.9, "\(none)")
+        // 45 degrees in a 60 x 44 shape points at its corner.
+        let wide = angular(45, 405, in: CGSize(width: 60, height: 44))
+        #expect(abs(wide.0 - atan2(44.0, 60.0) * 180 / .pi) < 1e-6 && wide.1.first?.location == 0 && wide.1.last?.location == 1, "\(wide.0)")
+        #expect(zip(wide.1, wide.1.dropFirst()).allSatisfy { $0.location <= $1.location })
+        let stops = Gradient(stops: [.init(color: red, location: 0.8), .init(color: .yellow, location: 0.2), .init(color: blue, location: 0.5)]).resolvedStops(in: environment)
+        #expect(stops.allSatisfy { $0.location == 0.8 } && stops.first?.color.red == 1 && stops.last?.color.blue == 1, "\(stops)")
+        let point = LinearGradient(colors: [red, blue], startPoint: .center, endPoint: .center)._resolveGradient(in: CGRect(x: 0, y: 0, width: 60, height: 44), environment: environment)
+        #expect(point.stops.count == 2 && point.stops.allSatisfy { $0.color.blue > 0.9 })
+    }
+
     /// A colour's gradient in a gradient of another kind runs through the colour's own stops
     /// (`gradient/color-gradient-kinds`), not the flat colour.
     @Test func colorGradientKeepsItsStopsInOtherKinds() {

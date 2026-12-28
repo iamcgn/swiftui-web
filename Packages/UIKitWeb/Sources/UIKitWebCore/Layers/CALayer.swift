@@ -27,8 +27,30 @@ public struct CATransform3D: Equatable, Sendable {
 
 public let CATransform3DIdentity = CATransform3D()
 
-/// What a layer's delegate is: a view is its layer's.
-public protocol CALayerDelegate: AnyObject {}
+/// What a layer's delegate is: a view is its layer's. Each requirement is optional, as in
+/// Core Animation: a delegate implements those it needs.
+@preconcurrency @MainActor
+public protocol CALayerDelegate: AnyObject {
+    /// Updates the layer's contents itself, in place of drawing.
+    func display(_ layer: CALayer)
+    /// Draws the layer's content with the context (the layer's bounds, origin at the top left).
+    func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext)
+    /// Called just before the layer draws.
+    func layerWillDraw(_ layer: CALayer)
+    /// Lays out the layer's sublayers (the layer's bounds changed or it was told to).
+    func layoutSublayers(of layer: CALayer)
+    /// The action for a change to the layer's `event` key: nil to let the layer look further,
+    /// `NSNull` for none.
+    func action(for layer: CALayer, forKey event: String) -> (any CAAction)?
+}
+
+extension CALayerDelegate {
+    public func display(_ layer: CALayer) {}
+    public func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext) {}
+    public func layerWillDraw(_ layer: CALayer) {}
+    public func layoutSublayers(of layer: CALayer) {}
+    public func action(for layer: CALayer, forKey event: String) -> (any CAAction)? { nil }
+}
 public func CATransform3DMakeAffineTransform(_ m: CGAffineTransform) -> CATransform3D { CATransform3D(affine: m) }
 public func CATransform3DGetAffineTransform(_ t: CATransform3D) -> CGAffineTransform { t.affine }
 public func CATransform3DIsIdentity(_ t: CATransform3D) -> Bool { t.isIdentity }
@@ -269,8 +291,14 @@ open class CALayer: CALayerBase {
     public func setAffineTransform(_ m: CGAffineTransform) { transform = CATransform3D(affine: m) }
 
     func boundsDidChange(from old: CGRect) {
+        // A repaint; the drawn content is drawn again at a new size only when the layer asks
+        // for it (`needsDisplayOnBoundsChange`), and stretched otherwise.
+        let drawn = drawnContent
         setNeedsDisplay()
-        if old.size != bounds.size { setNeedsLayout() }
+        if old.size != bounds.size {
+            setNeedsLayout()
+            if !needsDisplayOnBoundsChange, drawn != nil { keepsDrawnContent = true }
+        }
     }
 
     // MARK: Appearance
@@ -309,15 +337,34 @@ open class CALayer: CALayerBase {
     }
     open var isHidden = false { didSet { setNeedsDisplay() } }
     open var masksToBounds = false { didSet { setNeedsDisplay() } }
-    open var shadowColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) { didSet { setNeedsDisplay() } }
+    open var shadowColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
+        didSet {
+            let from = oldValue.flatMap { RGBA(cgColor: $0) }, to = shadowColor.flatMap { RGBA(cgColor: $0) }
+            if from != to { UIViewAnimationContext.record(self, .shadowColor, from: .color(from), to: .color(to)) }
+            setNeedsDisplay()
+        }
+    }
     open var shadowOpacity: Float = 0 {
         didSet {
             if shadowOpacity != oldValue { UIViewAnimationContext.record(self, .shadowOpacity, from: .scalar(Double(oldValue)), to: .scalar(Double(shadowOpacity))) }
             setNeedsDisplay()
         }
     }
-    open var shadowOffset = CGSize(width: 0, height: -3) { didSet { setNeedsDisplay() } }
-    open var shadowRadius: CGFloat = 3 { didSet { setNeedsDisplay() } }
+    open var shadowOffset = CGSize(width: 0, height: -3) {
+        didSet {
+            if shadowOffset != oldValue {
+                UIViewAnimationContext.record(self, .shadowOffset, from: .point(CGPoint(x: oldValue.width, y: oldValue.height)),
+                                              to: .point(CGPoint(x: shadowOffset.width, y: shadowOffset.height)))
+            }
+            setNeedsDisplay()
+        }
+    }
+    open var shadowRadius: CGFloat = 3 {
+        didSet {
+            if shadowRadius != oldValue { UIViewAnimationContext.record(self, .shadowRadius, from: .scalar(Double(oldValue)), to: .scalar(Double(shadowRadius))) }
+            setNeedsDisplay()
+        }
+    }
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
     /// bounds). Painted as that shape in the layer's background colour under the layer, so a
     /// transparent layer's shadow path casts nothing (open).
@@ -338,10 +385,40 @@ open class CALayer: CALayerBase {
     open var contentsGravity: CALayerContentsGravity = .resize { didSet { setNeedsDisplay() } }
     /// The part of the image shown, in unit coordinates (all of it by default).
     open var contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1) { didSet { setNeedsDisplay() } }
-    open var contentsCenter = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// The part of the image that stretches, in unit coordinates of the image: the parts
+    /// around it keep their size when the image is scaled (its corners) or stretch along one
+    /// edge only, as a resizable image's insets do (CGImageDrawing.swift).
+    open var contentsCenter = CGRect(x: 0, y: 0, width: 1, height: 1) { didSet { setNeedsDisplay() } }
     open var contentsFormat: CALayerContentsFormat = .RGBA8Uint
+    /// How the image is sampled when drawn smaller (minification) or larger (magnification)
+    /// than its pixels: `nearest` draws hard pixels (pixel art), the others smooth them. The
+    /// browser draws an image file's pixels by it; a bitmap made in code is drawn smooth.
+    open var minificationFilter: CALayerContentsFilter = .linear { didSet { setNeedsDisplay() } }
+    open var magnificationFilter: CALayerContentsFilter = .linear { didSet { setNeedsDisplay() } }
+    open var minificationFilterBias: Float = 0
+    /// Kept, not drawn: the painter smooths every edge, so a turned layer's edges are
+    /// antialiased whether or not it asks.
+    open var allowsEdgeAntialiasing = false
+    open var edgeAntialiasingMask: CAEdgeAntialiasingMask = [.layerLeftEdge, .layerRightEdge, .layerBottomEdge, .layerTopEdge]
+    /// Whether the layer's opacity applies to it and its sublayers as one picture (true, as
+    /// on iOS since 7), or to each of them on its own, so overlapping sublayers show through
+    /// one another (LayerPainting.swift).
+    open var allowsGroupOpacity = true { didSet { setNeedsDisplay() } }
+    /// Kept, not drawn: drawing is recorded, never queued on another thread.
+    open var drawsAsynchronously = false
     /// Whether `setNeedsDisplay` asked for `display` before the next paint.
     var needsDisplayCall = false
+    /// Whether the sublayers need laying out (`setNeedsLayout`, a new size, a sublayer added
+    /// or taken away) before the next paint: a standalone layer's `layoutSublayers` runs then.
+    var needsLayoutCall = false
+    /// What `draw(in:)` last drew, in the layer's bounds (nil when it drew nothing), and the
+    /// bounds' size then; painted as the layer's content (LayerPainting.swift).
+    var drawnContent: (commands: [DisplayCommand], size: CGSize)?
+    /// Whether a new size draws the content again; otherwise the drawing is stretched to the
+    /// new bounds by `contentsGravity` (only `resize` stretches; the others keep its size).
+    open var needsDisplayOnBoundsChange = false
+    /// The next `displayIfNeeded` keeps the drawn content (only the size changed).
+    private var keepsDrawnContent = false
     open var name: String?
     /// Whether the layer has been painted: a standalone layer's property changes animate
     /// implicitly only once it has a presentation, as in Core Animation (a layer added and
@@ -368,6 +445,26 @@ open class CALayer: CALayerBase {
         get { assignedDelegate ?? view }
         set { assignedDelegate = newValue }
     }
+    /// The actions for changes to the layer's keys (Layers/CAAction.swift): an `NSNull`
+    /// stops a change from animating.
+    open var actions: [String: any CAAction]?
+
+    /// What a change to the `event` key does: the delegate's action, else the `actions`
+    /// entry, else the class's default; an `NSNull` at any of them means none. A standalone
+    /// layer's animatable property otherwise animates implicitly under the transaction.
+    open func action(forKey event: String) -> (any CAAction)? {
+        if let found = delegate?.action(for: self, forKey: event) { return found is NSNull ? nil : found }
+        if let found = actions?[event] { return found is NSNull ? nil : found }
+        if let found = type(of: self).defaultAction(forKey: event) { return found is NSNull ? nil : found }
+        guard LayerKeyPath(event) != nil else { return nil }
+        let implicit = CAImplicitAnimation(keyPath: event)
+        implicit.duration = CATransaction.animationDuration()
+        return implicit
+    }
+
+    /// The class's own action for a key: none.
+    open class func defaultAction(forKey event: String) -> (any CAAction)? { nil }
+
     /// The explicit animations added by key (Layers/CAAnimation.swift).
     var explicitAnimations: [String: (animation: CAAnimation, group: UIViewAnimationGroup)] = [:]
 
@@ -396,6 +493,9 @@ open class CALayer: CALayerBase {
         nonisolated(unsafe) let value = value
         let handled = MainActor.assumeIsolated { self.setLayerProperty(value, forKey: key) }
         if !handled { super.setValue(value, forKey: key) }
+        MainActor.assumeIsolated {
+            if type(of: self).needsDisplay(forKey: key) { self.setNeedsDisplay() }
+        }
     }
 
     nonisolated open override func value(forKey key: String) -> Any? {
@@ -427,6 +527,8 @@ open class CALayer: CALayerBase {
         case "shadowRadius": return .some(shadowRadius)
         case "contents": return .some(contents)
         case "contentsScale": return .some(contentsScale)
+        case "contentsRect": return .some(contentsRect)
+        case "contentsCenter": return .some(contentsCenter)
         case "shouldRasterize": return .some(shouldRasterize)
         case "rasterizationScale": return .some(rasterizationScale)
         case "name": return .some(name)
@@ -456,6 +558,8 @@ open class CALayer: CALayerBase {
         case "shadowRadius": if let v = Self.number(value) { shadowRadius = v }
         case "contents": contents = value
         case "contentsScale": if let v = Self.number(value) { contentsScale = v }
+        case "contentsRect": if let v = Self.rect(value) { contentsRect = v }
+        case "contentsCenter": if let v = Self.rect(value) { contentsCenter = v }
         case "shouldRasterize": if let v = Self.flag(value) { shouldRasterize = v }
         case "rasterizationScale": if let v = Self.number(value) { rasterizationScale = v }
         case "name": if value == nil || value is String { name = value as? String }
@@ -516,6 +620,7 @@ open class CALayer: CALayerBase {
         layer.superlayer = self
         sublayers = (sublayers ?? []) + [layer]
         setNeedsDisplay()
+        sublayersDidChange()
     }
 
     open func insertSublayer(_ layer: CALayer, at index: UInt32) {
@@ -525,6 +630,7 @@ open class CALayer: CALayerBase {
         list.insert(layer, at: min(Int(index), list.count))
         sublayers = list
         setNeedsDisplay()
+        sublayersDidChange()
     }
 
     open func insertSublayer(_ layer: CALayer, below sibling: CALayer?) {
@@ -542,8 +648,12 @@ open class CALayer: CALayerBase {
         superlayer.sublayers?.removeAll { $0 === self }
         if superlayer.sublayers?.isEmpty == true { superlayer.sublayers = nil }
         superlayer.setNeedsDisplay()
+        superlayer.sublayersDidChange()
         self.superlayer = nil
     }
+
+    /// A standalone layer lays its sublayers out again when they change.
+    private func sublayersDidChange() { if view == nil { needsLayoutCall = true } }
 
     /// Moves `layer` in the sublayer order (views reorder their subviews through it).
     func move(_ layer: CALayer, to index: Int) {
@@ -559,28 +669,86 @@ open class CALayer: CALayerBase {
     /// Marks the layer's content as needing to be drawn again (the next frame repaints the tree).
     open func setNeedsDisplay() {
         needsDisplayCall = true
+        keepsDrawnContent = false
         UIKitScene.shared.setNeedsFrame()
     }
 
     open func setNeedsDisplay(_ rect: CGRect) { setNeedsDisplay() }
 
     open func setNeedsLayout() {
-        view?.setNeedsLayout()
+        if let view { view.setNeedsLayout() } else { needsLayoutCall = true }
         UIKitScene.shared.setNeedsFrame()
     }
 
-    open func layoutIfNeeded() { view?.layoutIfNeeded() }
-    open func layoutSublayers() {}
-    /// Updates the contents: a view's layer asks its view (`display(_:)`), as Core Animation
-    /// asks the layer's delegate. Called before the paint after `setNeedsDisplay`.
-    open func display() { view?.display(self) }
+    /// Whether the layer will lay out its sublayers before the next paint.
+    open func needsLayout() -> Bool { view?.needsLayout ?? needsLayoutCall }
+
+    /// Lays the sublayers out now if they need it: a view's layer through its view, a
+    /// standalone layer by `layoutSublayers()` (each paint calls it first).
+    open func layoutIfNeeded() {
+        if let view { view.layoutIfNeeded(); return }
+        guard needsLayoutCall else { return }
+        needsLayoutCall = false
+        layoutSublayers()
+    }
+
+    /// Lays out the sublayers: the default asks the delegate (a view lays its subviews out on
+    /// its own, so a view's layer asks nothing).
+    open func layoutSublayers() {
+        guard view == nil else { return }
+        assignedDelegate?.layoutSublayers(of: self)
+    }
+
+    /// Updates the contents: a view's layer asks its view (`display(_:)`), any other layer its
+    /// delegate, as Core Animation asks the layer's delegate; then the layer draws
+    /// (`draw(in:)`). Called before the paint after `setNeedsDisplay`.
+    open func display() {
+        if let view { view.display(self) } else { assignedDelegate?.display(self) }
+        drawContent()
+    }
+
+    /// Draws the layer's content into the context: the default asks the delegate
+    /// (`draw(_:in:)`). A subclass overrides it to draw; the context's origin is the bounds'
+    /// top left, and UIKit drawing (`UIBezierPath`, `UIColor.setFill`) takes it once pushed with
+    /// `UIGraphicsPushContext`, as on iOS.
+    open func draw(in ctx: UIGraphicsRecordingContext) {
+        guard view == nil else { return }
+        assignedDelegate?.draw(self, in: ctx)
+    }
+
+    /// Records `draw(in:)` as the layer's drawn content, at its bounds' size now (a tiled
+    /// layer records it tile by tile).
+    func drawContent() {
+        let recorder = UIGraphicsRecordingContext(origin: .zero, scale: contentsScale)
+        if view == nil { assignedDelegate?.layerWillDraw(self) }
+        draw(in: recorder)
+        recorder.finish()
+        drawnContent = recorder.commands.isEmpty ? nil : (commands: recorder.commands, size: bounds.size)
+    }
     open func displayIfNeeded() {
         guard needsDisplayCall else { return }
         needsDisplayCall = false
+        if keepsDrawnContent {
+            // Only the size changed: the drawing is kept and stretched (no display call).
+            keepsDrawnContent = false
+            return
+        }
         display()
         needsDisplayCall = false   // what `display` set does not ask again
     }
     open func needsDisplay() -> Bool { needsDisplayCall }
+
+    /// Whether a change to the property named `key` draws the layer again: none by default; a
+    /// subclass answers true for the keys its `draw(in:)` reads, so setting them by
+    /// `setValue(_:forKey:)` marks the layer for display.
+    open class func needsDisplay(forKey key: String) -> Bool { false }
+
+    /// The size the layer would like in its superlayer: its bounds' size through its
+    /// transform's affine part, as Core Animation's default answers without a layout manager.
+    open func preferredFrameSize() -> CGSize {
+        let box = CGRect(origin: .zero, size: bounds.size).applying(CATransform3DGetAffineTransform(transform))
+        return CGSize(width: box.width, height: box.height)
+    }
 
     // MARK: Geometry queries
 
@@ -678,7 +846,12 @@ open class CALayer: CALayerBase {
 @preconcurrency @MainActor
 open class CAShapeLayer: CALayer {
     /// The path in the layer's coordinates (a WebGraphics `Path`; `UIBezierPath.cgPath` gives one).
-    open var path: Path? { didSet { setNeedsDisplay() } }
+    open var path: Path? {
+        didSet {
+            if path != oldValue { UIViewAnimationContext.record(self, .path, from: .path(oldValue), to: .path(path)) }
+            setNeedsDisplay()
+        }
+    }
     open var fillColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
         didSet { recordColor(.fillColor, oldValue, fillColor); setNeedsDisplay() }
     }
@@ -877,6 +1050,25 @@ public struct CALayerContentsGravity: RawRepresentable, Hashable, Sendable {
 }
 
 /// The pixel format of a layer's backing store (every layer here is painted, so all alike).
+/// How a layer's image is sampled when it is drawn at another size than its pixels.
+public struct CALayerContentsFilter: RawRepresentable, Hashable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let linear = CALayerContentsFilter(rawValue: "linear")
+    public static let nearest = CALayerContentsFilter(rawValue: "nearest")
+    public static let trilinear = CALayerContentsFilter(rawValue: "trilinear")
+}
+
+/// The edges of a layer that are antialiased when it is turned.
+public struct CAEdgeAntialiasingMask: OptionSet, Hashable, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+    public static let layerLeftEdge = CAEdgeAntialiasingMask(rawValue: 1)
+    public static let layerRightEdge = CAEdgeAntialiasingMask(rawValue: 2)
+    public static let layerBottomEdge = CAEdgeAntialiasingMask(rawValue: 4)
+    public static let layerTopEdge = CAEdgeAntialiasingMask(rawValue: 8)
+}
+
 public struct CALayerContentsFormat: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
