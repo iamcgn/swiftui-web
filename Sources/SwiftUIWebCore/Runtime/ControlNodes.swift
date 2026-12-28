@@ -390,6 +390,14 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         options = plan.options
         labelFrame = plan.label
         controlFrame = plan.control
+        // Right to left the label and the control change sides, as every placement here is
+        // mirrored by the system; a macOS segmented control keeps its segments' order
+        // (layout/rtl-controls), so they are reflected inside the control first.
+        if rightToLeft, style == .segmented, !isIOS {
+            for index in options.indices {
+                options[index].frame.origin.x = controlFrame.minX + controlFrame.maxX - options[index].frame.maxX
+            }
+        }
         if let target = label?.layoutChildren.first {
             target.place(at: plan.label.origin, anchor: .topLeading, proposal: ProposedViewSize(plan.label.size), by: self)
         }
@@ -452,8 +460,15 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
 
     private func black(_ alpha: Double) -> RGBA { environment._ink(alpha) }
 
+    private var rightToLeft: Bool { environment.layoutDirection == .rightToLeft }
+    /// Where a rectangle of the plan is drawn: mirrored in the node right to left, as the
+    /// system mirrors the placed children.
+    private func visual(_ rect: CGRect) -> CGRect {
+        rightToLeft ? CGRect(x: frame.width - rect.maxX, y: rect.minY, width: rect.width, height: rect.height) : rect
+    }
+
     private func paintPopUp(into list: inout DisplayList, context: PaintContext) {
-        let control = context.absoluteRect(controlFrame)
+        let control = context.absoluteRect(visual(controlFrame))
         if isIOS {
             // iOS: no box; the value and a pair of chevrons in the accent colour.
             if let shown = options.first(where: isSelected)?.shown {
@@ -483,8 +498,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         if let shown = options.first(where: isSelected)?.shown {
             shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
         }
-        // Up and down chevrons before the trailing edge.
-        let x0 = control.maxX - popUp.chevronTrailing - popUp.chevronWidth
+        // Up and down chevrons before the trailing edge (the left one, right to left).
+        let x0 = rightToLeft ? control.minX + popUp.chevronTrailing : control.maxX - popUp.chevronTrailing - popUp.chevronWidth
         let x1 = x0 + popUp.chevronWidth
         let midX = (x0 + x1) / 2, midY = control.midY
         var chevrons = Path()
@@ -506,7 +521,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     }
 
     private func paintSegmented(into list: inout DisplayList, context: PaintContext) {
-        let control = context.absoluteRect(controlFrame)
+        let control = context.absoluteRect(visual(controlFrame))
         let selectedIndex = options.firstIndex(where: isSelected)
         if inScopeBar {
             // A search's scope bar (ios/search/active): a near-white capsule, the selected segment
@@ -514,7 +529,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             list.append(.fillRRect(control, cornerRadius: control.height / 2, PlatformMetrics.searchScopeFill))
             if let selectedIndex {
                 let inset = PlatformMetrics.searchScopeSelectedInset
-                let cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset, dy: inset)
+                let cell = context.absoluteRect(visual(options[selectedIndex].frame)).insetBy(dx: inset, dy: inset)
                 list.append(.fillRRect(cell, cornerRadius: cell.height / 2, PlatformMetrics.searchScopeSelectedFill))
             }
             for option in options {
@@ -535,7 +550,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
-            var cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset.width, dy: inset.height)
+            var cell = context.absoluteRect(visual(options[selectedIndex].frame)).insetBy(dx: inset.width, dy: inset.height)
             cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
@@ -546,14 +561,15 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
         // come from an unfocused window).
         if let selectedIndex, runtime.focusedIdentifier == identifier, runtime.focusVisible {
-            let ring = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
+            let ring = context.absoluteRect(visual(options[selectedIndex].frame)).insetBy(dx: -PlatformMetrics.focusRingWidth / 2, dy: -PlatformMetrics.focusRingWidth / 2)
             list.append(.strokePath(Path(roundedRect: ring, cornerRadius: PlatformMetrics.segmentedCornerRadius + PlatformMetrics.focusRingWidth / 2, style: .circular),
                                     style: StrokeStyle(lineWidth: PlatformMetrics.focusRingWidth),
                                     Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
         }
         // Dividers between segments, except next to the selected one (none in the iOS goldens).
         for index in options.indices.dropFirst() where index != selectedIndex && index - 1 != selectedIndex && !isIOS {
-            let x = context.round(context.origin.x + options[index].frame.minX)
+            // The boundary between the two segments, whichever way they run.
+            let x = context.round(context.origin.x + max(visual(options[index].frame).minX, visual(options[index - 1].frame).minX))
             let line = CGRect(x: x, y: control.minY + PlatformMetrics.segmentedDividerInset, width: 1,
                               height: control.height - 2 * PlatformMetrics.segmentedDividerInset)
             list.append(.fillRect(line, black(PlatformMetrics.segmentedDividerAlpha)))
@@ -572,7 +588,10 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     private func paintRadios(into list: inout DisplayList, context: PaintContext) {
         for option in options {
             let selected = isSelected(option)
-            let circle = context.absoluteRect(CGRect(x: option.frame.minX, y: option.frame.midY - PlatformMetrics.radioSize / 2,
+            // Right to left the button is at the row's right end, its title on the left
+            // (layout/rtl-radio, macOS 27.0.1).
+            let row = visual(option.frame)
+            let circle = context.absoluteRect(CGRect(x: rightToLeft ? row.maxX - PlatformMetrics.radioSize : row.minX, y: option.frame.midY - PlatformMetrics.radioSize / 2,
                                                      width: PlatformMetrics.radioSize, height: PlatformMetrics.radioSize))
             var fill = selected ? PlatformMetrics.radioFillOn : PlatformMetrics.radioFillOff
             if !enabled { fill /= 2 }
@@ -617,7 +636,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             })
             runtime.present(kind: .menu, view: AnyView(list), environment: environment, anchor: self) {}
         case .segmented, .radioGroup:
-            guard let option = options.first(where: { $0.frame.contains(point) }), let tag = option.tag else { return }
+            guard let option = options.first(where: { visual($0.frame).contains(point) }), let tag = option.tag else { return }
             view.select.select(tag)
             runtime.setNeedsDisplay()
         }
@@ -939,7 +958,11 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
             list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
             let half = PlatformMetrics.stepperGlyphSize / 2, midY = bounds.midY
             var glyphs = Path()
-            let minusX = bounds.minX + PlatformMetrics.stepperMinusCenterX, plusX = bounds.minX + PlatformMetrics.stepperPlusCenterX
+            // Right to left the two change places, each on the other's centre (ios/dark/rtl-controls,
+            // iOS 27.2: the plus at 23.5 and the minus at 70 from the left edge).
+            let mirrored = environment.layoutDirection == .rightToLeft
+            let minusX = bounds.minX + (mirrored ? PlatformMetrics.stepperPlusCenterX : PlatformMetrics.stepperMinusCenterX)
+            let plusX = bounds.minX + (mirrored ? PlatformMetrics.stepperMinusCenterX : PlatformMetrics.stepperPlusCenterX)
             if environment._drawsPlaceholders {
                 // Redacted (ios/redacted/controls): a 16.5 pt square of the ink for each glyph.
                 let side = PlatformMetrics.stepperPlaceholderSquare
@@ -987,8 +1010,9 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
     package func pressBegan(at point: CGPoint) {
         guard environment.isEnabled else { return }
         view.onEditingChanged.run(true)
-        // macOS stacks the arrows (up increments); iOS puts − left and + right.
-        let increments = environment.platformProfile.isIOS ? point.x >= frame.width / 2 : point.y < frame.height / 2
+        // macOS stacks the arrows (up increments); iOS puts − left and + right, and the other
+        // way round right to left.
+        let increments = environment.platformProfile.isIOS ? (point.x >= frame.width / 2) != (environment.layoutDirection == .rightToLeft) : point.y < frame.height / 2
         if increments { view.increment.run() } else { view.decrement.run() }
         held = (increments, runtime.animationClock, runtime.animationClock)
         runtime.subscribeFrames(self)

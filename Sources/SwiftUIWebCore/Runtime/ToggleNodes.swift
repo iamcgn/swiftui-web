@@ -206,9 +206,11 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         let size = PlatformMetrics.switchSize
         // The capsule starts at the frame's leading edge and runs past its trailing one when it is
         // wider (ios/controls/settings: 68 wide on the 66 pt frame, 238 ... 306 in the 320 window;
-        // ios/toggle/basic clips it at the window's edge). Mirrored right to left (unmeasured).
+        // ios/toggle/basic clips it at the window's edge). Right to left it starts at the same left
+        // edge, which is then the row's (ios/dark/rtl-controls, iOS 27.2: 20 ... 83 on the frame at
+        // 20 ... 81); only the knob changes ends.
         let frameWidth = PlatformMetrics.switchFrameSize.width
-        let leading = environment.layoutDirection == .rightToLeft ? frame.midX + frameWidth / 2 - size.width : frame.midX - frameWidth / 2
+        let leading = frame.midX - frameWidth / 2
         // The capsule is centred on the node before either is put on the pixel grid: in a list
         // row the node is its label's 24.5 pt line and the 28 pt capsule around a line at 116.25
         // starts at 114.5 (ios/dark/form), not at the rounded line's 114.75.
