@@ -259,6 +259,32 @@ view, both in the layer's own coordinates; `visibleRect` is the part of the laye
 scroll layer shows (the whole bounds without one). The origin changes as any bounds change does,
 so a scroll layer already on screen animates it implicitly unless actions are disabled.
 
+## CATransition (2026-12-28)
+
+`Layers/CATransition.swift`, modelled on Core Animation's documented behaviour, not measured. A
+transition added to a layer keeps a picture of the layer as it shows at that moment (in its own
+plane, its sublayers and any running transition included); while it runs the layer is drawn
+passing from that picture to how the changes leave it, through its own transform and
+perspective as usual. `fade` dissolves one into the other, their shares adding up (a plus
+lighter blend in a group of their own) so a glyph only one of them has fades on its own;
+`moveIn` slides the new content in over the old, which stays; `push` slides the old out as the
+new comes in; `reveal` slides the old out from on top of the new. The slides run by the layer's
+width or height from the side `subtype` names, from the left without one, and aren't clipped to
+the layer (the superlayer's `masksToBounds` clips them). `startProgress` and `endProgress` pick
+the part that plays, on the animation's timing function. A transition added without a key is
+kept under `kCATransition`, so a second replaces the first. Kinds other than the four (the
+private `cube` or `pageCurl` some apps name) play as a fade, and `filter` is kept but changes
+nothing.
+
+Unlike Core Animation, the old picture is the layer as it shows when the transition is added,
+not as it was at the last commit: add the transition before changing the layer, as Apple's
+examples do. A change made earlier in the same turn is already in the old picture, so the two
+look the same and nothing seems to move.
+
+`CAMediaTimingFunction.getControlPoint(at:values:)` gives the curve's four control points: 0 is
+(0, 0), 1 and 2 are the bezier's own, 3 is (1, 1); the named curves give CSS's points for their
+keywords (`easeIn` 0.42, 0 and 1, 1; `default` 0.25, 0.1 and 0.25, 1).
+
 ## UIViewPropertyAnimator (2026-09-11)
 
 `Layers/PropertyAnimator.swift`. `init(duration:curve:animations:)`, `init(duration:controlPoint1:controlPoint2:)`,
