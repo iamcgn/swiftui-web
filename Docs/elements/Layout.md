@@ -264,7 +264,21 @@ iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl
 what remains is the gear's drawing and the glass). A large title's subtitle ends at the
 trailing inset as the title does, and under an inline title it stays centred
 (`ios/nav/rtl-subtitle` 0.18 % to 0.03 %, `ios/nav/rtl-subtitle-inline` 0.07 %, two identical
-captures, 2026-12-28). Not measured right to left: the search field.
+captures, 2026-12-28).
+
+The search field right to left (`ios/search/rtl`, iOS 27.2, 2026-12-28): the cancel circle
+(28 to 76) and the field (88 to 292) change sides, but the field itself is not mirrored. Its
+magnifier stays at the left, ink 47 to 63.5 at rest and 107 to 123.5 presented (19 from the
+capsule's edge where left to right it is 14, and half a point lower); the prompt and the
+text end at 271.5, 20.5 from the capsule's right edge, the caret after them and cut off at
+272; no clear circle shows beside typed text. At rest 0.84 % to 0.61 %, presented 1.43 % to
+0.88 %, typed 0.53 % to 0.34 %. Captures: the frames, the resting image and the typed step
+agree (no channel off by more than 2); the presented step's two agree but for the blinking
+caret (207 pixels in its column), and a first capture caught the list 1 pt higher in mid
+move and was discarded. The typed steps also show the caret after text written from
+outside, which ours now follows (`ios/search/presented/typed` 0.35 % to 0.33 %,
+`ios/search/active/typed` 0.41 % to 0.38 %). Not measured right to left: tokens, scopes,
+suggestions.
 
 The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
 circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and

@@ -32,7 +32,15 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         // A value written from outside while a value field is not focused shows at once.
         if editBuffer != nil, runtime.focusedTextFieldIdentifier != identifier { editBuffer = nil }
         super.update(view: view, environment: environment, force: force)
+        // A caret at the end of the text stays at the end when the text is written from
+        // outside (ios/search/presented and ios/search/rtl `typed`: the caret follows "an").
+        let now = displayText
+        if now != textAtLastUpdate, let caret = selection, caret.isEmpty, caret.lowerBound == textAtLastUpdate.utf16.count {
+            selection = now.utf16.count..<now.utf16.count
+        }
+        textAtLastUpdate = now
     }
+    private var textAtLastUpdate = ""
 
     /// The style's bezel; the automatic style is plain on iOS (ios/textfield/basic `plain`).
     private var bezel: _TextFieldBezel {
@@ -209,8 +217,19 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             }
         }
         let text = displayText
-        let rect = context.absoluteRect(textRect)
+        var rect = context.absoluteRect(textRect)
         let font = resolvedFont
+        // An iOS search field right to left is not mirrored, but its text ends half a point
+        // from its right edge, the caret after it (after the prompt too) and cut off at the
+        // edge (ios/search/rtl: the text ends at 271.5 and the caret's bar at 272).
+        let clip = rect
+        let endsAtRight = environment._textFieldEndsAtRightEdge && !view.isSecure && wrappedLayout(width: rect.width) == nil
+        var caretRect = rect
+        if endsAtRight {
+            let end = rect.width - 0.5
+            rect.origin.x += max(0, end - textWidth(text.isEmpty ? view.placeholder : text))
+            caretRect.origin.x += max(0, end - textWidth(text))
+        }
         let baseline = CGPoint(x: rect.minX, y: rect.minY + metrics.baseline)
         let focused = runtime.focusedTextFieldIdentifier == identifier && enabled
         if focused { paintSelection(into: &list, rect: rect, text: text) }
@@ -249,7 +268,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                 color = color.multiplyingAlpha(by: bezel == .plain ? PlatformMetrics.textFieldPlainDisabledTextAlpha : PlatformMetrics.disabledLabelOpacity)
             }
             list.withSavedState { list in
-                list.append(.clipRect(rect))
+                list.append(.clipRect(clip))
                 if let layout = wrappedLayout(width: rect.width) {
                     var y = baseline.y
                     for line in layout.lines {
@@ -263,7 +282,17 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                 }
             }
         }
-        if focused { paintCaret(into: &list, rect: rect, text: text); paintMarkedText(into: &list, rect: rect, text: text) }
+        if focused {
+            if endsAtRight {
+                list.withSavedState { list in
+                    list.append(.clipRect(clip))
+                    paintCaret(into: &list, rect: caretRect, text: text)
+                }
+            } else {
+                paintCaret(into: &list, rect: rect, text: text)
+            }
+            paintMarkedText(into: &list, rect: rect, text: text)
+        }
     }
 
     // MARK: Caret and selection

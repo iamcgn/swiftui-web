@@ -93,5 +93,21 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow()
 
-    public static let all: [Fixture] = [basic, active, tokens, presented]
+    /// `ios/search/presented` right to left: the field at rest, presented, and with text.
+    public static let rightToLeft = Fixture(
+        "ios/search/rtl", size: phone,
+        model: { IOSSearchModel() },
+        steps: [FixtureStep("present") { $0.presented = true }, FixtureStep("typed") { $0.query = "an" }]
+    ) { model in
+        NavigationStack {
+            FruitList(query: model.query)
+                .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }),
+                            isPresented: Binding(get: { model.presented }, set: { model.presented = $0 }),
+                            prompt: "Find fruit")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS).capturesWindow()
+
+    public static let all: [Fixture] = [basic, active, tokens, presented, rightToLeft]
 }
