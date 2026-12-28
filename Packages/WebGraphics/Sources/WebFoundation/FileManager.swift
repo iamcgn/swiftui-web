@@ -176,8 +176,12 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
         if let backupItemName, options.contains(.withoutDeletingBackupItem), let old = _MemoryFiles.read(originalItemURL) {
             _MemoryFiles.write(old, to: originalItemURL.deletingLastPathComponent().appendingPathComponent(backupItemName))
         }
-        _MemoryFiles.write(data, to: originalItemURL)
-        _MemoryFiles.remove(newItemURL)
+        // An atomic swap, as a rename onto the original: the original's watchers see it deleted,
+        // and the new item's bytes take its place (moveItem refuses a destination that exists,
+        // as Foundation's does, #1047).
+        _ = data
+        _MemoryFiles.move(newItemURL, to: originalItemURL)
+        _FileWatches.move(newItemURL, to: originalItemURL)
         return originalItemURL
     }
 
