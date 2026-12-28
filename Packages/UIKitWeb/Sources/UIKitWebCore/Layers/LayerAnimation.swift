@@ -103,6 +103,8 @@ enum AnimatableProperty: Hashable {
     case position, bounds, opacity, backgroundColor, transform, cornerRadius, borderWidth, shadowOpacity, borderColor
     /// A shape layer's stroke window, line width and colours.
     case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
+    /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
+    case transitionProgress
 }
 
 /// The timing of an animation block.
@@ -184,6 +186,9 @@ final class UIViewAnimationGroup {
     /// forwards (`fillsForwards`), and the model otherwise.
     var playsBackwards = false
     var fillsForwards = false
+    /// A transition's picture of its layer as it showed when the transition was added (in the
+    /// layer's own space): what the layer passes from while the transition runs.
+    var transitionPicture: [DisplayCommand] = []
     struct Entry {
         weak var layer: CALayer?
         let property: AnimatableProperty
@@ -503,7 +508,8 @@ enum UIViewAnimationContext {
         if let group = current {
             group.record(layer, property, from: from, to: to)
         } else if layer.view == nil, layer.isCommitted, let group = CATransaction.implicitGroup() {
-            group.record(layer, property, from: from, to: to)
+            // The layer's actions say what the change does (Layers/CAAction.swift).
+            layer.runAction(for: property, from: from, to: to, implicit: group)
         }
     }
 }

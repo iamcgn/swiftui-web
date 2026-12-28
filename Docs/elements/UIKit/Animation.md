@@ -189,8 +189,7 @@ along `emitterSize.width`; `rectangle`: inside, or on the edge for the `outline`
 in the direction `emissionLongitude` (radians from the x axis, y down as in UIKit), moves
 under `xAcceleration` and `yAcceleration`, and scales, fades, recolours and spins at
 `scaleSpeed`, `alphaSpeed`, the colour speeds and `spin` until `lifetime` is up. Each value
-varies uniformly by its range either side (`emissionRange` either side of the longitude, so
-π emits all round); the random numbers come from the layer's `seed`. The layer's `birthRate`,
+varies uniformly by its range either side; the random numbers come from the layer's `seed`. The layer's `birthRate`,
 `lifetime`, `velocity`, `scale` and `spin` multiply the cells'. A particle draws the cell's
 `contents` CGImage, its size the image's pixels over `contentsScale` times the particle's
 scale, centred on the particle, turned by its angle, at its alpha; `renderMode` `oldestLast`
@@ -202,11 +201,40 @@ clock. A top-level cell's clock is the layer's, from when it starts emitting; a 
 `emitterCells` run on each particle's age, so each particle emits them from where it is (a
 rocket bursting into sparks), nested up to eight deep, even a particle born and dead within
 one frame emitting what it would have in its short life; particles do not take on their parent's
-velocity. A cell's `emissionLatitude` (2026-12-28, modelled, not measured) tilts its direction
-out of the layer's plane; the layer draws its particles flat, as one that doesn't preserve depth
-does, so only the velocity's part in the plane shows: the speed times the latitude's cosine, and
-none at a right angle. Open: depth itself (`preservesDepth`, `emitterZPosition`,
-`zAcceleration` and a range that spreads in a cone rather than a fan).
+velocity.
+
+Particles move in depth (2026-12-28, modelled on Apple's documentation, not measured). A
+cell's direction is `emissionLongitude` in the layer's plane, tilted out of it by
+`emissionLatitude`. `emissionRange` is the half angle of a cone around that direction, with
+every direction in the cone equally likely, so π sends particles every way. Particles are born
+at `emitterZPosition`. A `cuboid` in the `volume` mode spreads them through `emitterDepth`, and
+a `sphere` spreads them through its ball (or over its surface in the `outline` and `surface`
+modes). `zAcceleration` pulls them along z.
+
+A layer that doesn't preserve depth draws its particles flat, where they are in its plane, so
+only the velocity's part in the plane shows. With `preservesDepth`, each particle is drawn
+through the layer's `sublayerTransform` about its anchor. Under perspective a particle coming
+towards the viewer draws larger and further from the centre, and one behind the eye isn't
+drawn. `renderMode` `backToFront` draws the furthest particles first.
+
+## Layer actions (2026-12-28)
+
+`Layers/CAAction.swift`, modelled on Core Animation's documented behaviour, not measured. When
+an animatable property of a standalone layer changes outside a transaction that disables
+actions, the layer asks `action(forKey:)` with the property's name (`opacity`, `position`,
+`bounds`, `transform`, `backgroundColor` and the rest the implicit animations cover). That asks
+the delegate's `action(for:forKey:)`, then the `actions` dictionary, then the class's
+`defaultAction(forKey:)` (none by default); nil from one looks at the next, and an `NSNull`
+stops the search with no action, so the change shows at once. With none of them it gives the
+implicit animation (a `CABasicAnimation` for the key, the transaction's duration), which runs
+under the transaction as before; a subclass can override `action(forKey:)` itself. Any other
+action is run with `run(forKey:object:arguments:)`: an animation adds itself to the layer under
+the key, animating that key when it names no key path, and starting from what the layer showed
+before the change when it gives no `fromValue`. `UIView.action(for:forKey:)` gives `NSNull`
+outside an animation block, so a sublayer a view is made the delegate of doesn't animate
+implicitly, as in UIKit; a view's own layer animates only in blocks either way. Open: the
+`style` dictionary, and the actions iOS asks for other events (`contents`, `sublayers`,
+`onOrderIn`, `onOrderOut`).
 
 ## CAReplicatorLayer (2026-12-28)
 
@@ -249,6 +277,32 @@ the layer at the scroll layer's origin and `scrollRectToVisible(_:)` brings a re
 view, both in the layer's own coordinates; `visibleRect` is the part of the layer's bounds that
 scroll layer shows (the whole bounds without one). The origin changes as any bounds change does,
 so a scroll layer already on screen animates it implicitly unless actions are disabled.
+
+## CATransition (2026-12-28)
+
+`Layers/CATransition.swift`, modelled on Core Animation's documented behaviour, not measured. A
+transition added to a layer keeps a picture of the layer as it shows at that moment (in its own
+plane, its sublayers and any running transition included); while it runs the layer is drawn
+passing from that picture to how the changes leave it, through its own transform and
+perspective as usual. `fade` dissolves one into the other, their shares adding up (a plus
+lighter blend in a group of their own) so a glyph only one of them has fades on its own;
+`moveIn` slides the new content in over the old, which stays; `push` slides the old out as the
+new comes in; `reveal` slides the old out from on top of the new. The slides run by the layer's
+width or height from the side `subtype` names, from the left without one, and aren't clipped to
+the layer (the superlayer's `masksToBounds` clips them). `startProgress` and `endProgress` pick
+the part that plays, on the animation's timing function. A transition added without a key is
+kept under `kCATransition`, so a second replaces the first. Kinds other than the four (the
+private `cube` or `pageCurl` some apps name) play as a fade, and `filter` is kept but changes
+nothing.
+
+Unlike Core Animation, the old picture is the layer as it shows when the transition is added,
+not as it was at the last commit: add the transition before changing the layer, as Apple's
+examples do. A change made earlier in the same turn is already in the old picture, so the two
+look the same and nothing seems to move.
+
+`CAMediaTimingFunction.getControlPoint(at:values:)` gives the curve's four control points: 0 is
+(0, 0), 1 and 2 are the bezier's own, 3 is (1, 1); the named curves give CSS's points for their
+keywords (`easeIn` 0.42, 0 and 1, 1; `default` 0.25, 0.1 and 0.25, 1).
 
 ## UIViewPropertyAnimator (2026-09-11)
 

@@ -241,6 +241,9 @@ public enum TextMetricsRequests {
         }
         requests.append(TextMetricRequest(paragraph, defaultFont))
         for width: CGFloat in [150, 260, 400] { requests.append(TextMetricRequest(paragraph, defaultFont, width: width)) }
+        // layout/fixed-stack-cross-layouts: a text wider than its sibling in a fixed-size column.
+        requests.append(TextMetricRequest("Wrapping text that is wider than its sibling", defaultFont))
+        requests.append(TextMetricRequest("Wrapping text that is wider than its sibling", defaultFont, width: 120))
         for weight in ["semibold", "bold", "heavy"] { requests.append(TextMetricRequest("Bold", defaultFont(weight: weight))) }
         requests.append(TextMetricRequest("Weight", defaultFont(weight: "semibold")))
         // Bold trait per text style (text/bold-trait): record the candidate weights.
@@ -848,6 +851,8 @@ extension TextMetricsRequests {
         for string in ["Account", "Preferences", "Fruit"] {
             requests.append(TextMetricRequest(string, .style("body", weight: "medium")))
         }
+        // The titles of toolbar buttons in the cancellation and confirmation placements, drawn in medium.
+        for string in ["Dismiss", "Save"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         requests.append(TextMetricRequest("Settings", .style("headline")))
         // The navigation bar of a pushed screen (ios/nav/push*): its title and the back button's label.
         requests.append(TextMetricRequest("Detail", .style("headline")))

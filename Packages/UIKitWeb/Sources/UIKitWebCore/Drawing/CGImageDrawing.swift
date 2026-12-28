@@ -109,8 +109,8 @@ extension UIGraphicsRecordingContext {
 
 extension CALayer {
     /// Paints `contents` when it is a CGImage, in the layer's rectangle `rect` (absolute): its
-    /// `contentsRect` part, placed by `contentsGravity` at `contentsScale` pixels per point.
-    /// Whether contents were painted (they then stand in for the view's own content).
+    /// `contentsRect` part, placed by `contentsGravity` at `contentsScale` pixels per point and
+    /// scaled in nine parts by `contentsCenter`. Whether contents were painted (they then stand in for the view's own content).
     func paintContents(into list: inout DisplayList, in rect: CGRect) -> Bool {
         guard let contents else { return false }
         guard let image = contents as? CGImage else { return false }
@@ -122,10 +122,66 @@ extension CALayer {
             guard !part.isNull, let cropped = image.cropping(to: CGRect(x: part.minX * w, y: part.minY * h, width: part.width * w, height: part.height * h)) else { return true }
             shown = cropped
         }
+        // The filters: nearest sampling when the image is drawn larger than its pixels
+        // (magnification) or smaller (minification) asks for it.
         let scale = contentsScale > 0 ? contentsScale : 1
         let natural = CGSize(width: CGFloat(shown.width) / scale, height: CGFloat(shown.height) / scale)
-        for command in shown._commands(in: Self.contentsFrame(contentsGravity, natural: natural, in: rect)) { list.append(command) }
+        let frame = Self.contentsFrame(contentsGravity, natural: natural, in: rect)
+        let magnified = frame.width * scale > CGFloat(shown.width) || frame.height * scale > CGFloat(shown.height)
+        let filter = magnified ? magnificationFilter : minificationFilter
+        if filter == .nearest, shown.shouldInterpolate {
+            shown = CGImage(_content: shown._content, crop: shown._crop, shouldInterpolate: false, intent: shown.renderingIntent)
+        }
+        if contentsCenter != unit {
+            Self.paintNinePart(shown, center: contentsCenter, natural: natural, in: frame, into: &list)
+        } else {
+            for command in shown._commands(in: frame) { list.append(command) }
+        }
         return true
+    }
+
+    /// Draws `image` into `frame` in nine parts, as Core Animation scales a layer's contents
+    /// by `contentsCenter` (unit coordinates of the image, the first row at the top): the
+    /// middle part stretches both ways, the edge parts along their edge only, and the corners
+    /// keep their size. Where the frame is too small for the fixed parts, they shrink in
+    /// proportion and the middle has no size.
+    static func paintNinePart(_ image: CGImage, center: CGRect, natural: CGSize, in frame: CGRect, into list: inout DisplayList) {
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let c = center.standardized.intersection(unit)
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        guard !c.isNull, w > 0, h > 0 else {
+            for command in image._commands(in: frame) { list.append(command) }
+            return
+        }
+        // The part boundaries in the image's pixels, and the fixed sizes in points.
+        let xs = [0, (c.minX * w).rounded(), (c.maxX * w).rounded(), w]
+        let ys = [0, (c.minY * h).rounded(), (c.maxY * h).rounded(), h]
+        func spans(_ cuts: [CGFloat], pixels: CGFloat, natural: CGFloat, length: CGFloat) -> [CGFloat] {
+            let k = natural / pixels
+            var near = cuts[1] * k, far = (pixels - cuts[2]) * k
+            let fixed = near + far
+            if fixed > length, fixed > 0 {
+                near *= length / fixed
+                far *= length / fixed
+            }
+            return [near, max(0, length - near - far), far]
+        }
+        let widths = spans(xs, pixels: w, natural: natural.width, length: frame.width)
+        let heights = spans(ys, pixels: h, natural: natural.height, length: frame.height)
+        var y = frame.minY
+        for row in 0..<3 {
+            var x = frame.minX
+            for column in 0..<3 {
+                let source = CGRect(x: xs[column], y: ys[row], width: xs[column + 1] - xs[column], height: ys[row + 1] - ys[row])
+                let destination = CGRect(x: x, y: y, width: widths[column], height: heights[row])
+                if source.width >= 1, source.height >= 1, destination.width > 0, destination.height > 0,
+                   let part = image.cropping(to: source) {
+                    for command in part._commands(in: destination) { list.append(command) }
+                }
+                x += widths[column]
+            }
+            y += heights[row]
+        }
     }
 
     /// Where an image of `natural` size sits in `r` for `gravity`. Core Animation's y axis

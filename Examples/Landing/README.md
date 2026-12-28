@@ -4,14 +4,14 @@ The SwiftUIWeb landing page, written in nothing but SwiftUI and rendered by Swif
 page with live controls and a summary of the support matrix, which links to the progress page
 (`Examples/Progress`, `/progress/`) and the fixture gallery (`Examples/Gallery`, `/gallery/`)
 built next to it. `Sources/Landing/LandingApp.swift` is the page; `Sources/Landing/SupportData.swift`
-(the counts) is generated from `Docs/support.json` by `scripts/gen-progress.py` (run it after
-adding an element, so the page stays current).
+(the counts) is generated from `Docs/support.json` by `scripts/gen-progress.py` and isn't committed:
+`scripts/build-wasm.sh` runs the generator, and a native run or a gist push needs it first, as below.
 
 ```sh
 . scripts/env.sh
 scripts/build-wasm.sh Examples/Landing --debug   # wasm bundle
 scripts/serve.sh Examples/Landing 8768           # http://localhost:8768/
-(cd Examples/Landing && swift run Landing)       # the same page natively in an AppKit window
+python3 scripts/gen-progress.py && (cd Examples/Landing && swift run Landing)   # natively, in an AppKit window
 scripts/build-landing.sh                         # release bundle + Examples/Landing/dist for GitHub Pages
 ```
 

@@ -36,7 +36,10 @@ and CI refuses stale outputs.
    twice.
 3. **`scripts/gen-progress.py`** validates both files and renders `Docs/support-matrix.md`
    (taking over `scripts/support-matrix.py`), `Docs/TODO.md`, the landing page's summary counts
-   and the progress page's data blob. `--check` is a CI step.
+   and the progress page's data blob. `--check` is a CI step. Since 2026-12-28 only
+   `Docs/TODO.md` is committed: the matrix (`Docs/support-matrix.full.md`) and the pages' data
+   are written when the pages build, and `Docs/support-matrix.md` points to the progress page.
+   Their line per row and the edit day stamped in each made pull requests conflict in them.
 
 Two pages join the landing page on GitHub Pages, built by the same workflow:
 
