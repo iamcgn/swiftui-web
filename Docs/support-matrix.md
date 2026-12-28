@@ -2,6 +2,8 @@
 
 Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-progress.py`; edit the JSON, not this file. Anything not listed is not implemented. Every row that does something names the fixtures that prove it (`Fixtures/Goldens/<name>`; `demo/` and `probe/` fixtures have no golden and are checked by a probe or a test), or says why none can exist.
 
+The totals per framework and status are on the [progress page](https://iamcgn.github.io/swiftui-web/progress/).
+
 | Status | Meaning |
 |---|---|
 | ✅ full | API complete, fixtures pass exact layout and pixel checks |
@@ -9,13 +11,6 @@ Generated from `Docs/support.json` (last edited 2026-12-23) by `scripts/gen-prog
 | 🟡 approximate | Works but rendering knowingly differs (e.g. SF Symbols substitute) |
 | 🟠 stub | Compiles, no behaviour |
 | ❌ missing | Not implemented |
-
-| Framework | Rows | full | partial | approximate | stub | missing |
-|---|---|---|---|---|---|---|
-| SwiftUI | 263 | 52 | 177 | 12 | 22 | 0 |
-| UIKit | 73 | 28 | 41 | 4 | 0 | 0 |
-| Interop | 80 | 15 | 65 | 0 | 0 | 0 |
-| **All** | **416** | 95 | 283 | 16 | 22 | 0 |
 
 ## App lifecycle
 

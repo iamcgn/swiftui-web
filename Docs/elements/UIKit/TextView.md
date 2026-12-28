@@ -69,7 +69,9 @@ Measured on `uikit/textview/looks`:
 - Exclusion paths: a line whose 20.5 pt band a path's bounds cross starts after the path
   (its right edge plus the 5 pt padding) when the path lies in the left half, ends before it
   in the right half; "Wraps around / the box on / the left side" start 85 in beside an
-  80 × 50 box, the lines below start at 5. Lines are laid out paragraph by paragraph (the
+  80 × 50 box, the lines below start at 5. A band with less than a quarter of its width
+  left (a path across the whole line) holds no text: the line moves down to the first band
+  with room, in the view's drawing and its layout manager alike. Lines are laid out paragraph by paragraph (the
   recorded engine needs each paragraph's lines recorded).
 - The default font is Helvetica 12 with iOS's metrics (ascender 11.04, descender −2.76,
   13.8 pt lines, cap height 8.61): a one-line view is 30 tall. The browser draws Helvetica

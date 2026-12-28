@@ -72,7 +72,9 @@ UIKit sizes cells: a 15 pt label 12 above and below gives 61 for two lines, 79 f
 for two 13 pt lines); a default cell's wrapping `textLabel` plus 13.75 above and below (the
 labels use the body and subheadline text styles as UIKit's do, so the lines are 26 apart: three
 lines are 76.5 tall in a 104 pt row, one line stays at the 56 minimum); else the style's 56 or
-73. Measured on the simulator; frames exact, pixels within the text-heavy tolerance. See the
+73. An inset-grouped row on the iOS 27 metrics measures at the row's width less the card's 4 pt
+margin on each side, the width it lays its content out in. Measured on the simulator; frames
+exact, pixels within the text-heavy tolerance. See the
 wrapping-label rules in `Docs/elements/UIKit/AutoLayout.md`.
 
 ## Section index (2026-09-11, `uikit/table/indexed`)

@@ -5,9 +5,9 @@ name: Landing page
 # https://iamcgn.github.io/swiftui-web/ (repository settings: Pages source "Deploy from a branch",
 # gh-pages, /). The same as running scripts/deploy-landing.sh locally. A macOS runner: SwiftUI-2048
 # needs the Objective-C runtime wasm SDK (decision 0023), which exists for macOS arm64 only.
-# A pull request builds the same site without publishing it, so the size gates in
-# build-landing.sh (the gallery's 4 MB, the progress page's 3.5 MB) fail the pull request rather
-# than the deploy after it merges.
+# A pull request builds the same site without publishing it, so a page that no longer builds
+# fails the pull request rather than the deploy after it merges. The size budgets in
+# build-landing.sh are reported, not enforced, until parity (decision 0006).
 on:
   # Once a night, not on every push to main. The site needs the Objective-C runtime wasm SDK
   # (macOS arm64 only), so the deploy runs on the laptop's laptop-ci runner, and a deploy holds
@@ -20,11 +20,18 @@ on:
   # A pull request builds the page only when it changes the page itself. The deploy job is not a
   # required check, and each build holds the laptop's laptop-ci runner for about 20 minutes, so a
   # change elsewhere (Sources, Packages, Apps) waits for the nightly deploy, which checks the
-  # budgets (Gallery, Progress) and publishes. Most parity PRs update the progress page's numbers
-  # (ProgressData.swift) and nothing else of the page: that alone builds nothing either.
+  # budgets (Gallery, Progress) and publishes. Most parity PRs update the generated numbers of the
+  # progress page (ProgressData.swift) and the landing page (SupportData.swift) and nothing else
+  # of the page: that alone builds nothing either (Dec 27: the landing page's generated file
+  # alone started a 25-minute build on every parity PR, about half of laptop-ci's day).
+  # Closing or merging the pull request starts a run that does nothing but take the PR's
+  # concurrency group, which cancels a build still waiting in the laptop's queue (Dec 27: a merged
+  # PR's build held laptop-ci for half an hour, six hours after the merge).
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - Examples/Landing/**
+      - '!Examples/Landing/Sources/Landing/SupportData.swift'
       - Examples/Gallery/**
       - Examples/Progress/**
       - '!Examples/Progress/Sources/Progress/ProgressData.swift'
@@ -48,6 +55,8 @@ env:
   SWIFT_VERSION: "6.4.4"
 jobs:
   deploy:
+    # A closed pull request's run only cancels the build before it (see the trigger above).
+    if: github.event.action != 'closed'
     # On the laptop's laptop-ci runner (no GitHub Macs since Dec 23), except a pull request from a
     # fork or from a branch outside claude/, which keeps GitHub's macos-15 so outside code never
     # runs on the laptop (the rule of PR 428).
