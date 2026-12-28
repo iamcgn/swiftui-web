@@ -206,6 +206,8 @@ extension PlatformMetrics {
     package static var segmentedSelectedTextAlpha: Double { current.segmentedSelectedTextAlpha }
     package static var segmentedDividerAlpha: Double { current.segmentedDividerAlpha }
     package static var segmentedDividerInset: CGFloat { current.segmentedDividerInset }
+    package static var tabDividerAlpha: Double { current.tabDividerAlpha }
+    package static var tabDividerInset: CGFloat { current.tabDividerInset }
     package static var radioSize: CGFloat { current.radioSize }
     package static var radioLabelSpacing: CGFloat { current.radioLabelSpacing }
     package static var radioRowSpacing: CGFloat { current.radioRowSpacing }

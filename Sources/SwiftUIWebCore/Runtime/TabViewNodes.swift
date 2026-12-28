@@ -335,9 +335,9 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
         for index in tabs.indices.dropFirst() where index != selectedIndex && index - 1 != selectedIndex {
             let x = context.round(context.origin.x + tabs[index].segment.minX - PlatformMetrics.tabDividerWidth)
-            let line = CGRect(x: x, y: barRect.minY + PlatformMetrics.segmentedDividerInset, width: PlatformMetrics.tabDividerWidth,
-                              height: barRect.height - 2 * PlatformMetrics.segmentedDividerInset)
-            list.append(.fillRect(line, black(PlatformMetrics.segmentedDividerAlpha)))
+            let line = CGRect(x: x, y: barRect.minY + PlatformMetrics.tabDividerInset, width: PlatformMetrics.tabDividerWidth,
+                              height: barRect.height - 2 * PlatformMetrics.tabDividerInset)
+            list.append(.fillRect(line, black(PlatformMetrics.tabDividerAlpha)))
         }
         for tab in tabs {
             if let shown = tab.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }

@@ -239,12 +239,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// The macOS pop-up button at the other control sizes (picker/sizes, macOS 27.0.1): heights
     /// 16, 20, 28 and 36, the option text at 9, 11, 13 and 13 pt, corners 4 and 5 and then a
     /// capsule, as the bordered button's. The chevrons are read from their ink at 2×. The
-    /// regular size keeps the fields above.
+    /// fields above are the regular size's on a profile without this table's entry.
     package var popUpGeometries: [ControlSize: PopUpGeometry] = [
         .mini: PopUpGeometry(height: 16, fontSize: 9, textInset: 8, chevronGap: 11.75, chevronWidth: 4.75, chevronTrailing: 7,
                              chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 4, baseline: 11.5),
         .small: PopUpGeometry(height: 20, fontSize: 11, textInset: 10, chevronGap: 15.75, chevronWidth: 4.75, chevronTrailing: 9,
                               chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 5, baseline: 14),
+        // Regular (picker/basic, macOS 27.0.1, re-read 2026-12-27): each chevron's ink is 7.15 × 4.5
+        // with 2 pt between the two, centred 13.85 before the trailing edge; the button's width
+        // is unchanged (gap + width + trailing = 35.5).
+        .regular: PopUpGeometry(height: 24, fontSize: 13, textInset: 12, chevronGap: 18.75, chevronWidth: 5.75, chevronTrailing: 11,
+                                chevronRise: 2.75, upFeet: 1.75, downFeet: 1.75, stroke: 1.5, cornerRadius: 6, baseline: 16.75),
         .large: PopUpGeometry(height: 28, fontSize: 13, textInset: 14, chevronGap: 22.25, chevronWidth: 7.75, chevronTrailing: 11.5,
                               chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 18.75),
         .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
@@ -262,8 +267,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // 152 and 43)
     package var segmentedTextAlpha = 216.0 / 255
     package var segmentedSelectedTextAlpha = 216.0 / 255
-    package var segmentedDividerAlpha = 75.0 / 255
-    package var segmentedDividerInset: CGFloat = 6                       // approximate
+    package var segmentedDividerAlpha = 60.0 / 255                       // macOS 27.0.1, picker/basic: 180 over the track's 235 (75/255 was read against white)
+    package var segmentedDividerInset: CGFloat = 5                       // ... and 14 high in the 24 pt control (re-read 2026-12-27; was 6, approximate)
+    // The macOS tab bar's dividers keep the values the segmented control had when they were
+    // taken from it: no capture shows the bar (Docs/elements/TabView.md).
+    package var tabDividerAlpha = 75.0 / 255
+    package var tabDividerInset: CGFloat = 6
     // Picker: radio group
     package var radioSize: CGFloat = 16
     package var radioLabelSpacing: CGFloat = 5
