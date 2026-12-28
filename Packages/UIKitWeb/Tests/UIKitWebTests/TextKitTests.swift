@@ -232,6 +232,36 @@ import WebGraphics
         #expect(manager.extraLineFragmentUsedRect == CGRect(x: 95, y: 0, width: 10, height: 20.5))
     }
 
+    /// Issue 1206: a final line separator (U+2028) or carriage return is a hard break too, so
+    /// it leaves a caret line under the text, as a final newline does.
+    @Test func aFinalLineSeparatorOrReturnGetsAnExtraLineFragment() {
+        for ending in ["\u{2028}", "\r"] {
+            let view = textView("Hello" + ending, width: 200)
+            let manager = view.layoutManager
+            let container = view.textContainer
+            let extra = manager.extraLineFragmentRect
+            #expect(extra.width == 200 && extra.height == 20.5 && extra.minY >= 20.5, "\(ending.unicodeScalars.map(\.value)): \(extra)")
+            #expect(manager.extraLineFragmentUsedRect.size == CGSize(width: 10, height: 20.5))
+            #expect(manager.extraLineFragmentTextContainer === container)
+            #expect(manager.usedRect(for: container).maxY == extra.maxY)
+        }
+    }
+
+    /// Issue 1223: a path across the whole first band (and more) holds no text: the first line
+    /// moves to the first band below it.
+    @Test func aPathAcrossTheWholeLineMovesTheTextBelowIt() {
+        let view = textView("First line of text", width: 200)
+        let manager = view.layoutManager
+        let container = view.textContainer
+        container.exclusionPaths = [UIBezierPath(rect: CGRect(x: 0, y: 0, width: 200, height: 60))]
+        UIKitScene.shared.layout(in: CGSize(width: 320, height: 500))
+        let first = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+        // Bands are 20.5 tall: 0, 20.5 and 41 cross the path; 61.5 is the first clear one.
+        #expect(first.minY == 61.5, "\(first)")
+        #expect(first.width == 200)
+        #expect(manager.usedRect(for: container).minY == 61.5)
+    }
+
     /// Exclusion paths reach the layout manager's answers: a line crossing a path takes the free
     /// part of its band as its line fragment, a blank line keeps a band, and the extra line
     /// fragment takes its band's free part too.
