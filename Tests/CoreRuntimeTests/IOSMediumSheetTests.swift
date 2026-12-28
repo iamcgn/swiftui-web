@@ -94,6 +94,44 @@ import SwiftUIWebHeadless
         #expect(model.taps == 1)
     }
 
+    @Observable final class Spot { var location: CGPoint? }
+
+    struct TapPad: View {
+        let spot: Spot
+        var body: some View {
+            Color.white.sheet(isPresented: .constant(true)) {
+                Color.red.frame(width: 200, height: 100)
+                    .onTapGesture { spot.location = $0 }
+                    ._probe("pad")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .presentationDetents([.medium])
+            }
+        }
+    }
+
+    /// #1157: a control in the card hears the press in its own unscaled space, where it is
+    /// drawn, not the window point less its unscaled origin.
+    @Test func aPressInTheCardHasTheContentsCoordinates() throws {
+        let spot = Spot()
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let r = Runtime(environment: environment)
+        r.textEngine = ProportionalTextEngine()
+        r.mount(TapPad(spot: spot))
+        r.layout(in: CGSize(width: 375, height: 667))
+        r.layout(in: CGSize(width: 375, height: 667))
+        let sheet = try #require(r.presentations.first)
+        let pad = try #require(r.probeFrames["pad"])
+        let scale = sheet.floatingContentScale
+        #expect(scale < 1)
+        let screen = CGPoint(x: 150, y: 360)
+        r.pointerDown(at: screen); r.pointerUp(at: screen)
+        let expected = CGPoint(x: (screen.x - sheet.panel.midX) / scale + sheet.panel.midX - pad.minX,
+                               y: (screen.y - sheet.panel.midY) / scale + sheet.panel.midY - pad.minY)
+        let got = try #require(spot.location)
+        #expect(abs(got.x - expected.x) < 0.01 && abs(got.y - expected.y) < 0.01, "\(got) \(expected)")
+    }
+
     /// A sheet that offers `large` keeps the full-width card and its content unscaled.
     @Test func theLargeDetentIsNotScaled() throws {
         let r = runtime(Presenter(model: Model(), detents: [.medium, .large]))

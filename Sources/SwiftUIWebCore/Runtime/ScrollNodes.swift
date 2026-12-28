@@ -1019,8 +1019,9 @@ extension Runtime {
             let host = (node as? any _LayerHosting) ?? ((node as? LayoutModifierProxy)?.owner as? any _LayerHosting)
             let layers = host?.layerNodes(under: node) ?? []
             for child in node.paintedChildren.reversed() {
-                let childPoint = CGPoint(x: local.x - child.frame.minX, y: local.y - child.frame.minY)
-                guard child.contains(childPoint) else { continue }
+                // Through the child's offset and transform, so a scaled or moved scroll view
+                // takes the wheel where it is drawn (#1171).
+                guard let childPoint = child.hitTestPoint(fromParent: local), child.contains(childPoint) else { continue }
                 var found: [ViewNode & _Scrollable] = []
                 visit(child, childPoint, into: &found)
                 if found.isEmpty, layers.contains(where: { $0 === child }),
@@ -1030,8 +1031,7 @@ extension Runtime {
             }
         }
         for node in root.layoutChildren.reversed() {
-            let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
-            guard node.contains(local) else { continue }
+            guard let local = node.hitTestPoint(fromParent: point), node.contains(local) else { continue }
             visit(node, local, into: &result)
             break
         }

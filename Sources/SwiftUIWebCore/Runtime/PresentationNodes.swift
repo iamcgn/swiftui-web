@@ -720,6 +720,19 @@ package final class PresentationNode: ViewNode {
         return target.hitTest(local, where: { $0.isInteractiveNode }) as? (ViewNode & _Interactive)
     }
 
+    /// `point` (window coordinates) in the space the content's unscaled frames are in, when
+    /// `node` is in this presentation's content: back through a floating card's scale, so a
+    /// control's press lands where it is drawn (#1157). Nil for a node outside it.
+    package func contentPoint(_ point: CGPoint, for node: ViewNode) -> CGPoint? {
+        guard floatingDetentHeight != nil, kind == .sheet, floatingContentScale != 1, let target else { return nil }
+        var ancestor: ViewNode? = node
+        while let current = ancestor {
+            if current === target { return point.applying(floatingContentTransform.inverted()) }
+            ancestor = current.layoutParent ?? current.parent
+        }
+        return nil
+    }
+
     /// The traffic-light close control of a secondary window.
     private lazy var closeButton: WindowCloseButton = WindowCloseButton(presentation: self)
     /// The title bar (moves the window) and the corner grip (resizes it).
