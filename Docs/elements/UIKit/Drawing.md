@@ -218,6 +218,31 @@ enough: `levelsOfDetail` and `levelsOfDetailBias` are accepted but change nothin
 in the context's current coordinates. Without a clip it's the canvas of an image context, or
 an unbounded rect.
 
+## Layer contents: centre, filters and group opacity (2026-12-28)
+
+A layer's `contentsCenter` marks the part of its image that stretches, in unit coordinates
+with the first row at the top. When the image is scaled, it's drawn in nine parts: the
+corners keep their size, the edge parts stretch along their edge only, and the middle
+stretches both ways, as a resizable image's insets do. When the frame is too small for the
+fixed parts, they shrink in proportion and the middle has no size. The parts are cut at whole
+pixels.
+
+`magnificationFilter` applies when the image is drawn larger than its pixels and
+`minificationFilter` when it's drawn smaller. `nearest` draws hard pixels; `linear` and
+`trilinear` draw them smooth. The browser honours this for an image file. A bitmap made in
+code is always drawn smooth. `minificationFilterBias` is kept but changes nothing.
+
+`allowsGroupOpacity` false applies the layer's opacity to its own drawing and to each
+sublayer on its own, so overlapping sublayers show through one another. True, the default,
+fades the layer and its sublayers as one picture. A replicator's copies take the opacity
+together.
+
+`allowsEdgeAntialiasing`, `edgeAntialiasingMask` and `drawsAsynchronously` are kept but
+change nothing: every edge is drawn smooth, and drawing is recorded on the main thread.
+`preferredFrameSize()` answers the bounds' size through the transform's affine part. A
+subclass's `needsDisplay(forKey:)` makes `setValue(_:forKey:)` on that key mark the layer for
+display; a property animation of a custom key doesn't redraw it yet.
+
 ## Images (2026-10-09, `uikit/imageview/modes`, `uikit/imageview/tints`)
 
 `Controls/UIImageView.swift`. `UIImage(data:scale:)` reads the PNG or JPEG header for the
