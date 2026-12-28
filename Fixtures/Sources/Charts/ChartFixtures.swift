@@ -2425,6 +2425,76 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// Axis titles in other fonts (`charts/title-fonts`): the strip a title takes above and
+    /// below the plot and beside it when its text is larger or smaller than the default.
+    public static let titleFonts = Fixture("charts/title-fonts", size: CGSize(width: 320, height: 548)) {
+        VStack(spacing: 12) {
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").font(.title2) }
+                .probe("largeTop")
+            TitleChart()
+                .chartXAxisLabel(position: .bottom) { Text("Month").font(.title2) }
+                .probe("largeBottom")
+            TitleChart()
+                .chartYAxisLabel(position: .trailing) { Text("Sales").font(.title2) }
+                .probe("largeTrailing")
+            TitleChart()
+                .chartXAxisLabel(position: .top) { Text("Month").font(.caption2) }
+                .chartYAxisLabel(position: .leading) { Text("Sales").font(.caption2) }
+                .probe("small")
+        }
+        .padding(16)
+    }
+
+    /// What `charts/line-symbols` left (`charts/line-symbol-forms`): a plus and an asterisk
+    /// given to lines, a symbol scale of the chart's own on lines, a line through another
+    /// line's symbols, and symbols on an area.
+    public static let lineSymbolForms = Fixture("charts/line-symbol-forms", size: CGSize(width: 320, height: 560)) {
+        VStack(spacing: 12) {
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(reading.sensor == "A" ? BasicChartSymbolShape.plus : reading.sensor == "B" ? .asterisk : .pentagon)
+            }
+            .probe("strokes")
+            Chart(readings) { reading in
+                LineMark(x: .value("X", reading.x), y: .value("Y", reading.y), series: .value("Sensor", reading.sensor))
+                    .symbol(by: .value("Sensor", reading.sensor))
+            }
+            .chartSymbolScale(["A": BasicChartSymbolShape.diamond, "B": .plus, "C": .square])
+            .probe("scale")
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    LineMark(x: .value("X", index), y: .value("Y", 30), series: .value("S", "flat")).symbol(.circle).symbolSize(200)
+                    LineMark(x: .value("X", index), y: .value("Y", index * 30), series: .value("S", "rise")).foregroundStyle(.orange)
+                }
+            }
+            .probe("through")
+            Chart {
+                ForEach(0..<4, id: \.self) { index in
+                    AreaMark(x: .value("X", index), y: .value("Y", index % 2 * 20 + 20)).symbol(.circle).foregroundStyle(.blue.opacity(0.5))
+                }
+            }
+            .probe("area")
+        }
+        .padding(16)
+    }
+
+    /// More strides (`charts/stride-decimals`): an eighth, a twentieth, one and a half and two
+    /// and a half, the decimal places their labels show.
+    public static let strideDecimals = Fixture("charts/stride-decimals", size: CGSize(width: 580, height: 126)) {
+        HStack(spacing: 8) {
+            ForEach([0.125, 0.05, 1.5, 2.5], id: \.self) { step in
+                Chart {
+                    ForEach(0..<4, id: \.self) { index in LineMark(x: .value("X", index), y: .value("Y", Double(index) * step)) }
+                }
+                .chartYAxis { AxisMarks(values: .stride(by: step)) }
+                .probe("step\(Int(step * 1000))")
+            }
+        }
+        .frame(height: 110)
+        .padding(8)
+    }
+
     /// The plots of `charts/plots` with their axes and legends (`charts/plot-axes`): the
     /// domains, marks and legend entries a plot gives a chart.
     public static let plotAxes = Fixture("charts/plot-axes", size: CGSize(width: 560, height: 336)) {
@@ -2509,7 +2579,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, numberMixes, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

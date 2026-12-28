@@ -1092,7 +1092,9 @@ package struct _AxisTitleSlot {
         self.axis = axis
         self.size = size
         let spacing = configuration.labelSpacing ?? Self.spacing
-        let thickness = size.height + (padded ? Self.padding : 0)
+        // A title's height counts in whole points: a 25.5 pt `title2` line takes 26
+        // (`charts/title-fonts`).
+        let thickness = size.height.rounded(.up) + (padded ? Self.padding : 0)
         var corner: HorizontalAlignment?
         switch configuration.labelPosition {
         case .automatic:

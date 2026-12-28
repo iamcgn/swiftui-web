@@ -94,6 +94,11 @@ struct _ChartBody: View {
     @Environment(\.platformProfile) private var platform
 
     private var labelFont: Font { Font.system(size: platform.name == "iOS" ? 12 : 11) }
+    /// An axis title's font. On a Mac it is the subheadline style, whose line is 16 pt: the
+    /// strip a title takes is its text's own height, 25.5 pt for a `title2` text and 15 for a
+    /// `caption2` one (`charts/title-fonts`). iOS is not measured and keeps the labels' font
+    /// with a point above and below.
+    private var titleFont: Font { platform.name == "iOS" ? labelFont : .subheadline }
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
     @Environment(\.self) private var environment
@@ -266,8 +271,8 @@ struct _ChartBody: View {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
         // A title is the axis labels' text unless it styles itself (`charts/titles`).
-        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
-        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(labelFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
+        if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: AnyView(title.font(titleFont).foregroundStyle(Color.secondary)))) }
         return entries
     }
 
@@ -635,12 +640,14 @@ package struct _ChartPainter {
         let yInside = model.y.isNominal && yPosition != .trailing
         var plot = CGRect(origin: .zero, size: size)
         // The axis titles take strips off the chart's edges, the x axis's first.
+        // iOS's labels are 15 pt high; only there a text title has a point above and below.
+        let paddedTitles = labelHeight != 14
         var titles: [_AxisTitleSlot] = []
         if configuration.xAxisLabel != nil {
-            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, padded: configuration.xAxisLabelIsText, taking: &plot))
+            titles.append(_AxisTitleSlot(axis: .horizontal, configuration: configuration.xAxis, size: titleSize(.horizontal) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.xAxisLabelIsText, taking: &plot))
         }
         if configuration.yAxisLabel != nil {
-            let slot = _AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight), yAxisLeading: yLeading, padded: configuration.yAxisLabelIsText, sharing: titles.first, taking: &plot)
+            let slot = _AxisTitleSlot(axis: .vertical, configuration: configuration.yAxis, size: titleSize(.vertical) ?? CGSize(width: 30, height: labelHeight + (paddedTitles ? 0 : 2)), yAxisLeading: yLeading, padded: paddedTitles && configuration.yAxisLabelIsText, sharing: titles.first, taking: &plot)
             if !titles.isEmpty { titles[0].settle(with: slot) }
             titles.append(slot)
         }

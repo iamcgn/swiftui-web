@@ -897,6 +897,22 @@ import Charts
         #expect(mapped[1].lineStyle?.lineWidth == 3 && mapped[1].lineStyle?.dash == [6, 3] && mapped[0].lineStyle?.dash == [])
     }
 
+    /// `charts/title-fonts`: a title's strip is its text's line in whole points, nothing added
+    /// (a 25.5 pt `title2` line takes 26, a 16 pt subheadline line 16).
+    @Test func aTitlesStripIsItsOwnLine() {
+        func plot(_ height: CGFloat, _ position: AnnotationPosition) -> CGRect {
+            var rect = CGRect(x: 0, y: 0, width: 288, height: 120)
+            var configuration = _AxisConfiguration()
+            configuration.labelPosition = position
+            _ = _AxisTitleSlot(axis: .horizontal, configuration: configuration, size: CGSize(width: 49, height: height), yAxisLeading: false, padded: false, taking: &rect)
+            return rect
+        }
+        #expect(plot(25.5, .top) == CGRect(x: 0, y: 34, width: 288, height: 86))
+        #expect(plot(25.5, .bottom) == CGRect(x: 0, y: 0, width: 288, height: 86))
+        #expect(plot(16, .top) == CGRect(x: 0, y: 24, width: 288, height: 96))
+        #expect(plot(15, .leading) == CGRect(x: 23, y: 0, width: 265, height: 120))
+    }
+
     /// Axis titles take strips off the chart's edges as Swift Charts' do (measured, `charts/titles`).
     @Test func axisTitlesTakeStripsOffTheChartsEdges() {
         let chart = CGRect(x: 0, y: 0, width: 288, height: 120)

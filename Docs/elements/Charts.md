@@ -215,9 +215,17 @@ More pairs (macOS 27.0.1, `charts/title-sides`, 2026-12-27, captured twice, iden
 
 Ours used the first title's strip for both, gave corner titles a row and a column each and
 kept the labels' column beside a corner title's: 5.46 % of pixels off, now 0.12 %. Left: a
-text inside a framed title sits 1 pt lower in Swift Charts than ours. Not measured: a title in
-a larger font (a `title2` text took a 26 pt row where its text is 20 pt tall; ours gives it
-22), pairs in the other corners (mirrored), iOS.
+text inside a framed title sits 1 pt lower in Swift Charts than ours. Not measured: pairs in the other corners (mirrored), iOS.
+
+Titles in other fonts (macOS 27.0.1, `charts/title-fonts`, 2026-12-28, four charts captured
+twice, identical): a title's strip is its text's own line, in whole points, with nothing
+added: a `title2` text (a 25.5 pt line) takes 26 pt above or below the plot, a `caption2`
+text 15 pt above it and 15 pt at the leading side. The default title's 16 pt is then the
+line of the subheadline style (11 pt), not a 14 pt line with a point on either side, which
+is also why a text in a framed title sat 1 pt lower in Swift Charts (`charts/title-sides`
+0.12 to 0.08 %). Ours added 2 pt to every text: 5.03 % of pixels off, now 0.53 %. Left:
+a `title2` title at the trailing side takes half a point more in Swift Charts than ours
+(26.5 against 26). iOS is not measured and keeps the labels' font with the 2 pt.
 
 ## Scale types, ranges and reversed domains (macOS 27.0.1, `charts/scale-types`, 2026-12-25)
 
@@ -377,8 +385,13 @@ twice, identical; 2.10 % of pixels before, 0.49 % now): bars on whole numbers wi
 fractions are marked 0, 1, 2, 3, as ours was; whole numbers under
 `.automatic(minimumStride: 0.5)` are marked 0, 1, 2, 3, as ours was; two areas without a series
 at the same positions stack, as ours did; marks by `.stride(by: 0.25)` are written "0",
-"0.25", "0.50", "0.75" where ours wrote "0", "0.2", "0.5", "0.8". Not measured: strides of
-0.125 and smaller, strides between 1 and 10 with a fraction other than 2.5.
+"0.25", "0.50", "0.75" where ours wrote "0", "0.2", "0.5", "0.8". 
+
+More strides (macOS 27.0.1, `charts/stride-decimals`, 2026-12-28, four charts captured twice,
+identical): by 0.125 the marks are written "0", "0.125", "0.25", "0.375" (two places, more
+only where the value has them), by 0.05 "0.05", "0.10", "0.15", "0.20", by 1.5 "0", "2", "3",
+"4" and by 2.5 "0", "2", "5", "8" (no places, halves to the even digit). Ours wrote "0.250"
+by an eighth: 1.07 % of pixels off, now 0.00 %. Not measured: strides under 0.01, iOS.
 
 ## The legend's corners and side alignments (macOS 27.0.1, `charts/legend-corners`, 2026-12-25)
 
@@ -764,9 +777,12 @@ from 20 to 50 by 0.1 pt, one from 40 to 75 by 0.04 pt), as if the plot's bottom 
 such offset. Shallow lines turn that into edge pixels along their whole length, most of the
 1.81 %. The square's outline is a quarter of a point narrower in Apple's.
 
-Not measured: a plus or an asterisk given to a line (ours: filled, as the cross), a symbol
-scale of the chart's own on lines (ours: outlines of the shapes it gives), a line through
-another line's symbol (ours draws it; only a line's own symbols cut it), symbols on areas, iOS.
+Those cases (macOS 27.0.1, `charts/line-symbol-forms`, 2026-12-28, four charts captured
+twice, identical): a plus and an asterisk given to a line are filled, a pentagon is an
+outline; a symbol scale of the chart's own gives lines the outlines of its shapes (a plus
+filled) and the legend the filled ones; another line runs through a line's symbol, drawn over
+it; `symbol` on an area draws nothing. Ours did all four already: 0.24 % of pixels.
+Not measured: iOS.
 
 ## Areas and rectangles, more forms (macOS 27.0.1, `charts/more-mark-forms`, 2026-12-27)
 
