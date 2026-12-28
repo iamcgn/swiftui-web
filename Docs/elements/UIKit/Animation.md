@@ -237,6 +237,19 @@ frame clock in `advanceFrame(elapsed:)` (and a hosted tree's `advanceTimers`) be
 animation groups and painting, with the frame's elapsed time as `duration`. The host's requestAnimationFrame cadence is the rate; the
 preferred rates are stored. Open: run loop modes, rate throttling.
 
+## CAScrollLayer (2026-12-28)
+
+A scroll layer shows part of its sublayers by moving its bounds' origin, with no scroll bars or
+touch handling of its own, modelled on Core Animation's documented behaviour, not measured.
+`scroll(to:)` with a point moves the origin there along the directions `scrollMode` allows
+(both by default; `none` keeps it); with a rect it scrolls the least that brings the rect into
+view, lining up its leading and top edges when it comes before the origin or is bigger than the
+bounds. Any layer inside asks the nearest scroll layer above it: `scroll(_:)` puts a point of
+the layer at the scroll layer's origin and `scrollRectToVisible(_:)` brings a rect of it into
+view, both in the layer's own coordinates; `visibleRect` is the part of the layer's bounds that
+scroll layer shows (the whole bounds without one). The origin changes as any bounds change does,
+so a scroll layer already on screen animates it implicitly unless actions are disabled.
+
 ## UIViewPropertyAnimator (2026-09-11)
 
 `Layers/PropertyAnimator.swift`. `init(duration:curve:animations:)`, `init(duration:controlPoint1:controlPoint2:)`,
