@@ -341,7 +341,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             return Plan(options: options, label: CGRect(x: 0, y: (height - labelSize.height) / 2, width: labelSize.width, height: labelSize.height),
                         control: control, size: CGSize(width: labelWidth + width, height: height))
         case .segmented:
-            let segment = widest + PlatformMetrics.segmentPadding
+            // Options that are symbols alone sit in narrower segments (picker/palette).
+            let imagesOnly = !options.isEmpty && options.allSatisfy { $0.title.isEmpty && $0.shown === $0.node }
+            let segment = widest + (imagesOnly ? PlatformMetrics.segmentImagePadding : PlatformMetrics.segmentPadding)
             let width = segment * CGFloat(options.count)
             let height = max(PlatformMetrics.segmentedHeight, labelSize.height)
             let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.segmentedHeight) / 2, width: width, height: PlatformMetrics.segmentedHeight)

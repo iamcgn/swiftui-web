@@ -157,6 +157,29 @@ public enum IOSFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// The palette style outside a menu (iOS 27.2), beside the segmented style with the same options.
+    public static let pickerPalette = Fixture("ios/picker/palette", size: CGSize(width: 320, height: 200)) {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Size", selection: .constant(2)) {
+                Text("Small").tag(1); Text("Medium").tag(2); Text("Large").tag(3)
+            }
+            .pickerStyle(.palette)
+            .probe("palette")
+            Picker("Size", selection: .constant(1)) {
+                Text("Small").tag(1); Text("Medium").tag(2)
+            }
+            .pickerStyle(.palette)
+            .frame(width: 160)
+            .probe("paletteNarrow")
+            Picker("Size", selection: .constant(2)) {
+                Text("Small").tag(1); Text("Medium").tag(2); Text("Large").tag(3)
+            }
+            .pickerStyle(.segmented)
+            .probe("segmented")
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     /// Picker: the menu default, segmented, hidden label.
     public static let picker = Fixture("ios/picker/basic", size: CGSize(width: 320, height: 240)) {
         VStack(alignment: .leading, spacing: 12) {
@@ -1188,7 +1211,7 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
+    public static let all: [Fixture] = [pickerPalette, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
                                         navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]

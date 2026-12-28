@@ -198,6 +198,7 @@ extension PlatformMetrics {
     package static var popUpDisabledFill: Double { current.popUpDisabledFill }
     package static var popUpDisabledTextAlpha: Double { current.popUpDisabledTextAlpha }
     package static var segmentPadding: CGFloat { current.segmentPadding }
+    package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
     package static var segmentedFill: Double { current.segmentedFill }
     package static var segmentedSelectedFill: Double { current.segmentedSelectedFill }

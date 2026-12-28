@@ -134,6 +134,45 @@ public enum PickerFixtures {
         .probe("\(name)Row")
     }
 
+    /// The palette style outside a menu on macOS (macOS 27.0.1): text options, symbol options,
+    /// a hidden label, and the same picker disabled.
+    public static let palette = Fixture("picker/palette", size: CGSize(width: 320, height: 240)) {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Fruit", selection: .constant(1)) {
+                Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3)
+            }
+            .pickerStyle(.palette)
+            .probe("text")
+            Picker("Fruit", selection: .constant(2)) {
+                Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3)
+            }
+            .pickerStyle(.palette)
+            .labelsHidden()
+            .probe("hidden")
+            Picker("Fruit", selection: .constant(2)) {
+                Image(systemName: "leaf").tag(1)
+                Image(systemName: "moon").tag(2)
+                Image(systemName: "star").tag(3)
+            }
+            .pickerStyle(.palette)
+            .probe("symbols")
+            Picker("Fruit", selection: .constant(2)) {
+                Image(systemName: "leaf").tag(1)
+                Image(systemName: "moon").tag(2)
+                Image(systemName: "star").tag(3)
+            }
+            .pickerStyle(.segmented)
+            .probe("symbolSegments")
+            Picker("Fruit", selection: .constant(3)) {
+                Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3)
+            }
+            .pickerStyle(.palette)
+            .disabled(true)
+            .probe("disabled")
+        }
+        .probe("stack")
+    }
+
     /// Options that are images or labels, dividers and sections in a pop-up's content, a
     /// `sources:` picker over agreeing and mixed bindings, and `tag(_:includeOptional:)`. Not
     /// in the golden set: on macOS 26.6 every picker stretches to the proposed width with a
@@ -188,7 +227,7 @@ public enum PickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, forms, steps, sizes]
+    public static let all: [Fixture] = [basic, forms, steps, sizes, palette]
 }
 
 /// A source of a `Picker(sources:)`: an element holding a binding to its value.
