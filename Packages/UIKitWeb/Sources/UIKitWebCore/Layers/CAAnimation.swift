@@ -544,7 +544,7 @@ struct LayerKeyPath {
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth, .transitionProgress:
                 return number.map { .scalar($0) }
             case .position:
                 return (any as? CGPoint).map { .point($0) }
