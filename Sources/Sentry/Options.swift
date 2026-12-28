@@ -34,6 +34,9 @@ open class Options: NSObject, @unchecked Sendable {
     open var enableAutoPerformanceTracing = true
     open var enablePerformanceV2 = false
     open var enablePersistingTracesWhenCrashing = false
+    /// Whether the scope is written to disk so a crash report can carry it. The web keeps no crash
+    /// reports between page loads, so this is only stored.
+    open var enableScopePersistence = true
     /// Sets up the scope every event starts from.
     open var initialScope: (Scope) -> Scope = { $0 }
     open var enableUIViewControllerTracing = true
