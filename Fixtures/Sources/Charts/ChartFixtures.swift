@@ -1710,6 +1710,61 @@ public enum ChartFixtures {
         .padding(8)
     }
 
+    /// Radii in stacks that are not plain (`charts/stack-corners`): centred, normalized, of
+    /// mixed signs, sideways and centred, the continuous style at a large radius, and a stack
+    /// with a gap between its bars.
+    public static let stackCorners = Fixture("charts/stack-corners", size: CGSize(width: 560, height: 420)) {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Chart { StackCorners.upright(.center) }.probe("centred")
+                Chart { StackCorners.upright(.normalized) }.probe("normalized")
+                Chart { StackCorners.mixed }.probe("mixed")
+            }
+            HStack(spacing: 8) {
+                Chart { StackCorners.sideways }.probe("sideways")
+                Chart {
+                    BarMark(x: .value("X", "a"), y: .value("Y", 3)).cornerRadius(20, style: .continuous)
+                    BarMark(x: .value("X", "b"), y: .value("Y", 2)).cornerRadius(20, style: .circular)
+                    BarMark(x: .value("X", "c"), y: .value("Y", -2)).cornerRadius(12, style: .continuous)
+                }
+                .probe("continuous")
+                Chart { StackCorners.unstacked }.probe("unstacked")
+            }
+        }
+        .padding(8)
+    }
+
+    enum StackCorners {
+        @ChartContentBuilder static func upright(_ method: MarkStackingMethod) -> some ChartContent {
+            BarMark(x: .value("X", "a"), y: .value("Y", 2), stacking: method).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "a"), y: .value("Y", 1), stacking: method).foregroundStyle(.green).cornerRadius(8)
+            BarMark(x: .value("X", "a"), y: .value("Y", 1.5), stacking: method).foregroundStyle(.orange).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", 1), stacking: method).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", 1), stacking: method).foregroundStyle(.green)
+            BarMark(x: .value("X", "c"), y: .value("Y", 3), stacking: method).foregroundStyle(.blue).cornerRadius(8)
+        }
+        @ChartContentBuilder static var mixed: some ChartContent {
+            BarMark(x: .value("X", "a"), y: .value("Y", 2)).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "a"), y: .value("Y", -1)).foregroundStyle(.green).cornerRadius(8)
+            BarMark(x: .value("X", "a"), y: .value("Y", 1)).foregroundStyle(.orange).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", -2)).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", -1)).foregroundStyle(.green).cornerRadius(8)
+            BarMark(x: .value("X", "c"), y: .value("Y", 1)).foregroundStyle(.blue)
+            BarMark(x: .value("X", "c"), y: .value("Y", -1.5)).foregroundStyle(.green).cornerRadius(8)
+        }
+        @ChartContentBuilder static var sideways: some ChartContent {
+            BarMark(x: .value("X", 2), y: .value("Y", "a"), stacking: .center).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", 1), y: .value("Y", "a"), stacking: .center).foregroundStyle(.green).cornerRadius(8)
+            BarMark(x: .value("X", 3), y: .value("Y", "b"), stacking: .center).foregroundStyle(.blue).cornerRadius(8)
+        }
+        @ChartContentBuilder static var unstacked: some ChartContent {
+            BarMark(x: .value("X", "a"), y: .value("Y", 3), stacking: .unstacked).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "a"), y: .value("Y", 2), stacking: .unstacked).foregroundStyle(.green).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", 1), stacking: .unstacked).foregroundStyle(.blue).cornerRadius(8)
+            BarMark(x: .value("X", "b"), y: .value("Y", 2.5), stacking: .unstacked).foregroundStyle(.green)
+        }
+    }
+
     public static let intAxis = Fixture("charts/int-axis", size: CGSize(width: 320, height: 432)) {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
@@ -2344,7 +2399,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, rectangleSizes, dodgeForms, dodgeSpans, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

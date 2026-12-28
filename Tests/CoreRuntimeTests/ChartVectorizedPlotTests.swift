@@ -189,6 +189,27 @@ private let plotSales = [
         // 88 tall: four rows.
         #expect(runtime.probeFrames["flow"]?.size == CGSize(width: 76, height: 88), "\(String(describing: runtime.probeFrames["flow"]))")
     }
+    /// `charts/stack-corners`: a bar alone at its place is still centred on zero by
+    /// `center` and still reaches 100 by `normalized`.
+    @Test func aBarAloneIsCentredOrNormalized() {
+        let centred = fills(Chart {
+            BarMark(x: .value("X", "a"), y: .value("Y", 3), stacking: .center)
+            BarMark(x: .value("X", "b"), y: .value("Y", 1), stacking: .center)
+        })
+        // The domain is -1.5 to 1.5 (nice: -2 to 2): both bars are centred on the middle.
+        #expect(centred.count == 2 && centred.allSatisfy { abs($0.midY - 120) < 0.01 } && centred[0].height > centred[1].height * 2.9, "\(centred)")
+        let shares = fills(Chart {
+            BarMark(x: .value("X", "a"), y: .value("Y", 3), stacking: .normalized)
+            BarMark(x: .value("X", "b"), y: .value("Y", 1), stacking: .normalized)
+        })
+        #expect(shares.count == 2 && shares.allSatisfy { abs($0.height - 240) < 0.01 }, "\(shares)")
+        let plain = fills(Chart {
+            BarMark(x: .value("X", "a"), y: .value("Y", 3))
+            BarMark(x: .value("X", "b"), y: .value("Y", 1))
+        })
+        #expect(plain.count == 2 && plain[0].height > plain[1].height * 2.9 && abs(plain[0].maxY - plain[1].maxY) < 0.01, "\(plain)")
+    }
+
     /// `charts/legend-mixes`: rows break by the entries' own widths, then every column is as
     /// wide as its widest entry, and a row carried past the edge does not widen the legend.
     @Test func aWrappedLegendsColumnsAreAsWideAsTheirWidestEntry() {

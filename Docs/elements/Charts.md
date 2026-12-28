@@ -926,8 +926,26 @@ antialiasing along dashes and text; the outlines agree.
 - A bar between two given values (`yStart:yEnd:`) and a `RectangleMark` round all four
   corners.
 
-Not measured: a centred or normalized stack with radii, radii on area or range bars over a
-date axis, the continuous style at large radii, iOS.
+### Stacks that are not plain (macOS 27.0.1, `charts/stack-corners`, 2026-12-28)
+
+Six charts, captured twice with identical pixels. 7.36 % of pixels off before, 0.94 % now;
+Tier A exact.
+
+| Case | Measured | Ours before |
+|---|---|---|
+| A centred stack with radii | both outer ends rounded, the bars inside square | the same |
+| A normalized stack | the top end rounded, by the top bar's radius or the 2 pt default | the same |
+| A bar alone at its place with `stacking: .center` | centred on zero (3 runs from −1.5 to 1.5), both ends rounded; sideways too | from zero to its value, one end rounded |
+| A bar alone with `stacking: .normalized` | reaches 100 | its own value on an axis to 100 |
+| Gains and losses at one place | each side's outer end rounded by its last bar's radius; the ends at zero square | the same |
+| `cornerRadius(20, style: .continuous)` on a 37 pt bar | a half circle, as the circular style | the same |
+| `stacking: .unstacked` | every bar from zero with its own rounded end, later bars over earlier | the same |
+
+Left, measured and not reproduced: in the two charts whose labels run from −4 to 4 Apple's
+vertical grid lines and labels sit 0.25 pt right of ours at the same pitch (53 pt), on whole
+pixels where ours fall between two; the chart to 100 agrees.
+
+Not measured: radii on area or range bars over a date axis, iOS.
 
 ## Interpolation and hidden axes (macOS 27.0.1, `charts/interpolation`, 2026-12-26)
 

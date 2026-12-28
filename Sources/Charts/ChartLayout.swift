@@ -462,11 +462,13 @@ package struct _ChartModel {
         }
         // Marks of a series stack, and so do marks without one that share a position
         // (`charts/int-axis`: two bars at "a" reach their sum); a mark alone at its position
-        // and without a series keeps its own value.
+        // and without a series keeps its own value, unless its method is `center` or
+        // `normalized`: such a bar alone is centred on zero, or reaches 100
+        // (`charts/stack-corners`).
         var sharing: [String: Int] = [:]
         for r in records { if let p = position(r) { sharing[p.key, default: 0] += 1 } }
         func entry(_ r: _MarkRecord) -> (key: String, value: Double, vertical: Bool)? {
-            guard let p = position(r), r.series != nil || (sharing[p.key] ?? 0) > 1 else { return nil }
+            guard let p = position(r), r.series != nil || (sharing[p.key] ?? 0) > 1 || r.stacking == .center || r.stacking == .normalized else { return nil }
             return p
         }
         // What a position's values are shares of or centred on: a normalized stack's 100 is the
