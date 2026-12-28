@@ -54,8 +54,9 @@ SwiftUI	partial	Section (content/header/footer, title forms, isExpanded forms, d
 SwiftUI	partial	DynamicProperty (custom, nested)
 SwiftUI	partial	#Preview / PreviewTrait / PreviewModifier / PreviewProvider / PreviewPlatform
 SwiftUI	partial	Text (verbatim/localized/interpolation, concatenation with mixed styles)
-SwiftUI	partial	TextRenderer / textRenderer / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute
+SwiftUI	partial	TextRenderer / textRenderer / TextProxy / sizeThatFits(proposal:text:) / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute
 SwiftUI	partial	SystemFormatStyle (Timer, Stopwatch, DateOffset, DateReference) / FormatStyle.timer, stopwatch, offset, reference / Text(_:format:) with AttributedString output
+SwiftUI	full	TimeDataSource (currentDate, dateRange(endingAt:), dateRange(startingAt:), durationOffset(to:)) / Text(_:format:) with a time data source
 SwiftUI	partial	lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy
 SwiftUI	approximate	allowsTightening / minimumScaleFactor
 SwiftUI	partial	VStack / HStack / ZStack
@@ -121,7 +122,7 @@ SwiftUI	partial	GeometryReader / GeometryProxy (size, frame(in:), bounds(of:), s
 SwiftUI	full	scenePadding(_:) / scenePadding(_:edges:) / ScenePadding.minimum
 SwiftUI	partial	ScrollView (axes, showsIndicators) / ScrollViewReader / ScrollViewProxy.scrollTo / onScrollTargetVisibilityChange(idType:threshold:_:)
 SwiftUI	partial	visualEffect / scrollTransition / VisualEffect / ScrollTransitionPhase / ScrollTransitionConfiguration / CoordinateSpace.scrollView
-SwiftUI	stub	Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect
+SwiftUI	partial	Shader / ShaderLibrary / ShaderFunction / Shader.Argument / colorEffect / distortionEffect / layerEffect
 SwiftUI	full	Image(_:bundle:) / Image(decorative:bundle:) / Image(_:bundle:label:) from asset catalogs
 SwiftUI	partial	Image.resizable(capInsets:resizingMode:) / renderingMode / interpolation / antialiased
 SwiftUI	partial	Image(systemName:) / Image(systemName:variableValue:) / Image.Scale / imageScale(_:) / View.fontWeight / View.bold
@@ -452,6 +453,7 @@ SwiftUI	partial	WidgetConfigurationIntent default perform() / Charts chartScroll
 SwiftUI	partial	NWPathMonitor / NWPath / NWConnection / NWListener / NWEndpoint / IPv4Address / IPv6Address / NWParameters / NWProtocolTCP / NWProtocolUDP / NWProtocolTLS / NWProtocolIP / NWError (Network), sec_protocol_options (Security)
 SwiftUI	partial	CFHTTPMessage / CFStreamCreatePairWithSocketToHost / CFReadStream / CFWriteStream / kCFStream properties (CFNetwork), SSLContext (Security), CFErrorCreate, NSData.bytes, Data.advanced(by:)
 SwiftUI	partial	DNSServiceQueryRecord / DNSServiceBrowse / DNSServiceResolve / DNSServiceRegister / DNSServiceGetAddrInfo / TXTRecord functions / DNSServiceConstructFullName (dnssd)
+SwiftUI	partial	MapLibre: MLNMapView, MLNStyle, sources, layers, shapes and features (decision 0029)
 """
     /// (framework, status) for every row, parsed on first use.
     static let rows: [(framework: String, status: SupportStatus)] = rowsBlob.split(separator: "\n").compactMap { line in

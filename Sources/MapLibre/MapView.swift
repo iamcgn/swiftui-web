@@ -198,10 +198,15 @@ open class MLNMapView: UIView {
     open var styleURL: URL? { didSet { if styleURL != oldValue { loadStyle() } } }
     public private(set) var style: MLNStyle?
 
-    private var cameraCenter = CLLocationCoordinate2D(latitude: 0, longitude: 0)
-    private var zoom = 0.0
-    private var heading = 0.0
-    private var tilt: CGFloat = 0
+    var cameraCenter = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+    var zoom = 0.0
+    var heading = 0.0
+    var tilt: CGFloat = 0
+    /// Counts changes of the style, so the page's map takes the style again only when it changed
+    /// (WebDrawing.swift); the revision the page last took, and the state it was last handed.
+    var styleRevision = 0
+    var drawnStyleRevision = -1
+    var hostStateCache: String?
     open var minimumZoomLevel = 0.0 { didSet { zoomLevel = zoom } }
     open var maximumZoomLevel = 22.0 { didSet { zoomLevel = zoom } }
     open var minimumPitch: CGFloat = 0
@@ -247,6 +252,7 @@ open class MLNMapView: UIView {
     public override init(frame: CGRect) {
         super.init(frame: frame)
         compassView.isHidden = true
+        addGestures()
     }
     public convenience init(frame: CGRect, styleURL: URL?) {
         self.init(frame: frame)
@@ -297,7 +303,11 @@ open class MLNMapView: UIView {
     open func reloadStyle(_ sender: Any?) { loadStyle() }
 
     /// The style changed: the map draws it again.
-    func styleDidChange() { setNeedsDisplay() }
+    func styleDidChange() {
+        styleRevision += 1
+        hostStateCache = nil
+        setNeedsDisplay()
+    }
 
     // MARK: Camera
 
@@ -354,7 +364,8 @@ open class MLNMapView: UIView {
     }
 
     /// Moves the camera, telling the delegate before and after, as MapLibre does for each move.
-    private func move(cameraCenter newCenter: CLLocationCoordinate2D, zoom newZoom: Double, heading newHeading: Double, pitch newPitch: CGFloat, animated: Bool) {
+    func move(cameraCenter newCenter: CLLocationCoordinate2D, zoom newZoom: Double, heading newHeading: Double, pitch newPitch: CGFloat, animated: Bool,
+              reason: MLNCameraChangeReason = .programmatic) {
         let clampedZoom = min(max(newZoom, minimumZoomLevel), maximumZoomLevel)
         let latitude = min(max(newCenter.latitude, -85.051128), 85.051128)
         var longitude = newCenter.longitude.truncatingRemainder(dividingBy: 360)
@@ -364,7 +375,7 @@ open class MLNMapView: UIView {
                                      heading: (newHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360))
         if let delegate, !delegate.mapView(self, shouldChangeFrom: camera, to: newCamera) { return }
         delegate?.mapView(self, regionWillChangeAnimated: animated)
-        delegate?.mapView(self, regionWillChangeWith: .programmatic, animated: animated)
+        delegate?.mapView(self, regionWillChangeWith: reason, animated: animated)
         cameraCenter = newCamera.centerCoordinate
         zoom = clampedZoom
         heading = newCamera.heading
@@ -372,11 +383,12 @@ open class MLNMapView: UIView {
         compassView.isHidden = compassView.compassVisibility == .hidden || (compassView.compassVisibility == .adaptive && heading == 0)
         if animated {
             delegate?.mapViewRegionIsChanging(self)
-            delegate?.mapView(self, regionIsChangingWith: .programmatic)
+            delegate?.mapView(self, regionIsChangingWith: reason)
         }
+        hostStateCache = nil
         setNeedsDisplay()
         delegate?.mapView(self, regionDidChangeAnimated: animated)
-        delegate?.mapView(self, regionDidChangeWith: .programmatic, animated: animated)
+        delegate?.mapView(self, regionDidChangeWith: reason, animated: animated)
     }
 
     /// Meters above the ground that show `zoom` in this view, as MapLibre relates them.

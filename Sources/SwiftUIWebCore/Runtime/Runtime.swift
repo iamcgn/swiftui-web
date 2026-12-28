@@ -494,6 +494,8 @@ public final class Runtime {
     /// The identifiers given to platform views that are host elements, by the view's identity
     /// (a web view keeps its frame across frames).
     package var platformHostElementIdentifiers: [ObjectIdentifier: Int] = [:]
+    /// The platform objects behind those identifiers, for what their page scripts send.
+    package var platformHostElementObjects: [Int: _WeakHostObject] = [:]
     package var hostElementCounter = 0
     /// Counts the frames the hosted trees were advanced for (`_HostFrame`).
     package var hostFrameNumber: UInt64 = 0
