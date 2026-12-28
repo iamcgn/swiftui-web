@@ -1012,7 +1012,7 @@ extension Runtime {
     package func scrollableNodes(at point: CGPoint) -> [ViewNode & _Scrollable] {
         var result: [ViewNode & _Scrollable] = []
         func visit(_ node: ViewNode, _ local: CGPoint, into result: inout [ViewNode & _Scrollable]) {
-            if let scrollable = node as? (ViewNode & _Scrollable) { result.append(scrollable) }
+            if let scrollable = node as? (ViewNode & _Scrollable), node.contains(local) { result.append(scrollable) }
             // A background's or overlay's views paint beside the content; where they hold no
             // scroll view and nothing that takes the press (a fade over a list, a badge's empty
             // corners), the scroll goes on to the content they decorate.
@@ -1021,8 +1021,18 @@ extension Runtime {
             for child in node.paintedChildren.reversed() {
                 // Through the child's offset and transform, so a scaled or moved scroll view
                 // takes the wheel where it is drawn (#1171).
-                guard let childPoint = child.hitTestPoint(fromParent: local), child.contains(childPoint) else { continue }
+                guard let childPoint = child.hitTestPoint(fromParent: local) else { continue }
                 var found: [ViewNode & _Scrollable] = []
+                guard child.contains(childPoint) else {
+                    // A container doesn't bound what its children draw: a scaled scroll view
+                    // inside a stack paints past the stack's frame, and takes the wheel there,
+                    // as a press is hit-tested (#1171).
+                    guard !child.clipsHitTesting else { continue }
+                    visit(child, childPoint, into: &found)
+                    if found.isEmpty { continue }
+                    result += found
+                    return
+                }
                 visit(child, childPoint, into: &found)
                 if found.isEmpty, layers.contains(where: { $0 === child }),
                    child.hitTest(childPoint, where: { $0.isInteractiveNode }) == nil { continue }
@@ -1031,7 +1041,15 @@ extension Runtime {
             }
         }
         for node in root.layoutChildren.reversed() {
-            guard let local = node.hitTestPoint(fromParent: point), node.contains(local) else { continue }
+            guard let local = node.hitTestPoint(fromParent: point) else { continue }
+            if !node.contains(local) {
+                guard !node.clipsHitTesting else { continue }
+                var found: [ViewNode & _Scrollable] = []
+                visit(node, local, into: &found)
+                if found.isEmpty { continue }
+                result = found
+                break
+            }
             visit(node, local, into: &result)
             break
         }
