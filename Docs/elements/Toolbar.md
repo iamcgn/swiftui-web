@@ -200,8 +200,12 @@ Groups and neighbours (`ios/nav/toolbar-groups`, iOS 27.2, two identical capture
 read off their content's type (a `Spacer` in it); a spacer hidden inside a custom view is not
 seen and such a bar is centred.
 
-Not measured: a prominent (confirmation) item beside others (kept on a capsule of its own),
-the distance at which a title
+A confirmation action beside another trailing item (`ios/nav/toolbar-confirm`, two identical
+captures): it shares the neighbour's capsule like any other item (a plus and "Bold" on one
+capsule, 192.5 to 304.5), its title semibold and in the label colour, with no tint on the
+glass. 0.72 % to 0.12 % (it had a capsule of its own).
+
+Not measured: a confirmation action in a bottom bar, the distance at which a title
 leaves the centre (taken as the same 11.5), a title beside a back button, a principal item that
 does not fit between the groups, and the glass while pressed.
 

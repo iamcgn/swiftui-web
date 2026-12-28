@@ -1,0 +1,21 @@
+{
+  "fixture" : "ios\/nav\/toolbar-confirm",
+  "frames" : {
+    "content" : {
+      "height" : 136,
+      "width" : 320,
+      "x" : 0,
+      "y" : 64
+    },
+    "nav" : {
+      "height" : 200,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 320
+  }
+}

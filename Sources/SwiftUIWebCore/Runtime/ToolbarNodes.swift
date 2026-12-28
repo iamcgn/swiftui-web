@@ -492,9 +492,9 @@ struct _IOSBarItemsView: View {
     @ViewBuilder private func pills(_ group: ToolbarItemPlacement.Group) -> some View {
         let side = items.filter { $0.placement.iOSGroup == group }
         // Items next to each other on one side share a capsule as a group's buttons do
-        // (ios/nav/toolbar-groups: "Bold" and a plus, 16 apart on one capsule). A prominent
-        // item beside others is not measured: those keep a capsule each.
-        if group != .principal, side.count > 1, !side.contains(where: { $0.placement.isProminentOnIOS }) {
+        // (ios/nav/toolbar-groups: "Bold" and a plus, 16 apart on one capsule), a confirmation
+        // action too, its title semibold (ios/nav/toolbar-confirm).
+        if group != .principal, side.count > 1 {
             _IOSBarRun(items: side).fixedSize(horizontal: true, vertical: false)
         } else {
             ForEach(Array(side.enumerated()), id: \.offset) { entry in
@@ -532,7 +532,7 @@ struct _IOSBarRun: View {
         HStack(spacing: PlatformMetrics.navigationBarGroupSpacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { entry in
                 entry.element.view
-                    .buttonStyle(_IOSBarButtonStyle(prominent: false, grouped: true, held: entry.element.placement == .cancellationAction))
+                    .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS, grouped: true, held: entry.element.placement == .cancellationAction))
                     .font(.body)
                     .imageScale(.large)
                     .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
