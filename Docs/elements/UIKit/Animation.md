@@ -97,8 +97,12 @@ lands. An emitter's particles run on its clock too: at the product of the speeds
 while one above it is 0, carried on from where they are by a new speed, and run on at once by a
 `timeOffset` or `beginTime` change that moves the layer's time forward (only the last longest
 lifetime of a long jump is simulated, counting particles already alive, whose lives were fixed
-at birth, since nothing older would still be alive). Open:
-negative speeds.
+at birth, since nothing older would still be alive). An animation's own negative speed
+(2026-12-28, modelled, not measured) runs its time backwards from its `timeOffset` at that rate:
+a speed of -1 with a `timeOffset` of the duration plays it in reverse, and it ends when its time
+reaches the start (at once with no `timeOffset`), holding the start values only when it stays on
+the layer and fills backwards; while its time stands past the end it shows the end only when it
+fills forwards. Open: a layer's own negative speed.
 
 ## Perspective (2026-12-27)
 
@@ -190,7 +194,11 @@ clock. A top-level cell's clock is the layer's, from when it starts emitting; a 
 `emitterCells` run on each particle's age, so each particle emits them from where it is (a
 rocket bursting into sparks), nested up to eight deep, even a particle born and dead within
 one frame emitting what it would have in its short life; particles do not take on their parent's
-velocity. Open: `emissionLatitude` and depth.
+velocity. A cell's `emissionLatitude` (2026-12-28, modelled, not measured) tilts its direction
+out of the layer's plane; the layer draws its particles flat, as one that doesn't preserve depth
+does, so only the velocity's part in the plane shows: the speed times the latitude's cosine, and
+none at a right angle. Open: depth itself (`preservesDepth`, `emitterZPosition`,
+`zAcceleration` and a range that spreads in a cone rather than a fan).
 
 ## CADisplayLink (2026-10-09)
 

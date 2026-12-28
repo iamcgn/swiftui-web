@@ -142,6 +142,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldHorizontalPadding: CGFloat = 6
     package var textFieldVerticalPadding: CGFloat = 4
     package var textFieldCornerRadius: CGFloat = 5                // approximate: the border ramp reads 5–6 pt
+    package var textFieldLinePadding: CGFloat?                        // iOS: a one-line bezelled field's own horizontal padding
+    package var textFieldLineCornerRadius: CGFloat?                   // iOS: and its corner radius
     package var textFieldBorderWidth: CGFloat = 1                 // drawn outside the frame
     package var textFieldBorderAlpha = 23.0 / 255
     package var textFieldDisabledFillAlpha = 192.0 / 255
@@ -237,12 +239,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// The macOS pop-up button at the other control sizes (picker/sizes, macOS 27.0.1): heights
     /// 16, 20, 28 and 36, the option text at 9, 11, 13 and 13 pt, corners 4 and 5 and then a
     /// capsule, as the bordered button's. The chevrons are read from their ink at 2×. The
-    /// regular size keeps the fields above.
+    /// fields above are the regular size's on a profile without this table's entry.
     package var popUpGeometries: [ControlSize: PopUpGeometry] = [
         .mini: PopUpGeometry(height: 16, fontSize: 9, textInset: 8, chevronGap: 11.75, chevronWidth: 4.75, chevronTrailing: 7,
                              chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 4, baseline: 11.5),
         .small: PopUpGeometry(height: 20, fontSize: 11, textInset: 10, chevronGap: 15.75, chevronWidth: 4.75, chevronTrailing: 9,
                               chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 5, baseline: 14),
+        // Regular (picker/basic, macOS 27.0.1, re-read 2026-12-27): each chevron's ink is 7.15 × 4.5
+        // with 2 pt between the two, centred 13.85 before the trailing edge; the button's width
+        // is unchanged (gap + width + trailing = 35.5).
+        .regular: PopUpGeometry(height: 24, fontSize: 13, textInset: 12, chevronGap: 18.75, chevronWidth: 5.75, chevronTrailing: 11,
+                                chevronRise: 2.75, upFeet: 1.75, downFeet: 1.75, stroke: 1.5, cornerRadius: 6, baseline: 16.75),
         .large: PopUpGeometry(height: 28, fontSize: 13, textInset: 14, chevronGap: 22.25, chevronWidth: 7.75, chevronTrailing: 11.5,
                               chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 18.75),
         .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
@@ -260,8 +267,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // 152 and 43)
     package var segmentedTextAlpha = 216.0 / 255
     package var segmentedSelectedTextAlpha = 216.0 / 255
-    package var segmentedDividerAlpha = 75.0 / 255
-    package var segmentedDividerInset: CGFloat = 6                       // approximate
+    package var segmentedDividerAlpha = 60.0 / 255                       // macOS 27.0.1, picker/basic: 180 over the track's 235 (75/255 was read against white)
+    package var segmentedDividerInset: CGFloat = 5                       // ... and 14 high in the 24 pt control (re-read 2026-12-27; was 6, approximate)
+    // The macOS tab bar's dividers keep the values the segmented control had when they were
+    // taken from it: no capture shows the bar (Docs/elements/TabView.md).
+    package var tabDividerAlpha = 75.0 / 255
+    package var tabDividerInset: CGFloat = 6
     // Picker: radio group
     package var radioSize: CGFloat = 16
     package var radioLabelSpacing: CGFloat = 5
@@ -297,13 +308,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// their ink at 2×. The mini bezel is drawn 2 pt past its frame above and below, as AppKit
     /// draws it.
     package var stepperGeometries: [ControlSize: StepperGeometry] = [
-        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 2.5, chevronTrailing: 10, chevronRise: 2.5, upBase: 4.75, downBase: 12.25),
-        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4, chevronTrailing: 12.5, chevronRise: 3.5, upBase: 7.25, downBase: 13.75),
+        // The other sizes' chevrons from stepper/sizes (macOS 27.0.1, 2026-12-27): ink 7.5 × 4.5 pt (mini), 9 × 5.5 (small), 11.5 × 6.5 (large and extra large, as regular).
+        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 3.5, chevronTrailing: 9, chevronRise: 3, upBase: 4.75, downBase: 11.75),
+        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 5, chevronTrailing: 12, chevronRise: 4, upBase: 7.25, downBase: 13.25),
         // Regular, from the pixel rows of stepper/basic `hidden` (2026-12-26): 45° arms meeting in a
         // mitre 3.65 down, a quarter point right of centre, feet 4.85 either side at 8.5 and 15.5.
         .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3.1, chevronLeading: 5.3, chevronTrailing: 15, chevronRise: 4.85, upBase: 8.5, downBase: 15.5),
-        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 6, chevronTrailing: 17, chevronRise: 5, upBase: 9.75, downBase: 18.75),
-        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 9.5, chevronTrailing: 20.5, chevronRise: 5, upBase: 11.75, downBase: 24.75),
+        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 7, chevronTrailing: 16.5, chevronRise: 5, upBase: 9.75, downBase: 18.75),
+        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 10.5, chevronTrailing: 20, chevronRise: 5, upBase: 11.75, downBase: 24.75),
     ]
     package var stepperBaseline: CGFloat = 16.5                             // the control's first text baseline: a grouped form row aligns its label on it, the 24 pt control 2.5 above the label (form/grouped, macOS 27)
     /// A held stepper repeats after the delay, once per interval (NSStepper's autorepeat).
@@ -359,10 +371,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldSpacing: CGFloat = 6
 
     // Form (macOS 26.2: fixtures form/*, Docs/elements/Form.md)
-    // macOS 27 (form/basic): a 17 pt slider row, the track at its top and the label a point
-    // and a half down (26.2: 23, 1 and 7)
+    // macOS 27.0.1 (form/basic, re-read 2026-12-27): a 17 pt slider row, the track and the label
+    // both at its top: "Volume" ink rows 316 … 335 of the 2x image, the row from 306.76 (26.2: 23, 1 and 7)
     package var formSliderRowHeight: CGFloat = 17
-    package var formSliderLabelTop: CGFloat = 1.5
+    package var formSliderLabelTop: CGFloat = 0
     package var formSliderTrackTop: CGFloat = 0
     package var formGroupedInset: CGFloat = 20
     // macOS 27 (form/grouped-controls): a grouped slider's track is 55 % of the row (165 of
@@ -457,6 +469,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarCapsuleFill: RGBA = RGBA(red: 1, green: 1, blue: 1, alpha: 0.31)
     /// The blur under the capsule (2026-10-09: the UIKit platters' glass, Docs/elements/UIKit/UIView.md).
     package var tabBarGlassSigma: CGFloat = 20
+    /// iOS 27.2 (ios/tabs/basic, 2026-12-27): the glass is drawn this far past the capsule the
+    /// pills are laid out in; over white it reads 253 at its middle (249 by the ends and under
+    /// the top, the refraction, not drawn); its rim is one pixel, 20/255 at the top and 24 at
+    /// the bottom (65 at the sides, not drawn); each of the three steps of its shadow is 1/255.
+    package var tabBarGlassOutset: CGFloat = 2.5
+    package var tabBarGlassShadeAlpha = 2.0 / 255
+    package var tabBarRimAlpha = 22.0 / 255
+    package var tabBarShadowStepAlpha = 1.0 / 255
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
@@ -470,7 +490,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabPillMaximumOverlap: CGFloat = 10.25
     package var tabPillLabelPadding: CGFloat = 19
     package var tabBarCapsuleMinimumSideInset: CGFloat = 23
-    package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
+    package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 253
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
     package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
@@ -604,6 +624,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var spinnerInnerRadius: CGFloat = 6.5                     // approximate: the spinner animates
     package var spinnerOuterRadius: CGFloat = 14
     package var spinnerSpokeWidth: CGFloat = 3
+    package var spinnerTrail: Int?                                    // iOS: the spokes over which the fade runs; nil = all of them
+    package var spinnerHeadOffset = 0                                 // iOS: eighths of a turn from pointing left to the darkest spoke at rest
+    package var spinnerFadeDirection = 1.0                            // 1: the fainter spokes follow clockwise; -1 (iOS): anticlockwise
     package var spinnerMaxAlpha = 53.0 / 255
     package var spinnerMinAlpha = 17.0 / 255
 
@@ -705,7 +728,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarCardShadowAlpha = 31.0 / 255
     package var calendarRuleTop: CGFloat = 37                        // the rule under the weekdays: 37 ... 38 below the frame's top, 2.5 in from the card's edges
     package var calendarRuleInset: CGFloat = 2.5
-    package var calendarNeighbourAlpha = 25.0 / 255                  // the neighbouring months' days and the rule: (230)
+    package var calendarNeighbourAlpha = 25.0 / 255                  // the rule under the weekdays and a neighbouring month's days outside the range (230); the neighbouring months' other days are the muted 189 on macOS 27.0.1
     package var calendarControlDrop: CGFloat = 0.5                   // the arrows and the dot sit half a point below the title's centre
     package var calendarHeaderLeading: CGFloat = 2.5                 // macOS 27.0.1: the title's ink starts 4.5 in (datepicker/looks, datepicker/graphical)
     package var calendarHeaderCenter: CGFloat = 10                   // the header line's centre below the box's top
@@ -713,10 +736,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarFirstRowCenter: CGFloat = 47
     package var calendarCellMargin: CGFloat = 4
     package var calendarCellSize = CGSize(width: 18.5, height: 18)
-    package var calendarDayTrailing: CGFloat = 2
+    package var calendarDayTrailing: CGFloat = 2.5                   // macOS 27.0.1, 10 pt days: the ink ends 20.5 into the column and sits half a point under the cell's centre
+    package var calendarDayDrop: CGFloat = 0.5
     package var calendarWeekdayTrailing: CGFloat = 2.5               // macOS 27.0.1: the weekdays end with the days (ink 20 … 21 into each 18.5 pt column; the days' 20.5)
     package var calendarWeekdaySize: CGFloat = 10                    // bold
-    package var calendarDaySize: CGFloat = 11
+    package var calendarDaySize: CGFloat = 10                           // macOS 27.0.1 (datepicker/graphical, 2026-12-27): "16" is 9.5 pt of ink wide, "20" 11 (11 pt set them 11 and 11.5)
     package var calendarMutedAlpha = 66.0 / 255                      // weekday names and the neighbouring months' days (189)
     package var calendarMutedAlphaDark = 146.0 / 255                 // white in the dark appearance (dark/chrome)
     package var calendarHighlightDark = RGBA(r: 70, g: 70, b: 70)    // the selected day's box in the dark appearance (opaque; dark/chrome)
@@ -840,7 +864,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var colorWellStrokeAlpha = 0.1                           // the 0.5 pt inner stroke
     package var colorWellTopShadeAlpha = 0.15                        // the extra shade along the swatch's top
     package var colorWellDisabledOpacity = 134.0 / 255                // colorpicker/basic `disabled`: the swatch at 134/255
-    package var colorWellBaseline: CGFloat = 22.5                    // the label sits 1.5 pt above the well's bottom in a form
+    package var colorWellBaseline: CGFloat = 22.5                    // a form's row is laid out with the label 1.5 pt above the well's bottom (27 tall)
+    package var colorWellFormLabelDrop: CGFloat = 1.5                // macOS 27.0.1 (colorpicker/form, 2026-12-27): and the label is drawn that much lower, its baseline on the well's bottom, the frames unchanged
     package var colorPanelSwatchSize: CGFloat = 22                   // unverified: the popover cannot be captured
     package var colorPanelSwatchSpacing: CGFloat = 6
 

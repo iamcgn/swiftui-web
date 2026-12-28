@@ -220,12 +220,26 @@ composing the mirrors down the tree gives the measured result. The root and the 
 | `Rectangle`, `RoundedRectangle`, `Circle`, `Ellipse`, `Capsule` and a trim, offset, rotation, scale, inset, size or stroke of one | `.fixed`: `Circle().trim(from: 0, to: 0.25)` is the same quarter in both directions, `Rectangle().offset(x: 10)` moves right | `layout/rtl-effects` |
 | `shadow(x: 8)`, a `Canvas`'s drawing | Not mirrored | `layout/rtl-effects` |
 | Horizontal `ScrollView` | Starts at its trailing end (content x = viewport − content); a leftward swipe lowers the offset | `layout/rtl-scroll`, `RTLTests` |
-| `ProgressView`, `Slider`, `Toggle` | The bar fills from the right, the slider's value grows leftward, the switch sits left of its label with the on knob at the left (measured on a 26.6 golden whose control sizes differ from the modelled 26.2 ones; held by `RTLTests`) | — |
+| `ProgressView`, `Slider`, `Toggle` | The bar fills from the right, the slider's value grows leftward, the switch sits left of its label with the on knob at the left; a checkbox is right of its title (macOS 27.0.1 and iOS 27.2, 2026-12-27) | `layout/rtl-controls`, `ios/dark/rtl-controls`, `RTLTests` |
+| `Stepper` | macOS: the arrows left of the label, unchanged. iOS: the plus is on the left (centre 23.5 from the left edge) and the minus on the right (70) | `layout/rtl-controls`, `ios/dark/rtl-controls` |
+| `Picker` (menu) | The button is left of its label, the chevrons at the button's left (the same distance from that edge), the value right of them | `layout/rtl-controls`, `layout/rtl-form` |
+| `Picker` (segmented) | macOS: the control is left of its label and the segments keep their left-to-right order. iOS: the segments run from the right | `layout/rtl-controls`, `ios/dark/rtl-controls` |
+| `Picker` (radio group) | Each button is at the right end of its row, the title to its left; the group's label right of the first row | `layout/rtl-radio` |
+| `DisclosureGroup` | The chevron is right of the label and points left when closed | `layout/rtl-controls` |
+| A columns `Form` | The labels' column is on the right, the controls left of it | `layout/rtl-form` |
+| `stroke(style:)`, `stroke(lineWidth:)` (the shape), filled | Mirrored as the base shape is | `layout/rtl-stroked` |
+| iOS switch | The 63 pt capsule starts at the 61 pt frame's left edge in both directions (20 … 83 on a frame at 20 … 81); only the knob changes ends | `ios/dark/rtl-controls` |
+| iOS rounded text field | Latin text stays at the left edge | `ios/dark/rtl-controls` |
 
 Not mirrored, as SwiftUI does not: `GeometryReader` coordinates. A `UnitPoint` anchor of a
 geometry effect counts from the right edge (measured 2026-12-23, `layout/rtl-effects`). Open: the ellipsis of a truncated right-aligned line (placed as in left-to-right,
 within 2 pt), bidirectional text (the layouter has no bidi; Arabic and Hebrew strings lay out
 as given), the iOS navigation chrome in a right-to-left locale.
+
+The controls' rows were captured on 2026-12-27 (macOS 27.0.1 and iOS 27.2, two identical
+captures each). Frames are exact; Tier C `layout/rtl-controls` 0.48 % (1.29 % before the pickers
+and the disclosure chevron mirrored), `layout/rtl-form` 0.43 %, `layout/rtl-radio` 0.65 %,
+`layout/rtl-stroked` 0.00 %, `ios/dark/rtl-controls` 0.20 % (0.54 %).
 
 ## Not yet covered
 

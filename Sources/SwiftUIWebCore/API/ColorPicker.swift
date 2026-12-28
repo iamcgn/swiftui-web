@@ -52,7 +52,9 @@ public struct ColorPicker<Label: View>: View {
         case .columns: mode = .firstTextBaseline
         case nil: mode = .centeredFractional
         }
-        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: AnyView(well), mode: mode))
+        // In a columns form the label is drawn `colorWellFormLabelDrop` under where the row lays it out.
+        let drop = formStyle == .columns ? PlatformMetrics.colorWellFormLabelDrop : 0
+        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false).offset(y: drop)), content: AnyView(well), mode: mode))
     }
 }
 

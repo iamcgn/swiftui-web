@@ -34,12 +34,13 @@ import SwiftUIWebHeadless
         #expect(!commands(.date, dark: true).contains { $0.hasSuffix("#FFFFFF") && $0.hasPrefix("fillRect(0.5, 0.5") })
     }
 
-    /// Weekdays in the secondary colour, the neighbouring months' days at 25/255.
+    /// Weekdays in the secondary colour, the neighbouring months' days at 66/255 (macOS 27.0.1:
+    /// 189, datepicker/graphical), 10 pt as the month's own days.
     @Test func weekdayAndNeighbourColours() {
         let painted = commands(.date)
         #expect(painted.contains { $0.hasPrefix("drawText(\"Su\"") && $0.hasSuffix("#000000@0.5)") }, "\(painted.filter { $0.hasPrefix("drawText(\"Su\"") })")
         // 23 February leads March 2025's grid; 15 March is the selection.
-        #expect(painted.contains { $0.hasPrefix("drawText(\"23\"") && $0.hasSuffix("#000000@\(25.0 / 255))") })
+        #expect(painted.contains { $0.hasPrefix("drawText(\"23\" system 10 ") && $0.hasSuffix("#000000@\(66.0 / 255))") }, "\(painted.filter { $0.hasPrefix("drawText(\"23\"") })")
         #expect(painted.contains { $0.hasPrefix("drawText(\"15\"") && $0.hasSuffix("#000000@0.85)") })
     }
 

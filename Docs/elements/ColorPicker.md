@@ -104,3 +104,17 @@ is the same ring and disc (`ios/dark/form-controls`).
 2026-12-26 (`colorpicker/basic` `disabled`, `button/disabled-inputs` `well`): a disabled well
 shows an opaque colour alone at 134/255, without the white and black halves under it, on a ground
 of black at 13/255. A translucent colour's disabled look is not measured and keeps the halves.
+
+## The label in a form (macOS 27.0.1, `colorpicker/form`, 2026-12-27)
+
+The row's frames are as on 26.2 (27 tall, the well at its top), but the label's ink ends on
+the well's bottom edge, 1.5 pt lower than the row's layout puts it (ink rows 140 … 159 of
+the 2x image for "Accent", the well 111 … 159; ours 137 … 156). The label is drawn 1.5 pt
+lower in a columns form; nothing is laid out differently. `colorpicker/form` 0.54 % → 0.12 %.
+
+Read but not adopted (2026-12-27): on macOS 27.0.1 an opaque swatch has a 1 pt rim inside its
+edge, the colour less 32/255 on each channel ((255, 56, 60) → (223, 24, 28); (0, 136, 255) →
+(0, 104, 223)), the same on every side, where ours draws a half-point stroke and a top shade.
+Drawing it as a 1 pt stroke read slightly worse in every colour picker fixture (0.01 to 0.03
+points), so the corners differ from a plain stroke; left as it was.
+

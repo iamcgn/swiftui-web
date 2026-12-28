@@ -140,3 +140,23 @@ The real menu look (highlighted rows), `palette` icons, the macOS 26.6 metrics a
 picker keeps its track (black at 20/255), shows the selected segment at 35/255 and draws every
 title at 66/255 (`segmented`). iOS's disabled segmented and menu pickers are in
 `ios/controls/disabled-more` and its dark twin, and matched without a change.
+
+
+## The regular pop-up's chevrons and the segment divider (macOS 27.0.1, `picker/basic`, 2026-12-27)
+
+Read from the golden at 2×.
+
+| What | macOS 27.0.1 | Before |
+|---|---|---|
+| A chevron's ink | 7.15 × 4.5: a 5.75 × 2.75 path stroked 1.5 with round ends | 8.5 × 5 (7 × 3.5) |
+| Between the two chevrons' feet | 3.5 (1.75 either side of the middle) | 2 (the ink touched) |
+| The pair's centre | 13.85 before the trailing edge | 14 |
+| Segment divider | 1 × 14, black at 60/255 over the track (reads 180 on the track's 235) | 1 × 12 at 75/255 (166) |
+
+The button's width is unchanged (gap 18.75 + width 5.75 + trailing 11 = 35.5). The macOS tab
+bar's dividers keep 75/255 and the 6 pt inset: no capture shows that bar.
+
+Tier C: `picker/forms` 0.14 % to 0.10 %, `picker/sizes` 0.20 % to 0.18 %, `picker/steps` 0.07 %
+to 0.05 %, `dark/tint` 0.14 % to 0.13 %; `picker/basic` 0.05 %.
+
+Right to left: Docs/elements/Layout.md, "Right-to-left layout".

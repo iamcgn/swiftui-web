@@ -67,7 +67,7 @@ extension PlatformMetricsTable {
         // 3 pt dots (198, 198, 200) under a stepped slider's track.
         t.sliderHeight = 31
         t.sliderTrackHeight = 6
-        t.sliderKnobSize = CGSize(width: 38, height: 25)
+        t.sliderKnobSize = CGSize(width: 37, height: 24)                // iOS 27.2 (ios/dark/slider-thumb); 38 × 25 was read off the light golden's shadowed edge
         t.sliderKnobInset = 19
         t.segmentPadding = 21
         t.sliderTrackAlpha = 25.0 / 255
@@ -102,6 +102,8 @@ extension PlatformMetricsTable {
         t.textFieldHorizontalPadding = 7.5
         t.textFieldVerticalPadding = 4.75
         t.textFieldCornerRadius = 4
+        t.textFieldLinePadding = 7                                      // iOS 27.2 (ios/textfield/basic): a one-line field's text is 7 in, its corners 6; a vertical one keeps 7.5 and 4
+        t.textFieldLineCornerRadius = 6
         t.textFieldBorderWidth = 0.5
         t.textFieldBorderAlpha = 0.2
         t.textFieldBorderInside = true
@@ -152,7 +154,7 @@ extension PlatformMetricsTable {
         t.popUpChevronRise = 3.5
         t.popUpChevronStroke = 1.5
         t.popUpChevronOffset = 2
-        t.popUpTextDrop = 1
+        t.popUpTextDrop = 0.5                                             // iOS 27.2 (ios/picker/basic, text drawn without font smoothing): the value half a point under centre
         t.segmentedHeight = 31
         t.segmentedFill = 31.0 / 255
         t.segmentedCornerRadius = 15.5
@@ -236,15 +238,24 @@ extension PlatformMetricsTable {
         t.gaugeAccessoryValueDesign = .rounded
         t.gaugePrimaryAlpha = 1
         t.gaugeRingTrackAlpha = 89.0 / 255
-        t.gaugeRingValueLift = 0
+        t.gaugeRingValueLift = 0.25                                     // iOS 27.2, read without font smoothing (2026-12-27): the open rings' value ink 19.5 … 37 of the frame, as Apple's
         t.gaugeRingValueHeight = 31
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
         t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
-        t.gaugeRingOpenValueLift = 0.75                                 // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
+        t.gaugeRingOpenValueLift = 1                                    // iOS 27.2: the open ring's value ink spans 34.5 … 52, the capacity ring's 35 … 53
         t.gaugeRingEndOffset = 17.98
-        t.spinnerMaxAlpha = 98.0 / 255
-        t.spinnerMinAlpha = 30.0 / 255
+        // iOS 27.2 (ios/progress/basic, 2026-12-27): 2.5 pt capsules from 3.5 to 10 pt out, the
+        // darkest 130/255, then 108, 86, 64 and 42 for the rest. The macOS radii had been left
+        // in place, which drew a 31 pt spinner in the 20 pt frame.
+        t.spinnerInnerRadius = 4.75
+        t.spinnerOuterRadius = 8.75
+        t.spinnerSpokeWidth = 2.5
+        t.spinnerMaxAlpha = 130.0 / 255
+        t.spinnerMinAlpha = 42.0 / 255
+        t.spinnerTrail = 4
+        t.spinnerHeadOffset = 1
+        t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over
         // black and 56, 56, 59 over a (28, 28, 30) card (ios/dark/list-plain, ios/dark/list).
         t.listSeparatorAlpha = 23.0 / 255
