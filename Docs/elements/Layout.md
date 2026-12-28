@@ -261,8 +261,10 @@ swipe actions, the sidebar style.
 iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl` 2.23 % to
 0.11 % (the large title was left-aligned and the link chevron stayed on the right);
 `ios/nav/rtl-toolbar` 1.27 % to 0.55 % (the inline title went to the wrong side of the bar;
-what remains is the gear's drawing and the glass). Not measured right to left: a large title's
-subtitle (left where it was), the search field.
+what remains is the gear's drawing and the glass). A large title's subtitle ends at the
+trailing inset as the title does, and under an inline title it stays centred
+(`ios/nav/rtl-subtitle` 0.18 % to 0.03 %, `ios/nav/rtl-subtitle-inline` 0.07 %, two identical
+captures, 2026-12-28). Not measured right to left: the search field.
 
 The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
 circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and

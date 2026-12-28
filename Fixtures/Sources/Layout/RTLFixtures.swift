@@ -330,6 +330,35 @@ public enum RTLFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// `ios/nav/subtitle` right to left: the subtitle under the large title.
+    public static let iOSSubtitle = Fixture("ios/nav/rtl-subtitle", size: CGSize(width: 320, height: 480)) {
+        NavigationStack {
+            List {
+                Text("Row").probe("row")
+            }
+            .navigationTitle("Settings")
+            .navigationSubtitle("3 unread")
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// `ios/nav/subtitle-inline` right to left.
+    public static let iOSSubtitleInline = Fixture("ios/nav/rtl-subtitle-inline", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            List { Text("Row").probe("row") }
+                .navigationTitle("Settings")
+                .navigationSubtitle("3 unread")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
     /// A pushed iOS screen right to left: the back button and the inline title.
     public static let iOSPush = Fixture(
         "ios/nav/rtl-push", size: CGSize(width: 320, height: 480),
@@ -408,7 +437,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).
