@@ -93,6 +93,12 @@ open class Breadcrumb: NSObject, @unchecked Sendable {
         self.category = category
         timestamp = Date()
     }
+    /// Sets one value of the breadcrumb's data, or removes it when the value is nil.
+    open func setData(value: Any?, key: String) {
+        var data = self.data ?? [:]
+        data[key] = value
+        self.data = data.isEmpty ? nil : data
+    }
     open func serialize() -> [String: Any] {
         var out: [String: Any] = ["level": level.description, "category": category]
         if let timestamp { out["timestamp"] = sentryTimestamp(timestamp) }
