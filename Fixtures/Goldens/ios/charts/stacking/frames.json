@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/charts\/stacking",
+  "frames" : {
+    "areaNormalized" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 376
+    },
+    "center" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 256
+    },
+    "normalized" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 136
+    },
+    "sideways" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 496
+    },
+    "standard" : {
+      "height" : 108,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    }
+  },
+  "size" : {
+    "height" : 620,
+    "width" : 320
+  }
+}

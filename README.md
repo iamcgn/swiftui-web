@@ -6,7 +6,8 @@ and behaviour fidelity measured against the real SwiftUI.
 
 **Landing page: [iamcgn.github.io/swiftui-web](https://iamcgn.github.io/swiftui-web/)**, itself
 written in SwiftUI and rendered by SwiftUIWeb (source in [`Examples/Landing`](Examples/Landing)).
-The current support matrix is [`Docs/support-matrix.md`](Docs/support-matrix.md); what remains,
+The current support matrix is on the [progress page](https://iamcgn.github.io/swiftui-web/progress/)
+(its data is [`Docs/support.json`](Docs/support.json)); what remains,
 by priority, is [`Docs/TODO.md`](Docs/TODO.md) (decision 0016).
 
 ```swift
@@ -36,7 +37,7 @@ Every element is verified against goldens rendered by Apple's SwiftUI on macOS.
 
 Phases 0 to 5 of `Docs/ROADMAP.md` are done: the core views, controls, state, navigation,
 presentations, animation, accessibility and the native macOS painter, each verified against
-goldens rendered by Apple's SwiftUI. `Docs/support-matrix.md` lists every API with its status,
+goldens rendered by Apple's SwiftUI. The progress page lists every API with its status,
 including what is still missing (the Phase 6 modifier sweep is next). `Docs/decisions/` holds the
 measured results behind the design.
 

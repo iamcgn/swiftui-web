@@ -1,5 +1,4 @@
 {
-  "generated": "2026-12-28",
   "sections": [
     {
       "title": "App lifecycle",
@@ -1998,7 +1997,7 @@
         {
           "api": "CALayer (cornerRadius / cornerCurve / maskedCorners / border / shadow / opacity / mask / backgroundColor / sublayers / zPosition)",
           "status": "partial",
-          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); open: layer transforms beyond translation, CAShapeLayer paths beyond fills and strokes.",
+          "notes": "Painted into the display list at the layer's frame; continuous corners as SwiftUI's; masksToBounds clips; isOpaque is kept as a drawing hint (#997); layer transforms, perspective and depth are in the CATransform3D row; open: CAShapeLayer paths beyond fills and strokes.",
           "fixtures": [
             "uikit/view/layers"
           ]
@@ -2597,8 +2596,38 @@
         {
           "api": "CAEmitterLayer / CAEmitterCell",
           "status": "partial",
-          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); the contents tinted by the particle's colour, multiplied through the image's alpha (2026-12-23); cells timed as CAMediaTiming times them (2026-12-26): a cell emits from its beginTime for its duration, repeats, repeatDuration and autoreverse lengthening it, timeOffset starting it part way and speed scaling its clock, top-level cells on the layer's clock from when it starts emitting; a cell's own emitterCells run on each particle's age, so every particle emits them from where it is (a rocket bursting into sparks), without taking on its velocity; the particles run on the layer's clock (2026-12-26): at the product of the speeds down to the layer, frozen by a speed of 0 above it, and run on at once by a timeOffset or beginTime that moves the layer's time forward; a cell's emissionLatitude tilts its direction out of the plane, and as the layer draws flat only the velocity's part in the plane shows, the speed times the latitude's cosine (2026-12-28, modelled, not measured; EmissionLatitudeTests); open: depth itself (preservesDepth, emitterZPosition, zAcceleration, ranges that spread in a cone)",
+          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); the contents tinted by the particle's colour, multiplied through the image's alpha (2026-12-23); cells timed as CAMediaTiming times them (2026-12-26): a cell emits from its beginTime for its duration, repeats, repeatDuration and autoreverse lengthening it, timeOffset starting it part way and speed scaling its clock, top-level cells on the layer's clock from when it starts emitting; a cell's own emitterCells run on each particle's age, so every particle emits them from where it is (a rocket bursting into sparks), without taking on its velocity; the particles run on the layer's clock (2026-12-26): at the product of the speeds down to the layer, frozen by a speed of 0 above it, and run on at once by a timeOffset or beginTime that moves the layer's time forward; a cell's emissionLatitude tilts its direction out of the plane, and as the layer draws flat only the velocity's part in the plane shows, the speed times the latitude's cosine (2026-12-28, modelled, not measured; EmissionLatitudeTests); depth (2026-12-28, modelled, not measured; EmitterDepthTests): particles spread in a cone by the latitude and longitude ranges, are born at the emitter's zPosition and depth, and are pulled along z by zAcceleration; a layer that preserves depth draws them through its superlayer's perspective, nearer ones larger, and leaves out those behind the eye, while a flat emitter draws only the part of the motion in the plane; open: depth sorting between particles of different cells",
           "noFixture": "Motion is not a still: ScrollGuidesEmitterTests holds the particles' births, paths and retirement, cell timing and nested cells on the headless clock."
+        },
+        {
+          "api": "CAReplicatorLayer",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, modelled, not measured): instanceCount copies of the sublayers, each through instanceTransform once more than the one before (about the layer's anchor), delayed by instanceDelay on running animations, and coloured by instanceColor and the red, green, blue and alpha offsets added per copy; preservesDepth is kept but copies are drawn flat in order",
+          "noFixture": "Copies of animated sublayers are timed on the headless clock: ReplicatorLayerTests holds the transforms, delays and colours."
+        },
+        {
+          "api": "CAScrollLayer (scroll(to:), scroll(_:), scrollMode)",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, modelled, not measured): scrolls by moving its bounds origin, along both axes, one or none as scrollMode allows; a sublayer's scroll(_:) and scrollRectToVisible(_:) scroll the nearest scroll layer above it, and visibleRect gives the part of a layer its scroll layers show",
+          "noFixture": "Bounds arithmetic, no picture of its own: ScrollLayerTests holds the origins."
+        },
+        {
+          "api": "CALayer drawing (draw(in:), display(), setNeedsDisplay, needsDisplayOnBoundsChange, CALayerDelegate draw and display)",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28): a layer that draws itself records draw(in:) (or its delegate's draw(_:in:), or display(_:)) before the next paint after setNeedsDisplay, painted as its content at its place; a new size draws again only with needsDisplayOnBoundsChange, otherwise the drawing is stretched by contentsGravity",
+          "noFixture": "Recorded drawing checked command by command: CustomLayerDrawingTests."
+        },
+        {
+          "api": "CATiledLayer",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Drawing.md): draw(in:) is called once a tile of tileSize pixels, the context clipped to it (boundingBoxOfClipPath gives the tile); only tiles on screen and inside the masking superlayers are drawn, more as they scroll into view; drawn at once without fading, and levelsOfDetail and its bias change nothing as the drawing stays vector",
+          "noFixture": "Which tiles are drawn, not a picture: TiledLayerTests."
+        },
+        {
+          "api": "CATransition (fade, moveIn, push, reveal; subtype; startProgress / endProgress)",
+          "status": "partial",
+          "notes": "objc-bridging (2026-12-28, Docs/elements/UIKit/Animation.md, modelled, not measured): added under kCATransition, it plays from a picture of the layer as it showed when added to the layer as its changes leave it; push slides the old out as the new comes in, moveIn slides the new over the old, reveal slides the old off the new, from the subtype's side, and fade adds the two up; unknown types play as a fade and filter is kept; open: the picture is taken at add time, not at the next commit, so the transition is added before the change",
+          "noFixture": "Motion is not a still: TransitionTests holds the slides and the fade on the headless clock."
         },
         {
           "api": "UIViewPropertyAnimator",

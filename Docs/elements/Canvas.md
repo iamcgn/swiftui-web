@@ -288,7 +288,9 @@ the context like a gradient shading: its circles become slanted ellipses. Ours l
 in the transformed path's box: 2.14 % of pixels, now 0.19 % (`Shading.followsContext`; a
 move and an even scale are drawn as before).
 
-Not measured: a fill that is not antialiased at an edge off the pixel grid, iOS. A gradient
+Not measured: a fill that is not antialiased at an edge off the pixel grid. On an iPhone
+(iOS 27.2, `ios/drawing/gradient-strokes`, the same canvas, 2026-12-28, captured twice,
+identical) the same: 0.25 % of pixels with nothing changed. A gradient
 style under a plain turn and on strokes is in `canvas/style-strokes`, below.
 
 ## Shadings, filters and the context's transform (macOS 27.0.1, `canvas/shading-forms`, 2026-12-27)

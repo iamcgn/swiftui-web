@@ -666,6 +666,13 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// `UIBezierPath`, `UIColor.setFill`); the default draws nothing (Drawing/GraphicsContext.swift).
     open func draw(_ rect: CGRect) {}
 
+    /// The action for a change to a layer the view is the delegate of (its own, or a sublayer
+    /// it was made the delegate of): none outside an animation block, as in UIKit, so such a
+    /// sublayer doesn't animate implicitly; inside one, nil lets the block animate it.
+    open func action(for layer: CALayer, forKey event: String) -> (any CAAction)? {
+        UIViewAnimationContext.current == nil ? NSNull() : nil
+    }
+
     /// Updates the layer when it needs display (Core Animation's `CALayerDelegate`), before it
     /// paints: the default does nothing (the view's content is `draw(_:)`'s); a subclass may
     /// set `layer.contents` here, which then shows in place of the view's own content.
