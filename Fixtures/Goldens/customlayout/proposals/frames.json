@@ -1,0 +1,57 @@
+{
+  "fixture" : "customlayout\/proposals",
+  "frames" : {
+    "layout0" : {
+      "height" : 6,
+      "width" : 4,
+      "x" : 8,
+      "y" : 8
+    },
+    "layout1" : {
+      "height" : 294,
+      "width" : 4,
+      "x" : 8,
+      "y" : 56
+    },
+    "layout2" : {
+      "height" : 22,
+      "width" : 139,
+      "x" : 8,
+      "y" : 104
+    },
+    "layout3" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 8,
+      "y" : 152
+    },
+    "layout4" : {
+      "height" : 22,
+      "width" : 60,
+      "x" : 8,
+      "y" : 200
+    },
+    "layout5" : {
+      "height" : 150,
+      "width" : 20,
+      "x" : 8,
+      "y" : 248
+    },
+    "layout6" : {
+      "height" : 6,
+      "width" : 4,
+      "x" : 8,
+      "y" : 296
+    },
+    "layout7" : {
+      "height" : 262,
+      "width" : 4,
+      "x" : 8,
+      "y" : 344
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 300
+  }
+}

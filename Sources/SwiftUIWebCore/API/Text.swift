@@ -1172,6 +1172,9 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                 trimmed.lastBaseline = trimmed.lines.last?.baseline ?? natural.firstBaseline
             }
             trimmed.size.height = natural.size.height - CGFloat(lines - kept) * pitch
+            // A text cut to fewer lines fills the width it was offered, as the cut layout
+            // below answers (`customlayout/proposals`: 60 wide offered 60 by 0, and by 10).
+            if height == 0, let width, width.isFinite, width > trimmed.size.width { trimmed.size.width = width }
             return trimmed
         }
         var options = layoutOptions
@@ -1266,6 +1269,10 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// The size the text lays out at: it wraps at the proposed width, and an unspecified or
     /// infinite width means one line.
     private func naturalSize(_ proposal: ProposedViewSize) -> CGSize {
+        // Offered nothing at all, a text answers nothing (measured, `customlayout/proposals`:
+        // a layout measuring its text with `.zero` gets 0 by 0, with a line limit too; offered
+        // no width and any height it still answers every line, a letter each).
+        if proposal.width == 0, proposal.height == 0 { return .zero }
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         var size = textLayout(width: width, height: proposal.height).size
         let shift = baselineShift
@@ -1283,7 +1290,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         let layout = textLayout(width: width, height: proposal.height)
         let shift = baselineShift
-        let size = rendererSize(proposal) ?? CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down)
+        let size = rendererSize(proposal) ?? (proposal.width == 0 && proposal.height == 0 ? .zero : CGSize(width: layout.size.width, height: layout.size.height + shift.up + shift.down))
         return ViewDimensions(size: size, explicit: [
             VerticalAlignment.firstTextBaseline.key: layout.firstBaseline + shift.up,
             VerticalAlignment.lastTextBaseline.key: layout.lastBaseline + shift.up,
