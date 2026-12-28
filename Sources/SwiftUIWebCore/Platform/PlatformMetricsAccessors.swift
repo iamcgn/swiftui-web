@@ -866,12 +866,9 @@ extension PlatformMetrics {
     package static var navigationBarGlassShadowAlpha: Double { current.navigationBarGlassShadowAlpha }
     package static var navigationBarTitleGap: CGFloat { current.navigationBarTitleGap }
     package static var bottomBarItemInset: CGFloat { current.bottomBarItemInset }
-    package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
-    package static var navigationBackChevronOffsetRTL: CGFloat { current.navigationBackChevronOffsetRTL }
-    package static var navigationBackButtonLeading: CGFloat { current.navigationBackButtonLeading }
-    package static var navigationBackChevronInk: RGBA { current.navigationBackChevronInk }
     package static var navigationBarGroupTitlePadding: CGFloat { current.navigationBarGroupTitlePadding }
     package static var bottomBarGroupGlassOutset: CGFloat { current.bottomBarGroupGlassOutset }
+    package static var bottomBarGlassOutset: CGFloat { current.bottomBarGlassOutset }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }
     package static var navigationBackButtonInset: CGFloat { current.navigationBackButtonInset }
     package static var navigationBackButtonDiameter: CGFloat { current.navigationBackButtonDiameter }
@@ -880,6 +877,9 @@ extension PlatformMetrics {
     package static var navigationBackPressedAlpha: Double { current.navigationBackPressedAlpha }
     package static var navigationBackChevronSize: CGSize { current.navigationBackChevronSize }
     package static var navigationBackChevronOffset: CGPoint { current.navigationBackChevronOffset }
+    package static var navigationBackChevronOffsetRTL: CGFloat { current.navigationBackChevronOffsetRTL }
+    package static var navigationBackButtonLeading: CGFloat { current.navigationBackButtonLeading }
+    package static var navigationBackChevronInk: RGBA { current.navigationBackChevronInk }
     package static var navigationBackChevronStroke: CGFloat { current.navigationBackChevronStroke }
     package static var navigationPushDuration: Double { current.navigationPushDuration }
     package static var navigationPushParallax: CGFloat { current.navigationPushParallax }

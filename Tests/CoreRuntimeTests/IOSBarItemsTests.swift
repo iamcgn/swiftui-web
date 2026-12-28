@@ -74,7 +74,7 @@ import SwiftUIWebHeadless
         #expect(b.minX - a.maxX == 16 && b.maxX == 300 && a.width == b.width, "\(a) \(b)")
         // One capsule under the pair: its rim is stroked once.
         let strokes = r.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("strokeGradient") }
-        #expect(strokes.count == 1 && strokes[0].contains("linear 205.5,32.0→304.5,32.0"), "\(strokes)")
+        #expect(strokes.count == 1 && strokes[0].contains("linear \(a.minX - 4.5),32.0→304.5,32.0"), "\(strokes)")
     }
 
     @Test func anInlineTitleStartsAfterTheLeadingGlassWhenItCannotBeCentred() {
