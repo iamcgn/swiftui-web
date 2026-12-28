@@ -2030,6 +2030,76 @@ public enum ChartFixtures {
         .padding(16)
     }.platform(.iOS)
 
+    /// More marks on an iPhone (`ios/charts/marks`): an area under a rule without an x axis,
+    /// sideways bars over categories with their labels inside, a pie and a ring.
+    public static let iOSMarks = Fixture("ios/charts/marks", size: CGSize(width: 320, height: 444)) {
+        VStack(spacing: 12) {
+            Chart {
+                ForEach(sales) { sale in
+                    AreaMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                }
+                RuleMark(y: .value("Average", 60)).foregroundStyle(.red)
+            }
+            .chartXAxis(.hidden)
+            .frame(height: 120)
+            .probe("area")
+            Chart(stores) { sale in
+                BarMark(x: .value("Sales", sale.amount), y: .value("Month", sale.month)).cornerRadius(4)
+            }
+            .chartXScale(domain: 0...100)
+            .chartYAxis { AxisMarks(position: .leading) }
+            .frame(height: 140)
+            .probe("sideways")
+            HStack(spacing: 16) {
+                SectorChart(name: "pie")
+                SectorChart(name: "ring", inner: .ratio(0.6), inset: 1.5)
+            }
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// Date axes on an iPhone (`ios/charts/dates`): years, days and hours across the axis.
+    public static let iOSDates = Fixture("ios/charts/dates", size: CGSize(width: 320, height: 416)) {
+        VStack(spacing: 12) {
+            DateSpanChart(from: (2023, 12, 20, 0), to: (2027, 1, 10, 0)).probe("years")
+            DateSpanChart(from: (2026, 1, 6, 0), to: (2026, 1, 18, 0)).probe("days")
+            DateSpanChart(from: (2026, 1, 6, 7), to: (2026, 1, 7, 13)).probe("hours")
+        }
+        .padding(16)
+    }.platform(.iOS)
+
+    /// Charts in the dark on a Mac (`dark/charts`): bars, and lines with a legend.
+    public static let darkCharts = Fixture("dark/charts", size: CGSize(width: 320, height: 380)) {
+        VStack(spacing: 12) {
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .probe("bars")
+            Chart(sales + stores) { sale in
+                LineMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                    .foregroundStyle(by: .value("Kind", sale.kind == "Online" ? "Apple" : "Banana"))
+            }
+            .probe("lines")
+        }
+        .padding(16)
+    }.colorScheme(.dark)
+
+    /// Charts in the dark on an iPhone (`ios/dark/charts`): bars, and lines with a legend.
+    public static let iOSDarkCharts = Fixture("ios/dark/charts", size: CGSize(width: 320, height: 380)) {
+        VStack(spacing: 12) {
+            Chart(sales) { sale in
+                BarMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+            }
+            .probe("bars")
+            Chart(sales + stores) { sale in
+                LineMark(x: .value("Month", sale.month), y: .value("Sales", sale.amount))
+                    .foregroundStyle(by: .value("Kind", sale.kind == "Online" ? "Apple" : "Banana"))
+            }
+            .probe("lines")
+        }
+        .padding(16)
+    }.platform(.iOS).colorScheme(.dark)
+
     /// Axis titles (`charts/titles`): the default places of plain titles, the top and leading
     /// places, a title at a corner, and titles with an alignment and a spacing. The coloured
     /// titles are there to be found in the picture.
@@ -2680,7 +2750,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

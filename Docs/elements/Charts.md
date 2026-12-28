@@ -1222,9 +1222,24 @@ The first charts captured on the simulator, each twice with identical pixels.
 | The default axis title | 11 pt in a 17 pt strip: the second caption style, whose line is 16.5 pt, counted in whole points | 12 pt, its line and 2 pt |
 | A `title2` title above | 33 pt (its 32.5 pt line); a `caption2` title at the leading side 17 pt | the line and 2 pt |
 | A framed title of 24 pt | 24 pt, as on a Mac | the same |
+| The grid's and ticks' dashes | 2 pt on, 2 off (3 and 3 on a Mac) | 3 and 3 |
 
-Ours now: bar 3.38 to 0.47 % of pixels, line 4.72 to 0.76 %, titles 4.97 to 0.37 %. The series
+Ours now: bar 3.38 to 0.00 % of pixels, line 4.72 to 0.35 %, titles 4.97 to 0.06 %. The series
 of `ios/charts/line` are named "Apple" and "Banana", strings the iOS text metrics already
-hold. Everything else about a chart on an iPhone is the Mac's rules unmeasured: the other
-marks, scales, date axes, legends at the sides, annotations, dark mode.
+hold.
+
+More of them (`ios/charts/marks`, `ios/charts/dates`, captured twice, identical): an area
+under a rule with the x axis hidden, sideways bars over categories with the labels inside the
+bands, a pie and a ring, and date axes across years, days and hours follow the Mac's rules
+with the differences above: 0.77 % and 0.02 % of pixels.
+
+In the dark (`ios/dark/charts` on iOS 27.2, `dark/charts` on macOS 27.0.1, 2026-12-28, each
+captured twice, identical): labels and legend text are the secondary label colour ((235, 235, 245)
+at 60 % on an iPhone, white at 55 % on a Mac), the grid the same colours at 15 % and 12 %, the series the dark
+system colours, as ours drew them. A mark without a series is the system's dark blue
+(0, 145, 255) on an iPhone, where ours kept (0, 122, 255); on a Mac it keeps (0, 122, 255)
+in the dark too. Ours: 0.26 % and 0.22 % of pixels.
+
+Not measured on an iPhone: scales and their types, legends at the sides and wrapped,
+annotations, dodging, stacking methods, symbols, plots, a larger Dynamic Type size.
 

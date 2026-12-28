@@ -140,7 +140,7 @@ struct _ChartBody: View {
         let model = self.model
         let annotations = symbolEntries(model)
         let canvas = Canvas { context, size in
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: context, size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, context: context, size: size)
             painter.paint()
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
@@ -211,7 +211,7 @@ struct _ChartBody: View {
         let configuration = configuration, labelFont = labelFont, environment = environment
         let placed = _ChartPlotPlace()
         let axes = Canvas { context, size in
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: context, size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, context: context, size: size)
             painter.layer = .axes
             painter.paint()
         } symbols: {
@@ -220,7 +220,7 @@ struct _ChartBody: View {
         let marks = Canvas { context, size in
             var moved = context
             moved.translateBy(x: -placed.plot.minX, y: -placed.plot.minY)
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: moved, size: placed.chart)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, context: moved, size: placed.chart)
             painter.layer = .marks
             painter.paint()
         } symbols: {
@@ -230,7 +230,7 @@ struct _ChartBody: View {
         let under = [configuration.xAxisStyle, configuration.yAxisStyle].compactMap { $0 }
         let layout = _ChartPlotLayout(placed: placed, underlays: under.count, hasXTitle: titles.contains { $0.id == "axis.x" }, hasYTitle: titles.contains { $0.id == "axis.y" }) { size, titleSizes in
             let recorder = _GraphicsRecorder(environment: environment, textEngine: Runtime.hostTextEngine ?? ZeroTextEngine(), scale: 1)
-            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, context: GraphicsContext(recorder: recorder), size: size)
+            var painter = _ChartPainter(model: model, configuration: configuration, labelFont: labelFont, labelRoom: labelRoom, gridDash: platform.name == "iOS" ? 2 : 3, context: GraphicsContext(recorder: recorder), size: size)
             painter.layer = .none
             painter.titleSizes = titleSizes
             painter.paint()
@@ -305,7 +305,7 @@ struct _ChartBody: View {
     /// the plain colour, then the sizes, all in one run of rows.
     @ViewBuilder
     private func legend(_ model: _ChartModel, column: Bool) -> some View {
-        let plain = AnyShapeStyle(_ChartModel.defaultColor)
+        let plain = AnyShapeStyle(_ChartModel.defaultColor(in: environment))
         let named = Set(model.series.map(\.name))
         let symbols = model.symbolNames.filter { !named.contains($0) }
         let styles = model.styleNames.filter { !named.contains($0) && !symbols.contains($0) }
@@ -579,6 +579,9 @@ package struct _ChartPainter {
     let labelFont: Font
     /// The least room a line of labels takes (`_axisLabelLineHeight`).
     var labelRoom: CGFloat = 14
+    /// The grid's and the ticks' dashes: 3 pt on and 3 off on a Mac, 2 and 2 on an iPhone
+    /// (`ios/charts/bar`).
+    var gridDash: CGFloat = 3
     /// How far the x labels are set down for a line shorter than 14 pt, found by `paint()`.
     var labelDrop: CGFloat = 0
     var context: GraphicsContext
@@ -897,7 +900,7 @@ package struct _ChartPainter {
 
     private func gridStroke(dashed: Bool, custom: StrokeStyle?) -> StrokeStyle {
         if let custom { return custom }
-        return StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : [])
+        return StrokeStyle(lineWidth: 0.5, dash: dashed ? [gridDash, gridDash] : [])
     }
 
     private func xParts(for tick: _Tick, index: Int, count: Int) -> [_AxisPart] {
@@ -969,7 +972,7 @@ package struct _ChartPainter {
         let plot = geometry.plot
         // A tick as it comes is half a point of a darker grey than the grid's, and an x axis's
         // is dashed like its grid lines (measured, `charts/tick-forms`).
-        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [3, 3] : []) }
+        func stroke(_ part: _AxisPart, dashed: Bool) -> StrokeStyle { part.stroke ?? StrokeStyle(lineWidth: 0.5, dash: dashed ? [gridDash, gridDash] : []) }
         if configuration.xAxis.visibility != .hidden, configuration.xAxis.marks?.first != nil {
             let count = model.x.ticks.count
             let block = geometry.xLabelsVisible ? geometry.xLabelBlock : 0
@@ -999,7 +1002,7 @@ package struct _ChartPainter {
                 // The tick's dashes carry on from the grid line's, counted from the plot's top
                 // (`charts/band-label-options`).
                 var style = stroke(part, dashed: true)
-                if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 6) }
+                if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 2 * gridDash) }
                 context.stroke(line, with: .color(part.color ?? Self.tickColor), style: style)
             }
         }
@@ -1241,7 +1244,7 @@ package struct _ChartPainter {
 
     private func shading(_ r: _MarkRecord) -> GraphicsContext.Shading {
         if let style = r.style { return .style(style) }
-        return .color(_ChartModel.defaultColor)
+        return .color(_ChartModel.defaultColor(in: context.environment))
     }
 
     /// Runs a mark's drawing with the mark's opacity, shadow, blur and, for a mark with a

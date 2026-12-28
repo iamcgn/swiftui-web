@@ -217,6 +217,12 @@ package struct _ChartModel {
     package static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
     /// Marks without a series paint Swift Charts' own blue (0, 122, 255), not the system's.
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
+    /// In the dark on an iPhone they paint the system's blue, as the first series does
+    /// (`ios/dark/charts`: bars without a series are (0, 145, 255)); on a Mac they keep
+    /// (0, 122, 255) in the dark (`dark/charts`).
+    package static func defaultColor(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark && environment.platformProfile.name == "iOS" ? .blue : defaultColor
+    }
 
     /// The calendar the chart's dates are read in: the environment's in a view, else
     /// `_Scale.defaultCalendar`.
