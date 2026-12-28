@@ -851,6 +851,8 @@ extension TextMetricsRequests {
         for string in ["Account", "Preferences", "Fruit"] {
             requests.append(TextMetricRequest(string, .style("body", weight: "medium")))
         }
+        // The titles of toolbar buttons in the cancellation and confirmation placements, drawn in medium.
+        for string in ["Dismiss", "Save"] { requests.append(TextMetricRequest(string, .style("body", weight: "medium"))) }
         requests.append(TextMetricRequest("Settings", .style("headline")))
         // The navigation bar of a pushed screen (ios/nav/push*): its title and the back button's label.
         requests.append(TextMetricRequest("Detail", .style("headline")))
