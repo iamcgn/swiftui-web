@@ -996,8 +996,10 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
     /// An iOS stepper in a list row is its label's line, but its capsule keeps its full height
     /// centred on it: a press on the capsule's part past the line still presses it (#1153).
     override package func contains(_ point: CGPoint) -> Bool {
-        guard environment.platformProfile.isIOS, frame.height < PlatformMetrics.stepperSize.height else { return super.contains(point) }
-        let height = PlatformMetrics.stepperSize.height
+        // The node's own profile's metrics: a press is hit-tested outside any layout pass, where
+        // `PlatformMetrics` reads the default profile's.
+        let height = environment.platformProfile.metrics.stepperSize.height
+        guard environment.platformProfile.isIOS, frame.height < height else { return super.contains(point) }
         return CGRect(x: 0, y: (frame.height - height) / 2, width: frame.width, height: height).contains(point)
     }
 

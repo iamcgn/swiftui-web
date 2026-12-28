@@ -57,25 +57,10 @@ import SwiftUIWebHeadless
         for y in [frame.minY - 2, frame.midY, frame.maxY + 2] {
             let point = CGPoint(x: plusX, y: y)
             let hit = runtime.interactiveNode(at: point)
-            #expect(hit is StepperControlNode, "at \(y) in \(frame): \(hit.map { String(describing: type(of: $0)) } ?? "nothing"), path \(hitPath(runtime, point))")
+            #expect(hit is StepperControlNode, "at \(y) in \(frame): \(hit.map { String(describing: type(of: $0)) } ?? "nothing")")
             runtime.pointerDown(at: point); runtime.pointerUp(at: point)
         }
         #expect(quantity.value == 6, "\(quantity.value)")
-    }
-
-    /// The nodes a hit test passes on the way down, with each one's frame and whether it
-    /// clips the hit, for a failure's message.
-    private func hitPath(_ runtime: Runtime, _ point: CGPoint) -> String {
-        guard let control = runtime.root.descendants(where: { $0 is StepperControlNode }).first else { return "no stepper" }
-        var chain: [ViewNode] = []
-        var current: ViewNode? = control
-        while let node = current { chain.append(node); current = node.parent }
-        return chain.reversed().map { node in
-            let origin = node.frameInRoot.origin
-            let local = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
-            let reaches = node.hitTest(local, where: { $0 is StepperControlNode }) != nil
-            return "\(node.nodeDescription)[\(node.frame) clips:\(node.clipsHitTesting) contains:\(node.contains(local)) reaches:\(reaches)]"
-        }.joined(separator: " > ")
     }
 
     @Test func theMacStepperStillDimsWhenDisabled() {
