@@ -175,16 +175,18 @@ line above.
   descent rounded up to the whole point. So a title at 21 pt is 31.5 tall and at 20.5 pt 32
   (ascent 23.59 → 24, descent 7.07 → 8). Asked of SwiftUI's layout at every quarter point from
   each style's size down to 3 pt: all eleven styles, bold title and body, semibold title3, 757
-  sizes, all agree, the natural sizes included (bold title3's 23 pt line is this rule).
+  sizes, and the eleven styles in the rounded, serif and monospaced designs with those
+  designs' own ascent and descent, 1545 sizes: all agree, the natural sizes included (bold
+  title3's 23 pt line and the monospaced title3's are this rule).
 - **iOS**: the baseline is the scaled ascent rounded to the half point and the height the
   scaled line rounded up to the half point, at every size; 32 fitted sizes per style on the
   27.2 simulator (two captures) agree with one ascent and line ratio per style
   (`SystemFontMetricsTables.iOSTextStyleFaces`).
 
 `text/fit` reads 0.53 % with it (2.78 % before the fitted sizes and this line). Not measured:
-shrunk styles in the rounded, serif and monospaced designs and at another Dynamic Type
-category (they keep the plain line), weights other than regular on iOS, and wrapped shrunk
-text.
+a shrunk style at another Dynamic Type category (it keeps the plain line), weights other than
+the style's own in the serif and monospaced designs and other than regular on iOS, the designs
+on iOS, and wrapped shrunk text.
 
 Implementation (`TextLayouter.layout`): the plain layout first; when it truncates and tightening
 is allowed, the single-line case tries the exact tightening it needs (if ≤ 1/72 em per

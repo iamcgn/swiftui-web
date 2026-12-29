@@ -113,7 +113,7 @@ public enum SystemFontMetricsTables {
 
     public static func systemFontMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         var metrics = defaultDesignMetrics(for: font)
-        if font.family == "system-serif", font.textStyle == nil, font.profile != "iOS", let serif = macOSSerifPointSizeLines[font.size] {
+        if font.family == "system-serif", font.textStyle == nil, font.shrunkStyle == nil, font.profile != "iOS", let serif = macOSSerifPointSizeLines[font.size] {
             metrics.lineHeight = serif.lineHeight
             metrics.baseline = serif.baseline
             metrics.linePitch = serif.lineHeight
@@ -152,6 +152,37 @@ public enum SystemFontMetricsTables {
         .caption2: (size: 10, line: 14.77734375, ascents: [11.383332, 11.380473, 11.374763, 11.368359, 11.362668, 11.356983, 11.328644, 11.292796, 11.280714]),
     ]
 
+    /// The same for the serif and monospaced designs, at each style's own weight: (ascent plus
+    /// descent, ascent). The rounded design has the default design's.
+    static let macOSTextStyleDesignFaces: [String: [FontTextStyle: (line: CGFloat, ascent: CGFloat)]] = [
+        "system-serif": [
+            .largeTitle: (38.02734375, 28.425515),
+            .title: (33.25390625, 24.857361),
+            .title2: (25.287109375000004, 18.902164),
+            .title3: (21.900390625, 16.370585),
+            .headline: (18.513671874999996, 13.811859),
+            .subheadline: (16.126953125000004, 12.054929),
+            .body: (18.513671875, 13.839006),
+            .callout: (17.3203125, 12.946968),
+            .footnote: (14.933593750000002, 11.162891),
+            .caption: (14.933593750000002, 11.162891),
+            .caption2: (14.93359375, 11.157408),
+        ],
+        "system-monospaced": [
+            .largeTitle: (37.62109375, 28.849524),
+            .title: (32.91015625, 25.236968),
+            .title2: (25.021484374999996, 19.187584),
+            .title3: (21.666015624999996, 16.614462),
+            .headline: (18.310546875, 14.014362),
+            .subheadline: (15.955078125, 12.235062),
+            .body: (18.310546874999996, 14.041340),
+            .callout: (17.132812499999996, 13.138201),
+            .footnote: (14.77734375, 11.331923),
+            .caption: (14.77734375, 11.331923),
+            .caption2: (14.777343749999998, 11.326190),
+        ],
+    ]
+
     /// An iPhone text style's first baseline and line as fractions of its size, fitted to 32
     /// shrunk sizes per style (`minimumScaleFactor`, iOS 27.2 simulator, two captures,
     /// 2026-12-29): every measured size agrees with one pair. Regular weights only.
@@ -171,7 +202,8 @@ public enum SystemFontMetricsTables {
     /// ascent was rounded up, it is the baseline plus the descent rounded up to the whole point
     /// (title at 20.5 pt: ascent 23.59 → 24, descent 7.07 → 8, 32 tall, where 21 pt is 31.5).
     /// SwiftUI's layout asked for every quarter point from the style's size down to 3 pt, all
-    /// eleven styles plus bold title and body and semibold title3, 757 sizes, all agree (macOS
+    /// eleven styles plus bold title and body and semibold title3, 757 sizes, and the eleven
+    /// styles in the rounded, serif and monospaced designs, 1545 sizes, all agree (macOS
     /// 27.0.1, 2026-12-29); the same rule gives the natural lines, bold title3's 23 included.
     ///
     /// On an iPhone the baseline is the scaled ascent rounded to the half point and the height
@@ -180,16 +212,19 @@ public enum SystemFontMetricsTables {
         guard let style = font.shrunkStyle, font.size > 0 else { return nil }
         func halfUp(_ value: CGFloat) -> CGFloat { (value * 2 - 1e-6).rounded(.up) / 2 }
         if font.profile == "iOS" {
-            guard let face = iOSTextStyleFaces[style] else { return nil }
+            guard font.family == "system", let face = iOSTextStyleFaces[style] else { return nil }
             return (halfUp(face.line * font.size), (face.ascent * font.size * 2).rounded() / 2)
         }
         guard let face = macOSTextStyleFaces[style] else { return nil }
         let scale = font.size / face.size
-        let index = min(max(Int((CGFloat(font.weight.value) / 100).rounded()) - 1, 0), face.ascents.count - 1)
-        let ascent = face.ascents[index] * scale, descent = (face.line - face.ascents[index]) * scale
+        var line = face.line
+        var ascent = face.ascents[min(max(Int((CGFloat(font.weight.value) / 100).rounded()) - 1, 0), face.ascents.count - 1)]
+        if let design = macOSTextStyleDesignFaces[font.family]?[style] { (line, ascent) = design }
+        ascent *= scale
+        let descent = line * scale - ascent
         let baseline = ascent.rounded()
         if font.size <= 21, ascent < baseline { return (baseline + (descent - 1e-6).rounded(.up), baseline) }
-        return (halfUp(face.line * scale), baseline)
+        return (halfUp(line * scale), baseline)
     }
 
     private static func defaultDesignMetrics(for font: ResolvedFont) -> SystemFontMetrics {

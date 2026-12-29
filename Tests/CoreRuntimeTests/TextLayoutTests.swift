@@ -237,6 +237,13 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(line(.title2, 17, 13.25) == (20, 15))
         #expect(line(.largeTitle, 26, 24.75) == (36, 28))
         #expect(line(.title, 22, 17.25, weight: .bold) == (27, 20))
+        // The serif and monospaced designs have their own ascent and descent.
+        func designed(_ family: String, _ style: FontTextStyle, _ natural: CGFloat, _ size: CGFloat) -> (CGFloat, CGFloat) {
+            let m = SystemFontMetricsTables.systemFontMetrics(for: ResolvedFont(family: family, size: natural, weight: .regular, italic: false, textStyle: style).scaled(by: size / natural))
+            return (m.lineHeight, m.baseline)
+        }
+        #expect(designed("system-serif", .title, 22, 21) == (33, 24))
+        #expect(designed("system-monospaced", .body, 13, 10) == (15, 11))
         // An iPhone rounds both to the half point.
         #expect(line(.largeTitle, 34, 33.25, profile: "iOS") == (48, 36))
         #expect(line(.title, 28, 26.75, profile: "iOS") == (40, 30))

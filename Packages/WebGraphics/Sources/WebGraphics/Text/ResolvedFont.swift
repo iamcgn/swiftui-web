@@ -83,7 +83,7 @@ extension ResolvedFont {
         copy.size = size * factor
         // The metrics follow the scaled size, not the style's natural line (a shrunk title is
         // not 33 tall), but they are the style's own ascent and descent at that size.
-        if let textStyle, sizeCategory == nil, family == "system" { copy.shrunkStyle = textStyle }
+        if let textStyle, sizeCategory == nil, family.hasPrefix("system") { copy.shrunkStyle = textStyle }
         copy.textStyle = nil
         return copy
     }
