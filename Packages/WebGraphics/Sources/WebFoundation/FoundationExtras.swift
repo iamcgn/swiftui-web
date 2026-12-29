@@ -118,6 +118,7 @@ public final class JSONSerialization {
         case .null: return NSNull()
         case .bool(let flag): return flag
         case .integer(let integer): return Int(integer)
+        case .unsigned(let integer): return integer
         case .number(let number): return number
         case .string(let string): return string
         case .array(let box): return box.items.map(value(from:))

@@ -165,6 +165,10 @@ public final class Runtime {
     /// their animation's clock.
     package var pendingAnimationCompletions: [_AnimationCompletion] = []
     package var activeAnimationCompletions: [(entry: _AnimationCompletion, animation: Animation?, start: Double)] = []
+    /// The nodes each completion's transaction invalidated: a `.removed` completion waits while
+    /// a view under them still animates, as when a later transaction retargets the same
+    /// property (#1029).
+    package var animationCompletionScopes: [ObjectIdentifier: [WeakNode]] = [:]
     /// The platform whose look the tree reproduces, set by hosts (the canvas host picks iOS on a
     /// touch device, macOS elsewhere; `Docs/elements/iOS.md`). A subtree can still select the
     /// other one through the `platformProfile` environment value.
@@ -227,6 +231,9 @@ public final class Runtime {
     package var _imageLoader: (any _ImageLoading)?
     /// `AsyncImage` views per URL still mounted (cancellation on the last unmount).
     package var imageLoadUses: [String: Int] = [:]
+    /// Loads that `AsyncImage(request:)` and `asyncImageURLSession(_:)` run through a URL
+    /// session, by request and session (API/AsyncImage.swift).
+    package var requestedImages: [RequestedImageKey: RequestedImageLoad] = [:]
     /// The host's rasteriser for recorded drawings (`UIImage.pngData()` inside a representable;
     /// hosted trees take it from the runtime).
     public var imageRasterizer: ImageRasterizer?

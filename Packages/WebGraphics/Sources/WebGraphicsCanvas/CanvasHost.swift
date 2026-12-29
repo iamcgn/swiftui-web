@@ -523,20 +523,20 @@ public final class CanvasSceneHost {
             _ = e.preventDefault?()
             self.endWheelPinch()
             self.gesturePinch = true
-            self.scene.pinch(.began, scale: 1, rotation: 0, at: self.clientPoint(of: e), time: self.seconds(of: e))
+            self.scene.pinch(.began, scale: 1, rotation: 0, at: self.clientPoint(of: e), time: self.seconds(of: e), directTouch: false)
             self.scheduleFrame()
         }
         on(canvas, "gesturechange") { [weak self] e in
             guard let self, self.gesturePinch else { return }
             _ = e.preventDefault?()
-            self.scene.pinch(.changed, scale: e.scale.number ?? 1, rotation: (e.rotation.number ?? 0) * .pi / 180, at: self.clientPoint(of: e), time: self.seconds(of: e))
+            self.scene.pinch(.changed, scale: e.scale.number ?? 1, rotation: (e.rotation.number ?? 0) * .pi / 180, at: self.clientPoint(of: e), time: self.seconds(of: e), directTouch: false)
             self.scheduleFrame()
         }
         on(canvas, "gestureend") { [weak self] e in
             guard let self, self.gesturePinch else { return }
             _ = e.preventDefault?()
             self.gesturePinch = false
-            self.scene.pinch(.ended, scale: e.scale.number ?? 1, rotation: (e.rotation.number ?? 0) * .pi / 180, at: self.clientPoint(of: e), time: self.seconds(of: e))
+            self.scene.pinch(.ended, scale: e.scale.number ?? 1, rotation: (e.rotation.number ?? 0) * .pi / 180, at: self.clientPoint(of: e), time: self.seconds(of: e), directTouch: false)
             self.scheduleFrame()
         }
         // Wheel deltas are consumed here (non-passive, so the page does not scroll too): pixel
@@ -635,11 +635,11 @@ public final class CanvasSceneHost {
         if wheelPinchScale == nil {
             wheelPinchScale = 1
             wheelPinchPoint = point
-            scene.pinch(.began, scale: 1, rotation: 0, at: point, time: time)
+            scene.pinch(.began, scale: 1, rotation: 0, at: point, time: time, directTouch: false)
         }
         let scale = (wheelPinchScale ?? 1) * _exp(-(e.deltaY.number ?? 0) / 100)
         wheelPinchScale = scale
-        scene.pinch(.changed, scale: scale, rotation: 0, at: wheelPinchPoint, time: time)
+        scene.pinch(.changed, scale: scale, rotation: 0, at: wheelPinchPoint, time: time, directTouch: false)
         scheduleFrame()
         wheelPinchGeneration += 1
         let generation = wheelPinchGeneration
@@ -658,7 +658,7 @@ public final class CanvasSceneHost {
         guard let scale = wheelPinchScale else { return }
         wheelPinchScale = nil
         wheelPinchGeneration += 1
-        scene.pinch(.ended, scale: scale, rotation: 0, at: wheelPinchPoint, time: now)
+        scene.pinch(.ended, scale: scale, rotation: 0, at: wheelPinchPoint, time: now, directTouch: false)
         scheduleFrame()
     }
 
@@ -686,7 +686,7 @@ public final class CanvasSceneHost {
         scene.pointerUp(at: CGPoint(x: -1, y: -1), time: seconds(of: e))
         touchPinch = (max(geometry.distance, 1), geometry.angle)
         touchPinchLast = (1, 0)
-        scene.pinch(.began, scale: 1, rotation: 0, at: geometry.centre, time: seconds(of: e))
+        scene.pinch(.began, scale: 1, rotation: 0, at: geometry.centre, time: seconds(of: e), directTouch: true)
         scheduleFrame()
         return true
     }
@@ -701,7 +701,7 @@ public final class CanvasSceneHost {
         while rotation > .pi { rotation -= 2 * .pi }
         while rotation < -.pi { rotation += 2 * .pi }
         touchPinchLast = (geometry.distance / start.distance, rotation)
-        scene.pinch(.changed, scale: touchPinchLast.scale, rotation: touchPinchLast.rotation, at: geometry.centre, time: seconds(of: e))
+        scene.pinch(.changed, scale: touchPinchLast.scale, rotation: touchPinchLast.rotation, at: geometry.centre, time: seconds(of: e), directTouch: true)
         scheduleFrame()
         return true
     }
@@ -715,7 +715,7 @@ public final class CanvasSceneHost {
         if touchPinch != nil {
             touchPinch = nil
             touchesAfterPinch = !touches.isEmpty
-            scene.pinch(.ended, scale: touchPinchLast.scale, rotation: touchPinchLast.rotation, at: centre, time: seconds(of: e))
+            scene.pinch(.ended, scale: touchPinchLast.scale, rotation: touchPinchLast.rotation, at: centre, time: seconds(of: e), directTouch: true)
             scheduleFrame()
             return true
         }

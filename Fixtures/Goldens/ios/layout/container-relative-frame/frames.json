@@ -1,0 +1,225 @@
+{
+  "fixture" : "ios\/layout\/container-relative-frame",
+  "frames" : {
+    "aligned" : {
+      "height" : 20,
+      "width" : 400,
+      "x" : 10,
+      "y" : 215
+    },
+    "alignedInner" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 380,
+      "y" : 215
+    },
+    "alignments" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 150,
+      "y" : 215
+    },
+    "both" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 20,
+      "y" : 215
+    },
+    "bothHalf" : {
+      "height" : 40,
+      "width" : 0,
+      "x" : 80,
+      "y" : 215
+    },
+    "closure" : {
+      "height" : 20,
+      "width" : 128,
+      "x" : 360,
+      "y" : 137
+    },
+    "margin0" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 60,
+      "y" : 163
+    },
+    "margin1" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 205,
+      "y" : 163
+    },
+    "margin2" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 350,
+      "y" : 163
+    },
+    "margins" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 163
+    },
+    "narrowParent" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 100,
+      "y" : 301
+    },
+    "pad0" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 60,
+      "y" : 189
+    },
+    "pad1" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 205,
+      "y" : 189
+    },
+    "pad2" : {
+      "height" : 20,
+      "width" : 135,
+      "x" : 350,
+      "y" : 189
+    },
+    "padded" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 189
+    },
+    "quarter" : {
+      "height" : 40,
+      "width" : 50,
+      "x" : 280,
+      "y" : 215
+    },
+    "rootHalf" : {
+      "height" : 10,
+      "width" : 200,
+      "x" : 100,
+      "y" : 69
+    },
+    "rootSpan" : {
+      "height" : 10,
+      "width" : 298,
+      "x" : 51,
+      "y" : 301
+    },
+    "span0" : {
+      "height" : 20,
+      "width" : 155,
+      "x" : 40,
+      "y" : 111
+    },
+    "span1" : {
+      "height" : 20,
+      "width" : 155,
+      "x" : 205,
+      "y" : 111
+    },
+    "span2" : {
+      "height" : 20,
+      "width" : 155,
+      "x" : 370,
+      "y" : 111
+    },
+    "span3" : {
+      "height" : 20,
+      "width" : 155,
+      "x" : 535,
+      "y" : 111
+    },
+    "spans" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 111
+    },
+    "stack" : {
+      "height" : 242,
+      "width" : 360,
+      "x" : 20,
+      "y" : 69
+    },
+    "third0" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 40,
+      "y" : 85
+    },
+    "third1" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 150,
+      "y" : 85
+    },
+    "third2" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 260,
+      "y" : 85
+    },
+    "third3" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 370,
+      "y" : 85
+    },
+    "third4" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 480,
+      "y" : 85
+    },
+    "third5" : {
+      "height" : 20,
+      "width" : 100,
+      "x" : 590,
+      "y" : 85
+    },
+    "thirds" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 85
+    },
+    "twoAxes" : {
+      "height" : 80,
+      "width" : 100,
+      "x" : 280,
+      "y" : 215
+    },
+    "verticalInner" : {
+      "height" : 20,
+      "width" : 30,
+      "x" : 195,
+      "y" : 303
+    },
+    "verticalOnly" : {
+      "height" : 80,
+      "width" : 30,
+      "x" : 195,
+      "y" : 243
+    },
+    "whole" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 137
+    },
+    "wholes" : {
+      "height" : 20,
+      "width" : 320,
+      "x" : 40,
+      "y" : 137
+    }
+  },
+  "size" : {
+    "height" : 380,
+    "width" : 400
+  }
+}

@@ -147,6 +147,12 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         set { layer.isHidden = newValue; superview?.hiddenChildDidChange() }
     }
     open var isOpaque = true
+    /// How many pixels the view's content has per point: its layer's contents scale, which is the
+    /// screen's scale unless the app sets another.
+    open var contentScaleFactor: CGFloat {
+        get { layer.contentsScale }
+        set { layer.contentsScale = newValue }
+    }
     open var clipsToBounds: Bool {
         get { layer.masksToBounds }
         set { layer.masksToBounds = newValue }
@@ -679,9 +685,9 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     #if canImport(ObjectiveC)
     /// `@objc`, as the layer delegate's requirement is, so `#selector(display(_:))` names it
     /// (Gifu's image view asks whether UIImageView responds to it before calling super).
-    @objc open func display(_ layer: CALayer) {}
+    @objc open func display(_ layer: CALayer) { CALayer.delegateDisplayDeclined = true }
     #else
-    open func display(_ layer: CALayer) {}
+    open func display(_ layer: CALayer) { CALayer.delegateDisplayDeclined = true }
     #endif
 
     /// Renders the view and its subviews into the current graphics context at `rect` (a

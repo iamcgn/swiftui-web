@@ -23,11 +23,15 @@ package final class ViewThatFitsNode<Content: View>: LayoutNode<ViewThatFits<Con
     package var candidates: [ViewNode] { content.layoutChildren }
 
     /// The first candidate whose ideal size fits the proposal on the constrained axes (an
-    /// unproposed axis always fits), else the last.
+    /// unproposed axis always fits), else the last. A candidate is measured at its ideal size
+    /// on those axes and at the proposal on the other, so a 2:1 shape measured for a width
+    /// keeps the height it is offered (#1001).
     package func choose(for proposal: ProposedViewSize) -> ViewNode? {
         let candidates = candidates
+        let measuring = ProposedViewSize(width: view.axes.contains(.horizontal) ? nil : proposal.width,
+                                         height: view.axes.contains(.vertical) ? nil : proposal.height)
         for candidate in candidates {
-            let ideal = candidate.sizeThatFits(.unspecified)
+            let ideal = candidate.sizeThatFits(measuring)
             let fitsWidth = !view.axes.contains(.horizontal) || proposal.width.map { !$0.isFinite || ideal.width <= $0 + 0.001 } ?? true
             let fitsHeight = !view.axes.contains(.vertical) || proposal.height.map { !$0.isFinite || ideal.height <= $0 + 0.001 } ?? true
             if fitsWidth && fitsHeight { return candidate }

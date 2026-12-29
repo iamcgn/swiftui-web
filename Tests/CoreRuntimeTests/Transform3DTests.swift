@@ -212,6 +212,21 @@ private struct Skewed: View {
         press(30, 0); #expect(counter.taps == 2)
     }
 
+    /// #1151: a view with a corner behind the eye is not drawn, so it takes no press either,
+    /// and the press goes on to what is drawn beneath it.
+    @Test func aViewNotDrawnThroughItsPerspectiveIsNotHit() {
+        let card = Counter(), under = Counter()
+        let runtime = runtime(ZStack {
+            Button(action: { under.taps += 1 }) { Color.blue.frame(width: 100, height: 100) }.buttonStyle(.plain)
+            Button(action: { card.taps += 1 }) { Color.red.frame(width: 100, height: 100) }.buttonStyle(.plain)
+                .rotation3DEffect(.degrees(70), axis: (x: 0, y: 1, z: 0), perspective: 2.2)
+        }._probe("stack"))
+        let frame = runtime.probeFrames["stack"]!
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        runtime.pointerDown(at: point); runtime.pointerUp(at: point)
+        #expect(card.taps == 0 && under.taps == 1, "card \(card.taps), under \(under.taps)")
+    }
+
     @Test func geometryEffectsAnimateTheirData() {
         let model = Model()
         let runtime = runtime(Skewed(model: model))

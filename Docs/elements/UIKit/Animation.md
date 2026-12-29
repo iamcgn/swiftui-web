@@ -64,7 +64,10 @@ changes animate implicitly over the transaction's duration (0.25 s by default); 
 backing layer animates only inside `UIView.animate`, as in UIKit. Changes made outside any
 transaction join an implicit one the scene commits at its next frame. A standalone layer
 animates implicitly only once it has been painted (committed): one added and configured in the
-same transaction shows its values at once, as Core Animation's does (2026-10-09).
+same transaction shows its values at once, as Core Animation's does (2026-10-09). The
+completion block runs once every animation the transaction added has ended or been removed:
+its implicit animations, those its changes' actions run, those added with `add(_:forKey:)`
+while it was open, and those of transactions nested in it (2026-12-29).
 
 Each animation becomes entries in a scene group, every entry with its own window of the
 group's cycle, curve and optional keyframes (2026-10-09). A keyframe animation passes through
@@ -173,6 +176,22 @@ matrix after the parts. A `byValue` is a change read against nothing, so `positi
 the model's y. A spinner's `transform.rotation.z` from 0 to 2π
 stands at a quarter turn a quarter of the way in, and a flip about y from 0 to π is turned 45°
 (in depth, drawn through a projection under perspective) a quarter of the way.
+
+## Value functions (2026-12-28)
+
+A `transform` animation can take numbers instead of transforms when its `valueFunction` is set
+(`CAValueFunction(name: .rotateZ)`). The numbers interpolate, and the function turns each
+result into the transform the layer is drawn with, so `rotateZ` from 0 to 2π spins all the way
+round. All eleven of Core Animation's functions are there: `rotateX`, `rotateY` and `rotateZ`
+take an angle in radians; `scaleX`, `scaleY`, `scaleZ`, `translateX`, `translateY` and
+`translateZ` take one number; `scale` takes three numbers (or one for all three axes), and
+`translate` takes up to three, with missing ones read as 0.
+
+The function works for `CABasicAnimation` (`fromValue`, `toValue` and `byValue`, which adds its
+turn, translation or scale to the start) and for `CAKeyframeAnimation`'s `values`. The
+function's transform replaces the layer's own transform while the animation runs, as on iOS.
+When `fromValue` or `toValue` is missing, the layer's own transform is split into its turns,
+scales and translation, so the given end interpolates against those parts.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
@@ -327,6 +346,15 @@ straight lines, even in the cubic modes.
 A layer's `shadowRadius`, `shadowOffset` and `shadowColor` animate too, explicitly and
 implicitly, like `shadowOpacity`: the painted shadow takes the presented blur, offset and
 colour. An offset value can be a `CGSize` or a `CGPoint`.
+
+## Gradients (2026-12-28)
+
+A gradient layer's `colors`, `locations`, `startPoint` and `endPoint` animate, explicitly
+under those keys and implicitly on a committed standalone gradient layer. Lists of the same
+length move element by element, so a shimmer that animates the locations from `[0, 0.1, 0.2]`
+to `[0.8, 0.9, 1]` sweeps its band across the layer. Lists of different lengths show the start
+until the animation ends. A layer with no `locations` animates from or to its evenly spread
+stops. Colours can be `CGColor`s or `UIColor`s, and locations any kind of number.
 
 ## UIViewPropertyAnimator (2026-09-11)
 

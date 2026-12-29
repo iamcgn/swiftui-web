@@ -395,8 +395,16 @@ struct _IOSSearchBarView: View {
     let source: SearchSource
     let presented: Bool
     @FocusState private var focused: Bool
+    @Environment(\.layoutDirection) private var layoutDirection
 
     private var text: String { source.text.wrappedValue }
+    /// Right to left the bar is the mirror of the left-to-right one (the magnifier at the
+    /// field's right, the clear circle at its left, the cancel circle on the left), and the
+    /// text ends beside the magnifier with the caret after it. Measured with the system's
+    /// right-to-left setting; a direction forced through the environment alone, as the
+    /// `ios/search/rtl` goldens are captured, leaves UIKit's field unmirrored, which is not
+    /// followed here (Docs/elements/Layout.md).
+    private var rightToLeft: Bool { layoutDirection == .rightToLeft }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -447,6 +455,7 @@ struct _IOSSearchBarView: View {
             }
             source.textField(source.prompt ?? "Search")
                 .textFieldStyle(.plain)
+                .environment(\._textFieldEndsAtRightEdge, rightToLeft)
                 .font(.body)
                 .focused($focused)
                 .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)

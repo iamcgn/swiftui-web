@@ -69,6 +69,8 @@ package final class ContainerRelativeFrameNode<Content: View>: UnaryLayoutModifi
                 let size = container.relativeFrameContainerSize, axes = container.relativeFrameAxes
                 return CGSize(width: axes.contains(.horizontal) ? size.width : 0, height: axes.contains(.vertical) ? size.height : 0)
             }
+            // An iOS sheet's content is relative to the sheet (ios/sheet/container-relative).
+            if let sheet = current as? PresentationNode, let size = sheet.relativeFrameSize { return size }
             node = current.parent
         }
         let window = runtime.layoutSize, insets = runtime.safeAreaInsets

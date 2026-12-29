@@ -644,6 +644,37 @@ package func _sectionIndexSlots(count: Int, height: CGFloat) -> [_SectionIndexSl
     return result
 }
 
+/// The label a drag at `y` down the index's column picks: a shown label's own entry picks it,
+/// as a tap does, and a bullet picks among the labels it stands for, in proportion to how far
+/// down it the finger is (#1203). Above or below the column, the first or last label.
+package func _sectionIndexEntry(at y: CGFloat, slots: [_SectionIndexSlot], count: Int) -> Int {
+    guard count > 0, !slots.isEmpty else { return 0 }
+    var top: CGFloat = 0
+    for (position, slot) in slots.enumerated() {
+        let height = slot == .bullet ? _ListSectionIndex.bulletHeight : _ListSectionIndex.entryHeight
+        defer { top += height }
+        guard y < top + height || position == slots.count - 1 else { continue }
+        if y < top, position == 0 { return 0 }
+        switch slot {
+        case .title(let index):
+            return index
+        case .bullet:
+            // The labels between the shown ones around this run of bullets, shared out among them.
+            var before = position - 1, after = position + 1
+            while before > 0, slots[before] == .bullet { before -= 1 }
+            while after < slots.count - 1, slots[after] == .bullet { after += 1 }
+            guard case .title(let first) = slots[before], case .title(let last) = slots[after] else { return 0 }
+            let bullets = after - before - 1, hidden = last - first - 1
+            guard hidden > 0 else { return first }
+            let share = Double(hidden) / Double(bullets)
+            let fraction = Double(min(max((y - top) / height, 0), 0.999_999))
+            let index = first + 1 + Int((Double(position - before - 1) * share + fraction * share).rounded(.down))
+            return min(max(index, first + 1), last - 1)
+        }
+    }
+    return count - 1
+}
+
 /// iOS 26's section index: the sections' labels down the list's trailing edge in the tint, each
 /// a target that scrolls the list to its section, and a drag along the column scrolls to the
 /// section under the finger as it moves. Measured on the iOS 27 simulator
@@ -692,8 +723,7 @@ struct _ListSectionIndex: View {
                 guard !slots.isEmpty else { return }
                 // The finger's place down the column picks among every label, shown or not
                 // (unmeasured: the harness cannot touch the index).
-                let fraction = total > 0 ? drag.location.y / total : 0
-                let index = Int((fraction * CGFloat(entries.count)).rounded(.down))
+                let index = _sectionIndexEntry(at: drag.location.y, slots: slots, count: entries.count)
                 link.rows?.scrollToIndexedSection(entries[min(max(0, index), entries.count - 1)])
             })
             .frame(width: Self.columnWidth, height: total)

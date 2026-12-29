@@ -266,6 +266,10 @@ extension CALayer {
         case .shadowRadius: return .scalar(Double(shadowRadius))
         case .shadowOffset: return .point(CGPoint(x: shadowOffset.width, y: shadowOffset.height))
         case .shadowColor: return .color(shadowColor.flatMap { RGBA(cgColor: $0) })
+        case .colors: return .colors(((self as? CAGradientLayer)?.colors ?? []).compactMap { RGBA(cgColor: $0) })
+        case .locations: return .numbers((self as? CAGradientLayer)?.stops.map(\.location) ?? [])
+        case .startPoint: return .point((self as? CAGradientLayer)?.startPoint ?? CGPoint(x: 0.5, y: 0))
+        case .endPoint: return .point((self as? CAGradientLayer)?.endPoint ?? CGPoint(x: 0.5, y: 1))
         case .transitionProgress: return .scalar(1)
         }
     }
@@ -291,6 +295,10 @@ extension CALayer {
         case .shadowRadius: shadowRadius = CGFloat(value.scalar)
         case .shadowOffset: shadowOffset = CGSize(width: value.point.x, height: value.point.y)
         case .shadowColor: shadowColor = value.color.map { $0.cgColor }
+        case .colors: (self as? CAGradientLayer)?.colors = value.colors.isEmpty ? nil : value.colors.map { $0.cgColor }
+        case .locations: (self as? CAGradientLayer)?.locations = value.numbers.isEmpty ? nil : value.numbers
+        case .startPoint: (self as? CAGradientLayer)?.startPoint = value.point
+        case .endPoint: (self as? CAGradientLayer)?.endPoint = value.point
         case .transitionProgress: break
         }
     }

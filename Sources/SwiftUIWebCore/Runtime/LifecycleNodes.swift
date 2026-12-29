@@ -83,20 +83,35 @@ package final class TaskNode<Content: View>: TypedNode<ModifiedContent<Content, 
 package final class OnReceiveNode<Content: View>: TypedNode<ModifiedContent<Content, _OnReceiveModifier>> {
     package private(set) var child: TypedNode<Content>!
     private var cancellable: AnyCancellable?
+    private let relay: _OnReceiveRelay
+    private var identity: ObjectIdentifier?
 
     init(_ context: _NodeContext<ModifiedContent<Content, _OnReceiveModifier>>) {
+        relay = _OnReceiveRelay(perform: context.view.modifier.perform)
+        identity = context.view.modifier.identity
         super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
         child = Content._makeNode(_NodeContext(view: context.view.content, parent: self, environment: context.environment))
         let subscribe = context.view.modifier.subscribe
+        let relay = self.relay
         runtime.scheduler.enqueue { [weak self] in
             guard let self, self.isMounted, self.cancellable == nil else { return }
-            self.cancellable = subscribe()
+            self.cancellable = subscribe(relay)
         }
     }
 
+    /// The newest action takes the values from here on, and another publisher object is
+    /// subscribed in place of the old one (#1030).
     override package func update(view: ModifiedContent<Content, _OnReceiveModifier>, environment: EnvironmentValues, force: Bool) {
         self.view = view
         self.environment = environment
+        relay.perform = view.modifier.perform
+        if view.modifier.identity != identity {
+            identity = view.modifier.identity
+            if cancellable != nil, isMounted {
+                cancellable?.cancel()
+                cancellable = view.modifier.subscribe(relay)
+            }
+        }
         clearNeedsUpdate()
         child.update(view: view.content, environment: environment, force: force)
     }

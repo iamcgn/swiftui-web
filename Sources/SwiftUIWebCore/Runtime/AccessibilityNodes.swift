@@ -29,6 +29,19 @@ package protocol _AccessibilityAttributing: AnyObject {
     var attributes: AccessibilityAttributes { get }
 }
 
+extension ViewNode {
+    /// Whether `accessibilityHidden(true)` hides this node: the nearest modifier above it that
+    /// says either way decides.
+    package var isAccessibilityHidden: Bool {
+        var current: ViewNode? = self
+        while let node = current {
+            if let attributing = node as? any _AccessibilityAttributing, let hidden = attributing.attributes.hidden { return hidden }
+            current = node.parent
+        }
+        return false
+    }
+}
+
 extension AccessibilityNode: _AccessibilityAttributing {}
 
 /// `accessibilityActions`: the content's buttons (built as a detached tree, never laid out or
@@ -291,6 +304,8 @@ extension Runtime {
             platformTree(handling: semanticsIdentifier)?.performAccessibilityAction(semanticsIdentifier: semanticsIdentifier, name: name)
             return
         }
+        // A disabled element's actions do nothing, whichever way they are asked for (#1014).
+        guard entry.node.environment.isEnabled else { return }
         action.run()
         requestLayout()
     }
@@ -308,6 +323,7 @@ extension Runtime {
     /// Runs the element's action of `kind`, if any; returns whether it had one.
     package func performAccessibilityAction(semanticsIdentifier: Int, kind: AccessibilityActionKind) -> Bool {
         guard let entry = semanticsEntry(for: semanticsIdentifier), let action = entry.actions.first(where: { $0.kind == .kind(kind) }) else { return false }
+        guard entry.node.environment.isEnabled else { return true }
         action.run()
         requestLayout()
         return true
@@ -316,6 +332,7 @@ extension Runtime {
     /// Runs the element's adjustable action, if any; returns whether it had one.
     package func performAdjustableAction(semanticsIdentifier: Int, increment: Bool) -> Bool {
         guard let entry = semanticsEntry(for: semanticsIdentifier), let adjustable = entry.adjustable else { return false }
+        guard entry.node.environment.isEnabled else { return true }
         adjustable.run(increment ? .increment : .decrement)
         requestLayout()
         return true

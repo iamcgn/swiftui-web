@@ -1,7 +1,8 @@
 // `FileHandle` for wasm, where FoundationEssentials has none. Logging packages (SwiftyBeaver's
 // file destination) and caches open files for appending, seek, truncate and read back. Files
-// here are the in-memory store `FileManager` uses, so a handle reads the file's bytes when it
-// opens and writes them back after each change. The standard output and error handles print
+// here are the in-memory store `FileManager` uses. A handle holds the file's identity, as a
+// descriptor holds its file: it reads and writes the file's current bytes wherever the file
+// has moved (#1047, #1048), and nothing once the file is removed. The standard output and error handles print
 // to the console. The class is final (Foundation's is open): a class's vtable keeps every method
 // it lists in the bundle, used or not, and apps don't subclass file handles.
 #if os(WASI)
@@ -11,7 +12,9 @@ public final class FileHandle: @unchecked Sendable {
     /// the descriptor). Plain fields rather than an enum with a URL payload: an enum's value
     /// witnesses stay in the bundle even when nothing opens a file.
     private let file: URL?
-    private var buffer: Data
+    /// The file's identity in the store, and where it was last seen.
+    private let identity: Int?
+    private var lastSeen: URL?
     private var position = 0
     private var closed = false
     public let fileDescriptor: Int32
@@ -19,8 +22,19 @@ public final class FileHandle: @unchecked Sendable {
     private init(file: URL?, descriptor: Int32) {
         self.file = file
         fileDescriptor = descriptor
-        buffer = file.flatMap { _MemoryFiles.read($0) } ?? Data()
+        identity = file.flatMap { _MemoryFiles.identity(of: $0) }
+        lastSeen = file
     }
+
+    /// Where the file is now, nil once it is removed (or for the standard streams).
+    private var current: URL? {
+        guard let identity else { return nil }
+        let url = _MemoryFiles.url(of: identity, hint: lastSeen)
+        lastSeen = url
+        return url
+    }
+    /// The file's bytes as they are now.
+    private var buffer: Data { current.flatMap { _MemoryFiles.read($0) } ?? Data() }
 
     nonisolated(unsafe) private static var nextDescriptor: Int32 = 3
 
@@ -64,9 +78,10 @@ public final class FileHandle: @unchecked Sendable {
     public func readDataToEndOfFile() -> Data { readData(ofLength: Int.max) }
 
     public func readData(ofLength length: Int) -> Data {
+        let buffer = self.buffer
         guard !closed, position < buffer.count else { return Data() }
         let end = position + min(length, buffer.count - position)
-        let chunk = Data(buffer[position..<end])
+        let chunk = Data(buffer[buffer.startIndex + position..<buffer.startIndex + end])
         position = end
         return chunk
     }
@@ -84,12 +99,14 @@ public final class FileHandle: @unchecked Sendable {
     // Writing: overwrites from the current offset and grows the file past its end.
     public func write(_ data: Data) {
         guard !closed else { return }
-        if let file {
+        if file != nil {
+            guard let url = current else { return }
+            var buffer = Data(self.buffer)
             let end = position + data.count
             if end > buffer.count { buffer.append(Data(repeating: 0, count: end - buffer.count)) }
             buffer.replaceSubrange(position..<end, with: data)
             position = end
-            _MemoryFiles.write(buffer, to: file)
+            _MemoryFiles.write(buffer, to: url)
         } else if fileDescriptor == 1 || fileDescriptor == 2 {
             print(String(decoding: data, as: UTF8.self), terminator: "")
         }
@@ -112,9 +129,10 @@ public final class FileHandle: @unchecked Sendable {
 
     public func truncateFile(atOffset offset: UInt64) {
         let size = Int(offset)
+        var buffer = Data(self.buffer)
         if size < buffer.count { buffer = Data(buffer[0..<size]) } else if size > buffer.count { buffer.append(Data(repeating: 0, count: size - buffer.count)) }
         position = size
-        if let file { _MemoryFiles.write(buffer, to: file) }
+        if file != nil, let url = current { _MemoryFiles.write(buffer, to: url) }
     }
     public func truncate(atOffset offset: UInt64) throws { truncateFile(atOffset: offset) }
 

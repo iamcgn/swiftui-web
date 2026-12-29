@@ -1,0 +1,63 @@
+{
+  "fixture" : "ios\/charts\/band-labels",
+  "frames" : {
+    "fits" : {
+      "height" : 100,
+      "width" : 150,
+      "x" : 335,
+      "y" : 130
+    },
+    "phrases" : {
+      "height" : 100,
+      "width" : 150,
+      "x" : 345,
+      "y" : 20
+    },
+    "sideways" : {
+      "height" : 100,
+      "width" : 90,
+      "x" : 25,
+      "y" : 130
+    },
+    "sidewaysWide" : {
+      "height" : 100,
+      "width" : 200,
+      "x" : 125,
+      "y" : 130
+    },
+    "stack" : {
+      "height" : 230,
+      "width" : 490,
+      "x" : 15,
+      "y" : 10
+    },
+    "tight" : {
+      "height" : 100,
+      "width" : 60,
+      "x" : 25,
+      "y" : 20
+    },
+    "tighter" : {
+      "height" : 100,
+      "width" : 40,
+      "x" : 95,
+      "y" : 20
+    },
+    "word" : {
+      "height" : 100,
+      "width" : 90,
+      "x" : 145,
+      "y" : 20
+    },
+    "words" : {
+      "height" : 100,
+      "width" : 90,
+      "x" : 245,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 250,
+    "width" : 520
+  }
+}

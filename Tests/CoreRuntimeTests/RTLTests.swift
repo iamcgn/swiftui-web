@@ -91,9 +91,24 @@ import SwiftUIWebHeadless
         #expect(abs(rtlCenter - (frame.minX + frame.maxX - ltrCenter)) < 1e-9, "\(ltrKnob) vs \(rtlKnob)")
     }
 
+    /// macOS 27.0.1 under the system's right-to-left setting (layout/rtl-fields): a one-line
+    /// field's text ends as far from the right edge as it starts from the left left to right.
+    @Test func aMacFieldsTextEndsAtTheRight() {
+        func textX(_ runtime: Runtime) -> Double {
+            let text = commands(runtime).first { $0.hasPrefix("drawText") }!
+            return Double(text.split(separator: " at ")[1].split(separator: ",")[0])!
+        }
+        let field = TextField("One", text: .constant("Three")).frame(width: 200)._probe("f")
+        let ltr = ltrRuntime(field), rtl = runtime(field)
+        let ltrFrame = ltr.probeFrames["f"]!, rtlFrame = rtl.probeFrames["f"]!
+        // "Three" is 36 wide: it ends as far from the right as it starts from the left.
+        #expect(abs((textX(rtl) + 36 - rtlFrame.minX) - (rtlFrame.width - (textX(ltr) - ltrFrame.minX))) < 0.01, "\(commands(ltr)) \(commands(rtl))")
+    }
+
     /// macOS 27.0.1, layout/rtl-controls and layout/rtl-radio: the pop-up button and the segments
-    /// sit left of the label, the chevrons at the button's left, the segments in their
-    /// left-to-right order, a radio button right of its title.
+    /// sit left of the label, the chevrons at the button's left, a radio button right of its
+    /// title. The segments run from the right, as under the system's right-to-left setting
+    /// (layout/rtl-fields; the environment-forced layout/rtl-controls keeps them left to right).
     @Test func pickersMirrorTheirControls() {
         let menu = runtime(Picker("One", selection: .constant(1)) { Text("A").tag(1); Text("B").tag(2) }._probe("picker"))
         let frame = menu.probeFrames["picker"]!
@@ -111,12 +126,12 @@ import SwiftUIWebHeadless
         let binding = Binding(get: { selection }, set: { selection = $0 })
         let segmented = runtime(Picker("One", selection: binding) { Text("A").tag(1); Text("B").tag(2) }.pickerStyle(.segmented)._probe("picker"))
         let fills = commands(segmented).filter { $0.hasPrefix("fillRRect") }
-        // The track, then the selected first segment at the track's left end.
+        // The track, then the selected first segment at the track's right end.
         guard fills.count >= 2 else { Issue.record("\(commands(segmented))"); return }
-        #expect(x(fills[1]) == x(fills[0]), "\(commands(segmented))")
-        // A press in the right half selects the second option.
+        #expect(x(fills[1]) + width(fills[1]) == x(fills[0]) + width(fills[0]), "\(commands(segmented))")
+        // A press in the left half selects the second option.
         let track = CGRect(x: x(fills[0]), y: numbers(fills[0])[1], width: width(fills[0]), height: numbers(fills[0])[3])
-        segmented.pointerDown(at: CGPoint(x: track.maxX - 6, y: track.midY)); segmented.pointerUp(at: CGPoint(x: track.maxX - 6, y: track.midY))
+        segmented.pointerDown(at: CGPoint(x: track.minX + 6, y: track.midY)); segmented.pointerUp(at: CGPoint(x: track.minX + 6, y: track.midY))
         #expect(selection == 2)
 
         let radio = runtime(Picker("One", selection: .constant(1)) { Text("A").tag(1); Text("B").tag(2) }.pickerStyle(.radioGroup).labelsHidden()._probe("picker"))
