@@ -566,8 +566,10 @@ package enum _RelativeDateText {
     /// largest whole unit. `Date.RelativeFormatStyle` rounds that unit by the next smaller one
     /// and promotes a count that reaches the unit above (59 min 59 s is "1 hour", 23 h 59 min
     /// "1 day"; 59 s stays "59 seconds"); `RelativeDateTimeFormatter` keeps whole units.
+    /// `allowed` holds the places (year 0 … second 6) the text may use; a count is never promoted
+    /// into a unit left out ("15 days" stays days when weeks are not allowed).
     package static func text(_ components: Components, presentation: Presentation, unitsStyle: UnitsStyle, rounding: Bool = true,
-                               smallest: Int = 6) -> String {
+                               smallest: Int = 6, allowed: Set<Int> = Set(0...6)) -> String {
         let future = components.isFuture
         if presentation == .named, components.isZero { return "now" }
         // (count, next smaller count, the next smaller unit's size in this unit's terms)
@@ -585,7 +587,7 @@ package enum _RelativeDateText {
             // (a month rounds up from three weeks: the half of its four-and-a-bit; approximate)
             let half = sizes[index] == Int.max ? 5 : sizes[index]
             if values[index + 1] * 2 >= half { values[index] += 1 }
-            while index > 0, values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
+            while index > 0, allowed.contains(index - 1), values[index] >= sizes[index - 1] { values[index - 1] += 1; index -= 1 }
         }
         let count = values[index]
         if presentation == .named, count == 1 {

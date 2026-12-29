@@ -393,7 +393,8 @@ extension Date {
             let components = _RelativeDateText.Components(from: now.timeIntervalSince1970, to: value.timeIntervalSince1970, math: math,
                                                           units: Set(fields.map(\._unit)))
             return _RelativeDateText.text(components, presentation: presentation == .named ? .named : .numeric,
-                                          unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle), smallest: fields.map(\._order).max() ?? 6)
+                                          unitsStyle: _RelativeDateText.UnitsStyle(unitsStyle), smallest: fields.map(\._order).max() ?? 6,
+                                          allowed: Set(fields.map(\._order)))
         }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
     }
