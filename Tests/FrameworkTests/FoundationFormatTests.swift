@@ -145,6 +145,13 @@ extension Locale: CurrencyNaming {}
         #expect(locale.language.region?.identifier == "US")
         #expect(locale.region?.identifier == "US")
         #expect(Locale(identifier: "zh_Hans_CN").language.script?.identifier == "Hans")
+        // CLDR's likely subtags fill in the script and region.
+        #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
+        #expect(Locale.Language(identifier: "fr-CA").maximalIdentifier == "fr-Latn-CA")
+        #expect(Locale.Language(identifier: "zh-TW").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "zh-Hant").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "ja").maximalIdentifier == "ja-Jpan-JP")
+        #expect(Locale.Language(identifier: "sr-Latn").maximalIdentifier == "sr-Latn-RS")
     }
 
     #if os(WASI) || canImport(Darwin)

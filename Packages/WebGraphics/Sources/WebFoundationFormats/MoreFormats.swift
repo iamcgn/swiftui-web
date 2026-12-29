@@ -757,6 +757,25 @@ extension Locale {
         public static let japanese = Script("Jpan")
     }
 
+    /// CLDR's likely script and region for the common languages (likelySubtags).
+    static let _likelySubtags: [String: (script: String, region: String)] = [
+        "af": ("Latn", "ZA"), "am": ("Ethi", "ET"), "ar": ("Arab", "EG"), "az": ("Latn", "AZ"), "be": ("Cyrl", "BY"),
+        "bg": ("Cyrl", "BG"), "bn": ("Beng", "BD"), "bs": ("Latn", "BA"), "ca": ("Latn", "ES"), "cs": ("Latn", "CZ"),
+        "cy": ("Latn", "GB"), "da": ("Latn", "DK"), "de": ("Latn", "DE"), "el": ("Grek", "GR"), "en": ("Latn", "US"),
+        "es": ("Latn", "ES"), "et": ("Latn", "EE"), "eu": ("Latn", "ES"), "fa": ("Arab", "IR"), "fi": ("Latn", "FI"),
+        "fil": ("Latn", "PH"), "fr": ("Latn", "FR"), "ga": ("Latn", "IE"), "gl": ("Latn", "ES"), "gu": ("Gujr", "IN"),
+        "he": ("Hebr", "IL"), "hi": ("Deva", "IN"), "hr": ("Latn", "HR"), "hu": ("Latn", "HU"), "hy": ("Armn", "AM"),
+        "id": ("Latn", "ID"), "is": ("Latn", "IS"), "it": ("Latn", "IT"), "ja": ("Jpan", "JP"), "ka": ("Geor", "GE"),
+        "kk": ("Cyrl", "KZ"), "km": ("Khmr", "KH"), "kn": ("Knda", "IN"), "ko": ("Kore", "KR"), "lo": ("Laoo", "LA"),
+        "lt": ("Latn", "LT"), "lv": ("Latn", "LV"), "mk": ("Cyrl", "MK"), "ml": ("Mlym", "IN"), "mn": ("Cyrl", "MN"),
+        "mr": ("Deva", "IN"), "ms": ("Latn", "MY"), "my": ("Mymr", "MM"), "nb": ("Latn", "NO"), "ne": ("Deva", "NP"),
+        "nl": ("Latn", "NL"), "pa": ("Guru", "IN"), "pl": ("Latn", "PL"), "pt": ("Latn", "BR"), "ro": ("Latn", "RO"),
+        "ru": ("Cyrl", "RU"), "si": ("Sinh", "LK"), "sk": ("Latn", "SK"), "sl": ("Latn", "SI"), "sq": ("Latn", "AL"),
+        "sr": ("Cyrl", "RS"), "sv": ("Latn", "SE"), "sw": ("Latn", "TZ"), "ta": ("Taml", "IN"), "te": ("Telu", "IN"),
+        "th": ("Thai", "TH"), "tr": ("Latn", "TR"), "uk": ("Cyrl", "UA"), "ur": ("Arab", "PK"), "vi": ("Latn", "VN"),
+        "zh": ("Hans", "CN"), "zu": ("Latn", "ZA"),
+    ]
+
     /// A language with its script and region ("zh-Hans-CN").
     public struct Language: Hashable, Sendable, Codable {
         public var languageCode: LanguageCode?
@@ -780,7 +799,25 @@ extension Locale {
 
         /// The language's parts, as given ("zh-Hans-CN").
         public var minimalIdentifier: String { [languageCode?.identifier, script?.identifier, region?.identifier].compactMap { $0 }.joined(separator: "-") }
-        public var maximalIdentifier: String { minimalIdentifier }
+        /// The language with its likely script and region filled in, as CLDR's likely subtags
+        /// give them ("en" → "en-Latn-US", "zh-TW" → "zh-Hant-TW"), for the common languages;
+        /// another language is written as given.
+        public var maximalIdentifier: String {
+            guard let language = languageCode?.identifier.lowercased(), let likely = Locale._likelySubtags[language] else { return minimalIdentifier }
+            let regionCode = region?.identifier.uppercased()
+            var scriptCode = script?.identifier
+            if scriptCode == nil {
+                if language == "zh", let regionCode, ["TW", "HK", "MO"].contains(regionCode) { scriptCode = "Hant" } else { scriptCode = likely.script }
+            }
+            var filledRegion = regionCode
+            if filledRegion == nil {
+                switch (language, scriptCode) {
+                case ("zh", "Hant"?): filledRegion = "TW"
+                default: filledRegion = likely.region
+                }
+            }
+            return [language, scriptCode, filledRegion].compactMap { $0 }.joined(separator: "-")
+        }
         public var components: Components { Components(languageCode: languageCode, script: script, region: region) }
         /// The language's parent: none is known here.
         public var parent: Language? { nil }
