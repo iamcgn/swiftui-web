@@ -293,3 +293,26 @@ ours: "10" a point lower, "1", "11" and "6" half a point lower, "1" a point furt
 diagonal numerals stand 37.0 and 21.0 to 21.5 above and below the middle line where a circle
 of the 43.5 that 12 and 6 have gives 37.7 and 21.75. The face's inner shadow and the ring's
 inner edge are the rest (about half of what differs).
+
+## Disabled calendar (macOS 27.0.1, `datepicker/disabled-graphical`, 2026-12-29)
+
+The graphical calendar of `datepicker/graphical` with `.disabled(true)`, two identical captures,
+read against the enabled golden pixel by pixel.
+
+| | enabled | disabled |
+|---|---|---|
+| Month and year | (39): black at 0.85 | (192): black at 63/255 |
+| Arrows and the dot | (127) | (191): black at 64/255 |
+| Card edge, top and sides | black at 20/255 | 5/255 |
+| Card edge, bottom | 61/255 | 27/255 |
+| Line under the card | 31/255 | 16/255 |
+| Weekdays, days, the neighbouring months' days, the selected day's pill, the rule under the weekdays, the label | | unchanged |
+
+Ours drew the disabled calendar as the enabled one (presses were already ignored). Tier C
+0.94 % → 0.53 %, the enabled fixture's own figure (the days' glyph edges). Not measured: the
+dark appearance, the clock, the wheel on iOS.
+
+`table/disabled` (a table with a selected row) and `list/disabled` (the basic list) are new
+too, two identical captures each: Apple draws both as when enabled, except what the rows hold
+(texts stay at full strength; the list's checkbox dims); ours already did, 0.01 % each, no code change.
+

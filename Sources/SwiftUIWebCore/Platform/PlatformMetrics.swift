@@ -762,6 +762,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var calendarCardEdgeAlpha = 20.0 / 255
     package var calendarCardBottomAlpha = 61.0 / 255
     package var calendarCardShadowAlpha = 31.0 / 255
+    package var calendarCardEdgeAlphaDisabled = 5.0 / 255           // a disabled calendar (datepicker/disabled-graphical, macOS 27.0.1): the card's edges fade,
+    package var calendarCardBottomAlphaDisabled = 27.0 / 255
+    package var calendarCardShadowAlphaDisabled = 16.0 / 255
+    package var calendarTitleAlphaDisabled = 63.0 / 255             // the month and year are (192),
+    package var calendarControlAlphaDisabled = 64.0 / 255           // the arrows and the dot (191); days, weekdays and the selection stay
     package var calendarRuleTop: CGFloat = 37                        // the rule under the weekdays: 37 ... 38 below the frame's top, 2.5 in from the card's edges
     package var calendarRuleInset: CGFloat = 2.5
     package var calendarNeighbourAlpha = 25.0 / 255                  // the rule under the weekdays and a neighbouring month's days outside the range (230); the neighbouring months' other days are the muted 189 on macOS 27.0.1

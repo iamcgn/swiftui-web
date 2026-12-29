@@ -1389,10 +1389,13 @@
         {
           "api": "disabled(_:) / EnvironmentValues.isEnabled",
           "status": "partial",
-          "notes": "Blocks activation; the disabled looks of buttons, toggles (checkbox, switch, button style), pickers (pop-up, segmented, radio, menu), menus, links, labels, text, disclosure groups, progress views, gauges, text fields, text editors, sliders, steppers, date pickers and colour wells are measured on macOS 27.0.1 and iOS 27.2, light and dark (2026-12-26). Open: the macOS 27 date field's width, wheel and graphical date pickers, tables and lists.",
+          "notes": "Blocks activation; the disabled looks of buttons, toggles (checkbox, switch, button style), pickers (pop-up, segmented, radio, menu), menus, links, labels, text, disclosure groups, progress views, gauges, text fields, text editors, sliders, steppers, date pickers and colour wells are measured on macOS 27.0.1 and iOS 27.2, light and dark (2026-12-26). macOS 27.0.1 (2026-12-29, two identical captures each): a disabled graphical calendar fades its month title to (192), its arrows and dot to (191) and its card's edges, and keeps the days, weekdays and selection (datepicker/disabled-graphical 0.94 % → 0.53 %, the enabled fixture's figure); a disabled table and list are drawn as when enabled apart from the controls in their rows (table/disabled, list/disabled, 0.01 %, matched as they were). Open: the macOS 27 date field's width, the wheel and the clock, the dark calendar.",
           "fixtures": [
             "toggle/basic",
             "button/disabled-more",
+            "datepicker/disabled-graphical",
+            "table/disabled",
+            "list/disabled",
             "dark/disabled-more",
             "ios/controls/disabled-more",
             "ios/dark/disabled-more",

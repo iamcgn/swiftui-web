@@ -33,6 +33,20 @@ public enum ListFixtures {
         .probe("list")
     }
 
+    /// The basic list, disabled.
+    public static let disabled = Fixture("list/disabled", size: CGSize(width: 320, height: 260)) {
+        List {
+            Text("Apple").probe("row1")
+            Text("Banana").probe("row2")
+            Color.red.frame(height: 40).probe("tall")
+            HStack { Text("Cherry").probe("wideText"); Spacer(); Text("A").probe("wideTrailing") }.probe("wide")
+            Label("Title", image: "icon").probe("label")
+            Toggle("Enabled", isOn: .constant(true)).probe("toggle")
+        }
+        .disabled(true)
+        .probe("list")
+    }
+
     /// Sections with headers and footers, and the sectioned data forms.
     public static let sections = Fixture("list/sections", size: CGSize(width: 320, height: 300)) {
         List {
@@ -179,5 +193,5 @@ public enum ListFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo, separatorLeading]
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo, separatorLeading, disabled]
 }

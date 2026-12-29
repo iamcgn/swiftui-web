@@ -236,5 +236,16 @@ public enum TableFixtures {
         .probe("table")
     }
 
-    public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain]
+    /// A disabled table with a selected row.
+    public static let disabled = Fixture("table/disabled", size: CGSize(width: 360, height: 220)) {
+        Table(fruits, selection: .constant(Set([2]))) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color).probe("color\(fruit.id)") }
+            TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
+        }
+        .disabled(true)
+        .probe("table")
+    }
+
+    public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain, disabled]
 }

@@ -620,6 +620,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         let dark = environment.colorScheme == .dark
         let black = { (alpha: Double) in self.environment._ink(alpha) }
         let box = context.absoluteRect(self.box)
+        // Disabled (light, datepicker/disabled-graphical): the card's edges, the title and the
+        // controls fade; the days, the weekdays and the selection are drawn as enabled.
+        let faded = !environment.isEnabled && !dark
         if dark {
             list.append(.fillRRect(box, cornerRadius: PlatformMetrics.calendarBoxCornerRadius, black(PlatformMetrics.calendarBoxFillDark)))
         }
@@ -633,12 +636,12 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
             let line = PlatformMetrics.calendarCardLine
             let card = CGRect(x: context.round(box.minX), y: box.minY + line, width: box.width, height: box.height - 2 * line)
             list.append(.fillRect(card, RGBA(r: 255, g: 255, b: 255, a: 1)))
-            let edge = black(PlatformMetrics.calendarCardEdgeAlpha)
+            let edge = black(faded ? PlatformMetrics.calendarCardEdgeAlphaDisabled : PlatformMetrics.calendarCardEdgeAlpha)
             list.append(.fillRect(CGRect(x: card.minX, y: card.minY, width: card.width, height: line), edge))
             list.append(.fillRect(CGRect(x: card.minX, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
             list.append(.fillRect(CGRect(x: card.maxX - line, y: card.minY + line, width: line, height: card.height - 2 * line), edge))
-            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(PlatformMetrics.calendarCardBottomAlpha)))
-            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(PlatformMetrics.calendarCardShadowAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY - line, width: card.width, height: line), black(faded ? PlatformMetrics.calendarCardBottomAlphaDisabled : PlatformMetrics.calendarCardBottomAlpha)))
+            list.append(.fillRect(CGRect(x: card.minX, y: card.maxY, width: card.width, height: line), black(faded ? PlatformMetrics.calendarCardShadowAlphaDisabled : PlatformMetrics.calendarCardShadowAlpha)))
             let rule = PlatformMetrics.calendarRuleInset
             list.append(.fillRect(CGRect(x: card.minX + rule, y: box.minY + PlatformMetrics.calendarRuleTop, width: card.width - 2 * rule, height: 1),
                                   black(PlatformMetrics.calendarNeighbourAlpha)))
@@ -656,9 +659,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         let headerLine = environment.platformProfile.systemFontMetrics(for: header).lineHeight
         _drawText("\(_DateMath.monthAbbreviations[month - 1]) \(year)", font: header,
                   lineTop: CGPoint(x: box.minX + PlatformMetrics.calendarHeaderLeading, y: box.minY + PlatformMetrics.calendarHeaderCenter - headerLine / 2),
-                  color: primary, into: &list)
+                  color: faded ? black(PlatformMetrics.calendarTitleAlphaDisabled) : primary, into: &list)
         let controls = controls
-        let secondary = Color.secondary.resolve(in: environment)
+        let secondary = faded ? black(PlatformMetrics.calendarControlAlphaDisabled) : Color.secondary.resolve(in: environment)
         for (rect, forward) in [(controls.previous, false), (controls.next, true)] {
             let r = context.absoluteRect(rect)
             var triangle = Path()

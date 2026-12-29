@@ -575,6 +575,11 @@ extension PlatformMetrics {
     package static var calendarCardEdgeAlpha: Double { current.calendarCardEdgeAlpha }
     package static var calendarCardBottomAlpha: Double { current.calendarCardBottomAlpha }
     package static var calendarCardShadowAlpha: Double { current.calendarCardShadowAlpha }
+    package static var calendarCardEdgeAlphaDisabled: Double { current.calendarCardEdgeAlphaDisabled }
+    package static var calendarCardBottomAlphaDisabled: Double { current.calendarCardBottomAlphaDisabled }
+    package static var calendarCardShadowAlphaDisabled: Double { current.calendarCardShadowAlphaDisabled }
+    package static var calendarTitleAlphaDisabled: Double { current.calendarTitleAlphaDisabled }
+    package static var calendarControlAlphaDisabled: Double { current.calendarControlAlphaDisabled }
     package static var calendarRuleTop: CGFloat { current.calendarRuleTop }
     package static var calendarRuleInset: CGFloat { current.calendarRuleInset }
     package static var calendarNeighbourAlpha: Double { current.calendarNeighbourAlpha }

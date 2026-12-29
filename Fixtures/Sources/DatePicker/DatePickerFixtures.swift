@@ -59,6 +59,15 @@ public enum DatePickerFixtures {
             .probe("calendar")
     }
 
+    /// The graphical calendar, disabled.
+    public static let disabledGraphical = Fixture("datepicker/disabled-graphical", size: CGSize(width: 360, height: 300)) {
+        DatePicker("Calendar", selection: .constant(fixed), displayedComponents: .date).datePickerStyle(.graphical)
+            .disabled(true)
+            .padding(20)
+            .environment(\.timeZone, utc)
+            .probe("calendar")
+    }
+
     /// Other values in the field: a two-digit month with a one-digit day and AM (5 December
     /// 2025, 9:41), every slot full of 1s (11 November 2011, 11:11) and midnight on 1 January 2026.
     public static let values = Fixture("datepicker/values", size: CGSize(width: 360, height: 260)) {
@@ -132,5 +141,5 @@ public enum DatePickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks, values]
+    public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks, values, disabledGraphical]
 }

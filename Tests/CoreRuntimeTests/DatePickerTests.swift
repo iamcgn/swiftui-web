@@ -144,6 +144,27 @@ import SwiftUIWebHeadless
         #expect(r.render(scale: 2).commands.map(\.description).contains { $0.hasPrefix("drawText(\"Apr 2025\"") })
     }
 
+    /// Disabled (datepicker/disabled-graphical, macOS 27.0.1): the month's title fades to black
+    /// at 63/255 and the days stay as they are; a press changes nothing.
+    @Test func disabledCalendar() {
+        let model = Model()
+        func picker(_ disabled: Bool) -> some View {
+            DatePicker("Calendar", selection: Binding(get: { model.date }, set: { model.date = $0 }), displayedComponents: .date)
+                .datePickerStyle(.graphical).disabled(disabled).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        let enabled = runtime(picker(false)).render(scale: 2).commands.map(\.description)
+        let r = runtime(picker(true))
+        let painted = r.render(scale: 2).commands.map(\.description)
+        let title = painted.first { $0.hasPrefix("drawText(\"Mar 2025\"") } ?? ""
+        #expect(title.contains("#000000@0.247"), "\(title)")
+        #expect(painted.filter { $0.hasPrefix("drawText(\"15\"") } == enabled.filter { $0.hasPrefix("drawText(\"15\"") })
+        #expect(painted.filter { $0.hasPrefix("fillRRect(178, 75, 18.5, 16) r=3") } == enabled.filter { $0.hasPrefix("fillRRect(178, 75, 18.5, 16) r=3") })
+        let node = r.root.descendants(where: { $0 is CalendarNode }).first as! CalendarNode
+        let cell = node.cell(row: 1, column: 1)
+        r.pointerDown(at: CGPoint(x: 62.5 + cell.midX, y: cell.midY)); r.pointerUp(at: CGPoint(x: 62.5 + cell.midX, y: cell.midY))
+        #expect(parts(model.date).day == 15)
+    }
+
     @Test func clock() {
         let r = runtime(DatePicker("Clock", selection: .constant(Self.fixed), displayedComponents: .hourAndMinute)
             .datePickerStyle(.graphical)._probe("picker").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
