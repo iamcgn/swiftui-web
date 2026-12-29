@@ -448,6 +448,70 @@ extension NSCalendar {
     public func isDate(_ date1: Date, equalTo date2: Date, toUnitGranularity unit: Unit) -> Bool {
         _webValue.isDate(date1, equalTo: date2, toGranularity: Self.component(of: unit))
     }
+    public func isDateInYesterday(_ date: Date) -> Bool { _webValue.isDateInYesterday(date) }
+    public func isDateInTomorrow(_ date: Date) -> Bool { _webValue.isDateInTomorrow(date) }
+    /// How two dates compare at the unit's granularity (the same day: orderedSame).
+    public func compare(_ date1: Date, to date2: Date, toUnitGranularity unit: Unit) -> ComparisonResult {
+        _webValue.compare(date1, to: date2, toGranularity: Self.component(of: unit))
+    }
+
+    // Matching dates: NSCalendar's options carry what Calendar takes as its matching policy,
+    // repeated-time policy and direction.
+    private static func policies(_ options: Options) -> (Calendar.MatchingPolicy, Calendar.RepeatedTimePolicy, Calendar.SearchDirection) {
+        let matching: Calendar.MatchingPolicy
+        if options.contains(.matchStrictly) { matching = .strict }
+        else if options.contains(.matchPreviousTimePreservingSmallerUnits) { matching = .previousTimePreservingSmallerComponents }
+        else if options.contains(.matchNextTimePreservingSmallerUnits) { matching = .nextTimePreservingSmallerComponents }
+        else { matching = .nextTime }
+        return (matching, options.contains(.matchLast) ? .last : .first, options.contains(.searchBackwards) ? .backward : .forward)
+    }
+
+    /// Whether the date has every value the components set.
+    public func date(_ date: Date, matchesComponents components: DateComponents) -> Bool {
+        _webValue.date(date, matchesComponents: components)
+    }
+    /// The first date after (or, with `.searchBackwards`, before) `date` that matches the components.
+    public func nextDate(after date: Date, matching comps: DateComponents, options: Options = []) -> Date? {
+        let (matching, repeated, direction) = Self.policies(options)
+        return _webValue.nextDate(after: date, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated, direction: direction)
+    }
+    /// The first date after `date` whose value for the unit is `value`.
+    public func nextDate(after date: Date, matching unit: Unit, value: Int, options: Options = []) -> Date? {
+        var comps = DateComponents()
+        comps.setValue(value, for: Self.component(of: unit))
+        return nextDate(after: date, matching: comps, options: options)
+    }
+    /// The first date after `date` at the hour, minute and second.
+    public func nextDate(after date: Date, matchingHour hourValue: Int, minute minuteValue: Int, second secondValue: Int, options: Options = []) -> Date? {
+        nextDate(after: date, matching: DateComponents(hour: hourValue, minute: minuteValue, second: secondValue), options: options)
+    }
+    /// Calls `block` with each date after `start` that matches the components, until it sets
+    /// its stop flag; a nil date ends the search.
+    public func enumerateDates(startingAfter start: Date, matching comps: DateComponents, options: Options = [],
+                               using block: (Date?, Bool, UnsafeMutablePointer<ObjCBool>) -> Void) {
+        let (matching, repeated, direction) = Self.policies(options)
+        _webValue.enumerateDates(startingAfter: start, matching: comps, matchingPolicy: matching, repeatedTimePolicy: repeated,
+                                 direction: direction) { date, exact, stop in
+            var flag = ObjCBool(false)
+            block(date, exact, &flag)
+            if flag.boolValue { stop = true }
+        }
+    }
+    /// The date with the hour, minute and second set, in the same day.
+    public func date(bySettingHour h: Int, minute m: Int, second s: Int, of date: Date, options: Options = []) -> Date? {
+        _webValue.date(bySettingHour: h, minute: m, second: s, of: date, matchingPolicy: Self.policies(options).0,
+                       repeatedTimePolicy: Self.policies(options).1, direction: Self.policies(options).2)
+    }
+    /// The date with one unit's value set (the next such date, as Calendar's `date(bySetting:value:of:)`).
+    public func date(bySettingUnit unit: Unit, value v: Int, of date: Date, options opts: Options = []) -> Date? {
+        _webValue.date(bySetting: Self.component(of: unit), value: v, of: date)
+    }
+    /// The date of the era, year, month, day and time given.
+    public func date(era eraValue: Int, year yearValue: Int, month monthValue: Int, day dayValue: Int, hour hourValue: Int,
+                     minute minuteValue: Int, second secondValue: Int, nanosecond nanosecondValue: Int) -> Date? {
+        _webValue.date(from: DateComponents(era: eraValue, year: yearValue, month: monthValue, day: dayValue, hour: hourValue,
+                                            minute: minuteValue, second: secondValue, nanosecond: nanosecondValue))
+    }
 }
 
 /// Formats an amount of time ("1h 5m", "1:05:03", "1 hour, 5 minutes").
@@ -504,8 +568,19 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         return render(values.map { ($0.0, abs($0.1)) }, negative: negative)
     }
 
-    /// The time between two dates.
-    open func string(from startDate: Date, to endDate: Date) -> String? { string(from: endDate.timeIntervalSince(startDate)) }
+    /// The time between two dates, counted in the calendar: whole months and years as the
+    /// calendar has them ("2 months" from January 31 to March 31), not average lengths.
+    open func string(from startDate: Date, to endDate: Date) -> String? {
+        let calendar = calendar ?? Calendar(identifier: .gregorian)
+        let negative = endDate < startDate
+        let (from, to) = negative ? (endDate, startDate) : (startDate, endDate)
+        let units: [(NSCalendar.Unit, Calendar.Component)] = [(.year, .year), (.month, .month), (.weekOfMonth, .weekOfMonth),
+                                                              (.day, .day), (.hour, .hour), (.minute, .minute), (.second, .second)]
+        let allowed = units.filter { allowedUnits.contains($0.0) }
+        guard !allowed.isEmpty else { return nil }
+        let difference = calendar.dateComponents(Set(allowed.map(\.1)), from: from, to: to)
+        return render(allowed.map { ($0.0, abs(difference.value(for: $0.1) ?? 0)) }, negative: negative)
+    }
 
     open override func string(for obj: Any?) -> String? {
         switch obj {
