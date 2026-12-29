@@ -522,6 +522,7 @@ public protocol ParseableFormatStyle: FormatStyle {
 /// The error a parse strategy throws for text it cannot read.
 public struct FormatParseError: Error, Sendable {
     public let text: String
+    package init(text: String) { self.text = text }
 }
 
 /// Configuration for the number format styles.
