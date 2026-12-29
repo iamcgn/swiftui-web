@@ -23310,6 +23310,18 @@
       "lastBaseline" : 53.5,
       "width" : 0
     },
+    "system:17:400:default:tabular||11:09 AM" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 73.5
+    },
+    "system:17:400:default:tabular|0.0|11:09 AM" : {
+      "firstBaseline" : 16,
+      "height" : 162.5,
+      "lastBaseline" : 158.5,
+      "width" : 0
+    },
     "system:17:400:default||11:09 AM" : {
       "firstBaseline" : 16,
       "height" : 20.5,
@@ -27525,6 +27537,20 @@
       "xHeight" : 8.484375
     },
     "system:17:400:default" : {
+      "capHeight" : 11.97802734375,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 20.5,
+      "linePitch" : 20.291666666666668,
+      "spacingAbove" : 6.6005859375,
+      "spacingBelow" : 10.80908203125,
+      "textToText" : 0,
+      "underlinePosition" : -2.5732421875,
+      "underlineThickness" : 0.99609375,
+      "unroundedLineHeight" : 20.291666666666671,
+      "xHeight" : 8.9482421875
+    },
+    "system:17:400:default:tabular" : {
       "capHeight" : 11.97802734375,
       "horizontalTextToText" : 8,
       "horizontalTrailing" : 8,

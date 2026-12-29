@@ -11,6 +11,7 @@ public enum FixtureFont: Hashable, Sendable {
     case style(String, weight: String? = nil, design: String? = nil, italic: Bool = false, category: String? = nil)
     case system(size: CGFloat, weight: String, design: String, italic: Bool = false)          // weight "regular"…"black", design "default"…
     case custom(String, size: CGFloat, weight: String = "regular", italic: Bool = false)      // a bundled font by PostScript name (Fixtures/Fonts)
+    case systemTabular(size: CGFloat, weight: String = "regular")                             // the system font with tabular figures (`monospacedDigit()`)
 
     public static let weights: [String: (Font.Weight, Int)] = [
         "ultraLight": (.ultraLight, 100), "thin": (.thin, 200), "light": (.light, 300), "regular": (.regular, 400),
@@ -58,6 +59,9 @@ public enum FixtureFont: Hashable, Sendable {
         case .custom(let name, let size, let weight, let italic):
             let sizeText = size == size.rounded() ? "\(Int(size))" : "\(size)"
             return "custom:\(name):\(sizeText):\(Self.weights[weight]!.1)" + (italic ? ":italic" : "")
+        case .systemTabular(let size, let weight):
+            let sizeText = size == size.rounded() ? "\(Int(size))" : "\(size)"
+            return "system:\(sizeText):\(Self.weights[weight]!.1):default:tabular"
         }
     }
 
@@ -73,6 +77,8 @@ public enum FixtureFont: Hashable, Sendable {
             var font = Font.custom(name, size: size)
             if weight != "regular" { font = font.weight(Self.weights[weight]!.0) }
             return italic ? font.italic() : font
+        case .systemTabular(let size, let weight):
+            return Font.system(size: size, weight: Self.weights[weight]!.0).monospacedDigit()
         }
     }
 }
@@ -971,6 +977,8 @@ extension TextMetricsRequests {
             requests.append(TextMetricRequest(string, .system(size: 13, weight: "medium", design: "default")))
         }
         for string in ["Mar 15, 2025", "11:09 AM"] { requests.append(TextMetricRequest(string, seventeen)) }
+        // ios/datepicker/compact: the time pill's text has tabular figures and a narrow no-break space before AM.
+        requests.append(TextMetricRequest("11:09\u{202F}AM", .systemTabular(size: 17)))
         requests.append(TextMetricRequest("UILabel in a sheet", seventeen))
         // The sizing corners (ios/representable/measure-axes, grid): the texts beside the boxes and the grid's cells.
         requests.append(TextMetricRequest("Tx", .style("body")))
