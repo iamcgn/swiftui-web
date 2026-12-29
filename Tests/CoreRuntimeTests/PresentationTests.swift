@@ -212,6 +212,36 @@ import SwiftUIWebHeadless
         #expect(r.focusedTextFieldIdentifier == field)
     }
 
+    /// #1430: a sheet presented from a sheet covers the first sheet's shortcuts too, and they
+    /// come back when it goes.
+    @Test func aNestedSheetCoversTheOuterSheetsShortcuts() {
+        let model = Model()
+        struct Desk: View {
+            let model: Model
+            var body: some View {
+                Color.clear
+                    .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) {
+                        Button("Open") { model.tapped += 1 }.keyboardShortcut("b", modifiers: [])
+                            .sheet(isPresented: Binding(get: { model.popover }, set: { model.popover = $0 })) {
+                                Button("Done") { model.choice = 9 }.keyboardShortcut("i", modifiers: [])
+                            }
+                    }
+            }
+        }
+        let r = runtime(Desk(model: model))
+        model.sheet = true
+        relayout(r)
+        #expect(r.keyDown(KeyEvent(key: "b", characters: "b")) && model.tapped == 1)
+        model.popover = true
+        relayout(r)
+        #expect(r.presentations.count == 2)
+        #expect(!r.keyDown(KeyEvent(key: "b", characters: "b")) && model.tapped == 1)
+        #expect(r.keyDown(KeyEvent(key: "i", characters: "i")) && model.choice == 9)
+        r.dismissTopmostPresentation()
+        relayout(r)
+        #expect(r.keyDown(KeyEvent(key: "b", characters: "b")) && model.tapped == 2)
+    }
+
     struct PopoverPresenter: View {
         let model: Model
         var body: some View {

@@ -368,6 +368,9 @@ extension Runtime {
             for child in presentation.structuralChildren {
                 presented += child.descendants(where: { $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching }
             }
+            // A modal presentation covers the ones beneath it as it covers the window: a sheet
+            // presented from a sheet turns the first sheet's shortcuts off (#1430).
+            if presentation.isModal { break }
         }
         return (presented, window)
     }
