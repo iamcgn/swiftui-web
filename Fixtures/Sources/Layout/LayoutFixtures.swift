@@ -1266,7 +1266,46 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// How far a `layoutPriority` reaches (`layout/priority-reach`): each row is 100 wide, a red
+    /// view of priority 1 inside a modifier or a container beside a blue colour of none. Where
+    /// the priority reaches the row the red takes everything, elsewhere they share.
+    public static let priorityReach = Fixture("layout/priority-reach", size: CGSize(width: 300, height: 260)) {
+        let p = Color.red.layoutPriority(1)
+        HStack(alignment: .top, spacing: 30) {
+            VStack(spacing: 8) {
+                HStack(spacing: 2) { p.probe("plain"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.padding(1).probe("padding"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.frame(maxWidth: .infinity).probe("frame"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.fixedSize(horizontal: false, vertical: true).probe("fixed"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.position(x: 5, y: 5).probe("position"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.safeAreaPadding(1).probe("safe"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.border(.black).probe("border"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.background(.yellow).probe("background"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.offset(y: 1).probe("offset"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.opacity(0.5).probe("opacity"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.layoutPriority(0).probe("again"); Color.blue }.frame(width: 100, height: 10)
+            }
+            VStack(spacing: 8) {
+                HStack(spacing: 2) { VStack { p }.probe("stackOne"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack(spacing: 0) { p; p }.probe("stackTwo"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack { ForEach(0..<1, id: \.self) { _ in p } }.probe("stackEach"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack { p.padding(1) }.probe("stackPadded"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { Group { p }.probe("group"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { AnyView(p).probe("any"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { AnyLayout(HStackLayout()) { p }.probe("layout"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { Grid { p }.probe("grid"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { ViewThatFits { p }.probe("fits"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { LazyVStack { p.frame(height: 10) }.probe("lazy"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { GeometryReader { _ in p }.probe("geometry"); Color.blue }.frame(width: 100, height: 10)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/priority-reach` on iOS.
+    public static let iOSPriorityReach = Fixture("ios/layout/priority-reach", size: priorityReach.size) { priorityReach.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [priorityReach, iOSPriorityReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

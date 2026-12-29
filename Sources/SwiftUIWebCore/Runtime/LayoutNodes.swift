@@ -131,6 +131,19 @@ package final class LayoutContainerNode<V: View, L: Layout, Content: View>: Layo
         return withCache(subviews) { layout.spacing(subviews: subviews, cache: &$0) }
     }
 
+    /// A stack of one child has its child's priority, one of several none (`layout/priority-reach`).
+    override package var layoutPriority: Double {
+        guard L.self == VStackLayout.self || L.self == HStackLayout.self || L.self == ZStackLayout.self else { return 0 }
+        let children = child.layoutChildren
+        guard children.count == 1 else { return 0 }
+        var node = children[0].parent
+        while let current = node, current !== self {
+            if current is any _VariableContent { return 0 }
+            node = current.parent
+        }
+        return children[0].layoutPriority
+    }
+
     override package func layoutContents(proposal: ProposedViewSize) {
         let subviews = subviews
         let bounds = CGRect(origin: .zero, size: frame.size)
@@ -237,7 +250,11 @@ open class UnaryLayoutModifierNode<Content: View, Modifier: ViewModifier>:
     /// Additional explicit guides this modifier contributes (`alignmentGuide`).
     package func explicitGuides(_ child: ViewDimensions) -> [AlignmentKey: CGFloat] { [:] }
 
-    package func priority(of target: ViewNode) -> Double { target.layoutPriority }
+    /// A modifier that lays its child out (a frame, a padding, `fixedSize`, an aspect ratio, a
+    /// position, the safe area) is a view of its own, with no priority but one set on it: the
+    /// `layoutPriority` inside it counts for nothing outside (asked of SwiftUI's layout, macOS
+    /// 27.0.1; `layout/priority-reach`). Effects, backgrounds and the like pass it on.
+    package func priority(of target: ViewNode) -> Double { changesChildSize ? 0 : target.layoutPriority }
     package func spacing(of target: ViewNode) -> ViewSpacing { target.layoutSpacing }
     package func zIndex(of target: ViewNode) -> Double { target.zIndex }
     package var hidesTargets: Bool { false }

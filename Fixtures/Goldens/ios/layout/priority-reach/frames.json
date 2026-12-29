@@ -1,0 +1,147 @@
+{
+  "fixture" : "ios\/layout\/priority-reach",
+  "frames" : {
+    "again" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 215
+    },
+    "any" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 165,
+      "y" : 125
+    },
+    "background" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 35,
+      "y" : 161
+    },
+    "border" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 35,
+      "y" : 143
+    },
+    "fits" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 179
+    },
+    "fixed" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 89
+    },
+    "frame" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 71
+    },
+    "geometry" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 215
+    },
+    "grid" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 161
+    },
+    "group" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 165,
+      "y" : 107
+    },
+    "layout" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 143
+    },
+    "lazy" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 197
+    },
+    "offset" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 35,
+      "y" : 179
+    },
+    "opacity" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 35,
+      "y" : 197
+    },
+    "padding" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 53
+    },
+    "plain" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 35,
+      "y" : 35
+    },
+    "position" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 107
+    },
+    "safe" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 35,
+      "y" : 125
+    },
+    "stack" : {
+      "height" : 190,
+      "width" : 230,
+      "x" : 35,
+      "y" : 35
+    },
+    "stackEach" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 71
+    },
+    "stackOne" : {
+      "height" : 10,
+      "width" : 98,
+      "x" : 165,
+      "y" : 35
+    },
+    "stackPadded" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 89
+    },
+    "stackTwo" : {
+      "height" : 10,
+      "width" : 49,
+      "x" : 165,
+      "y" : 53
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 300
+  }
+}

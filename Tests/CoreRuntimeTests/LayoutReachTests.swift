@@ -62,4 +62,43 @@ private struct First: Layout {
         let grid = LazyVGrid(columns: [GridItem(.fixed(40)), GridItem(.fixed(20))]) { narrow; narrow }
         #expect(ask(grid, [.infinity, ProposedViewSize(width: 5, height: 5)]).sizes == [.zero, CGSize(width: 68, height: 15)])
     }
+
+    @Test func aPriorityReachesThroughEffectsAndNotThroughLayout() {
+        let p = Color.red.layoutPriority(3)
+        #expect(priority(p.border(.red)) == [3])
+        #expect(priority(p.background(.blue)) == [3])
+        #expect(priority(p.offset(x: 3)) == [3])
+        #expect(priority(p.scaleEffect(2)) == [3])
+        #expect(priority(p.alignmentGuide(.leading) { _ in 3 }) == [3])
+        #expect(priority(p.onGeometryChange(for: CGSize.self) { $0.size } action: { _ in }) == [3])
+        #expect(priority(p.padding(3)) == [0])
+        #expect(priority(p.padding(0)) == [0])
+        #expect(priority(p.frame(width: 20)) == [0])
+        #expect(priority(p.frame(maxWidth: .infinity)) == [0])
+        #expect(priority(p.fixedSize()) == [0])
+        #expect(priority(p.aspectRatio(1, contentMode: .fit)) == [0])
+        #expect(priority(p.position(x: 3, y: 3)) == [0])
+        #expect(priority(p.safeAreaInset(edge: .bottom) { Color.red }) == [0])
+        #expect(priority(p.containerRelativeFrame(.horizontal)) == [0])
+        #expect(priority(p.layoutPriority(1)) == [1])
+        #expect(priority(p.padding(3).layoutPriority(2)) == [2])
+    }
+
+    @Test func aStackOfOneViewHasItsPriority() {
+        let shown = [1].count == 1
+        let p = Color.red.layoutPriority(3)
+        #expect(priority(VStack { p }) == [3])
+        #expect(priority(HStack { VStack { p } }) == [3])
+        #expect(priority(ZStack { p; EmptyView() }) == [3])
+        #expect(priority(AnyView(p)) == [3])
+        #expect(priority(HStack { p; p }) == [0])
+        #expect(priority(VStack { ForEach(0..<1, id: \.self) { _ in p } }) == [0])
+        #expect(priority(VStack { if shown { p } }) == [0])
+        #expect(priority(VStack { p.padding(2) }) == [0])
+        #expect(priority(LazyVStack { p }) == [0])
+        #expect(priority(Grid { p }) == [0])
+        #expect(priority(First { p }) == [0])
+        #expect(priority(ViewThatFits { p }) == [0])
+        #expect(priority(Color.blue.overlay { p }) == [0])
+    }
 }

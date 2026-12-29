@@ -264,3 +264,10 @@ package final class AnyViewNode: TypedNode<AnyView> {
     override package var layoutChildren: [ViewNode] { child.layoutChildren }
     override package var nodeDescription: String { "AnyView(\(_shortTypeName(childType)))" }
 }
+
+/// Content whose number of views is not fixed by its type (`if`, `ForEach`): a stack of it is
+/// not a stack of one child even while it holds one (`LayoutContainerNode.layoutPriority`).
+@MainActor package protocol _VariableContent: AnyObject {}
+extension ConditionalNode: _VariableContent {}
+extension OptionalNode: _VariableContent {}
+extension ForEachNode: _VariableContent {}
