@@ -60,7 +60,7 @@ open class CAReplicatorLayer: CALayer {
     /// Paints the sublayers once for each instance, in `rect` (the replicator's bounds, absolute)
     /// with the replicator's own sublayer transform, if any, after each instance's.
     func paintInstances(into list: inout DisplayList, context: PaintContext, rect: CGRect, sublayerTransform: CATransform3D?, style: UIUserInterfaceStyle) {
-        let ordered = (sublayers ?? []).sorted { $0.zPosition < $1.zPosition }
+        let ordered = (sublayers ?? []).sorted { $0.presentedZPosition < $1.presentedZPosition }
         guard instanceCount > 0, !ordered.isEmpty else { return }
         let step = instanceTransform.about(CGPoint(x: rect.midX, y: rect.midY))
         // instanceDelay is in the replicator's time: in the root clock's, for the animations.

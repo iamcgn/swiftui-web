@@ -96,6 +96,47 @@ import UIKit
         #expect(abs(anchor.x - 0.25) < 0.01 && anchor.y == 0.5, "\(anchor)")
     }
 
+    /// Siblings paint back to front by their presented depth, so an animated zPosition changes
+    /// which of two overlapping layers is on top part way through (issue 1423).
+    @Test func anAnimatedZPositionReordersOverlappingSiblings() {
+        let container = CALayer()
+        let scene = host(container)
+        let blue = CALayer(), red = CALayer()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        blue.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        blue.backgroundColor = CGColor(red: 0, green: 0, blue: 1, alpha: 1)
+        red.frame = blue.frame
+        red.backgroundColor = CGColor(red: 1, green: 0, blue: 0, alpha: 1)
+        red.zPosition = 10
+        container.addSublayer(red)
+        container.addSublayer(blue)
+        CATransaction.commit()
+        _ = scene.render(scale: 2, background: false)
+        red.add(linear("zPosition", from: -10, to: 10), forKey: "z")
+        func lastPainted() -> String? {
+            let fills = scene.render(scale: 2, background: false).commands.compactMap { command -> String? in
+                guard case .fillRect(_, let color) = command, color.green == 0 else { return nil }
+                if color.red == 1 && color.blue == 0 { return "red" }
+                if color.blue == 1 && color.red == 0 { return "blue" }
+                return nil
+            }
+            return fills.last
+        }
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(lastPainted() == "blue", "red is at depth -5, behind blue at 0")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(lastPainted() == "red", "red is at depth 5, in front of blue")
+        // Equal presented depths keep the sublayers' order.
+        red.removeAllAnimations()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        red.zPosition = 0
+        CATransaction.commit()
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(lastPainted() == "blue", "added after red at the same depth")
+    }
+
     @Test func aMovingAnchorPointMovesWhatIsPainted() {
         let layer = CALayer()
         layer.backgroundColor = CGColor(red: 1, green: 0, blue: 0, alpha: 1)

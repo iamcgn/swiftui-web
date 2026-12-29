@@ -254,7 +254,7 @@ extension CALayer {
             replicator.paintInstances(into: &list, context: child, rect: rect, sublayerTransform: sublayers, style: effective)
             closePart()
         } else {
-            for layer in (self.sublayers ?? []).sorted(by: { $0.zPosition < $1.zPosition }) {
+            for layer in (self.sublayers ?? []).sorted(by: { $0.presentedZPosition < $1.presentedZPosition }) {
                 openPart()
                 layer.paint(into: &list, context: child, style: effective, sublayerTransform: sublayers)
                 closePart()
@@ -402,5 +402,13 @@ extension DisplayProjection {
     /// projection is the determinant over w cubed).
     var showsBack: Bool {
         m11 * (m22 * m33 - m23 * m32) - m12 * (m21 * m33 - m23 * m31) + m13 * (m21 * m32 - m22 * m31) < 0
+    }
+}
+
+extension CALayer {
+    /// The depth siblings are painted in, back to front: the presented zPosition while an
+    /// animation moves it, else the model's (issue 1423). Equal depths keep their order.
+    var presentedZPosition: CGFloat {
+        animatingGroups.isEmpty ? zPosition : CGFloat(presented(.zPosition, model: .scalar(Double(zPosition))).scalar)
     }
 }

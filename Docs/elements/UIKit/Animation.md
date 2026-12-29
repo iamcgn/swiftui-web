@@ -354,8 +354,10 @@ These keys animate too, explicitly and implicitly on a committed standalone laye
 
 Values can be boxed, as Foundation-style code passes them: `NSNumber` for numbers and
 `NSValue(cgPoint:)`, `NSValue(cgSize:)` and `NSValue(cgRect:)` for geometry. A box of the wrong
-kind gives no value. Divergences: the sublayer transform still turns about the model's anchor
-point, and sublayers are ordered by their model `zPosition`.
+kind gives no value. Sublayers are painted back to front by their presented `zPosition`, so
+an animated depth changes which of two overlapping siblings is on top part way through, and equal
+depths keep the sublayers' order (issue 1423). Divergence: the sublayer transform still turns
+about the model's anchor point.
 
 ## UIViewPropertyAnimator (2026-09-11)
 
