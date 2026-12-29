@@ -177,6 +177,22 @@ the model's y. A spinner's `transform.rotation.z` from 0 to 2π
 stands at a quarter turn a quarter of the way in, and a flip about y from 0 to π is turned 45°
 (in depth, drawn through a projection under perspective) a quarter of the way.
 
+## Value functions (2026-12-28)
+
+A `transform` animation can take numbers instead of transforms when its `valueFunction` is set
+(`CAValueFunction(name: .rotateZ)`). The numbers interpolate, and the function turns each
+result into the transform the layer is drawn with, so `rotateZ` from 0 to 2π spins all the way
+round. All eleven of Core Animation's functions are there: `rotateX`, `rotateY` and `rotateZ`
+take an angle in radians; `scaleX`, `scaleY`, `scaleZ`, `translateX`, `translateY` and
+`translateZ` take one number; `scale` takes three numbers (or one for all three axes), and
+`translate` takes up to three, with missing ones read as 0.
+
+The function works for `CABasicAnimation` (`fromValue`, `toValue` and `byValue`, which adds its
+turn, translation or scale to the start) and for `CAKeyframeAnimation`'s `values`. The
+function's transform replaces the layer's own transform while the animation runs, as on iOS.
+When `fromValue` or `toValue` is missing, the layer's own transform is split into its turns,
+scales and translation, so the given end interpolates against those parts.
+
 ## CAGradientLayer and CATextLayer (2026-10-09)
 
 `Layers/CALayer.swift`; measured on the simulator in `uikit/layer/content` (Tier A exact, Tier C

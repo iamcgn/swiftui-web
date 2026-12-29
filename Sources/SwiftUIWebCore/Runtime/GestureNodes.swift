@@ -48,6 +48,9 @@ open class _GestureRecognizer<Value> {
 
     /// Whether the recogniser needs frames to complete (a long press waiting for its duration).
     open var wantsFrames: Bool { false }
+    /// Whether a recognised press sequence is under way that a later press could still finish
+    /// (the first tap of a double tap): an exclusive fallback waits for it to fail (#1005).
+    open var isPending: Bool { false }
     /// Whether the recogniser takes pinches (magnify and rotate gestures, and composites of them).
     open var recognizesPinch: Bool { false }
 
@@ -86,30 +89,61 @@ open class _GestureRecognizer<Value> {
     }
 }
 
-/// `TapGesture`: `count` presses released inside within 0.35 s of each other.
+/// `TapGesture`: `count` presses released inside within 0.35 s of each other, none of them
+/// straying more than 10 points from where it went down (#1007), each going down near the
+/// tap before it (#1006).
 @MainActor
 final class TapRecognizer: _GestureRecognizer<Void> {
     let count: Int
     private var taps = 0
     private var lastTapTime: Double?
+    private var lastTapClock: Double?
+    private var lastTapLocation: CGPoint = .zero
     private var start: CGPoint = .zero
+    private var strayed = false
+
+    /// How far a press may move and still be a tap.
+    static let movement: CGFloat = 10
+    /// How far from the tap before it a press of a multi-tap may go down. Our own choice,
+    /// wider than a single tap's movement for a finger's second tap; not a measured value.
+    static let multiTapRadius: CGFloat = 45
+    /// The longest gap between the taps of a multi-tap.
+    static let interval: Double = 0.35
 
     init(count: Int) { self.count = count }
 
+    override var isPending: Bool { taps > 0 }
+    override var wantsFrames: Bool { taps > 0 }
+
     override func began(_ event: GestureEvent) {
-        if let last = lastTapTime, event.time - last > 0.35 { taps = 0 }
+        if let last = lastTapTime, event.time - last > Self.interval { taps = 0 }
+        let dx = event.location.x - lastTapLocation.x, dy = event.location.y - lastTapLocation.y
+        if taps > 0, (dx * dx + dy * dy).squareRoot() > Self.multiTapRadius { taps = 0 }
         start = event.location
+        strayed = false
+    }
+
+    override func moved(_ event: GestureEvent) {
+        if abs(event.location.x - start.x) > Self.movement || abs(event.location.y - start.y) > Self.movement { strayed = true }
     }
 
     override func ended(_ event: GestureEvent, inside: Bool) {
-        guard inside, abs(event.location.x - start.x) <= 10, abs(event.location.y - start.y) <= 10 else { taps = 0; finish(); return }
+        moved(event)
+        guard inside, !strayed else { taps = 0; finish(); return }
         taps += 1
         lastTapTime = event.time
+        lastTapClock = event.clock
+        lastTapLocation = event.location
         if taps >= count {
             taps = 0
             emitEnded(())
         }
         finish()
+    }
+
+    /// The wait for the next tap ran out: the sequence failed.
+    override func tick(clock: Double) {
+        if taps > 0, let last = lastTapClock, clock - last > Self.interval { taps = 0 }
     }
 }
 
@@ -128,6 +162,10 @@ final class SpatialTapRecognizer: _GestureRecognizer<SpatialTapGesture.Value> {
     }
 
     override func began(_ event: GestureEvent) { taps.began(event) }
+    override func moved(_ event: GestureEvent) { taps.moved(event) }
+    override var isPending: Bool { taps.isPending }
+    override var wantsFrames: Bool { taps.wantsFrames }
+    override func tick(clock: Double) { taps.tick(clock: clock) }
 
     override func ended(_ event: GestureEvent, inside: Bool) {
         location = global ? CGPoint(x: event.location.x + event.windowOrigin.x, y: event.location.y + event.windowOrigin.y) : event.location
@@ -414,6 +452,7 @@ final class MapRecognizer<Base, Value>: _GestureRecognizer<Value> {
     }
 
     override var wantsFrames: Bool { base.wantsFrames }
+    override var isPending: Bool { base.isPending }
     override var recognizesPinch: Bool { base.recognizesPinch }
     override func began(_ event: GestureEvent) { base.began(event) }
     override func moved(_ event: GestureEvent) { base.moved(event) }
@@ -463,7 +502,8 @@ final class InputKindsRecognizer<Value>: _GestureRecognizer<Value> {
     }
     private var pinching = false
 
-    override var wantsFrames: Bool { accepting && base.wantsFrames }
+    override var wantsFrames: Bool { (accepting || base.isPending) && base.wantsFrames }
+    override var isPending: Bool { base.isPending }
     override var recognizesPinch: Bool { allowsPinch && base.recognizesPinch }
     override func began(_ event: GestureEvent) {
         accepting = allows(event.pointerType)
@@ -475,7 +515,7 @@ final class InputKindsRecognizer<Value>: _GestureRecognizer<Value> {
         accepting = false
         finish()
     }
-    override func tick(clock: Double) { if accepting { base.tick(clock: clock) } }
+    override func tick(clock: Double) { if accepting || base.isPending { base.tick(clock: clock) } }
     override func pinchBegan(_ event: PinchEvent) {
         pinching = allows(event)
         if pinching { base.pinchBegan(event) }
@@ -592,6 +632,10 @@ final class ExclusiveRecognizer<F, S>: _GestureRecognizer<_ExclusiveValue<F, S>>
     let first: _GestureRecognizer<F>
     let second: _GestureRecognizer<S>
     private var winner: Int?
+    /// The second gesture recognised while the first could still finish with a later press
+    /// (a single tap after the first tap of a double tap): it ends once the first fails, and
+    /// never if the first wins (#1005).
+    private var deferredSecond: S?
 
     init(first: _GestureRecognizer<F>, second: _GestureRecognizer<S>) {
         self.first = first
@@ -606,19 +650,49 @@ final class ExclusiveRecognizer<F, S>: _GestureRecognizer<_ExclusiveValue<F, S>>
             if self.winner == nil, self.second.phase == .active { self.winner = 2; self.first.cancel() }
             if self.winner == 2 { self.emitChanged(.second(value)) }
         }
-        first.endedHandlers.append { [unowned self] value in if self.winner != 2 { self.winner = 1; self.emitEnded(.first(value)) } }
-        second.endedHandlers.append { [unowned self] value in if self.winner != 1 { self.winner = 2; self.emitEnded(.second(value)) } }
+        first.endedHandlers.append { [unowned self] value in
+            guard self.winner != 2 else { return }
+            self.winner = 1
+            self.deferredSecond = nil
+            self.emitEnded(.first(value))
+        }
+        second.endedHandlers.append { [unowned self] value in
+            guard self.winner != 1 else { return }
+            if self.first.isPending { self.deferredSecond = value; return }
+            self.winner = 2
+            self.emitEnded(.second(value))
+        }
     }
 
-    override var wantsFrames: Bool { first.wantsFrames || second.wantsFrames }
-    override func began(_ event: GestureEvent) { winner = nil; first.began(event); second.began(event) }
+    override var wantsFrames: Bool { first.wantsFrames || second.wantsFrames || deferredSecond != nil }
+    override var isPending: Bool { first.isPending || second.isPending || deferredSecond != nil }
+    override func began(_ event: GestureEvent) {
+        winner = nil
+        first.began(event)
+        // The first failed as this press went down (too late or too far for its next tap):
+        // the deferred second ends now, and this press starts afresh.
+        if deferredSecond != nil, !first.isPending { releaseDeferredSecond() }
+        second.began(event)
+    }
+
+    private func releaseDeferredSecond() {
+        guard let value = deferredSecond else { return }
+        deferredSecond = nil
+        winner = 2
+        emitEnded(.second(value))
+        winner = nil
+    }
     override func moved(_ event: GestureEvent) { if winner != 2 { first.moved(event) }; if winner != 1 { second.moved(event) } }
     override func ended(_ event: GestureEvent, inside: Bool) {
         if winner != 2 { first.ended(event, inside: inside) }
         if winner != 1 { second.ended(event, inside: inside) }
         finish()
     }
-    override func tick(clock: Double) { if winner != 2 { first.tick(clock: clock) }; if winner != 1 { second.tick(clock: clock) } }
+    override func tick(clock: Double) {
+        if winner != 2 { first.tick(clock: clock) }
+        if winner != 1 { second.tick(clock: clock) }
+        if deferredSecond != nil, !first.isPending { releaseDeferredSecond() }
+    }
     override var recognizesPinch: Bool { first.recognizesPinch || second.recognizesPinch }
     override func pinchBegan(_ event: PinchEvent) { winner = nil; first.pinchBegan(event); second.pinchBegan(event) }
     override func pinchChanged(_ event: PinchEvent) { if winner != 2 { first.pinchChanged(event) }; if winner != 1 { second.pinchChanged(event) } }
@@ -627,7 +701,7 @@ final class ExclusiveRecognizer<F, S>: _GestureRecognizer<_ExclusiveValue<F, S>>
         if winner != 1 { second.pinchEnded(event, cancelled: cancelled) }
         finish()
     }
-    override func cancel() { first.cancel(); second.cancel(); winner = nil; finish() }
+    override func cancel() { first.cancel(); second.cancel(); winner = nil; deferredSecond = nil; finish() }
 }
 
 /// A gesture node that takes pinches (`Runtime.pinch`).
@@ -657,7 +731,8 @@ package final class GestureNode<Content: View, G: Gesture>: UnaryLayoutModifierN
     override package func update(view: ModifiedContent<Content, _GestureModifier<G>>, environment: EnvironmentValues, force: Bool) {
         super.update(view: view, environment: environment, force: force)
         // A press in flight keeps its recogniser (and the handlers it captured).
-        if !pressing { recognizer = view.modifier.gesture._makeRecognizer() }
+        // So does a tap sequence waiting for its next press (the first tap of a double tap).
+        if !pressing, !recognizer.isPending { recognizer = view.modifier.gesture._makeRecognizer() }
     }
 
     override package func unmount() {
@@ -694,7 +769,8 @@ package final class GestureNode<Content: View, G: Gesture>: UnaryLayoutModifierN
         guard pressing else { return }
         recognizer.ended(event(point), inside: inside)
         pressing = false
-        runtime.unsubscribeFrames(self)
+        // A tap sequence waiting for its next press keeps the clock, to fail when it runs out.
+        if recognizer.wantsFrames { runtime.subscribeFrames(self) } else { runtime.unsubscribeFrames(self) }
         // Handlers may have changed state that needs a frame.
         runtime.requestLayout()
     }

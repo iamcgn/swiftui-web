@@ -524,13 +524,15 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         return best?.id
     }
 
-    /// After a user scroll: the positioned identity changed, so the binding takes it.
-    private func updatePositionBinding() {
+    /// After a user scroll: the positioned identity changed, so the binding takes it. A glide
+    /// to a position the app set is not the user's: the binding keeps what the app wrote, so a
+    /// `ScrollPosition` stays not positioned by the user (#1197).
+    private func updatePositionBinding(byUser: Bool = true) {
         guard let positioning = positioningNode(), !targets.isEmpty else { return }
         let id = positionedID(anchor: positioning.positionAnchor)
         guard id != lastPositionedID else { return }
         lastPositionedID = id
-        positioning.userScrolled(to: id)
+        if byUser { positioning.userScrolled(to: id) }
         lastPosition = positioning.currentPosition
     }
 
@@ -832,7 +834,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             }
             runtime.noteScrolled(self)
             runtime.requestLayout(invalidatingSizes: false)
-            updatePositionBinding()
+            updatePositionBinding(byUser: false)
             if done {
                 scrollAnimation = nil
                 phase = .idle
@@ -1040,6 +1042,15 @@ extension Runtime {
                 return
             }
         }
+        // A presentation over the window takes the wheel and the pan where it is drawn: the
+        // scroll views in its panel, and nothing behind a modal one (#1012).
+        for presentation in presentations.reversed() {
+            if let (target, local) = presentation.scrollTarget(at: point) {
+                if target.contains(local) { visit(target, local, into: &result) }
+                return result.reversed()
+            }
+            if presentation.isModal { return [] }
+        }
         for node in root.layoutChildren.reversed() {
             guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if !node.contains(local) {
@@ -1097,6 +1108,12 @@ extension Runtime {
 
     /// The deepest list under `point` that takes sideways scrolls as swipes.
     private func swipeWheelReceiver(at point: CGPoint) -> (ViewNode & _SwipeWheelReceiving)? {
+        for presentation in presentations.reversed() {
+            if let (target, local) = presentation.scrollTarget(at: point) {
+                return target.hitTest(local, where: { $0 is _SwipeWheelReceiving }) as? (ViewNode & _SwipeWheelReceiving)
+            }
+            if presentation.isModal { return nil }
+        }
         for node in root.layoutChildren.reversed() {
             guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if let hit = node.hitTest(local, where: { $0 is _SwipeWheelReceiving }) { return hit as? (ViewNode & _SwipeWheelReceiving) }
