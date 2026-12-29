@@ -542,7 +542,9 @@ extension StrokeBorderShapeView: ShapeView, _ShapePainting {
 /// `foregroundStyle(.red)` it is red at 0.5 like any shape; the stroke role changes nothing).
 @MainActor
 package func _resolveFillColor<S: ShapeStyle>(_ style: S, role: ShapeRole, in environment: EnvironmentValues) -> RGBA {
-    if role == .separator, style is HierarchicalShapeStyle, environment.foregroundColor == nil {
+    // On an iPhone the role changes nothing: the level is drawn as on any shape (measured
+    // on iOS 27.2, `ios/drawing/shape-corners`).
+    if role == .separator, style is HierarchicalShapeStyle, environment.foregroundColor == nil, !environment.platformProfile.isIOS {
         return HierarchicalShapeStyle.primary.resolveColor(in: environment)
     }
     return style.resolveColor(in: environment)

@@ -10,7 +10,8 @@ cd "$ROOT"
 LANDING=Examples/Landing/Sources/Landing
 PROGRESS=Examples/Progress/Sources/Progress
 fail() { echo "::error::$*"; exit 1; }
-for f in "$LANDING/SupportData.swift" "$PROGRESS/ProgressData.swift"; do
+# The full matrix too: the generator writes it, ignored, beside the short page that links it (#1413).
+for f in "$LANDING/SupportData.swift" "$PROGRESS/ProgressData.swift" Docs/support-matrix.full.md; do
   git ls-files --error-unmatch "$f" >/dev/null 2>&1 && fail "$f is committed; it is built by scripts/gen-progress.py"
 done
 python3 scripts/gen-progress.py >/dev/null

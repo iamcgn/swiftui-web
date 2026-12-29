@@ -159,10 +159,32 @@ open class CAPropertyAnimation: CAAnimation {
     open var keyPath: String?
     open var isAdditive = false
     open var isCumulative = false
+    /// Turns a `transform` animation's numbers into its transform (CAValueFunction.swift).
+    open var valueFunction: CAValueFunction?
 
     public init(keyPath path: String?) {
         keyPath = path
         super.init()
+    }
+
+    /// Whether the value function makes this animation's values.
+    func usesValueFunction(_ property: LayerKeyPath) -> Bool {
+        valueFunction != nil && property.property == .transform && property.component == .whole
+    }
+
+    /// An animation value as the property's: through the value function when there is one.
+    @MainActor func animationValue(_ any: Any, _ property: LayerKeyPath, model: AnimatableValue) -> AnimatableValue? {
+        if usesValueFunction(property), let valueFunction {
+            return valueFunction.transform(from: any).map { .transform3D($0) }
+        }
+        return property.value(from: any, model: model)
+    }
+
+    /// A value the animation wasn't given (the model's or the presented transform) split into
+    /// its parts when a value function makes the others, so they interpolate part by part.
+    func defaultValue(_ value: AnimatableValue, _ property: LayerKeyPath) -> AnimatableValue {
+        guard usesValueFunction(property), let transform = value.layerTransform else { return value }
+        return .transform3D(LayerTransform.decomposing(transform.matrix))
     }
 }
 
@@ -182,10 +204,12 @@ open class CABasicAnimation: CAPropertyAnimation {
         // With no start of its own it starts from what shows now, or, run as an action, from
         // what showed before the change.
         let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
-        let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : shown)
-        var to = toValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : model)
+        let from = fromValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
+            ?? defaultValue(isAdditive ? zero : shown, property)
+        var to = toValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
+            ?? defaultValue(isAdditive ? zero : model, property)
         // A byValue is a change, so it is read against nothing (a position.x change keeps no y).
-        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: zero) }) { to = from.adding(by) }
+        if toValue == nil, let by = byValue.flatMap({ animationValue($0, property, model: zero) }) { to = from.adding(by) }
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: from, to: to)
         entry.start = window.lowerBound
         entry.end = window.upperBound
@@ -321,7 +345,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             return entries
         }
         guard let values, !values.isEmpty else { return [] }
-        let converted = values.compactMap { property.value(from: $0, model: base) }
+        let converted = values.compactMap { animationValue($0, property, model: base) }
         guard !converted.isEmpty else { return [] }
         let times: [Double]
         if keyTimes?.count == converted.count, !paced {
