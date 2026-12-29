@@ -107,6 +107,22 @@ import Foundation
     }
 
     /// #1050: a directory exists by the plain check too.
+    /// #1405: a directory moved into a folder inside itself is refused, and its tree stays.
+    @Test func aDirectoryCannotMoveIntoItself() throws {
+        let source = try scratch("intoitself").appendingPathComponent("group", isDirectory: true)
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        let note = source.appendingPathComponent("note.txt")
+        try put("kept", note)
+        let child = source.appendingPathComponent("child", isDirectory: true)
+        #expect(throws: (any Error).self) { try fm.moveItem(at: source, to: child) }
+        #expect(text(note) == "kept")
+        #expect(!fm.fileExists(atPath: child.path))
+        // A sibling whose name starts the same is somewhere else.
+        let sibling = source.deletingLastPathComponent().appendingPathComponent("group-moved", isDirectory: true)
+        try fm.moveItem(at: source, to: sibling)
+        #expect(text(sibling.appendingPathComponent("note.txt")) == "kept")
+    }
+
     @Test func aDirectoryExists() throws {
         let dir = try scratch("exists")
         var isDirectory: ObjCBool = false

@@ -491,11 +491,15 @@ private var nextTapIdentifier = 1_000_000
 package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Content, _TapGestureModifier>, _Interactive {
     private let identifier: Int
     /// Counts taps, and fails a press that strays like a swipe (#1007) (Runtime/GestureNodes.swift).
-    private lazy var recognizer: TapRecognizer = {
+    /// A new count makes a new recogniser, so the modifier's current count decides (#1429).
+    private var countingRecognizer: TapRecognizer?
+    private var recognizer: TapRecognizer {
+        if let countingRecognizer, countingRecognizer.count == modifier.count { return countingRecognizer }
         let recognizer = TapRecognizer(count: modifier.count)
         recognizer.endedHandlers.append { [weak self] in self?.modifier.action.run() }
+        countingRecognizer = recognizer
         return recognizer
-    }()
+    }
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _TapGestureModifier>>) {
         nextTapIdentifier += 1

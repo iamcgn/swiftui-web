@@ -121,6 +121,11 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
             return
         }
         try checkFree(to)
+        // A directory can't go inside itself: rename(2) refuses it and leaves both paths as
+        // they were (#1405).
+        if !_MemoryFiles.exists(from), _MemoryFiles.isDirectory(source), to.path.hasPrefix(from.path.hasSuffix("/") ? from.path : from.path + "/") {
+            throw _FileError.intoItself(source)
+        }
         if _MemoryFiles.exists(from) {
             _MemoryFiles.move(from, to: to)
             _FileWatches.move(from, to: to)
@@ -285,10 +290,13 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
     public enum _FileError: Error, CustomStringConvertible {
         case noSuchFile(URL)
         case fileExists(URL)
+        /// A directory moved to a place inside itself.
+        case intoItself(URL)
         public var description: String {
             switch self {
             case .noSuchFile(let url): return "The file “\(url.lastPathComponent)” doesn’t exist."
             case .fileExists(let url): return "“\(url.lastPathComponent)” couldn’t be saved because a file with the same name already exists."
+            case .intoItself(let url): return "“\(url.lastPathComponent)” couldn’t be moved because a folder can’t be moved into itself."
             }
         }
     }

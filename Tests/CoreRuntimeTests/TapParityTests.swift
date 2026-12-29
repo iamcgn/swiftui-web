@@ -5,6 +5,16 @@ import SwiftUI
 
 @MainActor private final class Log { var events: [String] = [] }
 
+@Observable private final class Taps { var count = 1 }
+
+private struct CountedTarget: View {
+    let taps: Taps
+    let log: Log
+    var body: some View {
+        Color.red.frame(width: 300, height: 40).onTapGesture(count: taps.count) { log.events.append("tap") }
+    }
+}
+
 @Suite @MainActor struct TapParityTests {
     /// The view centred in a 400 × 100 window.
     private func runtime<V: View>(_ view: V) -> Runtime {
@@ -59,6 +69,26 @@ import SwiftUI
         // The far tap starts a sequence of its own: one more beside it finishes it.
         for r in [modifier, gesture, spatial] { tap(r, at: CGPoint(x: 203, y: 52), time: 0.1) }
         #expect(log.events == ["modifier", "gesture", "spatial"])
+    }
+
+    /// #1429: the tap count the modifier has now decides, not the one it had at the first tap.
+    @Test func aChangedTapCountTakesEffect() {
+        let taps = Taps(), log = Log()
+        let r = runtime(CountedTarget(taps: taps, log: log))
+        let p = CGPoint(x: 200, y: 50)
+        tap(r, at: p, time: 0)
+        #expect(log.events == ["tap"])
+        taps.count = 2
+        r.layout(in: CGSize(width: 400, height: 100))
+        log.events = []
+        tap(r, at: p, time: 1)
+        #expect(log.events.isEmpty)
+        tap(r, at: p, time: 1.15)
+        #expect(log.events == ["tap"])
+        taps.count = 1
+        r.layout(in: CGSize(width: 400, height: 100))
+        tap(r, at: p, time: 2)
+        #expect(log.events == ["tap", "tap"])
     }
 
     @Test func anExclusiveDoubleTapWaitsBeforeItsSingleTap() {
