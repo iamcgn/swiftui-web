@@ -153,8 +153,16 @@ import UIKit
         #expect(scene.semanticsTree().first(where: { $0.textInput != nil })?.textInput?.inputType == "password")
     }
 
-    private func drawn(_ field: UITextField) -> [(text: String, font: CGFloat, color: RGBA, origin: CGPoint)] {
+    /// A scene measuring with the synthetic engine: these texts aren't in the recordings.
+    private func syntheticScene() -> UIKitScene {
         let scene = scene()
+        scene.textEngine = SyntheticTextEngine()
+        return scene
+    }
+
+    private func drawn(_ field: UITextField) -> [(text: String, font: CGFloat, color: RGBA, origin: CGPoint)] {
+        field.removeFromSuperview()
+        let scene = syntheticScene()
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let root = UIViewController()
         window.rootViewController = root
@@ -168,6 +176,7 @@ import UIKit
     }
 
     @Test func attributedTextDrawsItsRuns() {
+        _ = syntheticScene()
         // Two runs, each in its own font and colour, on one baseline; plain text set afterwards
         // drops the runs.
         let field = UITextField(frame: CGRect(x: 16, y: 16, width: 280, height: 34))
@@ -189,6 +198,7 @@ import UIKit
     }
 
     @Test func adjustingTheFontSizeShrinksTextToFit() {
+        _ = syntheticScene()
         let long = "A rather long line of text for a narrow field"
         let field = UITextField(frame: CGRect(x: 16, y: 16, width: 120, height: 34))
         field.text = long
