@@ -127,6 +127,9 @@ Tier C: `gauge/accessory` 0.92 % to 0.26 %, `ios/gauge/accessory` 0.45 % to 0.20
 Chromium, over the browser tier's 3 %, so its golden is not in the repository yet: it comes
 with the fitted text's rule. What is left there is the fitted text: our search for the scale takes five halvings between the factor and 1 and
 lands up to 3 % under Apple's size ("100" 867 to 895 summed levels of ink against 906), where
-Apple's result did not change with the factor. `dark/chrome`, `dark/disabled-more`,
+Apple's result did not change with the factor. The rule for a fitted text (the largest
+quarter-point size that fits by its unrounded width, and a shrunk text style's own line) is
+measured and lands separately in the text layouter; these two fixtures are to be measured again
+once it is on main. `dark/chrome`, `dark/disabled-more`,
 `button/disabled-more` unchanged; frames exact.
 
