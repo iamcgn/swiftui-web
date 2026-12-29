@@ -98,6 +98,29 @@ extension Locale: CurrencyNaming {}
         #expect(Int64(10_000_000_000_000_000).formatted(.number.notation(.scientific).precision(.significantDigits(1...17)).locale(english)) == "1E16")
     }
 
+    // Dime's totals: the compact notation on a percentage and on an amount of money.
+    @Test func notationsOnPercentagesAndCurrencies() {
+        #expect(1234.0.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$1.2K")
+        #expect(2_500_000.formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "$2.5M")
+        #expect((-15_000.0).formatted(.currency(code: "USD").notation(.compactName).locale(english)) == "-$15K")
+        #expect(12.345.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+        #expect(0.5.formatted(.percent.notation(.compactName).locale(english)) == "50%")
+        // An integer percentage is already in percent.
+        #expect(1234.formatted(.percent.notation(.compactName).locale(english)) == "1.2K%")
+    }
+
+    // An amount's sign: always, never, and the accounting form's parentheses.
+    @Test func currencySigns() {
+        let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(english)
+        #expect((-1234.5).formatted(dollars.sign(strategy: .accounting)) == "($1,234.50)")
+        #expect(12.0.formatted(dollars.sign(strategy: .accounting)) == "$12.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .always())) == "+$12.00")
+        #expect(0.0.formatted(dollars.sign(strategy: .always())) == "$0.00")
+        #expect(0.0.formatted(dollars.sign(strategy: .always(showZero: true))) == "+$0.00")
+        #expect((-5.0).formatted(dollars.sign(strategy: .never)) == "$5.00")
+        #expect(12.0.formatted(dollars.sign(strategy: .accountingAlways())) == "+$12.00")
+    }
+
     @Test func lists() {
         #expect(["a", "b", "c"].formatted(.list(type: .and).locale(english)) == "a, b, and c")
         #expect(["a", "b"].formatted(.list(type: .and).locale(english)) == "a and b")

@@ -2794,13 +2794,13 @@
         {
           "api": "NumberFormatStyleConfiguration.Precision.significantDigits(_:) (Int, ranges) / sign(strategy:)",
           "status": "partial",
-          "notes": "On wasm: .number and .percent styles round to the maximum significant digits, whole digits included ('12,300'), and pad fraction zeros to the minimum ('2.00'); zero shows one digit; integers go through the same rounding. Rounding follows the style's rounding rule. Not done: significant digits together with a rounding increment (2026-11-17) sign(strategy:) on the number and percent styles: automatic, never, and always with or without zero ('+1.5', '+0', '0'; OscarWeather, 2026-11-26).",
+          "notes": "On wasm: .number and .percent styles round to the maximum significant digits, whole digits included ('12,300'), and pad fraction zeros to the minimum ('2.00'); zero shows one digit; integers go through the same rounding. Rounding follows the style's rounding rule. Not done: significant digits together with a rounding increment (2026-11-17) sign(strategy:) on the number and percent styles: automatic, never, and always with or without zero ('+1.5', '+0', '0'; OscarWeather, 2026-11-26). On the currency styles, CurrencyFormatStyleConfiguration's strategies: automatic, never, always (zero only with showZero), accounting with a negative amount in parentheses ('($1,234.50)') and accountingAlways (2026-12-29).",
           "noFixture": "Foundation API with nothing on screen; WebFoundationTests compares it with Foundation on macOS and Linux, FoundationFormatTests holds the answers."
         },
         {
           "api": "NumberFormatStyleConfiguration.Notation / notation(_:) (automatic, compactName, scientific)",
           "status": "partial",
-          "notes": "On wasm: the integer and floating-point .number styles. compactName divides by a thousand, million, billion or trillion and adds K, M, B or T; without a precision it keeps two significant digits but no whole digit is dropped ('1.2K', '15K', '123K'), and a value that rounds up to a thousand of a unit moves to the next ('1M'). scientific writes a mantissa and power of ten ('1.234E3'). English output in every locale. Not done: notations on the percent and currency styles (Dime, 2026-12-02).",
+          "notes": "On wasm: the integer and floating-point .number, .percent and .currency styles. compactName divides by a thousand, million, billion or trillion and adds K, M, B or T; without a precision it keeps two significant digits but no whole digit is dropped ('1.2K', '15K', '123K'), and a value that rounds up to a thousand of a unit moves to the next ('1M'). scientific writes a mantissa and power of ten ('1.234E3'). English output in every locale. On a percentage the suffix comes before the percent sign ('1.2K%'), on an amount after its currency's symbol ('$1.2K'; Dime, 2026-12-29).",
           "noFixture": "Foundation API with nothing on screen; WebFoundationTests compares it with Foundation on macOS and Linux, FoundationFormatTests holds the answers."
         },
         {
