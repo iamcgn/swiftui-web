@@ -1475,7 +1475,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let parts = self.parts
         // A link without a colour of its own takes the accent (text/markdown `link`).
         let resolvedColors = colors.indices.map { index in
-            context.foregroundOverride ?? (colors[index] ?? (parts.indices.contains(index) && parts[index].modifiers.link != nil ? Color.accentColor : inherited)).resolve(in: environment)
+            (colors[index] ?? (parts.indices.contains(index) && parts[index].modifiers.link != nil ? Color.accentColor : inherited)).resolve(in: environment)
         }
         let spacing = TextLayouter.letterSpacing(layoutOptions) + layout.tightening
         let secondary = layoutOptions.textScale == .secondary
@@ -1533,7 +1533,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                     // The text's own style with shadows: the glyphs cast them, and a colour
                     // under them is black at its opacity (`paint/shadow-text`).
                     paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: true, bounds: bounds, inherited: color, into: &runList)
-                } else if own == nil, context.foregroundOverride == nil, let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
+                } else if own == nil, let shadowed = environment._foregroundEffectStyle as? any _ShadowedStyle, colors.indices.contains(run) ? colors[run] == nil : true {
                     // The view's foreground style with shadows: the glyphs cast them too, in the
                     // style's own colour (`paint/shadow-text-view`).
                     paintShadowed(fragment.text, font: font, origin: origin, style: shadowed, own: false, bounds: bounds, inherited: color, into: &runList)

@@ -21,6 +21,13 @@ public final class TableSelectionModel {
     public init() {}
 }
 
+/// Drives `table/multiselect` and `table/bordered`.
+@Observable
+public final class TableMultipleSelectionModel {
+    public var selection: Set<Int> = []
+    public init() {}
+}
+
 /// Drives `table/sorting`.
 @Observable
 public final class TableSortModel {
@@ -81,6 +88,38 @@ public enum TableFixtures {
         }
         .probe("table")
     }
+
+    /// Selected rows next to each other join into one band; one apart keeps its own.
+    public static let multiselect = Fixture(
+        "table/multiselect", size: CGSize(width: 360, height: 220),
+        model: { TableMultipleSelectionModel() },
+        steps: [
+            FixtureStep("two") { $0.selection = [2, 3] },
+            FixtureStep("apart") { $0.selection = [1, 3] },
+        ]
+    ) { model in
+        Table(fruits, selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
+            TableColumn("Name") { fruit in Text(fruit.name).probe("name\(fruit.id)") }
+            TableColumn("Color", value: \.color)
+        }
+        .probe("table")
+    }
+
+    #if !os(iOS)
+    /// The bordered style with its own alternating bands, from border to border.
+    public static let bordered = Fixture(
+        "table/bordered", size: CGSize(width: 360, height: 220),
+        model: { TableMultipleSelectionModel() },
+        steps: [FixtureStep("two") { $0.selection = [2, 3] }]
+    ) { model in
+        Table(fruits, selection: Binding(get: { model.selection }, set: { model.selection = $0 })) {
+            TableColumn("Name") { fruit in Text(fruit.name).probe("name\(fruit.id)") }
+            TableColumn("Color", value: \.color)
+        }
+        .tableStyle(.bordered)
+        .probe("table")
+    }
+    #endif
 
     public static let sorting = Fixture(
         "table/sorting", size: CGSize(width: 360, height: 220),
@@ -247,5 +286,10 @@ public enum TableFixtures {
         .probe("table")
     }
 
-    public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain, disabled]
+    public static let all: [Fixture] = [basic, widths, sized, selection, multiselect, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain, disabled] + macOSOnly
+    #if os(iOS)
+    private static let macOSOnly: [Fixture] = []
+    #else
+    private static let macOSOnly: [Fixture] = [bordered]
+    #endif
 }

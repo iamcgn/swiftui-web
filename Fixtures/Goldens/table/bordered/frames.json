@@ -1,0 +1,64 @@
+{
+  "fixture" : "table\/bordered",
+  "frames" : {
+    "name1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 7,
+      "y" : 33
+    },
+    "name2" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 7,
+      "y" : 57
+    },
+    "name3" : {
+      "height" : 16,
+      "width" : 41.5,
+      "x" : 7,
+      "y" : 81
+    },
+    "table" : {
+      "height" : 220,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 360
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "name1" : {
+          "height" : 16,
+          "width" : 35,
+          "x" : 7,
+          "y" : 33
+        },
+        "name2" : {
+          "height" : 16,
+          "width" : 45,
+          "x" : 7,
+          "y" : 57
+        },
+        "name3" : {
+          "height" : 16,
+          "width" : 41.5,
+          "x" : 7,
+          "y" : 81
+        },
+        "table" : {
+          "height" : 220,
+          "width" : 360,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "name" : "two"
+    }
+  ]
+}

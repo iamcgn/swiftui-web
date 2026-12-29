@@ -19,6 +19,13 @@ public final class ListSelectionModel {
     public init() {}
 }
 
+/// Drives `list/multiselect`.
+@Observable
+public final class ListMultipleSelectionModel {
+    public var selection: Set<Int> = []
+    public init() {}
+}
+
 public enum ListFixtures {
     /// Row geometry: text rows, a tall row, a full-width row, a label and a toggle row.
     public static let basic = Fixture("list/basic", size: CGSize(width: 320, height: 260)) {
@@ -193,5 +200,20 @@ public enum ListFixtures {
         .probe("list")
     }
 
-    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, separatorEdges, separatorVisible, scrollTo, separatorLeading, disabled]
+    /// Two selected rows join into one band and keep the line between them.
+    public static let multiselect = Fixture(
+        "list/multiselect", size: CGSize(width: 320, height: 160),
+        model: { ListMultipleSelectionModel() },
+        steps: [
+            FixtureStep("two") { $0.selection = [2, 3] },
+            FixtureStep("apart") { $0.selection = [1, 3] },
+        ]
+    ) { model in
+        List(["Apple", "Banana", "Cherry", "Date"].indices, id: \.self, selection: Binding(get: { model.selection }, set: { model.selection = $0 })) { index in
+            Text(["Apple", "Banana", "Cherry", "Date"][index]).probe("row\(index)")
+        }
+        .probe("list")
+    }
+
+    public static let all: [Fixture] = [basic, sections, styles, modifiers, steps, multiselect, separatorEdges, separatorVisible, scrollTo, separatorLeading, disabled]
 }

@@ -72,7 +72,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         environment._sectionStyling = _SectionStyling(font: profile.headerFont ?? .subheadline.weight(.semibold), foreground: .secondary, footerFont: profile.footerFont)
         let metrics = environment.platformProfile.metrics   // read explicitly: updates run outside a profile selection
         environment._labelIconLayout = _LabelIconLayout(iconWidth: metrics.listLabelIconWidth, spacing: metrics.listLabelIconSpacing,
-                                                        tint: .accentColor, scale: metrics.listLabelIconScale,
+                                                        tint: Color(storage: .system(.listIconTint)), scale: metrics.listLabelIconScale,
                                                         titleHeightOnly: metrics.listLabelIsTitleHeight)
         environment._inListRow = true
         return environment
@@ -558,9 +558,14 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         func visual(_ path: Path) -> Path {
             rightToLeft ? path.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * context.origin.x + mirrorAxis, ty: 0)) : path
         }
-        for (index, element) in elements.enumerated() where element.separator {
-            if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
-            let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
+        // Two selected rows of a macOS list keep the line between them (white at 0.36 when the
+        // list is focused) and join into one band; a line beside a single one goes.
+        let joinsSelection = PlatformMetrics.listSelectionFill == nil && !profile.cards
+        func joinsNext(_ index: Int) -> Bool {
+            joinsSelection && elements.indices.contains(index) && index + 1 < elements.count && selected[index] && selected[index + 1]
+                && elements[index].kind == .row && elements[index + 1].kind == .row && abs(elements[index].frame.maxY - elements[index + 1].frame.minY) < 0.01
+        }
+        func separatorLine(_ element: Element) -> CGRect {
             var x = element.contentFrame.minX + (element.separatorLeading ?? 0)
             // macOS right to left: every line is where a top-level row's is left to right,
             // whatever the row's depth or the outline's indent: from the list's margin on the
@@ -574,7 +579,11 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             }
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
-            list.append(.fillRect(context.absoluteRect(visual(line)), color))
+            return context.absoluteRect(visual(line))
+        }
+        for (index, element) in elements.enumerated() where element.separator {
+            if selected[index] || (index + 1 < elements.count && selected[index + 1]), !joinsNext(index) { continue }
+            list.append(.fillRect(separatorLine(element), element.separatorTint?.resolve(in: environment) ?? environment._listSeparator))
         }
         for (index, element) in elements.enumerated() where element.topSeparator && !selected[index] {
             let color = element.topSeparatorTint?.resolve(in: environment) ?? environment._listSeparator
@@ -644,16 +653,27 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     list.append(.save)
                     list.append(.clipPath(Path(roundedRect: context.absoluteRect(card), cornerRadius: profile.cardCornerRadius, style: .continuous)))
                 }
-                if focusedSelection {
-                    list.append(.fillRRect(cell, cornerRadius: PlatformMetrics.listFocusedSelectionCornerRadius, PlatformMetrics.listFocusedSelectionFill))
+                if let fill = PlatformMetrics.listSelectionFill {
+                    list.append(.fillRRect(cell, cornerRadius: PlatformMetrics.listSelectionCornerRadius, fill))
                 } else {
-                    list.append(.fillRRect(cell, cornerRadius: PlatformMetrics.listSelectionCornerRadius, PlatformMetrics.listSelectionFill ?? environment._ink(PlatformMetrics.listSelectionAlpha)))
+                    // Joined rows each paint their part of the band's one rounded rectangle.
+                    var first = index, last = index
+                    while joinsNext(first - 1) { first -= 1 }
+                    while joinsNext(last) { last += 1 }
+                    let band = context.absoluteRect(elements[first].frame.union(elements[last].frame).insetBy(dx: PlatformMetrics.listSelectionInset, dy: 0))
+                    if first != last { list.append(.save); list.append(.clipRect(cell)) }
+                    list.append(.fillPath(Path(roundedRect: band, cornerRadius: PlatformMetrics.listSelectionCornerRadius, style: .continuous),
+                                          focusedSelection ? environment._focusedSelectionFill : environment._ink(PlatformMetrics.listSelectionAlpha)))
+                    if first != last { list.append(.restore) }
+                    if focusedSelection, element.separator, joinsNext(index) {
+                        list.append(.fillRect(separatorLine(element), RGBA(red: 1, green: 1, blue: 1, alpha: PlatformMetrics.listFocusedSeparatorAlpha)))
+                    }
                 }
                 if card != nil { list.append(.restore) }
             }
-            var rowContext = context.child(at: element.node.presentedFrame)
-            if focusedSelection { rowContext.foregroundOverride = RGBA(red: 1, green: 1, blue: 1, alpha: 1) }
-            element.node.paint(into: &list, context: rowContext)
+            _SelectionInk.painting(focusedSelection) {
+                element.node.paint(into: &list, context: context.child(at: element.node.presentedFrame))
+            }
             if let state = swipe, state.row == index, state.offset != 0 {
                 // The revealed strip, clipped to the card.
                 let edge: HorizontalEdge = state.offset < 0 ? .trailing : .leading

@@ -30,7 +30,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var buttonPressedFill = Color(storage: .system(.controlInk), opacityMultiplier: 50.0 / 255)   // unverified
     /// A borderless button's label: the ink at half strength (button/styles `borderless`,
     /// button/looks `destructiveBorderless`: black at 128 of 255).
-    package var buttonBorderlessLabel = Color(storage: .system(.controlInk), opacityMultiplier: 128.0 / 255)
+    package var buttonBorderlessLabel = Color(storage: .system(.borderlessLabel))   // the ink at 128 of 255
     /// A bordered button is its label plus 4 pt above and below (32 for a 24 pt Label, label/basic).
     package var buttonVerticalPadding: CGFloat = 4
     // Control sizes (button/looks, macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels for mini to
@@ -171,8 +171,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var focusRingOpacity = 0.5
     package var focusRingColor = Color(storage: .dynamic(light: RGBA(r: 0, g: 103, b: 244, a: 1), dark: RGBA(r: 26, g: 169, b: 255, a: 1)))   // NSColor.keyboardFocusIndicatorColor in Aqua and Dark Aqua (read 2026-10-11; both at 0.498, the opacity above)
     package var focusRingCornerRadius: CGFloat = 6                // unverified: the ring follows the control's own corners
-    package var listFocusedSelectionFill = RGBA(r: 52, g: 122, b: 225)   // macOS 27, measured in a key window with the list first responder: the selected row's band, its text white
-    package var listFocusedSelectionCornerRadius: CGFloat = 8     // the band's corners (its inset is the selection's 10)
+    package var listFocusedSelectionFill = RGBA(r: 0, g: 100, b: 225)     // macOS 27.0.1, a focused list's or table's selected rows: selectedContentBackgroundColor
+    package var listFocusedSelectionFillDark = RGBA(r: 0, g: 89, b: 209)
+    package var listFocusedSeparatorAlpha = 92.0 / 255                    // white, between two selected rows of a focused list
     package var menuHighlightAlpha = 0.1                          // unverified: the keyboard-highlighted menu row
     package var menuHighlightInset: CGFloat = 5
     package var menuHighlightCornerRadius: CGFloat = 4
@@ -199,7 +200,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// The separator in dark where it is not the ink at `listSeparatorAlpha` (iOS).
     package var listSeparatorDark: RGBA?
     package var listSelectionInset: CGFloat = 10
-    package var listSelectionCornerRadius: CGFloat = 7                 // approximate
+    package var listSelectionCornerRadius: CGFloat = 8                 // continuous, fitted within 0.02 of every pixel's coverage; focused too
     package var listSelectionAlpha = 35.0 / 255
     package var listPinnedHeaderHeight: CGFloat = 27
     package var listPinnedHeaderTextTop: CGFloat = 6                    // list/prominence: the pinned title's line starts 6 down
@@ -887,7 +888,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tableColumnIdealWidth: CGFloat = 100                 // automatic columns: pitch 117
     package var tableColumnMinWidth: CGFloat = 10                    // unverified (NSTableColumn's default)
     package var tableBandInset: CGFloat = 10
-    package var tableBandCornerRadius: CGFloat = 6                   // approximate
+    package var tableBandCornerRadius: CGFloat = 8                   // continuous, as a list's selection; 0 in the bordered style
     package var tableBandAlpha = 11.0 / 255                          // 244
     package var tableSelectionAlpha = 35.0 / 255                     // 220, the inactive window's selection
     package var tableChevronSize = CGSize(width: 7, height: 4)
@@ -897,6 +898,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // sw-table (macOS 27, table/corners and table/outline, 2026-10-11)
     package var tableHiddenHeadersRowsTop: CGFloat = 5               // without headers the rows start 5 down
     package var tableBorderAlpha = 63.0 / 255                        // the bordered style's 1 pt border (192)
+    package var tableBorderedColumnExtra: CGFloat = 17                // a column's pitch past its width; 2 less at the leading edge, 3 less at the trailing
     package var tableBorderedMargin: CGFloat = 1                     // its columns run from the border to the border
     package var tableBorderedHeaderTitleOffset: CGFloat = 1          // its titles a point lower
     package var tableHeaderFontSize: CGFloat = 11                    // the titles (26.2 too; drawn at 13 before sw-table)

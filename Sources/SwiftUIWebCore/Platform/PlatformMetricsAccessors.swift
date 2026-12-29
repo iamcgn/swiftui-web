@@ -116,7 +116,8 @@ extension PlatformMetrics {
     package static var focusRingColor: Color { current.focusRingColor }
     package static var focusRingCornerRadius: CGFloat { current.focusRingCornerRadius }
     package static var listFocusedSelectionFill: RGBA { current.listFocusedSelectionFill }
-    package static var listFocusedSelectionCornerRadius: CGFloat { current.listFocusedSelectionCornerRadius }
+    package static var listFocusedSelectionFillDark: RGBA { current.listFocusedSelectionFillDark }
+    package static var listFocusedSeparatorAlpha: Double { current.listFocusedSeparatorAlpha }
     package static var menuHighlightAlpha: Double { current.menuHighlightAlpha }
     package static var menuHighlightInset: CGFloat { current.menuHighlightInset }
     package static var menuHighlightCornerRadius: CGFloat { current.menuHighlightCornerRadius }
@@ -694,6 +695,7 @@ extension PlatformMetrics {
     package static var tableIdealSize: CGSize { current.tableIdealSize }
     package static var tableHiddenHeadersRowsTop: CGFloat { current.tableHiddenHeadersRowsTop }
     package static var tableBorderAlpha: Double { current.tableBorderAlpha }
+    package static var tableBorderedColumnExtra: CGFloat { current.tableBorderedColumnExtra }
     package static var tableBorderedMargin: CGFloat { current.tableBorderedMargin }
     package static var tableBorderedHeaderTitleOffset: CGFloat { current.tableBorderedHeaderTitleOffset }
     package static var tableHeaderFontSize: CGFloat { current.tableHeaderFontSize }
