@@ -892,4 +892,51 @@ private extension PersonNameComponents {
         return copy
     }
 }
+
+/// The older length, mass and energy formatters.
+@Suite struct WasmQuantityFormatterTests {
+    private static let us = Locale(identifier: "en_US"), uk = Locale(identifier: "en_GB")
+
+    @Test func lengths() {
+        let formatter = LengthFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5 km")
+        #expect(formatter.unitString(fromValue: 5, unit: .kilometer) == "km")
+        formatter.unitStyle = .long
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5 kilometers")
+        #expect(formatter.string(fromValue: 1, unit: .mile) == "1 mile")
+        formatter.unitStyle = .short
+        #expect(formatter.string(fromValue: 5, unit: .kilometer) == "5km")
+        formatter.unitStyle = .medium
+        #expect(formatter.string(fromMeters: 5000) == "3.107 mi")
+        var used = LengthFormatter.Unit.meter
+        #expect(formatter.unitString(fromMeters: 5000, usedUnit: &used) == "mi" && used == .mile)
+        formatter.isForPersonHeightUse = true
+        #expect(formatter.string(fromMeters: 1.75) == "5 ft, 9 in")
+        formatter.isForPersonHeightUse = false
+        formatter.locale = Self.uk
+        #expect(formatter.string(fromMeters: 1500) == "1.5 km")
+        #expect(formatter.string(fromMeters: 0.5) == "50 cm")
+    }
+
+    @Test func masses() {
+        let formatter = MassFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 70, unit: .kilogram) == "70 kg")
+        #expect(formatter.string(fromKilograms: 70) == "154.324 lb")
+        formatter.locale = Self.uk
+        #expect(formatter.string(fromKilograms: 0.25) == "250 g")
+    }
+
+    @Test func energies() {
+        let formatter = EnergyFormatter()
+        formatter.locale = Self.us
+        #expect(formatter.string(fromValue: 2, unit: .kilojoule) == "2 kJ")
+        #expect(formatter.string(fromJoules: 500) == "500 J")
+        formatter.isForFoodEnergyUse = true
+        #expect(formatter.string(fromJoules: 1_046_000) == "250 Cal")
+        formatter.unitStyle = .long
+        #expect(formatter.string(fromValue: 250, unit: .kilocalorie) == "250 Calories")
+    }
+}
 #endif
