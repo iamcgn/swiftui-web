@@ -165,6 +165,28 @@ import UIKit
         #expect(shown(layer, .shadowPath).pathValue?.boundingRect.width == 40)
     }
 
+    @Test func aShadowPathChangeShowsAtOnce() {
+        // Path-valued properties get no implicit animation; an action still animates them.
+        let layer = CALayer()
+        layer.shadowOpacity = 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.shadowPath = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 20, height: 20)).cgPath
+        CATransaction.commit()
+        let scene = host(layer)
+        layer.shadowPath = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 60, height: 20)).cgPath
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(shown(layer, .shadowPath).pathValue?.boundingRect.width == 60)
+        let slow = CABasicAnimation(keyPath: "shadowPath")
+        slow.duration = 1
+        slow.timingFunction = CAMediaTimingFunction(name: .linear)
+        layer.actions = ["shadowPath": slow]
+        layer.shadowPath = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 20, height: 20)).cgPath
+        _ = scene.advanceFrame(elapsed: 0.5)
+        let width = shown(layer, .shadowPath).pathValue?.boundingRect.width ?? 0
+        #expect(abs(width - 40) < 0.5, "\(width)")
+    }
+
     @Test func changesAnimateImplicitlyOnAStandaloneLayer() {
         let shape = dashedLine()
         let scene = host(shape)

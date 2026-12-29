@@ -341,7 +341,8 @@ stops. Colours can be `CGColor`s or `UIColor`s, and locations any kind of number
 
 ## More layer keys (2026-12-28)
 
-These keys animate too, explicitly and implicitly on a committed standalone layer:
+These keys animate too, explicitly and implicitly on a committed standalone layer (all but
+`shadowPath`, which, like every path-valued property, animates only when asked):
 
 - A shape layer's `lineDashPhase` (marching ants), `lineDashPattern` (lists of the same length
   move element by element) and `miterLimit`.
