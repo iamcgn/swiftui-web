@@ -965,6 +965,7 @@ extension TextMetricsRequests {
         }
         for string in ["Home", "Search", "Settings", "Alerts", "Mail", "More"] {   // ios/tabs/*
             requests.append(TextMetricRequest(string, .system(size: 10, weight: "medium", design: "default")))
+            requests.append(TextMetricRequest(string, .system(size: 10, weight: "semibold", design: "default")))   // the selected tab's label
         }
         for string in ["3", "New"] {   // ios/tabs/badges: the badge's text
             requests.append(TextMetricRequest(string, .system(size: 13, weight: "regular", design: "default")))
