@@ -842,17 +842,29 @@ private extension NSString {
     @Test func anItemStandsToADirectory() throws {
         let fm = FileManager.default
         var relationship = FileManager.URLRelationship.other
-        let documents = URL(fileURLWithPath: "/Documents", isDirectory: true)
-        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/a/b.txt"))
+        let root = URL(fileURLWithPath: "/tmp/relationship-\(UUID().uuidString)", isDirectory: true)
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        try fm.createDirectory(at: documents.appendingPathComponent("a"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("Library"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("DocumentsOld"), withIntermediateDirectories: true)
+        let file = documents.appendingPathComponent("a/b.txt")
+        try Data([1]).write(to: file)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: file)
         #expect(relationship == .contains)
-        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/"))
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: documents.path + "/"))
         #expect(relationship == .same)
-        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/../Library/x"))
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: documents.path + "/../Library"))
         #expect(relationship == .other)
-        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/DocumentsOld/x"))
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: root.appendingPathComponent("DocumentsOld"))
         #expect(relationship == .other)
-        try fm.getRelationship(&relationship, of: .documentDirectory, in: .userDomainMask, toItemAt: URL(fileURLWithPath: "/Documents/notes.txt"))
-        #expect(relationship == .contains)
+        // A file asked about as the directory is not a directory to compare with (#1450).
+        try fm.getRelationship(&relationship, ofDirectoryAt: file, toItemAt: file)
+        #expect(relationship == .other)
+        // A missing item or directory throws, as Foundation's does.
+        #expect(throws: (any Error).self) { try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: documents.appendingPathComponent("missing.txt")) }
+        #expect(throws: (any Error).self) {
+            try fm.getRelationship(&relationship, ofDirectoryAt: root.appendingPathComponent("missing"), toItemAt: root.appendingPathComponent("missing/child"))
+        }
     }
 }
 

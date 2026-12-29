@@ -77,7 +77,16 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
             return parts
         }
         let directory = components(directoryURL), item = components(otherURL)
-        if directory == item {
+        // Both must exist, as Foundation checks (#1450); a file asked about as the directory
+        // contains nothing and is no directory to be the same as.
+        let directoryPath = URL(fileURLWithPath: "/" + directory.joined(separator: "/"))
+        let itemPath = URL(fileURLWithPath: "/" + item.joined(separator: "/"))
+        let directoryIsFolder = _MemoryFiles.isDirectory(directoryPath)
+        guard directoryIsFolder || _MemoryFiles.exists(directoryPath) else { throw _FileError.noSuchFile(directoryURL) }
+        guard _MemoryFiles.isDirectory(itemPath) || _MemoryFiles.exists(itemPath) else { throw _FileError.noSuchFile(otherURL) }
+        if !directoryIsFolder {
+            outRelationship.pointee = .other
+        } else if directory == item {
             outRelationship.pointee = .same
         } else if item.count > directory.count, Array(item.prefix(directory.count)) == directory {
             outRelationship.pointee = .contains
