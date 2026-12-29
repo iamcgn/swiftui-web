@@ -215,6 +215,14 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
     /// iOS: the values sit in tinted pills at the row's trailing edge ("Mar 15, 2025", "11:09 AM").
     private var pills: Bool { PlatformMetrics.datePills }
     private var pillFont: ResolvedFont { _fontFor(size: PlatformMetrics.dateTextSize) }
+    /// The time's text has tabular figures (ios/datepicker/compact: the 1s of "11" stand 10 pt
+    /// apart, 7 in the plain font); the date's has not.
+    private func pillFont(_ text: String) -> ResolvedFont {
+        var font = pillFont
+        if isTimePill(text) { font.tabularDigits = true }
+        return font
+    }
+    private func isTimePill(_ text: String) -> Bool { view.components.contains(.hourAndMinute) && text == pillTexts.last }
     private var pillHeight: CGFloat { view.components.contains(.hourAndMinute) ? PlatformMetrics.dateTimePillHeight : PlatformMetrics.datePillHeight }
 
     /// The padding each side of a pill's text: the date's pill is tighter than the time's
@@ -235,7 +243,9 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         if view.components.contains(.hourAndMinute) {
             let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12
             let minute = parts.minute < 10 ? "0\(parts.minute)" : "\(parts.minute)"
-            result.append("\(hour12):\(minute) \(parts.hour < 12 ? "AM" : "PM")")
+            // A narrow no-break space before the period, as iOS formats the time (the pill's "AM"
+            // starts 3.5 after the minutes' ink; a space would put it 5.5 after).
+            result.append("\(hour12):\(minute)\u{202F}\(parts.hour < 12 ? "AM" : "PM")")
         }
         return result
     }
@@ -245,7 +255,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         var x = frame.width
         var result: [(String, CGRect)] = []
         for text in pillTexts.reversed() {
-            let width = _textWidth(text, font: pillFont) + 2 * pillPadding(text) + PlatformMetrics.datePillLeadingExtra
+            let width = _textWidth(text, font: pillFont(text)) + 2 * pillPadding(text) + PlatformMetrics.datePillLeadingExtra
             x -= width
             result.insert((text, CGRect(x: x, y: 0, width: width, height: pillHeight)), at: 0)
             x -= PlatformMetrics.datePillGap
@@ -255,7 +265,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
 
     private var pillsWidth: CGFloat {
         let texts = pillTexts
-        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont) + 2 * pillPadding($1) + PlatformMetrics.datePillLeadingExtra } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
+        return texts.reduce(0) { $0 + _textWidth($1, font: pillFont($1)) + 2 * pillPadding($1) + PlatformMetrics.datePillLeadingExtra } + CGFloat(max(0, texts.count - 1)) * PlatformMetrics.datePillGap
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -318,7 +328,7 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                 let labelHeight = (lineHeight * context.scale).rounded(.up) / context.scale
                 let top = context.round((pill.height - labelHeight) / 2) + (labelHeight - lineHeight) / 2 - 0.25
                 let origin = CGPoint(x: pill.minX + pillPadding(text) + PlatformMetrics.datePillLeadingExtra, y: pill.minY + top + PlatformMetrics.datePillTextDrop)
-                _drawText(text, font: font, lineTop: origin, color: color, into: &list)
+                _drawText(text, font: pillFont(text), lineTop: origin, color: color, into: &list)
             }
             return
         }

@@ -226,8 +226,14 @@ centred the unrounded line and let the drawing round it. `ios/datepicker/compact
 0.73 %, `ios/controls/disabled-inputs` 0.20 % → 0.05 %, `ios/dark/disabled-inputs` 0.21 % →
 0.06 %.
 
-Open: the time's text is 70 pt wide on Apple against our 68: its digits are tabular and the
-space before "AM" narrower. That needs new iOS text-metrics entries.
+The time's text (iOS 27.2, 2026-12-28, read from the same golden): its figures are tabular and
+a narrow no-break space stands before "AM". The 1s of "11" are 10 pt apart (ink 256 to 260.5
+and 266 to 270.5; ours 7 apart), the colon at 275.5, "09" 279.5 to 298 and "AM" 301.5 to 325.5,
+3.5 after the minutes (ours 5.5). SwiftUI measures that string 73.5 wide in the tabular 17 pt
+font (iOS text metrics, #1418; the plain string is 70), so the time's pill pads its text 11.75
+a side like the date's, not 13.5: the pills keep their frames (97.5 and 124). Ours now draws
+it so. `ios/datepicker/compact` 0.73 % → 0.20 % (native painter); `ios/controls/disabled-inputs`
+0.05 % and `ios/dark/disabled-inputs` 0.06 % unchanged. Frames exact.
 
 ## The calendar's days (macOS 27.0.1, `datepicker/graphical`, 2026-12-27)
 

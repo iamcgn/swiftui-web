@@ -498,8 +498,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabLabelSize: CGFloat = 10
     package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
-    package var datePillPadding: CGFloat = 13.5                   // each side of the text
-    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text (the time's pill keeps datePillPadding)
+    package var datePillPadding: CGFloat = 11.75                  // each side of the time's text, 73.5 wide with its tabular figures (13.5 while it was measured plain, 70 wide)
+    package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text
     // iOS 27.2 (ios/datepicker/compact): the pills are capsules (the 38.5 pt one's edge runs 476, 448,
     // 441 … at 2x from its top; iOS 26 drew 8 pt corners) and the text sits 0.75 under the centred line.
     package var datePillCornerRadius: CGFloat = 20                // at most half the pill's height
