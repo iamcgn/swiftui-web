@@ -72,6 +72,52 @@ extension Locale: CurrencyNaming {}
         #expect(Decimal(string: "1500")!.formatted(.currency(code: "JPY").locale(english)) == "¥1,500")
     }
 
+    // Text fields and imports read numbers back with the style that wrote them.
+    @Test func numbersReadBackWithAFormat() throws {
+        #expect(try Double("1,234.5", format: .number.locale(english)) == 1234.5)
+        #expect(try Double("25%", format: .percent.locale(english)) == 0.25)
+        #expect(try Double("$12.50", format: .currency(code: "USD").locale(english)) == 12.5)
+        #expect(try Int("1,234", format: .number.locale(english)) == 1234)
+        #expect(try Int("25%", format: .percent.locale(english)) == 25)
+        #expect(try Int("29%", format: .percent.locale(english)) == 29)
+        #expect(try Int("-42", format: .number.locale(english)) == -42)
+        #expect(throws: (any Error).self) { try Double("abc", format: .number.locale(english)) }
+        let style = FloatingPointFormatStyle<Double>(locale: english)
+        #expect(try Double("3.75", strategy: style.parseStrategy) == 3.75)
+        #expect(try FloatingPointParseStrategy(format: style, lenient: true).parse("2,000") == 2000)
+        #expect(try IntegerParseStrategy(format: IntegerFormatStyle<Int>(locale: english), lenient: true).parse("7") == 7)
+    }
+
+    #if os(WASI)
+    /// A 64-bit integer past a Double's 53 bits reads back digit for digit.
+    @Test func longIntegersReadBackExactly() throws {
+        #expect(try Int64("9,007,199,254,740,993", format: .number) == 9_007_199_254_740_993)
+        #expect(try Int64("-123456789012345678", format: .number) == -123_456_789_012_345_678)
+    }
+    #endif
+
+    // A price read back keeps every digit, and a percentage is its fraction.
+    @Test func decimalsReadBackWithAFormat() throws {
+        #expect(try Decimal("1,234.56", format: .number.locale(english)) == Decimal(string: "1234.56")!)
+        #expect(try Decimal("$1,234.56", format: .currency(code: "USD").locale(english)) == Decimal(string: "1234.56")!)
+        #expect(try Decimal("12.5%", format: .percent.locale(english)) == Decimal(string: "0.125")!)
+        #expect(try Decimal("-0.1", format: .number.locale(english)) == Decimal(string: "-0.1")!)
+        #expect(try Decimal("0.1", strategy: Decimal.FormatStyle(locale: english).parseStrategy) == Decimal(string: "0.1")!)
+        #expect(try Decimal.ParseStrategy(format: Decimal.FormatStyle(locale: english), lenient: true).parse("1,000.25") == Decimal(string: "1000.25")!)
+        #expect(throws: (any Error).self) { try Decimal("twelve", format: .number.locale(english)) }
+    }
+
+    // Decimal styles take the sign, notation and rounding the other number styles do.
+    @Test func decimalSignsNotationsAndRounding() {
+        #expect(Decimal(string: "2.5")!.formatted(.number.sign(strategy: .always()).locale(english)) == "+2.5")
+        #expect(Decimal(string: "-2.5")!.formatted(.number.sign(strategy: .never).locale(english)) == "2.5")
+        #expect(Decimal(string: "0.25")!.formatted(.percent.sign(strategy: .always()).locale(english)) == "+25%")
+        #expect(Decimal(string: "1234.5")!.formatted(.number.notation(.compactName).locale(english)) == "1.2K")
+        #expect(Decimal(string: "1234")!.formatted(.number.notation(.scientific).locale(english)) == "1.234E3")
+        #expect(Decimal(string: "2.25")!.formatted(.number.rounded(rule: .up, increment: 1).locale(english)) == "3")
+        #expect(Decimal(string: "2.5")!.formatted(.number.rounded(rule: .down).precision(.fractionLength(0)).locale(english)) == "2")
+    }
+
     // FoodTruck's sales charts: significant digits round whole digits and pad to the minimum.
     @Test func significantDigits() {
         #expect(12345.0.formatted(.number.precision(.significantDigits(3)).locale(english)) == "12,300")

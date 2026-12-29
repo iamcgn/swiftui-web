@@ -423,6 +423,16 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
     /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
     public func parse(_ text: String) -> Double? {
+        guard let numeral = parseNumeral(text), var value = Double(numeral.digits), value.isFinite else { return nil }
+        if numeral.negative { value = -value }
+        return numeral.inPercent ? value / 100 : value
+    }
+
+    /// The number in `text` as written, read as `parse(_:)` reads it: its digits with any point
+    /// and exponent but no grouping, whether it is negative, and whether it is in percent (a
+    /// percent style, or a percent sign after it). Integer and decimal parsing build their value
+    /// from the digits, so no digit is lost to a `Double` on the way.
+    package func parseNumeral(_ text: String) -> (digits: String, negative: Bool, inPercent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
@@ -463,10 +473,9 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
-        guard rest.isEmpty, var value = Double(digits), value.isFinite else { return nil }
-        if negative { value = -value }
-        if case .percent = style { return value / 100 }
-        return sawPercent ? value / 100 : value
+        guard rest.isEmpty else { return nil }
+        if case .percent = style { sawPercent = true }
+        return (digits, negative, sawPercent)
     }
 
     // MARK: Digits
@@ -682,7 +691,19 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
 public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryInteger {
     package let core: _NumberFormatting
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let number = core.parse(value), let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
+        guard let numeral = core.parseNumeral(value), var number = Double(numeral.digits), number.isFinite else { throw FormatParseError(text: value) }
+        if numeral.negative { number = -number }
+        // An integer percentage is in percent as written ("25%" is 25); a percent sign after a
+        // plain integer's digits takes the hundredth, as the other styles do.
+        if numeral.inPercent, core.style != .percent { number /= 100 }
+        guard let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
+        // Past 15 digits a Double rounds; build a 64-bit integer from the digits themselves.
+        let digits = numeral.digits
+        if !numeral.inPercent || core.style == .percent, (16...18).contains(digits.count), digits.allSatisfy({ $0.isASCII && $0.isNumber }) {
+            var exact: Format.FormatInput = 0
+            for digit in digits { exact = exact * 10 + Format.FormatInput(digit.wholeNumberValue!) }
+            return numeral.negative ? 0 - exact : exact
+        }
         return result
     }
 }
