@@ -1042,6 +1042,15 @@ extension Runtime {
                 return
             }
         }
+        // A presentation over the window takes the wheel and the pan where it is drawn: the
+        // scroll views in its panel, and nothing behind a modal one (#1012).
+        for presentation in presentations.reversed() {
+            if let (target, local) = presentation.scrollTarget(at: point) {
+                if target.contains(local) { visit(target, local, into: &result) }
+                return result.reversed()
+            }
+            if presentation.isModal { return [] }
+        }
         for node in root.layoutChildren.reversed() {
             guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if !node.contains(local) {
@@ -1099,6 +1108,12 @@ extension Runtime {
 
     /// The deepest list under `point` that takes sideways scrolls as swipes.
     private func swipeWheelReceiver(at point: CGPoint) -> (ViewNode & _SwipeWheelReceiving)? {
+        for presentation in presentations.reversed() {
+            if let (target, local) = presentation.scrollTarget(at: point) {
+                return target.hitTest(local, where: { $0 is _SwipeWheelReceiving }) as? (ViewNode & _SwipeWheelReceiving)
+            }
+            if presentation.isModal { return nil }
+        }
         for node in root.layoutChildren.reversed() {
             guard let local = node.hitTestPoint(fromParent: point) else { continue }
             if let hit = node.hitTest(local, where: { $0 is _SwipeWheelReceiving }) { return hit as? (ViewNode & _SwipeWheelReceiving) }
