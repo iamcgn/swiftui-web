@@ -218,7 +218,9 @@ cell's direction is `emissionLongitude` in the layer's plane, tilted out of it b
 every direction in the cone equally likely, so π sends particles every way. Particles are born
 at `emitterZPosition`. A `cuboid` in the `volume` mode spreads them through `emitterDepth`, and
 a `sphere` spreads them through its ball (or over its surface in the `outline` and `surface`
-modes). `zAcceleration` pulls them along z.
+modes). `zAcceleration` pulls them along z. Particles move under constant acceleration on all
+three axes, so where one is doesn't depend on how the time was split into frames
+(2026-12-29).
 
 A layer that doesn't preserve depth draws its particles flat, where they are in its plane, so
 only the velocity's part in the plane shows. With `preservesDepth`, each particle is drawn
