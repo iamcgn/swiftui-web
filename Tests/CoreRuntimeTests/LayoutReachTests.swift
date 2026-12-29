@@ -107,4 +107,20 @@ private struct First: Layout {
             == [CGSize(width: 100, height: 50), CGSize(width: 10, height: 10)])
         #expect(ask(ZStack { Color.red.frame(width: 30, height: 40).layoutPriority(-1); Color.blue.frame(width: 50, height: 20).layoutPriority(-2) }, [.unspecified]).sizes == [CGSize(width: 30, height: 40)])
     }
+
+    @Test func containersOfNothingAskForNoDistance() {
+        let box = Color.red.frame(width: 5, height: 5)
+        func distances(_ view: some View) -> [CGFloat] { ask(Group { view; box }).distances }   // above, below, before, after
+        #expect(distances(HStack { }) == [0, 0, 0, 0])
+        #expect(distances(ZStack { Spacer() }) == [0, 0, 0, 0])
+        #expect(distances(HStack { Spacer() }) == [8, 8, 0, 0])
+        #expect(distances(VStack { Spacer() }) == [0, 0, 8, 8])
+        #expect(distances(VStack { box; Spacer() }) == [0, 8, 8, 8])
+        #expect(distances(HStack { Spacer(); box }) == [8, 8, 8, 0])
+        #expect(distances(Grid { }) == [0, 0, 0, 0])
+        #expect(distances(Grid { GridRow { Spacer() } }) == [0, 0, 0, 0])
+        #expect(distances(First { }) == [0, 0, 0, 0])
+        #expect(distances(LazyVStack { }) == [8, 8, 8, 8])
+        #expect(distances(HStack { box }) == [8, 8, 8, 8])
+    }
 }

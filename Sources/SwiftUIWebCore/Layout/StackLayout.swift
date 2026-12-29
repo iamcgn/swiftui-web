@@ -25,8 +25,11 @@ package enum StackLayoutEngine {
     /// Distances between adjacent children (count - 1 entries).
     /// What a stack asks of its neighbours: along its own axis the first child's preference
     /// before it and the last child's after it, across it every child's merged (a pile, with no
-    /// axis, merges all four edges). An edge no child speaks for keeps the zero distance in
-    /// the default category (a stack of spacers, an empty stack).
+    /// axis, merges all four edges). An edge no child speaks for asks for nothing and gets
+    /// nothing, as beside a `Spacer`: an empty stack, or the top of a pile of spacers, touches
+    /// its neighbour. Across its axis a stack of only spacers stands the default distance from
+    /// anything, a text included; beside another child its spacers say nothing, so a row of a
+    /// text and a spacer is a text to its neighbours (macOS 27.0.1, `layout/spacing-reach`).
     package static func spacing(of subviews: LayoutSubviews, axis: Axis? = nil) -> ViewSpacing {
         var spacing = ViewSpacing(minima: [:])
         let (before, after): (Edge.Set, Edge.Set) = axis == .vertical ? (.top, .bottom) : (.leading, .trailing)
@@ -38,7 +41,10 @@ package enum StackLayoutEngine {
             }
             spacing.formUnion(subview.spacing, edges: edges)
         }
-        for edge in Edge.allCases where !spacing.minima.keys.contains(where: { $0.edge == edge }) { spacing[nil, edge] = 0 }
+        if let axis, !subviews.isEmpty, subviews.allSatisfy(\.isSpacer) {
+            spacing.formUnion(ViewSpacing.plain, edges: axis == .horizontal ? .vertical : .horizontal)
+            for edge in axis == .horizontal ? [Edge.top, .bottom] : [.leading, .trailing] { spacing[.unset, edge] = ViewSpacing.defaultDistance }
+        }
         return spacing
     }
 

@@ -1370,10 +1370,68 @@ public enum LayoutFixtures {
     /// `layout/spacing-mixed` on iOS.
     public static let iOSSpacingMixed = Fixture("ios/layout/spacing-mixed", size: spacingMixed.size) { spacingMixed.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// The default distances around views that hold others (`layout/spacing-reach`), between
+    /// boxes: containers of nothing or of spacers, down and across, then containers and
+    /// modifiers around a text, over a box and a text.
+    public static let spacingReach = Fixture("layout/spacing-reach", size: CGSize(width: 480, height: 420)) {
+        let box = Color.red.frame(width: 12, height: 6), t = Text("A")
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; HStack { }.probe("emptyRow"); box.probe("emptyRowAfter") }
+                VStack { box; ZStack { }.probe("emptyPile"); box.probe("emptyPileAfter") }
+                VStack { box; Grid { }.probe("emptyGrid"); box.probe("emptyGridAfter") }
+                VStack { box; LazyVStack { }.frame(width: 10).probe("emptyLazy"); box.probe("emptyLazyAfter") }
+                VStack { box; SpacingReachLayout { }.probe("emptyLayout"); box.probe("emptyLayoutAfter") }
+                VStack { box; HStack { Spacer() }.frame(width: 20).probe("spacerRow"); box.probe("spacerRowAfter") }
+                VStack { box; VStack { Spacer() }.frame(height: 12).probe("spacerColumn"); box.probe("spacerColumnAfter") }
+                VStack { box; ZStack { Spacer() }.frame(width: 12, height: 12).probe("spacerPile"); box.probe("spacerPileAfter") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                HStack { box; HStack { }.probe("emptyRowH"); box.probe("emptyRowHAfter") }
+                HStack { box; ZStack { }.probe("emptyPileH"); box.probe("emptyPileHAfter") }
+                HStack { box; Grid { }.probe("emptyGridH"); box.probe("emptyGridHAfter") }
+                HStack { box; LazyVStack { }.frame(width: 10).probe("emptyLazyH"); box.probe("emptyLazyHAfter") }
+                HStack { box; SpacingReachLayout { }.probe("emptyLayoutH"); box.probe("emptyLayoutHAfter") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; HStack { t; box }.probe("row"); box.probe("rowAfter"); t.probe("rowText") }
+                VStack { box; VStack { box; t }.probe("column"); box.probe("columnAfter"); t.probe("columnText") }
+                VStack { box; Grid { GridRow { t } }.probe("grid"); box.probe("gridAfter"); t.probe("gridText") }
+                VStack { box; Grid { GridRow { box }; GridRow { t } }.probe("gridColour"); box.probe("gridColourAfter"); t.probe("gridColourText") }
+                VStack { box; GridLayout() { GridRow { t } }.probe("gridLayout"); box.probe("gridLayoutAfter"); t.probe("gridLayoutText") }
+                VStack { box; SpacingReachLayout { t }.probe("one"); box.probe("oneAfter"); t.probe("oneText") }
+                VStack { box; LazyVStack { t }.frame(width: 20).probe("lazy"); box.probe("lazyAfter"); t.probe("lazyText") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; LazyVGrid(columns: [GridItem()]) { t }.frame(width: 20).probe("lazyGrid"); box.probe("lazyGridAfter"); t.probe("lazyGridText") }
+                VStack { box; VStack { t; Spacer() }.frame(height: 30).probe("columnSpacer"); box.probe("columnSpacerAfter"); t.probe("columnSpacerText") }
+                VStack { box; t.padding(.bottom, 3).probe("padBottom"); box.probe("padBottomAfter"); t.probe("padBottomText") }
+                VStack { box; t.padding(.horizontal, 3).probe("padSides"); box.probe("padSidesAfter"); t.probe("padSidesText") }
+                VStack { box; t.frame(height: 24).probe("tall"); box.probe("tallAfter"); t.probe("tallText") }
+                VStack { box; t.frame(maxHeight: 16).probe("growing"); box.probe("growingAfter"); t.probe("growingText") }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-reach` on iOS.
+    public static let iOSSpacingReach = Fixture("ios/layout/spacing-reach", size: spacingReach.size) { spacingReach.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, spacingReach, iOSSpacingReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
         nestedStacks, hstackIdeal, scenePadding, aspectRatioForms,
     ]
+}
+
+/// A layout as large as its first subview (5 x 5 without one) that leaves its spacing to the
+/// default (`layout/spacing-reach`).
+struct SpacingReachLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(proposal) ?? CGSize(width: 5, height: 5)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: proposal)
+    }
 }

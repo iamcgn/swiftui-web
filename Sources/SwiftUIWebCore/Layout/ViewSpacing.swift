@@ -127,6 +127,24 @@ public struct ViewSpacing: Sendable, Equatable {
         }
     }
 
+    /// Gives `edges` a plain view's distances, whatever was asked for there; an edge that asks
+    /// for nothing still does (a framed pile of spacers touches its neighbours).
+    package mutating func makePlain(_ edges: Edge.Set) {
+        for edge in Edge.allCases where edges.contains(edge) && minima.keys.contains(where: { $0.edge == edge }) {
+            minima = minima.filter { $0.key.edge != edge }
+            for (key, value) in Self.plain.minima where key.edge == edge { minima[key] = value }
+        }
+    }
+
+    /// What a frame of some height does: both edges above and below become a plain view's when
+    /// either asks for anything (a column of a text over a spacer stands 8 from what follows it
+    /// in a frame), and neither does when neither did (a column of only a spacer).
+    package mutating func makePlainVertically() {
+        guard minima.keys.contains(where: { $0.edge == .top || $0.edge == .bottom }) else { return }
+        minima = minima.filter { $0.key.edge != .top && $0.key.edge != .bottom }
+        for (key, value) in Self.plain.minima where key.edge == .top || key.edge == .bottom { minima[key] = value }
+    }
+
     /// Gets a new value that merges the spacing preferences of another spacing instance with
     /// this instance for a specified set of edges.
     public func union(_ other: ViewSpacing, edges: Edge.Set = .all) -> ViewSpacing {
