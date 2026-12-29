@@ -1352,7 +1352,25 @@ public enum LayoutFixtures {
     /// `layout/pile-priority` on iOS.
     public static let iOSPilePriority = Fixture("ios/layout/pile-priority", size: pilePriority.size) { pilePriority.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// The default distances of a row of a text and a box (`layout/spacing-mixed`), in three text
+    /// styles: below and above a box, a text and another such row, and in a grid row.
+    public static let spacingMixed = Fixture("layout/spacing-mixed", size: CGSize(width: 640, height: 320)) {
+        let box = Color.red.frame(width: 12, height: 6), blue = Color.blue.frame(width: 6, height: 6)
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(Array([Font.caption2, .body, .title2].enumerated()), id: \.offset) { index, font in
+                let t = Text("Hello").font(font), n = "\(index)"
+                VStack { box; HStack { t; blue }.probe("a" + n); box.probe("b" + n); t.probe("c" + n) }
+                VStack { t; HStack { t; blue }.probe("d" + n); HStack { blue; t }.probe("e" + n); t.probe("f" + n) }
+                VStack { box; Grid { GridRow { t; blue } }.probe("g" + n); box.probe("h" + n); ZStack { blue; t }.probe("i" + n); box.probe("j" + n) }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-mixed` on iOS.
+    public static let iOSSpacingMixed = Fixture("ios/layout/spacing-mixed", size: spacingMixed.size) { spacingMixed.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

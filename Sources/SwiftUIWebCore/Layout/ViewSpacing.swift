@@ -101,13 +101,18 @@ public struct ViewSpacing: Sendable, Equatable {
         if nextFixed != nil, ownFixed == nil, let kept = minima[Key(category: .keepsOwn, edge: selfEdge)] { return kept }
         if let ownFixed, nextFixed != nil || next.minima[Key(category: nil, edge: nextEdge)] != nil { return max(ownFixed, nextFixed ?? 0) }
         if let nextFixed, minima[Key(category: nil, edge: selfEdge)] != nil { return nextFixed }
+        // What both sides say of a text goes before the default distance: a row of a text and a
+        // box stands the text's 4.74 below another box, not 8 (macOS 27.0.1 and iOS 27.2,
+        // `layout/spacing-mixed`: 5.94 below one with a caption on iOS).
         var result: CGFloat?
-        for (key, value) in minima where key.edge == selfEdge {
+        for (key, value) in minima where key.edge == selfEdge && key.category != nil {
             guard let other = next.minima[Key(category: key.category, edge: nextEdge)] else { continue }
             let candidate = max(value, other)
             result = result.map { max($0, candidate) } ?? candidate
         }
-        return result ?? 0
+        if let result { return result }
+        guard let own = minima[Key(category: nil, edge: selfEdge)], let other = next.minima[Key(category: nil, edge: nextEdge)] else { return 0 }
+        return max(own, other)
     }
 
     /// Merges the spacing preferences of another spacing instance with this instance for a
