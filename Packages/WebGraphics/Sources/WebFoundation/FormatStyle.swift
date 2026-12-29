@@ -417,16 +417,54 @@ public struct _NumberFormatting: Hashable, Sendable {
         }
     }
 
-    /// The number in `text`: grouping, a currency symbol, a percent sign and spaces are ignored;
-    /// nil when nothing parses (Foundation's strategies reject `abc` and accept `12.7`).
+    /// The number in `text`, read the way Foundation's parser reads one: spaces around it, a
+    /// sign, a currency symbol before the digits, digits with grouping commas between them, a
+    /// fraction, an exponent (`1e3`, `1.2E3`), and a percent sign after. Anything else, before,
+    /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
+    /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
     public func parse(_ text: String) -> Double? {
-        var cleaned = ""
-        var sawPercent = false
-        for character in text {
-            if character.isNumber || character == "." || character == "-" { cleaned.append(character) }
-            else if character == "%" { sawPercent = true }
+        let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
+        var rest = Substring(text)
+        func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
+        func isDigit(_ character: Character?) -> Bool { character.map { $0.isASCII && $0.isNumber } ?? false }
+        skipSpaces()
+        var negative = false
+        if let first = rest.first, first == "-" || first == "+" || first == "\u{2212}" { negative = first != "+"; rest = rest.dropFirst(); skipSpaces() }
+        if case .currency(let code) = style {
+            for symbol in [Self.currencySymbol(code), code.uppercased(), "$"] where !symbol.isEmpty && rest.hasPrefix(symbol) {
+                rest = rest.dropFirst(symbol.count)
+                skipSpaces()
+                break
+            }
+            if !negative, rest.first == "-" { negative = true; rest = rest.dropFirst() }
         }
-        guard !cleaned.isEmpty, let value = Double(cleaned) else { return nil }
+        var digits = ""
+        while isDigit(rest.first) || (rest.first == "," && !digits.isEmpty && isDigit(rest.dropFirst().first)) {
+            if rest.first != "," { digits.append(rest.first!) }
+            rest = rest.dropFirst()
+        }
+        if rest.first == "." {
+            rest = rest.dropFirst()
+            var fraction = ""
+            while isDigit(rest.first) { fraction.append(rest.first!); rest = rest.dropFirst() }
+            guard !digits.isEmpty || !fraction.isEmpty else { return nil }
+            digits += "." + fraction
+        }
+        guard !digits.isEmpty else { return nil }
+        if let marker = rest.first, marker == "e" || marker == "E" {
+            var exponent = String(marker)
+            var after = rest.dropFirst()
+            if let sign = after.first, sign == "+" || sign == "-" { exponent.append(sign); after = after.dropFirst() }
+            let exponentDigits = after.prefix { $0.isASCII && $0.isNumber }
+            guard !exponentDigits.isEmpty else { return nil }
+            digits += exponent + exponentDigits
+            rest = after.dropFirst(exponentDigits.count)
+        }
+        skipSpaces()
+        var sawPercent = false
+        if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
+        guard rest.isEmpty, var value = Double(digits), value.isFinite else { return nil }
+        if negative { value = -value }
         if case .percent = style { return value / 100 }
         return sawPercent ? value / 100 : value
     }

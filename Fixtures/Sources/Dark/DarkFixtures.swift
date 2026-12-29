@@ -79,6 +79,11 @@ public enum DarkFixtures {
         .probe("list")
     }.colorScheme(.dark)
 
+    /// `list/styles` in dark: the inset, plain, bordered and sidebar styles.
+    public static let listStyles = Fixture("dark/list-styles", size: CGSize(width: 320, height: 320)) {
+        ListFixtures.stylesBody()
+    }.colorScheme(.dark)
+
     /// Dark appearance image variants (sw-images): `dual` has a dark file (dark grey with an
     /// orange mark), a set without one keeps its file, a template takes the dark primary, and
     /// the placeholder ink of a redacted catalog image is the dark one.
@@ -160,5 +165,5 @@ public enum DarkFixtures {
     public static let accentKey = Fixture("dark/accent-key", size: CGSize(width: 320, height: 380)) { PaintFixtures.accentSamples(radio: true) }
         .colorScheme(.dark).capturesWindow()
 
-    public static let all: [Fixture] = [tint, accent, accentKey, systemColors, text, controls, list, images, chrome, divider, groupBox, formGrouped]
+    public static let all: [Fixture] = [tint, accent, accentKey, systemColors, text, controls, list, listStyles, images, chrome, divider, groupBox, formGrouped]
 }

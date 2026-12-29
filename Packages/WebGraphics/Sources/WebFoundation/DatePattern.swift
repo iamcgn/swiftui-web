@@ -379,7 +379,15 @@ package enum _DatePattern {
             }
             return nil
         }
-        for token in tokens(pattern) {
+        let fieldTokens = Self.tokens(pattern)
+        for (position, token) in fieldTokens.enumerated() {
+            // A numeric field right before another numeric field takes exactly its own width,
+            // so `yyyyMMdd` reads its own output (#1057).
+            var abuts = false
+            if position + 1 < fieldTokens.count, case .field(let next, let nextCount) = fieldTokens[position + 1] {
+                abuts = "yuYdDHhKkmsSw".contains(next) || ("ML".contains(next) && nextCount <= 2)
+            }
+            func width(_ usual: Int, _ count: Int) -> Int { abuts ? max(count, 1) : usual }
             switch token {
             case .literal(let literal):
                 skipSpaces()
@@ -390,15 +398,15 @@ package enum _DatePattern {
                 switch letter {
                 case "G": guard let era = name(in: ["BC", "AD", "Before Christ", "Anno Domini"]) else { return nil }; parsed.era = era % 2
                 case "y", "u", "Y":
-                    guard let value = number(maxDigits: count == 2 ? 2 : 9) else { return nil }
+                    guard let value = number(maxDigits: count == 2 ? 2 : width(9, count)) else { return nil }
                     parsed.year = count == 2 ? (value < 50 ? 2000 + value : 1900 + value) : value
                 case "M", "L":
                     if count >= 3 {
                         guard let index = name(in: monthNames) ?? name(in: shortMonthNames) else { return nil }
                         parsed.month = index + 1
-                    } else { guard let value = number(maxDigits: 2) else { return nil }; parsed.month = value }
-                case "d": guard let value = number(maxDigits: 2) else { return nil }; parsed.day = value
-                case "D": guard let value = number(maxDigits: 3) else { return nil }; parsed.dayOfYear = value
+                    } else { guard let value = number(maxDigits: width(2, count)) else { return nil }; parsed.month = value }
+                case "d": guard let value = number(maxDigits: width(2, count)) else { return nil }; parsed.day = value
+                case "D": guard let value = number(maxDigits: width(3, count)) else { return nil }; parsed.dayOfYear = value
                 case "E", "c", "e":
                     if letter != "E", count <= 2 { guard number(maxDigits: 1) != nil else { return nil } } else {
                         guard name(in: weekdayNames) ?? name(in: shortWeekdayNames) != nil else { return nil }
@@ -406,13 +414,17 @@ package enum _DatePattern {
                 case "a", "b", "B":
                     guard let index = name(in: ["AM", "PM", "noon", "midnight", "a", "p"]) else { return nil }
                     parsed.pm = index == 1 || index == 2 || index == 5
-                case "h", "K", "J": guard let value = number(maxDigits: 2) else { return nil }; parsed.hour = value % 12; parsed.twelveHour = true
-                case "H", "k": guard let value = number(maxDigits: 2) else { return nil }; parsed.hour = value % 24
-                case "m": guard let value = number(maxDigits: 2) else { return nil }; parsed.minute = value
-                case "s": guard let value = number(maxDigits: 2) else { return nil }; parsed.second = value
+                case "h", "K", "J":
+                    guard let value = number(maxDigits: width(2, count)) else { return nil }
+                    parsed.hour = value % 12; parsed.twelveHour = true; parsed.hourRead = (letter, value)
+                case "H", "k":
+                    guard let value = number(maxDigits: width(2, count)) else { return nil }
+                    parsed.hour = value % 24; parsed.hourRead = (letter, value)
+                case "m": guard let value = number(maxDigits: width(2, count)) else { return nil }; parsed.minute = value
+                case "s": guard let value = number(maxDigits: width(2, count)) else { return nil }; parsed.second = value
                 case "S":
                     skipSpaces()
-                    let digits = rest.prefix { $0.isASCII && $0.isNumber }
+                    let digits = rest.prefix { $0.isASCII && $0.isNumber }.prefix(abuts ? count : Int.max)
                     guard !digits.isEmpty else { return nil }
                     rest = rest.dropFirst(digits.count)
                     parsed.nanosecond = Int((Double("0." + digits)! * 1e9).rounded())
@@ -461,8 +473,37 @@ package enum _DatePattern {
         package var era: Int?, year: Int?, month: Int?, day: Int?, dayOfYear: Int?
         package var hour: Int?, minute: Int?, second: Int?, nanosecond: Int?
         package var pm: Bool?, twelveHour = false
+        /// The hour field's letter and the number read for it, before it is folded into a day.
+        package var hourRead: (letter: Character, value: Int)?
         /// The offset read, when the text named one; `.some(nil)` for a zone name.
         package var offset: Int?? = nil
+
+        /// Whether every field read is in range for a parser that isn't lenient, as Foundation's
+        /// `DateFormatter` with `isLenient` false checks: a month of 1 to 12, a day the month
+        /// has (no February 29 in 2023), an hour the letter allows, minutes and seconds under
+        /// 60 (#1056).
+        package func isValid(in math: _CalendarMath) -> Bool {
+            if let month, !(1...12).contains(month) { return false }
+            if let minute, !(0...59).contains(minute) { return false }
+            if let second, !(0...59).contains(second) { return false }
+            if let hourRead {
+                let range: ClosedRange<Int>
+                switch hourRead.letter {
+                case "H": range = 0...23
+                case "k": range = 1...24
+                case "K": range = 0...11
+                default: range = 1...12
+                }
+                guard range.contains(hourRead.value) else { return false }
+            }
+            if let day {
+                guard day >= 1 else { return false }
+                let month = self.month ?? 1
+                let date = math.system.date(days: math.system.days(year: self.year ?? 1970, month: month, day: day, era: era))
+                guard date.month == month, date.day == day else { return false }
+            }
+            return true
+        }
 
         /// The instant the fields name in `math`'s zone (the parsed offset instead when given),
         /// missing fields defaulting as Foundation's parser defaults them.

@@ -295,8 +295,9 @@ extension Date {
         }
 
         public func parse(_ value: String) throws -> Date {
-            guard let fields = _DatePattern.parse(value, pattern: pattern) else { throw FormatParseError(text: value) }
-            return Date(timeIntervalSince1970: fields.time(in: Date.math(calendar: calendar, timeZone: timeZone)))
+            let math = Date.math(calendar: calendar, timeZone: timeZone)
+            guard let fields = _DatePattern.parse(value, pattern: pattern), isLenient || fields.isValid(in: math) else { throw FormatParseError(text: value) }
+            return Date(timeIntervalSince1970: fields.time(in: math))
         }
     }
 
@@ -574,6 +575,8 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     open func date(from string: String) -> Date? {
         guard let fields = _DatePattern.parse(string, pattern: dateFormat ?? "") else { return nil }
         let math = Date.math(calendar: calendar, timeZone: timeZone)
+        // Out-of-range fields are refused unless the formatter is lenient (#1056).
+        guard isLenient || fields.isValid(in: math) else { return nil }
         return Date(timeIntervalSince1970: fields.time(in: math, reference: defaultDate?.timeIntervalSince1970))
     }
 

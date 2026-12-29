@@ -41,6 +41,46 @@ struct LayerTransform: Equatable {
         return CATransform3DConcat(m, base)
     }
 
+    /// The transform split into its parts, as Core Animation splits a model transform before a
+    /// component key path (`transform.translation.z`, `transform.rotation`) replaces one of
+    /// them: the translation is the last row, the scales the lengths of the first three rows,
+    /// and the turns about x, y and z those rows' directions. A matrix with perspective keeps
+    /// its translation in the parts and the rest in the base; one with shear, a mirror image or
+    /// a turn of a right angle about y (where the turns about x and z can't be told apart)
+    /// keeps the whole of what it can't split in the base, so it still draws as it is.
+    static func decomposing(_ m: CATransform3D) -> LayerTransform {
+        let d = { (x: CGFloat) in Double(x) }
+        // Only a matrix whose last column is (0, 0, 0, 1) has a translation row to take.
+        guard d(m.m14) == 0, d(m.m24) == 0, d(m.m34) == 0, d(m.m44) == 1 else { return LayerTransform(base: m) }
+        var parts = identityParts
+        parts[translationX] = d(m.m41); parts[translationY] = d(m.m42); parts[translationZ] = d(m.m43)
+        var rest = m
+        rest.m41 = 0; rest.m42 = 0; rest.m43 = 0
+        let rows = [[d(m.m11), d(m.m12), d(m.m13)], [d(m.m21), d(m.m22), d(m.m23)], [d(m.m31), d(m.m32), d(m.m33)]]
+        func dot(_ a: [Double], _ b: [Double]) -> Double { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+        let lengths = rows.map { dot($0, $0).squareRoot() }
+        let tolerance = 1e-9
+        let determinant = dot(rows[0], [rows[1][1] * rows[2][2] - rows[1][2] * rows[2][1],
+                                        rows[1][2] * rows[2][0] - rows[1][0] * rows[2][2],
+                                        rows[1][0] * rows[2][1] - rows[1][1] * rows[2][0]])
+        let orthogonal = lengths.allSatisfy { $0 > tolerance }
+            && abs(dot(rows[0], rows[1])) <= tolerance * lengths[0] * lengths[1]
+            && abs(dot(rows[0], rows[2])) <= tolerance * lengths[0] * lengths[2]
+            && abs(dot(rows[1], rows[2])) <= tolerance * lengths[1] * lengths[2]
+        let r = orthogonal ? rows.indices.map { i in rows[i].map { $0 / lengths[i] } } : []
+        // The rows of Rx·Ry·Rz: the first is (cy·cz, cy·sz, −sy), the second and third end in
+        // sx·cy and cx·cy.
+        guard orthogonal, determinant > 0, (r[0][0] * r[0][0] + r[0][1] * r[0][1]).squareRoot() > 1e-6 else {
+            return LayerTransform(base: rest, parts: parts)
+        }
+        parts[scaleX] = lengths[0]; parts[scaleY] = lengths[1]; parts[scaleZ] = lengths[2]
+        parts[rotationY] = _atan2(-r[0][2], (r[0][0] * r[0][0] + r[0][1] * r[0][1]).squareRoot())
+        parts[rotationX] = _atan2(r[1][2], r[2][2])
+        parts[rotationZ] = _atan2(r[0][1], r[0][0])
+        for index in [rotationX, rotationY, rotationZ] where abs(parts[index]) < 1e-12 { parts[index] = 0 }
+        return LayerTransform(base: CATransform3DIdentity, parts: parts)
+    }
+
     /// The sixteen entries of the base, then the nine parts: the numbers a weighted sum adds.
     var components: [Double] {
         let b = base

@@ -184,7 +184,8 @@ open class CABasicAnimation: CAPropertyAnimation {
         let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
         let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : shown)
         var to = toValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : model)
-        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: isAdditive ? zero : model) }) { to = from.adding(by) }
+        // A byValue is a change, so it is read against nothing (a position.x change keeps no y).
+        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: zero) }) { to = from.adding(by) }
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: from, to: to)
         entry.start = window.lowerBound
         entry.end = window.upperBound
@@ -525,16 +526,37 @@ struct LayerKeyPath {
         case "shadowRadius": property = .shadowRadius; component = .whole
         case "shadowOffset": property = .shadowOffset; component = .whole
         case "shadowColor": property = .shadowColor; component = .whole
+        case "colors": property = .colors; component = .whole
+        case "locations": property = .locations; component = .whole
+        case "startPoint": property = .startPoint; component = .whole
+        case "endPoint": property = .endPoint; component = .whole
         default: return nil
         }
     }
 
-    /// The layer's model value of the property.
-    @MainActor func value(of layer: CALayer) -> AnimatableValue { layer.modelValue(property) }
+    /// The layer's model value of the property (split into its parts for a key path that
+    /// names one of the transform's).
+    @MainActor func value(of layer: CALayer) -> AnimatableValue { split(layer.modelValue(property)) }
 
     /// The value painting shows now (a running animation's, else the model's).
     @MainActor func current(of layer: CALayer) -> AnimatableValue {
-        layer.presented(property, model: value(of: layer))
+        split(layer.presented(property, model: layer.modelValue(property)))
+    }
+
+    /// Whether the key path names one part of the transform.
+    var namesTransformPart: Bool {
+        switch component {
+        case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ, .translation: return true
+        case .whole, .x, .y, .width, .height: return false
+        }
+    }
+
+    /// A transform split into its parts when the key path names one, so the part it sets
+    /// replaces the model's own (a z translation of 100 animated to 200 shows 200, not 300) and
+    /// interpolates against it as a number.
+    func split(_ value: AnimatableValue) -> AnimatableValue {
+        guard namesTransformPart, let transform = value.layerTransform else { return value }
+        return .transform3D(LayerTransform.decomposing(transform.matrix))
     }
 
     /// An animation value (a number, point, rect, colour or transform) as the property's value,
@@ -559,8 +581,16 @@ struct LayerKeyPath {
                 return (any as? CGPoint).map { .point($0) }
             case .path:
                 return Self.path(any).map { .path($0) }
-            case .position:
+            case .position, .startPoint, .endPoint:
                 return (any as? CGPoint).map { .point($0) }
+            case .colors:
+                guard let list = any as? [Any] else { return nil }
+                let colors = list.compactMap { Self.color($0) }
+                return colors.count == list.count ? .colors(colors) : nil
+            case .locations:
+                guard let list = any as? [Any] else { return nil }
+                let numbers = list.compactMap(Self.number)
+                return numbers.count == list.count ? .numbers(numbers) : nil
             case .bounds:
                 return (any as? CGRect).map { .rect($0) }
             case .transform:
@@ -576,7 +606,7 @@ struct LayerKeyPath {
         case .scale, .rotation, .rotationX, .rotationY, .scaleX, .scaleY, .scaleZ, .translationX, .translationY, .translationZ:
             // The part as a number on the model's transform, so it interpolates as one.
             guard let number else { return nil }
-            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
             let parts: [Int]
             switch component {
             case .scale: parts = [LayerTransform.scaleX, LayerTransform.scaleY]
@@ -592,7 +622,7 @@ struct LayerKeyPath {
             }
             return .transform3D(parts.reduce(base) { $0.setting($1, to: number) })
         case .translation:
-            let base = model.layerTransform ?? LayerTransform(base: CATransform3DIdentity)
+            let base = split(model).layerTransform ?? LayerTransform(base: CATransform3DIdentity)
             let offset: CGSize? = (any as? CGSize) ?? (any as? CGPoint).map { CGSize(width: $0.x, height: $0.y) }
             guard let offset else { return nil }
             return .transform3D(base.setting(LayerTransform.translationX, to: Double(offset.width)).setting(LayerTransform.translationY, to: Double(offset.height)))
@@ -615,6 +645,18 @@ extension LayerKeyPath {
 }
 
 extension LayerKeyPath {
+    /// A number in any of the forms an animation value takes (a gradient location).
+    static func number(_ any: Any) -> Double? {
+        switch any {
+        case let value as Double: return value
+        case let value as CGFloat: return Double(value)
+        case let value as Float: return Double(value)
+        case let value as Int: return Double(value)
+        case let value as NSNumber: return value.doubleValue
+        default: return nil
+        }
+    }
+
     /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
     @MainActor static func path(_ any: Any) -> Path? {
@@ -657,6 +699,8 @@ extension AnimatableValue {
         case .transform3D: return .transform3D(LayerTransform(base: CATransform3DIdentity))
         case .color: return .color(RGBA(red: 0, green: 0, blue: 0, alpha: 0))
         case .path: return .path(nil)
+        case .numbers(let v): return .numbers(v.map { _ in 0 })
+        case .colors(let v): return .colors(v.map { _ in RGBA(red: 0, green: 0, blue: 0, alpha: 0) })
         }
     }
 }
@@ -679,6 +723,8 @@ extension CALayer {
             if let self, let group, self.explicitAnimations[name]?.group === group, anim.isRemovedOnCompletion { self.explicitAnimations.removeValue(forKey: name) }
             anim.delegate?.animationDidStop(anim, finished: finished)
         }
+        // The open transactions' completion blocks wait for it, as Core Animation's do.
+        CATransaction.track(group)
         UIKitScene.shared.add(group)
     }
 
@@ -690,6 +736,7 @@ extension CALayer {
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
         if running { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
+        entry.group.ended()
         setNeedsDisplay()
     }
 
@@ -707,13 +754,31 @@ extension CALayer {
 /// the scene commits at its next frame, as Core Animation commits at the end of the run loop.
 @preconcurrency @MainActor
 public enum CATransaction {
-    final class Transaction {
+    @MainActor final class Transaction {
         var duration: Double = 0.25
         var disableActions = false
         var timingFunction: CAMediaTimingFunction?
         var completion: (() -> Void)?
         var group: UIViewAnimationGroup?
         var implicit = false
+        /// The animations added while it was open (and its own implicit ones) still running.
+        var outstanding = 0
+        var committed = false
+
+        func track(_ group: UIViewAnimationGroup) {
+            outstanding += 1
+            group.whenEnded.append { [self] in
+                outstanding -= 1
+                completeIfDone()
+            }
+        }
+
+        /// Runs the completion block once committed with nothing left running.
+        func completeIfDone() {
+            guard committed, outstanding == 0, let completion else { return }
+            self.completion = nil
+            completion()
+        }
     }
 
     private static var stack: [Transaction] = []
@@ -746,6 +811,22 @@ public enum CATransaction {
     public static func completionBlock() -> (() -> Void)? { stack.last?.completion }
     public static func setCompletionBlock(_ block: (() -> Void)?) { stack.last?.completion = block }
 
+    /// Counts an animation added now as one the open transactions (or the implicit one) wait
+    /// for before their completion blocks run.
+    static func track(_ group: UIViewAnimationGroup) {
+        if stack.isEmpty {
+            if pending == nil {
+                let implicit = Transaction()
+                implicit.implicit = true
+                pending = implicit
+                UIKitScene.shared.setNeedsFrame()
+            }
+            pending?.track(group)
+        } else {
+            for transaction in stack { transaction.track(group) }
+        }
+    }
+
     /// The group a standalone layer's property change joins now, if actions are enabled.
     static func implicitGroup() -> UIViewAnimationGroup? {
         let transaction: Transaction
@@ -776,10 +857,14 @@ public enum CATransaction {
 
     private static func finish(_ transaction: Transaction) {
         if let group = transaction.group, !group.entries.isEmpty {
-            let completion = transaction.completion
-            group.completion = { _ in completion?() }
+            // Its implicit animations: this transaction and the ones still open wait for them.
+            transaction.track(group)
+            for open in stack { open.track(group) }
             UIKitScene.shared.add(group)
-        } else if let completion = transaction.completion {
+        }
+        transaction.committed = true
+        if transaction.outstanding == 0, let completion = transaction.completion {
+            transaction.completion = nil
             UIKitScene.shared.schedule(after: 0) { completion() }
         }
     }

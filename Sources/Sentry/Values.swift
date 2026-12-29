@@ -264,6 +264,7 @@ open class Event: NSObject, @unchecked Sendable {
     open var exceptions: [Exception]?
     open var stacktrace: SentryStacktrace?
     open var breadcrumbs: [Breadcrumb]?
+    open var request: SentryRequest?
 
     public override convenience init() { self.init(level: .none) }
     public init(level: SentryLevel) { self.level = level }
@@ -310,6 +311,30 @@ open class Event: NSObject, @unchecked Sendable {
         if let exceptions { out["exception"] = ["values": exceptions.map { $0.serialize() }] }
         if let stacktrace { out["stacktrace"] = stacktrace.serialize() }
         if let breadcrumbs, !breadcrumbs.isEmpty { out["breadcrumbs"] = breadcrumbs.map { $0.serialize() } }
+        if let request { out["request"] = request.serialize() }
+        return out
+    }
+}
+
+/// The HTTP request an event happened during, as Sentry's `request` interface takes it.
+open class SentryRequest: NSObject, @unchecked Sendable {
+    open var bodySize: NSNumber?
+    open var cookies: String?
+    open var headers: [String: String]?
+    open var fragment: String?
+    open var method: String?
+    open var queryString: String?
+    open var url: String?
+    public override init() {}
+    open func serialize() -> [String: Any] {
+        var out: [String: Any] = [:]
+        if let bodySize, bodySize.intValue != 0 { out["body_size"] = bodySize }
+        if let cookies { out["cookies"] = cookies }
+        if let headers { out["headers"] = headers }
+        if let fragment { out["fragment"] = fragment }
+        if let method { out["method"] = method }
+        if let queryString { out["query_string"] = queryString }
+        if let url { out["url"] = url }
         return out
     }
 }

@@ -26,20 +26,44 @@ public final class UserDefaults: _WebObjectBase, @unchecked Sendable {
     nonisolated(unsafe) public static var _hostStore: (load: (String) -> String?, save: (String, String) -> Void)?
 
     public let _suiteName: String
-    private var values: [String: _Value] = [:]
+    /// A suite's values and whether they were read from the host, shared by every object for
+    /// that suite: two `UserDefaults(suiteName:)` for one name see each other's writes, and
+    /// neither's save drops the other's keys, as Foundation's (#1021).
+    final class _SuiteValues: @unchecked Sendable {
+        var values: [String: _Value] = [:]
+        var loaded = false
+    }
+    nonisolated(unsafe) private static var suiteValues: [String: _SuiteValues] = [:]
+    private let shared: _SuiteValues
+    private var values: [String: _Value] {
+        get { shared.values }
+        set { shared.values = newValue }
+    }
     /// The registration domain, which every instance shares, as Foundation's do (#1299).
     nonisolated(unsafe) private static var sharedRegistered: [String: _Value] = [:]
     private var registered: [String: _Value] {
         get { Self.sharedRegistered }
         set { Self.sharedRegistered = newValue }
     }
-    private var loaded = false
+    private var loaded: Bool {
+        get { shared.loaded }
+        set { shared.loaded = newValue }
+    }
     /// Suites added to the search list (`addSuite(named:)`), read after this suite's own values.
     private var suites: [UserDefaults] = []
     /// Volatile domains other than the registration domain, kept in memory and never searched.
     private var volatileDomains: [String: [String: _Value]] = [:]
 
-    private init(suite: String?) { _suiteName = suite ?? "standard" }
+    private init(suite: String?) {
+        let name = suite ?? "standard"
+        _suiteName = name
+        if let existing = Self.suiteValues[name] {
+            shared = existing
+        } else {
+            shared = _SuiteValues()
+            Self.suiteValues[name] = shared
+        }
+    }
     public convenience init?(suiteName: String?) {
         if suiteName == nil { return nil }
         self.init(suite: suiteName)

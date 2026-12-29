@@ -189,6 +189,9 @@ extension Runtime {
             nodes = interactiveNodes
         }
         let focusable: [(identifier: Int, section: ViewNode?)] = nodes.compactMap { node in
+            // A view hidden from accessibility isn't in the order either, so Return never
+            // activates a control that assistive technology doesn't announce (#1013).
+            guard !node.isAccessibilityHidden else { return nil }
             let semantics = node.semantics
             switch semantics.role {
             case .text, .heading, .image, .group, .list: guard semantics.isFocusable else { return nil }
@@ -287,8 +290,9 @@ extension Runtime {
             }
             if let increment {
                 if performAdjustableAction(semanticsIdentifier: focusedIdentifier, increment: increment) { setNeedsDisplay(); return true }
-                if let adjustable = interactiveNode(semanticsIdentifier: focusedIdentifier) as? any _Adjustable {
-                    adjustable.adjust(increment: increment)
+                if let focused = interactiveNode(semanticsIdentifier: focusedIdentifier), let adjustable = focused as? any _Adjustable {
+                    // The arrows leave a disabled slider or stepper alone (#1015).
+                    if focused.environment.isEnabled { adjustable.adjust(increment: increment) }
                     setNeedsDisplay()
                     return true
                 }

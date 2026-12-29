@@ -370,15 +370,23 @@ extension View {
 /// holding an 8 pt pill).
 package struct _LinearProgress {
     package let configuration: ProgressViewStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
     package init(configuration: ProgressViewStyleConfiguration) { self.configuration = configuration }
 }
 
 extension _LinearProgress: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: PlatformMetrics.progressLabelSpacing) {
-            if let label = configuration.label { label }
+            if let label = configuration.label { label.font(_progressLabelFont(controlSize, font)) }
             _ProgressBar(fraction: configuration.fractionCompleted)
-            if let value = configuration.currentValueLabel { value.foregroundColor(.secondary) }
+            if let value = configuration.currentValueLabel {
+                if let style = PlatformMetrics.progressValueLabelStyle {
+                    value.font(.system(style)).foregroundColor(.secondary)
+                } else {
+                    value.foregroundColor(.secondary)
+                }
+            }
         }
     }
 }
@@ -387,15 +395,23 @@ extension _LinearProgress: View {
 package struct _CircularProgress {
     package let configuration: ProgressViewStyleConfiguration
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
     package init(configuration: ProgressViewStyleConfiguration) { self.configuration = configuration }
+}
+
+/// macOS (progress/sizes): a small progress view's label is 11 pt unless a font is set.
+@MainActor private func _progressLabelFont(_ size: ControlSize, _ font: Font?) -> Font? {
+    if font == nil, size == .small, let small = PlatformMetrics.progressSmallLabelSize { return .system(size: small) }
+    return font
 }
 
 extension _CircularProgress: View {
     package var body: some View {
         VStack {
-            _ProgressRing(fraction: PlatformMetrics.progressCircularIsSpinner ? nil : configuration.fractionCompleted,
-                          diameter: PlatformMetrics.progressRingDiameter(controlSize))
-            if let label = configuration.label { label.foregroundColor(.secondary) }
+            let fraction = PlatformMetrics.progressCircularIsSpinner ? nil : configuration.fractionCompleted
+            _ProgressRing(fraction: fraction,
+                          diameter: (fraction == nil && controlSize == .mini ? PlatformMetrics.spinnerMiniDiameter : nil) ?? PlatformMetrics.progressRingDiameter(controlSize))
+            if let label = configuration.label { label.font(_progressLabelFont(controlSize, font)).foregroundColor(.secondary) }
             if let value = configuration.currentValueLabel { value.foregroundColor(.secondary) }
         }
     }
