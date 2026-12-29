@@ -674,32 +674,39 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeAccessoryBarHeight: CGFloat = 8
     package var gaugeAccessorySpacing: CGFloat = 6                   // label, capsule and value in the accessory capacity style
     package var gaugeAccessoryValueSize: CGFloat = 17                // semibold, the accessory linear labels
-    package var gaugeAccessoryCapacityValueSize: CGFloat = 12        // the secondary value under the capsule
+    package var gaugeAccessoryCapacityValueSize: CGFloat = 11        // the secondary value under the capsule (macOS 27.0.1, gauge/accessory: digits 8 tall on a baseline 18 under the capsule; 12 pt digits are 8.5)
+    package var gaugeAccessoryCapacityValueHeight: CGFloat? = 15     // ... at the top of a 15 pt frame (the golden's 52 pt height); nil: the text's line
     package var gaugeAccessoryValueExtraGap: CGFloat = 1             // that value sits 7 under the capsule, not 6
     package var gaugePrimaryAlpha = 216.0 / 255                      // the primary label black (39 over white)
     package var gaugeKnobRadius: CGFloat = 4
     package var gaugeKnobHaloRadius: CGFloat = 8
     package var gaugeRingDiameter: CGFloat = 58
-    package var gaugeRingRadius: CGFloat = 26
-    package var gaugeRingStroke: CGFloat = 6
+    package var gaugeRingRadius: CGFloat = 26.25                     // the stroke's centre line: the ring spans 23.5 to 29 from the centre ...
+    package var gaugeRingStroke: CGFloat = 5.5                       // ... 5.5 wide (macOS 27.0.1 and iOS 27.2, read at 2x: 6 to 11.5 of the 58 pt frame on every side)
     package var gaugeRingTrackAlpha = 76.0 / 255                     // 179 over white
     package var gaugeRingTrimDegrees: Double = 14                    // each end, with bounds labels
     package var gaugeMarkerRadius: CGFloat = 2.5
     package var gaugeMarkerHaloRadius: CGFloat = 4.5                 // approximate
     package var gaugeRingValueSize: CGFloat = 24                     // medium, the centre value
     package var gaugeRingLabelSize: CGFloat = 11
-    package var gaugeRingValueLift: CGFloat = 1                      // the centre value sits 1 pt above the centre
-    package var gaugeRingOpenValueLift: CGFloat = 0                  // more lift for the open ring's value (not the capacity ring's)
+    package var gaugeRingValueLift: CGFloat = 0                      // the centre value's lift above the centre: none in a capacity ring (macOS 27.0.1: its ink is centred 0.5 under the centre) ...
+    package var gaugeRingOpenValueLift: CGFloat = 1                  // ... and 1 more in an open ring
+    package var gaugeRingCapacityValueSize: CGFloat = 25             // a capacity ring's value (macOS 27.0.1: "40" has 25 pt medium's ink, 29.5 × 19; iOS 27.2: 24 like the open ring's)
+    /// A ring's value shrinks to fit this width (macOS 27.0.1 and iOS 27.2, both ring styles:
+    /// "100" has the ink of 24 pt fitted to between 40 and 41, "1000" is 13 tall, nine digits
+    /// 4.5). No smallest size was reached; the factor here is below every one measured (0.25).
+    package var gaugeRingValueWidth: CGFloat = 40.5
+    package var gaugeRingValueMinimumScale: CGFloat = 0.1
     package var gaugeRingEndOffset: CGFloat = 18.385                 // 26 / √2: the arc ends' x and y from the centre
     package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
     package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
     package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
-    package var gaugeRingLabelWeight: Font.Weight = .regular
+    package var gaugeRingLabelWeight: Font.Weight = .regular         // open: macOS 27.0.1 draws it heavier (gauge/accessory: "A" has 21 % more ink, as 11 pt medium); dark/chrome's label has no medium metrics recorded yet
     package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
     package var gaugeFillsWithAccent = false                         // else green, or the tint
     package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
     package var gaugeAccessoryCapacityValueStyle: Font.TextStyle? = nil  // nil: gaugeAccessoryCapacityValueSize
-    package var gaugeAccessoryValueDesign: Font.Design = .default
+    package var gaugeAccessoryValueDesign: Font.Design = .rounded        // macOS 27.0.1 as iOS 27.2 (gauge/accessory: "100" ink 29 wide and 12.5 tall; the default design's is 28 and 13)
     package var listEdgeMarginGiven: CGFloat = 0                     // iOS: how much of its side margin a list set in from the window's edge gives up
     package var linkRowChevronReserve: CGFloat = 22                  // ios/picker/link: a link row's label ends 22 before the content's trailing edge
     package var pickerLinkValueSpacing: CGFloat = 8                   // not measured: the least gap between a link picker's label and value

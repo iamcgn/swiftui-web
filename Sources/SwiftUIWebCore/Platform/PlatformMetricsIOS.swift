@@ -235,11 +235,13 @@ extension PlatformMetricsTable {
         t.gaugeAccessorySpacing = 4
         t.gaugeAccessoryValueExtraGap = 0
         t.gaugeAccessoryCapacityValueStyle = .caption
+        t.gaugeAccessoryCapacityValueHeight = nil
         t.gaugeAccessoryValueDesign = .rounded
         t.gaugePrimaryAlpha = 1
         t.gaugeRingTrackAlpha = 89.0 / 255
         t.gaugeRingValueLift = 0.25                                     // iOS 27.2, read without font smoothing (2026-12-27): the open rings' value ink 19.5 … 37 of the frame, as Apple's
         t.gaugeRingValueHeight = 31
+        t.gaugeRingCapacityValueSize = 24
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
         t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)

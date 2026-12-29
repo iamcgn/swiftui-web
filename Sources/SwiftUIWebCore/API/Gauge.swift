@@ -292,9 +292,11 @@ extension _AccessoryLinearCapacityGauge: View {
                 configuration.label
                 _GaugeBar(kind: .accessoryCapacity, fraction: configuration.value)
                 if let current = configuration.currentValueLabel {
-                    // 12 pt glyphs a point further down than the 6 pt spacing (the golden's 52 pt height).
+                    // macOS: 11 pt glyphs a point further down than the 6 pt spacing, in a 15 pt
+                    // frame (the golden's 52 pt height).
                     current.font(PlatformMetrics.gaugeAccessoryCapacityValueStyle.map { Font.system($0) } ?? .system(size: PlatformMetrics.gaugeAccessoryCapacityValueSize))
                         .foregroundColor(.secondary)
+                        .frame(height: PlatformMetrics.gaugeAccessoryCapacityValueHeight, alignment: .top)
                         .padding(.top, PlatformMetrics.gaugeAccessoryValueExtraGap)
                 } else if PlatformMetrics.gaugeAccessoryCapacityKeepsValueGap {
                     // macOS (button/disabled-more `gauge`): with no current value label the gap
@@ -383,8 +385,11 @@ extension _AccessoryCircularGauge: View {
         ZStack {
             _GaugeRing(fraction: configuration.value, capacity: capacity, trimmed: !capacity && bounded)
             if let current = configuration.currentValueLabel {
-                current.font(.system(size: PlatformMetrics.gaugeRingValueSize, weight: .medium))
-                    .frame(height: PlatformMetrics.gaugeRingValueHeight)
+                // One line that shrinks to fit inside the ring (gauge/ring-values).
+                current.font(.system(size: capacity ? PlatformMetrics.gaugeRingCapacityValueSize : PlatformMetrics.gaugeRingValueSize, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(PlatformMetrics.gaugeRingValueMinimumScale)
+                    .frame(width: PlatformMetrics.gaugeRingValueWidth, height: PlatformMetrics.gaugeRingValueHeight)
                     .offset(y: -PlatformMetrics.gaugeRingValueLift - (capacity ? 0 : PlatformMetrics.gaugeRingOpenValueLift))
             }
             if !capacity {

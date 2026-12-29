@@ -496,6 +496,7 @@ extension PlatformMetrics {
     package static var gaugeAccessorySpacing: CGFloat { current.gaugeAccessorySpacing }
     package static var gaugeAccessoryValueSize: CGFloat { current.gaugeAccessoryValueSize }
     package static var gaugeAccessoryCapacityValueSize: CGFloat { current.gaugeAccessoryCapacityValueSize }
+    package static var gaugeAccessoryCapacityValueHeight: CGFloat? { current.gaugeAccessoryCapacityValueHeight }
     package static var gaugeAccessoryValueExtraGap: CGFloat { current.gaugeAccessoryValueExtraGap }
     package static var gaugePrimaryAlpha: Double { current.gaugePrimaryAlpha }
     package static var gaugeKnobRadius: CGFloat { current.gaugeKnobRadius }
@@ -511,6 +512,9 @@ extension PlatformMetrics {
     package static var gaugeRingLabelSize: CGFloat { current.gaugeRingLabelSize }
     package static var gaugeRingValueLift: CGFloat { current.gaugeRingValueLift }
     package static var gaugeRingOpenValueLift: CGFloat { current.gaugeRingOpenValueLift }
+    package static var gaugeRingCapacityValueSize: CGFloat { current.gaugeRingCapacityValueSize }
+    package static var gaugeRingValueWidth: CGFloat { current.gaugeRingValueWidth }
+    package static var gaugeRingValueMinimumScale: CGFloat { current.gaugeRingValueMinimumScale }
     package static var gaugeRingEndOffset: CGFloat { current.gaugeRingEndOffset }
     package static var gaugeRingLabelOffset: CGFloat { current.gaugeRingLabelOffset }
     package static var gaugeRingLabelHeight: CGFloat? { current.gaugeRingLabelHeight }
