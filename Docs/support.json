@@ -2091,7 +2091,7 @@
         {
           "api": "UITextField",
           "status": "full",
-          "notes": "Rounded-rect, line and bezel borders measured, the text's baseline on the pixel grid, the clear button (shown by mode, clearing through the delegate), left and right views, attributed placeholders, keyboard, return, autocapitalization, autocorrection and content types reaching the input element, delegate callbacks, editingChanged through UIAction, text through the substrate's input overlay; open: multi-run attributedText, adjustsFontSizeToFitWidth. UITextField and UITextView post their text-did-begin, -change and -end editing notifications (OldOS's keyboard, 2026-11-28)",
+          "notes": "Rounded-rect, line and bezel borders measured, the text's baseline on the pixel grid, the clear button (shown by mode, clearing through the delegate), left and right views, attributed placeholders, keyboard, return, autocapitalization, autocorrection and content types reaching the input element, delegate callbacks, editingChanged through UIAction, text through the substrate's input overlay; attributed text draws its runs' fonts and colours on one baseline and sizes by them (an edit leaves plain text), and adjustsFontSizeToFitWidth shrinks text too wide for its line down to minimumFontSize, the host's input taking the shrunk font (2026-12-29, modelled, not measured; TextFieldLooksTests). UITextField and UITextView post their text-did-begin, -change and -end editing notifications (OldOS's keyboard, 2026-11-28)",
           "fixtures": [
             "uikit/controls/basic",
             "uikit/controls/intrinsic",
@@ -2246,7 +2246,7 @@
         {
           "api": "UIStackView",
           "status": "full",
-          "notes": "Axes, spacing and custom spacing, the five distributions measured (fillProportionally's shares, overflow compressing the least resistant view, the spacing after hidden views and their midpoint placement), alignments including baselines, layout-margins arrangement, fitting sizes, constrained arranged views; no intrinsic content size, as UIKit's; open: baseline alignments in vertical stacks",
+          "notes": "Axes, spacing and custom spacing, the five distributions measured (fillProportionally's shares, overflow compressing the least resistant view, the spacing after hidden views and their midpoint placement), alignments including baselines, layout-margins arrangement, fitting sizes, constrained arranged views; no intrinsic content size, as UIKit's; isBaselineRelativeArrangement in a vertical stack measures the spacing from a view's last baseline to the next one's first (a view without text by its edges; 2026-12-29, modelled, not measured; AutoLayoutRestTests); open: baseline alignments in vertical stacks",
           "fixtures": [
             "uikit/stack/basic",
             "uikit/stack/distribution",

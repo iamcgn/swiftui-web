@@ -114,6 +114,41 @@ import UIKit
         #expect(a.frame.width == 57.5 && b.frame.width == 63 && c.frame.width == 200 - 32 - 57.5 - 63)
     }
 
+    @Test func baselineRelativeArrangementSpacesBaselines() {
+        let (_, window) = scene()
+        let top = UILabel(), middle = UILabel(), box = UIView()
+        top.text = "First line"
+        middle.font = .systemFont(ofSize: 28)
+        middle.text = "Big"
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.heightAnchor.constraint(equalToConstant: 10).isActive = true
+        box.widthAnchor.constraint(equalToConstant: 10).isActive = true
+        let stack = UIStackView(arrangedSubviews: [top, middle, box])
+        stack.axis = .vertical
+        stack.alignment = .leading
+        stack.spacing = 30
+        stack.frame = CGRect(x: 0, y: 0, width: 200, height: 300)
+        window.addSubview(stack)
+        stack.layoutIfNeeded()
+        // Off: 30 between the edges.
+        #expect(abs(middle.frame.minY - top.frame.maxY - 30) < 0.01)
+        let edgesHeight = stack._contentSize.height
+        stack.isBaselineRelativeArrangement = true
+        stack.layoutIfNeeded()
+        // On: 30 from the top label's last baseline to the big label's first; the box has no
+        // text, so the spacing runs from the big label's last baseline to the box's top edge.
+        let topLast = top.frame.minY + top.textBaselines(in: top.bounds.size).last
+        let middleFirst = middle.frame.minY + middle.textBaselines(in: middle.bounds.size).first
+        let middleLast = middle.frame.minY + middle.textBaselines(in: middle.bounds.size).last
+        #expect(abs(middleFirst - topLast - 30) < 0.01, "\(topLast) \(middleFirst)")
+        #expect(abs(box.frame.minY - middleLast - 30) < 0.01, "\(middleLast) \(box.frame)")
+        #expect(stack._contentSize.height < edgesHeight)
+        // A horizontal stack ignores it.
+        stack.axis = .horizontal
+        stack.layoutIfNeeded()
+        #expect(abs(middle.frame.minX - top.frame.maxX - 30) < 0.01)
+    }
+
     @Test func largeTreesSolveQuickly() {
         let (_, window) = scene(CGSize(width: 320, height: 2000))
         let root = UIView(frame: window.bounds)
