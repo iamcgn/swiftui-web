@@ -393,13 +393,11 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         labelFrame = plan.label
         controlFrame = plan.control
         // Right to left the label and the control change sides, as every placement here is
-        // mirrored by the system; a macOS segmented control keeps its segments' order
-        // (layout/rtl-controls), so they are reflected inside the control first.
-        if rightToLeft, style == .segmented, !isIOS {
-            for index in options.indices {
-                options[index].frame.origin.x = controlFrame.minX + controlFrame.maxX - options[index].frame.maxX
-            }
-        }
+        // mirrored by the system, and with them the segments of a segmented control: the first
+        // is at the right on both platforms (layout/rtl-fields under the system's
+        // right-to-left setting, ios/dark/rtl-controls). A macOS golden whose direction comes
+        // from the environment alone keeps them left to right (layout/rtl-controls), which no
+        // right-to-left user sees.
         if let target = label?.layoutChildren.first {
             target.place(at: plan.label.origin, anchor: .topLeading, proposal: ProposedViewSize(plan.label.size), by: self)
         }
@@ -991,6 +989,16 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
         // The baseline keeps its distance from the control's bottom at every size.
         let baseline = PlatformMetrics.stepperBaseline + size.height - PlatformMetrics.stepperSize.height
         return ViewDimensions(size: size, explicit: [VerticalAlignment.firstTextBaseline.key: baseline, VerticalAlignment.lastTextBaseline.key: baseline])
+    }
+
+    /// An iOS stepper in a list row is its label's line, but its capsule keeps its full height
+    /// centred on it: a press on the capsule's part past the line still presses it (#1153).
+    override package func contains(_ point: CGPoint) -> Bool {
+        // The node's own profile's metrics: a press is hit-tested outside any layout pass, where
+        // `PlatformMetrics` reads the default profile's.
+        let height = environment.platformProfile.metrics.stepperSize.height
+        guard environment.platformProfile.isIOS, frame.height < height else { return super.contains(point) }
+        return CGRect(x: 0, y: (frame.height - height) / 2, width: frame.width, height: height).contains(point)
     }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {

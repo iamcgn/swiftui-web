@@ -87,6 +87,9 @@ open class ViewNode {
                 entry.claimed = true
                 runtime.pendingAnimationCompletions.append(entry)
             }
+            for entry in transaction._completions where entry.criteria == .removed {
+                runtime.animationCompletionScopes[ObjectIdentifier(entry), default: []].append(WeakNode(node: self))
+            }
         }
         guard !needsUpdate else { return }
         needsUpdate = true

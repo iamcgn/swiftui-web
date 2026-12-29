@@ -101,6 +101,24 @@ import SwiftUIWebHeadless
         #expect((runtime.textEngine as? RecordedTextEngine)?.misses.isEmpty == true)
     }
 
+    /// #1142: in a placeholder of two fonts that wraps, each line takes its own font's line,
+    /// not the line of the two laid out together (13 and 31 high, so 44, not 62).
+    @Test func eachFontKeepsItsOwnPlaceholderLine() {
+        func font(_ family: String, _ size: CGFloat) -> ResolvedFont { ResolvedFont(family: family, size: size, weight: .regular, italic: false, textStyle: nil) }
+        let small = font("system-serif", 11), large = font("system-serif", 26)
+        let runtime = Runtime()
+        runtime.textEngine = RecordedTextEngine(entries: [
+            RecordedTextEngine.key(font: small, width: nil, string: "iiiiiiiiii"): .init(width: 30, height: 13, firstBaseline: 10, lastBaseline: 10),
+            RecordedTextEngine.key(font: large, width: nil, string: "W"): .init(width: 25, height: 31, firstBaseline: 24, lastBaseline: 24),
+        ])
+        runtime.mount((Text("iiiiiiiiii").font(.system(size: 11, design: .serif)) + Text("W").font(.system(size: 26, design: .serif)))
+            .redacted(reason: .placeholder).frame(width: 54)._probe("mixed"))
+        runtime.layout(in: CGSize(width: 200, height: 200))
+        let height = runtime.probeFrames["mixed"]?.height ?? 0
+        // Ten small placeholders (53.5) fill the line, so the large one wraps to its own.
+        #expect(height > 31 && height < 50, "\(height)")
+    }
+
     @Test func symbolPlaceholdersTakeTheMeasuredFrameAndSquare() {
         // At 22 pt: a 26 × 26 frame (macOS 27) with a 22 pt square centred, whatever the symbol.
         let runtime = runtime(Image(systemName: "star").font(.system(size: 22)).redacted(reason: .placeholder)._probe("i"))

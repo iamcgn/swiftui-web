@@ -39,6 +39,30 @@ import SwiftUIWebHeadless
         #expect(drawn.contains { $0.hasPrefix("fillRRect(") && $0.contains(", 93, 32) r=16 #000000@0.0666") }, "\(drawn)")
     }
 
+    @Observable final class Quantity { var value = 3 }
+
+    /// #1153: in a list row the capsule reaches 3.75 pt past the row's line above and below,
+    /// and a press there presses it.
+    @Test func aPressOnTheCapsulePastTheLinePressesIt() {
+        let quantity = Quantity()
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.mount(List { Stepper("Quantity", value: Binding(get: { quantity.value }, set: { quantity.value = $0 }))._probe("stepper") })
+        runtime.layout(in: CGSize(width: 320, height: 300))
+        let frame = runtime.probeFrames["stepper"]!
+        #expect(frame.height < 32)
+        // The control is the row's trailing 94 pt; its plus half is on the right.
+        let plusX = frame.maxX - 94 + 70.5
+        for y in [frame.minY - 2, frame.midY, frame.maxY + 2] {
+            let point = CGPoint(x: plusX, y: y)
+            let hit = runtime.interactiveNode(at: point)
+            #expect(hit is StepperControlNode, "at \(y) in \(frame): \(hit.map { String(describing: type(of: $0)) } ?? "nothing")")
+            runtime.pointerDown(at: point); runtime.pointerUp(at: point)
+        }
+        #expect(quantity.value == 6, "\(quantity.value)")
+    }
+
     @Test func theMacStepperStillDimsWhenDisabled() {
         let enabled = commands(Stepper("Quantity", value: .constant(3)).labelsHidden(), profile: .macOS)
         let disabled = commands(Stepper("Quantity", value: .constant(3)).labelsHidden().disabled(true), profile: .macOS)

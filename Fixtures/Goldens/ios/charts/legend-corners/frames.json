@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/charts\/legend-corners",
+  "frames" : {
+    "bottomLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 220
+    },
+    "bottomTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 322
+    },
+    "overlay" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 424
+    },
+    "topLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "topTrailing" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 118
+    }
+  },
+  "size" : {
+    "height" : 530,
+    "width" : 320
+  }
+}

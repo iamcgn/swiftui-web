@@ -327,6 +327,7 @@ package final class ShadowNode<Content: View>: UnaryLayoutModifierNode<Content, 
         }
         var context = context
         context.effects.append(.shadow(color, radius: v[4], offset: CGSize(width: v[5], height: v[6])))
+        if environment.platformProfile.isIOS { context.punchesShadows = true }
         super.paintTarget(target, in: node, into: &list, context: context)
     }
 }

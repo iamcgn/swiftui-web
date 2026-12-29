@@ -14064,6 +14064,12 @@
       "lastBaseline" : 93.5,
       "width" : 0
     },
+    "system:10:600:default||Alerts" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 30.5
+    },
     "system:10:600:default||Apple" : {
       "firstBaseline" : 9.5,
       "height" : 12,
@@ -14088,6 +14094,18 @@
       "lastBaseline" : 9.5,
       "width" : 23.5
     },
+    "system:10:600:default||Home" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 29.5
+    },
+    "system:10:600:default||Mail" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 21
+    },
     "system:10:600:default||Max" : {
       "firstBaseline" : 9.5,
       "height" : 12,
@@ -14099,6 +14117,30 @@
       "height" : 12,
       "lastBaseline" : 9.5,
       "width" : 18.5
+    },
+    "system:10:600:default||More" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 25.5
+    },
+    "system:10:600:default||Search" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 35
+    },
+    "system:10:600:default||Settings" : {
+      "firstBaseline" : 9.5,
+      "height" : 12,
+      "lastBaseline" : 9.5,
+      "width" : 42.5
+    },
+    "system:10:600:default|0.0|Alerts" : {
+      "firstBaseline" : 9.5,
+      "height" : 72,
+      "lastBaseline" : 69.5,
+      "width" : 0
     },
     "system:10:600:default|0.0|Apple" : {
       "firstBaseline" : 9.5,
@@ -14124,6 +14166,18 @@
       "lastBaseline" : 57.5,
       "width" : 0
     },
+    "system:10:600:default|0.0|Home" : {
+      "firstBaseline" : 9.5,
+      "height" : 48,
+      "lastBaseline" : 45.5,
+      "width" : 0
+    },
+    "system:10:600:default|0.0|Mail" : {
+      "firstBaseline" : 9.5,
+      "height" : 48,
+      "lastBaseline" : 45.5,
+      "width" : 0
+    },
     "system:10:600:default|0.0|Max" : {
       "firstBaseline" : 9.5,
       "height" : 36,
@@ -14134,6 +14188,24 @@
       "firstBaseline" : 9.5,
       "height" : 36,
       "lastBaseline" : 33.5,
+      "width" : 0
+    },
+    "system:10:600:default|0.0|More" : {
+      "firstBaseline" : 9.5,
+      "height" : 48,
+      "lastBaseline" : 45.5,
+      "width" : 0
+    },
+    "system:10:600:default|0.0|Search" : {
+      "firstBaseline" : 9.5,
+      "height" : 72,
+      "lastBaseline" : 69.5,
+      "width" : 0
+    },
+    "system:10:600:default|0.0|Settings" : {
+      "firstBaseline" : 9.5,
+      "height" : 95.5,
+      "lastBaseline" : 93.5,
       "width" : 0
     },
     "system:10:700:default||Fr" : {

@@ -250,6 +250,32 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
+    /// macOS text fields and segmented controls right to left: every field style, a prompt,
+    /// a secure field, and segments of two and three. Captured twice: with the environment's
+    /// direction (the golden) and under the system's right-to-left setting (Docs/elements/Layout.md).
+    public static let fields = Fixture("layout/rtl-fields", size: CGSize(width: 360, height: 360)) {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Name", text: .constant("Hello")).frame(width: 200).probe("automatic")
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.roundedBorder).frame(width: 200).probe("rounded")
+            #if !os(iOS)   // macOS-only API; the iOS builds render only ios/ fixtures
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.squareBorder).frame(width: 200).probe("square")
+            #endif
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.plain).frame(width: 200).probe("plain")
+            TextField("Placeholder", text: .constant("")).textFieldStyle(.roundedBorder).frame(width: 200).probe("prompt")
+            SecureField("Name", text: .constant("Hello")).frame(width: 200).probe("secure")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3) }
+                .pickerStyle(.segmented).frame(width: 300).probe("three")
+            Picker("Fruit", selection: .constant(3)) { Text("Apple").tag(1); Text("Banana").tag(2); Text("Cherry").tag(3) }
+                .pickerStyle(.segmented).labelsHidden().probe("lastSelected")
+            Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Banana").tag(2) }
+                .pickerStyle(.palette).labelsHidden().probe("palette")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("stack")
+    }
+
     /// A columns form right to left: the labels' column and the controls change sides.
     public static let form = Fixture("layout/rtl-form", size: CGSize(width: 360, height: 320)) {
         Form {
@@ -325,6 +351,48 @@ public enum RTLFixtures {
             }
             .navigationTitle("Settings")
             .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// `list/styles` right to left: the inset, plain, bordered and sidebar styles.
+    /// Under them a plain and an inset list whose row runs from edge to edge, for the far end.
+    public static let listStyles = Fixture("layout/rtl-list-styles", size: CGSize(width: 320, height: 420)) {
+        VStack(spacing: 8) {
+            ListFixtures.stylesBody()
+            List { HStack { Text("Apple").probe("plainNear"); Spacer(); Text("Banana").probe("plainFar") } }
+                .listStyle(.plain).frame(height: 40).probe("plainWide")
+            List { HStack { Text("Apple").probe("insetNear"); Spacer(); Text("Banana").probe("insetFar") } }
+                .listStyle(.inset).frame(height: 40).probe("insetWide")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+    }
+
+    /// `ios/nav/subtitle` right to left: the subtitle under the large title.
+    public static let iOSSubtitle = Fixture("ios/nav/rtl-subtitle", size: CGSize(width: 320, height: 480)) {
+        NavigationStack {
+            List {
+                Text("Row").probe("row")
+            }
+            .navigationTitle("Settings")
+            .navigationSubtitle("3 unread")
+            .probe("list")
+        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// `ios/nav/subtitle-inline` right to left.
+    public static let iOSSubtitleInline = Fixture("ios/nav/rtl-subtitle-inline", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            List { Text("Row").probe("row") }
+                .navigationTitle("Settings")
+                .navigationSubtitle("3 unread")
+                #if canImport(SwiftUIWebCore) || os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .probe("list")
         }
         .environment(\.layoutDirection, .rightToLeft)
         .probe("nav")
@@ -408,7 +476,7 @@ public enum RTLFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush]
+    public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom, effects, perspective, controls, form, iOSControls, stroked, radio, list, iOSList, iOSNavigation, iOSToolbar, iOSPush, iOSSubtitle, iOSSubtitleInline, listStyles, fields]
 }
 
 /// A translation and a turn as a custom geometry effect (`layout/rtl-effects`).
