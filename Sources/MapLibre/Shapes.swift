@@ -84,10 +84,14 @@ open class MLNShape: NSObject, MLNAnnotation, @unchecked Sendable {
     static func shape(from object: [String: Any]) -> MLNShape? {
         switch object["type"] as? String {
         case "FeatureCollection":
-            let features = (object["features"] as? [[String: Any]])?.compactMap(shape(from:)) ?? []
+            let features = (object["features"] as? [[String: Any]])?.compactMap { shape(from: $0) as? MLNShape & MLNFeature } ?? []
             return MLNShapeCollectionFeature(shapes: features)
         case "Feature":
-            guard let geometry = object["geometry"] as? [String: Any], let shape = shape(from: geometry) else { return nil }
+            guard let geometry = object["geometry"] as? [String: Any], var shape = shape(from: geometry) else { return nil }
+            // A feature whose geometry is a collection is a collection feature, as MapLibre reads it.
+            if let collection = shape as? MLNShapeCollection {
+                shape = MLNShapeCollectionFeature(shapes: collection.shapes.compactMap { $0 as? MLNShape & MLNFeature })
+            }
             if let feature = shape as? MLNFeature {
                 feature.identifier = object["id"]
                 feature.attributes = object["properties"] as? [String: Any] ?? [:]
@@ -116,7 +120,7 @@ open class MLNShape: NSObject, MLNAnnotation, @unchecked Sendable {
             }
             return MLNMultiPolygonFeature(polygons: polygons)
         case "GeometryCollection":
-            return MLNShapeCollectionFeature(shapes: ((object["geometries"] as? [[String: Any]]) ?? []).compactMap(shape(from:)))
+            return MLNShapeCollection(shapes: ((object["geometries"] as? [[String: Any]]) ?? []).compactMap(shape(from:)))
         default:
             return nil
         }
@@ -188,6 +192,9 @@ open class MLNPolygon: MLNMultiPoint, @unchecked Sendable {
     public init(coordinates: [CLLocationCoordinate2D], interiorPolygons: [MLNPolygon]?) {
         self.interiorPolygons = interiorPolygons
         super.init(coordinates: coordinates)
+    }
+    public convenience init(coordinates: UnsafePointer<CLLocationCoordinate2D>, count: UInt, interiorPolygons: [MLNPolygon]?) {
+        self.init(coordinates: Array(UnsafeBufferPointer(start: coordinates, count: Int(count))), interiorPolygons: interiorPolygons)
     }
     func rings() -> [[[Double]]] {
         [coordinates.map(MLNShape.position)] + (interiorPolygons ?? []).map { $0.coordinates.map(MLNShape.position) }
@@ -273,14 +280,20 @@ open class MLNMultiPolygonFeature: MLNMultiPolygon, MLNFeature, @unchecked Senda
     open func geoJSONDictionary() -> [String: Any] { featureDictionary(self, geometry: geoJSONGeometry()) }
 }
 
-/// Features together, written as a GeoJSON feature collection.
-open class MLNShapeCollectionFeature: MLNShapeCollection, MLNFeature, @unchecked Sendable {
+/// Features together, written as a GeoJSON feature collection. Its shapes are features, as
+/// MapLibre's are (`[MLNShape & MLNFeature]`); Swift can't narrow an inherited property's type the
+/// way Objective-C's headers do, so it stands beside MLNShapeCollection rather than under it.
+open class MLNShapeCollectionFeature: MLNShape, MLNFeature, @unchecked Sendable {
+    public let shapes: [MLNShape & MLNFeature]
+    public init(shapes: [MLNShape & MLNFeature]) { self.shapes = shapes }
     open var identifier: Any?
     open var attributes: [String: Any] = [:]
     open func attribute(forKey key: String) -> Any? { attributes[key] }
+    open override var coordinate: CLLocationCoordinate2D { shapes.first?.coordinate ?? super.coordinate }
+    open override func geoJSONGeometry() -> [String: Any] {
+        ["type": "GeometryCollection", "geometries": shapes.map { $0.geoJSONGeometry() }]
+    }
     open func geoJSONDictionary() -> [String: Any] {
-        ["type": "FeatureCollection", "features": shapes.map { shape -> [String: Any] in
-            (shape as? MLNFeature)?.geoJSONDictionary() ?? ["type": "Feature", "geometry": shape.geoJSONGeometry(), "properties": [String: Any]()]
-        }]
+        ["type": "FeatureCollection", "features": shapes.map { $0.geoJSONDictionary() }]
     }
 }
