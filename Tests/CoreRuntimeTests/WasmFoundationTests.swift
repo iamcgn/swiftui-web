@@ -775,6 +775,19 @@ import WebCombine
         formatter.dateTemplate = "MMMMyyyy"
         #expect(formatter.string(from: start, to: end) == "January\u{2009}–\u{2009}March 2026")
         #expect(formatter.string(from: DateInterval(start: start, end: end)) == "January\u{2009}–\u{2009}March 2026")
+        // A month both ends share is written once, and on one day the date before the two times.
+        let week = Date(timeIntervalSince1970: 1_767_398_400)   // 2026-01-03
+        #expect((week..<week.addingTimeInterval(6 * 86400)).formatted(style) == "Jan 3\u{2009}–\u{2009}9, 2026")
+        formatter.dateTemplate = "MMMMd"
+        #expect(formatter.string(from: week, to: week.addingTimeInterval(6 * 86400)) == "January 3\u{2009}–\u{2009}9")
+        formatter.dateTemplate = nil
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        let ten = week.addingTimeInterval(10 * 3600)
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(3600)) == "Jan 3, 2026, 10:00\u{2009}–\u{2009}11:00\u{202F}AM")
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(3 * 3600)) == "Jan 3, 2026, 10:00\u{202F}AM\u{2009}–\u{2009}1:00\u{202F}PM")
+        formatter.dateStyle = .none
+        #expect(formatter.string(from: ten, to: ten.addingTimeInterval(1800)) == "10:00\u{2009}–\u{2009}10:30\u{202F}AM")
         let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
         let match = try #require(detector.firstMatch(in: "see https://example.com", range: NSRange(location: 0, length: 23)))
         #expect(match.date == nil && match.duration == 0)
