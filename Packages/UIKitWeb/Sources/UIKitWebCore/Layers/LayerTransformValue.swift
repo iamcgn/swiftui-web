@@ -28,17 +28,23 @@ struct LayerTransform: Equatable {
         return copy
     }
 
-    /// The matrix the layer is drawn with.
+    /// The matrix the layer is drawn with. A base that only turns, scales, shears or mirrors
+    /// (what decomposing keeps when it can't split a matrix) sits between the turns and the
+    /// translation, so the translation stays the matrix's last row as it was in the model
+    /// (issue 1358). Any other base, such as one with perspective, comes after the parts.
     var matrix: CATransform3D {
         guard parts != Self.identityParts else { return base }
         var m = CATransform3DMakeScale(CGFloat(parts[3]), CGFloat(parts[4]), CGFloat(parts[5]))
         if parts[0] != 0 { m = CATransform3DConcat(m, CATransform3DMakeRotation(CGFloat(parts[0]), 1, 0, 0)) }
         if parts[1] != 0 { m = CATransform3DConcat(m, CATransform3DMakeRotation(CGFloat(parts[1]), 0, 1, 0)) }
         if parts[2] != 0 { m = CATransform3DConcat(m, CATransform3DMakeRotation(CGFloat(parts[2]), 0, 0, 1)) }
+        let linear = base.m14 == 0 && base.m24 == 0 && base.m34 == 0 && base.m44 == 1
+            && base.m41 == 0 && base.m42 == 0 && base.m43 == 0
+        if linear { m = CATransform3DConcat(m, base) }
         if parts[6] != 0 || parts[7] != 0 || parts[8] != 0 {
             m = CATransform3DConcat(m, CATransform3DMakeTranslation(CGFloat(parts[6]), CGFloat(parts[7]), CGFloat(parts[8])))
         }
-        return CATransform3DConcat(m, base)
+        return linear ? m : CATransform3DConcat(m, base)
     }
 
     /// The transform split into its parts, as Core Animation splits a model transform before a
