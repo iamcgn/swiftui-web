@@ -42,6 +42,23 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
         case controlBackground
         /// Switch and slider knobs.
         case knob
+
+        /// The system colour an asset catalog's colour set names (`"reference": "systemBlueColor"`;
+        /// #1063); nil for one with no counterpart here.
+        package init?(catalogReference reference: String) {
+            let names: [String: SystemColor] = [
+                "systemRedColor": .red, "systemOrangeColor": .orange, "systemYellowColor": .yellow, "systemGreenColor": .green,
+                "systemMintColor": .mint, "systemTealColor": .teal, "systemCyanColor": .cyan, "systemBlueColor": .blue,
+                "systemIndigoColor": .indigo, "systemPurpleColor": .purple, "systemPinkColor": .pink, "systemBrownColor": .brown,
+                "systemGrayColor": .gray, "whiteColor": .white, "blackColor": .black, "clearColor": .clear,
+                "labelColor": .primary, "secondaryLabelColor": .secondary, "linkColor": .link,
+                "controlAccentColor": .accentColor, "systemBackgroundColor": .windowBackground,
+                "windowBackgroundColor": .windowBackground, "controlBackgroundColor": .controlBackground,
+                "systemGroupedBackgroundColor": .groupedBackground, "secondarySystemGroupedBackgroundColor": .groupedCard,
+            ]
+            guard let system = names[reference] else { return nil }
+            self = system
+        }
     }
 
     package let storage: Storage
