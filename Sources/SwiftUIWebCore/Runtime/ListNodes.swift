@@ -273,6 +273,12 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             case .row:
                 var insets = rowInsets(element.node)
                 insets.leading += outlineIndent(element, hasOutline: outline)
+                // macOS right to left: a plain list's rows start 9 from the right edge and end
+                // 8 from the left, where left to right they start 8 from the left
+                // (layout/rtl-list-styles).
+                if profile.name == "plain", !environment.platformProfile.isIOS, environment.layoutDirection == .rightToLeft {
+                    insets.leading += PlatformMetrics.listPlainLeadingExtraRTL
+                }
                 // iOS edit mode: the content moves in for the delete circle and leaves the grip its slot.
                 if editingAccessories, canDelete(element) || selectionCircles { insets.leading += PlatformMetrics.listEditLeadingInset }
                 if editingAccessories, canMove(element) { insets.trailing += PlatformMetrics.listEditGripWidth }
@@ -553,13 +559,16 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if selected[index] || (index + 1 < elements.count && selected[index + 1]) { continue }
             let color = element.separatorTint?.resolve(in: environment) ?? environment._listSeparator
             var x = element.contentFrame.minX + (element.separatorLeading ?? 0)
-            // macOS right to left: every line runs margin to margin, whatever the row's depth or
-            // the outline's indent (layout/rtl-list: 16 to 304; left to right list/outline
-            // starts them at the row's text).
+            // macOS right to left: every line is where a top-level row's is left to right,
+            // whatever the row's depth or the outline's indent: from the list's margin on the
+            // left to the line's usual end on the right (layout/rtl-list: 16 to 304;
+            // layout/rtl-list-styles: a plain list's 8 to 320). Left to right list/outline
+            // starts them at the row's text.
+            var maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             if rightToLeft, !environment.platformProfile.isIOS, !element.separatorLeadingIsExplicit {
                 x = layoutMinX + profile.separatorTrailing
+                if element.separatorTrailing == nil { maxX = layoutMaxX - profile.margin }
             }
-            let maxX = element.separatorTrailing.map { element.contentFrame.minX + $0 } ?? layoutMaxX - profile.separatorTrailing
             let line = CGRect(x: x, y: element.frame.maxY - PlatformMetrics.listSeparatorThickness,
                               width: max(0, maxX - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(visual(line)), color))

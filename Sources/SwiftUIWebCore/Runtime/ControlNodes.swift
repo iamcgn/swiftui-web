@@ -393,13 +393,11 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         labelFrame = plan.label
         controlFrame = plan.control
         // Right to left the label and the control change sides, as every placement here is
-        // mirrored by the system; a macOS segmented control keeps its segments' order
-        // (layout/rtl-controls), so they are reflected inside the control first.
-        if rightToLeft, style == .segmented, !isIOS {
-            for index in options.indices {
-                options[index].frame.origin.x = controlFrame.minX + controlFrame.maxX - options[index].frame.maxX
-            }
-        }
+        // mirrored by the system, and with them the segments of a segmented control: the first
+        // is at the right on both platforms (layout/rtl-fields under the system's
+        // right-to-left setting, ios/dark/rtl-controls). A macOS golden whose direction comes
+        // from the environment alone keeps them left to right (layout/rtl-controls), which no
+        // right-to-left user sees.
         if let target = label?.layoutChildren.first {
             target.place(at: plan.label.origin, anchor: .topLeading, proposal: ProposedViewSize(plan.label.size), by: self)
         }
