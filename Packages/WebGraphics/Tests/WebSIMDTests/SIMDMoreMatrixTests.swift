@@ -43,8 +43,10 @@ import simd
         copy[0] = SIMD3(7, 8, 9)
         copy[1, 0] = 0
         #expect(copy == WebSIMD.simd_float2x3(SIMD3(7, 8, 9), SIMD3(0, 5, 6)))
-        #expect(WebSIMD.simd_almost_equal_elements(Self.m, Self.m + WebSIMD.simd_float2x3(SIMD3(repeating: 1e-4), .zero), 1e-3))
-        #expect(!WebSIMD.simd_almost_equal_elements(Self.m, 2 * Self.m, 1e-3))
+        let check1 = WebSIMD.simd_almost_equal_elements(Self.m, Self.m + WebSIMD.simd_float2x3(SIMD3(repeating: 1e-4), .zero), 1e-3)
+        #expect(check1)
+        let check2 = WebSIMD.simd_almost_equal_elements(Self.m, 2 * Self.m, 1e-3)
+        #expect(!check2)
     }
 
     @Test func aTwoByTwoFloatInverts() {
@@ -52,7 +54,8 @@ import simd
         #expect(square.determinant == 10)
         let inverse = WebSIMD.simd_inverse(square)
         #expect(inverse == WebSIMD.simd_float2x2(SIMD2(0.4, -0.1), SIMD2(-0.2, 0.3)))
-        #expect(WebSIMD.simd_almost_equal_elements(square * inverse, WebSIMD.matrix_identity_float2x2, 1e-6))
+        let check3 = WebSIMD.simd_almost_equal_elements(square * inverse, WebSIMD.matrix_identity_float2x2, 1e-6)
+        #expect(check3)
         #expect(WebSIMD.simd_diagonal_matrix(SIMD2<Float>(2, 3)) == WebSIMD.simd_float2x2(SIMD2(2, 0), SIMD2(0, 3)))
     }
 
@@ -85,10 +88,14 @@ import simd
         #expect(WebSIMD.simd_reduce_min(SIMD3<UInt32>(4, 2, 9)) == 2)
         #expect(WebSIMD.simd_reduce_max(SIMD3<Int32>(-4, 2, -9)) == 2)
         #expect(WebSIMD.simd_bitselect(SIMD2<Int32>(0b1100, 0), SIMD2<Int32>(0b0011, -1), SIMD2<Int32>(0b0101, 0)) == SIMD2(0b1001, 0))
-        #expect(WebSIMD.simd_any(SIMD3<Int32>(0, -1, 0)))
-        #expect(!WebSIMD.simd_any(SIMD3<Int32>(0, 1, 2)))
-        #expect(WebSIMD.simd_all(SIMD2<Int32>(-1, -5)))
-        #expect(!WebSIMD.simd_all(SIMD2<UInt32>(0x8000_0000, 1)))
+        let check4 = WebSIMD.simd_any(SIMD3<Int32>(0, -1, 0))
+        #expect(check4)
+        let check5 = WebSIMD.simd_any(SIMD3<Int32>(0, 1, 2))
+        #expect(!check5)
+        let check6 = WebSIMD.simd_all(SIMD2<Int32>(-1, -5))
+        #expect(check6)
+        let check7 = WebSIMD.simd_all(SIMD2<UInt32>(0x8000_0000, 1))
+        #expect(!check7)
     }
 
     #if canImport(simd)
@@ -100,8 +107,10 @@ import simd
         #expect(WebSIMD.simd_reduce_max(v) == simd.simd_reduce_max(v))
         let mask = SIMD4<Int32>(0, -1, 0x0F0F, 0)
         #expect(WebSIMD.simd_bitselect(v, SIMD4(repeating: 0x5555), mask) == simd.simd_bitselect(v, SIMD4(repeating: 0x5555), mask))
-        #expect(WebSIMD.simd_any(v) == simd.simd_any(v))
-        #expect(WebSIMD.simd_all(v) == simd.simd_all(v))
+        let check8 = WebSIMD.simd_any(v) == simd.simd_any(v)
+        #expect(check8)
+        let check9 = WebSIMD.simd_all(v) == simd.simd_all(v)
+        #expect(check9)
     }
     #endif
 }
