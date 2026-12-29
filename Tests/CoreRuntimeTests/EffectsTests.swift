@@ -183,6 +183,30 @@ import SwiftUIWebHeadless
         #expect(shading == Color(.sRGBLinear, red: 0.8, green: 0.5, blue: 0.2))
     }
 
+    /// #1132: `resolve(in:)` keeps a wide colour's extended sRGB components, as the resolved
+    /// colour's own colour-space initializer gives them; painting still cuts them to 0...1.
+    @Test func wideColorsResolveToExtendedComponents() {
+        let environment = EnvironmentValues()
+        func close(_ a: Color.Resolved, _ b: Color.Resolved) -> Bool {
+            abs(a.red - b.red) < 1e-5 && abs(a.green - b.green) < 1e-5 && abs(a.blue - b.blue) < 1e-5 && abs(a.opacity - b.opacity) < 1e-5
+        }
+        let p3: Color.Resolved = Color(.displayP3, red: 1, green: 0, blue: 0).resolve(in: environment)
+        #expect(close(p3, Color.Resolved(colorSpace: .displayP3, red: 1, green: 0, blue: 0)), "\(p3.red) \(p3.green) \(p3.blue)")
+        #expect(p3.red > 1 && p3.green < 0 && p3.blue < 0)
+        let linear: Color.Resolved = Color(.sRGBLinear, red: 1.2, green: -0.1, blue: 0.5).resolve(in: environment)
+        #expect(close(linear, Color.Resolved(colorSpace: .sRGBLinear, red: 1.2, green: -0.1, blue: 0.5)), "\(linear.red) \(linear.green) \(linear.blue)")
+        // Opacity applies on top, as for any colour.
+        let faded: Color.Resolved = Color(.displayP3, red: 0, green: 1, blue: 0).opacity(0.5).resolve(in: environment)
+        #expect(close(faded, Color.Resolved(colorSpace: .displayP3, red: 0, green: 1, blue: 0, opacity: 0.5)))
+        // An in-gamut colour resolves as before.
+        let inside: Color.Resolved = Color(.sRGBLinear, white: 0.5).resolve(in: environment)
+        #expect(abs(inside.red - 0.7354) < 0.001 && inside.red == inside.blue)
+        // What paints is cut to sRGB's gamut: P3 red paints as sRGB red, a negative channel as 0.
+        #expect(Color(.displayP3, red: 1, green: 0, blue: 0).resolve(in: environment) == RGBA(red: 1, green: 0, blue: 0, alpha: 1))
+        let painted = Color(.sRGBLinear, red: 1.2, green: -0.1, blue: 0.5).resolve(in: environment) as RGBA
+        #expect(painted.red == 1 && painted.green == 0 && abs(painted.blue - 0.7354) < 0.001)
+    }
+
     /// A colour set's colour space as AppKit reads it (Docs/elements/Image.md).
     @Test func colourSetsConvertTheirColourSpace() {
         func bytes(_ space: String, _ r: Double, _ g: Double, _ b: Double) -> [Int] {
