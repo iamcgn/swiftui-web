@@ -98,3 +98,27 @@ angular) with as many stops: each stop's colour and location, and the gradient's
 and angles. Gradients with different stop counts, a gradient and a colour, and other styles
 jump (`AnimationTests.shapeViewsTweenBetweenGradients`). This is modelled on SwiftUI's
 behaviour, not measured.
+
+## Curve and spring values against SwiftUI's own (2026-12-29)
+
+`UnitCurve` and `Spring` were asked of SwiftUI itself (macOS 27.0.1): ten curves at seven
+points (value and velocity), eleven springs (parameters, `value` and `velocity` over time with
+and without an initial velocity, settling durations).
+
+- The circular curves are arcs of a circle, not Béziers: easing in is `1 − sqrt(1 − t²)`.
+  Ours approximated them with Béziers (in-and-out was 0.0421 at a quarter where SwiftUI's is
+  0.0670); they are exact now, with the infinite slope at the arc's end. An *animation* along a
+  circular curve still runs on the nearest Bézier.
+- Every spring's `value(target:initialVelocity:time:)` and `velocity` agree within 0.0015, and
+  its duration, bounce, response, damping ratio, mass, stiffness and damping, except as below.
+
+Known differences, not changed:
+
+| What | SwiftUI | Ours |
+|---|---|---|
+| `settlingDuration` (the property) | 0.8 for the default spring, 1.0447 bouncy, 1.5969 for 0.8 s with 0.3 bounce, 3.594 for mass 2, stiffness 120, damping 9 | 0.7321, 0.864, 1.3824, 3.3778: an envelope formula; SwiftUI's rule was not found (it is not one tolerance on the envelope: the product of time, damping ratio and frequency runs from 8.1 to 10.1 over the eleven) |
+| `settlingDuration(target:initialVelocity:epsilon:)` | 0.6 for the default spring to 0.001 | 0.7611 |
+| `Spring(settlingDuration: 1.2, dampingRatio: 0.7)` | response 0.7663, stiffness 67.24 | response 0.7042, stiffness 79.61 (follows from the rule above; its values over time differ by up to 0.057) |
+| a spring with a negative bounce (−0.4 over 0.5 s) | reports stiffness 719.38 (the plain one times 2ζ² − 1) and a velocity 1.0 above ours at every time after 0, with the same values over time | stiffness 157.91 |
+| `velocity(at:)` at the singular end of `easeIn` (1) and `easeOut` (0) | 0 and 1 | the limit, 1.7241 |
+| `Color.primary` and `.secondary` resolved in light | opacity 0.8471 (216/255) and 0.498 | 0.85 and 0.5 |
