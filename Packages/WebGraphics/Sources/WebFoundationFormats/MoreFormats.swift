@@ -755,7 +755,10 @@ extension Locale {
         public var maximalIdentifier: String {
             guard let code = languageCode?.identifier.lowercased(), let likely = Locale._likelySubtags[code] else { return _givenIdentifier }
             var likelyScript = likely.script
-            if code == "zh", script == nil, let region = region?.identifier, ["TW", "HK", "MO"].contains(region) { likelyScript = "Hant" }
+            // A region can call for another script ("az-IR" is written in Arabic, #1451).
+            if script == nil, let region = region?.identifier.uppercased(), let other = Locale._likelyScriptByRegion[code + "-" + region] {
+                likelyScript = other
+            }
             var likelyRegion = likely.region
             if region == nil, let script = script?.identifier, script != likely.script, let other = Locale._likelyRegionByScript[code + "-" + script] {
                 likelyRegion = other
@@ -831,7 +834,14 @@ extension Locale {
 
     /// Where a language written in a script other than its likely one is most likely used.
     static let _likelyRegionByScript: [String: String] = [
-        "zh-Hant": "TW", "sr-Latn": "RS", "pa-Arab": "PK", "uz-Cyrl": "UZ", "uz-Arab": "AF", "az-Cyrl": "AZ", "ms-Arab": "MY", "bs-Cyrl": "BA",
+        "zh-Hant": "TW", "sr-Latn": "RS", "pa-Arab": "PK", "uz-Cyrl": "UZ", "uz-Arab": "AF", "az-Cyrl": "AZ", "az-Arab": "IR",
+        "ms-Arab": "MY", "bs-Cyrl": "BA",
+    ]
+
+    /// The script a language most likely has in a region where it isn't its usual one.
+    static let _likelyScriptByRegion: [String: String] = [
+        "zh-TW": "Hant", "zh-HK": "Hant", "zh-MO": "Hant", "az-IR": "Arab", "uz-AF": "Arab", "pa-PK": "Arab",
+        "sr-ME": "Latn", "ms-CC": "Arab", "yue-CN": "Hans",
     ]
 
     /// Which way a language's characters or lines run, with Apple's raw values.

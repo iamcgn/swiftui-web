@@ -138,6 +138,11 @@ extension Locale: CurrencyNaming {}
         #expect(Locale.Language(identifier: "sr-Latn").minimalIdentifier == "sr-Latn")
         #expect(Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-US")))
         #expect(!Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-GB")))
+        // A region can call for another script (#1451).
+        #expect(Locale.Language(identifier: "az-IR").maximalIdentifier == "az-Arab-IR")
+        #expect(Locale.Language(identifier: "az-Arab-IR").minimalIdentifier == "az-IR")
+        #expect(Locale.Language(identifier: "uz-AF").maximalIdentifier == "uz-Arab-AF")
+        #expect(Locale.Language(identifier: "az-IR").isEquivalent(to: Locale.Language(identifier: "az-Arab-IR")))
     }
     #endif
 
