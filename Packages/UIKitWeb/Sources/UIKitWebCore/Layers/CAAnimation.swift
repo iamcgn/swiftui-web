@@ -723,6 +723,8 @@ extension CALayer {
             if let self, let group, self.explicitAnimations[name]?.group === group, anim.isRemovedOnCompletion { self.explicitAnimations.removeValue(forKey: name) }
             anim.delegate?.animationDidStop(anim, finished: finished)
         }
+        // The open transactions' completion blocks wait for it, as Core Animation's do.
+        CATransaction.track(group)
         UIKitScene.shared.add(group)
     }
 
@@ -734,6 +736,7 @@ extension CALayer {
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
         if running { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
+        entry.group.ended()
         setNeedsDisplay()
     }
 
@@ -751,13 +754,31 @@ extension CALayer {
 /// the scene commits at its next frame, as Core Animation commits at the end of the run loop.
 @preconcurrency @MainActor
 public enum CATransaction {
-    final class Transaction {
+    @MainActor final class Transaction {
         var duration: Double = 0.25
         var disableActions = false
         var timingFunction: CAMediaTimingFunction?
         var completion: (() -> Void)?
         var group: UIViewAnimationGroup?
         var implicit = false
+        /// The animations added while it was open (and its own implicit ones) still running.
+        var outstanding = 0
+        var committed = false
+
+        func track(_ group: UIViewAnimationGroup) {
+            outstanding += 1
+            group.whenEnded.append { [self] in
+                outstanding -= 1
+                completeIfDone()
+            }
+        }
+
+        /// Runs the completion block once committed with nothing left running.
+        func completeIfDone() {
+            guard committed, outstanding == 0, let completion else { return }
+            self.completion = nil
+            completion()
+        }
     }
 
     private static var stack: [Transaction] = []
@@ -790,6 +811,22 @@ public enum CATransaction {
     public static func completionBlock() -> (() -> Void)? { stack.last?.completion }
     public static func setCompletionBlock(_ block: (() -> Void)?) { stack.last?.completion = block }
 
+    /// Counts an animation added now as one the open transactions (or the implicit one) wait
+    /// for before their completion blocks run.
+    static func track(_ group: UIViewAnimationGroup) {
+        if stack.isEmpty {
+            if pending == nil {
+                let implicit = Transaction()
+                implicit.implicit = true
+                pending = implicit
+                UIKitScene.shared.setNeedsFrame()
+            }
+            pending?.track(group)
+        } else {
+            for transaction in stack { transaction.track(group) }
+        }
+    }
+
     /// The group a standalone layer's property change joins now, if actions are enabled.
     static func implicitGroup() -> UIViewAnimationGroup? {
         let transaction: Transaction
@@ -820,10 +857,14 @@ public enum CATransaction {
 
     private static func finish(_ transaction: Transaction) {
         if let group = transaction.group, !group.entries.isEmpty {
-            let completion = transaction.completion
-            group.completion = { _ in completion?() }
+            // Its implicit animations: this transaction and the ones still open wait for them.
+            transaction.track(group)
+            for open in stack { open.track(group) }
             UIKitScene.shared.add(group)
-        } else if let completion = transaction.completion {
+        }
+        transaction.committed = true
+        if transaction.outstanding == 0, let completion = transaction.completion {
+            transaction.completion = nil
             UIKitScene.shared.schedule(after: 0) { completion() }
         }
     }
