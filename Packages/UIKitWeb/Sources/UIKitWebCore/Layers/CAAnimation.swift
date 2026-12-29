@@ -728,7 +728,7 @@ extension CALayer {
 /// the scene commits at its next frame, as Core Animation commits at the end of the run loop.
 @preconcurrency @MainActor
 public enum CATransaction {
-    final class Transaction {
+    @MainActor final class Transaction {
         var duration: Double = 0.25
         var disableActions = false
         var timingFunction: CAMediaTimingFunction?
