@@ -1,0 +1,105 @@
+{
+  "fixture" : "text\/line-stack",
+  "frames" : {
+    "body3s2" : {
+      "height" : 59,
+      "width" : 24,
+      "x" : 19.75,
+      "y" : 100
+    },
+    "body3s2Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 45.75,
+      "y" : 151
+    },
+    "body5s2" : {
+      "height" : 100,
+      "width" : 24,
+      "x" : 63.75,
+      "y" : 100
+    },
+    "body5s2Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 89.75,
+      "y" : 191.5
+    },
+    "callout3s1" : {
+      "height" : 53.5,
+      "width" : 22.5,
+      "x" : 274.25,
+      "y" : 100
+    },
+    "callout3s1Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 298.75,
+      "y" : 145.5
+    },
+    "caption3s3" : {
+      "height" : 51.5,
+      "width" : 19,
+      "x" : 316.75,
+      "y" : 100
+    },
+    "caption3s3Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 337.75,
+      "y" : 144
+    },
+    "largeTitle2s2" : {
+      "height" : 77.5,
+      "width" : 45.5,
+      "x" : 208.75,
+      "y" : 100
+    },
+    "largeTitle2s2Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 256.25,
+      "y" : 165
+    },
+    "title2lines" : {
+      "height" : 69.5,
+      "width" : 38.5,
+      "x" : 355.75,
+      "y" : 100
+    },
+    "title2linesBox" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 396.25,
+      "y" : 157.5
+    },
+    "title2s2" : {
+      "height" : 52.5,
+      "width" : 30.5,
+      "x" : 107.75,
+      "y" : 100
+    },
+    "title2s2Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 140.25,
+      "y" : 142.5
+    },
+    "title2x3s7" : {
+      "height" : 89.5,
+      "width" : 30.5,
+      "x" : 158.25,
+      "y" : 100
+    },
+    "title2x3s7Box" : {
+      "height" : 4,
+      "width" : 4,
+      "x" : 190.75,
+      "y" : 179.5
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 420
+  }
+}

@@ -158,7 +158,26 @@ extension TextFixtures {
         }
     }
 
-    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines]
+    /// Lines after the first: unrounded pitches, baselines and totals rounded up to the half
+    /// point (three body lines with 2 pt spacing are 59 tall, the last baseline 55 down).
+    public static let lineStackCases: [(String, String, Int, CGFloat)] = [
+        ("body3s2", "body", 3, 2), ("body5s2", "body", 5, 2), ("title2s2", "title2", 2, 2), ("title2x3s7", "title2", 3, 7),
+        ("largeTitle2s2", "largeTitle", 2, 2), ("callout3s1", "callout", 3, 1), ("caption3s3", "caption", 3, 3.5), ("title2lines", "title", 2, 3.5),
+    ]
+    static func lineStackText(_ count: Int) -> String { Array(repeating: "Hxg", count: count).joined(separator: "\n") }
+    public static let lineStack = Fixture("text/line-stack", size: CGSize(width: 420, height: 300)) {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(Array(lineStackCases.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .lastTextBaseline, spacing: 2) {
+                    Text(lineStackText(item.2)).font(mixedFont(item.1, nil)).lineSpacing(item.3).probe(item.0)
+                    Color.red.frame(width: 4, height: 4).probe(item.0 + "Box")
+                }
+                .background(Color.yellow.opacity(0.3))
+            }
+        }
+    }
+
+    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines, lineStack]
 
     /// `minimumScaleFactor` and `allowsTightening`: the sample shrunk into narrowing frames at
     /// two factors, with and without a line limit, a title, and tightening alone and combined.

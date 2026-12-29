@@ -281,6 +281,11 @@ public enum SystemFontMetricsTables {
                 metrics.linePitch = face.lineHeight.rounded(.up)
                 metrics.unroundedLineHeight = face.lineHeight
             }
+            // Core Text's ascent plus descent is the unrounded line (the measured table holds it
+            // to a 24th of a point: 25 for title2, which is 25.0215).
+            if !iOS, font.sizeCategory == nil, font.family == "system" || font.family == "system-rounded", let face = Self.macOSTextStyleFaces[style] {
+                metrics.unroundedLineHeight = face.line
+            }
             // The monospaced design's line is taller at some styles (text-metrics.json fonts:
             // `style:title3:monospaced` 23 on a 24 pitch where the default is 22; measured 2026-10-03).
             if !iOS, font.family == "system-monospaced", let mono = Self.macOSMonospacedStyleLines[style] {

@@ -81,7 +81,9 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         let plain = engine.layout([StyledRun("aaaa bbbb", font: body)], options: .default, width: 60)
         #expect(plain.size.height == 37.5 && plain.lastBaseline == 33)        // 18.5 + 19, 14 + 19
         let spaced = engine.layout([StyledRun("aaaa bbbb", font: body)], options: TextLayoutOptions(lineSpacing: 4), width: 60)
-        #expect(abs(spaced.size.height - (18.5 + 18 + 1.0 / 3 + 4)) < 1e-9)  // spacing adds to the unrounded height
+        // Spacing adds to the unrounded height, and the total is rounded up to the half point:
+        // 2 × 18.333 + 4 = 40.67 → 41.
+        #expect(spaced.size.height == 41 && spaced.lastBaseline == 36.5)
         let barely = engine.layout([StyledRun("aaaa bbbb", font: body)], options: TextLayoutOptions(lineSpacing: 0.5), width: 60)
         #expect(barely.size.height == 37.5)                                     // 18.833 < 19: the base pitch wins
         #expect(SystemFontMetrics(lineHeight: 16, baseline: 13, spacingBelow: 0, spacingAbove: 0, textToText: 0).pitch(lineSpacing: 0.25) == 16.25)
@@ -246,6 +248,24 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(phone(15, .caption, 12) == (19, 14.5))
         #expect(phone(30, .title2, 22) == (36.5, 28.5))
         #expect(phone(24, .title3, 20) == (30, 23))
+    }
+
+    @Test func laterLinesStackUnrounded() {
+        // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
+        let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+        func lines(_ style: FontTextStyle, _ size: CGFloat, _ count: Int, spacing: CGFloat) -> (CGFloat, CGFloat) {
+            var o = TextLayoutOptions(); o.lineSpacing = spacing
+            let font = ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: style)
+            let l = lay.layout([StyledRun(Array(repeating: "Hxg", count: count).joined(separator: "\n"), font: font)], options: o, width: 1000)
+            return (l.size.height, l.lines.last!.baseline)
+        }
+        #expect(lines(.body, 13, 2, spacing: 0) == (37.5, 33))
+        #expect(lines(.body, 13, 3, spacing: 2) == (59, 55))
+        #expect(lines(.body, 13, 5, spacing: 2) == (100, 95.5))
+        #expect(lines(.largeTitle, 26, 2, spacing: 1) == (77, 68))
+        #expect(lines(.largeTitle, 26, 2, spacing: 2) == (77.5, 69))
+        #expect(lines(.title2, 17, 2, spacing: 2) == (52.5, 46.5))
+        #expect(lines(.title, 22, 6, spacing: 3.5) == (215, 207.5))
     }
 
     @Test func aShrunkTextStyleKeepsItsOwnLine() {

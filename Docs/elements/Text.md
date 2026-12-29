@@ -66,7 +66,7 @@ rules below through `TextLayouter`, which native tests cover with a synthetic me
 | Paragraph at 100 / 120 / 150 / 200 / 300 (default font) | 6 / 4 / 4 / 3 / 2 lines, 95.5 / 118 / 137 / 196.5 / 274 wide | `text/paragraphs`, `text/wrapped` |
 | Word wider than the proposal | wraps by character: "Supercalifragilistic" (112) in 60 → 2 lines, 56.5 wide; a zero proposal gives one character per line and reports width 0 | `text/paragraphs` (`longWord`), `|0.0|` recordings |
 | Multi-line pitch | per font, recorded as `linePitch` (13 lines of "Hg"): 16 for the default font, 19 for `.body` (single line 18.5), 33 `.title`, **39** `.largeTitle` (single line 38), **27** `.title2` (25.5), 18 `.callout`, 24 for 20 pt; point-size fonts have pitch = line height | `text/wrapped`, `text/paragraphs` (`titleWrap`), `fonts` in text-metrics.json |
-| `lineSpacing(s)` | pitch = `max(linePitch, unroundedLineHeight + s)`, where the unrounded height is the font's own (16 default, 18.333 `.body`, 32.917 `.title`, 37.625 `.largeTitle`, 25 `.title2`, 17.125 `.callout`, 24 for 20 pt): default 4 lines 64 → 76 (`s = 4`) → 94 (`s = 10`); `.body` 75.5 → 85.5 (`s = 4`, pitch 22.333) but unchanged for `s ≤ 0.5`; `.largeTitle` unchanged for `s ≤ 1`; a single line is unchanged | `text/line-spacing`, spacing sweep 2026-09-02 |
+| `lineSpacing(s)` | pitch = `max(linePitch, unroundedLineHeight + s)`, where the unrounded height is the font's own (16 default, 18.3105 `.body`, 32.910 `.title`, 37.621 `.largeTitle`, 25.0215 `.title2`, 17.133 `.callout`, 24 for 20 pt; see "Lines after the first"): default 4 lines 64 → 76 (`s = 4`) → 94 (`s = 10`); `.body` 75.5 → 85.5 (`s = 4`, pitch 22.333) but unchanged for `s ≤ 0.5`; `.largeTitle` unchanged for `s ≤ 1`; a single line is unchanged | `text/line-spacing`, spacing sweep 2026-09-02 |
 | `"\n"` | forces a break; the text is as wide as its widest line ("Left\nRight side" 60.5 × 32) | `text/alignment` (`newline`), `text/paragraphs` (`two*`) |
 | `lineLimit(n)` | at most `n` lines; the last permitted line is truncated with "…" at **character** granularity ("lines inside a narrow fr…" is 147 wide); spaces next to the ellipsis are dropped ("Layout must wrap this…" is 144, not 147.5); a limit above the line count changes nothing | `text/line-limit` |
 | `lineLimit(...n)` | the upper bound only, as `lineLimit(n)` | `text/line-limit` (`upTo2`) |
@@ -109,6 +109,21 @@ is its distance above a neighbour less a whole number of half points (caption 4.
 1.1934 of its size rounded up to the half point and a baseline of 0.9521 of it rounded to the
 half point (24, 30, 34 and 40 pt measured; the table's fourteen sizes agree). Not measured on
 iOS: pairs other than a system size with a text style, and designs.
+
+### Lines after the first
+
+Each line after the first sits a pitch below the one before, unrounded, and the baselines and
+the total height are rounded up to the half point. The pitch is the font's unrounded line
+(Core Text's ascent plus descent: 18.3105 for `.body`, 25.0215 for `.title2`) plus the larger
+of its leading and the `lineSpacing`; the last line counts by its unrounded height. Three body
+lines with 2 pt spacing: the last baseline is 14 + 2 × 20.31 = 54.62 → 55 and the text
+2 × 20.31 + 18.31 = 58.93 → 59 tall. SwiftUI's layout was asked for eight fonts (six text
+styles, 13 and 20 pt), spacings of 0, 1, 2, 3.5 and 7 pt and two to seven lines (240 cases,
+macOS 27.0.1): all agree; `text/line-stack` holds eight of them (captured twice, identical). Ours took the last line at its rounded height and left baselines
+and totals unrounded before (two body lines with 2 pt spacing were 38.83 tall, 39 in SwiftUI),
+and held the unrounded line to a 24th of a point, which put title2 baselines half a point high
+with spacing. Not measured: the same on iOS at the default size category (the other
+categories were measured, `ios/text/dynamic-*`), serif and monospaced styles.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 

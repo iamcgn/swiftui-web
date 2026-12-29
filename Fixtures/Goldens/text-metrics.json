@@ -2262,6 +2262,18 @@
       "lastBaseline" : 33,
       "width" : 274
     },
+    "style:body|;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 59,
+      "lastBaseline" : 55,
+      "width" : 24
+    },
+    "style:body|;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 100,
+      "lastBaseline" : 95.5,
+      "width" : 24
+    },
     "style:body|;sc2|Hello" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -3473,6 +3485,18 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 31
+    },
+    "style:body|0.0;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 181,
+      "lastBaseline" : 176.5,
+      "width" : 0
+    },
+    "style:body|0.0;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 303,
+      "lastBaseline" : 298.5,
+      "width" : 0
     },
     "style:body|0.0;sc2|Hello" : {
       "firstBaseline" : 14,
@@ -5784,6 +5808,12 @@
       "lastBaseline" : 67,
       "width" : 0
     },
+    "style:callout|;s1.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 13,
+      "height" : 53.5,
+      "lastBaseline" : 49.5,
+      "width" : 22.5
+    },
     "style:callout|;sc2|Hello" : {
       "firstBaseline" : 13,
       "height" : 17.5,
@@ -5915,6 +5945,12 @@
       "height" : 17.5,
       "lastBaseline" : 13,
       "width" : 42
+    },
+    "style:callout|0.0;s1.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 13,
+      "height" : 162.5,
+      "lastBaseline" : 158.5,
+      "width" : 0
     },
     "style:callout|0.0;sc2|Hello" : {
       "firstBaseline" : 13,
@@ -6816,6 +6852,12 @@
       "lastBaseline" : 59,
       "width" : 0
     },
+    "style:caption|;s3.5|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 51.5,
+      "lastBaseline" : 48,
+      "width" : 19
+    },
     "style:caption|;sc2|Hello" : {
       "firstBaseline" : 11,
       "height" : 15,
@@ -7007,6 +7049,12 @@
       "height" : 15,
       "lastBaseline" : 11,
       "width" : 36
+    },
+    "style:caption|0.0;s3.5|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 161,
+      "lastBaseline" : 157.5,
+      "width" : 0
     },
     "style:caption|0.0;sc2|Hello" : {
       "firstBaseline" : 11,
@@ -10224,6 +10272,12 @@
       "lastBaseline" : 380,
       "width" : 0
     },
+    "style:largeTitle|;s2.0|Hxg\nHxg" : {
+      "firstBaseline" : 29,
+      "height" : 77.5,
+      "lastBaseline" : 69,
+      "width" : 45.5
+    },
     "style:largeTitle|;sc2|Hello" : {
       "firstBaseline" : 29,
       "height" : 38,
@@ -10307,6 +10361,12 @@
       "height" : 38,
       "lastBaseline" : 29,
       "width" : 224
+    },
+    "style:largeTitle|0.0;s2.0|Hxg\nHxg" : {
+      "firstBaseline" : 29,
+      "height" : 236,
+      "lastBaseline" : 227.5,
+      "width" : 0
     },
     "style:largeTitle|0.0;sc2|Hello" : {
       "firstBaseline" : 29,
@@ -12036,6 +12096,12 @@
       "lastBaseline" : 25,
       "width" : 176.5
     },
+    "style:title|;s3.5|Hxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 69.5,
+      "lastBaseline" : 61.5,
+      "width" : 38.5
+    },
     "style:title|;sc2|Hello" : {
       "firstBaseline" : 25,
       "height" : 33,
@@ -12340,6 +12406,12 @@
       "firstBaseline" : 25,
       "height" : 363,
       "lastBaseline" : 355,
+      "width" : 0
+    },
+    "style:title|0.0;s3.5|Hxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 215,
+      "lastBaseline" : 207.5,
       "width" : 0
     },
     "style:title|0.0;sc2|Hello" : {
@@ -12660,6 +12732,18 @@
       "lastBaseline" : 100,
       "width" : 0
     },
+    "style:title2|;s2.0|Hxg\nHxg" : {
+      "firstBaseline" : 19,
+      "height" : 52.5,
+      "lastBaseline" : 46.5,
+      "width" : 30.5
+    },
+    "style:title2|;s7.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 19,
+      "height" : 89.5,
+      "lastBaseline" : 83.5,
+      "width" : 30.5
+    },
     "style:title2|;sc2|Hello" : {
       "firstBaseline" : 19,
       "height" : 25.5,
@@ -12701,6 +12785,18 @@
       "height" : 25.5,
       "lastBaseline" : 19,
       "width" : 47.5
+    },
+    "style:title2|0.0;s2.0|Hxg\nHxg" : {
+      "firstBaseline" : 19,
+      "height" : 160.5,
+      "lastBaseline" : 154.5,
+      "width" : 0
+    },
+    "style:title2|0.0;s7.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 19,
+      "height" : 281.5,
+      "lastBaseline" : 275.5,
+      "width" : 0
     },
     "style:title2|0.0;sc2|Hello" : {
       "firstBaseline" : 19,

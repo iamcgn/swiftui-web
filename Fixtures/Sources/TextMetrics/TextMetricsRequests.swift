@@ -348,6 +348,10 @@ public enum TextMetricsRequests {
             func font(_ style: String, _ size: CGFloat?) -> FixtureFont { size.map { .system(size: $0, weight: "regular", design: "default") } ?? .style(style) }
             requests.append(TextMetricRequest(runs: [.init("Hxg ", font(pair.1, pair.2)), .init("Hxg", font(pair.3, pair.4))]))
         }
+        // text/line-stack: lines after the first.
+        for item in TextFixtures.lineStackCases {
+            requests.append(TextMetricRequest(Array(repeating: "Hxg", count: item.2).joined(separator: "\n"), .style(item.1), options: .init(lineSpacing: item.3)))
+        }
         // textfield/vertical (a 200 pt field: 188 inside the bezel, 200 plain) and textfield/formatted.
         requests.append(TextMetricRequest(fixtureFieldNote, defaultFont))
         for width: CGFloat in [188, 200] {
