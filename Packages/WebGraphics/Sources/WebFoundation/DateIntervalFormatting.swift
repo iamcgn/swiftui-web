@@ -42,7 +42,7 @@ private func _splitTimes(_ first: String, _ last: String) -> (date: String, star
     let a = Array(first), b = Array(last)
     var shared = 0
     while shared < min(a.count, b.count), a[shared] == b[shared] { shared += 1 }
-    for connector in [" at ", ", "].map { Array($0) } where shared >= connector.count {
+    for connector in [" at ", ", "].map({ Array($0) }) where shared >= connector.count {
         // The last place in the shared text where the connector starts.
         if let at = stride(from: shared - connector.count, through: 0, by: -1).first(where: { Array(a[$0..<$0 + connector.count]) == connector }) {
             let date = String(a[..<at])
