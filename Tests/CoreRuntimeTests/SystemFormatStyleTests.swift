@@ -46,6 +46,18 @@ import SwiftUIWebCore
         // The output changes a minute at a time once seconds are left off.
         let watch = SystemFormatStyle.Stopwatch(startingAt: start, maxFieldCount: 2)
         #expect(watch.discreteInput(after: start.addingTimeInterval(3610)) == start.addingTimeInterval(3660))
+        // #1095: going back across the first hour finds 59:59, not 59:00: the output before the
+        // hour counts in seconds (and in hundredths with a third field).
+        #expect(watch.discreteInput(before: start.addingTimeInterval(3600)) == start.addingTimeInterval(3599))
+        #expect(String(watch.format(watch.discreteInput(before: start.addingTimeInterval(3600))!).characters) == "59:59")
+        let fine = SystemFormatStyle.Stopwatch(startingAt: start, maxFieldCount: 3)
+        let back = fine.discreteInput(before: start.addingTimeInterval(3600))!.timeIntervalSince(start)
+        #expect(abs(back - 3599.99) < 1e-6, "\(back)")
+        // Walking back from the hour, every second of the last minute shows.
+        var seen: [String] = []
+        var date = start.addingTimeInterval(3600)
+        for _ in 0..<60 { date = watch.discreteInput(before: date)!; seen.append(String(watch.format(date).characters)) }
+        #expect(seen.first == "59:59" && seen.last == "59:00" && Set(seen).count == 60)
     }
 
     @Test func offsetsUsePatternsOrUnits() {
