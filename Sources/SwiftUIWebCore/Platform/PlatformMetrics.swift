@@ -496,7 +496,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
     package var tabIconCentre: CGFloat = 19.5                     // the symbol's centre from the pill's top, whatever its height (an ellipsis as a house)
     package var tabLabelSize: CGFloat = 10
-    package var tabLabelBaseline: CGFloat = 44                    // from the pill's top
+    package var tabLabelBaseline: CGFloat = 44.5                  // from the pill's top (iOS 27.2: the ink ends at 632.5 in the 667 pt window)
     package var datePills = false                                 // iOS: the compact picker's values sit in tinted pills
     package var datePillPadding: CGFloat = 11.75                  // each side of the time's text, 73.5 wide with its tabular figures (13.5 while it was measured plain, 70 wide)
     package var datePillDatePadding: CGFloat = 11.75              // each side of the date's text

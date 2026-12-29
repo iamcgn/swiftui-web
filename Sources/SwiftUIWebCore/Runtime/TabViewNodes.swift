@@ -253,7 +253,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
     }
 
-    /// iOS: the symbol centred 19.5 below the pill's top and the label on its baseline 44 below it,
+    /// iOS: the symbol centred 19.5 below the pill's top and the label on its baseline 44.5 below it,
     /// both centred in the pill; the content fills the area above the bar's region.
     private func layoutBottomBar() {
         let plan = planBottomBar(size: frame.size)

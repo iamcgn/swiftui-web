@@ -118,6 +118,14 @@ regular); it stays 13 pt regular until those strings are in the iOS text metrics
 Tier C: `ios/tabs/badges` 0.69 % to 0.54 %; the new `ios/tabs/badges-all` 0.63 % (0.89 % with
 the old placement and the new sizes) and `ios/tabs/badges-three` 0.53 %. Frames exact.
 
+### iOS 27.2 label baseline (all `ios/tabs/*` goldens, 2026-12-29)
+
+The labels' ink ends at 632.5 in the 667 pt window in every tab golden (the rows' ink centroid
+0.25 to 0.5 below ours), so the baseline is 44.5 below the pill's top, not 44. Tier C:
+`ios/tabs/basic` 0.46 % to 0.36 %, `second` 0.44 % to 0.33 %, `four` 0.46 % to 0.39 %, `five`
+0.48 % to 0.37 %, `badges` 0.54 % to 0.45 %, `badges-all` 0.63 % to 0.54 %, `badges-three`
+0.53 % to 0.42 %.
+
 ## The Tab API, badges and the page style (macOS 26.6 `tabview/tab-api`; iPhone SE simulator `ios/tabs/badges`, `ios/tabs/page`; 2026-10-04)
 
 | Behaviour | Value | Fixture |
