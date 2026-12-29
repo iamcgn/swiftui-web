@@ -79,7 +79,11 @@ extension ViewNode {
         var local = CGPoint(x: point.x - frame.minX - shift.x, y: point.y - frame.minY - shift.y)
         if let projection = hitTestProjection {
             // Through a projection: no hit where it cannot be inverted (a view seen edge on) or
-            // where the point comes from behind the eye.
+            // where the point comes from behind the eye, and none at all when a corner is at
+            // or behind it, where nothing is drawn either (`paintProjected`, #1151).
+            let size = frame.size
+            let corners = [CGPoint.zero, CGPoint(x: size.width, y: 0), CGPoint(x: size.width, y: size.height), CGPoint(x: 0, y: size.height)]
+            if projection.m13 != 0 || projection.m23 != 0, !corners.allSatisfy({ projection.w(at: $0) > 1e-6 }) { return nil }
             var inverse = projection
             guard inverse.invert() else { return nil }
             local = local.applying(inverse)
@@ -226,6 +230,24 @@ extension Runtime {
     }
 
     private func local(_ point: CGPoint, in node: ViewNode) -> CGPoint {
+        // A floating sheet draws its content scaled: the point goes back to the content's space.
+        let point = presentations.lazy.compactMap { $0.contentPoint(point, for: node) }.first ?? point
+        // Through every offset, scale and rotation on the way down, as the press was hit-tested,
+        // so a gesture on a transformed view reads points in its own space (#1004).
+        var chain: [ViewNode] = [node]
+        var ancestor = node.layoutParent
+        while let current = ancestor, current.parent != nil || current.layoutParent != nil {
+            chain.append(current)
+            ancestor = current.layoutParent
+        }
+        if chain.contains(where: { $0.hitTestOffset != .zero || $0.hitTestTransform != .identity || $0.hitTestProjection != nil }) {
+            var local = point
+            for current in chain.reversed() {
+                guard let next = current.hitTestPoint(fromParent: local) else { break }
+                local = next
+            }
+            return local
+        }
         let origin = node.frameInRoot.origin
         return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
@@ -291,12 +313,22 @@ extension Runtime {
     /// cumulative since `began`; `point` is the pinch's centre in window coordinates. The
     /// targets are fixed when the pinch begins.
     public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: nil)
+    }
+
+    /// A pinch whose host knows its source: two touches on the screen, or a trackpad (#1201).
+    public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, directTouch: Bool) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: directTouch)
+    }
+
+    private func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, source directTouch: Bool?) {
         lastPointerTime = time
         if phase == .began {
             pinchNodes = pinchTargets(at: point)
         }
         for node in pinchNodes {
-            let event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            var event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            event.directTouch = directTouch
             switch phase {
             case .began: node.pinchBegan(event)
             case .changed: node.pinchChanged(event)
@@ -359,19 +391,22 @@ extension Runtime {
     /// Increments or decrements an adjustable element (arrow keys on a stepper or slider).
     public func adjust(semanticsIdentifier: Int, increment: Bool) {
         if performAdjustableAction(semanticsIdentifier: semanticsIdentifier, increment: increment) { return }
-        guard let node = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }) as? any _Adjustable else {
+        guard let found = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }), let node = found as? any _Adjustable else {
             platformTree(handling: semanticsIdentifier)?.adjust(semanticsIdentifier: semanticsIdentifier, increment: increment)
             return
         }
+        // A disabled slider or stepper keeps its value (#1014, #1015).
+        guard found.environment.isEnabled else { return }
         node.adjust(increment: increment)
     }
 
     /// Sets a slider's value from its range input.
     public func setValue(semanticsIdentifier: Int, value: Double) {
-        guard let node = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }) as? any _Adjustable else {
+        guard let found = interactiveNodes.first(where: { $0.semantics.identifier == semanticsIdentifier }), let node = found as? any _Adjustable else {
             platformTree(handling: semanticsIdentifier)?.setValue(semanticsIdentifier: semanticsIdentifier, value: value)
             return
         }
+        guard found.environment.isEnabled else { return }
         node.setValue(value)
     }
 }
@@ -459,12 +494,16 @@ private var nextTapIdentifier = 1_000_000
 @MainActor
 package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Content, _TapGestureModifier>, _Interactive {
     private let identifier: Int
-    /// Counts taps for `count` > 1 (Runtime/GestureNodes.swift).
-    private lazy var recognizer: TapRecognizer = {
+    /// Counts taps, and fails a press that strays like a swipe (#1007) (Runtime/GestureNodes.swift).
+    /// A new count makes a new recogniser, so the modifier's current count decides (#1429).
+    private var countingRecognizer: TapRecognizer?
+    private var recognizer: TapRecognizer {
+        if let countingRecognizer, countingRecognizer.count == modifier.count { return countingRecognizer }
         let recognizer = TapRecognizer(count: modifier.count)
         recognizer.endedHandlers.append { [weak self] in self?.modifier.action.run() }
+        countingRecognizer = recognizer
         return recognizer
-    }()
+    }
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _TapGestureModifier>>) {
         nextTapIdentifier += 1
@@ -481,13 +520,12 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
     override package func contains(_ point: CGPoint) -> Bool { _contentShapeContains(point) ?? super.contains(point) }
 
     package func pressBegan() {}
-    package func pressBegan(at point: CGPoint) { if modifier.count > 1 { recognizer.began(event(point)) } }
+    package func pressBegan(at point: CGPoint) { recognizer.began(event(point)) }
+    package func pressMoved(to point: CGPoint) { recognizer.moved(event(point)) }
     /// A press with no point: the accessibility overlay's click or Return on the focused element,
     /// which is one tap, as an assistive technology's activation is (issue 589).
     package func pressEnded(inside: Bool) { if inside, modifier.count == 1 { modifier.action.run() } }
-    package func pressEnded(inside: Bool, at point: CGPoint) {
-        if modifier.count > 1 { recognizer.ended(event(point), inside: inside) } else if inside { modifier.action.run() }
-    }
+    package func pressEnded(inside: Bool, at point: CGPoint) { recognizer.ended(event(point), inside: inside) }
     /// The element reads as what it holds (a card's title and its labels), since it stands for
     /// its children.
     package var semantics: SemanticsNode {

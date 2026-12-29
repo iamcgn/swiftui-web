@@ -53,7 +53,11 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
         urls(for: directory, in: domain)[0]
     }
 
-    public func fileExists(atPath path: String) -> Bool { _MemoryFiles.exists(URL(fileURLWithPath: path)) }
+    /// A file or a directory (#1050).
+    public func fileExists(atPath path: String) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        return _MemoryFiles.exists(url) || _MemoryFiles.isDirectory(url)
+    }
     public func fileExists(atPath path: String, isDirectory: UnsafeMutablePointer<ObjCBool>?) -> Bool {
         let url = URL(fileURLWithPath: path)
         let directory = _MemoryFiles.isDirectory(url)
@@ -65,28 +69,90 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
         _MemoryFiles.write(contents ?? Data(), to: URL(fileURLWithPath: path))
         return true
     }
+    /// Without intermediate directories, the parent must exist and the directory must not; with
+    /// them, an existing directory is fine and a file in the way is not (#1051).
     public func createDirectory(at url: URL, withIntermediateDirectories: Bool, attributes: [FileAttributeKey: Any]? = nil) throws {
+        let file = URL(fileURLWithPath: url.path)
+        if _MemoryFiles.exists(file) { throw _FileError.fileExists(url) }
+        if !withIntermediateDirectories {
+            if _MemoryFiles.isDirectory(url) { throw _FileError.fileExists(url) }
+            let parent = file.deletingLastPathComponent()
+            guard _MemoryFiles.isDirectory(parent) else { throw _FileError.noSuchFile(parent) }
+        }
         _MemoryFiles.createDirectory(url)
     }
     public func createDirectory(atPath path: String, withIntermediateDirectories: Bool, attributes: [FileAttributeKey: Any]? = nil) throws {
-        _MemoryFiles.createDirectory(URL(fileURLWithPath: path, isDirectory: true))
+        try createDirectory(at: URL(fileURLWithPath: path, isDirectory: true), withIntermediateDirectories: withIntermediateDirectories, attributes: attributes)
     }
+    /// A directory goes with everything under it (#1046).
     public func removeItem(at url: URL) throws {
-        guard _MemoryFiles.exists(url) || _MemoryFiles.isDirectory(url) else { throw _FileError.noSuchFile(url) }
-        _MemoryFiles.remove(url)
+        let file = URL(fileURLWithPath: url.path)
+        if _MemoryFiles.exists(file) {
+            _MemoryFiles.remove(file)
+        } else if _MemoryFiles.isDirectory(url) {
+            _MemoryFiles.removeTree(url)
+        } else {
+            throw _FileError.noSuchFile(url)
+        }
     }
     public func removeItem(atPath path: String) throws { try removeItem(at: URL(fileURLWithPath: path)) }
+    /// Copies a file, or a directory with everything under it. A destination already there,
+    /// file or directory, is refused and left as it was (#1045, #1049).
     public func copyItem(at source: URL, to destination: URL) throws {
-        guard let data = _MemoryFiles.read(source) else { throw _FileError.noSuchFile(source) }
-        _MemoryFiles.write(data, to: destination)
+        let from = URL(fileURLWithPath: source.path), to = URL(fileURLWithPath: destination.path)
+        try checkFree(to)
+        if let data = _MemoryFiles.read(from) {
+            _MemoryFiles.write(data, to: to)
+        } else if _MemoryFiles.isDirectory(source) {
+            for (old, new) in tree(from, to) {
+                if let new { _MemoryFiles.write(_MemoryFiles.read(old) ?? Data(), to: new) }
+            }
+        } else {
+            throw _FileError.noSuchFile(source)
+        }
     }
-    /// Moves the file: its watchers hear a rename and go on watching it at `destination`.
+    /// Moves a file, or a directory with everything under it: watchers hear a rename and go on
+    /// watching at the destination, and open handles follow (#1047). A destination already
+    /// there is refused (#1045, #1049).
     public func moveItem(at source: URL, to destination: URL) throws {
-        guard let data = _MemoryFiles.read(source) else { throw _FileError.noSuchFile(source) }
-        guard source.absoluteString != destination.absoluteString else { return }
-        _MemoryFiles.write(data, to: destination, reporting: nil)
-        _MemoryFiles.remove(source, reporting: .rename)
-        _FileWatches.move(source, to: destination)
+        let from = URL(fileURLWithPath: source.path), to = URL(fileURLWithPath: destination.path)
+        guard from.path != to.path else {
+            guard _MemoryFiles.exists(from) || _MemoryFiles.isDirectory(source) else { throw _FileError.noSuchFile(source) }
+            return
+        }
+        try checkFree(to)
+        // A directory can't go inside itself: rename(2) refuses it and leaves both paths as
+        // they were (#1405).
+        if !_MemoryFiles.exists(from), _MemoryFiles.isDirectory(source), to.path.hasPrefix(from.path.hasSuffix("/") ? from.path : from.path + "/") {
+            throw _FileError.intoItself(source)
+        }
+        if _MemoryFiles.exists(from) {
+            _MemoryFiles.move(from, to: to)
+            _FileWatches.move(from, to: to)
+        } else if _MemoryFiles.isDirectory(source) {
+            for (old, new) in tree(from, to) {
+                if let new { _MemoryFiles.move(old, to: new); _FileWatches.move(old, to: new) }
+            }
+            _MemoryFiles.removeTree(source)
+        } else {
+            throw _FileError.noSuchFile(source)
+        }
+    }
+    private func checkFree(_ destination: URL) throws {
+        if _MemoryFiles.exists(destination) || _MemoryFiles.isDirectory(destination) { throw _FileError.fileExists(destination) }
+    }
+    /// A directory's tree mapped to a new place: its directories made there (the pairs with no
+    /// file), then each file with its new URL.
+    private func tree(_ from: URL, _ to: URL) -> [(URL, URL?)] {
+        let base = from.path.hasSuffix("/") ? from.path : from.path + "/"
+        let target = to.path.hasSuffix("/") ? to.path : to.path + "/"
+        _MemoryFiles.createDirectory(URL(fileURLWithPath: target, isDirectory: true))
+        for directory in _MemoryFiles.directoriesUnder(URL(fileURLWithPath: base, isDirectory: true)) {
+            _MemoryFiles.createDirectory(URL(fileURLWithPath: target + directory.path.dropFirst(base.count), isDirectory: true))
+        }
+        return _MemoryFiles.filesUnder(URL(fileURLWithPath: base, isDirectory: true)).map { file in
+            (file, URL(fileURLWithPath: target + file.path.dropFirst(base.count)))
+        }
     }
     /// The path forms, as SwiftyBeaver rotates its log files.
     public func copyItem(atPath srcPath: String, toPath dstPath: String) throws {
@@ -115,8 +181,12 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
         if let backupItemName, options.contains(.withoutDeletingBackupItem), let old = _MemoryFiles.read(originalItemURL) {
             _MemoryFiles.write(old, to: originalItemURL.deletingLastPathComponent().appendingPathComponent(backupItemName))
         }
-        _MemoryFiles.write(data, to: originalItemURL)
-        _MemoryFiles.remove(newItemURL)
+        // An atomic swap, as a rename onto the original: the original's watchers see it deleted,
+        // and the new item's bytes take its place (moveItem refuses a destination that exists,
+        // as Foundation's does, #1047).
+        _ = data
+        _MemoryFiles.move(newItemURL, to: originalItemURL)
+        _FileWatches.move(newItemURL, to: originalItemURL)
         return originalItemURL
     }
 
@@ -219,8 +289,15 @@ public final class FileManager: _WebObjectBase, @unchecked Sendable {
 
     public enum _FileError: Error, CustomStringConvertible {
         case noSuchFile(URL)
+        case fileExists(URL)
+        /// A directory moved to a place inside itself.
+        case intoItself(URL)
         public var description: String {
-            switch self { case .noSuchFile(let url): return "The file “\(url.lastPathComponent)” doesn’t exist." }
+            switch self {
+            case .noSuchFile(let url): return "The file “\(url.lastPathComponent)” doesn’t exist."
+            case .fileExists(let url): return "“\(url.lastPathComponent)” couldn’t be saved because a file with the same name already exists."
+            case .intoItself(let url): return "“\(url.lastPathComponent)” couldn’t be moved because a folder can’t be moved into itself."
+            }
         }
     }
 }

@@ -179,7 +179,37 @@ jobs:
       - name: The installed Chrome's version (the speech profile's cache key)
         id: chrome
         run: echo "version=$(defaults read '/Applications/Google Chrome.app/Contents/Info.plist' CFBundleShortVersionString)" >> "$GITHUB_OUTPUT"
+      # On the laptop the pack is also kept on the runner's own disk, shared by both runners'
+      # users, so a job doesn't depend on fetching 148 MB from GitHub's cache: on Dec 29 that
+      # fetch fell to 0.3 MB/s and gave up after 100 s on every job, and Chrome's cold download
+      # didn't finish either, so the speech probe never had a recogniser. A newer Chrome starts
+      # from the newest pack kept, as the restore keys below do.
+      - name: The speech pack from the runner's own disk (self-hosted)
+        id: localpack
+        if: runner.environment == 'self-hosted'
+        env:
+          CHROME_VERSION: ${{ steps.chrome.outputs.version }}
+        run: |
+          root=/Users/Shared/swiftui-web-speech-pack
+          store="$root/chrome-$CHROME_VERSION"
+          if [ ! -d "$store/SODALanguagePacks" ]; then
+            store=$(ls -1dt "$root"/chrome-* 2>/dev/null | head -n 1)
+          fi
+          if [ -n "$store" ] && [ -d "$store/SODA" ] && [ -d "$store/SODALanguagePacks" ]; then
+            mkdir -p Playwright/.speech-profile
+            rm -rf Playwright/.speech-profile/SODA Playwright/.speech-profile/SODALanguagePacks
+            cp -R "$store/SODA" "$store/SODALanguagePacks" Playwright/.speech-profile/
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            [ "$store" = "$root/chrome-$CHROME_VERSION" ] && echo "exact=true" >> "$GITHUB_OUTPUT"
+            echo "Speech pack from $store"
+          else
+            echo "No speech pack kept on this machine yet: restoring from GitHub's cache."
+          fi
       - uses: actions/cache@v4
+        if: steps.localpack.outputs.found != 'true'
+        # A slow fetch gets longer before the action gives up on it (the default is 10 minutes).
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 25
         with:
           path: |
             Playwright/.speech-profile/SODA
@@ -200,6 +230,26 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8769}/index.html >/dev/null && break; sleep 1; done
       - name: Speech from the app's appended buffers (decision 0022) — SFSpeechRecognizer fed committed recordings through Launches' SpeechCheck, transcribed on the device by the installed Chrome
         run: cd Playwright && node speech-probe.mjs http://127.0.0.1:${PORT_8769}/index.html
+      - name: Keep the speech pack on the runner's own disk (self-hosted)
+        # After the probe passed, so only a pack that transcribed is kept. Atomic by rename; the
+        # other runner's user can read it; older Chrome versions' packs go.
+        if: success() && runner.environment == 'self-hosted' && steps.localpack.outputs.exact != 'true'
+        env:
+          CHROME_VERSION: ${{ steps.chrome.outputs.version }}
+        run: |
+          [ -d Playwright/.speech-profile/SODA ] && [ -d Playwright/.speech-profile/SODALanguagePacks ] || exit 0
+          root=/Users/Shared/swiftui-web-speech-pack
+          store="$root/chrome-$CHROME_VERSION"
+          mkdir -p "$root" && chmod a+rwx "$root" 2>/dev/null || true
+          incoming="$root/.incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$RANDOM"
+          mkdir -p "$incoming"
+          cp -R Playwright/.speech-profile/SODA Playwright/.speech-profile/SODALanguagePacks "$incoming/"
+          chmod -R a+rX "$incoming"
+          rm -rf "$store" 2>/dev/null || true
+          if mv "$incoming" "$store" 2>/dev/null; then echo "Kept the speech pack at $store"; else rm -rf "$incoming"; fi
+          for old in "$root"/chrome-*; do
+            [ "$old" = "$store" ] || rm -rf "$old" 2>/dev/null || true
+          done
       # The apps of decision 0021, three claims kept apart: the upstream trees are exactly their
       # pins (integrity), an app compiles from them (compilation), the app does what a user does
       # with it (behaviour). Each step fails on its own.

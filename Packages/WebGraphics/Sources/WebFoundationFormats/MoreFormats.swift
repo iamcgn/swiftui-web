@@ -697,6 +697,18 @@ extension Locale {
         public static let japan = Region("JP")
         public static let germany = Region("DE")
         public static let france = Region("FR")
+        public static let taiwan = Region("TW")
+        public static let hongKong = Region("HK")
+        public static let macao = Region("MO")
+        public static let southKorea = Region("KR")
+        public static let india = Region("IN")
+        public static let canada = Region("CA")
+        public static let australia = Region("AU")
+        public static let italy = Region("IT")
+        public static let spain = Region("ES")
+        public static let brazil = Region("BR")
+        public static let mexico = Region("MX")
+        public static let world = Region("001")
     }
 
     /// A script code ("Hans").

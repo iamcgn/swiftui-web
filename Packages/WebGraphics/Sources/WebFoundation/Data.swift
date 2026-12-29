@@ -203,6 +203,10 @@ public enum _MemoryFiles {
     nonisolated(unsafe) private static var counter = 0
     nonisolated(unsafe) private static var dates: [String: Date] = [:]
     nonisolated(unsafe) private static var creationDates: [String: Date] = [:]
+    /// Each file's identity, as an inode: it stays with the file's bytes when the file moves,
+    /// so an open `FileHandle` follows the file and not its old path (#1047).
+    nonisolated(unsafe) private static var identities: [String: Int] = [:]
+    nonisolated(unsafe) private static var nextIdentity = 1
     /// Where the durable files live between loads: the host installs one before the app runs.
     /// `list` names every kept path, `load` gives a file's bytes as base64, `save` with nil removes.
     nonisolated(unsafe) public static var _hostStore: (list: () -> [String], load: (String) -> String?, save: (String, String?) -> Void)?
@@ -222,11 +226,26 @@ public enum _MemoryFiles {
         files[key] = data
         return data
     }
+    /// The identity of the file at `url`, nil when there is none.
+    static func identity(of url: URL) -> Int? {
+        guard read(url) != nil else { return nil }
+        let key = url.absoluteString
+        if let identity = identities[key] { return identity }
+        nextIdentity += 1
+        identities[key] = nextIdentity
+        return nextIdentity
+    }
+    /// Where the file of `identity` is now, nil once it is removed. `hint` is checked first.
+    static func url(of identity: Int, hint: URL?) -> URL? {
+        if let hint, identities[hint.absoluteString] == identity { return hint }
+        return identities.first { $0.value == identity }.flatMap { URL(string: $0.key) }
+    }
     public static func write(_ data: Data, to url: URL) { write(data, to: url, reporting: .write) }
     /// Writes the file, reporting `event` to its watchers (nil for a move onto it, whose
     /// watchers hear of it from the move).
     static func write(_ data: Data, to url: URL, reporting event: DispatchSource.FileSystemEvent?) {
         files[url.absoluteString] = data
+        if identities[url.absoluteString] == nil { nextIdentity += 1; identities[url.absoluteString] = nextIdentity }
         dates[url.absoluteString] = Date()
         if creationDates[url.absoluteString] == nil { creationDates[url.absoluteString] = dates[url.absoluteString] }
         if url.isFileURL { createDirectory(url.deletingLastPathComponent()) }
@@ -239,11 +258,51 @@ public enum _MemoryFiles {
         files[url.absoluteString] = nil
         dates[url.absoluteString] = nil
         creationDates[url.absoluteString] = nil
+        identities[url.absoluteString] = nil
         directories.remove(directoryKey(url))
         if isDurable(url) { _hostStore?.save(url.path, nil) }
         _FileWatches.report(url, event)
         if event == .delete { _FileWatches.deleted(url) }
     }
+    /// Moves a file's bytes, dates and identity to `destination` (a handle open on it follows).
+    static func move(_ source: URL, to destination: URL) {
+        guard let data = read(source) else { return }
+        let from = source.absoluteString, to = destination.absoluteString
+        let identity = identities[from]
+        let created = creationDates[from], modified = dates[from]
+        write(data, to: destination, reporting: nil)
+        remove(source, reporting: .rename)
+        identities[to] = identity ?? identities[to]
+        if let created { creationDates[to] = created }
+        if let modified { dates[to] = modified }
+    }
+    /// Removes a directory and everything under it: its files (kept by the host too) and its
+    /// directories (#1046).
+    static func removeTree(_ url: URL) {
+        let prefix = directoryKey(url)
+        var keys = Set(files.keys.filter { $0.hasPrefix(prefix) })
+        if url.isFileURL, let kept = _hostStore?.list() {
+            for path in kept where ("file://" + path).hasPrefix(prefix) { keys.insert("file://" + path) }
+        }
+        for key in keys.sorted() { if let file = URL(string: key) { remove(file) } }
+        for directory in directories where directory.hasPrefix(prefix) { directories.remove(directory) }
+        _FileWatches.report(url, .delete)
+    }
+    /// The files under a directory, at any depth.
+    static func filesUnder(_ url: URL) -> [URL] {
+        let prefix = directoryKey(url)
+        var keys = Set(files.keys.filter { $0.hasPrefix(prefix) })
+        if url.isFileURL, let kept = _hostStore?.list() {
+            for path in kept where ("file://" + path).hasPrefix(prefix) { keys.insert("file://" + path) }
+        }
+        return keys.sorted().compactMap { URL(string: $0) }
+    }
+    /// The directories under a directory, at any depth, itself not included.
+    static func directoriesUnder(_ url: URL) -> [URL] {
+        let prefix = directoryKey(url)
+        return directories.filter { $0.hasPrefix(prefix) && $0 != prefix }.sorted().compactMap { URL(string: $0) }
+    }
+
     public static func exists(_ url: URL) -> Bool {
         files[url.absoluteString] != nil || (isDurable(url) && _hostStore?.list().contains(url.path) == true)
     }
@@ -314,8 +373,12 @@ extension Data {
     }
 
     /// Writes the bytes to an in-memory file (`memory:` and `file:` URLs); any other URL throws.
+    /// `.withoutOverwriting` refuses a file or directory already there (#1044).
     public func write(to url: URL, options: WritingOptions = []) throws {
         guard url.scheme == "memory" || url.isFileURL else { throw _FileError(url: url) }
+        if options.contains(.withoutOverwriting), _MemoryFiles.exists(url) || _MemoryFiles.isDirectory(url) {
+            throw FileManager._FileError.fileExists(url)
+        }
         _MemoryFiles.write(self, to: url)
     }
 

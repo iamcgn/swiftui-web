@@ -548,6 +548,16 @@ public struct TextInputAutocapitalization: Hashable, Sendable {
     public static let characters = TextInputAutocapitalization(.allCharacters)
 }
 
+/// A one-line field whose text, prompt and caret end at its right edge: an iOS search field
+/// under a right-to-left layout direction (ios/search/rtl).
+package struct TextFieldEndsAtRightEdgeKey: EnvironmentKey { package static let defaultValue = false }
+extension EnvironmentValues {
+    package var _textFieldEndsAtRightEdge: Bool {
+        get { self[TextFieldEndsAtRightEdgeKey.self] }
+        set { self[TextFieldEndsAtRightEdgeKey.self] = newValue }
+    }
+}
+
 package struct SubmitLabelKey: EnvironmentKey { package static let defaultValue = SubmitLabel.return }
 package struct TextContentTypeKey: EnvironmentKey { package static let defaultValue: UITextContentType? = nil }
 package struct KeyboardTypeKey: EnvironmentKey { package static let defaultValue = UIKeyboardType.default }

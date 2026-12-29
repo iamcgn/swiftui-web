@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/charts\/stack-corners",
+  "frames" : {
+    "centred" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "continuous" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 192,
+      "y" : 214
+    },
+    "mixed" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "normalized" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "sideways" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 8,
+      "y" : 214
+    },
+    "unstacked" : {
+      "height" : 198,
+      "width" : 176,
+      "x" : 376,
+      "y" : 214
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 560
+  }
+}

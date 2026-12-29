@@ -116,6 +116,21 @@ import SwiftUIWebHeadless
 
     /// The labels a list too short for all of them shows, as the iOS 27 simulator drew them
     /// (26 or more one-letter sections in lists of these heights; "." is a bullet).
+    /// #1203: a drag over a shown label picks it, as a tap does, and a bullet picks among the
+    /// labels it stands for. 26 labels in 140 pt read A • E • L • S • Y Z (132 pt of entries).
+    @Test func aDragOverAShownLabelPicksIt() {
+        let slots = _sectionIndexSlots(count: 26, height: 140)
+        func at(_ y: CGFloat) -> Int { _sectionIndexEntry(at: y, slots: slots, count: 26) }
+        #expect(at(7) == 0 && at(33) == 4 && at(59) == 11 && at(85) == 18 && at(111) == 24 && at(125) == 25)
+        // The bullet between A and E stands for B, C and D.
+        #expect(at(14.5) == 1 && at(20) == 2 && at(25.5) == 3)
+        // Past the ends, the first and last labels.
+        #expect(at(-10) == 0 && at(200) == 25)
+        // An unthinned index: each label's own entry.
+        let all = _sectionIndexSlots(count: 3, height: 600)
+        #expect((0..<3).map { _sectionIndexEntry(at: CGFloat($0) * 14 + 7, slots: all, count: 3) } == [0, 1, 2])
+    }
+
     @Test func aShortListThinsItsLabelsAsMeasured() {
         func shown(_ count: Int, _ height: CGFloat) -> String {
             _sectionIndexSlots(count: count, height: height).map { slot in

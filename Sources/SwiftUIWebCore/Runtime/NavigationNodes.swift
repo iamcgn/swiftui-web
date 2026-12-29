@@ -987,11 +987,15 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 let subtitled = profile.isIOS && bar.subtitle != nil
                 var origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
                                      y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + (subtitled ? PlatformMetrics.navigationSubtitleLargeTitleShift : 0) + metrics.baseline - scroll)
-                let subtitleX = origin.x
-                // Right to left the large title ends at the trailing inset (ios/nav/rtl); a
-                // subtitle under it is not measured that way and stays where it was.
+                var subtitleX = origin.x
+                // Right to left the large title ends at the trailing inset (ios/nav/rtl), and so
+                // does a subtitle under it (ios/nav/rtl-subtitle).
                 if profile.isIOS, environment.layoutDirection == .rightToLeft {
-                    origin.x = bounds.maxX - PlatformMetrics.navigationTitleInset - runtime.layoutText(title, font: font, width: nil).size.width
+                    let right = bounds.maxX - PlatformMetrics.navigationTitleInset
+                    origin.x = right - runtime.layoutText(title, font: font, width: nil).size.width
+                    if let subtitle = bar.subtitle {
+                        subtitleX = right - runtime.layoutText(subtitle, font: Font.caption2.weight(.medium).resolve(profile: profile), width: nil).size.width
+                    }
                 }
                 func drawSubtitle(alpha: Double) {
                     guard subtitled, let subtitle = bar.subtitle else { return }
