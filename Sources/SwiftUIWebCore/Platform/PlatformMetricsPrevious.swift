@@ -87,6 +87,7 @@ extension PlatformMetricsTable {
         t.searchPromptRise = 0
         t.searchClearGap = 0
         t.searchCancelGlyphSize = 17
+        t.searchClearShowsAtRest = false
         t.textCaretColor = nil
         t.textCaretHeight = nil
         t.textCaretIsRounded = false

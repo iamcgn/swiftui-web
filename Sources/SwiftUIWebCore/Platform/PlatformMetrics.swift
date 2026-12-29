@@ -1260,9 +1260,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchCancelGap: CGFloat = 12                                 // between the capsule and the cancel circle
     package var searchCancelGlyphSize: CGFloat = 17
     package var searchClearDiameter: CGFloat = 17
-    /// A search too long for the resting field fades out over the first of these, ending the second before the text's end (ios/search/long).
+    /// A search too long for the resting field fades out over the first of these, ending the second before its room does, beside the clear circle (ios/search/long).
     package var searchTextFadeWidth: CGFloat = 50
-    package var searchTextFadeTrailing: CGFloat = 24
+    package var searchTextFadeTrailing: CGFloat = 0.5
+    package var searchClearShowsAtRest = true                                 // iOS 27.2: a resting field with text has its clear circle (ios/search/long `settled`)
     /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place).
     package var textFieldScrollMargin: CGFloat = 0
     /// macOS: a caret leaving the visible part is brought to the field's middle (AppKit's field editor, 27.0.1).

@@ -965,6 +965,7 @@ extension PlatformMetrics {
     package static var searchClearDiameter: CGFloat { current.searchClearDiameter }
     package static var searchTextFadeWidth: CGFloat { current.searchTextFadeWidth }
     package static var searchTextFadeTrailing: CGFloat { current.searchTextFadeTrailing }
+    package static var searchClearShowsAtRest: Bool { current.searchClearShowsAtRest }
     package static var textFieldScrollMargin: CGFloat { current.textFieldScrollMargin }
     package static var textFieldScrollCentersCaret: Bool { current.textFieldScrollCentersCaret }
     package static var searchTextWeight: Font.Weight { current.searchTextWeight }

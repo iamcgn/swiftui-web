@@ -438,9 +438,13 @@ struct _IOSSearchBarView: View {
         }
     }
 
-    /// The clear circle that ends a presented field holding text.
+    /// The clear circle that ends a field holding text, presented or at rest.
+    private var showsClear: Bool { !text.isEmpty && (presented || PlatformMetrics.searchClearShowsAtRest) }
+    /// The room it takes at rest, from the capsule's edge.
+    private var restingClearRoom: CGFloat { showsClear && !presented ? PlatformMetrics.searchClearTrailing + PlatformMetrics.searchClearDiameter : 0 }
+
     @ViewBuilder private var clearButton: some View {
-        if presented && !text.isEmpty {
+        if showsClear {
             Button(action: { source.text.wrappedValue = "" }) {
                 Image(systemName: "xmark")
                     .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
@@ -495,9 +499,9 @@ struct _IOSSearchBarView: View {
             }
             .fixedSize()   // a long text gives way, not the tokens (three tokens and "cherry": the text is cut short)
             .padding(.leading, text.isEmpty ? 0 : PlatformMetrics.searchRunTokenTextGap)
-            .padding(.trailing, presented ? 0 : PlatformMetrics.searchRunRestInset - (text.isEmpty ? PlatformMetrics.searchTokenLeading : 0))
+            .padding(.trailing, presented ? 0 : PlatformMetrics.searchRunRestInset - (text.isEmpty ? PlatformMetrics.searchTokenLeading : 0) - restingClearRoom)
         } else if !presented {
-            Color.clear.frame(width: PlatformMetrics.searchRunRestInset - PlatformMetrics.searchRunTextLeading, height: 1)
+            Color.clear.frame(width: PlatformMetrics.searchRunRestInset - PlatformMetrics.searchRunTextLeading - restingClearRoom, height: 1)
         }
         if presented { runSpace }
     }
@@ -522,6 +526,7 @@ struct _IOSSearchBarView: View {
                             _SearchTokenTag(content: entry.element)
                         }
                     }
+                    .fixedSize()   // the text gives way, not the tokens
                     .padding(.leading, PlatformMetrics.searchTokenLeading)
                     .padding(.trailing, PlatformMetrics.searchTokenTextGap)
                 }
@@ -535,7 +540,7 @@ struct _IOSSearchBarView: View {
             clearButton
         }
         .padding(.leading, PlatformMetrics.searchMagnifierInset)
-        .padding(.trailing, presented ? PlatformMetrics.searchClearTrailing : (rightToLeftRun ? 0 : PlatformMetrics.searchMagnifierInset))
+        .padding(.trailing, presented || showsClear ? PlatformMetrics.searchClearTrailing : (rightToLeftRun ? 0 : PlatformMetrics.searchMagnifierInset))
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: PlatformMetrics.searchFieldHeight)
         .background(Capsule().fill(Color(PlatformMetrics.searchFieldFill))
