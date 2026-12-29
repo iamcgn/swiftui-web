@@ -115,6 +115,7 @@ extension PlatformMetricsTable {
         t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
         t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
+        t.textEditorTextKitLines = false                                // the UITextView's font is the body font
         t.textEditorBaseSize = 17
         t.textEditorTopGap = 14.5                                       // ios/controls/disabled-inputs `editor`: the body cap top 14.5 below the frame's (other sizes unverified)
         t.textFieldPlainDrawOffset = 1                                  // iOS 27.2: the glyphs' cap top 7 below the frame's top, not 6

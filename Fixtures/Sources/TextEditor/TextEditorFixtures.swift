@@ -77,7 +77,36 @@ public enum TextEditorFixtures {
         }
     }
 
-    public static let all: [Fixture] = [basic, sizing, styles, steps, corners]
+    /// The text view's faces: with no font the editor draws AppKit's Helvetica 12, which the
+    /// environment's traits turn into other faces; a font of the environment takes them as text does.
+    public static let faces = Fixture("texteditor/faces", size: CGSize(width: 360, height: 400)) {
+        let text = "Hello 123\nWorld"
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(spacing: 8) {
+                TextEditor(text: .constant(text)).bold().probe("bold")
+                TextEditor(text: .constant(text)).fontWeight(.medium).probe("medium")
+                TextEditor(text: .constant(text)).fontWeight(.light).probe("light")
+                TextEditor(text: .constant(text)).italic().probe("italic")
+                TextEditor(text: .constant(text)).monospaced().probe("monospaced")
+                TextEditor(text: .constant(text)).monospaced().bold().italic().probe("monospacedBold")
+                TextEditor(text: .constant(text)).fontDesign(.serif).probe("serif")
+                TextEditor(text: .constant(text)).fontDesign(.rounded).probe("rounded")
+            }
+            VStack(spacing: 8) {
+                TextEditor(text: .constant(text)).font(.body).probe("body")
+                TextEditor(text: .constant(text)).font(.body).bold().probe("bodyBold")
+                TextEditor(text: .constant(text)).font(.system(size: 13)).probe("system")
+                TextEditor(text: .constant(text)).font(.system(size: 13)).italic().probe("systemItalic")
+                TextEditor(text: .constant(text)).font(.system(size: 13, design: .serif)).probe("systemSerif")
+                TextEditor(text: .constant(text)).font(.system(size: 17)).monospaced().probe("systemMonospaced")
+                TextEditor(text: .constant(text)).font(.largeTitle).probe("largeTitle")
+                TextEditor(text: .constant(text)).font(.caption).lineSpacing(4).probe("captionSpaced")
+            }
+        }
+        .padding(8)
+    }
+
+    public static let all: [Fixture] = [basic, sizing, styles, steps, corners, faces]
 }
 
 /// A text editor with its find navigator presented (macOS 26's `findNavigator(isPresented:)`

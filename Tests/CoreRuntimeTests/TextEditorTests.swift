@@ -10,11 +10,14 @@ import SwiftUIWebHeadless
 #if !os(WASI)
 @Suite @MainActor struct TextEditorTests {
     static let system13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
+    /// The macOS text view's own font, which an editor without a font keeps.
+    static let helvetica12 = ResolvedFont(family: "Helvetica", size: 12, weight: .regular, italic: false, textStyle: nil)
 
     private func runtime<V: View>(_ view: V, size: CGSize = CGSize(width: 320, height: 200)) -> Runtime {
         var entries: [String: RecordedTextEngine.Entry] = [:]
         for (word, width, lines) in [("Hello", 31.0, 1), ("World", 36.0, 1), ("Hello\nWorld", 36.0, 2), ("Above", 38.5, 1), ("Hello\n", 31.0, 2)] {
             entries[RecordedTextEngine.key(font: Self.system13, width: nil, string: word)] = .init(width: width, height: 16 * Double(lines), firstBaseline: 13, lastBaseline: 13 + 16 * Double(lines - 1))
+            entries[RecordedTextEngine.key(font: Self.helvetica12, width: nil, string: word)] = .init(width: width, height: 12 * Double(lines), firstBaseline: 9, lastBaseline: 9 + 12 * Double(lines - 1))
         }
         let runtime = Runtime()
         runtime.textEngine = RecordedTextEngine(entries: entries)
@@ -40,10 +43,43 @@ import SwiftUIWebHeadless
         #expect(painted.contains { $0.hasPrefix("fillRect(0, 24, 320, 128) #FFFFFF") })
         let node = r.root.descendants(where: { $0 is TextEditorNode }).first as! TextEditorNode
         #expect(node.linePitch == 12 && node.textRect == CGRect(x: 5, y: 0, width: 310, height: 128))
-        #expect(abs(node.firstBaseline - 9.16) < 0.01)
+        #expect(node.firstBaseline == 9)
         // (The recorded engine lays the whole string out as one fragment; the real engines wrap
         // and break at newlines, each line a pitch lower.)
-        #expect(painted.contains { $0.hasPrefix("drawText(\"Hello\nWorld\"") && $0.contains(" at 5,\(24 + node.firstBaseline) ") && $0.contains("#000000") })
+        #expect(painted.contains { $0.hasPrefix("drawText(\"Hello\nWorld\"") && $0.contains(" at 5,\(Int(24 + node.firstBaseline)) ") && $0.contains("#000000") })
+    }
+
+    /// The text view's faces and lines on macOS 27.0.1 (read from the NSTextView; `texteditor/faces`).
+    @Test func facesAndLines() {
+        func line<V: View>(_ view: V) -> String {
+            let r = runtime(view.frame(width: 200, height: 60))
+            let node = r.root.descendants(where: { $0 is TextEditorNode }).first as! TextEditorNode
+            let font = node.semantics.textInput!.font
+            return "\(font.family) \(Int(font.size)) \(font.weight)\(font.italic ? " italic" : "") \(Int(node.firstBaseline))/\(Int(node.linePitch))"
+        }
+        let empty = Binding.constant("")
+        // No font: Helvetica 12, light, regular and bold only; Menlo for monospaced(); a design is the system font's.
+        #expect(line(TextEditor(text: empty)) == "Helvetica 12 400 9/12")
+        #expect(line(TextEditor(text: empty).bold()) == "Helvetica 12 700 9/12")
+        #expect(line(TextEditor(text: empty).fontWeight(.medium)) == "Helvetica 12 700 9/12")
+        #expect(line(TextEditor(text: empty).fontWeight(.thin)) == "Helvetica 12 300 9/12")
+        #expect(line(TextEditor(text: empty).italic()) == "Helvetica 12 400 italic 9/12")
+        #expect(line(TextEditor(text: empty).monospaced().italic().fontWeight(.light)) == "Menlo 12 400 11/14")
+        #expect(line(TextEditor(text: empty).monospaced().bold()) == "Menlo 12 700 11/14")
+        #expect(line(TextEditor(text: empty).fontDesign(.serif).italic()) == "system-serif 12 400 italic 11/14")
+        #expect(line(TextEditor(text: empty).fontDesign(.rounded).italic()) == "system-rounded 12 400 12/15")
+        #expect(line(TextEditor(text: empty).fontDesign(.monospaced)) == "system-monospaced 12 400 12/15")
+        // A font: its TextKit line, with the environment's traits as on a text.
+        #expect(line(TextEditor(text: empty).font(.system(size: 13))) == "system 13 400 13/16")
+        #expect(line(TextEditor(text: empty).font(.system(size: 13)).bold().italic()) == "system 13 700 italic 13/16")
+        #expect(line(TextEditor(text: empty).font(.system(size: 13, design: .serif))) == "system-serif 13 400 12/15")
+        #expect(line(TextEditor(text: empty).font(.system(size: 17)).monospaced()) == "system-monospaced 17 400 16/20")
+        #expect(line(TextEditor(text: empty).font(.system(size: 26))) == "system 26 400 25/30")
+        #expect(line(TextEditor(text: empty).font(.body)) == "system 13 400 14/19")
+        #expect(line(TextEditor(text: empty).font(.body).bold()) == "system 13 600 14/19")
+        #expect(line(TextEditor(text: empty).font(.title)) == "system 22 400 25/33")
+        #expect(line(TextEditor(text: empty).font(.largeTitle)) == "system 26 400 29/39")
+        #expect(line(TextEditor(text: empty).font(.caption).lineSpacing(4)) == "system 10 400 11/20")
     }
 
     @Test func stylesAndSpacing() {
@@ -58,7 +94,7 @@ import SwiftUIWebHeadless
         let spacedY = r.probeFrames["spaced"]!.minY
         let spaced = r.root.descendants(where: { $0 is TextEditorNode }).last as! TextEditorNode
         #expect(spaced.linePitch == 22)
-        #expect(painted.contains { $0.hasPrefix("drawText(\"Hello\nWorld\"") && $0.contains(" at 5,\(spacedY + spaced.firstBaseline) ") && $0.contains("#FF383C") })
+        #expect(painted.contains { $0.hasPrefix("drawText(\"Hello\nWorld\"") && $0.contains(" at 5,\(Int(spacedY + spaced.firstBaseline)) ") && $0.contains("#FF383C") })
     }
 
     @Test func focusAndInput() {

@@ -843,7 +843,16 @@ package final class PlatformMetricsTable: @unchecked Sendable {
 
     // TextEditor (macOS 26.2: fixtures texteditor/*, Docs/elements/TextEditor.md)
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding
-    package var textEditorLineFactor: CGFloat = 0.955                 // 13 pt → a 12 pt pitch, 22 pt → 21 (unverified)
+    package var textEditorTextKitLines = true                         // macOS: the text view's own default font, and each line the font's rounded ascent plus rounded descent and leading (TextKit); false (iOS) keeps the factors below
+    package var textEditorDefaultFamily: String = "Helvetica"               // macOS 27.0.1: with no font in the environment the NSTextView keeps AppKit's default, Helvetica 12 (read from the text view; texteditor/basic)
+    package var textEditorDefaultSize: CGFloat = 12
+    package var textEditorMonospacedFamily: String = "Menlo"               // ... and `monospaced()` makes that Menlo 12
+    /// A face's ascent and its descent with leading as shares of the size (Core Text, macOS 27.0.1).
+    package var textEditorFaceRatios: [String: (ascent: CGFloat, descent: CGFloat)] = [
+        "Helvetica": (0.77, 0.23), "Menlo": (0.928, 0.236),
+        "system": (0.9668, 0.2109), "system-rounded": (0.9668, 0.2109), "system-monospaced": (0.9668, 0.2109), "system-serif": (0.9521, 0.2412),
+    ]
+    package var textEditorLineFactor: CGFloat = 0.955                 // iOS only now (unverified)
     package var textEditorBaseSize: CGFloat = 13
     package var textEditorTopGap: CGFloat = 0                         // iOS: the text view's container inset and line box above the cap height
     package var textEditorTopGrowth: CGFloat = 0.944                  // the 22 pt title's cap top sits 8.5 down; 13 pt's at the top
