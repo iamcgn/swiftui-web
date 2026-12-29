@@ -198,8 +198,8 @@ public struct TextLayouter {
         }
 
         /// The rest of the text from `lo`, truncated to fit `limit` with an ellipsis.
-        func truncatedPiece(_ lo: Int, limit: CGFloat) -> Piece {
-            let end = chars.count
+        func truncatedPiece(_ lo: Int, limit: CGFloat, upTo: Int? = nil) -> Piece {
+            let end = upTo ?? chars.count
             func ellipsisWidth(_ run: Int) -> CGFloat { measure(Self.ellipsis, fonts[run]) }
             var fragments: [TextLayout.Fragment] = []
             var x: CGFloat = 0
@@ -224,7 +224,7 @@ public struct TextLayouter {
                     if half(prefixWidth(k) + ellipsisWidth(run)) <= limit { keep = k; k += 1 } else { break }
                 }
                 keep = inkEnd(lo, keep)
-                let run = keep > lo ? runOf[keep - 1] : runOf[min(lo, end - 1)]
+                let run = keep > lo ? runOf[keep - 1] : runOf[max(min(lo, end - 1), 0)]
                 appendSegments(lo, keep)
                 append(Self.ellipsis, run)
             case .head:
@@ -302,6 +302,14 @@ public struct TextLayouter {
                     end = chars.count
                 }
                 let isLastPermitted = limitCount.map { pieces.count == $0 - 1 } ?? false
+                // The last permitted line ending at a line break: the whole line and an ellipsis
+                // when that fits, whatever follows (five "Hxg" lines cut to one are "Hxg…", 34.5
+                // wide where a line is 24; `pressure/line-fonts`), else the line cut to fit.
+                if isLastPermitted, end < chars.count, chars[end - 1] == "\n", options.truncationMode == .tail {
+                    pieces.append(truncatedPiece(lo, limit: maxWidth ?? .greatestFiniteMagnitude, upTo: end - 1))
+                    lo = chars.count
+                    break
+                }
                 if isLastPermitted, end < chars.count, let maxWidth {
                     pieces.append(truncatedPiece(lo, limit: maxWidth))
                     lo = chars.count

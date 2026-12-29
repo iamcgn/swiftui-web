@@ -746,6 +746,14 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(paragraph, defaultFont, width: width))
             for limit in 1...5 { requests.append(TextMetricRequest(paragraph, defaultFont, width: width, options: TextMetricOptions(lineLimit: limit))) }
         }
+        // pressure/line-fonts: each text whole and cut to the lines its frame keeps.
+        for (item, kept) in zip(TextPressureFixtures.lineFontCases, [1, 2, 1, 2, 3, 4, 5, 2]) {
+            let runs = zip(item.1, TextPressureFixtures.lineFontStrings(item.1)).map { part, string in
+                TextMetricRequest.Run(string, .style(part.1, design: part.2 == "default" ? nil : part.2))
+            }
+            requests.append(TextMetricRequest(runs: runs, options: TextMetricOptions(lineSpacing: item.2)))
+            if kept < 5 { requests.append(TextMetricRequest(runs: runs, options: TextMetricOptions(lineLimit: kept, lineSpacing: item.2))) }
+        }
         let shortText = "Short second text that wraps twice here"
         requests.append(TextMetricRequest(shortText, defaultFont, width: 150))
         requests.append(TextMetricRequest(shortText, defaultFont, width: 150, options: TextMetricOptions(lineLimit: 1)))

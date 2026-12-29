@@ -234,6 +234,30 @@
       "lastBaseline" : 93,
       "width" : 0
     },
+    "rich:style:caption=8,style:title=4,style:caption=7|;l3|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 65,
+      "lastBaseline" : 57,
+      "width" : 53.5
+    },
+    "rich:style:caption=8,style:title=4,style:caption=7||Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 96,
+      "lastBaseline" : 92,
+      "width" : 38.5
+    },
+    "rich:style:caption=8,style:title=4,style:caption=7|0.0;l3|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 47,
+      "lastBaseline" : 43,
+      "width" : 0
+    },
+    "rich:style:caption=8,style:title=4,style:caption=7|0.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 290,
+      "lastBaseline" : 286,
+      "width" : 0
+    },
     "rich:style:footnote=4,system:13:400:default=3||Hxg Hxg" : {
       "firstBaseline" : 13,
       "height" : 17,
@@ -268,6 +292,42 @@
       "firstBaseline" : 25,
       "height" : 146,
       "lastBaseline" : 142,
+      "width" : 0
+    },
+    "rich:style:title=4,style:caption=15|;l1|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 33,
+      "lastBaseline" : 25,
+      "width" : 53.5
+    },
+    "rich:style:title=4,style:caption=15|;l2|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 48,
+      "lastBaseline" : 44,
+      "width" : 38.5
+    },
+    "rich:style:title=4,style:caption=15||Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 96,
+      "lastBaseline" : 92,
+      "width" : 38.5
+    },
+    "rich:style:title=4,style:caption=15|0.0;l1|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 33,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "rich:style:title=4,style:caption=15|0.0;l2|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 66,
+      "lastBaseline" : 58,
+      "width" : 0
+    },
+    "rich:style:title=4,style:caption=15|0.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 290,
+      "lastBaseline" : 286,
       "width" : 0
     },
     "rich:style:title=4,style:title:w700=4||Env bold" : {
@@ -492,11 +552,23 @@
       "lastBaseline" : 176.5,
       "width" : 0
     },
+    "style:body:serif|;l2;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 39.5,
+      "lastBaseline" : 35,
+      "width" : 34
+    },
     "style:body:serif|;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
       "firstBaseline" : 14,
       "height" : 101.5,
       "lastBaseline" : 96.5,
       "width" : 25
+    },
+    "style:body:serif|0.0;l2;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 39.5,
+      "lastBaseline" : 35,
+      "width" : 0
     },
     "style:body:serif|0.0;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
       "firstBaseline" : 14,
@@ -2310,6 +2382,18 @@
       "lastBaseline" : 33,
       "width" : 274
     },
+    "style:body|;l1;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 34.5
+    },
+    "style:body|;l2;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 39,
+      "lastBaseline" : 34.5,
+      "width" : 34.5
+    },
     "style:body|;s2.0|Hxg\nHxg\nHxg" : {
       "firstBaseline" : 14,
       "height" : 59,
@@ -3539,6 +3623,18 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 31
+    },
+    "style:body|0.0;l1;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 0
+    },
+    "style:body|0.0;l2;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 39,
+      "lastBaseline" : 34.5,
+      "width" : 0
     },
     "style:body|0.0;s2.0|Hxg\nHxg\nHxg" : {
       "firstBaseline" : 14,
@@ -7056,6 +7152,24 @@
       "lastBaseline" : 27,
       "width" : 19
     },
+    "style:caption||Hxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 31,
+      "lastBaseline" : 27,
+      "width" : 19
+    },
+    "style:caption||Hxg\nHxg\n" : {
+      "firstBaseline" : 11,
+      "height" : 47,
+      "lastBaseline" : 43,
+      "width" : 19
+    },
+    "style:caption||Hxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 63,
+      "lastBaseline" : 59,
+      "width" : 19
+    },
     "style:caption||Hxg " : {
       "firstBaseline" : 11,
       "height" : 15,
@@ -7258,6 +7372,24 @@
       "firstBaseline" : 11,
       "height" : 63,
       "lastBaseline" : 59,
+      "width" : 0
+    },
+    "style:caption|0.0|Hxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 95,
+      "lastBaseline" : 91,
+      "width" : 0
+    },
+    "style:caption|0.0|Hxg\nHxg\n" : {
+      "firstBaseline" : 11,
+      "height" : 111,
+      "lastBaseline" : 107,
+      "width" : 0
+    },
+    "style:caption|0.0|Hxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 191,
+      "lastBaseline" : 187,
       "width" : 0
     },
     "style:caption|0.0|Hxg " : {
@@ -13512,6 +13644,12 @@
       "lastBaseline" : 89,
       "width" : 0
     },
+    "style:title3|;l4|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 94,
+      "lastBaseline" : 89,
+      "width" : 39
+    },
     "style:title3|;s3.5|Hxg\nHxg" : {
       "firstBaseline" : 17,
       "height" : 47.5,
@@ -13590,6 +13728,12 @@
       "lastBaseline" : 17,
       "width" : 27.5
     },
+    "style:title3||Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 118,
+      "lastBaseline" : 113,
+      "width" : 27.5
+    },
     "style:title3||Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 17,
       "height" : 22,
@@ -13655,6 +13799,12 @@
       "height" : 22,
       "lastBaseline" : 17,
       "width" : 51
+    },
+    "style:title3|0.0;l4|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 94,
+      "lastBaseline" : 89,
+      "width" : 0
     },
     "style:title3|0.0;s3.5|Hxg\nHxg" : {
       "firstBaseline" : 17,
@@ -13732,6 +13882,12 @@
       "firstBaseline" : 17,
       "height" : 70,
       "lastBaseline" : 65,
+      "width" : 0
+    },
+    "style:title3|0.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 358,
+      "lastBaseline" : 353,
       "width" : 0
     },
     "style:title3|0.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {

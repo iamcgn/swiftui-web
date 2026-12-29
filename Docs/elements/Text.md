@@ -137,8 +137,8 @@ and held the unrounded line to a 24th of a point, which put title2 baselines hal
 with spacing. On iOS five cases were measured at the default category (iOS 27.2
 simulator, two captures: body with three and five lines and 2 pt spacing, callout, caption,
 title2) and four agree; title2 with two lines is 67 there and 66.5 here, because the table's
-unrounded title2 line (32.25) is a little short. Not measured: serif and monospaced styles,
-other iOS styles.
+unrounded title2 line (32.25) is a little short. Not measured: other iOS styles (the Mac's
+serif and monospaced styles are below).
 
 **Designs and weights** (macOS 27.0.1, asked of SwiftUI's layout: eight styles in four designs,
 regular and bold, and four point sizes per design, spacings 0, 2 and 3.5, two, three and five
@@ -185,6 +185,22 @@ stack taller than its window squeezes its text the same way (`pressure/overflow`
 painting; a zero-height proposal (a stack's minimum-size probe) yields one line by trimming the
 natural layout arithmetically, so the recorded engine sees no extra keys, while positive proposals
 lay the kept lines out for real with the ellipsis (keys carry `;lN`).
+
+On a Mac each line counts by its own fonts and the line spacing is in the pitch (macOS 27.0.1,
+asked of SwiftUI's layout at every quarter point of height for seven fonts with spacings of 0,
+2, 3.5 and 7 pt and five texts of several fonts): line k stays from the pitches of the lines
+before it plus its own unrounded line, so five body lines with 2 pt spacing keep two from 38.62
+(20.31 + 18.31), though the two are reported 39 tall, taller than the proposal; a caption under
+a title stays from 33 + 14.78 = 47.78; the whole text stays from its own unrounded height (five
+title3 lines from 118, where four pitches and the Core Text line are 117.67). Ours counted every
+line by the first font's pitch plus the spacing and asked for the rounded height before. A cut
+at a line break keeps the whole line and adds the ellipsis when that fits ("Hxg…", wider than
+the uncut text when the width is free). `pressure/line-fonts` holds eight cases (captured
+twice, identical; 0.04 % pixels). Not measured: the same on iOS (it keeps the rule above), a
+wrapped text of several fonts through the recorded engine (the engine answers with one box, so
+the lines are only known for one font or hard line breaks), `truncationMode` head and middle
+at a line break. Known difference: bold title3 cut to fewer lines is reported with its last
+line 22 tall by SwiftUI (two lines 46) and 23 by ours (47).
 
 Honouring height proposals exposed how stacks share height with texts, measured on the
 `pressure/*` stack fixtures (Docs/elements/Layout.md): a `Spacer` stands aside with its minimum
@@ -404,4 +420,4 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   (a 72nd of the size per character fits the four widths within rounding).
 
 - **`textScale`**: see `Docs/elements/TextScale.md`.
-- **Height pressure with mixed fonts**: the kept-line count uses the first part's pitch; a concatenation mixing text styles under pressure is unverified.
+- **Height pressure with mixed fonts on iOS**: the kept-line count uses the first part's pitch there (the Mac's is per line, see "Height pressure").

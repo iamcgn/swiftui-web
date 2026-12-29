@@ -262,6 +262,21 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(abs(below(15, .caption, 12) - 9.942) < 0.001)
     }
 
+    @Test func aCutAtALineBreakKeepsTheLineAndAddsAnEllipsis() {
+        // `pressure/line-fonts` (macOS 27.0.1): "Hxg" lines cut to one are "Hxg…".
+        let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * 8 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+        let font = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
+        var o = TextLayoutOptions(); o.lineLimit = 2
+        let free = lay.layout([StyledRun("Hxg\nHxg\nHxg", font: font)], options: o, width: nil)
+        #expect(free.lines.count == 2 && free.lines[1].fragments.map(\.text).joined() == "Hxg…" && free.size.width == 32 && free.isTruncated)
+        // The line that fits with its ellipsis does not take the next line's letters.
+        let wide = lay.layout([StyledRun("Hxg\nHxg\nHxg", font: font)], options: o, width: 40)
+        #expect(wide.lines[1].fragments.map(\.text).joined() == "Hxg…")
+        // Too narrow for that: the line itself is cut.
+        let narrow = lay.layout([StyledRun("Hxg\nHxg\nHxg", font: font)], options: o, width: 24)
+        #expect(narrow.lines[1].fragments.map(\.text).joined() == "Hx…")
+    }
+
     @Test func designAndWeightLinesStack() {
         // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
         let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })

@@ -1145,6 +1145,8 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // The first line is the line height, each further one the line pitch (they differ where a
         // style's pitch exceeds its line: iOS body at xSmall is 20.5 on a 22.5 pitch, measured on
         // `ios/text/dynamic-xsmall`, whose paragraph keeps one line in 41.5).
+        if font.profile != "iOS", layoutOptions.lineHeightMultiple <= 0, !natural.lines.isEmpty,
+           let cut = macHeightPressure(natural: natural, width: width, height: height) { return cut }
         let metrics = environment.platformProfile.systemFontMetrics(for: font)
         var first = metrics.lineHeight
         var pitch = (metrics.linePitch > 0 ? metrics.linePitch : metrics.lineHeight) + layoutOptions.lineSpacing
@@ -1180,6 +1182,80 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         var options = layoutOptions
         options.lineLimit = min(options.lineLimit ?? kept, kept)
         return runtime.layoutText(styledRuns.runs, options: options, width: width)
+    }
+
+    /// A Mac's lines under a height: line k stays when the height reaches the pitches of the
+    /// lines before it plus its own unrounded line, each line by its own fonts and with the line
+    /// spacing in its pitch (five body lines with 2 pt spacing keep two from 38.62, 20.31 + 18.31,
+    /// though the two are reported 39 tall; a title over captions keeps the second line from
+    /// 33 + 14.78). The whole text stays from its own unrounded height (five title3 lines from
+    /// 118). Asked of SwiftUI's layout at every quarter point for seven fonts, four spacings and
+    /// five texts of several fonts, macOS 27.0.1. Returns nil when nothing is cut.
+    private func macHeightPressure(natural: TextLayout, width: CGFloat?, height: CGFloat) -> TextLayout? {
+        let runs = styledRuns.runs
+        let profile = environment.platformProfile
+        guard let fallback = runs.first?.font else { return nil }
+        func own(_ m: SystemFontMetrics) -> CGFloat { m.unroundedLineHeight > 0 ? m.unroundedLineHeight : m.lineHeight }
+        func last(_ m: SystemFontMetrics) -> CGFloat { m.lastLineHeight > 0 ? m.lastLineHeight : own(m) }
+        // Each line's fonts: from the layout's fragments, or, where an engine answers with one
+        // box (the recorded one), one font on every line, or the hard line breaks of a text of
+        // several fonts when they account for the height.
+        var fonts: [[ResolvedFont]] = []
+        if natural.lines.count > 1 {
+            for line in natural.lines {
+                var lineFonts: [ResolvedFont] = []
+                for fragment in line.fragments where runs.indices.contains(fragment.run) && !lineFonts.contains(runs[fragment.run].font) { lineFonts.append(runs[fragment.run].font) }
+                fonts.append(lineFonts.isEmpty ? [fonts.last?.last ?? fallback] : lineFonts)
+            }
+        } else if !runs.contains(where: { !$0.string.isEmpty && $0.font != fallback }) {
+            let m = profile.systemFontMetrics(for: fallback)
+            let pitch = m.pitch(lineSpacing: layoutOptions.lineSpacing)
+            guard pitch > 0 else { return nil }
+            fonts = Array(repeating: [fallback], count: 1 + max(Int(((natural.size.height - last(m)) / pitch).rounded()), 0))
+        } else {
+            fonts = [[]]
+            for run in runs where !run.string.isEmpty {
+                for (index, piece) in run.string.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                    if index > 0 { fonts.append([]) }
+                    if !piece.isEmpty, !fonts[fonts.count - 1].contains(run.font) { fonts[fonts.count - 1].append(run.font) }
+                }
+            }
+            for index in fonts.indices where fonts[index].isEmpty { fonts[index] = [index > 0 ? fonts[index - 1].last ?? fallback : fallback] }
+        }
+        let count = fonts.count
+        guard count > 1 else { return nil }
+        let metrics = fonts.map { $0.map { profile.systemFontMetrics(for: $0) } }
+        if natural.lines.count <= 1 {
+            // The lines must account for the height (a wrapped text of several fonts does not).
+            let pitches = metrics.dropLast().reduce(CGFloat(0)) { $0 + ($1.map { $0.pitch(lineSpacing: layoutOptions.lineSpacing) }.max() ?? 0) }
+            let whole = pitches + (metrics[count - 1].map(last).max() ?? 0)
+            guard abs(((whole * 2 - 1e-6).rounded(.up) / 2) - natural.size.height) < 0.01 else { return nil }
+        }
+        var top: CGFloat = 0
+        var kept = 1
+        for index in 1..<count {
+            top += metrics[index - 1].map { $0.pitch(lineSpacing: layoutOptions.lineSpacing) }.max() ?? 0
+            let line = index == count - 1
+                ? metrics[index].map(last).max() ?? 0
+                : metrics[index].map(own).max() ?? 0
+            guard top + line <= height + 0.001 else { break }
+            kept = index + 1
+        }
+        guard kept < count else { return nil }
+        if height == 0 || environment._usesPlaceholderLayout {
+            var trimmed = natural
+            if natural.lines.count >= kept {
+                trimmed.lines = Array(natural.lines.prefix(kept))
+                trimmed.lastBaseline = trimmed.lines.last?.baseline ?? natural.firstBaseline
+            }
+            // One line: the largest baseline and the most below it among the line's fonts.
+            trimmed.size.height = (metrics[0].map(\.baseline).max() ?? 0) + (metrics[0].map { $0.lineHeight - $0.baseline }.max() ?? 0)
+            if height == 0, let width, width.isFinite, width > trimmed.size.width { trimmed.size.width = width }
+            return trimmed
+        }
+        var options = layoutOptions
+        options.lineLimit = min(options.lineLimit ?? kept, kept)
+        return runtime.layoutText(runs, options: options, width: width)
     }
 
     /// The layout under `redacted(reason: .placeholder)`: the same words wrapped at the
