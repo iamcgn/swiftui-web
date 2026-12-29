@@ -56,5 +56,27 @@ public enum IOSDrawingFixtures {
     public static let gridAdaptiveUnbounded = Fixture("ios/lazy/grid-adaptive-unbounded", size: LazyPinnedFixtures.gridAdaptiveUnbounded.size) { LazyPinnedFixtures.gridAdaptiveUnbounded.content() }.platform(.iOS)
     public static let gridUnboundedSections = Fixture("ios/lazy/grid-unbounded-sections", size: LazyPinnedFixtures.gridUnboundedSections.size) { LazyPinnedFixtures.gridUnboundedSections.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections]
+    public static let gradientOptions = Fixture("ios/drawing/gradient-options", size: CanvasTiledFixtures.gradientOptions.size) { CanvasTiledFixtures.gradientOptions.content() }.platform(.iOS)
+    public static let shapeCorners = Fixture("ios/drawing/shape-corners", size: ShapeFixtures.corners.size) { ShapeFixtures.corners.content() }.platform(.iOS)
+    public static let nested = Fixture("ios/drawing/nested", size: EffectsFixtures.nested.size) { EffectsFixtures.nested.content() }.platform(.iOS)
+    /// Views faded inside their shadow, and one faded outside it: on an iPhone the first kind
+    /// is punched out of its shadow (iOS 27.2).
+    public static let shadow = Fixture("ios/drawing/shadow-faded", size: CGSize(width: 360, height: 220)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 50) {
+                Color.gray.frame(width: 60, height: 60).opacity(0.5).shadow(radius: 6).probe("faded")
+                Circle().fill(Color.blue).frame(width: 60, height: 60).opacity(0.3).shadow(color: .red, radius: 4, x: 6).probe("offset")
+                Color.green.frame(width: 60, height: 60).shadow(radius: 6).opacity(0.5).probe("outside")
+            }
+            HStack(spacing: 50) {
+                Color.orange.frame(width: 60, height: 60).opacity(0.5).shadow(color: .black, radius: 0, x: 8).probe("hard")
+                RoundedRectangle(cornerRadius: 12).fill(Color.purple).frame(width: 60, height: 60).opacity(0.8).shadow(color: .black, radius: 10).probe("rounded")
+                Color.red.frame(width: 60, height: 60).opacity(0.5).shadow(radius: 3).shadow(color: .blue, radius: 8, x: -6).probe("twice")
+            }
+        }
+        .probe("stack")
+    }
+    .platform(.iOS)
+
+    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow]
 }
