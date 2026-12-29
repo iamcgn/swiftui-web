@@ -254,3 +254,17 @@ exact frames, 0.04 % of pixels with nothing changed.
 
 gradients and materials as shape styles,
 `contentShape`/hit testing on shapes, curve offsetting in `strokedPath` (curves are flattened at up to 96 chords).
+
+## Paths against SwiftUI's own (2026-12-29)
+
+`Shape.path(in:)` and the `Path` builders were asked of SwiftUI itself (macOS 27.0.1) for 56
+cases and compared element by element with ours: rounded rectangles of both styles (radii
+within and past the short side, corner sizes), capsules, ellipses, uneven rounded rectangles,
+`Path(roundedRect:)`, arcs (both directions, past a half turn, a full turn, after a move,
+relative, by tangents), quad curves, line and rectangle lists, trims of a circle, a rectangle,
+a rounded rectangle and an open path, insets of five shapes, `offset`, `rotation`, `scale`,
+`size`, `transform`, `strokedPath` (the three caps, miter and bevel joins, dashes with a
+phase), `applying` and `offsetBy`. 54 are the same elements within 0.0015 pt; the trimmed
+circle's ends differ by 0.006 pt and the trimmed rounded rectangle's by 0.058 pt (arc length
+along the curves). `ShapePathParityTests` holds SwiftUI's answers. Not asked: round joins and
+`strokedPath` of curves, `ContainerRelativeShape`, path operations (union, intersection).
