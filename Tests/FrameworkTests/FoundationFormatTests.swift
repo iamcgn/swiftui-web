@@ -125,6 +125,23 @@ extension Locale: CurrencyNaming {}
     }
 
     #if os(WASI) || canImport(Darwin)
+    /// Likely subtags fill in a language's script and region, and the minimal form drops them.
+    @Test func likelyScriptsAndRegions() {
+        #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
+        #expect(Locale.Language(identifier: "zh").maximalIdentifier == "zh-Hans-CN")
+        #expect(Locale.Language(identifier: "zh-TW").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "zh-Hant").maximalIdentifier == "zh-Hant-TW")
+        #expect(Locale.Language(identifier: "pt").maximalIdentifier == "pt-Latn-BR")
+        #expect(Locale.Language(identifier: "en-Latn-US").minimalIdentifier == "en")
+        #expect(Locale.Language(identifier: "en-GB").minimalIdentifier == "en-GB")
+        #expect(Locale.Language(identifier: "zh-Hant-TW").minimalIdentifier == "zh-TW")
+        #expect(Locale.Language(identifier: "sr-Latn").minimalIdentifier == "sr-Latn")
+        #expect(Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-US")))
+        #expect(!Locale.Language(identifier: "en").isEquivalent(to: Locale.Language(identifier: "en-GB")))
+    }
+    #endif
+
+    #if os(WASI) || canImport(Darwin)
     @Test func dateComponents() {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]

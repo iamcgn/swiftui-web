@@ -747,14 +747,39 @@ extension Locale {
             self.init(languageCode: components.languageCode, script: components.script, region: components.region)
         }
 
-        /// The language's parts, as given ("zh-Hans-CN").
-        public var minimalIdentifier: String { [languageCode?.identifier, script?.identifier, region?.identifier].compactMap { $0 }.joined(separator: "-") }
-        public var maximalIdentifier: String { minimalIdentifier }
+        /// The parts as given ("zh-Hans-CN").
+        var _givenIdentifier: String { [languageCode?.identifier, script?.identifier, region?.identifier].compactMap { $0 }.joined(separator: "-") }
+        /// The language with the script and region it most likely has filled in ("zh" is
+        /// "zh-Hans-CN", "zh-TW" "zh-Hant-TW", "en" "en-Latn-US"), by CLDR's likely subtags for
+        /// common languages; a language not in that table is written as given.
+        public var maximalIdentifier: String {
+            guard let code = languageCode?.identifier.lowercased(), let likely = Locale._likelySubtags[code] else { return _givenIdentifier }
+            var likelyScript = likely.script
+            if code == "zh", script == nil, let region = region?.identifier, ["TW", "HK", "MO"].contains(region) { likelyScript = "Hant" }
+            var likelyRegion = likely.region
+            if region == nil, let script = script?.identifier, script != likely.script, let other = Locale._likelyRegionByScript[code + "-" + script] {
+                likelyRegion = other
+            }
+            return [code, script?.identifier ?? likelyScript, region?.identifier ?? likelyRegion].joined(separator: "-")
+        }
+        /// The fewest parts that fill in to the same maximal identifier ("en-Latn-US" is "en",
+        /// "zh-Hant-TW" "zh-TW").
+        public var minimalIdentifier: String {
+            let maximal = maximalIdentifier
+            guard let code = languageCode?.identifier.lowercased(), Locale._likelySubtags[code] != nil else { return _givenIdentifier }
+            for candidate in [Language(languageCode: LanguageCode(code)), Language(languageCode: LanguageCode(code), region: region),
+                              Language(languageCode: LanguageCode(code), script: script)]
+            where candidate.maximalIdentifier == maximal {
+                return candidate._givenIdentifier
+            }
+            return _givenIdentifier
+        }
         public var components: Components { Components(languageCode: languageCode, script: script, region: region) }
         /// The language's parent: none is known here.
         public var parent: Language? { nil }
         public func hasCommonParent(with language: Language) -> Bool { languageCode == language.languageCode }
-        public func isEquivalent(to language: Language) -> Bool { self == language }
+        /// Whether the two fill in to the same language, script and region ("en" and "en-US").
+        public func isEquivalent(to language: Language) -> Bool { self == language || maximalIdentifier == language.maximalIdentifier }
         /// Which way the language's characters run: right to left for the Arabic, Hebrew, Thaana,
         /// Syriac and N'Ko scripts and the languages written in them, else left to right.
         public var characterDirection: LanguageDirection {
@@ -783,6 +808,31 @@ extension Locale {
 
     /// The locale's language, with its script and region.
     public var language: Language { Language(identifier: identifier) }
+
+    /// CLDR's likely script and region for common languages.
+    static let _likelySubtags: [String: (script: String, region: String)] = {
+        let table = """
+        af Latn ZA, am Ethi ET, ar Arab EG, az Latn AZ, be Cyrl BY, bg Cyrl BG, bn Beng BD, bs Latn BA, ca Latn ES, cs Latn CZ,
+        cy Latn GB, da Latn DK, de Latn DE, el Grek GR, en Latn US, es Latn ES, et Latn EE, eu Latn ES, fa Arab IR, fi Latn FI,
+        fil Latn PH, fr Latn FR, ga Latn IE, gl Latn ES, gu Gujr IN, he Hebr IL, hi Deva IN, hr Latn HR, hu Latn HU, hy Armn AM,
+        id Latn ID, is Latn IS, it Latn IT, ja Jpan JP, ka Geor GE, kk Cyrl KZ, km Khmr KH, kn Knda IN, ko Kore KR, lo Laoo LA,
+        lt Latn LT, lv Latn LV, mk Cyrl MK, ml Mlym IN, mn Cyrl MN, mr Deva IN, ms Latn MY, my Mymr MM, nb Latn NO, ne Deva NP,
+        nl Latn NL, no Latn NO, pa Guru IN, pl Latn PL, pt Latn BR, ro Latn RO, ru Cyrl RU, si Sinh LK, sk Latn SK, sl Latn SI,
+        sq Latn AL, sr Cyrl RS, sv Latn SE, sw Latn TZ, ta Taml IN, te Telu IN, th Thai TH, tl Latn PH, tr Latn TR, uk Cyrl UA,
+        ur Arab PK, uz Latn UZ, vi Latn VN, yue Hant HK, zh Hans CN, zu Latn ZA
+        """
+        var result: [String: (script: String, region: String)] = [:]
+        for entry in table.split(separator: ",") {
+            let parts = entry.split(separator: " ").map(String.init)
+            if parts.count == 3 { result[parts[0]] = (parts[1], parts[2]) }
+        }
+        return result
+    }()
+
+    /// Where a language written in a script other than its likely one is most likely used.
+    static let _likelyRegionByScript: [String: String] = [
+        "zh-Hant": "TW", "sr-Latn": "RS", "pa-Arab": "PK", "uz-Cyrl": "UZ", "uz-Arab": "AF", "az-Cyrl": "AZ", "ms-Arab": "MY", "bs-Cyrl": "BA",
+    ]
 
     /// Which way a language's characters or lines run, with Apple's raw values.
     public enum LanguageDirection: UInt, Sendable {
