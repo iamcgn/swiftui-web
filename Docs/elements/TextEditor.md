@@ -112,14 +112,33 @@ Chromium on this Mac, a fresh build, Canvas2D and WebGL (forced, on the GPU) ali
 `dark/disabled-inputs` 0.24 %; frames exact. Not measured: WebKit, Firefox, a Linux browser
 (CI compares these fixtures' pixels on the Mac only). iOS is unchanged (the body font).
 
+## The iOS text view's lines (iOS 27.2, 2026-12-29)
+
+`ios/texteditor/lines` and `ios/texteditor/styles` (two identical captures each; 24 editors of
+two or three lines, read from the ink rows):
+
+| Editor | Line, baseline under the frame's top |
+|---|---|
+| no font | the body font: lines 26 apart, the first baseline 26.5 down (the 8 pt container inset plus the body's 18.5); `bold()`, `italic()`, `monospaced()`, `fontDesign(.serif)` change the face, not the lines; `lineSpacing(6)` makes 32 |
+| a text style | its pitch and baseline of the font table under the inset (title 42 and 39.5, title 2 34, headline 26, subheadline 23, callout 25, footnote 21), except four that sit half a point lower (large title, title 3, caption, caption 2) and the large title's lines, 48.5 apart |
+| `.system(size:)` | the font's own unrounded line: 13 pt 15.5 apart with the baseline 20.4 down, 17 pt 20.3 and 24.2, 24 pt 28.6 and 30.9 |
+| `.system(size: 17, design: .serif)` | the same ratios (20.3 and 24.2) |
+
+It drew every font at a pitch of 0.955 of its size (16 for the body font) from a top gap
+measured for one body line only. Tier C: `ios/texteditor/lines` 0.23 %, `styles` 0.23 %;
+`ios/controls/disabled-inputs` and `ios/dark/disabled-inputs` unchanged (0.05 %, 0.06 %). What
+is left in the two fixtures is open: a named family keeps the earlier factors (Helvetica 17:
+Apple's lines 19.5 apart with the cap top 12 down, ours 2.5 lower; Helvetica 12: 13.5 and 11),
+and the large title's second line is half a point off (Apple's tops 49.5 apart, bottoms 48.5).
+
 ## Not yet covered
 
 The caret inside the text natively, `writingToolsBehavior`,
 the Replace row's looks, scroll indicators of the editor, the unverified ideal size, the top gap
-for fonts other than 13 and 22 pt.
+on iOS for named families and the serif design at a fixed size.
 
 2026-12-26 (`dark/disabled-inputs`, `ios/controls/disabled-inputs`, `ios/dark/disabled-inputs`
 `editor`): in dark the ground is (30, 30, 30) on macOS and black on iOS, the text white (it was
 white ground and black text). iOS: the body text's cap top is 14.5 below the frame's top
-(`textEditorTopGap`), 5 in from the side; other font sizes and the line pitch are not measured.
+(`textEditorTopGap`), 5 in from the side; the other fonts and the line pitch were measured on 2026-12-29 (above).
 A disabled editor looks like an enabled one on both platforms.

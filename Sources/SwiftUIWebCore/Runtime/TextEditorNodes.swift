@@ -27,15 +27,16 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
         guard PlatformMetrics.textEditorTextKitLines else {
             return (environment.font ?? environment.platformProfile.defaultFont).resolve(in: environment)
         }
-        if environment.font != nil {
-            // A font of the environment takes the environment's traits as a text does.
+        guard environment.font == nil, let defaultFamily = PlatformMetrics.textEditorDefaultFamily else {
+            // A font of the environment (and iOS's body font, the text view's default there)
+            // takes the environment's traits as a text does.
             var resolved = environment._resolvedFont
             if environment._italicTrait { resolved.italic = true }
             if resolved.family == "system", let design = environment._fontDesign { resolved.family = Font.Design._familyName(design) }
             if environment._monospacedTrait, resolved.family.hasPrefix("system") { resolved.family = "system-monospaced" }
             return resolved
         }
-        // No font: AppKit's default, which the traits turn into other faces (read from the
+        // No font on macOS: AppKit's default, which the traits turn into other faces (read from the
         // text view, macOS 27.0.1): a design is the system font's at the same 12 pt,
         // `monospaced()` is Menlo (bold, but neither light nor italic), and Helvetica has a
         // light, a regular and a bold face only.
@@ -54,7 +55,7 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
             resolved.italic = environment._italicTrait && design == .serif
             return resolved
         }
-        resolved = Font.custom(PlatformMetrics.textEditorDefaultFamily, size: size).resolve(in: environment)
+        resolved = Font.custom(defaultFamily, size: size).resolve(in: environment)
         resolved.weight = bold ? .bold : light ? .light : .regular
         resolved.italic = environment._italicTrait
         return resolved
@@ -67,13 +68,17 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
     private var textKitLine: (baseline: CGFloat, height: CGFloat)? {
         guard PlatformMetrics.textEditorTextKitLines else { return nil }
         let font = resolvedFont
-        if font.textStyle != nil, font.family.hasPrefix("system") {
+        // AppKit's text view rounds the ascent and the descent to whole points; UIKit's does not.
+        func whole(_ value: CGFloat) -> CGFloat { PlatformMetrics.textEditorRoundsLines ? value.rounded() : value }
+        let top = PlatformMetrics.textEditorTopInset
+        if let style = font.textStyle, font.family.hasPrefix("system") {
+            if let measured = PlatformMetrics.textEditorStyleLines[style] { return (top + measured.baseline, measured.height) }
             let metrics = environment.platformProfile.systemFontMetrics(for: font)
-            return (metrics.baseline.rounded(), metrics.linePitch)
+            return (top + whole(metrics.baseline), metrics.linePitch)
         }
         guard let ratios = PlatformMetrics.textEditorFaceRatios[font.family] else { return nil }
-        let ascent = (font.size * ratios.ascent).rounded()
-        return (ascent, ascent + (font.size * ratios.descent).rounded())
+        let ascent = whole(font.size * ratios.ascent)
+        return (top + ascent, ascent + whole(font.size * ratios.descent))
     }
 
     /// The distance between baselines: the text view's line height for the font, plus the

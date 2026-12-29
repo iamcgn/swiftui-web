@@ -648,7 +648,10 @@ extension PlatformMetrics {
     package static var clockCapRadius: CGFloat { current.clockCapRadius }
     package static var textEditorInset: CGFloat { current.textEditorInset }
     package static var textEditorTextKitLines: Bool { current.textEditorTextKitLines }
-    package static var textEditorDefaultFamily: String { current.textEditorDefaultFamily }
+    package static var textEditorRoundsLines: Bool { current.textEditorRoundsLines }
+    package static var textEditorStyleLines: [FontTextStyle: (baseline: CGFloat, height: CGFloat)] { current.textEditorStyleLines }
+    package static var textEditorTopInset: CGFloat { current.textEditorTopInset }
+    package static var textEditorDefaultFamily: String? { current.textEditorDefaultFamily }
     package static var textEditorDefaultSize: CGFloat { current.textEditorDefaultSize }
     package static var textEditorMonospacedFamily: String { current.textEditorMonospacedFamily }
     package static var textEditorFaceRatios: [String: (ascent: CGFloat, descent: CGFloat)] { current.textEditorFaceRatios }

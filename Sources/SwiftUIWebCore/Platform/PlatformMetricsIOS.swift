@@ -115,7 +115,14 @@ extension PlatformMetricsTable {
         t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
         t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
-        t.textEditorTextKitLines = false                                // the UITextView's font is the body font
+        // ios/texteditor/lines (iOS 27.2): the UITextView's font is the body font; a text style's line is its pitch (body 26, title 42, caption 19)
+        // with the baseline its own under the 8 pt container inset (body 26.5 down); a system font's line is the font's own, unrounded (17 pt: 20.29, baseline 24.19 down).
+        t.textEditorDefaultFamily = nil
+        t.textEditorRoundsLines = false
+        t.textEditorTopInset = 8
+        // ios/texteditor/styles: four styles sit half a point lower than their table baseline, and the large title's lines are 48.5 apart.
+        t.textEditorStyleLines = [.largeTitle: (37, 48.5), .title3: (21.5, 29), .caption: (13.5, 19), .caption2: (12.5, 16)]
+        t.textEditorFaceRatios = ["system": (0.9521, 0.2412), "system-rounded": (0.9521, 0.2412), "system-monospaced": (0.9521, 0.2412), "system-serif": (0.9521, 0.2412)]
         t.textEditorBaseSize = 17
         t.textEditorTopGap = 14.5                                       // ios/controls/disabled-inputs `editor`: the body cap top 14.5 below the frame's (other sizes unverified)
         t.textFieldPlainDrawOffset = 1                                  // iOS 27.2: the glyphs' cap top 7 below the frame's top, not 6

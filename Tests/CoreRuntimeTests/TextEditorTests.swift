@@ -82,6 +82,39 @@ import SwiftUIWebHeadless
         #expect(line(TextEditor(text: empty).font(.caption).lineSpacing(4)) == "system 10 400 11/20")
     }
 
+    /// The iOS text view's lines (`ios/texteditor/lines`, `ios/texteditor/styles`; iOS 27.2).
+    @Test func linesOnIOS() {
+        func line<V: View>(_ view: V) -> String {
+            var environment = EnvironmentValues()
+            environment.platformProfile = .iOS
+            let r = Runtime(environment: environment)
+            r.textEngine = MonospaceTextEngine()
+            r.mount(view.frame(width: 200, height: 100))
+            r.layout(in: CGSize(width: 320, height: 200))
+            let node = r.root.descendants(where: { $0 is TextEditorNode }).first as! TextEditorNode
+            // The node's metrics are the iOS table's while the runtime lays out and paints; here too.
+            let previous = PlatformMetrics.current
+            PlatformMetrics.current = .iOS
+            defer { PlatformMetrics.current = previous }
+            let font = node.semantics.textInput!.font
+            return "\(font.family) \(Int(font.size)) \(font.weight)\(font.italic ? " italic" : "") \((node.firstBaseline * 10).rounded() / 10)/\((node.linePitch * 10).rounded() / 10)"
+        }
+        let empty = Binding.constant("")
+        // The body font under the 8 pt container inset; the traits change the face, not the lines.
+        #expect(line(TextEditor(text: empty)) == "system 17 400 26.5/26.0")
+        #expect(line(TextEditor(text: empty).bold().italic()) == "system 17 600 italic 26.5/26.0")
+        #expect(line(TextEditor(text: empty).monospaced()) == "system-monospaced 17 400 26.5/26.0")
+        #expect(line(TextEditor(text: empty).lineSpacing(6)) == "system 17 400 26.5/32.0")
+        // Text styles: the table's pitch and baseline, four of them half a point lower.
+        #expect(line(TextEditor(text: empty).font(.title)) == "system 28 400 39.5/42.0")
+        #expect(line(TextEditor(text: empty).font(.footnote)) == "system 13 400 22.0/21.0")
+        #expect(line(TextEditor(text: empty).font(.caption)) == "system 12 400 21.5/19.0")
+        #expect(line(TextEditor(text: empty).font(.largeTitle)) == "system 34 400 45.0/48.5")
+        // A fixed size: the font's own unrounded line.
+        #expect(line(TextEditor(text: empty).font(.system(size: 17))) == "system 17 400 24.2/20.3")
+        #expect(line(TextEditor(text: empty).font(.system(size: 13))) == "system 13 400 20.4/15.5")
+    }
+
     @Test func stylesAndSpacing() {
         let r = runtime(VStack(spacing: 8) {
             TextEditor(text: .constant("Hello")).scrollContentBackground(.hidden).frame(height: 40)._probe("hidden")

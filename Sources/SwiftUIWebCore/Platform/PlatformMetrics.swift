@@ -844,7 +844,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // TextEditor (macOS 26.2: fixtures texteditor/*, Docs/elements/TextEditor.md)
     package var textEditorInset: CGFloat = 5                          // the text view's line fragment padding
     package var textEditorTextKitLines = true                         // macOS: the text view's own default font, and each line the font's rounded ascent plus rounded descent and leading (TextKit); false (iOS) keeps the factors below
-    package var textEditorDefaultFamily: String = "Helvetica"               // macOS 27.0.1: with no font in the environment the NSTextView keeps AppKit's default, Helvetica 12 (read from the text view; texteditor/basic)
+    package var textEditorRoundsLines = true                          // AppKit: whole-point ascents and descents; UIKit: the font's own
+    package var textEditorStyleLines: [FontTextStyle: (baseline: CGFloat, height: CGFloat)] = [:]   // text styles whose line in the text view is not the font table's (iOS)
+    package var textEditorTopInset: CGFloat = 0                       // iOS: the text view's 8 pt container inset
+    package var textEditorDefaultFamily: String? = "Helvetica"               // macOS 27.0.1: with no font in the environment the NSTextView keeps AppKit's default, Helvetica 12 (read from the text view; texteditor/basic)
     package var textEditorDefaultSize: CGFloat = 12
     package var textEditorMonospacedFamily: String = "Menlo"               // ... and `monospaced()` makes that Menlo 12
     /// A face's ascent and its descent with leading as shares of the size (Core Text, macOS 27.0.1).
