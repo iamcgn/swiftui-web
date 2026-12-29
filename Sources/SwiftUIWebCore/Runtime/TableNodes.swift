@@ -59,6 +59,37 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         }
         for (key, node) in cells where kept[key] == nil { node.unmount() }
         cells = kept
+        measureRows()
+    }
+
+    /// Where every row starts below the first one's top, how tall it is and whether it is
+    /// banded (table/sections, macOS 27.0.1): a section's header row is 28 tall and stands 20
+    /// below the rows before it; the rows under a header band anew, the first one banded unless
+    /// the header is the table's first row; rows outside a section carry the bands on.
+    private var rowTops: [CGFloat] = []
+    private var rowHeights: [CGFloat] = []
+    private var rowBanded: [Bool] = []
+    private var rowsHeight: CGFloat = 0
+    /// Whether the first empty slot after the rows is banded.
+    private var tailBanded = false
+
+    private func measureRows() {
+        rowTops = []; rowHeights = []; rowBanded = []
+        var y: CGFloat = 0, banded = false
+        for (index, row) in view.rows.enumerated() {
+            if row.isHeader {
+                if index > 0 { y += PlatformMetrics.tableSectionSpacing }
+                rowTops.append(y); rowHeights.append(PlatformMetrics.tableSectionHeaderHeight); rowBanded.append(false)
+                y += PlatformMetrics.tableSectionHeaderHeight
+                banded = index > 0
+            } else {
+                rowTops.append(y); rowHeights.append(PlatformMetrics.tableRowHeight); rowBanded.append(banded)
+                y += PlatformMetrics.tableRowHeight
+                banded.toggle()
+            }
+        }
+        rowsHeight = y
+        tailBanded = banded
     }
 
     // MARK: Geometry
@@ -165,7 +196,12 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
     /// A row's frame in the table's content space (unscrolled).
     package func rowFrame(_ index: Int) -> CGRect {
         let aligned = aligned
-        return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + CGFloat(index) * PlatformMetrics.tableRowHeight, width: aligned.width, height: PlatformMetrics.tableRowHeight)
+        guard index < rowTops.count else {
+            // The empty slots after the last row.
+            return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + rowsHeight + CGFloat(index - rowTops.count) * PlatformMetrics.tableRowHeight,
+                          width: aligned.width, height: PlatformMetrics.tableRowHeight)
+        }
+        return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + rowTops[index], width: aligned.width, height: rowHeights[index])
     }
 
     /// A row's frame as shown: scrolled by the content offset.
@@ -181,7 +217,7 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
     /// The rows' total height and the columns' total width (for scrolling).
     private var contentSize: CGSize {
         CGSize(width: (columnFrames.last.map { $0.maxX } ?? 0) + trailingMargin,
-               height: rowsTop + CGFloat(view.rows.count) * PlatformMetrics.tableRowHeight)
+               height: rowsTop + rowsHeight)
     }
 
     private func clampOffset() {
@@ -195,6 +231,18 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         clampOffset()
         for (rowIndex, row) in view.rows.enumerated() {
             let rowFrame = visibleRowFrame(rowIndex)
+            if row.isHeader {
+                // The header's text starts where the first column's does, its baseline 18 down.
+                guard let cell = cells[CellKey(row: row.id, column: 0)] else { continue }
+                let x = aligned.minX - contentOffset.x + PlatformMetrics.tableSectionHeaderInset
+                let width = max(0, aligned.width - 2 * PlatformMetrics.tableSectionHeaderInset)
+                for node in cell.layoutChildren {
+                    let dimensions = node.dimensions(in: ProposedViewSize(width: width, height: nil))
+                    node.place(at: CGPoint(x: x, y: rowFrame.minY + PlatformMetrics.tableSectionHeaderBaseline - dimensions[VerticalAlignment.firstTextBaseline]),
+                               anchor: .topLeading, proposal: ProposedViewSize(width: width, height: dimensions.height), by: self)
+                }
+                continue
+            }
             for column in row.cells.indices where column < columnFrames.count {
                 guard let cell = cells[CellKey(row: row.id, column: column)] else { continue }
                 let columnFrame = visibleColumnFrame(column)
@@ -250,10 +298,10 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                 let selected = index < view.rows.count && (view.selection?.isSelected(view.rows[index].id) ?? false)
                 if selected {
                     list.append(.fillRRect(row, cornerRadius: PlatformMetrics.tableBandCornerRadius, black(PlatformMetrics.tableSelectionAlpha)))
-                } else if options.bands, index % 2 == 1 {
+                } else if options.bands, index < rowBanded.count ? rowBanded[index] : ((index - rowBanded.count) % 2 == 0) == tailBanded {
                     list.append(.fillRRect(row, cornerRadius: PlatformMetrics.tableBandCornerRadius, black(PlatformMetrics.tableBandAlpha)))
                 }
-                if options.bordered, index < view.rows.count {
+                if options.bordered, index < view.rows.count, !view.rows[index].isHeader {
                     let separator = context.absoluteRect(CGRect(x: aligned.minX, y: rowFrame.maxY - 1, width: aligned.width, height: 1))
                     list.append(.fillRect(separator, black(PlatformMetrics.tableSeparatorAlpha)))
                 }

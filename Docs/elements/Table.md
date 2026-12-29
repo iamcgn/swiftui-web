@@ -106,6 +106,25 @@ Tier B: frames exact in Chromium and WebKit; Firefox's hinting shifts "Above" in
 ≤ 0.57 %. `TableTests` cover the width regimes, the painted header, dividers and bands, selection
 by press and keys, and sorting by header presses.
 
+## Sections of rows (macOS 27.0.1, `table/sections`, `table/section-bands`, `table/section-rows`, `table/section-plain`, 2026-12-29)
+
+`Section` in a table's rows draws its header as a row of its own; ours drew none. Four goldens
+(two identical captures each): two sections from the table's top; four sections of one, two,
+one and three rows; rows between and after sections; and a section without a header.
+
+| | Apple |
+|---|---|
+| Header row | 28 tall; the first from the rows' top (33), a later one 20 below the rows before it (48 from the last row's bottom to the next row's top) |
+| Title | 11 pt semibold in the secondary colour ((128, 128, 128) over white): "Red" has 309.6 summed levels of ink scaled to black where Core Text's 11 pt semibold renders 308.6, "Yellow" 450.8 against 449.1; its ink starts at 17, the first column's text at 16.5; its baseline is 18 below the header row's top |
+| Rows | 24 tall as elsewhere, the cells where they are without sections |
+| Bands | the rows under the table's top header are banded from the second, as a table without sections; the rows under every later header from the first; rows that follow a section outside one stand directly under it and carry its bands on; the empty slots after the last row carry them on too |
+| A section without a header | its rows follow the rows before them without a gap and carry their bands on (`table/section-plain`) |
+
+Ours: the table keeps a top, a height and a band for every row (`TableNode.measureRows`); a
+header row holds the section's header view in the title's font and colour, is never selected,
+and a press or the arrow keys pass over it. Tier C: all four 0.00 %. Open: a section whose
+rows are empty shows no header (not captured), a footer, and a custom header view's own height.
+
 ## Not yet covered
 
 The focused (accent) selection, column customisation, the level indent of expanded outline

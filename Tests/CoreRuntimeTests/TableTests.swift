@@ -27,6 +27,12 @@ import SwiftUIWebHeadless
             entries[RecordedTextEngine.key(font: Self.system11, width: nil, string: word)] = .init(width: width - 4, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
             entries[RecordedTextEngine.key(font: Self.bold11, width: nil, string: word)] = .init(width: width - 2, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
         }
+        // A section's title: the subheadline style, semibold, measured across the table.
+        for (word, width) in [("Fruit", 28.0), ("More", 27.0)] {
+            for proposed in ["328.0", "0.0", ""] {
+                entries["style:subheadline:w600|\(proposed)|\(word)"] = .init(width: width, height: 13, firstBaseline: 10.5, lastBaseline: 10.5)
+            }
+        }
         let runtime = Runtime()
         runtime.textEngine = RecordedTextEngine(entries: entries)
         runtime.mount(view)
@@ -277,6 +283,21 @@ import SwiftUIWebHeadless
     @Test func titledSectionsOfRows() {
         let r = runtime(_TitledSectionFruits())
         #expect(r.probeFrames["name1"] != nil && r.probeFrames["name2"] != nil && r.probeFrames["name3"] != nil)
+        // table/sections (macOS 27.0.1): a header row is 28 tall, the first from the rows' top
+        // (33), a later one 20 below the rows before it; the rows under the top header band
+        // from the second, those under a later header from the first.
+        guard let table = r.root.descendants(where: { $0 is TableNode }).first as? TableNode else { Issue.record("no table"); return }
+        #expect(table.view.rows.map(\.isHeader) == [true, false, false, false, true, false, false, false])
+        #expect(table.rowFrame(0).minY == 33 && table.rowFrame(0).height == 28)
+        #expect(table.rowFrame(1).minY == 61 && table.rowFrame(3).maxY == 133)
+        #expect(table.rowFrame(4).minY == 153 && table.rowFrame(5).minY == 181)
+        let painted = commands(r)
+        #expect(painted.contains { $0.hasPrefix("fillRRect(10, 85, 340, 24) r=6 #000000") })
+        #expect(!painted.contains { $0.hasPrefix("fillRRect(10, 61, 340, 24)") } && !painted.contains { $0.hasPrefix("fillRRect(10, 33, ") })
+        #expect(painted.contains { $0.hasPrefix("fillRRect(10, 181, 340, 24) r=6 #000000") } && !painted.contains { $0.hasPrefix("fillRRect(10, 153, ") })
+        // The title: where the first column's text starts, its baseline 18 below the row's top.
+        #expect(painted.contains { $0.hasPrefix("drawText(\"Fruit\"") && $0.contains(" at 16,51 ") }, "\(painted.filter { $0.hasPrefix("drawText(") })")
+        // A press on a header row selects nothing.
         let list = List { Section("Fruit") { Text("Apple") } }
         _ = list
     }

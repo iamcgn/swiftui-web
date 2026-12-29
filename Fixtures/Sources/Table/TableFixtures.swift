@@ -172,5 +172,69 @@ public enum TableFixtures {
         .probe("outline")
     }
 
-    public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline]
+    /// Sections of rows: two titled sections, the first at the table's top.
+    public static let sections = Fixture("table/sections", size: CGSize(width: 360, height: 260)) {
+        Table(of: TableFruit.self) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color).probe("color\(fruit.id)") }
+            TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
+        } rows: {
+            Section("Red") {
+                TableRow(fruits[0])
+                TableRow(fruits[2])
+            }
+            Section("Yellow") {
+                TableRow(fruits[1])
+            }
+        }
+        .probe("table")
+    }
+
+    static let more = [TableFruit(id: 4, name: "Apple", color: "Red", count: 12), TableFruit(id: 5, name: "Cherry", color: "Red", count: 3),
+                       TableFruit(id: 6, name: "Banana", color: "Yellow", count: 40), TableFruit(id: 7, name: "Banana", color: "Red", count: 3)]
+    /// Four sections of one, two, one and three rows: every section after the first bands anew.
+    public static let sectionBands = Fixture("table/section-bands", size: CGSize(width: 360, height: 400)) {
+        Table(of: TableFruit.self) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color).probe("color\(fruit.id)") }
+            TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
+        } rows: {
+            Section("Red") { TableRow(fruits[0]) }
+            Section("Yellow") { TableRow(fruits[1]); TableRow(more[0]) }
+            Section("Red") { TableRow(fruits[2]) }
+            Section("Yellow") { TableRow(more[1]); TableRow(more[2]); TableRow(more[3]) }
+        }
+        .probe("table")
+    }
+    /// Rows between sections: they follow a section without a gap and carry its bands on.
+    public static let sectionRows = Fixture("table/section-rows", size: CGSize(width: 360, height: 400)) {
+        Table(of: TableFruit.self) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color).probe("color\(fruit.id)") }
+            TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
+        } rows: {
+            Section("Red") { TableRow(fruits[0]); TableRow(fruits[2]); TableRow(more[0]) }
+            Section("Yellow") { TableRow(fruits[1]) }
+            TableRow(more[1])
+            TableRow(more[2])
+            Section("Red") { TableRow(more[3]) }
+        }
+        .probe("table")
+    }
+    /// A section without a header: its rows follow the rows before them and carry their bands on.
+    public static let sectionPlain = Fixture("table/section-plain", size: CGSize(width: 360, height: 400)) {
+        Table(of: TableFruit.self) {
+            TableColumn("Name", value: \.name)
+            TableColumn("Color") { fruit in Text(fruit.color).probe("color\(fruit.id)") }
+            TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
+        } rows: {
+            TableRow(fruits[0])
+            Section("Yellow") { TableRow(fruits[1]); TableRow(more[0]); TableRow(more[2]) }
+            Section { TableRow(fruits[2]); TableRow(more[1]) }
+            Section("Red") { TableRow(more[3]) }
+        }
+        .probe("table")
+    }
+
+    public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline, sections, sectionBands, sectionRows, sectionPlain]
 }

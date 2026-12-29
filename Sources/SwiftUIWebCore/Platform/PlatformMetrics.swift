@@ -869,6 +869,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tableDividerInset: CGFloat = 6                       // the dividers run from 6 to 22
     package var tableRowsTop: CGFloat = 5                            // rows start 33 down
     package var tableRowHeight: CGFloat = 24
+    package var tableSectionHeaderHeight: CGFloat = 28              // a section's header row (table/sections, macOS 27.0.1)
+    package var tableSectionSpacing: CGFloat = 20                   // above it, unless it is the table's first row
+    package var tableSectionHeaderBaseline: CGFloat = 18            // the title's baseline below the header row's top
+    package var tableSectionHeaderInset: CGFloat = 16               // the title starts where the first column's text does
     package var tableCellInset: CGFloat = 8                          // a cell's leading inset in its column
     package var tableCellTrailingInset: CGFloat = 6                  // NSTableColumn.width = the SwiftUI width + 14
     package var tableIntercellSpacing: CGFloat = 3                   // between columns; the divider is its last point

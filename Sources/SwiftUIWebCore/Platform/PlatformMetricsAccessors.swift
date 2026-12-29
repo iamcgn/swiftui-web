@@ -667,6 +667,10 @@ extension PlatformMetrics {
     package static var tableDividerInset: CGFloat { current.tableDividerInset }
     package static var tableRowsTop: CGFloat { current.tableRowsTop }
     package static var tableRowHeight: CGFloat { current.tableRowHeight }
+    package static var tableSectionHeaderHeight: CGFloat { current.tableSectionHeaderHeight }
+    package static var tableSectionSpacing: CGFloat { current.tableSectionSpacing }
+    package static var tableSectionHeaderBaseline: CGFloat { current.tableSectionHeaderBaseline }
+    package static var tableSectionHeaderInset: CGFloat { current.tableSectionHeaderInset }
     package static var tableCellInset: CGFloat { current.tableCellInset }
     package static var tableCellTrailingInset: CGFloat { current.tableCellTrailingInset }
     package static var tableIntercellSpacing: CGFloat { current.tableIntercellSpacing }
