@@ -32,6 +32,9 @@ open class CATiledLayer: CALayer {
 
     /// The tiles drawn since the drawing last started again.
     var drawnTiles: Set<Tile> = []
+    /// The tile size in points those tiles were drawn at. A new scale or tile size makes a new
+    /// grid, so what was drawn on the old one is dropped rather than mixed in (issue 1381).
+    var drawnTileGrid: CGSize?
 
     public required init() { super.init() }
 
@@ -86,6 +89,7 @@ open class CATiledLayer: CALayer {
     /// Records each visible tile not drawn yet, clipped to it, with `draw` drawing it.
     /// Returns the recorder, nil when every visible tile is already drawn.
     func recordMissingTiles(scale: CGFloat, _ draw: (UIGraphicsRecordingContext, CGRect) -> Void) -> UIGraphicsRecordingContext? {
+        drawnTileGrid = tilePoints(scale: scale)
         let missing = visibleTiles(scale: scale).filter { !drawnTiles.contains($0.tile) }
         guard !missing.isEmpty else { return nil }
         let recorder = UIGraphicsRecordingContext(origin: .zero, scale: scale)
@@ -111,6 +115,10 @@ open class CATiledLayer: CALayer {
     /// Adds the tiles that have come into view since the last paint (each paint asks).
     func drawMissingTiles() {
         guard view == nil else { return }
+        if let grid = drawnTileGrid, grid != tilePoints(scale: contentsScale) {
+            drawnTiles = []
+            drawnContent = nil
+        }
         if drawnContent == nil, needsDisplay() { return }   // the next display draws them all
         if visibleTiles(scale: contentsScale).contains(where: { !drawnTiles.contains($0.tile) }) {
             delegate?.layerWillDraw(self)
@@ -133,6 +141,7 @@ extension UIView {
         let style = traitCollection.userInterfaceStyle
         var cache = drawingCache
         if let current = cache, current.scale != scale || current.style != style { cache = nil }
+        if let grid = tiled.drawnTileGrid, grid != tiled.tilePoints(scale: scale) { cache = nil }
         if cache == nil { tiled.drawnTiles = [] }
         let traits = UITraitCollection.current
         UITraitCollection.current = traitCollection

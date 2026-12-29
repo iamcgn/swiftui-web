@@ -207,7 +207,9 @@ masks to its bounds (a scroll view, for example). When scrolling brings another 
 view, that tile is drawn the next time the layer paints, and the tiles already drawn are kept.
 `setNeedsDisplay` throws them all away and draws the visible tiles again. So does changing
 the tiled layer's own position, bounds or transform, which iOS would only move: the picture
-is the same, it just costs a redraw.
+is the same, it just costs a redraw. A new `contentsScale` or `tileSize` makes a new grid of
+tiles, so the tiles drawn on the old grid are dropped and the visible ones drawn again at the
+new size (2026-12-29).
 
 On iOS the tiles are drawn on background threads and fade in over `fadeDuration()` (0.25 s).
 Here they're drawn at once, on the main thread, and show without fading. The drawing is
