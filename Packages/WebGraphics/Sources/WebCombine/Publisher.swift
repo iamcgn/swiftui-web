@@ -228,13 +228,22 @@ public final class CurrentValueSubject<Output, Failure: Error>: Subject, @unchec
         didSet { subscribers.send(value) }
     }
     public init(_ value: Output) { self.value = value }
-    public func send(_ value: Output) { self.value = value }
+    /// Sets the value and sends it; after the subject has completed it changes nothing, though
+    /// assigning `value` still does, as Combine's (#1041).
+    public func send(_ value: Output) {
+        guard subscribers.completion == nil else { return }
+        self.value = value
+    }
     public func send(completion: Subscribers.Completion<Failure>) { subscribers.send(completion: completion) }
 
+    /// The subscriber is added before the current value goes to it, so a value it writes while
+    /// hearing that one reaches it too (#1040).
     @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                       _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-        if subscribers.completion == nil { receive(value) }
-        return subscribers.add(receive, complete)
+        guard subscribers.completion == nil else { return subscribers.add(receive, complete) }
+        let subscription = subscribers.add(receive, complete)
+        receive(value)
+        return subscription
     }
 }
 
@@ -260,9 +269,11 @@ extension Published.Publisher: Publisher {
     /// property's writes; `$property` from inside the object).
     @MainActor public func _subscribe(_ receive: @escaping @MainActor (Value) -> Void,
                                       _ complete: @escaping @MainActor (Subscribers.Completion<Never>) -> Void) -> AnyCancellable {
-        guard let read = read, let changes = changes else { return AnyCancellable {} }
-        receive(read())
-        return changes.subscribers.add(receive, complete)
+        guard let changes else { return AnyCancellable {} }
+        // Added first, so a write made while hearing the current value reaches it (#1040).
+        let subscription = changes.subscribers.add(receive, complete)
+        receive(changes.current)
+        return subscription
     }
 }
 
