@@ -499,6 +499,13 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, .system(size: 12, weight: "regular", design: "default")))
         }
         for word in ["A", "B", "C", "D"] { requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"))) }
+        // gauge/ring-values, gauge/accessory: a ring's value is one line fitted to 40.5 (24 pt medium; 25 pt in a capacity ring).
+        for size: CGFloat in [24, 25] {
+            for word in ["5", "40", "30", "100", "1000", "88888", "888888888"] {
+                requests.append(TextMetricRequest(word, .system(size: size, weight: "medium", design: "default")))
+                requests.append(TextMetricRequest(word, .system(size: size, weight: "medium", design: "default"), width: 40.5, options: .init(lineLimit: 1, minimumScaleFactor: 0.1)))
+            }
+        }
         // dark/chrome: the circular gauge's 11 pt label proposed the stack's width.
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default")))
         requests.append(TextMetricRequest("Battery", .system(size: 11, weight: "regular", design: "default"), width: 360))
@@ -1055,6 +1062,11 @@ extension TextMetricsRequests {
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .style("caption"))) }
         for string in ["40", "0", "100"] { requests.append(TextMetricRequest(string, .system(size: 17, weight: "semibold", design: "rounded"))) }
         for string in ["40", "30"] { requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"))) }
+        // ios/gauge/ring-values: a ring's value is one line fitted to 40.5.
+        for string in ["5", "40", "30", "100", "1000", "88888", "888888888"] {
+            requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default")))
+            requests.append(TextMetricRequest(string, .system(size: 24, weight: "medium", design: "default"), width: 40.5, options: .init(lineLimit: 1, minimumScaleFactor: 0.1)))
+        }
         for string in ["0", "100", "A", "D"] { requests.append(TextMetricRequest(string, .system(size: 11, weight: "medium", design: "default"))) }
         // ios/color/accent, ios/dark/accent: the segmented control's titles
         requests.append(TextMetricRequest("One", .system(size: 13, weight: "semibold", design: "default")))
