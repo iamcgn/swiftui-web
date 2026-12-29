@@ -297,8 +297,15 @@ legend, and the legend sat 1.5 pt lower in a 13 pt row (7.04 % of this picture o
 `charts/line` went from 1.46 % to 0.50 %).
 
 An axis of whole-number values (`Int`) is marked at whole numbers by Swift Charts (0, 1, 2),
-as ours is since `charts/int-axis`. Open, seen in this picture: the symbols' soft corners are approximate
-(the triangle's and diamond's are square in ours). Not measured: the pentagon. Legends of two scales and legends that wrap are in
+as ours is since `charts/int-axis`. The symbols' outlines are Swift Charts' own since 2026-12-29:
+`BasicChartSymbolShape.path(in:)` was asked for each of the seven in a unit box and ours holds
+those paths (soft corners on the triangle, diamond and pentagon, which were square in ours;
+in a longer rectangle the symbol sits in the centred square). `charts/line-symbols` went from
+1.81 % to 1.29 %, `legend-scales` 0.41 → 0.26, `line-symbol-forms` 0.24 → 0.15, `legend-mixes`
+0.47 → 0.42, `legend-wraps` 0.82 → 0.77, `small-forms` 0.33 → 0.27; no other chart picture
+moved. Not applied: Swift Charts answers the same `perceptualUnitRect` for all eight basic
+symbols (−0.0642, −0.0642, 1.1284 × 1.1284); ours keeps its own, which sizes stroked symbols.
+On an iPhone the same paths bring `ios/charts/symbols` from 0.57 % to 0.02 %. Legends of two scales and legends that wrap are in
 `charts/legend-wraps`, below.
 
 ## The legend's places (macOS 27.0.1, `charts/legend-sides`, 2026-12-25)

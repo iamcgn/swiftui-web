@@ -511,59 +511,40 @@ struct _SymbolPath: Shape {
     func path(in rect: CGRect) -> Path { _symbolPath(symbol, in: rect) }
 }
 
-/// The symbols' outlines as Swift Charts draws them in an 8 pt box (measured from the legend
-/// of `charts/legend-scales`): the square a little inside the box with soft corners, the
-/// triangle and diamond a little outside it, and the cross, plus and asterisk of thick bars
-/// with soft ends.
+/// Swift Charts' own outlines of the symbols in a unit box (`BasicChartSymbolShape.path(in:)`
+/// asked for a 1 pt square, macOS 27.0.1, 2026-12-29; they scale with the box and sit in the
+/// centred square of a longer rectangle). Each element: 0 close, 1 move, 2 line, 3 curve (end,
+/// then the two control points).
+let _symbolUnitOutlines: [_SymbolShape: [(Int, [CGFloat])]] = [
+    .square: [(1, [0.166987, 0.957323]), (3, [0.042677, 0.833013, 0.098395, 0.957323, 0.042677, 0.901605]), (2, [0.042677, 0.166987]), (3, [0.166987, 0.042677, 0.042677, 0.098395, 0.098395, 0.042677]), (2, [0.833013, 0.042677]), (3, [0.957323, 0.166987, 0.901605, 0.042677, 0.957323, 0.098395]), (2, [0.957323, 0.833013]), (3, [0.833013, 0.957323, 0.957323, 0.901605, 0.901605, 0.957323]), (0, [])],
+    .triangle: [(1, [0.078678, 0.98909]), (3, [-0.028977, 0.802625, -0.016722, 0.98909, -0.076677, 0.885244]), (2, [0.392344, 0.072874]), (3, [0.607656, 0.072874, 0.440044, -0.009745, 0.559956, -0.009745]), (2, [1.028977, 0.802625]), (3, [0.921322, 0.98909, 1.076677, 0.885244, 1.016722, 0.98909]), (0, [])],
+    .diamond: [(1, [-0.013425, 0.5879]), (3, [-0.013425, 0.4121, -0.061927, 0.539399, -0.061927, 0.460601]), (2, [0.4121, -0.013425]), (3, [0.5879, -0.013425, 0.460601, -0.061927, 0.539399, -0.061927]), (2, [1.013425, 0.4121]), (3, [1.013425, 0.5879, 1.061927, 0.460601, 1.061927, 0.539399]), (2, [0.5879, 1.013425]), (3, [0.4121, 1.013425, 0.539399, 1.061927, 0.460601, 1.061927]), (0, [])],
+    .pentagon: [(1, [0.241519, 1.022066]), (3, [0.123294, 0.93617, 0.187685, 1.022066, 0.139929, 0.98737]), (2, [-0.036456, 0.444511]), (3, [0.008702, 0.305528, -0.053092, 0.393311, -0.034851, 0.337171]), (2, [0.426932, 0.001666]), (3, [0.573068, 0.001666, 0.470486, -0.029977, 0.529514, -0.029977]), (2, [0.991298, 0.305528]), (3, [1.036456, 0.444511, 1.034851, 0.337171, 1.053092, 0.393311]), (2, [0.876706, 0.93617]), (3, [0.758481, 1.022066, 0.860071, 0.98737, 0.812315, 1.022066]), (0, [])],
+    .plus: [(1, [0.687155, 0.687155]), (2, [0.687155, 0.944703]), (3, [0.562845, 1.069013, 0.687155, 1.013295, 0.631437, 1.069013]), (2, [0.437155, 1.069013]), (3, [0.312845, 0.944703, 0.368563, 1.069013, 0.312845, 1.013295]), (2, [0.312845, 0.687155]), (2, [0.055297, 0.687155]), (3, [-0.069013, 0.562845, -0.013295, 0.687155, -0.069013, 0.631437]), (2, [-0.069013, 0.437155]), (3, [0.055297, 0.312845, -0.069013, 0.368563, -0.013295, 0.312845]), (2, [0.312845, 0.312845]), (2, [0.312845, 0.055297]), (3, [0.437155, -0.069013, 0.312845, -0.013295, 0.368563, -0.069013]), (2, [0.562845, -0.069013]), (3, [0.687155, 0.055297, 0.631437, -0.069013, 0.687155, -0.013295]), (2, [0.687155, 0.312845]), (2, [0.944703, 0.312845]), (3, [1.069013, 0.437155, 1.013295, 0.312845, 1.069013, 0.368563]), (2, [1.069013, 0.562845]), (3, [0.944703, 0.687155, 1.069013, 0.631437, 1.013295, 0.687155]), (0, [])],
+    .cross: [(1, [0.5, 0.764677]), (2, [0.307997, 0.95668]), (3, [0.132196, 0.95668, 0.259496, 1.005181, 0.180698, 1.005181]), (2, [0.04332, 0.867804]), (3, [0.04332, 0.692003, -0.005181, 0.819302, -0.005181, 0.740504]), (2, [0.235323, 0.5]), (2, [0.04332, 0.307997]), (3, [0.04332, 0.132196, -0.005181, 0.259496, -0.005181, 0.180698]), (2, [0.132196, 0.04332]), (3, [0.307997, 0.04332, 0.180698, -0.005181, 0.259496, -0.005181]), (2, [0.5, 0.235323]), (2, [0.692003, 0.04332]), (3, [0.867804, 0.04332, 0.740504, -0.005181, 0.819302, -0.005181]), (2, [0.95668, 0.132196]), (3, [0.95668, 0.307997, 1.005181, 0.180698, 1.005181, 0.259496]), (2, [0.764677, 0.5]), (2, [0.95668, 0.692003]), (3, [0.95668, 0.867804, 1.005181, 0.740504, 1.005181, 0.819302]), (2, [0.867804, 0.95668]), (3, [0.692003, 0.95668, 0.819302, 1.005181, 0.740504, 1.005181]), (0, [])],
+    .asterisk: [(1, [0.64848, 0.757175]), (2, [0.64848, 0.991838]), (3, [0.55732, 1.082998, 0.64848, 1.042138, 0.60762, 1.082998]), (2, [0.44268, 1.082998]), (3, [0.35152, 0.991838, 0.39238, 1.082998, 0.35152, 1.042138]), (2, [0.35152, 0.757175]), (2, [0.148296, 0.874506]), (3, [0.023769, 0.841139, 0.104735, 0.899656, 0.048919, 0.884701]), (2, [-0.033551, 0.741858]), (3, [-0.000184, 0.617331, -0.058701, 0.698297, -0.043745, 0.642482]), (2, [0.20304, 0.5]), (2, [-0.000184, 0.382669]), (3, [-0.033551, 0.258142, -0.043745, 0.357518, -0.058701, 0.301703]), (2, [0.023769, 0.158861]), (3, [0.148296, 0.125494, 0.048919, 0.115299, 0.104735, 0.100344]), (2, [0.35152, 0.242825]), (2, [0.35152, 0.008162]), (3, [0.44268, -0.082998, 0.35152, -0.042138, 0.39238, -0.082998]), (2, [0.55732, -0.082998]), (3, [0.64848, 0.008162, 0.60762, -0.082998, 0.64848, -0.042138]), (2, [0.64848, 0.242825]), (2, [0.851704, 0.125494]), (3, [0.976231, 0.158861, 0.895265, 0.100344, 0.951081, 0.115299]), (2, [1.033551, 0.258142]), (3, [1.000184, 0.382669, 1.058701, 0.301703, 1.043745, 0.357518]), (2, [0.79696, 0.5]), (2, [1.000184, 0.617331]), (3, [1.033551, 0.741858, 1.043745, 0.642482, 1.058701, 0.698297]), (2, [0.976231, 0.841139]), (3, [0.851704, 0.874506, 0.951081, 0.884701, 0.895265, 0.899656]), (0, [])],
+]
+
+/// The symbols' outlines as Swift Charts draws them: its own paths, scaled to the centred
+/// square of `rect` (the square a little inside the box with soft corners, the triangle,
+/// diamond and pentagon a little outside it with soft corners, and the cross, plus and
+/// asterisk of thick bars with soft ends).
 func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
     var path = Path()
-    let c = CGPoint(x: rect.midX, y: rect.midY)
-    let r = min(rect.width, rect.height) / 2
-    /// A bar through the centre, `length` long and `thickness` thick, turned by `angle`.
-    func bar(length: CGFloat, thickness: CGFloat, angle: CGFloat) -> Path {
-        var bar = Path()
-        bar.addRoundedRect(in: CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness), cornerSize: CGSize(width: r * 0.15, height: r * 0.15))
-        return bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y))
+    let side = min(rect.width, rect.height)
+    guard let outline = _symbolUnitOutlines[symbol] else {
+        path.addEllipse(in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side))
+        return path
     }
-    switch symbol {
-    case .circle: path.addEllipse(in: rect)
-    case .square:
-        let side = r * 1.875
-        path.addRoundedRect(in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side), cornerSize: CGSize(width: r * 0.25, height: r * 0.25))
-    case .triangle:
-        path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r * 1.125, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r * 1.125, y: c.y + r))
-        path.closeSubpath()
-    case .diamond:
-        let d = r * 1.125
-        path.move(to: CGPoint(x: c.x, y: c.y - d))
-        path.addLine(to: CGPoint(x: c.x + d, y: c.y))
-        path.addLine(to: CGPoint(x: c.x, y: c.y + d))
-        path.addLine(to: CGPoint(x: c.x - d, y: c.y))
-        path.closeSubpath()
-    case .cross:
-        // Two diagonal bars whose box is the symbol's.
-        let t = r * 0.625
-        let length = (2 * r - t) * 1.41421356 + t
-        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] { path.addPath(bar(length: length, thickness: t, angle: angle)) }
-    case .plus:
-        let t = r * 0.75
-        for angle in [CGFloat(0), .pi / 2] { path.addPath(bar(length: r * 2.25, thickness: t, angle: angle)) }
-    case .asterisk:
-        let t = r * 0.625
-        for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
-    case .pentagon:
-        // 9 pt wide in the 8 pt box, its bounds centred on the box's centre (measured from the
-        // legend of `charts/line-symbols`).
-        let radius = r * 1.183
-        let middle = c.y + radius * 0.0955
-        for i in 0..<5 {
-            let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5
-            let p = CGPoint(x: c.x + radius * CGFloat(_cos(Double(angle))), y: middle + radius * CGFloat(_sin(Double(angle))))
-            if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+    let origin = CGPoint(x: rect.midX - side / 2, y: rect.midY - side / 2)
+    func point(_ v: [CGFloat], _ i: Int) -> CGPoint { CGPoint(x: origin.x + v[i] * side, y: origin.y + v[i + 1] * side) }
+    for (kind, v) in outline {
+        switch kind {
+        case 1: path.move(to: point(v, 0))
+        case 2: path.addLine(to: point(v, 0))
+        case 3: path.addCurve(to: point(v, 0), control1: point(v, 2), control2: point(v, 4))
+        default: path.closeSubpath()
         }
-        path.closeSubpath()
     }
     return path
 }
