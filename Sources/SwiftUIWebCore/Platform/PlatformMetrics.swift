@@ -998,6 +998,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // Text fields' caret and selection (Docs/elements/TextField.md), painted by the scene so the
     // native and browser renders match; unverified (the goldens never focus a field).
     package var textCaretWidth: CGFloat = 1
+    /// The caret's own colour, without a tint and in light (nil: the text's or the accent), its height and whether its ends are round.
+    package var textCaretColor: RGBA? = nil
+    package var textCaretHeight: CGFloat? = nil               // nil: the line's
+    package var textCaretIsRounded = false
     package var textCaretUsesAccent = false                   // macOS: the text colour; iOS: the accent
     package var textSelectionColor = RGBA(r: 179, g: 215, b: 255, a: 1)   // NSColor.selectedTextBackgroundColor (approximate)
 
@@ -1256,6 +1260,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchCancelGap: CGFloat = 12                                 // between the capsule and the cancel circle
     package var searchCancelGlyphSize: CGFloat = 17
     package var searchClearDiameter: CGFloat = 17
+    /// A search too long for the resting field fades out over the first of these, ending the second before the text's end (ios/search/long).
+    package var searchTextFadeWidth: CGFloat = 50
+    package var searchTextFadeTrailing: CGFloat = 24
+    /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place; 0 on macOS, not measured).
+    package var textFieldScrollMargin: CGFloat = 0
     package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
     package var searchTokenHeight: CGFloat = 28.5

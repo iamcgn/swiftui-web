@@ -763,6 +763,9 @@ extension PlatformMetrics {
     package static var groupBoxLabelSpacing: CGFloat { current.groupBoxLabelSpacing }
     package static var labelIconSpacing: CGFloat { current.labelIconSpacing }
     package static var textCaretWidth: CGFloat { current.textCaretWidth }
+    package static var textCaretColor: RGBA? { current.textCaretColor }
+    package static var textCaretHeight: CGFloat? { current.textCaretHeight }
+    package static var textCaretIsRounded: Bool { current.textCaretIsRounded }
     package static var textCaretUsesAccent: Bool { current.textCaretUsesAccent }
     package static var textSelectionColor: RGBA { current.textSelectionColor }
     package static var menuCheckSize: CGSize { current.menuCheckSize }
@@ -960,6 +963,9 @@ extension PlatformMetrics {
     package static var searchCancelGap: CGFloat { current.searchCancelGap }
     package static var searchCancelGlyphSize: CGFloat { current.searchCancelGlyphSize }
     package static var searchClearDiameter: CGFloat { current.searchClearDiameter }
+    package static var searchTextFadeWidth: CGFloat { current.searchTextFadeWidth }
+    package static var searchTextFadeTrailing: CGFloat { current.searchTextFadeTrailing }
+    package static var textFieldScrollMargin: CGFloat { current.textFieldScrollMargin }
     package static var searchClearTrailing: CGFloat { current.searchClearTrailing }
     package static var searchClearGlyphSize: CGFloat { current.searchClearGlyphSize }
     package static var searchTokenHeight: CGFloat { current.searchTokenHeight }

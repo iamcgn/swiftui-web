@@ -296,7 +296,7 @@ public final class RuntimeView: NSView, @preconcurrency NSTextInputClient {
             let baseline = input.textRect.minY + input.firstBaseline + CGFloat(lines.count - 1) * input.lineHeight
             ctx.fill(CGRect(x: x.rounded(), y: baseline - input.font.size, width: 1, height: input.font.size * 1.2))
         } else {
-            let x = input.textRect.minX + host.textEngine.advance(of: shown, font: input.font)
+            let x = input.textRect.minX + input.textOffset + host.textEngine.advance(of: shown, font: input.font)
             ctx.fill(CGRect(x: x.rounded(), y: input.textRect.minY, width: 1, height: input.textRect.height))
         }
     }
@@ -772,7 +772,7 @@ public final class RuntimeView: NSView, @preconcurrency NSTextInputClient {
     public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
         guard let (_, input) = currentEditor() else { return .zero }
         let offset = range.location == NSNotFound ? 0 : range.location
-        let x = input.textRect.minX + host.textEngine.advance(of: utf16Substring(input.text, 0..<offset), font: input.font)
+        let x = input.textRect.minX + input.textOffset + host.textEngine.advance(of: utf16Substring(input.text, 0..<offset), font: input.font)
         let rect = convert(CGRect(x: x, y: input.textRect.minY, width: 1, height: input.textRect.height), to: nil)
         return window?.convertToScreen(rect) ?? rect
     }
@@ -790,7 +790,7 @@ public final class RuntimeView: NSView, @preconcurrency NSTextInputClient {
         var best = 0, bestDistance = CGFloat.infinity
         for offset in 0...units.count {
             let advance = host.textEngine.advance(of: String(decoding: units[0..<offset], as: UTF16.self), font: input.font)
-            let distance = abs(input.textRect.minX + advance - x)
+            let distance = abs(input.textRect.minX + input.textOffset + advance - x)
             if distance < bestDistance { bestDistance = distance; best = offset }
         }
         return best

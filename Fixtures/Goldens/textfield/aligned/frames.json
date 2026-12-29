@@ -1,0 +1,51 @@
+{
+  "fixture" : "textfield\/aligned",
+  "frames" : {
+    "center" : {
+      "height" : 16,
+      "width" : 150,
+      "x" : 75,
+      "y" : 94
+    },
+    "prompt" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 194
+    },
+    "roundedCenter" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 158
+    },
+    "roundedTrailing" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 122
+    },
+    "secure" : {
+      "height" : 24,
+      "width" : 150,
+      "x" : 75,
+      "y" : 230
+    },
+    "stack" : {
+      "height" : 188,
+      "width" : 150,
+      "x" : 75,
+      "y" : 66
+    },
+    "trailing" : {
+      "height" : 16,
+      "width" : 150,
+      "x" : 75,
+      "y" : 66
+    }
+  },
+  "size" : {
+    "height" : 320,
+    "width" : 300
+  }
+}

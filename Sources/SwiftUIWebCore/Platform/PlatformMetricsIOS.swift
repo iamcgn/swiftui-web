@@ -108,7 +108,10 @@ extension PlatformMetricsTable {
         t.textFieldBorderAlpha = 0.2
         t.textFieldBorderInside = true
         t.textFieldTextOffset = 0.25                                    // the row label's baseline: 23.5 down, not 23.25
-        t.textCaretWidth = 2                                            // unverified: UIKit's insertion point
+        t.textCaretWidth = 2                                            // UIKit's insertion point (ios/search/presented, ios/search/long)
+        t.textCaretColor = RGBA(r: 66, g: 107, b: 242)
+        t.textCaretHeight = 26
+        t.textCaretIsRounded = true
         t.textCaretUsesAccent = true
         t.textSelectionColor = RGBA(r: 0, g: 122, b: 255, a: 0.2)       // unverified: the tint at 20 %
         t.textFieldPlainExtraHeight = 1.5
@@ -195,6 +198,7 @@ extension PlatformMetricsTable {
         // ProgressView (ios/progress/basic): a 4 pt accent bar on a (120, 120, 125) 20 % track, no
         // indeterminate segment, the label 4 above; the circular style is the 20 pt spinner even
         // with a value, its label below in the secondary colour.
+        t.textFieldScrollMargin = 9
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)

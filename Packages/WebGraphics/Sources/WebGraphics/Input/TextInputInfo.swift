@@ -39,6 +39,11 @@ public struct TextInputInfo: Equatable, Sendable {
     public var autocorrect = true
     /// A selection the scene sets programmatically (UTF-16 offsets); the host applies it once.
     public var selection: TextRange?
+    /// Where a one-line field's text starts from the text rect's left edge: aligned text to its
+    /// right, text scrolled to the caret to its left.
+    public var textOffset: CGFloat = 0
+    /// How the host's input aligns a one-line field's text: 0 left, 0.5 centre, 1 right.
+    public var textAlignment: CGFloat = 0
     /// How far a multi-line editor's content is scrolled (the host's textarea follows).
     public var scrollOffset: CGFloat = 0
 

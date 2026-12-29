@@ -7,7 +7,63 @@ import FixtureKit
 /// The note the vertical fields wrap.
 public let fixtureFieldNote = "A long note that wraps onto several lines in a narrow field"
 
+/// Longer than the fields that show it.
+public let fixtureLongFieldText = "Check the spelling or try a new search."
+
+/// Fields narrower than their text or their prompt.
+struct LongFields: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Notes", text: .constant(fixtureLongFieldText)).textFieldStyle(.plain).probe("plain")
+            TextField("Notes", text: .constant(fixtureLongFieldText)).textFieldStyle(.roundedBorder).probe("rounded")
+            TextField(fixtureLongFieldText, text: .constant("")).textFieldStyle(.roundedBorder).probe("prompt")
+            TextField("Notes", text: .constant(fixtureLongFieldText)).textFieldStyle(.roundedBorder).disabled(true).probe("disabled")
+            TextField("Notes", text: .constant(fixtureLongFieldText)).textFieldStyle(.plain).multilineTextAlignment(.trailing).probe("trailing")
+        }
+        .frame(width: 150)
+    }
+}
+
+/// Short text aligned inside wider fields.
+struct AlignedFields: View {
+    /// iOS leaves a password's bullets out of captures.
+    var password = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.plain).multilineTextAlignment(.trailing).probe("trailing")
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.plain).multilineTextAlignment(.center).probe("center")
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).probe("roundedTrailing")
+            TextField("Name", text: .constant("Hello")).textFieldStyle(.roundedBorder).multilineTextAlignment(.center).probe("roundedCenter")
+            TextField("Name", text: .constant("")).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).probe("prompt")
+            if password {
+                SecureField("Password", text: .constant("Banana")).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).probe("secure")
+            }
+        }
+        .frame(width: 150)
+    }
+}
+
 public enum TextFieldFormsFixtures {
+    /// Text and a prompt too long for their fields, none of them focused.
+    public static let long = Fixture("textfield/long", size: CGSize(width: 300, height: 240)) {
+        LongFields().probe("stack")
+    }
+
+    /// The same on iPhone.
+    public static let iosLong = Fixture("ios/textfield/long", size: CGSize(width: 320, height: 300)) {
+        LongFields().probe("stack")
+    }.platform(.iOS)
+
+    /// `multilineTextAlignment` on fields: short text, a prompt, a password, both bezels.
+    public static let aligned = Fixture("textfield/aligned", size: CGSize(width: 300, height: 320)) {
+        AlignedFields().probe("stack")
+    }
+
+    public static let iosAligned = Fixture("ios/textfield/aligned", size: CGSize(width: 320, height: 420)) {
+        AlignedFields(password: false).probe("stack")
+    }.platform(.iOS)
+
     /// `axis: .vertical`: a wrapped note, a short one, reserved lines, a line limit and a range.
     public static let vertical = Fixture("textfield/vertical", size: CGSize(width: 300, height: 300)) {
         VStack(alignment: .leading, spacing: 12) {
@@ -49,5 +105,5 @@ public enum TextFieldFormsFixtures {
         .probe("stack")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [vertical, formatted, iosVertical]
+    public static let all: [Fixture] = [vertical, formatted, long, aligned, iosVertical, iosLong]
 }

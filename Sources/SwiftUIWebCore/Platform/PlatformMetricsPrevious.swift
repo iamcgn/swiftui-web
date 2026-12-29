@@ -77,6 +77,10 @@ extension PlatformMetricsTable {
         t.searchScopeBandHeight = 44
         t.searchCancelTop = 0
         t.searchTokenLeading = 0
+        // Measured on iOS 27.2 only: 26 keeps what it had.
+        t.textCaretColor = nil
+        t.textCaretHeight = nil
+        t.textCaretIsRounded = false
         // iOS 26.0's switch (and 27.0's): a 66 × 30 frame (ios/representable/controls).
         t.switchFrameSize = CGSize(width: 66, height: 30)
         t.switchSize = CGSize(width: 68, height: 30)

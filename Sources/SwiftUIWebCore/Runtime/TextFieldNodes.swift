@@ -240,16 +240,46 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             caretRect.origin.x = start(view.isSecure ? bullets : textWidth(text))
             rect.origin.x = text.isEmpty ? start(textWidth(view.placeholder)) : caretRect.origin.x
         }
-        let baseline = CGPoint(x: rect.minX, y: rect.minY + metrics.baseline)
         let focused = runtime.focusedTextFieldIdentifier == identifier && enabled
-        if focused { paintSelection(into: &list, rect: rect, text: text) }
+        let singleLine = wrappedLayout(width: rect.width) == nil && !endsAtRight
+        // One line too long for the field (textfield/long, ios/textfield/long, ios/search/long):
+        // while editing it scrolls to keep the caret in sight; otherwise it starts at its
+        // beginning, cut off on macOS, ended by "…" on iOS, faded out in an iOS search field.
+        var shownText = text, shownPrompt = view.placeholder
+        var fades = false
+        scrollOffset = singleLine && focused && !view.isSecure ? editingScroll(text, width: rect.width) : 0
+        if singleLine, !focused, environment.platformProfile.isIOS, !view.isSecure {
+            fades = view.searchSubmit != nil && textWidth(text) > clip.width
+            if !fades { shownText = truncated(text, width: clip.width) }
+            shownPrompt = truncated(shownPrompt, width: clip.width)
+        }
+        if singleLine {
+            let shift = alignmentShift(room: clip.width, width: text.isEmpty ? textWidth(shownPrompt) : view.isSecure ? secureWidth(text) : textWidth(shownText))
+            caretRect.origin.x += text.isEmpty ? alignmentShift(room: clip.width, width: 0) : shift
+            rect.origin.x += shift
+        }
+        rect.origin.x -= scrollOffset
+        caretRect.origin.x -= scrollOffset
+        drawnTextOffset = caretRect.minX - clip.minX
+        let baseline = CGPoint(x: rect.minX, y: rect.minY + metrics.baseline)
+        if focused, scrollOffset > 0 {
+            list.withSavedState { list in
+                list.append(.clipRect(clip))
+                paintSelection(into: &list, rect: rect, text: text)
+            }
+        } else if focused {
+            paintSelection(into: &list, rect: rect, text: text)
+        }
         if text.isEmpty {
             if !view.placeholder.isEmpty {
                 // macOS: a plain field's prompt is the ink at 191/255 in the light appearance
                 // (textfield/styles `plainEmpty`, textfield/vertical `reserved`).
                 let plainPrompt = bezel == .plain && !view.fitsText && !environment._isDark && view.searchSubmit == nil
                     ? PlatformMetrics.textFieldPlainPlaceholderAlpha.map { environment._ink($0) } : nil
-                list.append(.drawText(view.placeholder, DisplayFont(font), origin: baseline, plainPrompt ?? ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                let clipsPrompt = singleLine && textWidth(shownPrompt) > clip.width
+                if clipsPrompt { list.append(.save); list.append(.clipRect(clip)) }
+                list.append(.drawText(shownPrompt, DisplayFont(font), origin: baseline, plainPrompt ?? ((view.fitsText && !environment.platformProfile.isIOS ? (environment._isDark ? PlatformMetrics.formGroupedPromptDark : PlatformMetrics.formGroupedPrompt) : nil) ?? (environment._isDark ? PlatformMetrics.textFieldPlaceholderDark : (view.searchSubmit != nil ? PlatformMetrics.searchPlaceholder : nil)) ?? (isVertical ? PlatformMetrics.textFieldVerticalPlaceholder : nil) ?? PlatformMetrics.textFieldPlaceholder) ?? Color.secondary.resolve(in: environment)))
+                if clipsPrompt { list.append(.restore) }
             }
         } else if view.isSecure {
             let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
@@ -257,7 +287,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             var x = rect.minX + PlatformMetrics.secureBulletInset + radius
             let y = baseline.y - PlatformMetrics.secureBulletBaselineOffset
             for _ in text {
-                guard x + radius <= rect.maxX + 0.5 else { break }
+                guard x + radius <= clip.maxX + 0.5 else { break }
                 list.append(.fillPath(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius)), color))
                 x += PlatformMetrics.secureBulletPitch
             }
@@ -288,7 +318,17 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                         y += drawnPitch
                     }
                 } else {
-                    list.append(.drawText(text, DisplayFont(font), origin: baseline, color))
+                    if fades {
+                        let end = clip.maxX - PlatformMetrics.searchTextFadeTrailing
+                        let ramp = CGRect(x: end - PlatformMetrics.searchTextFadeWidth, y: clip.minY, width: PlatformMetrics.searchTextFadeWidth, height: clip.height)
+                        list.append(.beginMask(bounds: clip))
+                        list.append(.fillRect(CGRect(x: clip.minX, y: clip.minY, width: max(0, ramp.minX - clip.minX), height: clip.height), RGBA(r: 0, g: 0, b: 0, a: 1)))
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            ._fill(Path(ramp), in: ramp, eoFill: false, environment: environment, scale: context.scale, into: &list)
+                        list.append(.beginMasked)
+                    }
+                    list.append(.drawText(shownText, DisplayFont(font), origin: baseline, color))
+                    if fades { list.append(.endGroup) }
                 }
             }
         }
@@ -299,9 +339,53 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
                     paintCaret(into: &list, rect: caretRect, text: text)
                 }
             } else {
-                paintCaret(into: &list, rect: rect, text: text)
+                paintCaret(into: &list, rect: singleLine ? caretRect : rect, text: text)
             }
             paintMarkedText(into: &list, rect: rect, text: text)
+        }
+    }
+
+    // MARK: Long and aligned lines
+
+    /// How far a long line is scrolled while it is edited.
+    package private(set) var scrollOffset: CGFloat = 0
+    /// Where the text was last painted from its rectangle's left edge.
+    private var drawnTextOffset: CGFloat = 0
+
+    private func editingScroll(_ text: String, width: CGFloat) -> CGFloat {
+        // The caret after the text needs half its width (iOS's bar stays inside the field).
+        let full = textWidth(text) + (PlatformMetrics.textCaretIsRounded ? PlatformMetrics.textCaretWidth / 2 : 0)
+        guard full > width else { return 0 }
+        let caret = position(of: selection?.upperBound ?? text.utf16.count, in: text, width: width).x
+        // iOS keeps some of the text after the caret in sight too (one measured place).
+        let ahead = min(PlatformMetrics.textFieldScrollMargin, full - caret)
+        var offset = scrollOffset
+        if caret + ahead - offset > width { offset = caret + ahead - width }
+        if caret < offset { offset = caret }
+        return min(max(0, offset), full - width)
+    }
+
+    /// `text` as iOS shows it at rest: whole, or its start and "…" within `width`.
+    private func truncated(_ text: String, width: CGFloat) -> String {
+        guard !text.isEmpty, textWidth(text) > width else { return text }
+        let layout = runtime.layoutText([StyledRun(text, font: resolvedFont)], options: TextLayoutOptions(lineLimit: 1), width: width)
+        return layout.lines.first.map { $0.fragments.map(\.text).joined() } ?? text
+    }
+
+    private func secureWidth(_ text: String) -> CGFloat {
+        PlatformMetrics.secureBulletInset * 2 + PlatformMetrics.secureBulletDiameter + PlatformMetrics.secureBulletPitch * CGFloat(max(0, text.count - 1))
+    }
+
+    /// `multilineTextAlignment` on one line (textfield/aligned, ios/textfield/aligned): the room
+    /// left over goes before it. A line with none starts at its beginning. Right to left a
+    /// leading line is placed by its own rules above, and a trailing one ends at the left.
+    private func alignmentShift(room: CGFloat, width: CGFloat) -> CGFloat {
+        let free = max(0, room - width)
+        let rightToLeft = environment.layoutDirection == .rightToLeft
+        switch environment.multilineTextAlignment {
+        case .leading: return 0
+        case .center: return (rightToLeft && !environment.platformProfile.isIOS ? -1 : 1) * free / 2
+        case .trailing: return rightToLeft ? (environment.platformProfile.isIOS ? 0 : -free) : free
         }
     }
 
@@ -331,7 +415,8 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     }
 
     private var caretColor: RGBA {
-        PlatformMetrics.textCaretUsesAccent ? Color.accentColor.resolve(in: environment) : (environment.foregroundColor ?? .primary).resolve(in: environment)
+        if environment._tint == nil, !environment._isDark, let color = PlatformMetrics.textCaretColor { return color }
+        return PlatformMetrics.textCaretUsesAccent ? (environment._tint ?? Color.accentColor).resolve(in: environment) : (environment.foregroundColor ?? .primary).resolve(in: environment)
     }
 
     private func paintSelection(into list: inout DisplayList, rect: CGRect, text: String) {
@@ -370,6 +455,15 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let lineHeight = metrics.lineHeight
         let caret = position(of: selection.lowerBound, in: text, width: rect.width)
         let width = PlatformMetrics.textCaretWidth
+        if PlatformMetrics.textCaretIsRounded {
+            let height = PlatformMetrics.textCaretHeight ?? lineHeight
+            // On the pixel above (0 to 26 in a plain field of 26, 4 to 30 in a bordered one of
+            // 34), and never past the field's left edge.
+            let y = ((rect.minY + drawnPitch * CGFloat(caret.line) + (lineHeight - height) / 2) * 2).rounded(.down) / 2
+            let bar = CGRect(x: max(rect.minX + scrollOffset, rect.minX + caret.x - width / 2), y: y, width: width, height: height)
+            list.append(.fillRRect(bar, cornerRadius: width / 2, caretColor))
+            return
+        }
         list.append(.fillRect(CGRect(x: rect.minX + caret.x - width / 2, y: rect.minY + drawnPitch * CGFloat(caret.line), width: width, height: lineHeight), caretColor))
     }
 
@@ -392,6 +486,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             info.firstBaseline = metrics.baseline
         }
         info.paintsCaret = true
+        if !isVertical {
+            info.textOffset = drawnTextOffset
+            info.textAlignment = alignmentShift(room: 1, width: 0)
+        }
         info.inputMode = environment._keyboardType.inputMode
         info.inputType = view.isSecure ? "password" : environment._keyboardType.inputType
         info.autocomplete = environment._textContentType?.rawValue
