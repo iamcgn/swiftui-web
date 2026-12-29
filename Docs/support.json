@@ -3495,7 +3495,7 @@
         {
           "api": "vImage_Buffer / vImageBuffer_Init / vImageBoxConvolve_ARGB8888 / vImageBoxConvolve_Planar8 and the kvImage flags and errors (Accelerate)",
           "status": "partial",
-          "notes": "pf-small-frameworks (2026-11-14), for Kingfisher's blur processor: the box filter over 8-bit pixels with each edge style (extend, background colour, truncated kernel, copy in place), regions of interest and kvImageLeaveAlphaUnchanged, rounded as vImage rounds (the macOS tests compare the bytes with Apple's). Not done: the rest of vImage and vDSP, BLAS and LAPACK.",
+          "notes": "pf-small-frameworks (2026-11-14), for Kingfisher's blur processor: the box filter over 8-bit pixels with each edge style (extend, background colour, truncated kernel, copy in place), regions of interest and kvImageLeaveAlphaUnchanged, rounded as vImage rounds (the macOS tests compare the bytes with Apple's). everyday batch (2026-12-29): vDSP's element-wise arithmetic, scalar forms, absolute values, negation, squares and clipping, sums, means, mean squares, RMS, extremes with their places (index times stride), dot products, fills, ramps and reversal, in Float and Double C forms over strides (vsub and vdiv take B first, as vDSP does) and the Swift overlay's vDSP namespace over arrays, slices and buffers (VectorDSPTests, against Apple's vDSP on macOS). Not done: the rest of vImage, vDSP's FFTs, convolution and conversions, vForce, BLAS and LAPACK.",
           "noFixture": "Nothing to draw: WebFoundationFormatsTests hold the filter to its definition for every edge style, and on macOS to Apple's vImage byte for byte"
         },
         {
