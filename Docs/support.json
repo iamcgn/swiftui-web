@@ -2716,7 +2716,7 @@
         {
           "api": "URL (international host names) / URLComponents / URLQueryItem / URL.formatted()",
           "status": "partial",
-          "notes": "URLComponents gives each component's range in its string (rangeOfScheme through rangeOfFragment, an IPv6 host with its brackets; 2026-11-06). Hosts are Punycoded and lower-cased (RFC 3492; Cherokee folds to capitals; UTS #46 compatibility mapping and normalisation are not carried), URLComponents reads and writes every component decoded and percent-encoded with Foundation's allowed sets, queryItems split and compose as Foundation's (`+` kept, `&`, `=`, `#` encoded), url(relativeTo:), appending(queryItems:), a string with stray characters repaired as URLComponents(string:) repairs it (2026-10-09); formatted() gives URL.FormatStyle's default form: scheme, host, a port outside HTTP and HTTPS, and path (2026-11-18)",
+          "notes": "URLComponents gives each component's range in its string (rangeOfScheme through rangeOfFragment, an IPv6 host with its brackets; 2026-11-06). Hosts are Punycoded and lower-cased (RFC 3492; Cherokee folds to capitals; UTS #46 compatibility mapping and normalisation are not carried), URLComponents reads and writes every component decoded and percent-encoded with Foundation's allowed sets, queryItems split and compose as Foundation's (`+` kept, `&`, `=`, `#` encoded), url(relativeTo:), appending(queryItems:), a string with stray characters repaired as URLComponents(string:) repairs it (2026-10-09); formatted() gives URL.FormatStyle's default form: scheme, host, a port outside HTTP and HTTPS, and path (2026-11-18) appending(component:) percent-encodes a slash, question mark, hash, percent sign or space, so it stays one component (#1059, 2026-12-28).",
           "noFixture": "PunycodeTests and URLComponentsCoreTests hold the cores to Foundation on macOS; WasmFoundationTests the public type; URLComponentsRangeTests the ranges on every platform."
         },
         {
@@ -2746,7 +2746,7 @@
         {
           "api": "NumberFormatter.currencySymbol / internationalCurrencySymbol / URLResourceKey.volumeAvailableCapacity(ForImportantUsage, ForOpportunisticUsage)Key / volumeTotalCapacityKey / NSMultipleUnderlyingErrorsKey",
           "status": "partial",
-          "notes": "On wasm (Dime): the currency's en_US symbol ('$', '€', 'CA$'; a code with none of its own is the code) and its ISO code, each settable and kept; a set symbol is not used by currency strings. The volume capacities are nil, unknown, as a page learns its storage quota only asynchronously. Tests/FrameworkTests/FoundationFormatTests.swift.",
+          "notes": "On wasm (Dime): the currency's en_US symbol ('$', '€', 'CA$'; a code with none of its own is the code) and its ISO code, each settable and kept; a set symbol is not used by currency strings. The volume capacities are nil, unknown, as a page learns its storage quota only asynchronously. Tests/FrameworkTests/FoundationFormatTests.swift. number(from:) reads the whole string as one number, an exponent included (`1e3` is 1000), and refuses text around or inside it (`USD12`, `12 / 34`, #1058, 2026-12-28).",
           "noFixture": "Values, not views: FoundationFormatTests.numberFormatterNamesItsCurrency."
         },
         {
@@ -2764,7 +2764,7 @@
         {
           "api": "DateFormatter / RelativeDateTimeFormatter",
           "status": "partial",
-          "notes": "dateStyle and timeStyle (short 'M/d/yy', medium, long, full with ' at ' from medium on), dateFormat patterns with every LDML letter and quoting, setLocalizedDateFormatFromTemplate and dateFormat(fromTemplate:), date(from:) through the pattern, the symbol arrays (the standalone very short months and weekdays and the standalone quarters too, 2026-11-08); RelativeDateTimeFormatter in whole units (full, spellOut, short, abbreviated) with named days, weeks, months and years (2026-10-09); both Sendable, as Foundation's formatters are, so an app keeps one in a `static let` (2026-11-21, Hipstapaper) The symbol arrays and AM and PM symbols are implicitly unwrapped, as Foundation's are, so `formatter.monthSymbols?[i]` compiles (Dime, 2026-11-26).",
+          "notes": "dateStyle and timeStyle (short 'M/d/yy', medium, long, full with ' at ' from medium on), dateFormat patterns with every LDML letter and quoting, setLocalizedDateFormatFromTemplate and dateFormat(fromTemplate:), date(from:) through the pattern, the symbol arrays (the standalone very short months and weekdays and the standalone quarters too, 2026-11-08); RelativeDateTimeFormatter in whole units (full, spellOut, short, abbreviated) with named days, weeks, months and years (2026-10-09); both Sendable, as Foundation's formatters are, so an app keeps one in a `static let` (2026-11-21, Hipstapaper) The symbol arrays and AM and PM symbols are implicitly unwrapped, as Foundation's are, so `formatter.monthSymbols?[i]` compiles (Dime, 2026-11-26). A formatter that isn't lenient refuses impossible dates and times (February 29 in 2023, April 31, hour 25, minute 70), and numeric fields next to each other read at their own widths, so `yyyyMMdd` and `yyyyMMdd'T'HHmmss` read their own output (#1056, #1057, 2026-12-28).",
           "noFixture": "DateFormattingTests holds the patterns to Foundation on macOS; WasmFoundationTests the classes."
         },
         {
