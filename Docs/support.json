@@ -3086,6 +3086,12 @@
           "noFixture": "Strings, not a screen; WasmFoundationTests."
         },
         {
+          "api": "PersonNameComponents / PersonNameComponents.FormatStyle (.name(style:)) / PersonNameComponentsFormatter (string(from:), localizedString(from:style:options:), personNameComponents(from:))",
+          "status": "partial",
+          "notes": "On wasm a name is written in the English order in four lengths: medium 'Jane Appleseed', long 'Dr. Jane Q. Appleseed Jr.', short the nickname or given name, abbreviated 'JA'; the formatter's phonetic form uses the phonetic representation. A name reads back with a leading title as the prefix, a trailing Jr., Sr., numeral or degree as the suffix, the first word the given name, the last the family name and the rest the middle, and 'Appleseed, Jane' family name first. Other locales' orders and scripts are not carried (2026-12-29).",
+          "noFixture": "Foundation API with nothing on screen; WasmFoundationTests holds the answers on wasm."
+        },
+        {
           "api": "NSRegularExpression / NSTextCheckingResult (Equatable, Hashable)",
           "status": "full",
           "notes": "pf-everyday-apis (2026-11-14): Foundation's are NSObjects, so they compare and hash: an expression equals another with the same pattern and options, as isEqual(_:) says on Apple platforms, and a match result only itself. A struct that keeps a compiled expression synthesizes Equatable and Hashable (IceCubes' and MastodonKit's HTMLString)",

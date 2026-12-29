@@ -855,4 +855,41 @@ private extension NSString {
         #expect(relationship == .contains)
     }
 }
+
+/// Names written in each length and read back.
+@Suite struct WasmPersonNameTests {
+    private static let name = PersonNameComponents(namePrefix: "Dr.", givenName: "Jane", middleName: "Q.", familyName: "Appleseed",
+                                                   nameSuffix: "Jr.", nickname: "Janie")
+
+    @Test func namesInEachLength() {
+        #expect(Self.name.formatted(.name(style: .medium)) == "Jane Appleseed")
+        #expect(Self.name.formatted(.name(style: .long)) == "Dr. Jane Q. Appleseed Jr.")
+        #expect(Self.name.formatted(.name(style: .short)) == "Janie")
+        #expect(Self.name.formatted(.name(style: .abbreviated)) == "JA")
+        #expect(PersonNameComponentsFormatter.localizedString(from: Self.name, style: .default) == "Jane Appleseed")
+        let formatter = PersonNameComponentsFormatter()
+        formatter.style = .long
+        #expect(formatter.string(from: Self.name) == "Dr. Jane Q. Appleseed Jr.")
+        #expect(formatter.string(for: "not a name") == nil)
+    }
+
+    @Test func namesReadBack() {
+        let formatter = PersonNameComponentsFormatter()
+        let full = formatter.personNameComponents(from: "Dr. Jane Q. Appleseed Jr.")
+        #expect(full == Self.name.withoutNickname)
+        let reversed = formatter.personNameComponents(from: "Appleseed, Jane")
+        #expect(reversed?.givenName == "Jane" && reversed?.familyName == "Appleseed")
+        let single = formatter.personNameComponents(from: "Cher")
+        #expect(single?.givenName == "Cher" && single?.familyName == nil)
+        #expect(formatter.personNameComponents(from: "  ") == nil)
+    }
+}
+
+private extension PersonNameComponents {
+    var withoutNickname: PersonNameComponents {
+        var copy = self
+        copy.nickname = nil
+        return copy
+    }
+}
 #endif
