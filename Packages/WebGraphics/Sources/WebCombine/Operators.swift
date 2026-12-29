@@ -1,8 +1,9 @@
 // Combine's operators over the closure publishers (decision 0021): each one is a `_Pipe`, a
 // publisher made of the upstream's subscription with the downstream closures wrapped, so the
-// chain costs one closure per stage. Apple's operator types (`Publishers.Map<Upstream, T>` and
-// friends) are names for the pipe their operator returns (`Publishers.CompactMap<Just<A?>, A>` is
-// `_Pipe<A, Never>`), so code that spells the type an operator returns compiles. Schedulers are accepted and
+// chain costs one closure per stage. The public operators return Apple's operator types
+// (`Publishers.Map<Upstream, T>` and friends, NamedOperators.swift), each subscribing through the
+// pipe its operator builds here; the pipe forms stay as internal, disfavoured overloads. The
+// scheduled operators still return their pipe under Apple's name. Schedulers are accepted and
 // ignored: everything already delivers on the main actor.
 import WebFoundation
 
@@ -788,37 +789,11 @@ public struct AsyncThrowingPublisher<P: Publisher>: AsyncSequence {
 
 // MARK: - Publishers
 
-// Apple's names for the operators' publishers, each the pipe its operator returns here
-// (TCA's `Effect.cancel(id:)` returns `Publishers.CompactMap<Just<Action?>, Action>`; EhPanda's retry
-// helper returns `Publishers.Retry<Self>`).
+// Apple's names for the scheduled operators' publishers, each the pipe its operator returns
+// here. The other operators have types of their own (NamedOperators.swift); TCA's
+// `Effect.cancel(id:)` returns `Publishers.CompactMap<Just<Action?>, Action>` and EhPanda's
+// retry helper `Publishers.Retry<Self>`.
 extension Publishers {
-    public typealias Map<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
-    public typealias TryMap<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias CompactMap<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
-    public typealias Scan<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
-    public typealias Filter<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias RemoveDuplicates<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias DropFirst<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Collect<Upstream: Publisher> = _Pipe<[Upstream.Output], Upstream.Failure>
-    public typealias MapError<Upstream: Publisher, Failure: Error> = _Pipe<Upstream.Output, Failure>
-    public typealias SetFailureType<Upstream: Publisher, Failure: Error> = _Pipe<Upstream.Output, Failure>
-    public typealias ReplaceError<Upstream: Publisher> = _Pipe<Upstream.Output, Never>
-    public typealias FlatMap<NewPublisher: Publisher, Upstream: Publisher> = _Pipe<NewPublisher.Output, Upstream.Failure>
-    public typealias SwitchToLatest<P: Publisher, Upstream: Publisher> = _Pipe<P.Output, Upstream.Failure>
-    public typealias Share<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-
-    public typealias Retry<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Catch<Upstream: Publisher, NewPublisher: Publisher> = _Pipe<Upstream.Output, NewPublisher.Failure>
-    public typealias AssertNoFailure<Upstream: Publisher> = _Pipe<Upstream.Output, Never>
-    public typealias ReplaceEmpty<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias First<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias FirstWhere<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Last<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias DropWhile<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias PrefixWhile<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Print<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Decode<Upstream: Publisher, Output: Decodable, Coder: TopLevelDecoder> = _Pipe<Output, any Error>
-    public typealias Encode<Upstream: Publisher, Coder: TopLevelEncoder> = _Pipe<Coder.Output, any Error>
     public typealias Debounce<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias Delay<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias Throttle<Upstream: Publisher, Context: Scheduler> = _Pipe<Upstream.Output, Upstream.Failure>

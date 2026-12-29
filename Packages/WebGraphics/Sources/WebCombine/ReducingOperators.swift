@@ -452,34 +452,9 @@ extension Publishers {
         case customError(() -> Failure)
     }
 
-    public typealias Count<Upstream: Publisher> = _Pipe<Int, Upstream.Failure>
-    public typealias Reduce<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
-    public typealias TryReduce<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias Comparison<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias TryComparison<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias Contains<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias ContainsWhere<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias TryContainsWhere<Upstream: Publisher> = _Pipe<Bool, any Error>
-    public typealias AllSatisfy<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias TryAllSatisfy<Upstream: Publisher> = _Pipe<Bool, any Error>
-    public typealias IgnoreOutput<Upstream: Publisher> = _Pipe<Never, Upstream.Failure>
-    public typealias LastWhere<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias TryLastWhere<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryFirstWhere<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias CollectByCount<Upstream: Publisher> = _Pipe<[Upstream.Output], Upstream.Failure>
-    public typealias TryFilter<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryCompactMap<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias TryScan<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias TryRemoveDuplicates<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryDropWhile<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryPrefixWhile<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryCatch<Upstream: Publisher, NewPublisher: Publisher> = _Pipe<Upstream.Output, any Error>
     public typealias DropUntilOutput<Upstream: Publisher, Other: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Drop<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias MapKeyPath<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
     public typealias MapKeyPath2<Upstream: Publisher, Output0, Output1> = _Pipe<(Output0, Output1), Upstream.Failure>
     public typealias MapKeyPath3<Upstream: Publisher, Output0, Output1, Output2> = _Pipe<(Output0, Output1, Output2), Upstream.Failure>
-    public typealias Breakpoint<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias Buffer<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias ReceiveOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias SubscribeOn<Upstream: Publisher, Context: Scheduler> = Upstream
