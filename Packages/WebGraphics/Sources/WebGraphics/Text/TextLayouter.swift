@@ -179,7 +179,7 @@ public struct TextLayouter {
             return end
         }
 
-        struct Piece { var lo: Int; var hi: Int; var width: CGFloat; var inkWidth: CGFloat; var fragments: [TextLayout.Fragment]; var runsShown: [Int]; var truncated = false }
+        struct Piece { var lo: Int; var hi: Int; var width: CGFloat; var inkWidth: CGFloat; var fragments: [TextLayout.Fragment]; var runsShown: [Int]; var truncated = false; var cutAtBreak = false }
         func plainPiece(_ lo: Int, _ hi: Int, limit: CGFloat?) -> Piece {
             let ink = inkEnd(lo, hi)
             // A hard-broken or final line reports its ink; a wrapped line includes its trailing space.
@@ -201,6 +201,15 @@ public struct TextLayouter {
         func truncatedPiece(_ lo: Int, limit: CGFloat, upTo: Int? = nil) -> Piece {
             let end = upTo ?? chars.count
             func ellipsisWidth(_ run: Int) -> CGFloat { measure(Self.ellipsis, fonts[run]) }
+            /// The ellipsis after the whole of a line that ends at a line break: set together with
+            /// the letter before it and kerned (New York's "Hxg…" is 34 wide, where the parts are
+            /// 24.52 + 9.52 → 34.5; 280 words, sizes and designs asked of SwiftUI's layout, macOS
+            /// 27.0.1, all agree). A line cut because it is too wide has the ellipsis on its own
+            /// (`pressure/heights`). Not measured on an iPhone, which keeps the parts.
+            func joinedEllipsisWidth() -> CGFloat? {
+                guard upTo != nil, let last = segments(lo, inkEnd(lo, end)).last, fonts[last.run].profile != "iOS", inlineWidths[last.run] == nil else { return nil }
+                return measure(last.text + Self.ellipsis, fonts[last.run]) - measure(last.text, fonts[last.run])
+            }
             var fragments: [TextLayout.Fragment] = []
             var x: CGFloat = 0
             func append(_ text: String, _ run: Int) {
@@ -224,9 +233,13 @@ public struct TextLayouter {
                     if half(prefixWidth(k) + ellipsisWidth(run)) <= limit { keep = k; k += 1 } else { break }
                 }
                 keep = inkEnd(lo, keep)
+                var ellipsis: CGFloat?
+                if let joined = joinedEllipsisWidth(), half(prefixWidth(end) + joined) <= limit { keep = inkEnd(lo, end); ellipsis = joined }
                 let run = keep > lo ? runOf[keep - 1] : runOf[max(min(lo, end - 1), 0)]
                 appendSegments(lo, keep)
-                append(Self.ellipsis, run)
+                let w = ellipsis ?? ellipsisWidth(run)
+                fragments.append(.init(text: Self.ellipsis, run: run, x: x, width: w))
+                x += w
             case .head:
                 var keep = end
                 var k = end - 1
@@ -266,7 +279,7 @@ public struct TextLayouter {
             }
             let width = min(half(x), limit)
             let shown = Array(Set(fragments.map(\.run))).sorted()
-            return Piece(lo: lo, hi: end, width: width, inkWidth: width, fragments: fragments, runsShown: shown, truncated: true)
+            return Piece(lo: lo, hi: end, width: width, inkWidth: width, fragments: fragments, runsShown: shown, truncated: true, cutAtBreak: upTo != nil)
         }
 
         // Break the text into pieces (lines before vertical placement).
@@ -396,9 +409,20 @@ public struct TextLayouter {
             // unrounded height (three body lines with 2 pt spacing: 14 + 2 × 20.31 = 54.62 → 55
             // for the last baseline, 2 × 20.31 + 18.31 = 58.93 → 59 tall; asked of SwiftUI for
             // eight fonts, five spacings and two to seven lines, macOS 27.0.1).
-            let scaledStyle = true
+            // An iPhone's text styles do the same (`ios/text/dynamic-*` and five cases at the
+            // default category); its point-size fonts are unmeasured and keep the rounded line,
+            // which an alert's and a dialog's wrapped title follow.
+            let scaledStyle = !lineFonts.contains { $0.profile == "iOS" && $0.textStyle == nil && $0.shrunkStyle == nil }
             let ownHeight = lineMetrics.map { $0.lastLineHeight > 0 ? $0.lastLineHeight : $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0
-            var unroundedHeight = max(lineHeight > halfUp(ownHeight) ? lineHeight : ownHeight, inlineHeight)
+            var unroundedHeight = max(!scaledStyle || lineHeight > halfUp(ownHeight) ? lineHeight : ownHeight, inlineHeight)
+            // A line cut with an ellipsis counts by its bare ascent and descent, without the
+            // leading or the rounded ascent of the whole line (bold title3 cut to one line is 22
+            // tall and uncut 23; two serif body lines with 2 pt spacing 39.5 and 40). A first line
+            // cut because it is too wide, not at a line break, keeps the whole line's height.
+            if piece.cutAtBreak || (piece.truncated && index > 0), inlineHeight == 0, Set(lineFonts).count == 1, let cut = lineMetrics.first?.cutLineHeight, cut > 0 {
+                lineHeight = halfUp(cut)
+                unroundedHeight = cut
+            }
             var baseline = lineMetrics.map(\.baseline).max() ?? 0
             var pitch = lineMetrics.map { $0.pitch(lineSpacing: options.lineSpacing) }.max() ?? 0
             if options.lineHeightMultiple > 0 {

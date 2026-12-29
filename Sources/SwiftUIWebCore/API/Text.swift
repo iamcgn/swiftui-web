@@ -1161,7 +1161,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // as SwiftUI reports it (two lines of iOS body at xxxLarge are 67: 32.71 + 34.25 → 67, not
         // 33 + 34.25), so a text proposed its own two-line height keeps two lines.
         let unrounded = layoutOptions.lineHeightMultiple > 0 ? pitch - layoutOptions.lineSpacing
-            : metrics.unroundedLineHeight > 0 ? metrics.unroundedLineHeight : first
+            : metrics.unroundedLineHeight > 0 && !(font.profile == "iOS" && font.textStyle == nil && font.shrunkStyle == nil) ? metrics.unroundedLineHeight : first
         func heightOf(_ count: Int) -> CGFloat { count == 1 ? first : ((unrounded + CGFloat(count - 1) * pitch) * 2 - 1e-9).rounded(.up) / 2 }
         let lines = 1 + Int(((natural.size.height - first) / pitch).rounded())
         var kept = 1

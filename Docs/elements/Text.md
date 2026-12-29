@@ -196,11 +196,30 @@ title3 lines from 118, where four pitches and the Core Text line are 117.67). Ou
 line by the first font's pitch plus the spacing and asked for the rounded height before. A cut
 at a line break keeps the whole line and adds the ellipsis when that fits ("Hxg…", wider than
 the uncut text when the width is free). `pressure/line-fonts` holds eight cases (captured
-twice, identical; 0.04 % pixels). Not measured: the same on iOS (it keeps the rule above), a
+twice, identical; 0.01 % pixels). Not measured: the same on iOS (it keeps the rule above), a
 wrapped text of several fonts through the recorded engine (the engine answers with one box, so
 the lines are only known for one font or hard line breaks), `truncationMode` head and middle
-at a line break. Known difference: bold title3 cut to fewer lines is reported with its last
-line 22 tall by SwiftUI (two lines 46) and 23 by ours (47).
+at a line break.
+
+**The line cut with an ellipsis** (macOS 27.0.1, asked of SwiftUI's layout, two runs agree):
+a text style's line cut at a line break counts by Core Text's bare ascent plus descent, without
+the leading or the rounded ascent of a whole line. Bold title3 cut to one line is 22 tall and
+whole 23; two serif body lines with 2 pt between are 39.5 cut and 40 whole. 432 pairs of a whole
+and a cut text (six styles, four designs, regular and bold, spacings 0, 2 and 3.5, one to three
+lines) are held by `TextLayoutTests`; 48 pairs differ. Point-size fonts are the same cut and
+whole (360 pairs). A line cut because it is too wide counts the same way from the second line
+on, but a first line keeps its whole height (bold title3 23, four styles at 26 widths).
+
+The ellipsis after a whole line that ends at a break is kerned with the letter before it: New
+York's "Hxg…" is 34 wide, its parts 34.5. Measuring the two together gives SwiftUI's width for
+280 of 280 words, sizes and designs, measuring them apart for 127. After a line that is too wide
+the ellipsis stands on its own, as before; there our width is SwiftUI's in 719 of 832 cases and
+the others looked at are half a point to a point off (not matched). These rules apply to the Mac
+only. Not measured: iOS, a cut line of several fonts, the ellipsis at the head or in the middle.
+
+The stacking of unrounded lines applies on iOS to text styles only: point-size fonts were not
+measured there, and with the rule the wrapped titles of alerts and dialogs moved away from
+their goldens (`ios/dialog/bottom-leading` 0.52 to 0.69 % of pixels).
 
 Honouring height proposals exposed how stacks share height with texts, measured on the
 `pressure/*` stack fixtures (Docs/elements/Layout.md): a `Spacer` stands aside with its minimum

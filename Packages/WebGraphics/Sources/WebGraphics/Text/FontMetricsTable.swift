@@ -33,6 +33,9 @@ public struct SystemFontMetrics: Sendable, Equatable {
     public var exactDescent: CGFloat = 0
     /// The height the last of several lines counts by, where it is not the unrounded line.
     public var lastLineHeight: CGFloat = 0
+    /// Core Text's ascent plus descent, which a line cut with an ellipsis counts by; known for a
+    /// Mac's text styles (a point-size font's cut line is as tall as a whole one), else 0.
+    public var cutLineHeight: CGFloat = 0
 
     public init(lineHeight: CGFloat, baseline: CGFloat, spacingBelow: CGFloat, spacingAbove: CGFloat, textToText: CGFloat,
                 linePitch: CGFloat? = nil, unroundedLineHeight: CGFloat? = nil, capHeight: CGFloat = 0,
@@ -120,6 +123,13 @@ public enum SystemFontMetricsTables {
 
     public static func systemFontMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         var metrics = defaultDesignMetrics(for: font)
+        // Asked of SwiftUI's layout for six styles in four designs, regular and bold, three
+        // spacings and one to three lines, whole and cut: 432 cases, 48 of which differ cut
+        // (macOS 27.0.1). 360 cases of point-size fonts are the same cut and whole.
+        if font.profile != "iOS", font.sizeCategory == nil, font.shrunkStyle == nil, let style = font.textStyle, let face = macOSTextStyleFaces[style], face.size == font.size {
+            if let design = macOSTextStyleDesignFaces[font.family]?[style] { metrics.cutLineHeight = design.line }
+            else if font.family == "system" || font.family == "system-rounded" { metrics.cutLineHeight = face.line }
+        }
         if font.profile == "iOS", font.family == "system", font.sizeCategory == nil, font.shrunkStyle == nil, font.size > 0 {
             if let style = font.textStyle {
                 if let face = iOSTextStyleFaces[style] {

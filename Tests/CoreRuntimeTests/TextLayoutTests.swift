@@ -277,6 +277,101 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(narrow.lines[1].fragments.map(\.text).joined() == "Hx…")
     }
 
+    /// A tail ellipsis is measured with the letter before it, on a Mac.
+    @Test func anEllipsisIsKernedWithTheLetterBeforeIt() {
+        let lay = TextLayouter(measure: { text, _ in CGFloat(text.count) * 8 - (text.hasSuffix("g\u{2026}") ? 0.75 : 0) }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+        var o = TextLayoutOptions(); o.lineLimit = 1
+        func cut(_ profile: String) -> TextLayout {
+            lay.layout([StyledRun("Hxg\nHxg", font: ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body, profile: profile))], options: o, width: 100)
+        }
+        #expect(cut("macOS").size.width == 31.5 && cut("macOS").lines[0].fragments.last?.x == 24 && cut("macOS").lines[0].fragments.last?.width == 7.25)
+        #expect(cut("iOS").size.width == 32, "not measured on an iPhone")
+        // Cut because it is too wide, a line has its ellipsis on its own.
+        let narrow = lay.layout([StyledRun("Hxg Hxg", font: ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body))], options: o, width: 33)
+        #expect(narrow.size.width == 32 && narrow.lines[0].fragments.map(\.text).joined() == "Hxg\u{2026}")
+    }
+
+    /// The height of one to three lines with 0, 2 and 3.5 pt between them, whole and then cut
+    /// from one line more, asked of SwiftUI's layout (macOS 27.0.1, two runs).
+    @Test func cutLinesCountByAscentAndDescent() {
+        let sizes: [String: (FontTextStyle, CGFloat)] = ["body": (.body, 13), "title3": (.title3, 15), "title": (.title, 22), "largeTitle": (.largeTitle, 26), "caption": (.caption, 10), "subheadline": (.subheadline, 11)]
+        // Cut because it is too wide: a first line keeps its height, a later one does not.
+        var title = ResolvedFont(family: "system", size: 15, weight: .bold, italic: false, textStyle: .title3); title.weightOverridden = true
+        for (limit, height) in [(1, CGFloat(23)), (2, 46)] {
+            var o = TextLayoutOptions(); o.lineLimit = limit
+            let wide = TextLayouter(measure: { text, _ in CGFloat(text.count) * 8 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+            #expect(wide.layout([StyledRun("Tag Way kiwi grows here among taller shrubs", font: title)], options: o, width: 100).size.height == height)
+        }
+        let measured: [(String, String, Bool, [CGFloat])] = [
+            ("body", "default", true, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "default", false, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "monospaced", true, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "monospaced", false, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "rounded", true, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "rounded", false, [18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62, 18.5, 37.5, 56.5, 18.5, 39, 59, 18.5, 40.5, 62]),
+            ("body", "serif", true, [19, 38, 57, 19, 40, 60.5, 19, 41.5, 63.5, 19, 38, 57, 19, 39.5, 60, 19, 41, 63]),
+            ("body", "serif", false, [19, 38, 57, 19, 40, 60.5, 19, 41.5, 63.5, 19, 38, 57, 19, 39.5, 60, 19, 41, 63]),
+            ("caption", "default", true, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "default", false, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "monospaced", true, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "monospaced", false, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "rounded", true, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "rounded", false, [15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5, 15, 31, 47, 15, 32, 48.5, 15, 33.5, 51.5]),
+            ("caption", "serif", true, [15, 31, 47, 15, 32, 49, 15, 33.5, 52, 15, 31, 47, 15, 32, 49, 15, 33.5, 52]),
+            ("caption", "serif", false, [15, 31, 47, 15, 32, 49, 15, 33.5, 52, 15, 31, 47, 15, 32, 49, 15, 33.5, 52]),
+            ("largeTitle", "default", true, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "default", false, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "monospaced", true, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "monospaced", false, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "rounded", true, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "rounded", false, [38, 77, 116, 38, 77.5, 117, 38, 79, 120, 38, 77, 116, 38, 77.5, 117, 38, 79, 120]),
+            ("largeTitle", "serif", true, [38.5, 77.5, 116.5, 38.5, 78.5, 118.5, 38.5, 80, 121.5, 38.5, 77.5, 116.5, 38.5, 78.5, 118.5, 38.5, 80, 121.5]),
+            ("largeTitle", "serif", false, [38.5, 77.5, 116.5, 38.5, 78.5, 118.5, 38.5, 80, 121.5, 38.5, 77.5, 116.5, 38.5, 78.5, 118.5, 38.5, 80, 121.5]),
+            ("subheadline", "default", true, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "default", false, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "monospaced", true, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "monospaced", false, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "rounded", true, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "rounded", false, [16, 33, 50, 16, 34, 52, 16, 35.5, 55, 16, 33, 50, 16, 34, 52, 16, 35.5, 55]),
+            ("subheadline", "serif", true, [16.5, 33.5, 50.5, 16.5, 34.5, 52.5, 16.5, 36, 55.5, 16.5, 33.5, 50.5, 16.5, 34.5, 52.5, 16.5, 36, 55.5]),
+            ("subheadline", "serif", false, [16.5, 33.5, 50.5, 16.5, 34.5, 52.5, 16.5, 36, 55.5, 16.5, 33.5, 50.5, 16.5, 34.5, 52.5, 16.5, 36, 55.5]),
+            ("title", "default", true, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "default", false, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "monospaced", true, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "monospaced", false, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "rounded", true, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "rounded", false, [33, 66, 99, 33, 68, 103, 33, 69.5, 106, 33, 66, 99, 33, 68, 103, 33, 69.5, 106]),
+            ("title", "serif", true, [33.5, 66.5, 99.5, 33.5, 68.5, 103.5, 33.5, 70, 106.5, 33.5, 66.5, 99.5, 33.5, 68.5, 103.5, 33.5, 70, 106.5]),
+            ("title", "serif", false, [33.5, 66.5, 99.5, 33.5, 68.5, 103.5, 33.5, 70, 106.5, 33.5, 66.5, 99.5, 33.5, 68.5, 103.5, 33.5, 70, 106.5]),
+            ("title3", "default", true, [23, 47, 71, 23, 47, 71, 23, 48.5, 73.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "default", false, [22, 46, 70, 22, 46, 70, 22, 47.5, 72.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "monospaced", true, [23, 47, 71, 23, 47, 71, 23, 48.5, 73.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "monospaced", false, [23, 47, 71, 23, 47, 71, 23, 48.5, 73.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "rounded", true, [23, 47, 71, 23, 47, 71, 23, 48.5, 73.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "rounded", false, [22, 46, 70, 22, 46, 70, 22, 47.5, 72.5, 22, 46, 70, 22, 46, 70, 22, 47, 72]),
+            ("title3", "serif", true, [22, 46, 70, 22, 46, 70, 22, 47.5, 73, 22, 46, 70, 22, 46, 70, 22, 47.5, 73]),
+            ("title3", "serif", false, [22, 46, 70, 22, 46, 70, 22, 47.5, 73, 22, 46, 70, 22, 46, 70, 22, 47.5, 73]),
+        ]
+        let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+        for (name, design, bold, heights) in measured {
+            let (style, size) = sizes[name]!
+            var font = ResolvedFont(family: design == "default" ? "system" : "system-" + design, size: size, weight: bold ? .bold : .regular, italic: false, textStyle: style)
+            font.weightOverridden = bold
+            var index = 0
+            for cut in [false, true] {
+                for spacing in [CGFloat(0), 2, 3.5] {
+                    for count in 1...3 {
+                        var o = TextLayoutOptions(); o.lineSpacing = spacing; o.lineLimit = cut ? count : nil
+                        let text = Array(repeating: "Hxg", count: cut ? count + 1 : count).joined(separator: "\n")
+                        let ours = lay.layout([StyledRun(text, font: font)], options: o, width: nil).size.height
+                        #expect(ours == heights[index], "\(name) \(design) bold \(bold) spacing \(spacing) lines \(count) cut \(cut)")
+                        index += 1
+                    }
+                }
+            }
+        }
+    }
+
     @Test func designAndWeightLinesStack() {
         // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
         let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
