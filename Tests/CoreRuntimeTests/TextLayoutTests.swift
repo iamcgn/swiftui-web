@@ -250,6 +250,18 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(phone(24, .title3, 20) == (30, 23))
     }
 
+    @Test func iPhoneDescentsGiveTheMixedFontDistances() {
+        // The owner's distance below plus how much further the deepest descent reaches
+        // (iOS 27.2 simulator, two captures: 20 pt with body 13.381, 15 pt with a caption 9.942).
+        func below(_ size: CGFloat, _ s: FontTextStyle, _ natural: CGFloat) -> CGFloat {
+            let owner = SystemFontMetricsTables.systemFontMetrics(for: ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: nil, profile: "iOS"))
+            let other = SystemFontMetricsTables.systemFontMetrics(for: ResolvedFont(family: "system", size: natural, weight: .regular, italic: false, textStyle: s, profile: "iOS"))
+            return owner.spacingBelow + max(other.exactDescent - owner.exactDescent, 0)
+        }
+        #expect(abs(below(20, .body, 17) - 13.3807) < 0.001)
+        #expect(abs(below(15, .caption, 12) - 9.942) < 0.001)
+    }
+
     @Test func laterLinesStackUnrounded() {
         // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
         let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })

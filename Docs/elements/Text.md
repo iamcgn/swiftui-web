@@ -94,8 +94,12 @@ Caption with a 13 pt system font: 8.151 + (3.409 − 2.742) = 8.818 below, 4.742
 above, 1.5 to a text above; title with 32 pt: 19.983 below, 11.592 above. SwiftUI's layout was
 asked for the 30 ordered pairs of six fonts on one line and on two lines, and two texts of
 three fonts (macOS 27.0.1): all agree with it; `text/mixed-spacing` holds five (captured
-twice, identical). Ours used the first part's font before. Not measured on iOS, which keeps
-the first part's font.
+twice, identical). Ours used the first part's font before. On iOS the same rule holds where
+it was measured, with the iPhone's own descents (iOS 27.2 simulator, two captures): 20 pt with
+body is 13.381 below and 15 pt with a caption 9.942, four pairs agree above, and 32 pt before
+a large title takes the large title's distances, not the first part's. Not measured on iOS:
+the distance to a text above, text styles with each other, designs. No iOS fixture yet (its
+text metrics are another batch's).
 
 Fonts on one line share the baseline of the font with the most above its baseline, and the
 line ends below the font with the most under it: the height is the largest baseline plus the
@@ -130,8 +134,11 @@ styles, 13 and 20 pt), spacings of 0, 1, 2, 3.5 and 7 pt and two to seven lines 
 macOS 27.0.1): all agree; `text/line-stack` holds eight of them (captured twice, identical). Ours took the last line at its rounded height and left baselines
 and totals unrounded before (two body lines with 2 pt spacing were 38.83 tall, 39 in SwiftUI),
 and held the unrounded line to a 24th of a point, which put title2 baselines half a point high
-with spacing. Not measured: the same on iOS at the default size category (the other
-categories were measured, `ios/text/dynamic-*`), serif and monospaced styles.
+with spacing. On iOS five cases were measured at the default category (iOS 27.2
+simulator, two captures: body with three and five lines and 2 pt spacing, callout, caption,
+title2) and four agree; title2 with two lines is 67 there and 66.5 here, because the table's
+unrounded title2 line (32.25) is a little short. Not measured: serif and monospaced styles,
+other iOS styles.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 

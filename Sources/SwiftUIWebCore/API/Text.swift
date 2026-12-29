@@ -1615,14 +1615,18 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // reaches than its own, and the distance to a text above is the largest of the fonts'
         // (caption with a 13 pt system font: 8.151 + (3.409 − 2.742) = 8.818 below, 5.409 above,
         // 1.5 to a text above; asked of SwiftUI for 30 pairs on one line and 22 on two lines,
-        // macOS 27.0.1). Not measured on iOS, which keeps the first font's.
+        // macOS 27.0.1). An iPhone agrees where it was measured, with its own descents: 20 pt
+        // with body is 13.381 below, 15 pt with a caption 9.942, four pairs above, and 32 pt
+        // before a large title takes the large title's distances (iOS 27.2 simulator, two
+        // captures); the distance to a text above was not measured there.
         var fonts: [ResolvedFont] = []
         for run in styledRuns.runs where !run.string.isEmpty && !fonts.contains(run.font) { fonts.append(run.font) }
         if fonts.count > 1 {
             let profile = environment.platformProfile
             let parts = fonts.compactMap { font -> (line: SystemFontMetrics, spacing: FontMetrics, descent: CGFloat)? in
-                guard let descent = SystemFontMetricsTables.macOSDescent(for: font) else { return nil }
-                return (profile.systemFontMetrics(for: font), runtime.textEngine.metrics(for: font), descent)
+                let line = profile.systemFontMetrics(for: font)
+                guard let descent = SystemFontMetricsTables.macOSDescent(for: font) ?? (line.exactDescent > 0 ? line.exactDescent : nil) else { return nil }
+                return (line, runtime.textEngine.metrics(for: font), descent)
             }
             if parts.count == fonts.count, var owner = parts.first {
                 for part in parts where part.line.baseline > owner.line.baseline { owner = part }
