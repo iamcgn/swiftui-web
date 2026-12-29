@@ -1,0 +1,81 @@
+{
+  "fixture" : "ios\/charts\/plots",
+  "frames" : {
+    "areas" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 131
+    },
+    "band" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 377
+    },
+    "bars" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 8
+    },
+    "cells" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 254
+    },
+    "function" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 254
+    },
+    "functionArea" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 377
+    },
+    "groupedBars" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 131
+    },
+    "lines" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 8
+    },
+    "parametric" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 377
+    },
+    "points" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 8,
+      "y" : 8
+    },
+    "rules" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 376,
+      "y" : 131
+    },
+    "sectors" : {
+      "height" : 115,
+      "width" : 176,
+      "x" : 192,
+      "y" : 254
+    }
+  },
+  "size" : {
+    "height" : 500,
+    "width" : 560
+  }
+}

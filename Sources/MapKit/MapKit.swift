@@ -317,6 +317,8 @@ public struct _MapItem {
     package var systemImage: String?
     package var content: AnyView?
     package var anchor: UnitPoint = .center
+    /// Whether the item's title shows (annotationTitles(_:)).
+    package var titleVisibility: Visibility = .automatic
     package init(coordinate: CLLocationCoordinate2D, title: String? = nil, tint: Color? = nil, systemImage: String? = nil, content: AnyView? = nil, anchor: UnitPoint = .center) {
         self.coordinate = coordinate; self.title = title; self.tint = tint; self.systemImage = systemImage; self.content = content; self.anchor = anchor
     }
@@ -428,6 +430,29 @@ public struct Annotation<Label: View, Content: View>: MapContent {
 
     @MainActor public func _collect(into items: inout [_MapItem]) {
         items.append(_MapItem(coordinate: coordinate, title: title, tint: nil, systemImage: nil, content: AnyView(content), anchor: anchor))
+    }
+}
+
+/// Map content with its annotations' titles or subtitles shown or hidden.
+public struct _AnnotationTextVisibilityMapContent<Content: MapContent>: MapContent {
+    let content: Content
+    let titles: Visibility?
+    @MainActor public func _collect(into items: inout [_MapItem]) {
+        let start = items.count
+        content._collect(into: &items)
+        guard let titles else { return }
+        for i in start..<items.count { items[i].titleVisibility = titles }
+    }
+}
+
+extension MapContent {
+    /// Shows or hides the titles of the markers and annotations in this content.
+    public func annotationTitles(_ visibility: Visibility) -> _AnnotationTextVisibilityMapContent<Self> {
+        _AnnotationTextVisibilityMapContent(content: self, titles: visibility)
+    }
+    /// Shows or hides their subtitles; the map draws no subtitles, so this keeps the content as it is.
+    public func annotationSubtitles(_ visibility: Visibility) -> _AnnotationTextVisibilityMapContent<Self> {
+        _AnnotationTextVisibilityMapContent(content: self, titles: nil)
     }
 }
 
@@ -699,7 +724,7 @@ struct _MapItemView: View {
             VStack(spacing: 2) {
                 _Balloon(tint: item.tint ?? Color(red: 1, green: 0.23, blue: 0.19), glyph: item.systemImage)
                     .frame(width: 28, height: 36)
-                if let title = item.title {
+                if let title = item.title, item.titleVisibility != .hidden {
                     Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(red: 0.2, green: 0.2, blue: 0.2))
                         .padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 4))

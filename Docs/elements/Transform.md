@@ -106,7 +106,9 @@ A projection without perspective terms (`perspective: 0`, a turn about z, an aff
 resolution, so the near side of a turned view is magnified from it, as on Apple's side.
 
 Hit testing maps a press back through the whole projection (`hitTestProjection`); a point that
-comes from behind the eye, or a view seen edge on, is not hit. `visualEffect`'s and
+comes from behind the eye, or a view seen edge on, is not hit, and a view with a corner at or
+behind the eye, which is not drawn, is not hit anywhere: the press goes on to what is beneath
+it (2026-12-28, #1151). `visualEffect`'s and
 `scrollTransition`'s `rotation3DEffect` draw the same way.
 
 ## Right to left (macOS 27.0.1, `layout/rtl-effects`, `layout/rtl-perspective`, 2026-12-23)

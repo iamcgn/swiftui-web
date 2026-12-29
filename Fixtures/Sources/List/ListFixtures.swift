@@ -58,7 +58,9 @@ public enum ListFixtures {
     }
 
     /// The list styles, each in its own 70 pt tall frame.
-    public static let styles = Fixture("list/styles", size: CGSize(width: 320, height: 320)) {
+    public static let styles = Fixture("list/styles", size: CGSize(width: 320, height: 320)) { stylesBody() }
+
+    @MainActor public static func stylesBody() -> some View {
         VStack(spacing: 8) {
             List { Text("Apple").probe("insetRow1"); Text("Banana").probe("insetRow2") }.listStyle(.inset).frame(height: 70).probe("inset")
             List { Text("Apple").probe("plainRow1"); Text("Banana").probe("plainRow2") }.listStyle(.plain).frame(height: 70).probe("plain")

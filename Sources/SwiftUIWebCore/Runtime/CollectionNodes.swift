@@ -46,9 +46,25 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
 
     package func reorderDestination(at point: CGPoint) -> Int {
         let horizontal = stackOrientation == .horizontal
-        for (index, entry) in entries.enumerated() {
-            let frame = entry.view.frameInRoot
-            if horizontal ? point.x < frame.midX : point.y < frame.midY { return index }
+        let frames = entries.map(\.view.frameInRoot)
+        // In a grid, the elements share rows (columns, for a horizontal one): the point lands
+        // in reading order, before the first element of a later row or, in its own row, before
+        // the first whose centre it is short of (#1212). A stack keeps the one axis.
+        func across(_ a: CGRect, _ b: CGRect) -> Bool {
+            horizontal ? a.minX < b.maxX - 0.5 && b.minX < a.maxX - 0.5 && a.minY != b.minY
+                       : a.minY < b.maxY - 0.5 && b.minY < a.maxY - 0.5 && a.minX != b.minX
+        }
+        let isGrid = frames.indices.contains { i in frames.indices.contains { j in j > i && across(frames[i], frames[j]) } }
+        for (index, frame) in frames.enumerated() {
+            if isGrid {
+                if horizontal {
+                    if point.x < frame.minX || (point.x < frame.maxX && point.y < frame.midY) { return index }
+                } else if point.y < frame.minY || (point.y < frame.maxY && point.x < frame.midX) {
+                    return index
+                }
+            } else if horizontal ? point.x < frame.midX : point.y < frame.midY {
+                return index
+            }
         }
         return entries.count
     }
@@ -67,6 +83,19 @@ package final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Cont
         }
     }
     package var _dropInsert: _ForEachDrop? { view._dropInsert }
+
+    package var _reorderCollectionID: AnyHashable? {
+        guard view._onMove == nil, environment._reorderContainer?.isEnabled == true else { return nil }
+        return view._reorderCollection
+    }
+
+    package func _reorderAcross(from: Int, to destination: Int, in other: any _ForEachNodeProviding) -> Bool {
+        guard _reorderCollectionID != nil, let collection = other._reorderCollectionID, let container = environment._reorderContainer,
+              entries.indices.contains(from) else { return false }
+        let theirs = other._entries.map(\.0)
+        container.move([AnyHashable(entries[from].id)], destination < theirs.count ? theirs[destination] : nil, collection)
+        return true
+    }
 
     /// Number of subtrees created over the node's life, for tests.
     package private(set) var created = 0

@@ -178,7 +178,9 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
 
 A layer that isn't a view's draws its own content, modelled on Core Animation's documented
 behaviour, not measured: when it needs display (`setNeedsDisplay`, and a new layer's first
-frame), `display()` asks the delegate's `display(_:)`, then `draw(in:)` records into a context
+frame), `display()` asks the delegate's `display(_:)`; a delegate that implements it updates
+the layer itself and neither drawing callback runs, as in Core Animation. Otherwise `draw(in:)`
+records into a context
 whose origin is the top left of the layer's bounds, as on iOS (UIKit drawing goes there once the
 context is pushed with `UIGraphicsPushContext`). A `CALayer` subclass overrides `draw(in:)`; the
 default asks the delegate's `draw(_:in:)` after `layerWillDraw(_:)`. A view's layer whose class
@@ -227,7 +229,9 @@ with the first row at the top. When the image is scaled, it's drawn in nine part
 corners keep their size, the edge parts stretch along their edge only, and the middle
 stretches both ways, as a resizable image's insets do. When the frame is too small for the
 fixed parts, they shrink in proportion and the middle has no size. The parts are cut at whole
-pixels.
+pixels. A middle narrower or shorter than one pixel, a zero size included, grows to one pixel,
+as Apple's documentation says, so the stretched band always has a pixel to stretch
+(2026-12-29).
 
 `magnificationFilter` applies when the image is drawn larger than its pixels and
 `minificationFilter` when it's drawn smaller. `nearest` draws hard pixels; `linear` and

@@ -157,15 +157,39 @@ private final class StepScheduler: Scheduler, @unchecked Sendable {
         let keepingLatest = subject.throttle(for: .seconds(2), scheduler: scheduler, latest: true).sink { latest.append($0) }
         let keepingFirst = subject.throttle(for: .seconds(2), scheduler: scheduler, latest: false).sink { first.append($0) }
         subject.send(1)
+        // Every delivery waits for the scheduler, the first one too.
+        #expect(latest.isEmpty && first.isEmpty)
         subject.send(2)
         subject.send(3)
-        #expect(latest == [1] && first == [1])
-        scheduler.advance(by: 2)
-        #expect(latest == [1, 3] && first == [1])
+        scheduler.advance(by: 0)
+        #expect(latest == [3] && first == [1])
         subject.send(4)
-        #expect(latest == [1, 3, 4] && first == [1, 4])
+        subject.send(5)
+        scheduler.advance(by: 1)
+        #expect(latest == [3] && first == [1])
+        scheduler.advance(by: 1)
+        #expect(latest == [3, 5] && first == [1, 4])
         keepingLatest.cancel()
         keepingFirst.cancel()
+    }
+
+    /// Apple's order for a three-second throttle that keeps the first value: 1 at 0 goes out at
+    /// 0, 2 at 1 goes out at 3, and 3 at 5 goes out at 6 (#1043).
+    @Test func throttleKeepingTheFirstSpacesDeliveriesByTheInterval() {
+        let scheduler = StepScheduler()
+        var delivered: [(time: Int, value: Int)] = []
+        let subject = PassthroughSubject<Int, Never>()
+        let subscription = subject.throttle(for: .seconds(3), scheduler: scheduler, latest: false)
+            .sink { delivered.append((scheduler.now.count, $0)) }
+        subject.send(1)
+        #expect(delivered.isEmpty)
+        scheduler.advance(by: 1)
+        subject.send(2)
+        scheduler.advance(by: 4)
+        subject.send(3)
+        scheduler.advance(by: 3)
+        #expect(delivered.map(\.time) == [0, 3, 6] && delivered.map(\.value) == [1, 2, 3])
+        subscription.cancel()
     }
 
     @Test func nothingFollowsAThrottledStreamsCompletion() {
@@ -175,6 +199,7 @@ private final class StepScheduler: Scheduler, @unchecked Sendable {
         let subscription = subject.throttle(for: .seconds(2), scheduler: scheduler, latest: true)
             .sink(receiveCompletion: { _ in events.append("finished") }, receiveValue: { events.append("value \($0)") })
         subject.send(1)
+        scheduler.advance(by: 0)
         subject.send(2)
         subject.send(completion: .finished)
         #expect(events == ["value 1", "finished"])
