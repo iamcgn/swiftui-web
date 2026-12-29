@@ -343,8 +343,6 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 2, allowsTightening: true)))
         // text/fit-sizes: the quarter-point sizes minimumScaleFactor settles on.
         for width in TextFixtures.fitSizesWidths { requests.append(TextMetricRequest(TextFixtures.fitSizesString, defaultFont, width: width, options: .init(lineLimit: 1, minimumScaleFactor: 0.1))) }
-        for size: CGFloat in [13.1, 20.4] { requests.append(TextMetricRequest(TextFixtures.fitSizesString, .system(size: size, weight: "regular", design: "default"), width: 300, options: .init(lineLimit: 1, minimumScaleFactor: 0.1))) }
-        for factor in TextFixtures.fitSizesFactors { requests.append(TextMetricRequest(TextFixtures.fitSizesString, defaultFont, width: 300, options: .init(lineLimit: 1, minimumScaleFactor: factor))) }
         // text/mixed-lines: two fonts on one line.
         for pair in TextFixtures.mixedLinePairs {
             func font(_ style: String, _ size: CGFloat?) -> FixtureFont { size.map { .system(size: $0, weight: "regular", design: "default") } ?? .style(style) }

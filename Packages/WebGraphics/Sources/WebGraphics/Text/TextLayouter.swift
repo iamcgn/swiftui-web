@@ -40,7 +40,7 @@ public struct TextLayouter {
     public static let maximumTightening: CGFloat = 1 / 72
     /// The step of the sizes `minimumScaleFactor` tries: SwiftUI takes the largest multiple of
     /// a quarter point at which the text fits, whatever the font's own size (measured on macOS
-    /// 27.0.1 and iOS 27.2, `text/fit-sizes`: the same 9.75 pt in 300 pt from 13, 13.1, 17 and
+    /// 27.0.1 and iOS 27.2, `FitSizesTests`: the same 9.75 pt in 300 pt from 13, 13.1, 17 and
     /// 20.4 pt).
     public static let fittedSizeStep: CGFloat = 0.25
 

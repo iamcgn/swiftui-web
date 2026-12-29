@@ -196,9 +196,10 @@
         {
           "api": "allowsTightening / minimumScaleFactor",
           "status": "approximate",
-          "notes": "Measured on text/fit (2026-10-03): a line that would truncate first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, one character more than plain truncation), then shrinks its fonts to the largest scale down to the minimum at which nothing truncates (a five-step search; SwiftUI's fitted width also stays a little under the frame), truncating at the minimum; wrapping text is never shrunk. Tier A exact through the recorded metrics; the browser's scaled widths and the title's truncation scale differ, so Tier B and C use the looser bound",
+          "notes": "Measured on text/fit (2026-10-03): a line that would truncate first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, one character more than plain truncation), then shrinks its fonts to the largest quarter-point size down to the minimum at which nothing truncates (text/fit-sizes and FitSizesTests, 2026-12-28), truncating at the minimum; wrapping text is never shrunk. Tier A exact through the recorded metrics; the browser's scaled widths and the title's truncation scale differ, so Tier B and C use the looser bound. Open: Chromium spaces letters differently at some fractional sizes and below 6 pt (the thirteen-row fixture read 6.51 % of pixels there, and 92.5 pt for SwiftUI's 96.5 at 3 pt), and two texts cut at their minimum are 1 and 2.5 pt narrower than SwiftUI's",
           "fixtures": [
             "text/fit",
+            "text/fit-sizes",
             "text/truncation"
           ]
         },

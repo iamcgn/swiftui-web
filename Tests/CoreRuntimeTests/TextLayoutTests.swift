@@ -295,7 +295,7 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(l.size.width <= 80 && l.size.width > 77)
         #expect(l.size.height == (16 * l.scale).rounded())
         // The size is the largest multiple of a quarter point that fits, whatever the font's
-        // own size and the minimum (`text/fit-sizes`): 9.25 pt here, from 13 and from 13.1 pt.
+        // own size and the minimum (`FitSizesTests`): 9.25 pt here, from 13 and from 13.1 pt.
         #expect(abs(l.scale * 13 - 9.25) < 1e-9)
         var odd = small
         odd = odd.scaled(by: 13.1 / 13)

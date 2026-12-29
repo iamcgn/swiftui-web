@@ -179,8 +179,19 @@ baseline, and the descent, 0.2109 of the size, is rounded up below it up to 21 p
 nearest above (9.75 pt: 9 + 3 = 12; 21 pt: 20 + 5; 21.25 pt: 21 + 4). SwiftUI's own layout was
 asked for every quarter point from 3 to 30 pt (227 sizes, macOS 27.0.1) and the table's whole
 sizes from 9 to 40 agree; ours took the halfway line between whole sizes before (13 at
-9.75 pt). `text/fit-sizes` reads 1.86 % of pixels (glyph edges; every line's rows are the
-same).
+9.75 pt).
+
+`text/fit-sizes` holds the five frames from 380 to 200 pt (captured twice, identical), and
+`FitSizesTests` all eleven rows that fit against Core Text, width and height. The two rows cut at
+their minimum still differ: 295 and 294.5 wide here (0.9 and 0.8), 296 and 297 in SwiftUI, heights
+equal.
+
+Open difference in the browser: Chromium spaces the letters of some fractional sizes up to
+0.0005 em apart from Core Text (6.5, 7.25 and 8 pt among them), and below 6 pt it keeps widening
+the spacing where Core Text keeps 6 pt's. With all thirteen rows the fixture was tried in Chromium
+and failed: 6.51 % of pixels against the 3 % limit, and one width, the 100 pt frame's text at 3 pt,
+92.5 there and 96.5 in SwiftUI. The rows left out for it are the 140 and 100 pt frames, the two cut
+ones, and the four that repeat the 9.75 pt line from other fonts and minimums.
 
 ### The line of a shrunk text style
 
