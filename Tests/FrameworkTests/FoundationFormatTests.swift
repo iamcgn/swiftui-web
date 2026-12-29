@@ -161,6 +161,26 @@ extension Locale: CurrencyNaming {}
         formatter.unitsStyle = .full
         #expect(formatter.string(from: 3725) == "1 hour, 2 minutes, 5 seconds")
     }
+
+    /// Months and years between two dates are the calendar's, not average lengths.
+    @Test func dateComponentsBetweenDates() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+        }
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.month, .day]
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 3, 20)) == "2 months, 5 days")
+        formatter.allowedUnits = [.year, .month, .day]
+        #expect(formatter.string(from: day(2024, 2, 10), to: day(2026, 5, 12)) == "2 years, 3 months, 2 days")
+        // From a reference date, an interval counts the same way.
+        formatter.allowedUnits = [.month, .day]
+        formatter.referenceDate = day(2026, 1, 15)
+        #expect(formatter.string(from: day(2026, 3, 20).timeIntervalSince(day(2026, 1, 15))) == "2 months, 5 days")
+    }
     #endif
 
     #if os(WASI)
