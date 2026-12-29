@@ -376,6 +376,13 @@ public struct TextLayouter {
             let above = lineMetrics.map(\.baseline).max() ?? 0
             let below = lineMetrics.map { $0.lineHeight - $0.baseline }.max() ?? 0
             var lineHeight = max(above + below, inlineHeight)
+            // On an iPhone the largest ascent and the largest descent add before the rounding up
+            // to the half point (40 pt beside a large title: 38.09 + 11.90 → 50, where the rounded
+            // parts give 50.5; six pairs on the iOS 27.2 simulator, two captures).
+            if Set(lineFonts).count > 1, !lineMetrics.contains(where: { $0.exactAscent <= 0 }) {
+                let exact = (lineMetrics.map(\.exactAscent).max() ?? 0) + (lineMetrics.map(\.exactDescent).max() ?? 0)
+                lineHeight = max(halfUp(exact), inlineHeight)
+            }
             let scaledStyle = lineFonts.contains { $0.sizeCategory != nil }
             var unroundedHeight = scaledStyle ? max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight) : lineHeight
             var baseline = lineMetrics.map(\.baseline).max() ?? 0

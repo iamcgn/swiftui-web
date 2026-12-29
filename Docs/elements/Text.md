@@ -96,7 +96,19 @@ font (16, 13) is 13 + 4 = 17 tall; a title beside 32 pt is 31 + 8 = 39, taller t
 line. SwiftUI's layout was asked for all 210 ordered pairs of fifteen fonts (ten text styles,
 13, 20 and 32 pt, a serif title, a monospaced body; macOS 27.0.1): all agree, and twelve
 differ from the taller of the two lines, which ours used. `text/mixed-lines` holds eight pairs
-(captured twice, identical). Not measured: the same on iOS.
+(captured twice, identical).
+
+On iOS the line is not built from the rounded lines: the baseline is the largest ascent
+rounded to the half point and the height the largest ascent plus the largest descent, rounded
+up to the half point. 40 pt beside a large title is 50 tall with its baseline at 38 (48 and
+41 alone), 34 pt beside a title 42.5 / 32.5, 20 pt beside body 25 / 19, 15 pt beside a caption
+19 / 14.5, 30 pt beside title2 36.5 / 28.5, 24 pt beside title3 30 / 23 (iOS 27.2 simulator,
+two captures, identical). A style's ascent is the ratio `iOSTextStyleFaces` holds; its descent
+is its distance above a neighbour less a whole number of half points (caption 4.229, body
+5.930, title 10.111). An iOS system font at a size the table does not hold has a line of
+1.1934 of its size rounded up to the half point and a baseline of 0.9521 of it rounded to the
+half point (24, 30, 34 and 40 pt measured; the table's fourteen sizes agree). Not measured on
+iOS: pairs other than a system size with a text style, and designs.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 

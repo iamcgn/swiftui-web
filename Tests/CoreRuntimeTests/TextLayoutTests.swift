@@ -235,6 +235,17 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(line(system(32), style(.largeTitle, 26)) == (40, 31))
         #expect(line(style(.body, 13), style(.title3, 15)) == (22, 17))
         #expect(line(style(.body, 13), style(.caption, 10)) == (18.5, 14))
+        // An iPhone adds the unrounded ascent and descent (iOS 27.2 simulator, two captures).
+        func phone(_ size: CGFloat, _ s: FontTextStyle, _ natural: CGFloat) -> (CGFloat, CGFloat) {
+            line(ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: nil, profile: "iOS"),
+                 ResolvedFont(family: "system", size: natural, weight: .regular, italic: false, textStyle: s, profile: "iOS"))
+        }
+        #expect(phone(40, .largeTitle, 34) == (50, 38))
+        #expect(phone(34, .title, 28) == (42.5, 32.5))
+        #expect(phone(20, .body, 17) == (25, 19))
+        #expect(phone(15, .caption, 12) == (19, 14.5))
+        #expect(phone(30, .title2, 22) == (36.5, 28.5))
+        #expect(phone(24, .title3, 20) == (30, 23))
     }
 
     @Test func aShrunkTextStyleKeepsItsOwnLine() {

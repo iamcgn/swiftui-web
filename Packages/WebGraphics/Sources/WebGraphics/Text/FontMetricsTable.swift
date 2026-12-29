@@ -26,6 +26,11 @@ public struct SystemFontMetrics: Sendable, Equatable {
     /// baseline (positive) and its thickness (`Docs/elements/TextStyle.md`). 0 when unmeasured.
     public var underlineOffset: CGFloat
     public var underlineThickness: CGFloat
+    /// The font's unrounded ascent and descent where they are known (iPhone text styles at the
+    /// default size and iPhone system fonts); 0 otherwise. Fonts sharing a line there add the
+    /// largest of each before rounding.
+    public var exactAscent: CGFloat = 0
+    public var exactDescent: CGFloat = 0
 
     public init(lineHeight: CGFloat, baseline: CGFloat, spacingBelow: CGFloat, spacingAbove: CGFloat, textToText: CGFloat,
                 linePitch: CGFloat? = nil, unroundedLineHeight: CGFloat? = nil, capHeight: CGFloat = 0,
@@ -113,6 +118,21 @@ public enum SystemFontMetricsTables {
 
     public static func systemFontMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         var metrics = defaultDesignMetrics(for: font)
+        if font.profile == "iOS", font.family == "system", font.sizeCategory == nil, font.shrunkStyle == nil, font.size > 0 {
+            if let style = font.textStyle {
+                if let face = iOSTextStyleFaces[style] {
+                    metrics.exactAscent = face.ascent * font.size
+                    // The distance a text keeps to a view above it is its descent plus a multiple
+                    // of half a point (15 pt: 3.618 + 2), which gives the descent exactly.
+                    let fitted = (face.line - face.ascent) * font.size
+                    metrics.exactDescent = metrics.spacingAbove - ((metrics.spacingAbove - fitted) * 2).rounded() / 2
+                }
+            } else {
+                // SF's own: 1950 and 494 of 2048 units (a 34 pt line is 32.5 down and 41 tall).
+                metrics.exactAscent = 0.9521484375 * font.size
+                metrics.exactDescent = 0.2412109375 * font.size
+            }
+        }
         if font.family == "system-serif", font.textStyle == nil, font.shrunkStyle == nil, font.profile != "iOS", let serif = macOSSerifPointSizeLines[font.size] {
             metrics.lineHeight = serif.lineHeight
             metrics.baseline = serif.baseline
@@ -129,7 +149,11 @@ public enum SystemFontMetricsTables {
     /// text, 227 sizes, macOS 27.0.1, 2026-12-29; the table's whole sizes from 9 to 40 agree:
     /// 21 pt is 20 + 5, 21.25 pt is 21 + 4, 9.5 pt is 9 + 3).
     private static func macOSPointSizeLine(_ font: ResolvedFont, iOS: Bool) -> (CGFloat, CGFloat)? {
-        guard !iOS, font.family == "system", font.size > 0 else { return nil }
+        guard font.family == "system", font.size > 0 else { return nil }
+        // An iPhone's: SF's ascent (0.9521 of the size) to the nearest half point, and its line
+        // (1.1934) rounded up to the half point (24, 30, 34 and 40 pt on the iOS 27.2 simulator,
+        // two captures: 29/23, 36/28.5, 41/32.5, 48/38; the table's sizes from 10 to 20 agree).
+        if iOS { return ((1.193359375 * font.size * 2 - 1e-6).rounded(.up) / 2, (0.9521484375 * font.size * 2).rounded() / 2) }
         let baseline = (0.966796875 * font.size).rounded()
         let descent = 0.2109375 * font.size
         return (baseline + (font.size > 21 ? descent.rounded() : (descent - 1e-6).rounded(.up)), baseline)
@@ -188,7 +212,7 @@ public enum SystemFontMetricsTables {
     /// 2026-12-29): every measured size agrees with one pair. Regular weights only.
     static let iOSTextStyleFaces: [FontTextStyle: (ascent: CGFloat, line: CGFloat)] = [
         .largeTitle: (1.0796, 1.4296), .title: (1.1179, 1.4787), .title2: (1.1081, 1.4659), .title3: (1.0526, 1.3932),
-        .headline: (1.0769, 1.4307), .subheadline: (1.0526, 1.3934), .body: (1.0790, 1.4307), .callout: (1.0909, 1.4435),
+        .headline: (1.0769, 1.4307), .subheadline: (1.0526, 1.3934), .body: (1.0795, 1.4292), .callout: (1.0909, 1.4435),
         .footnote: (1.0767, 1.4254), .caption: (1.0909, 1.4431), .caption2: (1.1112, 1.4650),
     ]
 
