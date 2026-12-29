@@ -568,19 +568,8 @@ open class DateComponentsFormatter: Formatter, @unchecked Sendable {
         return render(values.map { ($0.0, abs($0.1)) }, negative: negative)
     }
 
-    /// The time between two dates, counted in the calendar: whole months and years as the
-    /// calendar has them ("2 months" from January 31 to March 31), not average lengths.
-    open func string(from startDate: Date, to endDate: Date) -> String? {
-        let calendar = calendar ?? Calendar(identifier: .gregorian)
-        let negative = endDate < startDate
-        let (from, to) = negative ? (endDate, startDate) : (startDate, endDate)
-        let units: [(NSCalendar.Unit, Calendar.Component)] = [(.year, .year), (.month, .month), (.weekOfMonth, .weekOfMonth),
-                                                              (.day, .day), (.hour, .hour), (.minute, .minute), (.second, .second)]
-        let allowed = units.filter { allowedUnits.contains($0.0) }
-        guard !allowed.isEmpty else { return nil }
-        let difference = calendar.dateComponents(Set(allowed.map(\.1)), from: from, to: to)
-        return render(allowed.map { ($0.0, abs(difference.value(for: $0.1) ?? 0)) }, negative: negative)
-    }
+    /// The time between two dates.
+    open func string(from startDate: Date, to endDate: Date) -> String? { string(from: endDate.timeIntervalSince(startDate)) }
 
     open override func string(for obj: Any?) -> String? {
         switch obj {
