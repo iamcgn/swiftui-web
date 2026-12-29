@@ -38,17 +38,19 @@ public struct TextLayouter {
     /// character: a 72nd (0.18 pt at 13 pt; `text/fit` holds one more character than plain
     /// truncation and comes out 2.5 pt narrower).
     public static let maximumTightening: CGFloat = 1 / 72
-    /// Halvings of the scale search (`minimumScaleFactor`): five put the fitted width a little
-    /// under the available width, as SwiftUI's own search does (`text/fit`).
-    public static let scaleSearchSteps = 5
+    /// The step of the sizes `minimumScaleFactor` tries: SwiftUI takes the largest multiple of
+    /// a quarter point at which the text fits, whatever the font's own size (measured on macOS
+    /// 27.0.1 and iOS 27.2, `text/fit-sizes`: the same 9.75 pt in 300 pt from 13, 13.1, 17 and
+    /// 20.4 pt).
+    public static let fittedSizeStep: CGFloat = 0.25
 
     /// The layout, tightened or shrunk to fit when the options allow it (Docs/elements/Text.md,
     /// "Fitting"). `allowsTightening`: a single line that would be truncated closes its letter
     /// spacing by just what it needs when that is within `maximumTightening` (a 72nd of the font
     /// size per character), else the text is truncated with the maximum tightening (so the line
     /// holds a little more). `minimumScaleFactor`:
-    /// a line that still does not fit shrinks its fonts to the largest scale (a five-step search
-    /// down to the minimum) at which nothing is truncated, and truncates at the minimum when even
+    /// a line that still does not fit shrinks its fonts to the largest quarter-point size, not
+    /// under the minimum, at which nothing is truncated, and truncates at the minimum when even
     /// that does not fit.
     public func layout(_ runs: [StyledRun], options: TextLayoutOptions, width maxWidth: CGFloat?) -> TextLayout {
         guard options.minimumScaleFactor < 1 || options.allowsTightening, let maxWidth, !runs.isEmpty else {
@@ -89,13 +91,28 @@ public struct TextLayouter {
             layout.scale = scale
             return layout
         }
-        var low = options.minimumScaleFactor, high: CGFloat = 1
-        var best = scaled(low)
-        if best.isTruncated { return best }
-        for _ in 0..<Self.scaleSearchSteps {
-            let mid = (low + high) / 2
-            let candidate = scaled(mid)
-            if candidate.isTruncated { high = mid } else { low = mid; best = candidate }
+        // A single line fits at a size by its unrounded width: 80.02 pt does not fit 80, where
+        // wrapping would take it as 80 (`text/fit`: 7.75 pt in 80, as 8 pt is 80.02 wide).
+        let spacing = Self.letterSpacing(options)
+        func fitsUnrounded(_ scale: CGFloat) -> Bool {
+            guard options.lineLimit == 1, options.textScale != .secondary, !runs.contains(where: { $0.string.contains("\n") }) else { return true }
+            let width = runs.reduce(CGFloat(0)) { $0 + measure($1.string, $1.font.scaled(by: scale)) + spacing * CGFloat($1.string.count) }
+            return width <= maxWidth + 1e-6
+        }
+        // The largest quarter-point size that fits, not under the minimum; the minimum itself
+        // when only that fits, and truncated at the minimum when nothing does.
+        let size = runs[0].font.size
+        let atMinimum = scaled(options.minimumScaleFactor)
+        guard !atMinimum.isTruncated, size > 0 else { return atMinimum }
+        let step = Self.fittedSizeStep
+        var low = Int((size * options.minimumScaleFactor / step).rounded(.up))       // the smallest step to try
+        var high = Int(((size - 1e-9) / step).rounded(.down))                        // the largest under the font's size
+        var best = atMinimum
+        while low <= high {
+            let mid = (low + high + 1) / 2
+            let scale = CGFloat(mid) * step / size
+            let candidate = scaled(scale)
+            if candidate.isTruncated || !fitsUnrounded(scale) { high = mid - 1 } else { best = candidate; low = mid + 1 }
         }
         return best
     }

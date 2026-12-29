@@ -21336,6 +21336,12 @@
       "lastBaseline" : 29,
       "width" : 63
     },
+    "system:13:400:default|100.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 3,
+      "height" : 4,
+      "lastBaseline" : 3,
+      "width" : 96.5
+    },
     "system:13:400:default|100.0;l1;m0.5;tt|The quick brown fox" : {
       "firstBaseline" : 10,
       "height" : 13,
@@ -21510,6 +21516,12 @@
       "lastBaseline" : 61,
       "width" : 134
     },
+    "system:13:400:default|140.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 4,
+      "height" : 5,
+      "lastBaseline" : 4,
+      "width" : 136.5
+    },
     "system:13:400:default|148.5|A title that wraps onto a second line here" : {
       "firstBaseline" : 13,
       "height" : 32,
@@ -21660,6 +21672,12 @@
       "lastBaseline" : 29,
       "width" : 175
     },
+    "system:13:400:default|200.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 6,
+      "height" : 8,
+      "lastBaseline" : 6,
+      "width" : 200
+    },
     "system:13:400:default|200.0;l1|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -21725,6 +21743,12 @@
       "height" : 16,
       "lastBaseline" : 13,
       "width" : 142.5
+    },
+    "system:13:400:default|260.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 8,
+      "height" : 10,
+      "lastBaseline" : 8,
+      "width" : 256.5
     },
     "system:13:400:default|260.0;l1|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 13,
@@ -22194,6 +22218,36 @@
       "lastBaseline" : 13,
       "width" : 54.5
     },
+    "system:13:400:default|300.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 297
+    },
+    "system:13:400:default|300.0;l1;m0.5|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 297
+    },
+    "system:13:400:default|300.0;l1;m0.8|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 10,
+      "height" : 13,
+      "lastBaseline" : 10,
+      "width" : 297
+    },
+    "system:13:400:default|300.0;l1;m0.9|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 296
+    },
+    "system:13:400:default|300.0;l1;m0.75|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 297
+    },
     "system:13:400:default|300.0|1.0" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -22320,6 +22374,12 @@
       "lastBaseline" : 13,
       "width" : 31.5
     },
+    "system:13:400:default|340.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 336.5
+    },
     "system:13:400:default|360.0|A line of content." : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -22355,6 +22415,12 @@
       "height" : 16,
       "lastBaseline" : 13,
       "width" : 35.5
+    },
+    "system:13:400:default|380.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 12,
+      "height" : 15,
+      "lastBaseline" : 12,
+      "width" : 374.5
     },
     "system:13:400:default|400.0|Delete…" : {
       "firstBaseline" : 13,
@@ -23105,6 +23171,12 @@
       "height" : 64,
       "lastBaseline" : 61,
       "width" : 0
+    },
+    "system:13.1:400:default|300.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 297
     },
     "system:15:400:default||All" : {
       "firstBaseline" : 15,
@@ -24425,6 +24497,12 @@
       "height" : 384,
       "lastBaseline" : 379,
       "width" : 0
+    },
+    "system:20.4:400:default|300.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 297
     },
     "system:22:400:default||Star" : {
       "firstBaseline" : 21,
@@ -27720,6 +27798,20 @@
       "unroundedLineHeight" : 16,
       "xHeight" : 7.06494140625
     },
+    "system:13.1:400:default" : {
+      "capHeight" : 9.2301269531249996,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 16,
+      "linePitch" : 16,
+      "spacingAbove" : 4.7632812499999986,
+      "spacingBelow" : 8.1981933593749972,
+      "textToText" : 0,
+      "underlinePosition" : -1.98291015625,
+      "underlineThickness" : 0.767578125,
+      "unroundedLineHeight" : 16,
+      "xHeight" : 6.8954101562499996
+    },
     "system:15:400:default" : {
       "capHeight" : 10.56884765625,
       "horizontalTextToText" : 8,
@@ -28041,6 +28133,20 @@
       "underlineThickness" : 2.5390625,
       "unroundedLineHeight" : 24,
       "xHeight" : 10.927734375
+    },
+    "system:20.4:400:default" : {
+      "capHeight" : 14.373632812499999,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 25,
+      "linePitch" : 25,
+      "spacingAbove" : 6.8031250000000014,
+      "spacingBelow" : 12.152148437500003,
+      "textToText" : 0,
+      "underlinePosition" : -3.087890625,
+      "underlineThickness" : 1.1953125,
+      "unroundedLineHeight" : 25,
+      "xHeight" : 10.6283203125
     },
     "system:22:400:default" : {
       "capHeight" : 15.5009765625,

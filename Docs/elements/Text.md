@@ -22,7 +22,7 @@ Apple docs: [Text](https://developer.apple.com/documentation/swiftui/text),
 | `View.multilineTextAlignment(_:)`, `TextAlignment` | implemented (painting only; sizes do not change) |
 | `View.truncationMode(_:)`, `Text.TruncationMode` | implemented: head, middle, tail |
 | `View.lineSpacing(_:)` | implemented |
-| `View.allowsTightening`, `minimumScaleFactor` | implemented (2026-10-03, approximate): a line that would be truncated first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, holding one more character), then shrinks its fonts to the largest scale down to the minimum at which nothing is truncated, and truncates at the minimum (`text/fit`; Tier A exact through the recorded metrics, pixels within the loosened bound) |
+| `View.allowsTightening`, `minimumScaleFactor` | implemented (2026-10-03, approximate): a line that would be truncated first closes its letter spacing by what it needs up to a 72nd of the font size per character (else truncates with that tightening, holding one more character), then shrinks its fonts to the largest multiple of a quarter point, not under the minimum, at which nothing is truncated (measured, `text/fit-sizes`, below), and truncates at the minimum (`text/fit`; Tier A exact through the recorded metrics, pixels within the loosened bound) |
 | `kerning`, `tracking`, `baselineOffset`, `underline`, `strikethrough`, `Text.Case` | implemented (2026-09-04, `Docs/elements/TextStyle.md`: `textstyle/*`) |
 | Markdown in literals: `**bold**`, `_italic_`, `***both***`, `` `code` ``, `~~struck~~`, `[text](url)`, backslash escapes | implemented (2026-10-03, `text/markdown`): a `LocalizedStringKey` literal is parsed by `_InlineMarkdown` (WebFoundation); bold is the bold weight, italic the trait, code the monospaced design, a link the accent colour and a press target; `Text(verbatim:)` and string values stay literal |
 | `Text(AttributedString)`, `AttributeScopes.SwiftUIAttributes` (`font`, `foregroundColor`, `backgroundColor`, `underlineStyle`, `strikethroughStyle`, `baselineOffset`, `kern`, `tracking`), Foundation's `link` and `inlinePresentationIntent` | implemented (`text/attributed`): each run becomes a part with those modifiers; on wasm `WebFoundation` stands in for `AttributedString` (`init(markdown:)` included); `kern`/`tracking` on a run apply to the whole text; `backgroundColor` is read but not painted |
@@ -123,15 +123,55 @@ texts split evenly (`three-texts`: 32/32/32 in 100 pt); a row squeezes the same 
 | | 80, 60 | 77.5 × 13, 58 × 13 | truncated at the minimum |
 | `minimumScaleFactor(0.5)`, no limit | 80 | 63 × 32 | wraps instead of shrinking (nothing is truncated) |
 | `lineLimit(2)`, `minimumScaleFactor(0.5)` | 60 | 60 × 32 | two lines fit: no shrinking |
-| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at about 0.63, not at the minimum: SwiftUI's search gives up above it (ours truncates at the minimum, 14 tall) |
+| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at the minimum, 11 pt, in a 17 pt line: a shrunk text style's line is taller than a system font's of that size (ours: 14 tall; see below) |
 | `allowsTightening(true)` | 116, 112, 108, 100 | 116, 108.5, 101, 91 (plain truncation: 111, 111, 103.5, 93.5) | never fits the whole text (it would need 0.42 pt per character): each line holds one more character than plain truncation and is 2.5 pt narrower, a tightening of about 0.18 pt (a 72nd of the size) per character |
 | `allowsTightening`, `minimumScaleFactor(0.5)` | 100 | 100 × 13 | shrinking takes over once tightening cannot fit |
 | paragraph, `lineLimit(2)`, `allowsTightening` | 150 | 149.5 × 32 | the truncated last line holds more ("…several li…" for "…this…") |
 
+### The sizes it settles on (macOS 27.0.1, `text/fit-sizes`, 2026-12-28)
+
+A 61-character line (380.5 wide at 13 pt) with `lineLimit(1)`, captured twice, identical. The
+fitted size is the largest multiple of a quarter point at which the line fits, counted in
+points and not as a share of the font's own size, and it does not depend on the minimum as
+long as it is not under it:
+
+| Frame | `minimumScaleFactor` | Font | Result | Size |
+|---|---|---|---|---|
+| 380, 340, 300, 260, 200, 140, 100 | 0.1 | 13 pt | 374.5, 336.5, 297, 256.5, 200, 136.5, 96.5 wide | 12.75, 11.25, 9.75, 8.25, 6.25, 4.25, 3 pt |
+| 300 | 0.1 | 13.1 pt, 20.4 pt | 297 × 12 both | 9.75 pt, as from 13 pt |
+| 300 | 0.75, 0.5 | 13 pt | 297 × 12 | 9.75 pt (0.75 is exactly it) |
+| 300 | 0.9, 0.8 | 13 pt | 296 × 14, 297 × 13 | truncated at the minimum (11.7 and 10.4 pt) |
+
+Each width is CoreText's for the string at that size, and the next quarter point up is wider
+than the frame in every row (seventeen frames from 380 to 60 pt were compared in a one-off
+capture, all exact). The same capture on iOS 27.2 gave the same widths from the 17 pt body
+font (374.5 … 56.5), so the rule is the same there; no iOS golden is kept yet because the iOS
+text measurements for it are not recorded. Ours searched five halvings between the minimum and
+1 before, which made the size depend on the minimum and land up to 3 % under SwiftUI's. Not
+measured: wrapped text with a line limit above 1 and text of several fonts.
+
+A line fits at a size by its unrounded width: "The quick brown fox" is 80.02 pt wide at 8 pt
+and takes 7.75 pt in an 80 pt frame (`text/fit`), where wrapping would count it as 80. The
+line of a shrunk font, and of any system font under 13 pt at a size the table does not hold,
+is its ascent and the rest each rounded on their own, 0.9668 and 0.26 of the size (9.75 pt:
+9 + 3 = 12; 7.75 pt: 7 + 2; fourteen sizes from 3 to 12.75 pt agree, and so do the table's
+whole sizes from 9 to 13); ours took the halfway line between whole sizes before (13 at
+9.75 pt). `text/fit-sizes` reads 1.86 % of pixels (glyph edges; every line's rows are the
+same). `text/fit` reads 3.02 % (2.78 % before, with sizes that were off but offset the title
+row's error in the centred column).
+
+Still not reproduced, the `.title` row: a shrunk text-style font has a taller line than a
+system font of the same size. Measured once (macOS 27.0.1, not kept): the title in 180, 160,
+140 and 120 pt frames is 20.25, 17.5, 15 and 12.5 pt (the quarter-point rule) in lines of
+30.5, 26.5, 22.5 and 19 pt with the baseline 23, 20, 17 and 14 down, about 1.5 and 1.14 of the
+size, taller than the unshrunk title's own 26 pt line; `Font.system(size: 22)` shrunk the same
+way keeps the plain line (19.8 pt: 24). Ours gives the shrunk title the plain line, so its row
+is 3 pt short in `text/fit`.
+
 Implementation (`TextLayouter.layout`): the plain layout first; when it truncates and tightening
 is allowed, the single-line case tries the exact tightening it needs (if ≤ 1/72 em per
 character), else the maximum tightening is applied and the line truncates; then, with a
-minimum scale below 1, a five-step bisection of the scale between the minimum and 1 keeps the
+minimum scale below 1, the largest quarter-point size not under the minimum keeps the
 largest layout that is not truncated (the fonts of every run scaled, the metrics of the scaled
 sizes), or the layout at the minimum, truncated. The layout carries `scale` and `tightening`
 so the painter draws the scaled fonts with the closed-up letter spacing. The recorded engine
@@ -244,8 +284,8 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   live date wordings (SwiftUI's "in 2 hours"/"2 hours ago" forms and thresholds are unmeasured),
   `AttributedString` on wasm is a stand-in with runs, containers, ranges and markdown but none
   of Foundation's views and indices.
-- The exact scale search (five bisection steps fit the three measured scales; the title case
-  shows SwiftUI stopping above the minimum where ours reaches it) and the tightening maximum
+- The line of a shrunk text-style font (the title case, above; the sizes themselves are
+  measured, `text/fit-sizes`) and the tightening maximum
   (a 72nd of the size per character fits the four widths within rounding).
 
 - **`textScale`**: see `Docs/elements/TextScale.md`.

@@ -122,6 +122,17 @@ public enum SystemFontMetricsTables {
         return metrics
     }
 
+    /// Under 13 pt, at the sizes the table does not hold, a Mac's line is the ascent and the
+    /// rest each rounded on their own: 0.9668 and 0.26 of the size (measured through shrunk
+    /// text, `text/fit-sizes` and `text/fit`: 9.75 pt is 9 + 3, where the halfway line between
+    /// 9 and 10 pt would be 13; 7.75 pt is 7 + 2; 3, 4.25, 6.25, 6.5, 8.25, 10.25, 10.4, 11.25,
+    /// 11.7, 12.5 and 12.75 pt likewise; the table's whole sizes from 9 to 13 agree).
+    private static func macOSSmallLine(_ font: ResolvedFont, iOS: Bool) -> (CGFloat, CGFloat)? {
+        guard !iOS, font.family == "system", font.size > 0, font.size < 13 else { return nil }
+        let baseline = (0.9668 * font.size).rounded()
+        return (baseline + (0.26 * font.size).rounded(), baseline)
+    }
+
     private static func defaultDesignMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         // A bundled custom font: its own tables (unknown families fall through to the system's).
         if !font.family.hasPrefix("system"), let custom = CustomFontRegistry.metrics(for: font) { return custom }
@@ -157,7 +168,8 @@ public enum SystemFontMetricsTables {
             let nearest = font.size < table[0].size ? table[0] : table[table.count - 1]
             let ratio = font.size / nearest.size
             let m = nearest.metrics
-            return SystemFontMetrics(lineHeight: (m.lineHeight * ratio).rounded(), baseline: (m.baseline * ratio).rounded(),
+            let line = Self.macOSSmallLine(font, iOS: iOS) ?? ((m.lineHeight * ratio).rounded(), (m.baseline * ratio).rounded())
+            return SystemFontMetrics(lineHeight: line.0, baseline: line.1,
                                      spacingBelow: m.spacingBelow * ratio, spacingAbove: m.spacingAbove * ratio, textToText: 0,
                                      capHeight: m.capHeight * ratio, xHeight: m.xHeight * ratio,
                                      underlineOffset: m.underlineOffset * ratio, underlineThickness: m.underlineThickness * ratio)
@@ -165,7 +177,9 @@ public enum SystemFontMetricsTables {
         let t = (font.size - lower.size) / (upper.size - lower.size)
         func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
         let a = lower.metrics, b = upper.metrics
-        return SystemFontMetrics(lineHeight: lerp(a.lineHeight, b.lineHeight).rounded(), baseline: lerp(a.baseline, b.baseline).rounded(),
+        var lineHeight = lerp(a.lineHeight, b.lineHeight).rounded(), baseline = lerp(a.baseline, b.baseline).rounded()
+        if let line = Self.macOSSmallLine(font, iOS: iOS) { (lineHeight, baseline) = line }
+        return SystemFontMetrics(lineHeight: lineHeight, baseline: baseline,
                                  spacingBelow: lerp(a.spacingBelow, b.spacingBelow), spacingAbove: lerp(a.spacingAbove, b.spacingAbove), textToText: 0,
                                  capHeight: lerp(a.capHeight, b.capHeight), xHeight: lerp(a.xHeight, b.xHeight),
                                  underlineOffset: lerp(a.underlineOffset, b.underlineOffset), underlineThickness: lerp(a.underlineThickness, b.underlineThickness))

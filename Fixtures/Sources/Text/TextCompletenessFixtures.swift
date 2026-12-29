@@ -108,7 +108,27 @@ extension TextFixtures {
         .probe("column")
     }
 
-    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped]
+    /// The sizes `minimumScaleFactor` settles on (`text/fit-sizes`): one line in narrowing
+    /// frames with a low minimum, the same from other font sizes, and minimums above and at
+    /// the size that fits.
+    public static let fitSizesString = "The quick brown fox jumps over the lazy dog and runs far away"
+    public static let fitSizesWidths: [CGFloat] = [380, 340, 300, 260, 200, 140, 100]
+    public static let fitSizesFactors: [CGFloat] = [0.9, 0.8, 0.75, 0.5]
+    public static let fitSizes = Fixture("text/fit-sizes", size: CGSize(width: 420, height: 240)) {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(fitSizesWidths, id: \.self) { width in
+                Text(fitSizesString).lineLimit(1).minimumScaleFactor(0.1).probe("w\(Int(width))").frame(width: width, alignment: .topLeading)
+            }
+            Text(fitSizesString).font(.system(size: 13.1)).lineLimit(1).minimumScaleFactor(0.1).probe("odd").frame(width: 300, alignment: .topLeading)
+            Text(fitSizesString).font(.system(size: 20.4)).lineLimit(1).minimumScaleFactor(0.1).probe("large").frame(width: 300, alignment: .topLeading)
+            ForEach(fitSizesFactors, id: \.self) { factor in
+                Text(fitSizesString).lineLimit(1).minimumScaleFactor(factor).probe("m\(Int(factor * 100))").frame(width: 300, alignment: .topLeading)
+            }
+        }
+        .probe("column")
+    }
+
+    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes]
 
     /// `minimumScaleFactor` and `allowsTightening`: the sample shrunk into narrowing frames at
     /// two factors, with and without a line limit, a title, and tightening alone and combined.

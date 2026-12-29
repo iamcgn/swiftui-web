@@ -341,6 +341,10 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 2)))
         requests.append(TextMetricRequest(sample, defaultFont, width: 100, options: .init(lineLimit: 1, minimumScaleFactor: 0.5, allowsTightening: true)))
         requests.append(TextMetricRequest(paragraph, defaultFont, width: 150, options: .init(lineLimit: 2, allowsTightening: true)))
+        // text/fit-sizes: the quarter-point sizes minimumScaleFactor settles on.
+        for width in TextFixtures.fitSizesWidths { requests.append(TextMetricRequest(TextFixtures.fitSizesString, defaultFont, width: width, options: .init(lineLimit: 1, minimumScaleFactor: 0.1))) }
+        for size: CGFloat in [13.1, 20.4] { requests.append(TextMetricRequest(TextFixtures.fitSizesString, .system(size: size, weight: "regular", design: "default"), width: 300, options: .init(lineLimit: 1, minimumScaleFactor: 0.1))) }
+        for factor in TextFixtures.fitSizesFactors { requests.append(TextMetricRequest(TextFixtures.fitSizesString, defaultFont, width: 300, options: .init(lineLimit: 1, minimumScaleFactor: factor))) }
         // textfield/vertical (a 200 pt field: 188 inside the bezel, 200 plain) and textfield/formatted.
         requests.append(TextMetricRequest(fixtureFieldNote, defaultFont))
         for width: CGFloat in [188, 200] {

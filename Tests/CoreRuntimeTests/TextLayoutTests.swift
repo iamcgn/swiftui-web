@@ -227,6 +227,16 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(l.scale > 0.7 && l.scale <= 80.0 / 110)
         #expect(l.size.width <= 80 && l.size.width > 77)
         #expect(l.size.height == (16 * l.scale).rounded())
+        // The size is the largest multiple of a quarter point that fits, whatever the font's
+        // own size and the minimum (`text/fit-sizes`): 9.25 pt here, from 13 and from 13.1 pt.
+        #expect(abs(l.scale * 13 - 9.25) < 1e-9)
+        var odd = small
+        odd = odd.scaled(by: 13.1 / 13)
+        let fromOdd = scaling().layout([StyledRun("Hello world", font: odd)], options: TextLayoutOptions(lineLimit: 1, minimumScaleFactor: 0.1), width: 80)
+        #expect(abs(fromOdd.scale * 13.1 - 9.25) < 1e-9, "\(fromOdd.scale * 13.1)")
+        // A minimum between two quarter points is tried itself: 9.3 pt fits, 9.5 does not.
+        let between = scaling().layout([StyledRun("Hello world", font: small)], options: TextLayoutOptions(lineLimit: 1, minimumScaleFactor: 9.3 / 13), width: 80)
+        #expect(!between.isTruncated && abs(between.scale * 13 - 9.3) < 1e-9)
         // Text that fits is not scaled; text that cannot fit at the minimum is truncated there.
         #expect(scaling().layout([StyledRun("Hello", font: small)], options: TextLayoutOptions(lineLimit: 1, minimumScaleFactor: 0.5), width: 80).scale == 1)
         let cut = scaling().layout([StyledRun("Hello world", font: small)], options: TextLayoutOptions(lineLimit: 1, minimumScaleFactor: 0.8), width: 60)
