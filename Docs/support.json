@@ -2782,7 +2782,7 @@
         {
           "api": "DateIntervalFormatter / Date.IntervalFormatStyle / Range<Date>.formatted / .interval",
           "status": "partial",
-          "notes": "Each end of the range is written with the formatter's template or styles (or the style's fields) and the two are joined by an en dash between thin spaces; a year both ends share at the end is written once ('Jan 31 – Mar 31, 2026', 'January – March 2026'), and ends that read the same are written once. Foundation's finer collapsing (a shared month, 'Jan 3 – 9') is not done (pf-everyday 2026-11-30, Dime).",
+          "notes": "Each end of the range is written with the formatter's template or styles (or the style's fields) and the two are joined by an en dash between thin spaces; a year both ends share at the end is written once ('Jan 31 – Mar 31, 2026', 'January – March 2026'), and ends that read the same are written once. A month both ends share in one year is written once when each end reads as a month and a day ('Jan 3 – 9, 2026', 'January 3 – 9'; 2026-12-29). Collapsing times on one day ('10:00 – 11:30 AM') is not done (pf-everyday 2026-11-30, Dime).",
           "noFixture": "WasmFoundationTests holds the text on wasm; Foundation's own formatter is used natively."
         },
         {

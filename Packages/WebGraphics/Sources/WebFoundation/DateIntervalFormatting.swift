@@ -2,16 +2,47 @@
 // (`(start..<end).formatted(.interval.day().month(.abbreviated).year())`). Each end is written
 // with the same pattern and the two are joined by an en dash; a year both ends share at the
 // end of their text is written once ("Jan 3 – Feb 9, 2026"), as Foundation's `en` output
-// collapses it. Ends that read the same are written once.
+// collapses it, and so is a month both ends share when each reads as a month and a day
+// ("Jan 3 – 9, 2026"). Ends that read the same are written once.
 #if os(WASI)
 
-/// The text of a range: `first` and `last` joined, the shared trailing year written once.
-private func _intervalText(_ first: String, _ last: String, year: String) -> String {
+/// The text of a range: `first` and `last` joined, the shared trailing year written once, and
+/// the shared month too when both ends are in one month of one year (`sameMonth`).
+private func _intervalText(_ first: String, _ last: String, year: String, sameMonth: Bool) -> String {
     if first == last { return first }
+    let dash = "\u{2009}–\u{2009}"
+    var head = first
     for tail in [", " + year, " " + year] where first.hasSuffix(tail) && last.hasSuffix(tail) {
-        return String(first.dropLast(tail.count)) + "\u{2009}–\u{2009}" + last
+        head = String(first.dropLast(tail.count))
+        break
     }
-    return first + "\u{2009}–\u{2009}" + last
+    // "Jan 3" and "Jan 9, 2026": the month once, then the days ("Jan 3 – 9, 2026"). Only text
+    // that is a month's name and a day is collapsed; a weekday, a time or numbers are not.
+    if sameMonth, let (month, _) = _monthAndDay(head), let (lastMonth, lastRest) = _monthAndDay(last, allowingYear: year), month == lastMonth {
+        return head + dash + lastRest
+    }
+    return head + dash + last
+}
+
+/// A month's name and a day ("Jan 3", "September 30"), with the year after a comma when
+/// `allowingYear` names it: the month and the rest from the day on.
+private func _monthAndDay(_ text: String, allowingYear year: String? = nil) -> (month: Substring, rest: Substring)? {
+    guard let space = text.firstIndex(of: " ") else { return nil }
+    let month = text[..<space]
+    guard !month.isEmpty, month.allSatisfy({ $0.isLetter || $0 == "." }) else { return nil }
+    let rest = text[text.index(after: space)...]
+    var day = rest
+    if let year, rest.hasSuffix(", " + year) { day = rest.dropLast(year.count + 2) }
+    guard (1...2).contains(day.count), day.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    return (month, rest)
+}
+
+/// Whether two dates are in one month of one year in the calendar and zone.
+private func _sameMonth(_ a: Date, _ b: Date, calendar: Calendar, timeZone: TimeZone) -> Bool {
+    var calendar = calendar
+    calendar.timeZone = timeZone
+    return calendar.component(.year, from: a) == calendar.component(.year, from: b)
+        && calendar.component(.month, from: a) == calendar.component(.month, from: b)
 }
 
 /// A formatter that creates string representations of time intervals.
@@ -48,7 +79,8 @@ open class DateIntervalFormatter: Formatter, @unchecked Sendable {
         var yearCalendar: Calendar = calendar
         yearCalendar.timeZone = timeZone
         let year = String(yearCalendar.component(.year, from: toDate))
-        return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: year)
+        return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: year,
+                             sameMonth: _sameMonth(fromDate, toDate, calendar: calendar, timeZone: timeZone))
     }
 
     /// The interval as text.
@@ -85,7 +117,8 @@ extension Date {
             var yearCalendar = calendar
             yearCalendar.timeZone = timeZone
             let year = String(yearCalendar.component(.year, from: range.upperBound))
-            return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: year)
+            return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: year,
+                                 sameMonth: _sameMonth(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone))
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.base.locale = locale; return copy }
