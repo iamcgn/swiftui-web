@@ -74,3 +74,34 @@ import simd
     }
     #endif
 }
+
+/// The integer vectors' functions, by hand and, on macOS, against Apple's.
+@Suite struct SIMDIntegerVectorTests {
+    @Test func integerVectorsWorkByHand() {
+        #expect(WebSIMD.simd_abs(SIMD3<Int32>(-1, 2, -3)) == SIMD3(1, 2, 3))
+        #expect(WebSIMD.simd_abs(SIMD2<Int32>(Int32.min, 5)) == SIMD2(Int32.min, 5))
+        #expect(WebSIMD.simd_reduce_add(SIMD4<Int32>(1, 2, 3, 4)) == 10)
+        #expect(WebSIMD.simd_reduce_add(SIMD2<Int32>(Int32.max, 1)) == Int32.min)
+        #expect(WebSIMD.simd_reduce_min(SIMD3<UInt32>(4, 2, 9)) == 2)
+        #expect(WebSIMD.simd_reduce_max(SIMD3<Int32>(-4, 2, -9)) == 2)
+        #expect(WebSIMD.simd_bitselect(SIMD2<Int32>(0b1100, 0), SIMD2<Int32>(0b0011, -1), SIMD2<Int32>(0b0101, 0)) == SIMD2(0b1001, 0))
+        #expect(WebSIMD.simd_any(SIMD3<Int32>(0, -1, 0)))
+        #expect(!WebSIMD.simd_any(SIMD3<Int32>(0, 1, 2)))
+        #expect(WebSIMD.simd_all(SIMD2<Int32>(-1, -5)))
+        #expect(!WebSIMD.simd_all(SIMD2<UInt32>(0x8000_0000, 1)))
+    }
+
+    #if canImport(simd)
+    @Test func theAnswersMatchApplesSimd() {
+        let v = SIMD4<Int32>(-7, 3, Int32.min, 12)
+        #expect(WebSIMD.simd_abs(v) == simd.simd_abs(v))
+        #expect(WebSIMD.simd_reduce_add(v) == simd.simd_reduce_add(v))
+        #expect(WebSIMD.simd_reduce_min(v) == simd.simd_reduce_min(v))
+        #expect(WebSIMD.simd_reduce_max(v) == simd.simd_reduce_max(v))
+        let mask = SIMD4<Int32>(0, -1, 0x0F0F, 0)
+        #expect(WebSIMD.simd_bitselect(v, SIMD4(repeating: 0x5555), mask) == simd.simd_bitselect(v, SIMD4(repeating: 0x5555), mask))
+        #expect(WebSIMD.simd_any(v) == simd.simd_any(v))
+        #expect(WebSIMD.simd_all(v) == simd.simd_all(v))
+    }
+    #endif
+}
