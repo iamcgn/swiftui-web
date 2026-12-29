@@ -471,7 +471,7 @@ struct _IOSSearchBarView: View {
 
     /// The text field as wide as its text, so the tokens can sit against it.
     private var huggingTextField: some View {
-        Text(text).font(.body).lineLimit(1).hidden()
+        Text(text).font(.body).hidden()
             .overlay(alignment: .topLeading) {
                 source.textField("")
                     .textFieldStyle(.plain)
