@@ -373,8 +373,8 @@ open class CALayer: CALayerBase {
         }
     }
     /// The shape that casts the shadow instead of the layer's composite (in the layer's
-    /// bounds). Painted as that shape in the layer's background colour under the layer, so a
-    /// transparent layer's shadow path casts nothing (open).
+    /// bounds). An opaque layer paints the shape in its background colour under its shadow;
+    /// a layer that isn't opaque, a clear one included, casts the shape's shadow alone.
     open var shadowPath: Path? {
         didSet {
             if shadowPath != oldValue { UIViewAnimationContext.record(self, .shadowPath, from: .path(oldValue), to: .path(shadowPath)) }

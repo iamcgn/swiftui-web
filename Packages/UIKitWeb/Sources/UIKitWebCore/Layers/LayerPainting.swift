@@ -161,12 +161,19 @@ extension CALayer {
         if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
             if let shadowPath = shadowAnimating ? presented(.shadowPath, model: .path(self.shadowPath)).pathValue : self.shadowPath {
-                // The shadow path casts the shadow on its own, in the layer's background colour
-                // (nothing without one), under what the layer paints.
-                if let fill = background, fill.alpha > 0 {
+                // The shadow path casts the shadow on its own, under what the layer paints,
+                // whatever the layer's content: an opaque layer's path is filled in its background
+                // colour under its shadow (`uikit/view/looks`, measured), and a layer that isn't
+                // opaque, a clear one included, casts the path's shadow alone, the path itself
+                // unpainted and nothing knocked out under it (modelled on Core Animation, not yet
+                // measured against the simulator).
+                let placed = shadowPath.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY))
+                if let fill = background, fill.alpha >= 1 {
                     list.append(.beginShadow(shadow, radius: shadowRadius, offset: CGSize(width: shadowOffset.width, height: shadowOffset.height)))
-                    list.append(.fillPath(shadowPath.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)), fill))
+                    list.append(.fillPath(placed, fill))
                     list.append(.endGroup)
+                } else {
+                    list.commands.append(contentsOf: Self.pathShadow(placed, color: shadow, radius: shadowRadius, offset: shadowOffset))
                 }
             } else {
                 list.append(.beginShadow(shadow, radius: shadowRadius, offset: CGSize(width: shadowOffset.width, height: shadowOffset.height)))
@@ -410,5 +417,15 @@ extension CALayer {
     /// animation moves it, else the model's (issue 1423). Equal depths keep their order.
     var presentedZPosition: CGFloat {
         animatingGroups.isEmpty ? zPosition : CGFloat(presented(.zPosition, model: .scalar(Double(zPosition))).scalar)
+    }
+
+    /// A shadow path's shadow with nothing of the path painted: the path moved by the offset in
+    /// the shadow's colour, blurred by the radius (as a shadow's, the Gaussian's sigma), so a
+    /// layer that isn't opaque still casts its shadow path's shadow, seen through the layer.
+    static func pathShadow(_ path: Path, color: RGBA, radius: CGFloat, offset: CGSize) -> [DisplayCommand] {
+        guard color.alpha > 0, !path.isEmpty else { return [] }
+        let moved = path.applying(CGAffineTransform(translationX: offset.width, y: offset.height))
+        guard radius > 0 else { return [.fillPath(moved, color)] }
+        return [.beginFilter(.blur(radius: radius, opaque: false), bounds: moved.boundingRect), .fillPath(moved, color), .endGroup]
     }
 }

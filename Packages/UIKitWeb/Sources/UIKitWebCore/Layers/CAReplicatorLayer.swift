@@ -115,6 +115,10 @@ open class CAReplicatorLayer: CALayer {
             case .beginShadow(_, let radius, let offset):
                 // Room for the shadow round all that is drawn.
                 shadowReach = max(shadowReach, 3 * radius + max(abs(offset.width), abs(offset.height)))
+            case .beginFilter(.blur(let radius, false), _):
+                // A blurred group (a shadow path's shadow on a layer that isn't opaque) reaches
+                // three sigma past what it draws.
+                shadowReach = max(shadowReach, 3 * radius)
             default: break
             }
         }
