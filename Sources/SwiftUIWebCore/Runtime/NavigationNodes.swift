@@ -163,6 +163,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         [Screen(nodes: root.layoutChildren, entry: nil)] + entries.compactMap { entry in entry.node.map { Screen(nodes: $0.layoutChildren, entry: entry) } }
     }
 
+    /// The screens from the top one down, for the window's title.
+    package var windowScreens: [ViewNode] { entries.reversed().compactMap(\.node) + [root as ViewNode] }
+
     /// The layout nodes of the root and of each pushed view, bottom to top.
     private var groups: [[ViewNode]] { screens.map(\.nodes) }
 

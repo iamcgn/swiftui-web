@@ -76,12 +76,22 @@ text field, into the binding, so the searchable view's body filters on it.
 | Navigation placement | leading, after the window buttons (x 96 with the traffic lights; this bar has none, so 8) |
 | Title | after the leading items, bold, in the same row |
 | Groups | `ToolbarItemGroup { One; Two }` produces two separate platters |
-| Title font | 15 pt semibold (`_NSToolbarTitleField`) |
+| Title font | 15 pt semibold (`_NSToolbarTitleField`), baseline 31.5 from the bar's top (macOS 27.0.1, 2026-12-29) |
+| Subtitle (`navigationSubtitle`, 2026-12-29) | the title drops to 13 pt bold at 24, the subtitle under it is 11 pt regular in the secondary label colour at 38; both truncate at the tail, and an empty subtitle is none |
+| Title's leading edge (2026-12-29) | 16 into its area, 12 after a leading item's platter (it was 16 here) |
+| Which title, which subtitle (2026-12-29) | the innermost title and the outermost subtitle, the first among siblings; of a stack's top screen, whose missing title falls back to the one below and whose missing subtitle does not; of a split view's detail, never its sidebar |
 | Search field | a 36 pt platter at the trailing end after a flexible space, 264 pt wide in a 600 pt window (36.5–325 allowed), 13 pt text, the magnifier 10 pt in |
 
 The measurement comes from an on-screen window (the window server composites the toolbar; a
 `cacheDisplay` capture holds only the content view), so no golden can include the bar:
 `toolbar/basic` records the content alone and hosts without chrome match it.
+
+The 2026-12-29 rows were read from the views of a window that was never shown or activated
+(`NSHostingView` with `sceneBridgingOptions`), twice with the same result, and `ToolbarTests` hold
+them. Not measured: the title's distance from a split view's sidebar (Apple left 32 after the toggle
+in the probe, whose sidebar was collapsed; ours leaves 16), and a window without a toolbar, whose
+title bar reads "Inbox – 3 unread" and which our chrome does not draw. The document's title is still
+the last `navigationTitle` applied.
 
 ## Verification (2026-09-04)
 

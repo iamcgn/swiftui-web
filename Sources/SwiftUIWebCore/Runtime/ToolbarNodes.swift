@@ -137,6 +137,8 @@ package final class ToolbarRemovingNode<Content: View>: UnaryLayoutModifierNode<
 struct _ToolbarBarView: View {
     let items: [_ToolbarItemData]
     let title: String?
+    /// Under the title, which is smaller above it (macOS 27.0.1, Docs/elements/Toolbar.md).
+    var subtitle: String?
     let search: SearchSource?
     let scopes: SearchScopeSource?
     /// `.editor` leads with the title.
@@ -163,9 +165,25 @@ struct _ToolbarBarView: View {
     private var titleView: some View {
         Group {
             if let title {
-                Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(.leading, 8)
+                // Baselines from the bar's top, as NSToolbar's title fields have them.
+                ZStack(alignment: .topLeading) {
+                    Color.clear.frame(width: 0, height: Runtime.toolbarHeight)
+                    if let subtitle {
+                        titleLine(title, size: 13, weight: .bold, baseline: 24)
+                        titleLine(subtitle, size: 11, weight: .regular, baseline: 38).foregroundStyle(.secondary)
+                    } else {
+                        titleLine(title, size: 15, weight: .semibold, baseline: 31.5)
+                    }
+                }
+                // 16 from the edge, 12 after a leading item.
+                .padding(.leading, role != .editor && items.contains { $0.placement.group == .leading } ? 4 : 8)
             }
         }
+    }
+
+    private func titleLine(_ string: String, size: CGFloat, weight: Font.Weight, baseline: CGFloat) -> some View {
+        Text(string).font(.system(size: size, weight: weight)).lineLimit(1)
+            .alignmentGuide(.top) { $0[.firstTextBaseline] - baseline }
     }
 
     private var bar: some View {
@@ -379,6 +397,38 @@ extension Runtime {
         paintsWindowChrome && !rootEnvironment.platformProfile.isIOS && (!toolbarItems.isEmpty || searchField != nil || hasSplitView) && !toolbarVisibility.contains { $0.node?.isMounted == true && $0.visibility == .hidden }
     }
 
+    /// The macOS window's title: the innermost `navigationTitle`, the first among siblings, of a
+    /// stack's top titled screen or a split view's detail (macOS 27.0.1).
+    package var toolbarTitle: String? {
+        func find(_ node: ViewNode) -> String? {
+            if node is PresentationNode { return nil }
+            if let stack = node as? NavigationStackNode {
+                for screen in stack.windowScreens { if let title = find(screen) { return title } }
+                return nil
+            }
+            for child in (node as? NavigationSplitViewNode).map({ [$0.detail as ViewNode] }) ?? node.structuralChildren {
+                if let title = find(child) { return title }
+            }
+            return (node as? any _NavigationTitleProviding)?._navigationTitle
+        }
+        return find(root)
+    }
+
+    /// The window's subtitle: the outermost `navigationSubtitle`, the first among siblings, of a
+    /// stack's top screen alone or a split view's detail; an empty one is none.
+    package var toolbarSubtitle: String? {
+        func find(_ node: ViewNode) -> String? {
+            if node is PresentationNode { return nil }
+            if let provider = node as? any _NavigationSubtitleProviding { return provider._navigationSubtitle }
+            if let stack = node as? NavigationStackNode { return stack.windowScreens.first.flatMap(find) }
+            for child in (node as? NavigationSplitViewNode).map({ [$0.detail as ViewNode] }) ?? node.structuralChildren {
+                if let subtitle = find(child) { return subtitle }
+            }
+            return nil
+        }
+        return find(root).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// The bar's frame while it shows; the content is laid out below it.
     public var toolbarFrame: CGRect? { toolbar.map(\.frame) }
 
@@ -393,7 +443,8 @@ extension Runtime {
         environment.colorScheme = root.environment.colorScheme
         var toggle: (@MainActor () -> Void)?
         if hasSplitView && !removesToolbarItem(.sidebarToggle) { toggle = { [weak self] in _ = self?.toggleSidebar() } }
-        let view = AnyView(_ToolbarBarView(items: toolbarItems, title: chromeShowsTitle && !removesToolbarItem(.title) ? navigationTitle : nil, search: searchField, scopes: activeSearchScopes, role: toolbarRole, sidebarToggle: toggle))
+        let showsTitle = chromeShowsTitle && !removesToolbarItem(.title)
+        let view = AnyView(_ToolbarBarView(items: toolbarItems, title: showsTitle ? toolbarTitle : nil, subtitle: showsTitle ? toolbarSubtitle : nil, search: searchField, scopes: activeSearchScopes, role: toolbarRole, sidebarToggle: toggle))
         if let toolbar {
             toolbar.update(view: view, environment: environment)
         } else {
