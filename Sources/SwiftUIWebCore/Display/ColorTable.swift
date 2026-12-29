@@ -118,6 +118,9 @@ extension Color {
         switch storage {
         case .rgba(let r, let g, let b, let a):
             base = RGBA(red: r, green: g, blue: b, alpha: a)
+        case .extended(let r, let g, let b, let a):
+            func unit(_ value: Double) -> Double { min(max(value, 0), 1) }
+            base = RGBA(red: unit(r), green: unit(g), blue: unit(b), alpha: a)
         case .system(.accentColor) where environment._accentColor != nil:
             // `accentColor(_:)` on an enclosing view, resolved outside it (it may itself be
             // `.accentColor`).

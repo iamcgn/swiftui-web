@@ -192,6 +192,23 @@ package struct _URLParts: Hashable, Sendable {
         return String(last[last.index(after: dot)...])
     }
 
+    /// `component` percent-encoded for one path segment, as `URL.appending(component:)`
+    /// encodes it: everything but RFC 3986's unreserved characters and `!$&'()*+,;=:@`.
+    package static func encodedComponent(_ component: String) -> String {
+        var result = ""
+        for scalar in component.unicodeScalars {
+            if scalar.isASCII, scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || "-._~!$&'()*+,;=:@".unicodeScalars.contains(scalar) {
+                result.unicodeScalars.append(scalar)
+            } else {
+                for byte in String(scalar).utf8 {
+                    let hex = String(byte, radix: 16, uppercase: true)
+                    result += "%" + (hex.count == 1 ? "0" + hex : hex)
+                }
+            }
+        }
+        return result
+    }
+
     /// `%XX` escapes replaced by their bytes, decoded as UTF-8 (invalid escapes stay as they are).
     package static func percentDecoded(_ text: String) -> String {
         guard text.contains("%") else { return text }
@@ -295,8 +312,10 @@ public struct URL: Hashable, Sendable, Codable, CustomStringConvertible, CustomD
     public func appending(path: String, directoryHint: DirectoryHint = .inferFromPath) -> URL {
         appendingPathComponent(path, isDirectory: directoryHint == .isDirectory || (directoryHint == .inferFromPath && path.hasSuffix("/")))
     }
+    /// One path component: a "/", "?", "#", "%" or space in it is percent-encoded, so it stays
+    /// one component and reads back as given (#1059).
     public func appending(component: String, directoryHint: DirectoryHint = .inferFromPath) -> URL {
-        appending(path: component, directoryHint: directoryHint)
+        appendingPathComponent(_URLParts.encodedComponent(component), isDirectory: directoryHint == .isDirectory)
     }
     public func appendingPathExtension(_ pathExtension: String) -> URL {
         guard !pathExtension.isEmpty else { return self }
