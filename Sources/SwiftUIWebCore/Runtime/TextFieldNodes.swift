@@ -218,6 +218,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         }
         let text = displayText
         var rect = context.absoluteRect(textRect)
+        if view.searchSubmit != nil { rect.origin.y -= displayText.isEmpty ? PlatformMetrics.searchPromptRise : PlatformMetrics.searchTextRise }
         let font = resolvedFont
         // An iOS search field right to left is not mirrored, but its text ends half a point
         // from its right edge, the caret after it (after the prompt too) and cut off at the

@@ -60,6 +60,7 @@ private struct Root: View {
 
 @Suite @MainActor struct SearchTests {
     private static let body = ResolvedFont(family: "system", size: 17, weight: .regular, italic: false, textStyle: .body, profile: "iOS")
+    private static let medium = ResolvedFont(family: "system", size: 17, weight: .medium, italic: false, textStyle: .body, weightOverridden: true, profile: "iOS")   // a search field's text
     private static let macBody = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
     private let size = CGSize(width: 320, height: 480)
 
@@ -70,6 +71,7 @@ private struct Root: View {
         var entries: [String: RecordedTextEngine.Entry] = [:]
         for word in ["Row", "Searching", "Idle", "Find fruit", "Apple", "Banana", "All", "Fresh", "Fruit"] {
             entries[RecordedTextEngine.key(font: Self.body, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
+            entries[RecordedTextEngine.key(font: Self.medium, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
             entries[RecordedTextEngine.key(font: Self.macBody, width: nil, string: word)] = .init(width: 40, height: 16, firstBaseline: 13, lastBaseline: 13)
         }
         runtime.textEngine = RecordedTextEngine(entries: entries)
@@ -198,12 +200,12 @@ private struct Root: View {
         model.query = "All"
         let runtime = runtime(Root(model: model).environment(\.layoutDirection, .rightToLeft))
         // At rest: the second token first, 39.5 into the capsule (28 from the window's edge) and
-        // 4.5 into its tag; the first 3 after its 49 pt tag; the text 2.5 after that.
+        // 4 into its tag; the first 3 after its 48 pt tag; the text 2.5 after that.
         var x = origins(runtime)
         func near(_ value: CGFloat?, _ expected: CGFloat) -> Bool { value.map { abs($0 - expected) < 0.01 } ?? false }
-        #expect(near(x["Apple"], 28 + 39.5 + 4.5))
-        #expect(near(x["Fresh"], 28 + 39.5 + 49 + 3 + 4.5))
-        #expect(near(x["All"], 28 + 39.5 + 49 + 3 + 49 + 2.5))
+        #expect(near(x["Apple"], 28 + 39.5 + 4))
+        #expect(near(x["Fresh"], 28 + 39.5 + 48 + 3 + 4))
+        #expect(near(x["All"], 28 + 39.5 + 48 + 3 + 48 + 2.5))
         // Presented (one token, so the 40 pt text fits beside the clear circle): the run ends
         // where typed text ends, 40.5 before the capsule's right edge, the token 2.5 before the text.
         model.tokens = [Fruit(name: "Apple")]
@@ -211,7 +213,7 @@ private struct Root: View {
         runtime.layout(in: size)
         x = origins(runtime)
         #expect(near(x["All"], 320 - 28 - 40.5 - 40))
-        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 2.5 - 49 + 4.5))
+        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 2.5 - 48 + 4))
     }
 
     @Test func keepingTheBarAndTextEntryActivation() {

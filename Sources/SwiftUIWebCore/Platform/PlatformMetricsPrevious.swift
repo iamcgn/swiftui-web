@@ -78,6 +78,15 @@ extension PlatformMetricsTable {
         t.searchCancelTop = 0
         t.searchTokenLeading = 0
         // Measured on iOS 27.2 only: 26 keeps what it had.
+        t.searchTextWeight = .regular
+        t.searchTokenPadding = 4.5
+        t.searchTokenTextGap = 4
+        t.searchTokenCornerRadius = 6
+        t.searchTokenFill = RGBA(r: 142, g: 142, b: 147)
+        t.searchTextRise = 0
+        t.searchPromptRise = 0
+        t.searchClearGap = 0
+        t.searchCancelGlyphSize = 17
         t.textCaretColor = nil
         t.textCaretHeight = nil
         t.textCaretIsRounded = false

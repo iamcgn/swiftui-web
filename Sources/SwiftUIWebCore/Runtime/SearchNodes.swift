@@ -450,6 +450,7 @@ struct _IOSSearchBarView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Clear text")
+            .padding(rightToLeft ? .trailing : .leading, rightToLeft ? 0 : PlatformMetrics.searchClearGap)   // measured left to right only
         }
     }
 
@@ -471,11 +472,11 @@ struct _IOSSearchBarView: View {
 
     /// The text field as wide as its text, so the tokens can sit against it.
     private var huggingTextField: some View {
-        Text(text).font(.body).hidden()
+        Text(text).font(.body.weight(PlatformMetrics.searchTextWeight)).hidden()
             .overlay(alignment: .topLeading) {
                 source.textField("")
                     .textFieldStyle(.plain)
-                    .font(.body)
+                    .font(.body.weight(PlatformMetrics.searchTextWeight))
                     .focused($focused)
                     .environment(\.layoutDirection, .leftToRight)
             }
@@ -527,7 +528,7 @@ struct _IOSSearchBarView: View {
                 source.textField(source.prompt ?? "Search")
                     .textFieldStyle(.plain)
                     .environment(\._textFieldEndsAtRightEdge, rightToLeft)
-                    .font(.body)
+                    .font(.body.weight(PlatformMetrics.searchTextWeight))
                     .focused($focused)
                     .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
             }
@@ -574,7 +575,7 @@ struct _SearchTokenTag: View {
     let content: AnyView
     var body: some View {
         content
-            .font(.body)
+            .font(.body.weight(PlatformMetrics.searchTextWeight))
             .foregroundStyle(.white)
             .padding(.horizontal, PlatformMetrics.searchTokenPadding)
             .frame(height: PlatformMetrics.searchTokenHeight)

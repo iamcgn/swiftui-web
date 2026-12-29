@@ -1265,6 +1265,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchTextFadeTrailing: CGFloat = 24
     /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place; 0 on macOS, not measured).
     package var textFieldScrollMargin: CGFloat = 0
+    package var searchTextWeight: Font.Weight = .regular
+    /// How much higher than a plain text field's a search field's text and its prompt stand.
+    package var searchTextRise: CGFloat = 0
+    package var searchPromptRise: CGFloat = 0
+    package var searchClearGap: CGFloat = 0                                   // between the text's end and the clear circle
     package var searchClearTrailing: CGFloat = 15                             // the clear circle's right edge from the capsule's
     package var searchClearGlyphSize: CGFloat = 9
     package var searchTokenHeight: CGFloat = 28.5
