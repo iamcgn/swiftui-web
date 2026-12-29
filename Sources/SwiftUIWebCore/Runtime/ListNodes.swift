@@ -284,7 +284,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 if editingAccessories, canMove(element) { insets.trailing += PlatformMetrics.listEditGripWidth }
                 let available = max(0, contentWidth - insets.leading - insets.trailing)
                 let size = element.node.sizeThatFits(ProposedViewSize(width: available, height: nil))
-                var height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight, size.height + insets.top + insets.bottom)
+                var height = max(environment._defaultMinListRowHeight ?? profile.minimumRowHeight,
+                                 max(size.height, element.node.layoutValue(for: _ListRowContentHeightKey.self)) + insets.top + insets.bottom)
                 // A row's height is rounded up to a whole pixel and the content centred in it
                 // (ios/dark/form-controls: a 55.31 pt gauge makes an 85.5 pt row at 2x, the
                 // gauge 15.1 below its top; macOS 27.0.1, list/separator-leading: 28.74 and

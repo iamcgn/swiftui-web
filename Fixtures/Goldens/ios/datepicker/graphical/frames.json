@@ -1,0 +1,21 @@
+{
+  "fixture" : "ios\/datepicker\/graphical",
+  "frames" : {
+    "calendar" : {
+      "height" : 338.5,
+      "width" : 343,
+      "x" : 16,
+      "y" : 40.75
+    },
+    "stack" : {
+      "height" : 370.5,
+      "width" : 375,
+      "x" : 0,
+      "y" : 24.75
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 375
+  }
+}

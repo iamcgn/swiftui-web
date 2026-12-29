@@ -253,6 +253,15 @@ extension View {
     }
 }
 
+/// A `MultiDatePicker` (iOS API; the macOS harness only compiles the fixture).
+@MainActor @ViewBuilder public func fixtureMultiDatePicker(_ title: String, selection: Binding<Set<DateComponents>>, in bounds: Range<Date>) -> some View {
+    #if os(iOS)
+    MultiDatePicker(title, selection: selection, in: bounds)
+    #else
+    EmptyView()
+    #endif
+}
+
 extension View {
     /// `fullScreenCover` (iOS API; the macOS harness only compiles the fixture).
     public func fixtureFullScreenCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {

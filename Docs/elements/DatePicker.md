@@ -316,3 +316,58 @@ dark appearance, the clock, the wheel on iOS.
 too, two identical captures each: Apple draws both as when enabled, except what the rows hold
 (texts stay at full strength; the list's checkbox dims); ours already did, 0.01 % each, no code change.
 
+## The iOS calendar (iOS 27.2, `ios/datepicker/graphical*`, `ios/datepicker/multiple*`, `ios/dark/datepicker-graphical`, 2026-12-29)
+
+The graphical style and `MultiDatePicker` on an iPhone. Ours drew macOS's small calendar and
+analogue clock there. Read from two identical captures of each fixture, and from scratch
+captures (not committed) of the same pickers 240 to 500 wide, tinted, with today in the month
+and today chosen. Points from the picker's top-left corner, W its width.
+
+| What | iOS 27.2 |
+|---|---|
+| Height | 99 + 5/7 of W to the half point, W counted from 280 to 391 (299 at 280 and less, 327.5 at 320, 378.5 at 391 and more), whatever the month's weeks; a `MultiDatePicker` is 8 taller and fills a taller offer |
+| Label | not shown; outside a form it still sets the calendar in by 8 (not with `labelsHidden`) |
+| Title | 17 pt semibold, 12 in, baseline 41.5 down; a 7 × 12 tint chevron with a 1.9 line 6.25 after it |
+| Paging chevrons | 10 × 17.5 with a 2.65 line, the last ending 9.5 before the edge, the other 46.5 before it, 26 to 43.5 down; the tertiary label colour when the range has no day that way |
+| Weekdays | 13 pt semibold in the secondary label colour, baseline 84; centres evenly spread from max(23.75, W / 14) in to as far from the other edge |
+| Days | 20 pt; columns a sixth of the space between the first and last centres, down to the half point; weeks from 90 down, the rest of the height less 9 (17 in a `MultiDatePicker`) shared by the month's weeks, down to the half point |
+| Chosen day | a disc of the label colour as big as the cell's smaller side, at most 44, the number semibold in white (black in dark). A tint does not colour it |
+| Today | the tint on a disc of the tint at 31/255; chosen, white on the tint |
+| A day out of range | (60, 60, 67) at 45/255 |
+| Wider than 391 | the content stays 391 wide, centred; a `MultiDatePicker`'s header grows to 407 |
+| With the time | 46 taller; "Time" in 17 pt semibold 8 in and the compact style's pill ending 8 before the edge, its top 4 above the end of the calendar's own height (303, 320 and 335 wide, five and six weeks), the title 1 under the pill's centre. In a form row 303 wide the picker was 424.5 tall, the height of a 391 wide one, with its content at the top; that rule is fitted to this one width |
+| In a form row, the date alone | the calendar has its own height (315.5 at 303) and stands centred in a row with 378.5 for it, so 31.5 above and below it. Fitted to that one width |
+| The time alone | the compact pill with 8 on every side (56 tall), the label leading |
+| Disabled | the whole at 77/255, the chevrons in the secondary label colour; a disabled `MultiDatePicker` looks enabled |
+| Right to left | everything mirrored, the chevrons too |
+| Bounds of a `MultiDatePicker` | the day the upper bound falls on can be chosen and is where the calendar opens |
+
+The heights and columns are formulas fitted to those widths; the frames of the fixtures and
+the sweep follow them exactly.
+
+The height is the settled one. In a process's first calendar it is there from the start. A
+calendar that is added or shown again later first reports 378.5 (335 wide, the height at 391)
+and takes its own 338.5 at the next update of the view; other captures held 327.5, the height
+at 320, in the same way. Both heights came out the same in two runs of a scratch fixture that
+hides, shows and changes the picker. Ours has the settled height at once, and the goldens are
+captured one per process so that they hold it too. The 424.5 of a form row with the time is
+not such a first value: it stayed through a changed day, a changed month and showing the
+picker again, in two runs.
+
+The date's row of 378.5 stayed through the same updates too, but once the picker had been
+hidden and shown again its row was as tall as the calendar. Ours always has the first of the
+two, which is what a form shows when it opens. A `MultiDatePicker`'s row is as tall as its
+calendar (323.5 at 303, one capture).
+
+Apple's date picker
+also has no ideal width (`fixedSize()` makes it 8 wide, its content overflowing); ours is 391,
+as a `MultiDatePicker`'s is.
+
+Apple's numbers stand on quarter points where a week's height is odd in pixels; our painter
+puts a baseline on whole pixels, so those rows are a quarter point low
+(`ios/datepicker/graphical` 1.32 %, `multiple-fitted` 1.08 %, the others 0.10 to 0.71 %, native
+painter).
+
+Not done: the month and year wheels behind the title, the time pill's popover, a first weekday
+other than Sunday and other languages. The dark colours of an unavailable day and an
+unavailable chevron are UIKit's documented ones where the dark fixture does not show them.

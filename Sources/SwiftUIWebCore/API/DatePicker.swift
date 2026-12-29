@@ -81,12 +81,27 @@ public struct DatePicker<Label: View>: View {
         }
     }
 
-    private var systemBody: some View {
+    private var systemBody: AnyView {
         // Read the selection here so observation tracks the model it comes from.
         let date = selection.wrappedValue
         let binding = _DateBinding(selection, minimum: minimum, maximum: maximum)
         let content: AnyView
-        if style._kind == .graphical {
+        if style._kind == .graphical, platform.isIOS, components.contains(.date) {
+            // iOS's calendar spans its width; the label is not shown, but outside a form its
+            // spacing still sets the calendar in (ios/datepicker/graphical against graphical-form).
+            let inset = labelsHidden || inListRow || formStyle == .grouped ? 0 : IOSCalendarMetrics.hiddenLabelInset
+            // A row keeps the height of a calendar at its widest and centres this one in it
+            // (ios/datepicker/graphical-form: 315.5 in a row with 378.5 for it).
+            let rowHeight = inListRow ? IOSCalendarMetrics.height(width: IOSCalendarMetrics.contentWidth, multiple: false) : 0
+            return AnyView(_IOSGraphicalDatePicker(date: date, binding: binding, components: components)
+                .padding(.leading, inset)
+                .layoutValue(key: _ListRowContentHeightKey.self, value: rowHeight))
+        }
+        if style._kind == .graphical, platform.isIOS {
+            // The time alone is the compact style's pill, 8 in on every side.
+            content = AnyView(_DateFieldHost(date: date, binding: binding, components: components, stepper: true, opensPopover: false)
+                .padding(IOSCalendarMetrics.timeOnlyPadding))
+        } else if style._kind == .graphical {
             content = AnyView(_GraphicalDatePicker(date: date, binding: binding, components: components))
         } else if style._kind == .wheel, platform.isIOS {
             content = AnyView(_WheelDateHost(date: date, binding: binding, components: components))
@@ -97,8 +112,8 @@ public struct DatePicker<Label: View>: View {
         }
         // A grouped form row (or any iOS list row) spans its width: the label leading, the field
         // trailing; so does a labelled iOS picker anywhere (ios/controls/disabled-inputs `date`).
-        return _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: content,
-                               mode: formStyle == .grouped || (platform.isIOS && (inListRow || !labelsHidden)) ? .groupedFull : .centered)
+        return AnyView(_FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label, dimsWhenDisabled: false)), content: content,
+                                       mode: formStyle == .grouped || (platform.isIOS && (inListRow || !labelsHidden)) ? .groupedFull : .centered))
     }
 }
 
@@ -439,7 +454,37 @@ extension _GraphicalDatePicker: View {
     }
 }
 
-/// The month calendar (`CalendarNode`).
+/// iOS's graphical style: the calendar, and with both components the time's row under it.
+struct _IOSGraphicalDatePicker: View {
+    let date: Date
+    let binding: _DateBinding
+    let components: DatePickerComponents
+    @Environment(\._inListRow) private var inListRow
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        if components.contains(.hourAndMinute) {
+            _IOSCalendarTimeLayout(inListRow: inListRow) {
+                _CalendarHost(date: date, binding: binding)
+                HStack(spacing: 0) {
+                    Text("Time").font(.system(size: 17, weight: .semibold)).foregroundColor(.primary)
+                        .offset(y: IOSCalendarMetrics.timeTitleDrop)
+                    Spacer(minLength: 0)
+                    // Disabled, the pill fades with the calendar and keeps its fill.
+                    _DateFieldHost(date: date, binding: binding, components: .hourAndMinute, stepper: true)
+                        .environment(\.isEnabled, true)
+                        .allowsHitTesting(isEnabled)
+                }
+                .padding(.horizontal, IOSCalendarMetrics.timeRowInset)
+                .opacity(isEnabled ? 1 : IOSCalendarMetrics.disabledOpacity)
+            }
+        } else {
+            _CalendarHost(date: date, binding: binding)
+        }
+    }
+}
+
+/// The month calendar (`CalendarNode`; on iOS `IOSCalendarNode`).
 public struct _CalendarHost: View {
     package let date: Date
     package let binding: _DateBinding
@@ -449,7 +494,7 @@ public struct _CalendarHost: View {
     }
     public typealias Body = Never
     public static func _makeNode(_ context: _NodeContext<_CalendarHost>) -> TypedNode<_CalendarHost> {
-        CalendarNode(context)
+        context.environment.platformProfile.isIOS ? IOSCalendarNode(context) : CalendarNode(context)
     }
 }
 

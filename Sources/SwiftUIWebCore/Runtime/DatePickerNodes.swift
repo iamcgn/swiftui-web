@@ -86,6 +86,11 @@ extension ViewNode {
 
 @MainActor
 private var nextDateIdentifier = 9_000_000
+@MainActor
+func _nextDateIdentifier() -> Int {
+    nextDateIdentifier += 1
+    return nextDateIdentifier
+}
 
 /// The textual field: the shown components sit in fixed slots (two tabular digits for month,
 /// day, hour and minute, four for the year, 17 pt for the period) separated by "/", ", ", ":"

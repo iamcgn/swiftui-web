@@ -309,6 +309,11 @@ extension View {
     }
 }
 
+/// A `MultiDatePicker` (the twin of the harness's helper).
+@MainActor @ViewBuilder public func fixtureMultiDatePicker(_ title: String, selection: Binding<Set<DateComponents>>, in bounds: Range<Date>) -> some View {
+    MultiDatePicker(title, selection: selection, in: bounds)
+}
+
 extension View {
     /// `fullScreenCover` (the twin of the harness's helper).
     public func fixtureFullScreenCover<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {

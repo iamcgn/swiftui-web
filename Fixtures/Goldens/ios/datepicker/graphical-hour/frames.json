@@ -1,0 +1,27 @@
+{
+  "fixture" : "ios\/datepicker\/graphical-hour",
+  "frames" : {
+    "alone" : {
+      "height" : 56,
+      "width" : 343,
+      "x" : 16,
+      "y" : 202
+    },
+    "row" : {
+      "height" : 56,
+      "width" : 303,
+      "x" : 36,
+      "y" : 92
+    },
+    "stack" : {
+      "height" : 216,
+      "width" : 375,
+      "x" : 0,
+      "y" : 42
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 375
+  }
+}
