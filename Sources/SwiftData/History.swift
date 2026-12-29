@@ -114,9 +114,8 @@ public struct DefaultHistoryDelete<Model: PersistentModel>: HistoryDelete, Hasha
     public func hash(into hasher: inout Hasher) { hasher.combine(changeIdentifier); hasher.combine(transactionIdentifier) }
 }
 
-/// What history kept of a deleted model: its attribute values, read by the model's key paths.
-/// (Apple keeps the attributes marked `.preserveValueOnDeletion`; this store keeps every
-/// attribute, so those are among them.)
+/// What history kept of a deleted model: the values of its attributes marked
+/// `@Attribute(.preserveValueOnDeletion)`, read by the model's key paths (nil for the others).
 public struct HistoryTombstone<Model: PersistentModel>: Sendable {
     let values: [String: _StoredValue]
     public subscript(keyPath: PartialKeyPath<Model>) -> (any Sendable)? {
@@ -251,9 +250,10 @@ extension _ModelStore {
                                                                    transactionIdentifier: transaction, updatedAttributes: updated)))
     }
 
-    /// A row removed: its attribute values become the delete's tombstone.
+    /// A row removed: the values of its attributes marked `.preserveValueOnDeletion` become the
+    /// delete's tombstone.
     func recordDelete<M: PersistentModel>(of type: M.Type, _ identifier: PersistentIdentifier, values: [String: _StoredValue]) {
-        let attributes = Set(M._persistedProperties.filter { $0.kind == .attribute }.map(\.name))
+        let attributes = Set(M._persistedProperties.filter { $0.kind == .attribute && $0._preservesValueOnDeletion }.map(\.name))
         let kept = values.filter { attributes.contains($0.key) }
         historyState.pending.append(.delete(DefaultHistoryDelete<M>(changeIdentifier: nextChangeIdentifier(), changedPersistentIdentifier: identifier,
                                                                    transactionIdentifier: historyState.nextTransaction,

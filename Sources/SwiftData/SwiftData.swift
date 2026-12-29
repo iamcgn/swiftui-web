@@ -288,6 +288,8 @@ public struct _PersistedProperty: @unchecked Sendable {
     public var _keyPath: AnyKeyPath?
     /// The same key path as `_SendableKeyPath<Model>`, which history hands out.
     var _sendableKeyPath: Any?
+    /// Declared `@Attribute(.preserveValueOnDeletion)`: a delete's history tombstone keeps it.
+    public var _preservesValueOnDeletion = false
 
     public init(name: String, kind: Kind, isUnique: Bool = false, relatedEntity: String? = nil, inverse: String? = nil,
                 read: @escaping (any PersistentModel) -> _StoredValue,
@@ -305,6 +307,13 @@ extension _PersistedProperty {
         var entry = self
         entry._keyPath = keyPath
         entry._sendableKeyPath = _SendableKeyPath<M>(path: keyPath)
+        return entry
+    }
+
+    /// The entry of an attribute declared `.preserveValueOnDeletion`.
+    public func _preservingValueOnDeletion() -> _PersistedProperty {
+        var entry = self
+        entry._preservesValueOnDeletion = true
         return entry
     }
 }
