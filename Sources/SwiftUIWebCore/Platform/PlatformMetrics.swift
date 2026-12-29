@@ -991,11 +991,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // edge sits 7.5 right of the symbol's centre and whose top 4.5 above the symbol, at least
     // 19.5 wide, its 13 pt text centred.
     package var tabBadgeFontSize: CGFloat = 13
-    package var tabBadgeHeight: CGFloat = 20
-    package var tabBadgeMinimumWidth: CGFloat = 19.5
-    package var tabBadgePadding: CGFloat = 3.75                   // "New" at 13 pt is 27 wide in a 34.5 capsule
-    package var tabBadgeLeading: CGFloat = 7.5
-    package var tabBadgeRise: CGFloat = 4.5
+    package var tabBadgeHeight: CGFloat = 21.5                    // iOS 27.2 (ios/tabs/badges-all); 20 on iOS 26.0
+    package var tabBadgeMinimumWidth: CGFloat = 21.5
+    package var tabBadgePadding: CGFloat = 3.5                    // "New" at 13 pt is 27 wide in a 34 capsule
+    package var tabBadgeOverlap: CGFloat = 5.5                    // the capsule starts 5.5 before the symbol's frame ends (1.5 to 3 before its ink)
+    package var tabBadgeTop: CGFloat = 2                          // and 2 below the pill's top, whatever the symbol
+    package var tabBadgePillOverhang: CGFloat = 4.25              // it ends at most 4.25 after its pill ("New" on the envelope of five)
+    package var tabBadgeBarInset: CGFloat = 1                     // and a point before the bar's end ("New" on the last of five)
     package var tabBadgeFill = RGBA(red: 1, green: 59.0 / 255, blue: 48.0 / 255, alpha: 1)
 
     // The page tab view style's indicator (ios/tabs/page, 2026-10-04): 7 pt dots 18 apart on a

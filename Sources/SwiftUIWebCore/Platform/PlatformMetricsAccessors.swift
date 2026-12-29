@@ -756,8 +756,10 @@ extension PlatformMetrics {
     package static var tabBadgeHeight: CGFloat { current.tabBadgeHeight }
     package static var tabBadgeMinimumWidth: CGFloat { current.tabBadgeMinimumWidth }
     package static var tabBadgePadding: CGFloat { current.tabBadgePadding }
-    package static var tabBadgeLeading: CGFloat { current.tabBadgeLeading }
-    package static var tabBadgeRise: CGFloat { current.tabBadgeRise }
+    package static var tabBadgeOverlap: CGFloat { current.tabBadgeOverlap }
+    package static var tabBadgeTop: CGFloat { current.tabBadgeTop }
+    package static var tabBadgePillOverhang: CGFloat { current.tabBadgePillOverhang }
+    package static var tabBadgeBarInset: CGFloat { current.tabBadgeBarInset }
     package static var tabBadgeFill: RGBA { current.tabBadgeFill }
     package static var pageIndicatorDotDiameter: CGFloat { current.pageIndicatorDotDiameter }
     package static var pageIndicatorDotPitch: CGFloat { current.pageIndicatorDotPitch }

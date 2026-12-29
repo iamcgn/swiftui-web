@@ -50,6 +50,35 @@ import SwiftUIWebHeadless
         #expect(abs(pills[2].midX - 187.5) < 0.01)
     }
 
+    @Test func badgesSitAtOneHeightAndStayInTheBar() {
+        // ios/tabs/badges-all (iOS 27.2): every capsule is 21.5 tall with its top 2 below the
+        // pill's, whatever the symbol; a count's is a 21.5 circle; no badge ends later than
+        // a point before the bar's end or 4.25 after its pill.
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.mount(TabView(selection: .constant(0)) {
+            Tab("Home", systemImage: "house", value: 0) { Text("Content") }.badge(3)
+            Tab("Alerts", systemImage: "bell", value: 1) { Text("Content") }
+            Tab("Search", systemImage: "magnifyingglass", value: 2) { Text("Content") }.badge(3)
+            Tab("Mail", systemImage: "envelope", value: 3) { Text("Content") }
+            Tab("More", systemImage: "ellipsis", value: 4) { Text("Content") }.badge("Updated today")
+        })
+        runtime.layout(in: CGSize(width: 375, height: 667))
+        guard let node = runtime.root.descendants(where: { $0 is TabViewNode }).first as? TabViewNode else { Issue.record("no tab view"); return }
+        let capsules = runtime.render(scale: 2).commands.compactMap { command -> CGRect? in
+            guard case .fillRRect(let rect, let radius, _) = command, radius == 10.75 else { return nil }
+            return rect
+        }
+        #expect(capsules.count == 3, "\(capsules)")
+        guard capsules.count == 3 else { return }
+        let top = node.tabs[0].segment.minY + 2
+        #expect(capsules.allSatisfy { $0.height == 21.5 && abs($0.minY - top) < 0.001 })
+        #expect(capsules.allSatisfy { $0.width >= 21.5 } && capsules[0].width == 21.5)
+        #expect(capsules[0].minX > node.tabs[0].segment.midX && capsules[0].minX < node.tabs[0].segment.maxX)
+        #expect(capsules[2].maxX <= node.bar.maxX - 1 && capsules[2].maxX <= node.tabs[4].segment.maxX + 4.25)
+    }
+
     @Test func fourTabsOverlapMoreAndKeepTheirWidth() {
         // ios/tabs/four (iOS 27.2): four full pills do not fit, so they close up (Apple's
         // labels are 77 apart, the pill still 93.5); they narrow only past the most they may

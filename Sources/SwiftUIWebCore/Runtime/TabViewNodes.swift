@@ -274,9 +274,9 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
                             proposal: ProposedViewSize(dimensions.size), by: self)
             }
             if let badge = tab.badgeLabel, let icon = tab.icon {
-                // The badge's text centres in a capsule whose centre sits at the symbol's top-right.
+                // The badge's text centres in its capsule.
                 let size = badge.sizeThatFits(.unspecified)
-                let capsule = badgeCapsule(for: size, icon: icon.frame)
+                let capsule = badgeCapsule(for: size, icon: icon.frame, pill: pill)
                 badge.place(at: CGPoint(x: capsule.midX - size.width / 2, y: capsule.midY - size.height / 2), anchor: .topLeading,
                             proposal: ProposedViewSize(size), by: self)
             }
@@ -289,13 +289,16 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
     }
 
-    /// The red capsule behind a badge's text (ios/tabs/badges): its left edge `tabBadgeLeading`
-    /// right of the symbol's centre, its top `tabBadgeRise` above the symbol, at least
-    /// `tabBadgeMinimumWidth` wide.
-    private func badgeCapsule(for text: CGSize, icon: CGRect) -> CGRect {
+    /// The red capsule behind a badge's text (ios/tabs/badges-all, ios/tabs/badges-three): its
+    /// left edge `tabBadgeOverlap` before the symbol's right edge, its top `tabBadgeTop` below the
+    /// pill's whatever the symbol's height, at least `tabBadgeMinimumWidth` wide; it ends no
+    /// further than `tabBadgePillOverhang` after its pill and `tabBadgeBarInset` before the bar's end.
+    private func badgeCapsule(for text: CGSize, icon: CGRect, pill: CGRect) -> CGRect {
         let height = PlatformMetrics.tabBadgeHeight
         let width = max(PlatformMetrics.tabBadgeMinimumWidth, text.width + 2 * PlatformMetrics.tabBadgePadding)
-        return CGRect(x: icon.midX + PlatformMetrics.tabBadgeLeading, y: icon.minY - PlatformMetrics.tabBadgeRise, width: width, height: height)
+        let x = min(icon.maxX - PlatformMetrics.tabBadgeOverlap, pill.maxX + PlatformMetrics.tabBadgePillOverhang - width,
+                    bar.maxX - PlatformMetrics.tabBadgeBarInset - width)
+        return CGRect(x: x, y: pill.minY + PlatformMetrics.tabBadgeTop, width: width, height: height)
     }
 
     override package var paintedChildren: [ViewNode] {
@@ -391,7 +394,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             if let icon = tab.icon { icon.paint(into: &list, context: context.child(at: icon.presentedFrame)) }
             if let shown = tab.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
             if let badge = tab.badgeLabel, let icon = tab.icon {
-                let capsule = context.absoluteRect(badgeCapsule(for: badge.frame.size, icon: icon.frame))
+                let capsule = context.absoluteRect(badgeCapsule(for: badge.frame.size, icon: icon.frame, pill: tab.segment))
                 list.append(.fillRRect(capsule, cornerRadius: capsule.height / 2, PlatformMetrics.tabBadgeFill))
                 badge.paint(into: &list, context: context.child(at: badge.presentedFrame))
             }

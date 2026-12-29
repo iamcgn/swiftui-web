@@ -391,6 +391,29 @@ public enum IOSPresentationFixtures {
         .probe("tabs")
     }.platform(.iOS).capturesWindow()
 
+    /// A badge on every one of five tabs: the count and the text on symbols of other widths
+    /// (a house, a magnifier, an envelope, an ellipsis), and on the selected tab.
+    public static let tabsBadgesAll = Fixture("ios/tabs/badges-all", size: phone) {
+        TabView(selection: .constant(0)) {
+            Tab("Home", systemImage: "house", value: 0) { Text("Home content").probe("home") }.badge(3)
+            Tab("Alerts", systemImage: "bell", value: 1) { Text("Alerts content") }.badge("New")
+            Tab("Search", systemImage: "magnifyingglass", value: 2) { Text("Search content") }.badge(3)
+            Tab("Mail", systemImage: "envelope", value: 3) { Text("Mail content") }.badge(3)
+            Tab("More", systemImage: "ellipsis", value: 4) { Text("More content") }.badge("New")
+        }
+        .probe("tabs")
+    }.platform(.iOS).capturesWindow()
+
+    /// Badges on three tabs, whose pills keep their full width.
+    public static let tabsBadgesThree = Fixture("ios/tabs/badges-three", size: phone) {
+        TabView(selection: .constant(1)) {
+            Tab("Home", systemImage: "house", value: 0) { Text("Home content") }.badge("New")
+            Tab("Alerts", systemImage: "bell", value: 1) { Text("Alerts content").probe("alerts") }.badge(3)
+            Tab("Settings", systemImage: "gearshape", value: 2) { Text("Settings content") }.badge("New")
+        }
+        .probe("tabs")
+    }.platform(.iOS).capturesWindow()
+
     /// The page style on iPhone: three pages, the page indicator at the bottom.
     public static let tabsPage = Fixture("ios/tabs/page", size: phone) {
         TabView(selection: .constant(1)) {
@@ -439,7 +462,7 @@ public enum IOSPresentationFixtures {
     }.platform(.iOS)
 
     public static var all: [Fixture] {
-        var fixtures = [sheetContainerRelative, sheetContainerRelativeLarge, sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, dialogSource, dialogTopTrailing, dialogBottomLeading, tabs, tabsSecond, tabsBadges, tabsFour, tabsFive, tabsPage, datePicker, listSelection, multipleSelection]
+        var fixtures = [sheetContainerRelative, sheetContainerRelativeLarge, sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, dialogSource, dialogTopTrailing, dialogBottomLeading, tabs, tabsSecond, tabsBadges, tabsBadgesAll, tabsBadgesThree, tabsFour, tabsFive, tabsPage, datePicker, listSelection, multipleSelection]
         #if canImport(UIKit)
         fixtures.append(sheetRepresentable)
         #endif
