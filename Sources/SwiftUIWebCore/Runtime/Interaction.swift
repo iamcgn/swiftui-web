@@ -226,6 +226,8 @@ extension Runtime {
     }
 
     private func local(_ point: CGPoint, in node: ViewNode) -> CGPoint {
+        // A floating sheet draws its content scaled: the point goes back to the content's space.
+        let point = presentations.lazy.compactMap { $0.contentPoint(point, for: node) }.first ?? point
         let origin = node.frameInRoot.origin
         return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
@@ -291,12 +293,22 @@ extension Runtime {
     /// cumulative since `began`; `point` is the pinch's centre in window coordinates. The
     /// targets are fixed when the pinch begins.
     public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: nil)
+    }
+
+    /// A pinch whose host knows its source: two touches on the screen, or a trackpad (#1201).
+    public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, directTouch: Bool) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: directTouch)
+    }
+
+    private func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, source directTouch: Bool?) {
         lastPointerTime = time
         if phase == .began {
             pinchNodes = pinchTargets(at: point)
         }
         for node in pinchNodes {
-            let event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            var event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            event.directTouch = directTouch
             switch phase {
             case .began: node.pinchBegan(event)
             case .changed: node.pinchChanged(event)
