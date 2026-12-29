@@ -220,6 +220,38 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
             metrics: { font in SystemFontMetrics(lineHeight: (16 * font.size / 13).rounded(), baseline: (13 * font.size / 13).rounded(), spacingBelow: 0, spacingAbove: 0, textToText: 0) })
     }
 
+    @Test func aShrunkTextStyleKeepsItsOwnLine() {
+        // Measured from SwiftUI's layout (Docs/elements/Text.md, "The line of a shrunk text style").
+        func line(_ style: FontTextStyle, _ natural: CGFloat, _ size: CGFloat, weight: FontWeight = .regular, profile: String = "macOS") -> (CGFloat, CGFloat) {
+            let font = ResolvedFont(family: "system", size: natural, weight: weight, italic: false, textStyle: style, profile: profile).scaled(by: size / natural)
+            let m = SystemFontMetricsTables.systemFontMetrics(for: font)
+            return (m.lineHeight, m.baseline)
+        }
+        #expect(line(.title, 22, 21) == (31.5, 24))
+        #expect(line(.title, 22, 20.5) == (32, 24))
+        #expect(line(.title, 22, 21.5) == (32.5, 25))
+        #expect(line(.title, 22, 11) == (17, 13))
+        #expect(line(.title, 22, 4.75) == (7.5, 5))
+        #expect(line(.body, 13, 12.25) == (17.5, 13))
+        #expect(line(.body, 13, 9.75) == (15, 11))
+        #expect(line(.title2, 17, 13.25) == (20, 15))
+        #expect(line(.largeTitle, 26, 24.75) == (36, 28))
+        #expect(line(.title, 22, 17.25, weight: .bold) == (27, 20))
+        // An iPhone rounds both to the half point.
+        #expect(line(.largeTitle, 34, 33.25, profile: "iOS") == (48, 36))
+        #expect(line(.title, 28, 26.75, profile: "iOS") == (40, 30))
+        #expect(line(.caption, 12, 8, profile: "iOS") == (12, 8.5))
+        // A point-size font keeps the plain line: ascent and descent rounded on their own.
+        func plain(_ size: CGFloat) -> (CGFloat, CGFloat) {
+            let m = SystemFontMetricsTables.systemFontMetrics(for: ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: nil))
+            return (m.lineHeight, m.baseline)
+        }
+        #expect(plain(9.75) == (12, 9))
+        #expect(plain(21.25) == (25, 21))
+        #expect(plain(20.5) == (25, 20))
+        #expect(plain(29.5) == (35, 29))
+    }
+
     @Test func shrinksToTheLargestFittingScale() {
         // 110 wide at 13 pt into 80: the search settles just under 80/110.
         let l = scaling().layout([StyledRun("Hello world", font: small)], options: TextLayoutOptions(lineLimit: 1, minimumScaleFactor: 0.5), width: 80)

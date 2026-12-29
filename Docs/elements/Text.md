@@ -123,7 +123,7 @@ texts split evenly (`three-texts`: 32/32/32 in 100 pt); a row squeezes the same 
 | | 80, 60 | 77.5 × 13, 58 × 13 | truncated at the minimum |
 | `minimumScaleFactor(0.5)`, no limit | 80 | 63 × 32 | wraps instead of shrinking (nothing is truncated) |
 | `lineLimit(2)`, `minimumScaleFactor(0.5)` | 60 | 60 × 32 | two lines fit: no shrinking |
-| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at the minimum, 11 pt, in a 17 pt line: a shrunk text style's line is taller than a system font's of that size (ours: 14 tall; see below) |
+| `.title`, `minimumScaleFactor(0.5)` | 100 | 96 × 17 | truncated at the minimum, 11 pt, in a 17 pt line: a shrunk text style's line is taller than a system font's of that size (see below) |
 | `allowsTightening(true)` | 116, 112, 108, 100 | 116, 108.5, 101, 91 (plain truncation: 111, 111, 103.5, 93.5) | never fits the whole text (it would need 0.42 pt per character): each line holds one more character than plain truncation and is 2.5 pt narrower, a tightening of about 0.18 pt (a 72nd of the size) per character |
 | `allowsTightening`, `minimumScaleFactor(0.5)` | 100 | 100 × 13 | shrinking takes over once tightening cannot fit |
 | paragraph, `lineLimit(2)`, `allowsTightening` | 150 | 149.5 × 32 | the truncated last line holds more ("…several li…" for "…this…") |
@@ -152,21 +152,39 @@ measured: wrapped text with a line limit above 1 and text of several fonts.
 
 A line fits at a size by its unrounded width: "The quick brown fox" is 80.02 pt wide at 8 pt
 and takes 7.75 pt in an 80 pt frame (`text/fit`), where wrapping would count it as 80. The
-line of a shrunk font, and of any system font under 13 pt at a size the table does not hold,
-is its ascent and the rest each rounded on their own, 0.9668 and 0.26 of the size (9.75 pt:
-9 + 3 = 12; 7.75 pt: 7 + 2; fourteen sizes from 3 to 12.75 pt agree, and so do the table's
-whole sizes from 9 to 13); ours took the halfway line between whole sizes before (13 at
+line of a system font at a size the table does not hold, shrunk or not, is its ascent and
+descent each rounded on their own: the ascent, 0.9668 of the size, to the whole point is the
+baseline, and the descent, 0.2109 of the size, is rounded up below it up to 21 pt and to the
+nearest above (9.75 pt: 9 + 3 = 12; 21 pt: 20 + 5; 21.25 pt: 21 + 4). SwiftUI's own layout was
+asked for every quarter point from 3 to 30 pt (227 sizes, macOS 27.0.1) and the table's whole
+sizes from 9 to 40 agree; ours took the halfway line between whole sizes before (13 at
 9.75 pt). `text/fit-sizes` reads 1.86 % of pixels (glyph edges; every line's rows are the
-same). `text/fit` reads 3.02 % (2.78 % before, with sizes that were off but offset the title
-row's error in the centred column).
+same).
 
-Still not reproduced, the `.title` row: a shrunk text-style font has a taller line than a
-system font of the same size. Measured once (macOS 27.0.1, not kept): the title in 180, 160,
-140 and 120 pt frames is 20.25, 17.5, 15 and 12.5 pt (the quarter-point rule) in lines of
-30.5, 26.5, 22.5 and 19 pt with the baseline 23, 20, 17 and 14 down, about 1.5 and 1.14 of the
-size, taller than the unshrunk title's own 26 pt line; `Font.system(size: 22)` shrunk the same
-way keeps the plain line (19.8 pt: 24). Ours gives the shrunk title the plain line, so its row
-is 3 pt short in `text/fit`.
+### The line of a shrunk text style
+
+A text style shrunk by `minimumScaleFactor` keeps its own ascent and descent, scaled to the
+fitted size, so its line is taller than a system font's of that size: a title shrunk to 11 pt
+is 17 tall, an 11 pt system font 14. `Font.system(size:)` and the default font keep the plain
+line above.
+
+- **macOS**: the style's Core Text ascent and descent (title at 22 pt: 25.318 and 7.592; the
+  ascent changes a little with the weight, the sum does not) scale with the size. The baseline
+  is the ascent rounded to the whole point. The height is ascent plus descent rounded up to the
+  half point; but up to 21 pt, when the ascent was rounded up, it is the baseline plus the
+  descent rounded up to the whole point. So a title at 21 pt is 31.5 tall and at 20.5 pt 32
+  (ascent 23.59 → 24, descent 7.07 → 8). Asked of SwiftUI's layout at every quarter point from
+  each style's size down to 3 pt: all eleven styles, bold title and body, semibold title3, 757
+  sizes, all agree, the natural sizes included (bold title3's 23 pt line is this rule).
+- **iOS**: the baseline is the scaled ascent rounded to the half point and the height the
+  scaled line rounded up to the half point, at every size; 32 fitted sizes per style on the
+  27.2 simulator (two captures) agree with one ascent and line ratio per style
+  (`SystemFontMetricsTables.iOSTextStyleFaces`).
+
+`text/fit` reads 0.53 % with it (2.78 % before the fitted sizes and this line). Not measured:
+shrunk styles in the rounded, serif and monospaced designs and at another Dynamic Type
+category (they keep the plain line), weights other than regular on iOS, and wrapped shrunk
+text.
 
 Implementation (`TextLayouter.layout`): the plain layout first; when it truncates and tightening
 is allowed, the single-line case tries the exact tightening it needs (if ≤ 1/72 em per
@@ -284,8 +302,7 @@ Apple docs: [dynamicTypeSize(_:)](https://developer.apple.com/documentation/swif
   live date wordings (SwiftUI's "in 2 hours"/"2 hours ago" forms and thresholds are unmeasured),
   `AttributedString` on wasm is a stand-in with runs, containers, ranges and markdown but none
   of Foundation's views and indices.
-- The line of a shrunk text-style font (the title case, above; the sizes themselves are
-  measured, `text/fit-sizes`) and the tightening maximum
+- The tightening maximum
   (a 72nd of the size per character fits the four widths within rounding).
 
 - **`textScale`**: see `Docs/elements/TextScale.md`.

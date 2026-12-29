@@ -20,6 +20,10 @@ public struct ResolvedFont: Hashable, Sendable {
     /// "AXXXXL"); nil for the default (large) category. Part of the key: the scaled styles
     /// have their own metrics.
     public var sizeCategory: String?
+    /// The text style a font shrunk by `minimumScaleFactor` came from (`scaled(by:)`); nil
+    /// otherwise. Its line is the style's own, scaled (`shrunkStyleLine`), where a point-size
+    /// font of the same size has a shorter one.
+    public var shrunkStyle: FontTextStyle?
 
     public init(family: String, size: CGFloat, weight: FontWeight, italic: Bool,
                 textStyle: FontTextStyle?, weightOverridden: Bool = false, profile: String = "macOS", tabularDigits: Bool = false, sizeCategory: String? = nil) {
@@ -77,7 +81,9 @@ extension ResolvedFont {
         guard factor != 1 else { return self }
         var copy = self
         copy.size = size * factor
-        // The metrics follow the scaled size, not the style's line (a shrunk title is not 33 tall).
+        // The metrics follow the scaled size, not the style's natural line (a shrunk title is
+        // not 33 tall), but they are the style's own ascent and descent at that size.
+        if let textStyle, sizeCategory == nil, family == "system" { copy.shrunkStyle = textStyle }
         copy.textStyle = nil
         return copy
     }
