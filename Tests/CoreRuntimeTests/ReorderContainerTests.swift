@@ -92,6 +92,48 @@ import SwiftUIWebHeadless
         #expect(model.shelved == [ReorderDifference(sources: ["Cherry"], destination: .init(position: .end, collectionID: .bottom))])
     }
 
+    /// #1199: a row dragged onto another collection's rows moves there, in that collection.
+    @Test func aMoveIntoAnotherCollectionNamesThatOne() {
+        let model = Model()
+        let r = runtime(Shelves(model: model))
+        let start = r.probeFrames["Apple"]!, cherry = r.probeFrames["Cherry"]!
+        r.pointerDown(at: CGPoint(x: 100, y: start.midY))
+        r.pointerMoved(to: CGPoint(x: 100, y: start.midY + 20))
+        r.pointerMoved(to: CGPoint(x: 100, y: cherry.minY + 2))
+        r.pointerUp(at: CGPoint(x: 100, y: cherry.minY + 2))
+        r.layout(in: size)
+        #expect(model.shelved == [ReorderDifference(sources: ["Apple"], destination: .init(position: .before("Cherry"), collectionID: .bottom))], "\(model.shelved)")
+    }
+
+    struct Tiles: View {
+        let model: Model
+        var body: some View {
+            LazyVGrid(columns: [GridItem(.fixed(80), spacing: 0), GridItem(.fixed(80), spacing: 0)], spacing: 0) {
+                ForEach(model.fruits) { fruit in Color.red.frame(width: 80, height: 40)._probe(fruit.name) }
+                    .reorderable()
+            }
+            .reorderContainer(for: Fruit.self) { model.single.append($0) }
+        }
+    }
+
+    /// #1212: in a grid, the drop's column counts too: the leading halves of two tiles of one
+    /// row are two places.
+    @Test func aGridReorderReadsBothCoordinates() {
+        func drop(_ name: String, atLeadingOf target: String) -> ReorderDifference<String, ReorderableSingleCollectionIdentifier>? {
+            let model = Model()
+            let r = runtime(Tiles(model: model))
+            let start = r.probeFrames[name]!, end = r.probeFrames[target]!
+            r.pointerDown(at: CGPoint(x: start.midX, y: start.midY), time: 10)
+            r.pointerMoved(to: CGPoint(x: start.midX, y: start.midY + 10), time: 10.05)
+            r.pointerMoved(to: CGPoint(x: end.minX + 10, y: end.midY), time: 10.1)
+            r.pointerUp(at: CGPoint(x: end.minX + 10, y: end.midY), time: 10.2)
+            return model.single.last
+        }
+        #expect(drop("Date", atLeadingOf: "Apple")?.destination.position == .before("Apple"))
+        #expect(drop("Date", atLeadingOf: "Banana")?.destination.position == .before("Banana"))
+        #expect(drop("Apple", atLeadingOf: "Date")?.destination.position == .before("Date"))
+    }
+
     struct Stacked: View {
         let model: Model
         var body: some View {

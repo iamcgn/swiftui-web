@@ -82,5 +82,31 @@ import SwiftUIWebHeadless
         }
         #expect(abs(local.x - centre.x - 30) < 1e-9 && abs(local.y - centre.y) < 1e-9)
     }
+
+    /// #1171: a wheel finds a scaled scroll view where it paints, as a press does.
+    @Test func aWheelScrollsAScaledScrollViewWhereItPaints() {
+        func moved(_ point: CGPoint, nested: Bool) -> CGFloat {
+            let rows = ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(0..<20, id: \.self) { index in Color.blue.frame(width: 60, height: 20)._probe("row\(index)") }
+                }
+            }
+            .frame(width: 60, height: 20)
+            .scaleEffect(2)
+            let runtime = Runtime()
+            if nested { runtime.mount(VStack { rows }) } else { runtime.mount(rows) }
+            runtime.layout(in: CGSize(width: 300, height: 200))
+            let before = runtime.probeFrames["row0"]?.minY ?? 0
+            runtime.scrollWheel(by: CGSize(width: 0, height: 10), at: point)
+            runtime.layout(in: CGSize(width: 300, height: 200))
+            return before - (runtime.probeFrames["row0"]?.minY ?? 0)
+        }
+        for nested in [false, true] {
+            // The centre and a point the scale reaches (x 90...210) both scroll; one past it does not.
+            #expect(moved(CGPoint(x: 150, y: 100), nested: nested) == 10)
+            #expect(moved(CGPoint(x: 200, y: 100), nested: nested) == 10, "nested: \(nested)")
+            #expect(moved(CGPoint(x: 230, y: 100), nested: nested) == 0)
+        }
+    }
 }
 #endif

@@ -73,6 +73,43 @@ Read from the committed `progress/basic` and `dark/controls` goldens (macOS 27.0
 
 Probe differences over 8/255: `bare` 18.8 to 0.2 %, `ring` 9.2 to 0.7 %, `ringFull` 19.2 to 0 %.
 
+## iOS forms (iOS 27.2, `ios/progress/forms`, 2026-12-28)
+
+Two captures, identical. 17 probes exact; pixels 9.60 % → 0.16 % (what is left is the spinner's
+phase: Apple's spinner animates, and this capture caught it half a step from `ios/progress/basic`,
+the left spoke at 119/255 instead of 108).
+
+- Control sizes of the spinner: mini and small are 14 × 14 (2 pt spokes whose ink runs from 3 to
+  7 pt out), regular 20 × 20, large and extra large 37 × 37. The large spinner is drawn in a 35 pt
+  square at the top left of its frame: 5 pt spokes from 5 to 17.5 pt out. They had been 12, 16, 20
+  and 20, the regular spokes scaled.
+- The spokes are (60, 60, 66) at the spinner's alphas (they had been black at the same alphas, up
+  to 31/255 darker). Under a tint they are the tint at 5/3 of those alphas: the left spoke is
+  119/255 plain and 198/255 under `.tint(.red)`, the faintest 42 and 69. Light appearance only;
+  the dark spinner keeps the ink.
+- The linear style's current value label is the caption style in the secondary colour, 4 pt under
+  the bar: a bar with only a value label is 25.5 tall (4 + 4 + 17.5), with both labels 54. It had
+  been the body style (32.5 and 61).
+- A total, a value past 1 and a value of 0 fill as expected; `controlSize` does not change the
+  bar (4 pt at small and large); a tint fills the bar with the tint.
+
+## macOS control sizes (macOS 27.0.1, `progress/sizes`, 2026-12-28)
+
+Two captures, identical. 20 probes exact; pixels 6.97 % → 0.12 %.
+
+| | mini | small | regular | large | extra large |
+|---|---|---|---|---|---|
+| Ring | 16 | 16 | 32 | 32 | 32 |
+| Spinner | 10 | 16 | 32 | 32 | 32 |
+| Bar's row / pill | 12 / 6 | 12 / 6 | 20 / 8 | 20 / 8 | 20 / 8 |
+
+- The ring's stroke is 5 pt at every size: the 16 pt ring's hole is 6 across (ours had scaled the
+  stroke to 2.5, and drew the mini ring 12 and the mini spinner 12).
+- At mini and small the bar is a 6 pt pill in a 12 pt row (ours kept the regular 8 in 20).
+- A small view's label is 11 pt (14 tall; "Loading" over a small bar is 26 tall, "Ring" under a
+  small ring 23.5 wide), a large one's the regular 13 pt. Ours applies it when no font is set.
+  The mini label is not measured and keeps the environment's font.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their

@@ -159,10 +159,32 @@ open class CAPropertyAnimation: CAAnimation {
     open var keyPath: String?
     open var isAdditive = false
     open var isCumulative = false
+    /// Turns a `transform` animation's numbers into its transform (CAValueFunction.swift).
+    open var valueFunction: CAValueFunction?
 
     public init(keyPath path: String?) {
         keyPath = path
         super.init()
+    }
+
+    /// Whether the value function makes this animation's values.
+    func usesValueFunction(_ property: LayerKeyPath) -> Bool {
+        valueFunction != nil && property.property == .transform && property.component == .whole
+    }
+
+    /// An animation value as the property's: through the value function when there is one.
+    @MainActor func animationValue(_ any: Any, _ property: LayerKeyPath, model: AnimatableValue) -> AnimatableValue? {
+        if usesValueFunction(property), let valueFunction {
+            return valueFunction.transform(from: any).map { .transform3D($0) }
+        }
+        return property.value(from: any, model: model)
+    }
+
+    /// A value the animation wasn't given (the model's or the presented transform) split into
+    /// its parts when a value function makes the others, so they interpolate part by part.
+    func defaultValue(_ value: AnimatableValue, _ property: LayerKeyPath) -> AnimatableValue {
+        guard usesValueFunction(property), let transform = value.layerTransform else { return value }
+        return .transform3D(LayerTransform.decomposing(transform.matrix))
     }
 }
 
@@ -182,10 +204,12 @@ open class CABasicAnimation: CAPropertyAnimation {
         // With no start of its own it starts from what shows now, or, run as an action, from
         // what showed before the change.
         let shown = property.component == .whole ? CALayer.actionStart(for: layer, property.property) ?? property.current(of: layer) : property.current(of: layer)
-        let from = fromValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : shown)
-        var to = toValue.flatMap { property.value(from: $0, model: isAdditive ? zero : model) } ?? (isAdditive ? zero : model)
+        let from = fromValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
+            ?? defaultValue(isAdditive ? zero : shown, property)
+        var to = toValue.flatMap { animationValue($0, property, model: isAdditive ? zero : model) }
+            ?? defaultValue(isAdditive ? zero : model, property)
         // A byValue is a change, so it is read against nothing (a position.x change keeps no y).
-        if toValue == nil, let by = byValue.flatMap({ property.value(from: $0, model: zero) }) { to = from.adding(by) }
+        if toValue == nil, let by = byValue.flatMap({ animationValue($0, property, model: zero) }) { to = from.adding(by) }
         var entry = UIViewAnimationGroup.Entry(layer: layer, property: property.property, from: from, to: to)
         entry.start = window.lowerBound
         entry.end = window.upperBound
@@ -321,7 +345,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             return entries
         }
         guard let values, !values.isEmpty else { return [] }
-        let converted = values.compactMap { property.value(from: $0, model: base) }
+        let converted = values.compactMap { animationValue($0, property, model: base) }
         guard !converted.isEmpty else { return [] }
         let times: [Double]
         if keyTimes?.count == converted.count, !paced {
@@ -723,6 +747,8 @@ extension CALayer {
             if let self, let group, self.explicitAnimations[name]?.group === group, anim.isRemovedOnCompletion { self.explicitAnimations.removeValue(forKey: name) }
             anim.delegate?.animationDidStop(anim, finished: finished)
         }
+        // The open transactions' completion blocks wait for it, as Core Animation's do.
+        CATransaction.track(group)
         UIKitScene.shared.add(group)
     }
 
@@ -734,6 +760,7 @@ extension CALayer {
         entry.group.completion = nil
         UIKitScene.shared.animationGroups.removeAll { $0 === entry.group }
         if running { entry.animation.delegate?.animationDidStop(entry.animation, finished: false) }
+        entry.group.ended()
         setNeedsDisplay()
     }
 
@@ -751,13 +778,31 @@ extension CALayer {
 /// the scene commits at its next frame, as Core Animation commits at the end of the run loop.
 @preconcurrency @MainActor
 public enum CATransaction {
-    final class Transaction {
+    @MainActor final class Transaction {
         var duration: Double = 0.25
         var disableActions = false
         var timingFunction: CAMediaTimingFunction?
         var completion: (() -> Void)?
         var group: UIViewAnimationGroup?
         var implicit = false
+        /// The animations added while it was open (and its own implicit ones) still running.
+        var outstanding = 0
+        var committed = false
+
+        func track(_ group: UIViewAnimationGroup) {
+            outstanding += 1
+            group.whenEnded.append { [self] in
+                outstanding -= 1
+                completeIfDone()
+            }
+        }
+
+        /// Runs the completion block once committed with nothing left running.
+        func completeIfDone() {
+            guard committed, outstanding == 0, let completion else { return }
+            self.completion = nil
+            completion()
+        }
     }
 
     private static var stack: [Transaction] = []
@@ -790,6 +835,22 @@ public enum CATransaction {
     public static func completionBlock() -> (() -> Void)? { stack.last?.completion }
     public static func setCompletionBlock(_ block: (() -> Void)?) { stack.last?.completion = block }
 
+    /// Counts an animation added now as one the open transactions (or the implicit one) wait
+    /// for before their completion blocks run.
+    static func track(_ group: UIViewAnimationGroup) {
+        if stack.isEmpty {
+            if pending == nil {
+                let implicit = Transaction()
+                implicit.implicit = true
+                pending = implicit
+                UIKitScene.shared.setNeedsFrame()
+            }
+            pending?.track(group)
+        } else {
+            for transaction in stack { transaction.track(group) }
+        }
+    }
+
     /// The group a standalone layer's property change joins now, if actions are enabled.
     static func implicitGroup() -> UIViewAnimationGroup? {
         let transaction: Transaction
@@ -820,10 +881,14 @@ public enum CATransaction {
 
     private static func finish(_ transaction: Transaction) {
         if let group = transaction.group, !group.entries.isEmpty {
-            let completion = transaction.completion
-            group.completion = { _ in completion?() }
+            // Its implicit animations: this transaction and the ones still open wait for them.
+            transaction.track(group)
+            for open in stack { open.track(group) }
             UIKitScene.shared.add(group)
-        } else if let completion = transaction.completion {
+        }
+        transaction.committed = true
+        if transaction.outstanding == 0, let completion = transaction.completion {
+            transaction.completion = nil
             UIKitScene.shared.schedule(after: 0) { completion() }
         }
     }

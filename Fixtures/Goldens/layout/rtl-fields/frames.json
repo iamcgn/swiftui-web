@@ -1,0 +1,69 @@
+{
+  "fixture" : "layout\/rtl-fields",
+  "frames" : {
+    "automatic" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 144,
+      "y" : 36
+    },
+    "lastSelected" : {
+      "height" : 24,
+      "width" : 207,
+      "x" : 137,
+      "y" : 266
+    },
+    "palette" : {
+      "height" : 24,
+      "width" : 138,
+      "x" : 206,
+      "y" : 300
+    },
+    "plain" : {
+      "height" : 16,
+      "width" : 200,
+      "x" : 144,
+      "y" : 138
+    },
+    "prompt" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 144,
+      "y" : 164
+    },
+    "rounded" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 144,
+      "y" : 70
+    },
+    "secure" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 144,
+      "y" : 198
+    },
+    "square" : {
+      "height" : 24,
+      "width" : 200,
+      "x" : 144,
+      "y" : 104
+    },
+    "stack" : {
+      "height" : 320,
+      "width" : 360,
+      "x" : 0,
+      "y" : 20
+    },
+    "three" : {
+      "height" : 24,
+      "width" : 300,
+      "x" : 44,
+      "y" : 232
+    }
+  },
+  "size" : {
+    "height" : 360,
+    "width" : 360
+  }
+}

@@ -79,7 +79,11 @@ extension ViewNode {
         var local = CGPoint(x: point.x - frame.minX - shift.x, y: point.y - frame.minY - shift.y)
         if let projection = hitTestProjection {
             // Through a projection: no hit where it cannot be inverted (a view seen edge on) or
-            // where the point comes from behind the eye.
+            // where the point comes from behind the eye, and none at all when a corner is at
+            // or behind it, where nothing is drawn either (`paintProjected`, #1151).
+            let size = frame.size
+            let corners = [CGPoint.zero, CGPoint(x: size.width, y: 0), CGPoint(x: size.width, y: size.height), CGPoint(x: 0, y: size.height)]
+            if projection.m13 != 0 || projection.m23 != 0, !corners.allSatisfy({ projection.w(at: $0) > 1e-6 }) { return nil }
             var inverse = projection
             guard inverse.invert() else { return nil }
             local = local.applying(inverse)
@@ -226,6 +230,8 @@ extension Runtime {
     }
 
     private func local(_ point: CGPoint, in node: ViewNode) -> CGPoint {
+        // A floating sheet draws its content scaled: the point goes back to the content's space.
+        let point = presentations.lazy.compactMap { $0.contentPoint(point, for: node) }.first ?? point
         let origin = node.frameInRoot.origin
         return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
@@ -291,12 +297,22 @@ extension Runtime {
     /// cumulative since `began`; `point` is the pinch's centre in window coordinates. The
     /// targets are fixed when the pinch begins.
     public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: nil)
+    }
+
+    /// A pinch whose host knows its source: two touches on the screen, or a trackpad (#1201).
+    public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, directTouch: Bool) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time, source: directTouch)
+    }
+
+    private func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, source directTouch: Bool?) {
         lastPointerTime = time
         if phase == .began {
             pinchNodes = pinchTargets(at: point)
         }
         for node in pinchNodes {
-            let event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            var event = PinchEvent(location: local(point, in: node), scale: scale, rotation: rotation, time: time, bounds: node.frame.size)
+            event.directTouch = directTouch
             switch phase {
             case .began: node.pinchBegan(event)
             case .changed: node.pinchChanged(event)

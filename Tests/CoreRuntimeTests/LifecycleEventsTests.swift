@@ -70,6 +70,44 @@ private struct PhaseApp: App {
         #expect(log.entries.count == before)
     }
 
+    /// #1030: after an update, the values go to the action the view made last, and another
+    /// subject in its place is subscribed instead of the old one.
+    @Test func onReceiveFollowsTheNewestPublisherAndAction() {
+        final class Choice: ObservableObject { @Published var useB = false }
+        struct Listener: View {
+            let label: String
+            let feed: PassthroughSubject<Int, Never>
+            let fixed: PassthroughSubject<Int, Never>
+            let log: Log
+            var body: some View {
+                Text("Hi")
+                    .onReceive(feed) { log.entries.append("heard \(label) \($0)") }
+                    .onReceive(fixed) { log.entries.append("fixed \(label) \($0)") }
+            }
+        }
+        struct Parent: View {
+            @ObservedObject var choice: Choice
+            let a: PassthroughSubject<Int, Never>, b: PassthroughSubject<Int, Never>, fixed: PassthroughSubject<Int, Never>
+            let log: Log
+            var body: some View {
+                Listener(label: choice.useB ? "B" : "A", feed: choice.useB ? b : a, fixed: fixed, log: log)
+            }
+        }
+        let log = Log()
+        let choice = Choice()
+        let a = PassthroughSubject<Int, Never>(), b = PassthroughSubject<Int, Never>(), fixed = PassthroughSubject<Int, Never>()
+        let runtime = runtime(Parent(choice: choice, a: a, b: b, fixed: fixed, log: log))
+        a.send(1)
+        fixed.send(1)
+        #expect(log.entries == ["heard A 1", "fixed A 1"])
+        choice.useB = true
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        a.send(2)
+        b.send(2)
+        fixed.send(3)
+        #expect(log.entries == ["heard A 1", "fixed A 1", "heard B 2", "fixed B 3"])
+    }
+
     @Test func timersPublishDates() async {
         let log = Log()
         // The runtime stays alive: unmounting cancels the subscription.
