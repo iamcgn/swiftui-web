@@ -177,7 +177,30 @@ extension TextFixtures {
         }
     }
 
-    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines, lineStack]
+    /// Stack distances around a text of several fonts: the font with the lowest baseline gives
+    /// them, moved by the deepest descent (caption with 13 pt: 8.818 below, 5.409 above).
+    public static let mixedSpacing = Fixture("text/mixed-spacing", size: CGSize(width: 420, height: 300)) {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(Array(mixedLinePairs.prefix(3).enumerated()) + [(3, mixedLinePairs[7])], id: \.0) { _, pair in
+                VStack(alignment: .leading) {
+                    Color.red.frame(width: 20, height: 10).probe(pair.0 + "Top")
+                    (Text("Hxg ").font(mixedFont(pair.1, pair.2)) + Text("Hxg").font(mixedFont(pair.3, pair.4))).probe(pair.0)
+                    Color.red.frame(width: 20, height: 10).probe(pair.0 + "Mid")
+                    Text("Hxg").font(.body).probe(pair.0 + "Body")
+                    (Text("Hxg ").font(mixedFont(pair.1, pair.2)) + Text("Hxg").font(mixedFont(pair.3, pair.4))).probe(pair.0 + "Low")
+                }
+            }
+            VStack(alignment: .leading) {
+                Color.red.frame(width: 20, height: 10).probe("twoTop")
+                (Text("Hxg\n").font(.title) + Text("Hxg").font(.caption)).probe("two")
+                Color.red.frame(width: 20, height: 10).probe("twoMid")
+                Text("Hxg").font(.body).probe("twoBody")
+                (Text("Hxg\n").font(.caption) + Text("Hxg").font(.system(size: 13))).probe("twoLow")
+            }
+        }
+    }
+
+    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines, lineStack, mixedSpacing]
 
     /// `minimumScaleFactor` and `allowsTightening`: the sample shrunk into narrowing frames at
     /// two factors, with and without a line limit, a title, and tightening alone and combined.

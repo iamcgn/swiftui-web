@@ -210,11 +210,23 @@
       "lastBaseline" : 97,
       "width" : 0
     },
+    "rich:style:caption=4,system:13:400:default=3||Hxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 32,
+      "lastBaseline" : 29,
+      "width" : 24
+    },
     "rich:style:caption=4,system:13:400:default=3||Hxg Hxg" : {
       "firstBaseline" : 13,
       "height" : 17,
       "lastBaseline" : 13,
       "width" : 46
+    },
+    "rich:style:caption=4,system:13:400:default=3|0.0|Hxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 96,
+      "lastBaseline" : 93,
+      "width" : 0
     },
     "rich:style:caption=4,system:13:400:default=3|0.0|Hxg Hxg" : {
       "firstBaseline" : 11,
@@ -244,6 +256,18 @@
       "firstBaseline" : 29,
       "height" : 197,
       "lastBaseline" : 194,
+      "width" : 0
+    },
+    "rich:style:title=4,style:caption=3||Hxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 48,
+      "lastBaseline" : 44,
+      "width" : 38.5
+    },
+    "rich:style:title=4,style:caption=3|0.0|Hxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 146,
+      "lastBaseline" : 142,
       "width" : 0
     },
     "rich:style:title=4,style:title:w700=4||Env bold" : {
@@ -2856,6 +2880,12 @@
       "lastBaseline" : 14,
       "width" : 86
     },
+    "style:body||Hxg" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 24
+    },
     "style:body||Hxg " : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -4078,6 +4108,12 @@
       "firstBaseline" : 14,
       "height" : 208.5,
       "lastBaseline" : 204,
+      "width" : 0
+    },
+    "style:body|0.0|Hxg" : {
+      "firstBaseline" : 14,
+      "height" : 56.5,
+      "lastBaseline" : 52,
       "width" : 0
     },
     "style:body|0.0|Hxg " : {
@@ -6978,6 +7014,12 @@
       "lastBaseline" : 11,
       "width" : 19
     },
+    "style:caption||Hxg\n" : {
+      "firstBaseline" : 11,
+      "height" : 31,
+      "lastBaseline" : 27,
+      "width" : 19
+    },
     "style:caption||Hxg " : {
       "firstBaseline" : 11,
       "height" : 15,
@@ -7174,6 +7216,12 @@
       "firstBaseline" : 11,
       "height" : 47,
       "lastBaseline" : 43,
+      "width" : 0
+    },
+    "style:caption|0.0|Hxg\n" : {
+      "firstBaseline" : 11,
+      "height" : 63,
+      "lastBaseline" : 59,
       "width" : 0
     },
     "style:caption|0.0|Hxg " : {
@@ -12240,6 +12288,12 @@
       "lastBaseline" : 25,
       "width" : 49
     },
+    "style:title||Hxg\n" : {
+      "firstBaseline" : 25,
+      "height" : 66,
+      "lastBaseline" : 58,
+      "width" : 38.5
+    },
     "style:title||Hxg " : {
       "firstBaseline" : 25,
       "height" : 33,
@@ -12550,6 +12604,12 @@
       "firstBaseline" : 25,
       "height" : 165,
       "lastBaseline" : 157,
+      "width" : 0
+    },
+    "style:title|0.0|Hxg\n" : {
+      "firstBaseline" : 25,
+      "height" : 132,
+      "lastBaseline" : 124,
       "width" : 0
     },
     "style:title|0.0|Hxg " : {

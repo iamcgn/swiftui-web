@@ -1609,7 +1609,29 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// Text declares no default category vertically: its distances to neighbours come from the
     /// font (fixtures text/vstack-spacing*). Horizontally it behaves like any view (8 points).
     override package var layoutSpacing: ViewSpacing {
-        let metrics = runtime.textEngine.metrics(for: styledRuns.runs.first?.font ?? resolvedFont)
+        var metrics = runtime.textEngine.metrics(for: styledRuns.runs.first?.font ?? resolvedFont)
+        // A text of several fonts, whatever lines they are on: the font with the lowest first
+        // baseline gives the distances to views, moved by how much further the deepest descent
+        // reaches than its own, and the distance to a text above is the largest of the fonts'
+        // (caption with a 13 pt system font: 8.151 + (3.409 − 2.742) = 8.818 below, 5.409 above,
+        // 1.5 to a text above; asked of SwiftUI for 30 pairs on one line and 22 on two lines,
+        // macOS 27.0.1). Not measured on iOS, which keeps the first font's.
+        var fonts: [ResolvedFont] = []
+        for run in styledRuns.runs where !run.string.isEmpty && !fonts.contains(run.font) { fonts.append(run.font) }
+        if fonts.count > 1 {
+            let profile = environment.platformProfile
+            let parts = fonts.compactMap { font -> (line: SystemFontMetrics, spacing: FontMetrics, descent: CGFloat)? in
+                guard let descent = SystemFontMetricsTables.macOSDescent(for: font) else { return nil }
+                return (profile.systemFontMetrics(for: font), runtime.textEngine.metrics(for: font), descent)
+            }
+            if parts.count == fonts.count, var owner = parts.first {
+                for part in parts where part.line.baseline > owner.line.baseline { owner = part }
+                let deeper = (parts.map(\.descent).max() ?? owner.descent) - owner.descent
+                metrics.spacingBelow = owner.spacing.spacingBelow + deeper
+                metrics.spacingAbove = owner.spacing.spacingAbove + deeper
+                metrics.textToText = parts.map(\.spacing.textToText).max() ?? metrics.textToText
+            }
+        }
         return ViewSpacing.text(metrics)
     }
 }

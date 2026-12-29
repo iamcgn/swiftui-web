@@ -86,8 +86,16 @@ rules below through `TextLayouter`, which native tests cover with a synthetic me
 Spacing model (`ViewSpacing`): plain views declare the default category at 8 on all edges and
 zero for `edgeBelowText` (top) / `edgeAboveText` (bottom); text declares `edgeBelowText` (bottom),
 `edgeAboveText` (top) and `textToText` (top only) from its font, and the default category only
-horizontally. Distance = max over categories both neighbours declare, 0 if none. A concatenation
-uses its first part's font for spacing (unverified for mixed fonts).
+horizontally. Distance = max over categories both neighbours declare, 0 if none. A text of
+several fonts, whatever lines they are on, takes its distances to views from the font with
+the lowest first baseline, moved by how much further the deepest descent among its fonts
+reaches than that font's own, and its distance to a text above is the largest of its fonts'.
+Caption with a 13 pt system font: 8.151 + (3.409 − 2.742) = 8.818 below, 4.742 + 0.667 = 5.409
+above, 1.5 to a text above; title with 32 pt: 19.983 below, 11.592 above. SwiftUI's layout was
+asked for the 30 ordered pairs of six fonts on one line and on two lines, and two texts of
+three fonts (macOS 27.0.1): all agree with it; `text/mixed-spacing` holds five (captured
+twice, identical). Ours used the first part's font before. Not measured on iOS, which keeps
+the first part's font.
 
 Fonts on one line share the baseline of the font with the most above its baseline, and the
 line ends below the font with the most under it: the height is the largest baseline plus the
