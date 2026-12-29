@@ -202,7 +202,9 @@ extension Publisher {
     /// asked for: a subject's own, or the one an operator carries from its subject.
     var _demandPolicy: _DemandPolicy {
         if let subject = self as? any _SubjectDemand { return subject._keepsLatestWithoutDemand ? .keepLatest : .drop }
-        return (self as? any _CarriesDemandPolicy)?._carriedDemandPolicy ?? .hold
+        if let carrier = self as? any _CarriesDemandPolicy { return carrier._carriedDemandPolicy }
+        if let piped = self as? any _PipedPublisher { return _pipedDemandPolicy(piped) }
+        return .hold
     }
 }
 

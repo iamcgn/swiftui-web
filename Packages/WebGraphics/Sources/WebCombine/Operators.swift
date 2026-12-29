@@ -90,15 +90,15 @@ extension Publisher {
 
     // MARK: Transforming
 
-    public func map<T>(_ transform: @escaping (Output) -> T) -> _Pipe<T, Failure> {
+    @_disfavoredOverload func map<T>(_ transform: @escaping (Output) -> T) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let transform = transform
         return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ receive(transform($0)) }, complete) }
     }
-    public func map<T>(_ keyPath: KeyPath<Output, T>) -> _Pipe<T, Failure> {
+    @_disfavoredOverload func map<T>(_ keyPath: KeyPath<Output, T>) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let keyPath = keyPath
         return map { $0[keyPath: keyPath] }
     }
-    public func tryMap<T>(_ transform: @escaping (Output) throws -> T) -> _Pipe<T, any Error> {
+    @_disfavoredOverload func tryMap<T>(_ transform: @escaping (Output) throws -> T) -> _Pipe<T, any Error> {
         nonisolated(unsafe) let transform = transform
         return _Pipe { receive, complete in
             let done = _State(false)
@@ -117,31 +117,31 @@ extension Publisher {
     }
     /// Decodes each value with a top-level decoder (`JSONDecoder` over `Data`); a value that
     /// fails to decode ends the stream with the decoder's error.
-    public func decode<Item: Decodable, Coder: TopLevelDecoder>(type: Item.Type, decoder: Coder) -> _Pipe<Item, any Error> where Output == Coder.Input {
+    @_disfavoredOverload func decode<Item: Decodable, Coder: TopLevelDecoder>(type: Item.Type, decoder: Coder) -> _Pipe<Item, any Error> where Output == Coder.Input {
         nonisolated(unsafe) let decoder = decoder
         return tryMap { try decoder.decode(Item.self, from: $0) }
     }
     /// Encodes each value with a top-level encoder (`JSONEncoder` to `Data`).
-    public func encode<Coder: TopLevelEncoder>(encoder: Coder) -> _Pipe<Coder.Output, any Error> where Output: Encodable {
+    @_disfavoredOverload func encode<Coder: TopLevelEncoder>(encoder: Coder) -> _Pipe<Coder.Output, any Error> where Output: Encodable {
         nonisolated(unsafe) let encoder = encoder
         return tryMap { try encoder.encode($0) }
     }
-    public func compactMap<T>(_ transform: @escaping (Output) -> T?) -> _Pipe<T, Failure> {
+    @_disfavoredOverload func compactMap<T>(_ transform: @escaping (Output) -> T?) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let transform = transform
         return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if let value = transform($0) { receive(value) } }, complete) }
     }
-    public func scan<T>(_ initial: T, _ nextPartial: @escaping (T, Output) -> T) -> _Pipe<T, Failure> {
+    @_disfavoredOverload func scan<T>(_ initial: T, _ nextPartial: @escaping (T, Output) -> T) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let nextPartial = nextPartial
         return _Pipe { receive, complete in
             let accumulated = _State(initial)
             return self._subscribeOnMain({ accumulated.value = nextPartial(accumulated.value, $0); receive(accumulated.value) }, complete)
         }
     }
-    public func replaceNil<T>(with output: T) -> _Pipe<T, Failure> where Output == T? {
+    @_disfavoredOverload func replaceNil<T>(with output: T) -> _Pipe<T, Failure> where Output == T? {
         nonisolated(unsafe) let output = output
         return map { $0 ?? output }
     }
-    public func replaceEmpty(with output: Output) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func replaceEmpty(with output: Output) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let output = output
         return _Pipe { receive, complete in
             let any = _State(false)
@@ -156,21 +156,21 @@ extension Publisher {
     /// in order as inner publishers finish, a `PassthroughSubject`'s are dropped, and a
     /// `CurrentValueSubject` keeps only its newest. The stream finishes once the upstream and
     /// every inner publisher have.
-    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
+    @_disfavoredOverload func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
         _flatMap(maxPublishers, transform)
     }
     /// A never-failing upstream takes on the inner publishers' failure, as Combine's overload
     /// for `Failure == Never` does through `setFailureType`.
-    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, P.Failure> where Failure == Never {
+    @_disfavoredOverload func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, P.Failure> where Failure == Never {
         setFailureType(to: P.Failure.self)._flatMap(maxPublishers, transform)
     }
     /// Never-failing inner publishers take on the upstream's failure.
-    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Never {
+    @_disfavoredOverload func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Never {
         nonisolated(unsafe) let transform = transform
         return _flatMap(maxPublishers) { transform($0).setFailureType(to: Failure.self) }
     }
     /// Both sides never fail: the overload Combine adds so the three above aren't ambiguous.
-    public func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Never> where Failure == Never, P.Failure == Never {
+    @_disfavoredOverload func flatMap<P: Publisher>(maxPublishers: Subscribers.Demand = .unlimited, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Never> where Failure == Never, P.Failure == Never {
         _flatMap(maxPublishers, transform)
     }
     func _flatMap<P: Publisher>(_ maxPublishers: Subscribers.Demand, _ transform: @escaping (Output) -> P) -> _Pipe<P.Output, Failure> where P.Failure == Failure {
@@ -241,7 +241,7 @@ extension Publisher {
     /// The values of the newest inner publisher. The stream finishes once the outer one has
     /// finished and so has the inner one it was on, and a failure of either ends it, with
     /// nothing after (#1032).
-    public func switchToLatest() -> _Pipe<Output.Output, Failure> where Output: Publisher, Output.Failure == Failure {
+    @_disfavoredOverload func switchToLatest() -> _Pipe<Output.Output, Failure> where Output: Publisher, Output.Failure == Failure {
         _Pipe { receive, complete in
             let current = _State<AnyCancellable?>(nil)
             let upstream = _State<AnyCancellable?>(nil)
@@ -290,13 +290,13 @@ extension Publisher {
 
     // MARK: Filtering
 
-    public func filter(_ isIncluded: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func filter(_ isIncluded: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let isIncluded = isIncluded
         return _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain({ if isIncluded($0) { receive($0) } }, complete) }
     }
     /// Apple's takes a plain closure, which TCA's `ViewStore` hands it from nonisolated code; it
     /// runs on the main actor with the rest of the pipe.
-    public func removeDuplicates(by predicate: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func removeDuplicates(by predicate: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let predicate = predicate
         return _Pipe { receive, complete in
             let last = _State<Output?>(nil)
@@ -307,10 +307,10 @@ extension Publisher {
             }, complete)
         }
     }
-    public func removeDuplicates() -> _Pipe<Output, Failure> where Output: Equatable { removeDuplicates(by: { $0 == $1 }) }
-    public func first() -> _Pipe<Output, Failure> { prefix(1) }
-    public func first(where predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> { filter(predicate).prefix(1) }
-    public func last() -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func removeDuplicates() -> _Pipe<Output, Failure> where Output: Equatable { removeDuplicates(by: { $0 == $1 }) }
+    @_disfavoredOverload func first() -> _Pipe<Output, Failure> { prefix(1) }
+    @_disfavoredOverload func first(where predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> { filter(predicate).prefix(1) }
+    @_disfavoredOverload func last() -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let kept = _State<Output?>(nil)
             return self._subscribeOnMain({ kept.value = $0 }, { completion in
@@ -319,13 +319,13 @@ extension Publisher {
             })
         }
     }
-    public func dropFirst(_ count: Int = 1) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func dropFirst(_ count: Int = 1) -> _Pipe<Output, Failure> {
         _Pipe { receive, complete in
             let seen = _State(0)
             return self._subscribeOnMain({ seen.value += 1; if seen.value > count { receive($0) } }, complete)
         }
     }
-    public func drop(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func drop(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let predicate = predicate
         return _Pipe { receive, complete in
             let dropping = _State(true)
@@ -356,7 +356,7 @@ extension Publisher {
             return AnyCancellable { upstream.value?.cancel() }
         }
     }
-    public func prefix(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func prefix(while predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let predicate = predicate
         return _Pipe { receive, complete in
             let done = _State(false)
@@ -377,7 +377,7 @@ extension Publisher {
             return AnyCancellable { upstream.value?.cancel() }
         }
     }
-    public func collect() -> _Pipe<[Output], Failure> {
+    @_disfavoredOverload func collect() -> _Pipe<[Output], Failure> {
         _Pipe { receive, complete in
             let values = _State<[Output]>([])
             return self._subscribeOnMain({ values.value.append($0) }, { completion in
@@ -389,7 +389,7 @@ extension Publisher {
 
     // MARK: Errors
 
-    public func mapError<E: Error>(_ transform: @escaping (Failure) -> E) -> _Pipe<Output, E> {
+    @_disfavoredOverload func mapError<E: Error>(_ transform: @escaping (Failure) -> E) -> _Pipe<Output, E> {
         nonisolated(unsafe) let transform = transform
         return _Pipe(policy: _demandPolicy) { receive, complete in
             self._subscribeOnMain(receive) { completion in
@@ -400,10 +400,10 @@ extension Publisher {
             }
         }
     }
-    public func setFailureType<E: Error>(to failureType: E.Type) -> _Pipe<Output, E> where Failure == Never {
+    @_disfavoredOverload func setFailureType<E: Error>(to failureType: E.Type) -> _Pipe<Output, E> where Failure == Never {
         _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain(receive) { _ in complete(.finished) } }
     }
-    public func assertNoFailure(_ prefix: String = "") -> _Pipe<Output, Never> {
+    @_disfavoredOverload func assertNoFailure(_ prefix: String = "") -> _Pipe<Output, Never> {
         _Pipe { receive, complete in
             self._subscribeOnMain(receive) { completion in
                 if case .failure(let error) = completion { fatalError("\(prefix)\(error)") }
@@ -411,7 +411,7 @@ extension Publisher {
             }
         }
     }
-    public func `catch`<P: Publisher>(_ handler: @escaping (Failure) -> P) -> _Pipe<Output, P.Failure> where P.Output == Output {
+    @_disfavoredOverload func `catch`<P: Publisher>(_ handler: @escaping (Failure) -> P) -> _Pipe<Output, P.Failure> where P.Output == Output {
         nonisolated(unsafe) let handler = handler
         return _Pipe { receive, complete in
             let fallback = _State<AnyCancellable?>(nil)
@@ -424,7 +424,7 @@ extension Publisher {
             return AnyCancellable { upstream.cancel(); fallback.value?.cancel() }
         }
     }
-    public func replaceError(with output: Output) -> _Pipe<Output, Never> {
+    @_disfavoredOverload func replaceError(with output: Output) -> _Pipe<Output, Never> {
         nonisolated(unsafe) let output = output
         return _Pipe { receive, complete in
             self._subscribeOnMain(receive) { completion in
@@ -433,7 +433,7 @@ extension Publisher {
             }
         }
     }
-    public func retry(_ retries: Int) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func retry(_ retries: Int) -> _Pipe<Output, Failure> {
         nonisolated(unsafe) let upstream = self
         return _Pipe { receive, complete in
             let current = _State<AnyCancellable?>(nil)
@@ -658,7 +658,7 @@ extension Publisher {
     public func subscribe(on scheduler: Any, options: Any? = nil) -> Self { self }
 
     /// One upstream subscription shared by every subscriber, made on the first.
-    public func share() -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func share() -> _Pipe<Output, Failure> {
         let subject = PassthroughSubject<Output, Failure>()
         let upstream = _State<AnyCancellable?>(nil)
         let count = _State(0)
@@ -690,7 +690,7 @@ extension Publisher {
         Publishers.HandleEvents(upstream: self, receiveSubscription: receiveSubscription, receiveOutput: receiveOutput,
                                 receiveCompletion: receiveCompletion, receiveCancel: receiveCancel, receiveRequest: receiveRequest)
     }
-    public func print(_ prefix: String = "", to stream: Any? = nil) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func print(_ prefix: String = "", to stream: Any? = nil) -> _Pipe<Output, Failure> {
         let label = prefix.isEmpty ? "" : prefix + ": "
         let events = handleEvents(receiveSubscription: { _ in Swift.print("\(label)receive subscription") },
                                   receiveOutput: { Swift.print("\(label)receive value: (\($0))") },
