@@ -608,41 +608,11 @@ extension Publisher {
     /// The values as an asynchronous sequence that ends by throwing the failure
     /// (`for try await value in publisher.values`).
     public var values: AsyncThrowingPublisher<Self> { AsyncThrowingPublisher(self) }
-
-    /// A stream of the values: subscribed on the main actor, cancelled when the loop ends.
-    func _valueStream() -> AsyncThrowingStream<Output, any Error> {
-        nonisolated(unsafe) let publisher = self
-        return AsyncThrowingStream { continuation in
-            let subscription = _State<AnyCancellable?>(nil)
-            Task { @MainActor in
-                subscription.value = publisher._subscribeOnMain({ value in nonisolated(unsafe) let value = value; continuation.yield(value) }, { completion in
-                    switch completion {
-                    case .finished: continuation.finish()
-                    case .failure(let error): continuation.finish(throwing: error)
-                    }
-                })
-            }
-            continuation.onTermination = { _ in subscription.value?.cancel() }
-        }
-    }
 }
 
 extension Publisher where Failure == Never {
     /// The values as an asynchronous sequence that can't fail (`for await value in publisher.values`).
     public var values: AsyncPublisher<Self> { AsyncPublisher(self) }
-
-    func _neverValueStream() -> AsyncStream<Output> {
-        nonisolated(unsafe) let publisher = self
-        return AsyncStream { continuation in
-            let subscription = _State<AnyCancellable?>(nil)
-            Task { @MainActor in
-                subscription.value = publisher._subscribeOnMain({ value in nonisolated(unsafe) let value = value; continuation.yield(value) }, { _ in
-                    continuation.finish()
-                })
-            }
-            continuation.onTermination = { _ in subscription.value?.cancel() }
-        }
-    }
 }
 
 /// A never-failing publisher's values as an asynchronous sequence (`Publisher.values`). Each
@@ -656,14 +626,15 @@ public struct AsyncPublisher<P: Publisher>: AsyncSequence where P.Failure == Nev
     public struct Iterator: AsyncIteratorProtocol {
         public typealias Element = P.Output
         public typealias Failure = Never
-        final class Box: @unchecked Sendable {
-            var base: AsyncStream<P.Output>.Iterator
-            init(_ base: AsyncStream<P.Output>.Iterator) { self.base = base }
+        let feed: _ValuesFeed<P>
+        public mutating func next() async -> P.Output? {
+            switch await feed.next().step {
+            case .value(let value): return value
+            case .end: return nil
+            }
         }
-        let box: Box
-        public mutating func next() async -> P.Output? { await box.base.next() }
     }
-    public func makeAsyncIterator() -> Iterator { Iterator(box: .init(publisher._neverValueStream().makeAsyncIterator())) }
+    public func makeAsyncIterator() -> Iterator { Iterator(feed: _ValuesFeed(publisher)) }
 }
 
 /// A publisher's values as an asynchronous sequence that throws the publisher's failure
@@ -677,14 +648,111 @@ public struct AsyncThrowingPublisher<P: Publisher>: AsyncSequence {
     public struct Iterator: AsyncIteratorProtocol {
         public typealias Element = P.Output
         public typealias Failure = any Error
-        final class Box: @unchecked Sendable {
-            var base: AsyncThrowingStream<P.Output, any Error>.Iterator
-            init(_ base: AsyncThrowingStream<P.Output, any Error>.Iterator) { self.base = base }
+        let feed: _ValuesFeed<P>
+        public mutating func next() async throws -> P.Output? {
+            switch await feed.next().step {
+            case .value(let value): return value
+            case .end(.finished?), .end(nil): return nil
+            case .end(.failure(let error)?): throw error
+            }
         }
-        let box: Box
-        public mutating func next() async throws -> P.Output? { try await box.base.next() }
     }
-    public func makeAsyncIterator() -> Iterator { Iterator(box: .init(publisher._valueStream().makeAsyncIterator())) }
+    public func makeAsyncIterator() -> Iterator { Iterator(feed: _ValuesFeed(publisher)) }
+}
+
+/// What `Publisher.values` iterates: a subscriber that asks for one value each time the loop
+/// asks for the next, as Combine's does. A subject's values sent while the loop isn't waiting
+/// go by the subject's own rule for values nobody asked for (a `PassthroughSubject` drops them,
+/// a `CurrentValueSubject` keeps the newest until a finish), and a sequence's are held (#1036).
+/// It subscribes when the loop first asks; ending the loop or its task cancels it.
+final class _ValuesFeed<P: Publisher>: @unchecked Sendable {
+    /// A value or the end, handed across to the loop's task.
+    struct Next: @unchecked Sendable {
+        enum Step {
+            case value(P.Output)
+            /// The completion, or nil when the task was cancelled.
+            case end(Subscribers.Completion<P.Failure>?)
+        }
+        let step: Step
+    }
+
+    private let publisher: P
+    private var bridge: _DemandBridge<P.Output, P.Failure>?
+    private var waiting: CheckedContinuation<Next, Never>?
+    private var delivered: [P.Output] = []
+    private var completion: Subscribers.Completion<P.Failure>?
+    private var over = false
+
+    init(_ publisher: P) { self.publisher = publisher }
+
+    deinit {
+        // The loop may end on any thread; the subscription is cancelled on the main actor.
+        guard let bridge else { return }
+        Task { @MainActor in bridge.cancel() }
+    }
+
+    @MainActor func next() async -> Next {
+        if !delivered.isEmpty { return Next(step: .value(delivered.removeFirst())) }
+        if over { return Next(step: .end(completion)) }
+        if bridge == nil {
+            let bridge = _DemandBridge<P.Output, P.Failure>(
+                policy: publisher._demandPolicy,
+                receive: { [weak self] value in
+                    nonisolated(unsafe) let value = value
+                    MainActor.assumeIsolated { self?.deliver(value) }
+                    return .none
+                },
+                complete: { [weak self] completion in
+                    nonisolated(unsafe) let completion = completion
+                    MainActor.assumeIsolated { self?.end(completion) }
+                })
+            self.bridge = bridge
+            nonisolated(unsafe) let publisher = self.publisher
+            bridge.start { publisher._subscribe($0, $1) }
+            // A finished subject tells a new subscriber at once.
+            if over { return Next(step: .end(completion)) }
+        }
+        guard !Task.isCancelled else { return stop() }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Next, Never>) in
+                waiting = continuation
+                bridge?.request(.max(1))
+            }
+        } onCancel: {
+            Task { @MainActor in
+                guard let waiting = self.waiting else { return }
+                self.waiting = nil
+                waiting.resume(returning: self.stop())
+            }
+        }
+    }
+
+    @MainActor private func deliver(_ value: P.Output) {
+        if let waiting {
+            self.waiting = nil
+            waiting.resume(returning: Next(step: .value(value)))
+        } else {
+            delivered.append(value)
+        }
+    }
+
+    @MainActor private func end(_ completion: Subscribers.Completion<P.Failure>) {
+        self.completion = completion
+        over = true
+        bridge = nil
+        if let waiting {
+            self.waiting = nil
+            waiting.resume(returning: Next(step: .end(completion)))
+        }
+    }
+
+    @MainActor private func stop() -> Next {
+        over = true
+        completion = nil
+        bridge?.cancel()
+        bridge = nil
+        return Next(step: .end(nil))
+    }
 }
 
 // MARK: - Publishers
