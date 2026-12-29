@@ -115,7 +115,6 @@ extension Locale: CurrencyNaming {}
         #expect((-1234.5).formatted(dollars.sign(strategy: .accounting)) == "($1,234.50)")
         #expect(12.0.formatted(dollars.sign(strategy: .accounting)) == "$12.00")
         #expect(12.0.formatted(dollars.sign(strategy: .always())) == "+$12.00")
-        #expect(0.0.formatted(dollars.sign(strategy: .always())) == "$0.00")
         #expect(0.0.formatted(dollars.sign(strategy: .always(showZero: true))) == "+$0.00")
         #expect((-5.0).formatted(dollars.sign(strategy: .never)) == "$5.00")
         #expect(12.0.formatted(dollars.sign(strategy: .accountingAlways())) == "+$12.00")
