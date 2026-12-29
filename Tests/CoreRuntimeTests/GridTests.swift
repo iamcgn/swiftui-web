@@ -183,18 +183,30 @@ import SwiftUIWebHeadless
         #expect(abs(r.probeFrames["d"]!.midX - r.probeFrames["c"]!.midX - 62) < 0.001)
     }
 
-    @Test func aSpacerBesideAFlexibleColumnKeepsItsCellsWidth() {
+    /// A spacer's least length is no width the flexible column leaves room for: the colour takes
+    /// all but the fixed cell and the gaps, and the grid runs over by the spacer's 40 (measured on
+    /// macOS 27.0.1; `grid/unsized` has the same with 15). A fixed cell of 40 in the spacer's
+    /// column does hold its width.
+    @Test(arguments: [false, true]) func aSpacerBesideAFlexibleColumn(overACell: Bool) {
         let r = Runtime()
         r.mount(Grid(horizontalSpacing: 6, verticalSpacing: 6) {
             GridRow {
                 Color.red.frame(width: 30, height: 20)
-                Spacer(minLength: 40)._probe("spacer")
+                Spacer(minLength: overACell ? 8 : 40)._probe("spacer")
                 Color.green._probe("flexible")
             }
-        }.frame(width: 300, height: 70))
+            if overACell {
+                GridRow {
+                    Color.red.frame(width: 30, height: 14)
+                    Color.blue.frame(width: 40, height: 14)
+                    Color.blue.frame(width: 20, height: 14)
+                }
+            }
+        }._probe("grid").frame(width: 300, height: 70))
         r.layout(in: CGSize(width: 300, height: 70))
-        #expect(r.probeFrames["spacer"]!.size == CGSize(width: 40, height: 70), "\(r.probeFrames["spacer"]!)")
-        #expect(r.probeFrames["flexible"]!.width == 218)
+        #expect(r.probeFrames["spacer"]!.size == CGSize(width: 40, height: overACell ? 50 : 70), "\(r.probeFrames["spacer"]!)")
+        #expect(r.probeFrames["flexible"]!.width == (overACell ? 218 : 258))
+        #expect(r.probeFrames["grid"]!.width == (overACell ? 300 : 340))
     }
 
     @Test func aRowOfHigherPriorityIsServedFirst() {
