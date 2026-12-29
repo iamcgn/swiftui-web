@@ -146,6 +146,10 @@ public struct GraphicsContext {
         package let kind: Kind
         /// `GradientOptions.linearColor`: the gradient's colours mix in linear sRGB.
         package var linearColor = false
+        /// `GradientOptions.repeat` and `.mirror`: how the gradient goes on outside its ends on
+        /// an iPhone (a Mac draws neither).
+        package enum Spread: Sendable { case none, `repeat`, mirror }
+        package var spread = Spread.none
 
         /// The shading that paths, text and one-layer images draw with: a palette's first.
         package var primary: Shading {
@@ -172,10 +176,10 @@ public struct GraphicsContext {
             Shading(kind: .color(Color(colorSpace == .displayP3 ? .sRGBLinear : colorSpace, white: white, opacity: opacity)))
         }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = GradientOptions()) -> Shading {
-            Shading(kind: .linear(gradient, start: startPoint, end: endPoint), linearColor: options.contains(.linearColor))
+            Shading(kind: .linear(gradient, start: startPoint, end: endPoint), linearColor: options.contains(.linearColor), spread: options._spread)
         }
         public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = GradientOptions()) -> Shading {
-            Shading(kind: .radial(gradient, center: center, startRadius: startRadius, endRadius: endRadius), linearColor: options.contains(.linearColor))
+            Shading(kind: .radial(gradient, center: center, startRadius: startRadius, endRadius: endRadius), linearColor: options.contains(.linearColor), spread: options._spread)
         }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = .zero, options: GradientOptions = GradientOptions()) -> Shading {
             Shading(kind: .conic(gradient, center: center, angle: angle), linearColor: options.contains(.linearColor))
@@ -225,9 +229,13 @@ public struct GraphicsContext {
             func stops(_ gradient: Gradient) -> [DisplayGradient.Stop] {
                 linearColor ? gradient.resolvedLinearColorStops(in: environment) : gradient.resolvedDeviceStops(in: environment)
             }
+            // An iPhone repeats or mirrors a linear or radial shading over what it fills
+            // (measured on iOS 27.2, `ios/drawing/gradient-options`); a Mac does neither.
+            let spreads = spread != .none && environment.platformProfile.isIOS
             switch kind {
             case .linear(let gradient, let start, let end):
-                return DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: stops(gradient))
+                let plain = DisplayGradient(kind: .linear(start: start.applying(transform), end: end.applying(transform)), stops: stops(gradient))
+                return spreads ? Self.spreading(plain, mirrored: spread == .mirror, over: bounds) : plain
             case .radial(let gradient, let center, let r0, let r1):
                 // Under a scale that differs by axis the circles are ellipses, as the shape
                 // is (measured, `canvas/stroke-forms`).
@@ -237,8 +245,9 @@ public struct GraphicsContext {
                                                              aspect: abs(transform.d) / across),
                                            stops: stops(gradient))
                 }
-                return DisplayGradient(kind: .radial(center: center.applying(transform), startRadius: r0 * magnitude, endRadius: r1 * magnitude),
-                                       stops: stops(gradient))
+                let plain = DisplayGradient(kind: .radial(center: center.applying(transform), startRadius: r0 * magnitude, endRadius: r1 * magnitude),
+                                            stops: stops(gradient))
+                return spreads ? Self.spreading(plain, mirrored: spread == .mirror, over: bounds) : plain
             case .conic(let gradient, let center, let angle):
                 return DisplayGradient(kind: .angular(center: center.applying(transform), startAngle: angle.radians + _atan2(Double(transform.b), Double(transform.a))),
                                        stops: stops(gradient))
@@ -253,16 +262,72 @@ public struct GraphicsContext {
                 return primary.gradient(bounds: bounds, transform: transform, environment: environment)
             }
         }
+
+        /// `gradient` drawn again and again over `bounds` (a little past it, for a stroke's
+        /// width): the stops laid out once for each period the box reaches, every other
+        /// period backwards when mirrored. The painters know one run of stops between two
+        /// ends, so the ends move out to whole periods. A gradient with no length, or one
+        /// the box holds more than 256 times, is left as it is.
+        package static func spreading(_ gradient: DisplayGradient, mirrored: Bool, over bounds: CGRect) -> DisplayGradient {
+            let box = bounds.insetBy(dx: -32, dy: -32)
+            let corners = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.maxY)]
+            guard gradient.stops.count > 1, !box.isNull, !box.isInfinite else { return gradient }
+            func period(_ n: Int) -> [DisplayGradient.Stop] {
+                mirrored && n % 2 != 0 ? gradient.stops.reversed().map { DisplayGradient.Stop(location: 1 - $0.location, color: $0.color) } : gradient.stops
+            }
+            func run(from first: Int, to last: Int) -> [DisplayGradient.Stop] {
+                let count = Double(last - first + 1)
+                return (first...last).flatMap { n in period(n).map { DisplayGradient.Stop(location: (Double(n - first) + $0.location) / count, color: $0.color) } }
+            }
+            switch gradient.kind {
+            case .linear(let start, let end):
+                let dx = end.x - start.x, dy = end.y - start.y
+                let length = dx * dx + dy * dy
+                guard length > 1e-9 else { return gradient }
+                let along = corners.map { Double((($0.x - start.x) * dx + ($0.y - start.y) * dy) / length) }
+                let first = Int((along.min() ?? 0).rounded(.down)), last = Int((along.max() ?? 1).rounded(.up)) - 1
+                guard last >= first, last - first < 256 else { return gradient }
+                return DisplayGradient(kind: .linear(start: CGPoint(x: start.x + dx * CGFloat(first), y: start.y + dy * CGFloat(first)),
+                                                     end: CGPoint(x: start.x + dx * CGFloat(last + 1), y: start.y + dy * CGFloat(last + 1))),
+                                       stops: run(from: first, to: last))
+            case .radial(let center, let startRadius, let endRadius):
+                let step = endRadius - startRadius
+                guard step > 1e-6 else { return gradient }
+                let reach = corners.map { (($0.x - center.x) * ($0.x - center.x) + ($0.y - center.y) * ($0.y - center.y)).squareRoot() }.max() ?? endRadius
+                let first = -Int((startRadius / step).rounded(.up)), last = max(Int(((reach - startRadius) / step).rounded(.up)) - 1, 0)
+                guard last - first < 256 else { return gradient }
+                // The run starts at or inside the centre: what lies inside it is cut off.
+                let inner = startRadius + step * CGFloat(first), outer = startRadius + step * CGFloat(last + 1)
+                let all = run(from: first, to: last)
+                guard inner < -1e-6 else { return DisplayGradient(kind: .radial(center: center, startRadius: max(inner, 0), endRadius: outer), stops: all) }
+                let cut = Double(-inner / (outer - inner))
+                var kept: [DisplayGradient.Stop] = []
+                for (a, b) in zip(all, all.dropFirst()) where b.location > cut && a.location <= cut {
+                    let t = b.location > a.location ? (cut - a.location) / (b.location - a.location) : 1
+                    func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+                    kept = [DisplayGradient.Stop(location: 0, color: RGBA(red: mix(a.color.red, b.color.red), green: mix(a.color.green, b.color.green),
+                                                                        blue: mix(a.color.blue, b.color.blue), alpha: mix(a.color.alpha, b.color.alpha)))]
+                }
+                kept += all.filter { $0.location > cut }.map { DisplayGradient.Stop(location: ($0.location - cut) / (1 - cut), color: $0.color) }
+                return DisplayGradient(kind: .radial(center: center, startRadius: 0, endRadius: outer), stops: kept)
+            default:
+                return gradient
+            }
+        }
     }
 
     /// Options for gradient shadings. `.linearColor` mixes the colours in linear sRGB; `.repeat`
-    /// and `.mirror` change nothing, as on macOS 27.0.1 (measured, `canvas/gradient-options`).
+    /// and `.mirror` change nothing on macOS 27.0.1 (measured, `canvas/gradient-options`). On
+    /// iOS 27.2 (`ios/drawing/gradient-options`) a linear or radial shading with `.repeat`
+    /// starts again at each end, inwards from a radial one's start radius too, and with
+    /// `.mirror`, alone or with `.repeat`, runs back and forth; a conic one is unchanged.
     public struct GradientOptions: OptionSet, Sendable {
         public let rawValue: UInt32
         public init(rawValue: UInt32) { self.rawValue = rawValue }
         public static let `repeat` = GradientOptions(rawValue: 1)
         public static let mirror = GradientOptions(rawValue: 2)
         public static let linearColor = GradientOptions(rawValue: 4)
+        var _spread: Shading.Spread { contains(.mirror) ? .mirror : contains(.repeat) ? .repeat : .none }
     }
 
     // MARK: Transforms

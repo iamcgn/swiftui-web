@@ -524,13 +524,15 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         return best?.id
     }
 
-    /// After a user scroll: the positioned identity changed, so the binding takes it.
-    private func updatePositionBinding() {
+    /// After a user scroll: the positioned identity changed, so the binding takes it. A glide
+    /// to a position the app set is not the user's: the binding keeps what the app wrote, so a
+    /// `ScrollPosition` stays not positioned by the user (#1197).
+    private func updatePositionBinding(byUser: Bool = true) {
         guard let positioning = positioningNode(), !targets.isEmpty else { return }
         let id = positionedID(anchor: positioning.positionAnchor)
         guard id != lastPositionedID else { return }
         lastPositionedID = id
-        positioning.userScrolled(to: id)
+        if byUser { positioning.userScrolled(to: id) }
         lastPosition = positioning.currentPosition
     }
 
@@ -832,7 +834,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             }
             runtime.noteScrolled(self)
             runtime.requestLayout(invalidatingSizes: false)
-            updatePositionBinding()
+            updatePositionBinding(byUser: false)
             if done {
                 scrollAnimation = nil
                 phase = .idle

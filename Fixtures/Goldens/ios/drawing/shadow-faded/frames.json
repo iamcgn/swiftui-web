@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/drawing\/shadow-faded",
+  "frames" : {
+    "faded" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 40,
+      "y" : 30
+    },
+    "hard" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 40,
+      "y" : 130
+    },
+    "offset" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 150,
+      "y" : 30
+    },
+    "outside" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 260,
+      "y" : 30
+    },
+    "rounded" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 150,
+      "y" : 130
+    },
+    "stack" : {
+      "height" : 160,
+      "width" : 280,
+      "x" : 40,
+      "y" : 30
+    },
+    "twice" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 260,
+      "y" : 130
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 360
+  }
+}

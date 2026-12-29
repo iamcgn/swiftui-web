@@ -7,10 +7,31 @@ import WebCombine
 // MARK: - onReceive
 
 /// `onReceive`: the action runs with every value the publisher delivers while the view is mounted.
+/// Each update hands the node the newest action, so the values reach the closure the view made
+/// last, and a different publisher object (another subject) is subscribed in place of the old
+/// one (#1030).
 public struct _OnReceiveModifier {
-    /// Subscribes the action (called on the main actor, where the node mounts).
-    package let subscribe: () -> AnyCancellable
-    package init(subscribe: @escaping () -> AnyCancellable) { self.subscribe = subscribe }
+    /// Subscribes, delivering each value to the relay's current action (called on the main
+    /// actor, where the node mounts).
+    package let subscribe: (_OnReceiveRelay) -> AnyCancellable
+    /// The action this view made, which the relay calls with a value.
+    package let perform: @MainActor (Any) -> Void
+    /// The publisher's object, when it is one or holds one (a subject, `$property`), so a
+    /// change of publisher can be told; nil for a publisher made of closures.
+    package let identity: ObjectIdentifier?
+    package init(identity: ObjectIdentifier?, perform: @escaping @MainActor (Any) -> Void,
+                 subscribe: @escaping (_OnReceiveRelay) -> AnyCancellable) {
+        self.identity = identity
+        self.perform = perform
+        self.subscribe = subscribe
+    }
+}
+
+/// What an `onReceive` subscription calls with each value: the newest action of its view.
+@MainActor
+package final class _OnReceiveRelay {
+    package var perform: @MainActor (Any) -> Void
+    package init(perform: @escaping @MainActor (Any) -> Void) { self.perform = perform }
 }
 
 extension _OnReceiveModifier: ViewModifier {
@@ -26,7 +47,17 @@ extension View {
     nonisolated public func onReceive<P: Publisher>(_ publisher: P, perform action: @escaping @MainActor (P.Output) -> Void) -> some View where P.Failure == Never {
         // The publisher is used on the main actor only (the node subscribes when it mounts).
         nonisolated(unsafe) let held = publisher
-        return modifier(_OnReceiveModifier(subscribe: { MainActor.assumeIsolated { held._subscribe(action) } }))
+        let identity: ObjectIdentifier?
+        if type(of: publisher) is AnyClass {
+            identity = ObjectIdentifier(publisher as AnyObject)
+        } else {
+            identity = (publisher as? any _PublisherObjectIdentity)?._publisherObjectIdentity
+        }
+        return modifier(_OnReceiveModifier(identity: identity, perform: { value in
+            if let value = value as? P.Output { action(value) }
+        }, subscribe: { relay in
+            MainActor.assumeIsolated { held._subscribe { value in relay.perform(value) } }
+        }))
     }
 }
 
