@@ -64,7 +64,10 @@ changes animate implicitly over the transaction's duration (0.25 s by default); 
 backing layer animates only inside `UIView.animate`, as in UIKit. Changes made outside any
 transaction join an implicit one the scene commits at its next frame. A standalone layer
 animates implicitly only once it has been painted (committed): one added and configured in the
-same transaction shows its values at once, as Core Animation's does (2026-10-09).
+same transaction shows its values at once, as Core Animation's does (2026-10-09). The
+completion block runs once every animation the transaction added has ended or been removed:
+its implicit animations, those its changes' actions run, those added with `add(_:forKey:)`
+while it was open, and those of transactions nested in it (2026-12-29).
 
 Each animation becomes entries in a scene group, every entry with its own window of the
 group's cycle, curve and optional keyframes (2026-10-09). A keyframe animation passes through
