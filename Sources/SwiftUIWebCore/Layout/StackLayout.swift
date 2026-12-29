@@ -15,7 +15,9 @@ package struct StackChildMeasurement {
     /// takes this (see `distribute`).
     package let maximumSize: CGSize
     package let priority: Double
-    package var flexibility: CGFloat { maximum - minimum }
+    /// Never below zero: a child that answers less to an endless offer than to none (a lazy grid
+    /// across its tracks) counts as one of a fixed size (`layout/stack-shrinking-order`).
+    package var flexibility: CGFloat { max(0, maximum - minimum) }
 }
 
 @MainActor

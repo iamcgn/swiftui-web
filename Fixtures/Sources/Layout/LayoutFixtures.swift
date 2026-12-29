@@ -447,6 +447,46 @@ public enum LayoutFixtures {
     /// Children of equal flexibility with different least sizes: which one a stack serves first.
     public static let stackFlexOrder = Fixture("layout/stack-flex-order", size: CGSize(width: 520, height: 240)) { stackFlexOrderBody() }
 
+    /// A child that answers less to an endless offer than to none (`layout/stack-shrinking-order`):
+    /// it counts as one of a fixed size, served where it stands among those and before any that
+    /// can grow. Rows of 100 pt, the last two columns.
+    public static let stackShrinkingOrder = Fixture("layout/stack-shrinking-order", size: CGSize(width: 340, height: 220)) {
+        HStack(spacing: 20) {
+            VStack(spacing: 8) {
+                shrinkingRow { ShrinkingLayout(least: 20) { Color.red }.probe("a1"); Color.blue.frame(width: 10).probe("a2"); Color.green.frame(width: 10).probe("a3") }
+                shrinkingRow { Color.blue.frame(width: 10).probe("b1"); ShrinkingLayout(least: 20) { Color.red }.probe("b2"); Color.green.frame(width: 10).probe("b3") }
+                shrinkingRow { Color.blue.frame(width: 10).probe("c1"); Color.green.frame(width: 10).probe("c2"); ShrinkingLayout(least: 20) { Color.red }.probe("c3") }
+                shrinkingRow { Color.green.frame(minWidth: 5, maxWidth: 15).probe("d1"); ShrinkingLayout(least: 20) { Color.red }.probe("d2") }
+                shrinkingRow { Color.green.probe("e1"); ShrinkingLayout(least: 20) { Color.red }.probe("e2") }
+                shrinkingRow { ShrinkingLayout(least: 30) { Color.red }.probe("f1"); Color.blue.frame(width: 10).probe("f2"); ShrinkingLayout(least: 20) { Color.orange }.probe("f3") }
+            }
+            VStack(spacing: 0) { Color.blue.frame(height: 10).probe("g1"); Color.green.frame(height: 10).probe("g2"); ShrinkingLayout(least: 20, axis: .vertical) { Color.red }.probe("g3") }
+                .frame(width: 30, height: 100)
+            VStack(spacing: 0) { ShrinkingLayout(least: 20, axis: .vertical) { Color.red }.probe("h1"); Color.blue.frame(height: 10).probe("h2"); Color.green.frame(height: 10).probe("h3") }
+                .frame(width: 30, height: 100)
+        }
+    }
+    /// `layout/stack-shrinking-order` on iOS.
+    public static let iOSStackShrinkingOrder = Fixture("ios/layout/stack-shrinking-order", size: stackShrinkingOrder.size) { stackShrinkingOrder.content() }.platform(.iOS)
+
+    @MainActor static func shrinkingRow(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 0) { content() }.frame(width: 100, height: 16)
+    }
+
+    /// Takes what it is offered, at least `least`, and nothing at all when offered everything.
+    struct ShrinkingLayout: Layout {
+        let least: CGFloat
+        var axis: Axis = .horizontal
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let offer = axis == .horizontal ? proposal.width : proposal.height
+            let length = offer == .infinity ? 0 : max(least, offer ?? least)
+            return axis == .horizontal ? CGSize(width: length, height: proposal.height ?? 10) : CGSize(width: proposal.width ?? 10, height: length)
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for subview in subviews { subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        }
+    }
+
     @MainActor static func stackFlexOrderBody() -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
@@ -1226,7 +1266,7 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [iOSDividerStyled, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    public static let all: [Fixture] = [iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

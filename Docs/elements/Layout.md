@@ -440,6 +440,25 @@ wherever it stands, as though "without end" were one large length the least size
 Children of the same bounded flexibility are served in order, whatever their least sizes.
 `StackLayoutEngine.distributeWithOffers` breaks the tie that way.
 
+## Children that answer less to more (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/stack-shrinking-order` and `ios/layout/stack-shrinking-order` (two identical captures each,
+the same frames on both). A lazy grid offered everything across its tracks answers nothing, less
+than it answers to an offer of nothing. A stack counts such a child as one of a fixed size, not as
+less flexible than those: it is served where it stands among them, and before any that can grow.
+Measured with a layout that takes its offer, at least 20, and answers 0 to an endless one, in 100:
+
+| Case (spacing 0) | Apple | Ours before |
+|---|---|---|
+| before, between and after two 10 pt boxes | 33.33, 45, 80 | 33.33 each |
+| after a view of 5 to 15 | 50 | same |
+| beside a colour, either side | 50 | same |
+| at least 30, a box, at least 20 | 33.33, 10, 56.67 | 33.33, 10, 33.33 |
+
+Open: a child that answers the same to nothing and to everything but more in between (no view of
+SwiftUI's own is known to) is offered its share there (20, 20 and 90 beside a 10 pt box); ours
+takes the first answer without asking again.
+
 ## containerRelativeFrame in an iOS sheet (iOS 27.2, 2026-12-28)
 
 `ios/sheet/container-relative` (a medium detent) and `ios/sheet/container-relative-large`,
