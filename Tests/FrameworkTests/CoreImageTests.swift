@@ -286,4 +286,49 @@ private func symbolImage(_ rows: [String], scale: Int = 6) throws -> CIImage {
         #expect(try readQRCode(CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 50, height: 50))) == nil)
     }
 }
+/// The typed filters (`import CoreImage.CIFilterBuiltins`): properties are the inputs by key.
+@Suite struct CoreImageBuiltinFilterTests {
+    @Test func typedPropertiesAreTheInputs() throws {
+        let input = CIImage(cgImage: bitmap(4, 4))
+        let blur = CIFilter.gaussianBlur()
+        #expect(blur.radius == 10)
+        blur.inputImage = input
+        blur.radius = 3
+        #expect(blur.value(forKey: kCIInputRadiusKey) as? Double == 3)
+        #expect(blur.inputImage?.extent == input.extent)
+        #expect(blur.name == "CIGaussianBlur")
+        #expect(try #require(blur.outputImage).extent == CGRect(x: -9, y: -9, width: 22, height: 22))
+
+        let controls = CIFilter.colorControls()
+        #expect(controls.saturation == 1 && controls.contrast == 1 && controls.brightness == 0)
+        controls.inputImage = input
+        controls.saturation = 0
+        #expect(controls.outputImage != nil)
+
+        let sepia = CIFilter.sepiaTone()
+        sepia.intensity = 0.5
+        #expect(sepia.intensity == 0.5)
+        let red = CIFilter.colorMatrix().rVector
+        #expect(red.x == 1 && red.y == 0 && red.z == 0 && red.w == 0)
+        #expect(CIFilter.photoEffectNoir().name == "CIPhotoEffectNoir")
+    }
+
+    @Test func generatorsAndComposites() throws {
+        let qr = CIFilter.qrCodeGenerator()
+        #expect(qr.correctionLevel == "M")
+        qr.message = Data("hello".utf8)
+        qr.correctionLevel = "H"
+        let code = try #require(qr.outputImage)
+        #expect(code.extent.width == code.extent.height && code.extent.width > 20)
+
+        let tint = CIFilter.constantColorGenerator()
+        tint.color = CIColor(red: 1, green: 0, blue: 0)
+        let over = CIFilter.sourceOverCompositing()
+        over.inputImage = tint.outputImage
+        over.backgroundImage = CIImage(cgImage: bitmap(2, 2))
+        #expect(try #require(over.outputImage).extent.isInfinite)
+        let multiply = CIFilter.multiplyBlendMode()
+        #expect(multiply.outputImage == nil)
+    }
+}
 #endif
