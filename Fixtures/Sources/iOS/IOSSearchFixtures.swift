@@ -78,6 +78,22 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow().settles()
 
+    /// Tokens and no text: the prompt goes, the clear circle stays, at rest and presented.
+    public static let tokensOnly = Fixture(
+        "ios/search/tokens-only", size: phone,
+        model: { IOSSearchModel() },
+        steps: [FixtureStep("present") { $0.presented = true }]
+    ) { model in
+        NavigationStack {
+            FruitList(query: "")
+                .searchable(text: .constant(""), tokens: .constant([SearchToken("Fresh"), SearchToken("Red")]),
+                            isPresented: Binding(get: { model.presented }, set: { model.presented = $0 }), prompt: "Find fruit") { token in
+                    Text(token.name)
+                }
+        }
+        .probe("nav")
+    }.platform(.iOS).capturesWindow().settles()
+
     /// Text too long for the resting field.
     public static let long = Fixture("ios/search/long", size: phone) {
         NavigationStack {
@@ -154,5 +170,5 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow()
 
-    public static let all: [Fixture] = [basic, active, tokens, long, presented, rightToLeft, rightToLeftActive, rightToLeftTokens]
+    public static let all: [Fixture] = [basic, active, tokens, tokensOnly, long, presented, rightToLeft, rightToLeftActive, rightToLeftTokens]
 }

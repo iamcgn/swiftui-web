@@ -303,7 +303,8 @@ against the first capture and, where it differs, the second:
 
 The two captures agree but for the caret and the resting tokens' fading clear circle, except in
 `rtl-active` presented and typed, where the list under the suggestions had scrolled differently.
-Still open there: Apple's magnifier stands about a point further right than ours.
+The magnifier was a point too far from the leading edge there, and left to right too (ink from 42,
+ours 43); it is drawn a point nearer it now (2026-12-29).
 
 A resting field with text has its clear circle, in both directions (2026-12-29): 260 to 277.5,
 and 42.5 to 60 under the system's right-to-left setting. UIKit fades it in after the first layout,
@@ -353,9 +354,16 @@ point higher in one capture's presented steps. Apple's rule, which ours now foll
 - Ours against those captures (native painter, the temporary fixtures; ink positions within
   half a point for the tokens and a point for the text, as left to right): at rest 0.57 % to
   0.71 % (0.87 % with three tokens), presented with tokens 1.01 % and 1.42 %.
-- Not followed: Apple's caret stands at the left of the tokens (133.5 to 135.5), ours after
-  the text; and whether the run returns to the left when a search with tokens is dismissed is
-  not known (the capture's dismiss step still showed the search presented).
+- The caret at the end of the text stands left of the tokens, its middle 2.5 before the run's
+  left end (133.5 to 135.5, Red from 137). With tokens and no text the run ends 1.5 earlier
+  (Fresh to 250) and the caret's middle is 1.5 before it (154 to 156, Red from 156.5; two
+  settled captures). Left to right without text it is 1.5 before the text's start (164 to 166,
+  `ios/search/tokens-only`). Ours follows all of this (2026-12-29). A caret elsewhere in the text
+  stays in the text; that was not measured.
+- Tokens hide the prompt and show the clear circle without text too, at rest and presented. In
+  ours the circle removes the tokens as well as the text; what Apple's press does was not measured.
+- Not known: whether the run returns to the left when a search with tokens is dismissed (the
+  capture's dismiss step still showed the search presented).
 - The environment-only golden `ios/search/rtl-tokens` keeps UIKit's unmirrored field (the
   magnifier at the left, Red 105 to 143.5, Fresh 146.5 to 198.5, the text 200.5 to 219);
   ours deliberately does not follow it, and reads 2.09 % against it (2.34 % before).

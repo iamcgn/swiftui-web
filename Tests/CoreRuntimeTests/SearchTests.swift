@@ -187,6 +187,38 @@ private struct Root: View {
     /// Right to left, a field holding tokens is one run: the tokens in reverse order from the
     /// left, then the text; at rest it starts 39.5 into the capsule, presented it ends beside
     /// the magnifier (iOS 27.2 under the system's right-to-left setting).
+    /// Tokens alone hide the prompt and show the clear circle, which removes them (iOS 27.2).
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft]) func tokensAloneHideThePrompt(direction: LayoutDirection) throws {
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Apple"), Fruit(name: "Fresh")]
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, direction))
+        func shows(_ text: String) -> Bool {
+            runtime.render(scale: 2).commands.contains { if case .drawText(text, _, let origin, _) = $0 { return origin.y > 404 } else { return false } }
+        }
+        #expect(shows("Apple") && !shows("Find fruit"))
+        let clear = try #require(buttons(runtime).first { $0.label == "Clear text" })
+        press(runtime, CGPoint(x: clear.frame.midX, y: clear.frame.midY))
+        #expect(model.tokens.isEmpty && shows("Find fruit"))
+    }
+
+    /// The caret after the text stands left of the tokens right to left, after the text left to right.
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft]) func theCaretBesideTokens(direction: LayoutDirection) throws {
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Apple")]
+        model.query = "All"
+        model.presented = true
+        let runtime = runtime(Root(model: model).environment(\.layoutDirection, direction))
+        runtime.layout(in: size)
+        var carets: [CGFloat] = [], text: CGFloat = 0
+        for command in runtime.render(scale: 2).commands {
+            if case .fillRRect(let bar, _, _) = command, bar.width == 2, bar.height == 26 { carets.append(bar.midX) }
+            if case .drawText("All", _, let origin, _) = command, origin.y > 404 { text = origin.x }
+        }
+        // The tag is 48 wide, 2.5 from the text; the caret's middle 2.5 further.
+        let expected = direction == .rightToLeft ? text - 2.5 - 48 - 2.5 : text + 40
+        #expect(carets.count == 1 && abs((carets.first ?? 0) - expected) < 0.01, "caret \(carets), expected \(expected), text \(text)")
+    }
+
     @Test func tokensRunFromTheLeftInReverseOrderRightToLeft() {
         func origins(_ runtime: Runtime) -> [String: CGFloat] {
             var result: [String: CGFloat] = [:]

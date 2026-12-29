@@ -272,7 +272,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             paintSelection(into: &list, rect: rect, text: text)
         }
         if text.isEmpty {
-            if !view.placeholder.isEmpty {
+            if !view.placeholder.isEmpty, !environment._textFieldHidesPrompt {
                 // macOS: a plain field's prompt is the ink at 191/255 in the light appearance
                 // (textfield/styles `plainEmpty`, textfield/vertical `reserved`).
                 let plainPrompt = bezel == .plain && !view.fitsText && !environment._isDark && view.searchSubmit == nil
@@ -355,7 +355,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
 
     private func editingScroll(_ text: String, width: CGFloat) -> CGFloat {
         // The caret after the text needs half its width (iOS's bar stays inside the field).
-        let full = textWidth(text) + (PlatformMetrics.textCaretIsRounded ? PlatformMetrics.textCaretWidth / 2 : 0)
+        let full = textWidth(text) + (PlatformMetrics.textCaretIsRounded && environment._textFieldEndCaretOffset == nil ? PlatformMetrics.textCaretWidth / 2 : 0)
         guard full > width else { return 0 }
         let caret = position(of: selection?.upperBound ?? text.utf16.count, in: text, width: width).x
         if PlatformMetrics.textFieldScrollCentersCaret {
@@ -467,7 +467,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             // On the pixel above (0 to 26 in a plain field of 26, 4 to 30 in a bordered one of
             // 34), and never past the field's left edge.
             let y = ((rect.minY + drawnPitch * CGFloat(caret.line) + (lineHeight - height) / 2) * 2).rounded(.down) / 2
-            let bar = CGRect(x: max(rect.minX + scrollOffset, rect.minX + caret.x - width / 2), y: y, width: width, height: height)
+            var bar = CGRect(x: max(rect.minX + scrollOffset, rect.minX + caret.x - width / 2), y: y, width: width, height: height)
+            if let offset = environment._textFieldEndCaretOffset, selection.lowerBound == text.utf16.count {
+                bar.origin.x = rect.minX + scrollOffset - offset - width / 2
+            }
             list.append(.fillRRect(bar, cornerRadius: width / 2, caretColor))
             return
         }

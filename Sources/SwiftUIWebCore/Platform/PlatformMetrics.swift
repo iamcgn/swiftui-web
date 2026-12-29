@@ -1281,7 +1281,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchTokenLeading: CGFloat = 1.5                             // the first token after the text's start (iOS 27.2; 0 before)
     package var searchTokenTextGap: CGFloat = 4                               // from the last token to the text
     package var searchTokenCornerRadius: CGFloat = 6
+    package var searchEmptyCaretGap: CGFloat? = nil                         // from the caret's middle to the text's start in a field holding only tokens (nil: at the start)
+    package var searchMagnifierLead: CGFloat = 0                            // the magnifier drawn this much nearer the leading edge than its inset
     package var searchRunTokenTextGap: CGFloat = 2.5                         // right to left: from the last token to the text
+    package var searchRunCaretGap: CGFloat = 2.5                            // right to left: from the caret's middle to the run's left end
     package var searchRunRestInset: CGFloat = 39.5                           // right to left at rest: the first token's left edge from the capsule's
     package var searchRunTextLeading: CGFloat = 2                            // …and text without tokens starts this much before that
     package var searchTokenFill = RGBA(r: 142, g: 142, b: 147)

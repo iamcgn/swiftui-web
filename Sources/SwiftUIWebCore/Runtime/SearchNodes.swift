@@ -395,6 +395,7 @@ struct _IOSSearchBarView: View {
     let source: SearchSource
     let presented: Bool
     @FocusState private var focused: Bool
+    @State private var tokensWidth: CGFloat = 0
     @Environment(\.layoutDirection) private var layoutDirection
 
     private var text: String { source.text.wrappedValue }
@@ -438,14 +439,16 @@ struct _IOSSearchBarView: View {
         }
     }
 
-    /// The clear circle that ends a field holding text, presented or at rest.
-    private var showsClear: Bool { !text.isEmpty && (presented || PlatformMetrics.searchClearShowsAtRest) }
+    /// The clear circle that ends a field holding text or tokens, presented or at rest.
+    private var showsClear: Bool {
+        PlatformMetrics.searchClearShowsAtRest ? !text.isEmpty || tokenCount > 0 : !text.isEmpty && presented
+    }
     /// The room it takes at rest, from the capsule's edge.
     private var restingClearRoom: CGFloat { showsClear && !presented ? PlatformMetrics.searchClearTrailing + PlatformMetrics.searchClearDiameter : 0 }
 
     @ViewBuilder private var clearButton: some View {
         if showsClear {
-            Button(action: { source.text.wrappedValue = "" }) {
+            Button(action: clear) {
                 Image(systemName: "xmark")
                     .font(.system(size: PlatformMetrics.searchClearGlyphSize, weight: .bold))
                     .foregroundStyle(.white)
@@ -458,11 +461,20 @@ struct _IOSSearchBarView: View {
         }
     }
 
+    /// Clears the text and the tokens (what a press does was not measured; with tokens alone the
+    /// circle has nothing else to clear).
+    private func clear() {
+        source.text.wrappedValue = ""
+        guard PlatformMetrics.searchClearShowsAtRest, let tokens = source.tokens else { return }
+        for index in (0..<tokens.count()).reversed() { tokens.remove(index) }
+    }
+
     private var magnifier: some View {
         Image(systemName: "magnifyingglass")
             .font(.system(size: PlatformMetrics.searchMagnifierSize, weight: PlatformMetrics.searchMagnifierWeight))
             .foregroundStyle(PlatformMetrics.searchGlyphsArePrimary ? HierarchicalShapeStyle.primary : .secondary)
             .frame(width: PlatformMetrics.searchTextInset - PlatformMetrics.searchMagnifierInset, alignment: .leading)
+            .offset(x: -PlatformMetrics.searchMagnifierLead)   // mirrored right to left
     }
 
     private var tokenCount: Int { source.tokens?.count() ?? 0 }
@@ -483,10 +495,23 @@ struct _IOSSearchBarView: View {
                     .font(.body.weight(PlatformMetrics.searchTextWeight))
                     .focused($focused)
                     .environment(\.layoutDirection, .leftToRight)
+                    .environment(\._textFieldEndCaretOffset, endCaretOffset)
             }
             .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)
             .layoutPriority(1)   // before the empty space beside the run
     }
+
+    /// The caret at the end of a run with tokens stands at its left end, whatever came first
+    /// (Red from 137, the caret 133.5 to 135.5); without tokens it follows the text.
+    private var endCaretOffset: CGFloat? {
+        guard tokenCount > 0, tokensWidth > 0 else { return nil }
+        // Without text 1.5 before the run, as left to right (154 to 156, Red from 156.5).
+        let gap = text.isEmpty ? PlatformMetrics.searchEmptyCaretGap ?? PlatformMetrics.searchRunCaretGap : PlatformMetrics.searchRunCaretGap
+        return tokenRunGap + tokensWidth + gap
+    }
+    /// Before the run's tokens: the gap to the text, or without text the inset that starts the
+    /// tokens left to right (Fresh ends at 250, typed text's box at 251.5).
+    private var tokenRunGap: CGFloat { text.isEmpty ? PlatformMetrics.searchTokenLeading : PlatformMetrics.searchRunTokenTextGap }
 
     @ViewBuilder private var runContent: some View {
         if !presented { runSpace }
@@ -498,7 +523,8 @@ struct _IOSSearchBarView: View {
                 }
             }
             .fixedSize()   // a long text gives way, not the tokens (three tokens and "cherry": the text is cut short)
-            .padding(.leading, text.isEmpty ? 0 : PlatformMetrics.searchRunTokenTextGap)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { tokensWidth = $0 })
+            .padding(.leading, tokenRunGap)
             .padding(.trailing, presented ? 0 : PlatformMetrics.searchRunRestInset - (text.isEmpty ? PlatformMetrics.searchTokenLeading : 0) - restingClearRoom)
         } else if !presented {
             Color.clear.frame(width: PlatformMetrics.searchRunRestInset - PlatformMetrics.searchRunTextLeading - restingClearRoom, height: 1)
@@ -533,6 +559,8 @@ struct _IOSSearchBarView: View {
                 source.textField(source.prompt ?? "Search")
                     .textFieldStyle(.plain)
                     .environment(\._textFieldEndsAtRightEdge, rightToLeft)
+                    .environment(\._textFieldHidesPrompt, tokenCount > 0 && PlatformMetrics.searchClearShowsAtRest)
+                    .environment(\._textFieldEndCaretOffset, tokenCount > 0 && text.isEmpty ? PlatformMetrics.searchEmptyCaretGap : nil)
                     .font(.body.weight(PlatformMetrics.searchTextWeight))
                     .focused($focused)
                     .frame(height: PlatformMetrics.searchTextLineHeight, alignment: .top)

@@ -558,6 +558,22 @@ extension EnvironmentValues {
     }
 }
 
+/// How far before its text a field's caret stands when it follows the text's end: an iOS search
+/// field's run right to left, whose end is left of the tokens. Nil: after the text.
+package struct TextFieldEndCaretOffsetKey: EnvironmentKey { package static let defaultValue: CGFloat? = nil }
+/// A field that keeps its prompt from being drawn: a search field holding tokens.
+package struct TextFieldHidesPromptKey: EnvironmentKey { package static let defaultValue = false }
+extension EnvironmentValues {
+    package var _textFieldEndCaretOffset: CGFloat? {
+        get { self[TextFieldEndCaretOffsetKey.self] }
+        set { self[TextFieldEndCaretOffsetKey.self] = newValue }
+    }
+    package var _textFieldHidesPrompt: Bool {
+        get { self[TextFieldHidesPromptKey.self] }
+        set { self[TextFieldHidesPromptKey.self] = newValue }
+    }
+}
+
 package struct SubmitLabelKey: EnvironmentKey { package static let defaultValue = SubmitLabel.return }
 package struct TextContentTypeKey: EnvironmentKey { package static let defaultValue: UITextContentType? = nil }
 package struct KeyboardTypeKey: EnvironmentKey { package static let defaultValue = UIKeyboardType.default }

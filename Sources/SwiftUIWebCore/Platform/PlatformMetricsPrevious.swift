@@ -81,6 +81,8 @@ extension PlatformMetricsTable {
         t.searchTextWeight = .regular
         t.searchTokenPadding = 4.5
         t.searchTokenTextGap = 4
+        t.searchEmptyCaretGap = nil
+        t.searchMagnifierLead = 0
         t.searchTokenCornerRadius = 6
         t.searchTokenFill = RGBA(r: 142, g: 142, b: 147)
         t.searchTextRise = 0
