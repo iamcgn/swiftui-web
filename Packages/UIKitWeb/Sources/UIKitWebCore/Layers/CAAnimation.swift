@@ -526,6 +526,10 @@ struct LayerKeyPath {
         case "shadowRadius": property = .shadowRadius; component = .whole
         case "shadowOffset": property = .shadowOffset; component = .whole
         case "shadowColor": property = .shadowColor; component = .whole
+        case "colors": property = .colors; component = .whole
+        case "locations": property = .locations; component = .whole
+        case "startPoint": property = .startPoint; component = .whole
+        case "endPoint": property = .endPoint; component = .whole
         default: return nil
         }
     }
@@ -577,8 +581,16 @@ struct LayerKeyPath {
                 return (any as? CGPoint).map { .point($0) }
             case .path:
                 return Self.path(any).map { .path($0) }
-            case .position:
+            case .position, .startPoint, .endPoint:
                 return (any as? CGPoint).map { .point($0) }
+            case .colors:
+                guard let list = any as? [Any] else { return nil }
+                let colors = list.compactMap { Self.color($0) }
+                return colors.count == list.count ? .colors(colors) : nil
+            case .locations:
+                guard let list = any as? [Any] else { return nil }
+                let numbers = list.compactMap(Self.number)
+                return numbers.count == list.count ? .numbers(numbers) : nil
             case .bounds:
                 return (any as? CGRect).map { .rect($0) }
             case .transform:
@@ -633,6 +645,18 @@ extension LayerKeyPath {
 }
 
 extension LayerKeyPath {
+    /// A number in any of the forms an animation value takes (a gradient location).
+    static func number(_ any: Any) -> Double? {
+        switch any {
+        case let value as Double: return value
+        case let value as CGFloat: return Double(value)
+        case let value as Float: return Double(value)
+        case let value as Int: return Double(value)
+        case let value as NSNumber: return value.doubleValue
+        default: return nil
+        }
+    }
+
     /// A path value: the substrate's `Path` (`UIBezierPath.cgPath`), a `UIBezierPath`, or a
     /// `CGPath` (a CoreFoundation type on Apple platforms, tested by its type id).
     @MainActor static func path(_ any: Any) -> Path? {
@@ -675,6 +699,8 @@ extension AnimatableValue {
         case .transform3D: return .transform3D(LayerTransform(base: CATransform3DIdentity))
         case .color: return .color(RGBA(red: 0, green: 0, blue: 0, alpha: 0))
         case .path: return .path(nil)
+        case .numbers(let v): return .numbers(v.map { _ in 0 })
+        case .colors(let v): return .colors(v.map { _ in RGBA(red: 0, green: 0, blue: 0, alpha: 0) })
         }
     }
 }

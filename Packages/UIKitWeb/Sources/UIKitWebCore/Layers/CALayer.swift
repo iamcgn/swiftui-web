@@ -911,11 +911,42 @@ public struct CAGradientLayerType: Hashable, Sendable, RawRepresentable {
 /// the end point, conic around the start beginning in the end point's direction.
 @preconcurrency @MainActor
 open class CAGradientLayer: CALayer {
-    open var colors: [CGColor]? { didSet { setNeedsDisplay() } }
+    /// The colours, their locations and the start and end points animate, explicitly and
+    /// implicitly (a shimmer moves its locations); lists of different lengths jump.
+    open var colors: [CGColor]? {
+        didSet {
+            let from = (oldValue ?? []).compactMap { RGBA(cgColor: $0) }, to = (colors ?? []).compactMap { RGBA(cgColor: $0) }
+            if from != to { UIViewAnimationContext.record(self, .colors, from: .colors(from), to: .colors(to)) }
+            setNeedsDisplay()
+        }
+    }
     /// The stops' positions (0…1), as doubles: a literal array works on both platforms.
-    open var locations: [Double]? { didSet { setNeedsDisplay() } }
-    open var startPoint = CGPoint(x: 0.5, y: 0) { didSet { setNeedsDisplay() } }
-    open var endPoint = CGPoint(x: 0.5, y: 1) { didSet { setNeedsDisplay() } }
+    open var locations: [Double]? {
+        didSet {
+            if locations != oldValue {
+                // An unset list stands for the evenly spread locations it draws with.
+                let even = Self.evenLocations(count: colors?.count ?? 0)
+                UIViewAnimationContext.record(self, .locations, from: .numbers(oldValue ?? even), to: .numbers(locations ?? even))
+            }
+            setNeedsDisplay()
+        }
+    }
+    open var startPoint = CGPoint(x: 0.5, y: 0) {
+        didSet {
+            if startPoint != oldValue { UIViewAnimationContext.record(self, .startPoint, from: .point(oldValue), to: .point(startPoint)) }
+            setNeedsDisplay()
+        }
+    }
+    open var endPoint = CGPoint(x: 0.5, y: 1) {
+        didSet {
+            if endPoint != oldValue { UIViewAnimationContext.record(self, .endPoint, from: .point(oldValue), to: .point(endPoint)) }
+            setNeedsDisplay()
+        }
+    }
+
+    static func evenLocations(count: Int) -> [Double] {
+        (0..<count).map { count > 1 ? Double($0) / Double(count - 1) : 0 }
+    }
     open var type: CAGradientLayerType = .axial { didSet { setNeedsDisplay() } }
 
     public required init() { super.init() }
@@ -923,9 +954,11 @@ open class CAGradientLayer: CALayer {
 
     /// The stops: the colours at their locations, evenly spread without any.
     var stops: [DisplayGradient.Stop] {
-        let colors = (self.colors ?? []).compactMap { RGBA(cgColor: $0) }
+        Self.stops(colors: (self.colors ?? []).compactMap { RGBA(cgColor: $0) }, locations: locations)
+    }
+
+    static func stops(colors: [RGBA], locations: [Double]?) -> [DisplayGradient.Stop] {
         guard !colors.isEmpty else { return [] }
-        let locations = self.locations
         return colors.enumerated().map { index, color in
             let location = locations?.indices.contains(index) == true ? locations![index] : (colors.count > 1 ? Double(index) / Double(colors.count - 1) : 0)
             return DisplayGradient.Stop(location: location, color: color)
@@ -933,7 +966,15 @@ open class CAGradientLayer: CALayer {
     }
 
     func paintGradient(into list: inout DisplayList, context: PaintContext) {
-        let stops = self.stops
+        // The colours, locations and points as they show now (a running animation's).
+        let animating = !animatingGroups.isEmpty
+        let modelColors = (self.colors ?? []).compactMap { RGBA(cgColor: $0) }
+        let colors = animating ? presented(.colors, model: .colors(modelColors)).colors : modelColors
+        let modelLocations = self.locations ?? Self.evenLocations(count: modelColors.count)
+        let locations = animating ? presented(.locations, model: .numbers(modelLocations)).numbers : self.locations
+        let startPoint = animating ? presented(.startPoint, model: .point(self.startPoint)).point : self.startPoint
+        let endPoint = animating ? presented(.endPoint, model: .point(self.endPoint)).point : self.endPoint
+        let stops = Self.stops(colors: colors, locations: locations)
         guard !stops.isEmpty else { return }
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         let start = CGPoint(x: rect.minX + startPoint.x * rect.width, y: rect.minY + startPoint.y * rect.height)
