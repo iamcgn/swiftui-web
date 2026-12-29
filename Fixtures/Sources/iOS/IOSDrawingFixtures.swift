@@ -82,9 +82,56 @@ public enum IOSDrawingFixtures {
     }
     .platform(.iOS)
 
+    /// More views faded inside a shadow (`ios/drawing/shadow-faded-more`): a faded group of
+    /// two views, of overlapping views, a shape whose colour is translucent with no `opacity`,
+    /// a translucent colour view, padding and an offset between the fade and the shadow, and
+    /// a faded view with an opaque background.
+    public static let shadowFadedMore = Fixture("ios/drawing/shadow-faded-more", size: CGSize(width: 400, height: 220)) {
+        VStack(spacing: 40) {
+            HStack(spacing: 40) {
+                HStack(spacing: 8) { Color.blue.frame(width: 26, height: 60); Color.green.frame(width: 26, height: 60) }
+                    .opacity(0.5).shadow(radius: 6).probe("group")
+                ZStack { Color.blue.frame(width: 40, height: 40).offset(x: -10, y: -10); Color.green.frame(width: 40, height: 40).offset(x: 10, y: 10) }
+                    .frame(width: 60, height: 60).opacity(0.5).shadow(radius: 6).probe("overlap")
+                Circle().fill(Color.red.opacity(0.5)).frame(width: 60, height: 60).shadow(radius: 6).probe("translucentShape")
+                Color.gray.opacity(0.5).frame(width: 60, height: 60).shadow(radius: 6).probe("translucentColour")
+            }
+            HStack(spacing: 40) {
+                Color.orange.frame(width: 44, height: 44).opacity(0.5).padding(8).shadow(radius: 6).probe("padded")
+                Color.purple.frame(width: 60, height: 60).opacity(0.5).offset(x: 6).shadow(radius: 6).probe("moved")
+                Color.red.frame(width: 40, height: 40).opacity(0.5).frame(width: 60, height: 60).background(Color.yellow).shadow(radius: 6).probe("backed")
+                Color.gray.frame(width: 60, height: 60).opacity(0.5).compositingGroup().shadow(radius: 6).probe("grouped")
+            }
+        }
+        .probe("stack")
+    }
+    .platform(.iOS)
+
+    /// Safe-area insets at the sides and inset views of a size of their own
+    /// (`ios/layout/safe-area-sides`): a short view with a tall leading or trailing inset, and
+    /// top insets narrower and wider than the view.
+    public static let safeAreaSides = Fixture("ios/layout/safe-area-sides", size: CGSize(width: 400, height: 140)) {
+        HStack(alignment: .top, spacing: 16) {
+            Color.blue.frame(width: 40, height: 20).probe("leadView")
+                .safeAreaInset(edge: .leading) { Color.red.frame(width: 10) }
+                .probe("lead").frame(width: 80, height: 100).border(Color.gray)
+            Color.blue.frame(width: 40, height: 20).probe("trailView")
+                .safeAreaInset(edge: .trailing) { Color.red.frame(width: 10, height: 60) }
+                .probe("trail").frame(width: 80, height: 100).border(Color.gray)
+            Color.blue.frame(width: 40, height: 20).probe("narrowView")
+                .safeAreaInset(edge: .top) { Color.red.frame(width: 20, height: 10) }
+                .probe("narrow").frame(width: 80, height: 100).border(Color.gray)
+            Color.blue.frame(width: 40, height: 20).probe("wideView")
+                .safeAreaInset(edge: .top) { Color.red.frame(width: 70, height: 10) }
+                .probe("wide").frame(width: 80, height: 100).border(Color.gray)
+        }
+        .probe("row")
+    }
+    .platform(.iOS)
+
     public static let semanticStyles = Fixture("ios/drawing/semantic-styles", size: PaintFixtures.semanticStyles.size) { PaintFixtures.semanticStyles.content() }.platform(.iOS)
     public static let styleLevels = Fixture("ios/drawing/style-levels", size: PaintFixtures.styleLevels.size) { PaintFixtures.styleLevels.content() }.platform(.iOS)
     public static let effectCorners = Fixture("ios/drawing/effect-corners", size: EffectsFixtures.corners.size) { EffectsFixtures.corners.content() }.platform(.iOS)
     public static let safeAreaElements = Fixture("ios/layout/safe-area-elements", size: PositionFixtures.safeAreaElements.size) { PositionFixtures.safeAreaElements.content() }.platform(.iOS)
-    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow, maskEffects, gradientCorners, alphaThreshold, meshForms, semanticStyles, styleLevels, effectCorners, safeAreaElements]
+    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow, maskEffects, gradientCorners, alphaThreshold, meshForms, semanticStyles, styleLevels, effectCorners, safeAreaElements, shadowFadedMore, safeAreaSides]
 }

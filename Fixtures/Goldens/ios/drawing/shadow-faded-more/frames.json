@@ -1,0 +1,63 @@
+{
+  "fixture" : "ios\/drawing\/shadow-faded-more",
+  "frames" : {
+    "backed" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 220,
+      "y" : 130
+    },
+    "group" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 20,
+      "y" : 30
+    },
+    "grouped" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 320,
+      "y" : 130
+    },
+    "moved" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 120,
+      "y" : 130
+    },
+    "overlap" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 120,
+      "y" : 30
+    },
+    "padded" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 20,
+      "y" : 130
+    },
+    "stack" : {
+      "height" : 160,
+      "width" : 360,
+      "x" : 20,
+      "y" : 30
+    },
+    "translucentColour" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 320,
+      "y" : 30
+    },
+    "translucentShape" : {
+      "height" : 60,
+      "width" : 60,
+      "x" : 220,
+      "y" : 30
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 400
+  }
+}
