@@ -369,7 +369,13 @@ public struct TextLayouter {
             let lineFonts = piece.runsShown.map { fonts.indices.contains($0) ? fonts[$0] : firstFont }
             let lineMetrics = lineFonts.map(metrics)
             let inlineHeight = piece.runsShown.compactMap { runs.indices.contains($0) ? runs[$0].inlineHeight : nil }.max() ?? 0
-            var lineHeight = max(lineMetrics.map(\.lineHeight).max() ?? 0, inlineHeight)
+            // Fonts sharing a line share the baseline of the one with the most above it, and the
+            // line ends below the one with the most under it: caption beside a 13 pt system font
+            // is 13 + 4 = 17 tall, where the taller of the two lines is 16 (`text/mixed-lines`;
+            // asked of SwiftUI for 210 pairs of fonts, macOS 27.0.1, all agree).
+            let above = lineMetrics.map(\.baseline).max() ?? 0
+            let below = lineMetrics.map { $0.lineHeight - $0.baseline }.max() ?? 0
+            var lineHeight = max(above + below, inlineHeight)
             let scaledStyle = lineFonts.contains { $0.sizeCategory != nil }
             var unroundedHeight = scaledStyle ? max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight) : lineHeight
             var baseline = lineMetrics.map(\.baseline).max() ?? 0

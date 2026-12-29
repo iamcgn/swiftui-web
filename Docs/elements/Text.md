@@ -89,6 +89,15 @@ zero for `edgeBelowText` (top) / `edgeAboveText` (bottom); text declares `edgeBe
 horizontally. Distance = max over categories both neighbours declare, 0 if none. A concatenation
 uses its first part's font for spacing (unverified for mixed fonts).
 
+Fonts on one line share the baseline of the font with the most above its baseline, and the
+line ends below the font with the most under it: the height is the largest baseline plus the
+largest rest (line height less baseline). Caption (15 tall, baseline 11) beside a 13 pt system
+font (16, 13) is 13 + 4 = 17 tall; a title beside 32 pt is 31 + 8 = 39, taller than either
+line. SwiftUI's layout was asked for all 210 ordered pairs of fifteen fonts (ten text styles,
+13, 20 and 32 pt, a serif title, a monospaced body; macOS 27.0.1): all agree, and twelve
+differ from the taller of the two lines, which ours used. `text/mixed-lines` holds eight pairs
+(captured twice, identical). Not measured: the same on iOS.
+
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 
 A `Text` proposed less height than its lines need keeps `floor(height / line pitch)` lines, at

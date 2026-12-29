@@ -220,6 +220,23 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
             metrics: { font in SystemFontMetrics(lineHeight: (16 * font.size / 13).rounded(), baseline: (13 * font.size / 13).rounded(), spacingBelow: 0, spacingAbove: 0, textToText: 0) })
     }
 
+    @Test func fontsOnOneLineShareBaselineAndBottom() {
+        // Measured for 210 pairs of fonts (Docs/elements/Text.md): caption beside a 13 pt
+        // system font is 13 + 4 tall, a title beside 32 pt 31 + 8.
+        func line(_ a: ResolvedFont, _ b: ResolvedFont) -> (CGFloat, CGFloat) {
+            let l = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+                .layout([StyledRun("Hxg ", font: a), StyledRun("Hxg", font: b)], options: TextLayoutOptions(), width: 1000)
+            return (l.size.height, l.lines[0].baseline)
+        }
+        func style(_ s: FontTextStyle, _ size: CGFloat) -> ResolvedFont { ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: s) }
+        func system(_ size: CGFloat) -> ResolvedFont { ResolvedFont(family: "system", size: size, weight: .regular, italic: false, textStyle: nil) }
+        #expect(line(style(.caption, 10), system(13)) == (17, 13))
+        #expect(line(style(.title, 22), system(32)) == (39, 31))
+        #expect(line(system(32), style(.largeTitle, 26)) == (40, 31))
+        #expect(line(style(.body, 13), style(.title3, 15)) == (22, 17))
+        #expect(line(style(.body, 13), style(.caption, 10)) == (18.5, 14))
+    }
+
     @Test func aShrunkTextStyleKeepsItsOwnLine() {
         // Measured from SwiftUI's layout (Docs/elements/Text.md, "The line of a shrunk text style").
         func line(_ style: FontTextStyle, _ natural: CGFloat, _ size: CGFloat, weight: FontWeight = .regular, profile: String = "macOS") -> (CGFloat, CGFloat) {
