@@ -217,6 +217,11 @@ open class MLNMapView: UIView {
     open var isRotateEnabled = true
     open var isPitchEnabled = true
     open var isHapticFeedbackEnabled = true
+    /// The names MapLibre (and Mapbox before it) gave these flags first, still in its API.
+    open var allowsZooming: Bool { get { isZoomEnabled } set { isZoomEnabled = newValue } }
+    open var allowsScrolling: Bool { get { isScrollEnabled } set { isScrollEnabled = newValue } }
+    open var allowsRotating: Bool { get { isRotateEnabled } set { isRotateEnabled = newValue } }
+    open var allowsTilting: Bool { get { isPitchEnabled } set { isPitchEnabled = newValue } }
     open var decelerationRate: CGFloat = 0.998
     open var contentInset = UIEdgeInsets.zero
     open var automaticallyAdjustsContentInset = true

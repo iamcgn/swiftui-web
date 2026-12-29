@@ -14,6 +14,9 @@ enum AnimatableValue {
     case transform3D(LayerTransform)
     /// A shape layer's path (nil for none).
     case path(Path?)
+    /// A list of numbers (a gradient's locations) and a list of colours (its colours).
+    case numbers([Double])
+    case colors([RGBA])
 
     func interpolated(to other: AnimatableValue, _ t: Double) -> AnimatableValue {
         func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
@@ -35,6 +38,13 @@ enum AnimatableValue {
             // Point by point when the two have the same elements, as Core Animation's paths
             // interpolate; any other pair shows the start until the end.
             return .path(Self.interpolatedPath(a, b, t) ?? (t < 1 ? a : b))
+        case (.numbers(let a), .numbers(let b)) where a.count == b.count:
+            // Element by element; lists of different lengths show the start until the end.
+            return .numbers(zip(a, b).map { mix($0, $1) })
+        case (.colors(let a), .colors(let b)) where a.count == b.count:
+            return .colors(zip(a, b).map { p, q in
+                RGBA(red: mix(p.red, q.red), green: mix(p.green, q.green), blue: mix(p.blue, q.blue), alpha: mix(p.alpha, q.alpha))
+            })
         default: return t < 1 ? self : other
         }
     }
@@ -88,8 +98,10 @@ enum AnimatableValue {
                 .map { .transform(CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5])) }
         case .transform3D:
             return sum { $0.layerTransform?.components }.map { .transform3D(LayerTransform(components: $0)) }
-        case .path:
+        case .path, .colors:
             return nil
+        case .numbers(let head):
+            return sum { if case .numbers(let v) = $0, v.count == head.count { return v } else { return nil } }.map { .numbers($0) }
         case .color:
             return sum { if case .color(let c?) = $0 { return [c.red, c.green, c.blue, c.alpha] } else { return nil } }
                 .map { c in .color(RGBA(red: min(1, max(0, c[0])), green: min(1, max(0, c[1])), blue: min(1, max(0, c[2])), alpha: min(1, max(0, c[3])))) }
@@ -133,6 +145,8 @@ enum AnimatableProperty: Hashable {
     case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
     /// A shape layer's path, and the shadow's blur, offset and colour.
     case path, shadowRadius, shadowOffset, shadowColor
+    /// A gradient layer's colours, their locations and its start and end points.
+    case colors, locations, startPoint, endPoint
     /// A transition's progress from its old picture to the new content (Layers/CATransition.swift).
     case transitionProgress
 }
@@ -191,6 +205,14 @@ final class UIViewAnimationGroup {
     let delay: Double
     private(set) var curve: AnimationCurve
     var completion: ((Bool) -> Void)?
+    /// Run once when the group ends, finished or removed: the transactions it was added under
+    /// count it as done (`CATransaction`'s completion block waits for it).
+    var whenEnded: [() -> Void] = []
+    func ended() {
+        let calls = whenEnded
+        whenEnded = []
+        for call in calls { call() }
+    }
     private(set) var elapsed: Double = 0
     /// Core Animation timing: how many times the animation plays (`.infinity` for ever) and
     /// whether it plays back to the start each time (`CAAnimation.repeatCount`, `autoreverses`).
@@ -568,6 +590,7 @@ extension UIKitScene {
             let completion = group.completion
             group.completion = nil
             completion?(true)
+            group.ended()
         }
         // Frames are needed while something moves: a frozen or paused group holds still
         // (a change to a layer's clock asks for a frame again).
@@ -591,4 +614,6 @@ extension AnimatableValue {
     }
     var color: RGBA? { if case .color(let c) = self { return c }; return nil }
     var pathValue: Path? { if case .path(let p) = self { return p }; return nil }
+    var numbers: [Double] { if case .numbers(let v) = self { return v }; return [] }
+    var colors: [RGBA] { if case .colors(let v) = self { return v }; return [] }
 }

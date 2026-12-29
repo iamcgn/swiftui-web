@@ -1190,19 +1190,22 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // The line is the font's own: the system font's from the profile's table, any other
         // design's or family's as the text engine lays the text out (a 17 pt serif line is 21,
         // Helvetica's 17; `redacted/fonts`, 2026-12-23).
-        var ownLine: (height: CGFloat, baseline: CGFloat, pitch: CGFloat)?
-        if styledRuns.runs.contains(where: { $0.font.family != "system" }) {
-            let natural = runtime.layoutText(styledRuns.runs, options: layoutOptions, width: nil)
+        // Each font's line is measured on its own runs, so a wrapped line of a small font keeps
+        // its own height beside a line of a larger one (#1142).
+        var ownLines: [String: (height: CGFloat, baseline: CGFloat, pitch: CGFloat)] = [:]
+        for font in styledRuns.runs.map(\.font) where font.family != "system" && ownLines[font.key] == nil {
+            let own = styledRuns.runs.filter { $0.font.key == font.key }
+            let natural = runtime.layoutText(own, options: layoutOptions, width: nil)
             if let first = natural.lines.first, natural.size.height > 0 {
                 let pitch = natural.lines.count > 1 ? natural.lines[1].baseline - first.baseline : 0
                 let height = natural.size.height - CGFloat(natural.lines.count - 1) * pitch
-                if height > 0 { ownLine = (height, first.baseline, pitch > 0 ? pitch : height.rounded(.up)) }
+                if height > 0 { ownLines[font.key] = (height, first.baseline, pitch > 0 ? pitch : height.rounded(.up)) }
             }
         }
         let layouter = TextLayouter(measure: { text, font in _Placeholder.width(of: text, font: font) },
                                     metrics: { font in
             var metrics = profile.systemFontMetrics(for: font)
-            if font.family != "system", let ownLine {
+            if font.family != "system", let ownLine = ownLines[font.key] {
                 metrics.lineHeight = ownLine.height
                 metrics.baseline = ownLine.baseline
                 metrics.linePitch = ownLine.pitch
@@ -1499,15 +1502,41 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// A fragment as a text renderer's run: what it paints, its bounds in the text's space (the
     /// run's font's ascent and descent about the baseline) and its text's custom attributes.
     private func rendererRun(_ fragment: TextLayout.Fragment, commands: [DisplayCommand], line: TextLayout.Line, lineX: CGFloat,
-                             runs: [StyledRun], parts: [Text.Part], base: CGAffineTransform, firstCharacter: Int) -> Text.Layout.Run {
+                             runs: [StyledRun], parts: [Text.Part], base: CGAffineTransform, firstCharacter: Int,
+                             measuresGlyphs: Bool = true) -> Text.Layout.Run {
         let index = min(max(fragment.run, 0), max(runs.count - 1, 0))
         let font = runs.indices.contains(index) ? runs[index].font : resolvedFont
         let metrics = runtime.layoutText(fragment.text, font: font, width: nil)
         let ascent = metrics.firstBaseline
         let bounds = Text.Layout.TypographicBounds(origin: CGPoint(x: lineX + fragment.x, y: line.baseline), width: fragment.width,
                                                    ascent: ascent, descent: max(0, metrics.size.height - ascent))
-        return Text.Layout.Run(commands: commands, base: base, attributes: parts.indices.contains(index) ? parts[index].modifiers.customAttributes : [],
-                               typographicBounds: bounds, characterRange: firstCharacter..<firstCharacter + fragment.text.count)
+        var run = Text.Layout.Run(commands: commands, base: base, attributes: parts.indices.contains(index) ? parts[index].modifiers.customAttributes : [],
+                                  typographicBounds: bounds, characterRange: firstCharacter..<firstCharacter + fragment.text.count)
+        if measuresGlyphs { run.glyphEdges = glyphEdges(of: fragment.text, font: font, width: fragment.width) }
+        return run
+    }
+
+    /// Where each character of `text` starts in one font, measured as its prefix (so kerning
+    /// and shaping count), scaled to end at `width`. Empty past a few hundred characters,
+    /// where the slices share the width evenly instead.
+    private func glyphEdges(of text: String, font: ResolvedFont, width: CGFloat) -> [CGFloat] {
+        let characters = Array(text)
+        guard characters.count > 1, characters.count <= 256 else { return [] }
+        var edges: [CGFloat] = [0]
+        var prefix = ""
+        for character in characters.dropLast() {
+            prefix.append(character)
+            edges.append(runtime.layoutText(prefix, font: font, width: nil).size.width)
+        }
+        let natural = edges.last! + runtime.layoutText(String(characters.last!), font: font, width: nil).size.width
+        let whole = runtime.layoutText(text, font: font, width: nil).size.width
+        let total = whole > 0 ? whole : natural
+        guard total > 0 else { return [] }
+        // Each edge as its share of the measured whole, over the run's own width.
+        var scaled = edges.map { Swift.min(Swift.max($0 / total, 0), 1) * width }
+        for i in scaled.indices.dropFirst() { scaled[i] = Swift.max(scaled[i], scaled[i - 1]) }
+        scaled.append(width)
+        return scaled
     }
 
     /// The text's lines and runs in its own space, for `Text.LayoutKey`: their bounds, characters
@@ -1522,8 +1551,10 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
             var nextCharacter = joinedString.distance(from: joinedString.startIndex, to: line.range.lowerBound)
             let lineRuns = line.fragments.filter { !$0.text.isEmpty }.map { fragment -> Text.Layout.Run in
                 defer { nextCharacter += fragment.text.count }
+                // A published layout is read for its geometry often: its slices share a run's
+                // width evenly rather than measuring each glyph.
                 return rendererRun(fragment, commands: [], line: line, lineX: lineX, runs: runs, parts: parts, base: .identity,
-                                   firstCharacter: nextCharacter)
+                                   firstCharacter: nextCharacter, measuresGlyphs: false)
             }
             return rendererLine(lineRuns, line: line, lineX: lineX)
         }

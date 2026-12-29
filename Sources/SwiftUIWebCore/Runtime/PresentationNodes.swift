@@ -84,6 +84,10 @@ package final class PresentationNode: ViewNode {
     /// iOS: the scale a floating card draws its content at, about the card's centre (the card's
     /// width over the window's; 1 elsewhere). The content's frames stay unscaled, as SwiftUI's do.
     package private(set) var floatingContentScale: CGFloat = 1
+    /// iOS: the size a sheet's content is laid out in, which `containerRelativeFrame` inside
+    /// it is relative to (ios/sheet/container-relative: a quarter of a medium card's height,
+    /// not of the window's).
+    package private(set) var relativeFrameSize: CGSize?
     /// `floatingContentScale` about the card's centre, in the window's coordinates.
     private var floatingContentTransform: CGAffineTransform {
         guard floatingContentScale != 1 else { return .identity }
@@ -266,6 +270,7 @@ package final class PresentationNode: ViewNode {
                 panel = CGRect(x: 0, y: m.sheetTopInset, width: window.width, height: window.height - m.sheetTopInset)
             }
             arrow = nil
+            relativeFrameSize = CGSize(width: panel.width / floatingContentScale, height: panel.height / floatingContentScale)
             let size = target.sizeThatFits(ProposedViewSize(width: panel.width / floatingContentScale, height: panel.height / floatingContentScale))
             contentFrame = CGRect(x: panel.midX - size.width / 2, y: panel.midY - size.height / 2, width: size.width, height: size.height)
             target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: runtime.root)
@@ -718,6 +723,27 @@ package final class PresentationNode: ViewNode {
         let local = CGPoint(x: point.x - target.frame.minX, y: point.y - target.frame.minY)
         guard target.contains(local) else { return nil }
         return target.hitTest(local, where: { $0.isInteractiveNode }) as? (ViewNode & _Interactive)
+    }
+
+    /// The content's root and `point` (window coordinates) in its space, for a point inside the
+    /// panel: what a wheel or a touch pan over the panel scrolls (#1012). Nil outside the panel.
+    package func scrollTarget(at point: CGPoint) -> (node: ViewNode, point: CGPoint)? {
+        guard panel.contains(point), let target else { return nil }
+        let point = floatingDetentHeight != nil && kind == .sheet ? point.applying(floatingContentTransform.inverted()) : point
+        return (target, CGPoint(x: point.x - target.frame.minX, y: point.y - target.frame.minY))
+    }
+
+    /// `point` (window coordinates) in the space the content's unscaled frames are in, when
+    /// `node` is in this presentation's content: back through a floating card's scale, so a
+    /// control's press lands where it is drawn (#1157). Nil for a node outside it.
+    package func contentPoint(_ point: CGPoint, for node: ViewNode) -> CGPoint? {
+        guard floatingDetentHeight != nil, kind == .sheet, floatingContentScale != 1, let target else { return nil }
+        var ancestor: ViewNode? = node
+        while let current = ancestor {
+            if current === target { return point.applying(floatingContentTransform.inverted()) }
+            ancestor = current.layoutParent ?? current.parent
+        }
+        return nil
     }
 
     /// The traffic-light close control of a secondary window.

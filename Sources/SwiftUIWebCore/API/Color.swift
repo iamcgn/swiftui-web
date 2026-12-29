@@ -12,6 +12,10 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
     /// Resolved RGBA components in sRGB, 0…1.
     package enum Storage: Hashable, Sendable {
         case rgba(red: Double, green: Double, blue: Double, opacity: Double)
+        /// Extended sRGB components past 0…1, from a Display P3 or linear colour outside sRGB's
+        /// gamut: `resolve(in:)` keeps them, as SwiftUI's `Color.Resolved` does, and painting
+        /// cuts each to 0…1, as a standard-range surface shows it (#1132).
+        case extended(red: Double, green: Double, blue: Double, opacity: Double)
         case system(SystemColor)
         /// A colour set of the app's asset catalogs (decision 0011).
         case named(String)
@@ -105,18 +109,26 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
     }
 
     /// Creates a constant color from red, green, and blue component values in a colour space.
-    /// Linear and Display P3 components are converted to sRGB, and a colour outside sRGB's
-    /// gamut is cut to it, as SwiftUI paints it on a standard-range surface: P3 red is sRGB
-    /// red (Docs/elements/Effects.md).
+    /// Linear and Display P3 components are converted to extended sRGB. A colour outside sRGB's
+    /// gamut keeps those components for `resolve(in:)` (P3 red resolves to 1.0931, -0.2266,
+    /// -0.1504) and is cut to the gamut where it paints, as SwiftUI paints it on a
+    /// standard-range surface: P3 red is sRGB red (Docs/elements/Effects.md, #1132).
     public init(_ colorSpace: RGBColorSpace, red: Double, green: Double, blue: Double, opacity: Double = 1) {
+        let c: (red: Double, green: Double, blue: Double)
         switch colorSpace {
         case .sRGB:
             self.init(storage: .rgba(red: red, green: green, blue: blue, opacity: opacity))
+            return
         case .sRGBLinear:
-            self.init(storage: .rgba(red: Self.sRGBComponent(fromLinear: red), green: Self.sRGBComponent(fromLinear: green), blue: Self.sRGBComponent(fromLinear: blue), opacity: opacity))
+            c = (RGBA.sRGBEncoded(red), RGBA.sRGBEncoded(green), RGBA.sRGBEncoded(blue))
         case .displayP3:
-            let c = RGBA(displayP3Red: red, green: green, blue: blue)
+            c = RGBA.extendedSRGB(displayP3: red, green, blue)
+        }
+        let unit = 0.0...1.0
+        if unit.contains(c.red), unit.contains(c.green), unit.contains(c.blue) {
             self.init(storage: .rgba(red: c.red, green: c.green, blue: c.blue, opacity: opacity))
+        } else {
+            self.init(storage: .extended(red: c.red, green: c.green, blue: c.blue, opacity: opacity))
         }
     }
 
@@ -183,7 +195,7 @@ extension Color: CustomStringConvertible {
             }.joined()
         }
         switch storage {
-        case let .rgba(red, green, blue, opacity): return hex(red, green, blue, opacity)
+        case let .rgba(red, green, blue, opacity), let .extended(red, green, blue, opacity): return hex(red, green, blue, opacity)
         case let .dynamic(light, _): return hex(light.red, light.green, light.blue, light.alpha)
         case let .system(color):
             return opacityMultiplier == 1 ? color.rawValue : "\(Int((opacityMultiplier * 100).rounded()))% \(color.rawValue)"

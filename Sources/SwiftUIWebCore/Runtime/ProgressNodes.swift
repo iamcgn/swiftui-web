@@ -70,14 +70,17 @@ package final class ProgressBarNode: LeafNode<_ProgressBar>, _FrameSubscriber {
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PlatformMetrics.progressBarIdealWidth
-        return CGSize(width: width, height: PlatformMetrics.progressRowHeight)
+        return CGSize(width: width, height: (isSmall ? PlatformMetrics.progressRowHeightSmall : nil) ?? PlatformMetrics.progressRowHeight)
     }
+
+    /// macOS (progress/sizes): at the mini and small control sizes the bar is a 6 pt pill in a 12 pt row.
+    private var isSmall: Bool { environment.controlSize == .mini || environment.controlSize == .small }
 
     override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing.plain : .plainControl }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
-        let height = PlatformMetrics.progressBarHeight
+        let height = (isSmall ? PlatformMetrics.progressBarHeightSmall : nil) ?? PlatformMetrics.progressBarHeight
         let track = CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
         list.append(.fillRRect(track, cornerRadius: height / 2, Self.trackColor(environment)))
         // macOS 27: a half-point line just inside the track's edge (progress/basic, dark/controls).
@@ -178,7 +181,8 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
         if let fraction = presentedFraction {
-            let stroke = PlatformMetrics.progressRingStroke * view.diameter / PlatformMetrics.progressRingDiameter(.regular)
+            // The stroke is 5 pt at every size (progress/sizes: the 16 pt ring's hole is 6 across).
+            let stroke = min(PlatformMetrics.progressRingStroke, view.diameter / 2)
             let radius = view.diameter / 2 - stroke / 2
             var track = Path()
             track.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
@@ -191,8 +195,28 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
             list.append(.strokePath(arc, style: StrokeStyle(lineWidth: stroke, lineCap: fraction < 1 ? .round : .butt), fillColor))
         } else {
             let scale = view.diameter / PlatformMetrics.progressRingDiameter(.regular)
-            let inner = PlatformMetrics.spinnerInnerRadius * scale, outer = PlatformMetrics.spinnerOuterRadius * scale
-            let style = StrokeStyle(lineWidth: PlatformMetrics.spinnerSpokeWidth * scale, lineCap: .round)
+            var inner = PlatformMetrics.spinnerInnerRadius * scale, outer = PlatformMetrics.spinnerOuterRadius * scale
+            var width = PlatformMetrics.spinnerSpokeWidth * scale
+            var center = center
+            // iOS (ios/progress/forms): the small and the large spinner have spokes of their
+            // own, the large one drawn in a 35 pt square at the top left of its 37 pt frame.
+            let size = environment.controlSize
+            let own = size == .mini || size == .small ? PlatformMetrics.spinnerSmallSpokes
+                : size == .large || size == .extraLarge ? PlatformMetrics.spinnerLargeSpokes : nil
+            if let own, view.diameter == PlatformMetrics.progressRingDiameter(size) {
+                inner = own.inner; outer = own.outer; width = own.width
+                center = CGPoint(x: bounds.minX + own.box / 2, y: bounds.minY + own.box / 2)
+            }
+            let style = StrokeStyle(lineWidth: width, lineCap: .round)
+            // iOS: the spokes take a tint, at 5/3 of their alphas, and are a blue-grey in the
+            // light appearance (ios/progress/forms).
+            let tint = PlatformMetrics.spinnerTintAlphaScale.flatMap { scale in environment._tint.map { ($0.resolve(in: environment), scale) } }
+            let plain = environment._isDark ? nil : PlatformMetrics.spinnerColorLight
+            let spokeColor = { (alpha: Double) -> RGBA in
+                if let (color, scale) = tint { return RGBA(red: color.red, green: color.green, blue: color.blue, alpha: color.alpha * min(1, alpha * scale)) }
+                if let plain { return RGBA(red: plain.red, green: plain.green, blue: plain.blue, alpha: alpha) }
+                return black(alpha)
+            }
             let phase = spinnerPhase
             for index in 0..<PlatformMetrics.spinnerSpokes {
                 // The darkest spoke points left at the start and steps clockwise; the others
@@ -207,7 +231,7 @@ package final class ProgressRingNode: LeafNode<_ProgressRing>, _FrameSubscriber 
                 var spoke = Path()
                 spoke.move(to: CGPoint(x: center.x + inner * CGFloat(_cos(angle)), y: center.y + inner * CGFloat(_sin(angle))))
                 spoke.addLine(to: CGPoint(x: center.x + outer * CGFloat(_cos(angle)), y: center.y + outer * CGFloat(_sin(angle))))
-                list.append(.strokePath(spoke, style: style, black(alpha)))
+                list.append(.strokePath(spoke, style: style, spokeColor(alpha)))
             }
         }
     }

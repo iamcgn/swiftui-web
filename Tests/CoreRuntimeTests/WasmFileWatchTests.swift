@@ -94,6 +94,8 @@ private final class Events: @unchecked Sendable {
         try FileManager.default.removeItem(at: b)
     }
 
+    /// A replace onto a watched file (an atomic save's rename) deletes the file it replaced;
+    /// `moveItem` refuses a destination that exists, as Foundation's does.
     @Test func aMoveOntoAWatchedFileDeletesTheFileItReplaced() async throws {
         let name = "watch-\(Int.random(in: 0..<1_000_000))"
         let a = URL(fileURLWithPath: "/tmp/\(name)-a.json"), b = URL(fileURLWithPath: "/tmp/\(name)-b.json")
@@ -103,7 +105,8 @@ private final class Events: @unchecked Sendable {
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: open(b.path, O_EVTONLY), eventMask: .all, queue: .main)
         source.setEventHandler { events.seen.append(source.data) }
         source.resume()
-        try FileManager.default.moveItem(at: a, to: b)
+        #expect(throws: (any Error).self) { try FileManager.default.moveItem(at: a, to: b) }
+        _ = try FileManager.default.replaceItemAt(b, withItemAt: a)
         await settle { !events.seen.isEmpty }
         #expect(events.seen == [.delete])
         #expect(try Data(contentsOf: b) == Data("a".utf8))

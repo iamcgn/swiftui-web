@@ -215,5 +215,52 @@ fileprivate struct Bubble: View {
         let labels = r.semanticsTree().filter { $0.role == .button }.map(\.label)
         #expect(labels == ["Sign In", "Personalize Again", "Settings", "Compose"], "\(labels)")
     }
+
+    /// #1013: Tab skips a button hidden from accessibility, so Return presses the one announced.
+    @Test func tabSkipsAHiddenButton() {
+        let log = Log()
+        let r = runtime(HStack {
+            Button("Visible") { log.events.append("visible") }
+            Button("Hidden") { log.events.append("hidden") }.accessibilityHidden(true)
+            Button("Next") { log.events.append("next") }
+        })
+        #expect(r.focusOrder.count == 2)
+        for _ in 0..<2 {
+            r.moveFocus(forward: true)
+            #expect(r.keyDown(KeyEvent(key: .return)))
+        }
+        r.moveFocus(forward: false)
+        #expect(r.keyDown(KeyEvent(key: .return)))
+        #expect(log.events == ["visible", "next", "visible"])
+    }
+
+    /// #1014 and #1015: a disabled element's default, named and adjustable actions do nothing,
+    /// and the arrows leave a disabled slider's value alone.
+    @Test func aDisabledElementsActionsDoNothing() {
+        let log = Log()
+        var value = 4.0
+        let r = runtime(VStack {
+            Text("Card")
+                .accessibilityAction { log.events.append("default") }
+                .accessibilityAction(named: "Archive") { log.events.append("archive") }
+                .disabled(true)
+            Text("Volume").accessibilityAdjustableAction { _ in log.events.append("adjusted") }.disabled(true)
+            Slider(value: Binding(get: { value }, set: { value = $0 }), in: 0...10, step: 1).disabled(true)
+        })
+        let card = element(r, "Card")!
+        r.activate(semanticsIdentifier: card.identifier)
+        r.performAccessibilityAction(semanticsIdentifier: card.identifier, name: "Archive")
+        let volume = element(r, "Volume")!
+        r.adjust(semanticsIdentifier: volume.identifier, increment: true)
+        r.focus(semanticsIdentifier: volume.identifier)
+        _ = r.keyDown(KeyEvent(key: .upArrow))
+        #expect(log.events.isEmpty, "\(log.events)")
+        if let slider = r.semanticsTree().first(where: { $0.role == .slider }) {
+            r.adjust(semanticsIdentifier: slider.identifier, increment: true)
+            r.focus(semanticsIdentifier: slider.identifier)
+            _ = r.keyDown(KeyEvent(key: .upArrow))
+        }
+        #expect(value == 4)
+    }
 }
 #endif

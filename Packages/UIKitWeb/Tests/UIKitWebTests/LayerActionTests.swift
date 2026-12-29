@@ -2,7 +2,8 @@
 // then `actions`, then the class's default; an NSNull stops it animating, an animation found
 // there runs under the property's key from the value shown before the change, and with none
 // the change animates implicitly under the transaction. A view made a sublayer's delegate
-// stops it animating outside an animation block, as in UIKit. Modelled on Core Animation's
+// stops it animating outside an animation block, as in UIKit. A transaction's completion block
+// waits for every animation added under it, the actions' included. Modelled on Core Animation's
 // documented behaviour, not measured.
 import Testing
 import UIKit
@@ -121,6 +122,59 @@ import UIKit
         scene.removeAllWindows()
         _ = scene.advanceFrame(elapsed: 1.0 / 60)
         #expect(!scene.isAnimating)
+    }
+
+    /// A transaction's completion block waits for the animations its changes' actions add,
+    /// and for any added in it, as Core Animation's does.
+    @Test func theCompletionWaitsForAnActionsAnimation() {
+        let (scene, _, layer) = actionHost()
+        layer.actions = ["opacity": slow("opacity")]
+        var completed = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { completed += 1 }
+        layer.opacity = 0
+        CATransaction.commit()
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(opacity(layer) > 0.85, "\(opacity(layer))")
+        #expect(completed == 0)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(completed == 0)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(completed == 1)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(completed == 1)
+    }
+
+    @Test func theCompletionWaitsForTheLongestOfImplicitAndActionAnimations() {
+        let (scene, _, layer) = actionHost()
+        layer.actions = ["opacity": slow("opacity")]
+        var completed = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { completed += 1 }
+        layer.opacity = 0          // a 1 s action
+        layer.cornerRadius = 10    // the 0.25 s implicit animation
+        CATransaction.commit()
+        _ = scene.advanceFrame(elapsed: 0.4)
+        #expect(layer.presented(.cornerRadius, model: .scalar(10)).scalar == 10)
+        #expect(completed == 0)
+        _ = scene.advanceFrame(elapsed: 0.7)
+        #expect(completed == 1)
+    }
+
+    @Test func removingTheAnimationCompletesTheTransaction() {
+        let (scene, _, layer) = actionHost()
+        var completed = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { completed += 1 }
+        let fade = slow("opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        layer.add(fade, forKey: "fade")
+        CATransaction.commit()
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(completed == 0)
+        layer.removeAnimation(forKey: "fade")
+        #expect(completed == 1)
     }
 
     @Test func disabledActionsAreNotAsked() {

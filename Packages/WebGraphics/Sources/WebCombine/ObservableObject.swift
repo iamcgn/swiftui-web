@@ -95,6 +95,9 @@ extension ObservableObject {
 /// every copy of the wrapper's storage shares them.
 final class _PublishedChanges<Value>: @unchecked Sendable {
     let subscribers = _Subscribers<Value, Never>()
+    /// The property's value, kept here so `$property` doesn't hold the object (#1042).
+    var current: Value
+    init(_ current: Value) { self.current = current }
 }
 
 /// A type that publishes a property marked with an attribute: setting the wrapped value sends
@@ -103,10 +106,10 @@ final class _PublishedChanges<Value>: @unchecked Sendable {
 @propertyWrapper
 public struct Published<Value> {
     private var stored: Value
-    private let changes = _PublishedChanges<Value>()
+    private let changes: _PublishedChanges<Value>
 
-    public init(wrappedValue: Value) { stored = wrappedValue }
-    public init(initialValue: Value) { stored = initialValue }
+    public init(wrappedValue: Value) { stored = wrappedValue; changes = _PublishedChanges(wrappedValue) }
+    public init(initialValue: Value) { stored = initialValue; changes = _PublishedChanges(initialValue) }
 
     /// Only accessible through the enclosing-instance subscript; the property is always inside an object.
     @available(*, unavailable, message: "@Published is only available on properties of classes")
@@ -143,6 +146,7 @@ public struct Published<Value> {
             MainActor.assumeIsolated { _publishedChanges(of: target).send() }
             object[keyPath: storageKeyPath].changes.subscribers.send(newValue)
             object[keyPath: storageKeyPath].stored = newValue
+            object[keyPath: storageKeyPath].changes.current = newValue
         }
     }
 
@@ -152,11 +156,21 @@ public struct Published<Value> {
         storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Published<Value>>
     ) -> Publisher {
         get {
-            nonisolated(unsafe) let object = object
-            return Publisher(read: { object[keyPath: storageKeyPath].stored },
-                             changes: object[keyPath: storageKeyPath].changes)
+            // The projection holds the property's changes, not the object, which it outlives
+            // as Combine's does (#1042).
+            Publisher(changes: object[keyPath: storageKeyPath].changes)
         }
         set {}
     }
 }
 
+
+/// A publisher value that stands for an object, as `$property` stands for its property's
+/// changes, so SwiftUI's `onReceive` can tell when a view hands it a different one (#1030).
+public protocol _PublisherObjectIdentity {
+    var _publisherObjectIdentity: ObjectIdentifier? { get }
+}
+
+extension Published.Publisher: _PublisherObjectIdentity {
+    public var _publisherObjectIdentity: ObjectIdentifier? { changes.map { ObjectIdentifier($0) } }
+}

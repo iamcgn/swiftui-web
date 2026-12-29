@@ -84,6 +84,34 @@ private struct Motion: View {
         #expect(transacted == 1)
     }
 
+    /// #1028: a transaction's completions run though its body changes nothing, both criteria.
+    @Test func aTransactionThatChangesNothingStillCompletes() async {
+        var events: [String] = []
+        var transaction = Transaction(animation: .linear(duration: 0.05))
+        transaction.addAnimationCompletion(criteria: .removed) { events.append("removed") }
+        transaction.addAnimationCompletion(criteria: .logicallyComplete) { events.append("logical") }
+        withTransaction(transaction) {}
+        await Task.yield()
+        await Task.yield()
+        #expect(events.sorted() == ["logical", "removed"])
+    }
+
+    /// #1029: a `.removed` completion waits while a later animation retargets the same width.
+    @Test func aRetargetedAnimationIsRemovedWhenTheRetargetEnds() {
+        let model = Model()
+        let runtime = runtime(Growing(model: model))
+        var events: [String] = []
+        withAnimation(.linear(duration: 0.7), completionCriteria: .removed) { model.wide = true } completion: { events.append("removed") }
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        _ = runtime.advanceAnimations(elapsed: 0.3)
+        withAnimation(.linear(duration: 1.45)) { model.wide = false }
+        runtime.layout(in: CGSize(width: 300, height: 200))
+        _ = runtime.advanceAnimations(elapsed: 0.5)
+        #expect(events.isEmpty, "the width is still animating")
+        _ = runtime.advanceAnimations(elapsed: 1)
+        #expect(events == ["removed"])
+    }
+
     @Test func springsStartWithTheirInitialVelocity() {
         // A positive initial velocity gets ahead of the spring from rest early on.
         let still = Animation.interpolatingSpring(stiffness: 100, damping: 10)

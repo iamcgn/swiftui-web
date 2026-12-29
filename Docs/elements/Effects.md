@@ -22,7 +22,7 @@ Apple docs: [shadow(color:radius:x:y:)](https://developer.apple.com/documentatio
 | API | Notes |
 |---|---|
 | `shadow(color:radius:x:y:)` | implemented; the default colour is `Color(.sRGBLinear, white: 0, opacity: 0.33)` |
-| `Color(_:red:green:blue:opacity:)`, `Color(_:white:opacity:)` with `Color.RGBColorSpace` | implemented; linear components go through the sRGB transfer function; Display P3 components are converted to sRGB and cut to its gamut, as SwiftUI paints them on a standard-range surface (`color/spaces`, macOS 27.0.1: P3 0.3, 0.6, 0.8 paints 37, 155, 209; the P3 primaries paint as sRGB's; a gradient between P3 red and blue is within 3 levels of the sRGB one). `Color.Resolved(colorSpace: .displayP3, …)` keeps the extended components (P3 red is 1.0931, -0.2266, -0.1504), a `Color` does not. The matrix is SwiftUI's own, read from the three primaries' linear components: rows (1.2249, -0.2247, 0), (-0.0420, 1.0419, 0), (-0.0197, -0.0786, 1.0979). `GraphicsContext.Shading.color(.displayP3, red:green:blue:)` and its `white:` form read their components as linear sRGB, as measured (0.8, 0.5, 0.2 paints 231, 188, 124 and a white of 0.5 paints 188, the same as the `.sRGBLinear` forms; `.color(Color(.displayP3, …))` paints 217, 123, 21) |
+| `Color(_:red:green:blue:opacity:)`, `Color(_:white:opacity:)` with `Color.RGBColorSpace` | implemented; linear components go through the sRGB transfer function; Display P3 components are converted to sRGB and cut to its gamut, as SwiftUI paints them on a standard-range surface (`color/spaces`, macOS 27.0.1: P3 0.3, 0.6, 0.8 paints 37, 155, 209; the P3 primaries paint as sRGB's; a gradient between P3 red and blue is within 3 levels of the sRGB one). `Color.Resolved(colorSpace: .displayP3, …)` keeps the extended components (P3 red is 1.0931, -0.2266, -0.1504), and so does a P3 or linear `Color`'s `resolve(in:)` (2026-12-28, #1132); what paints is cut to the gamut, so its pixels are as before. The matrix is SwiftUI's own, read from the three primaries' linear components: rows (1.2249, -0.2247, 0), (-0.0420, 1.0419, 0), (-0.0197, -0.0786, 1.0979). `GraphicsContext.Shading.color(.displayP3, red:green:blue:)` and its `white:` form read their components as linear sRGB, as measured (0.8, 0.5, 0.2 paints 231, 188, 124 and a white of 0.5 paints 188, the same as the `.sRGBLinear` forms; `.color(Color(.displayP3, …))` paints 217, 123, 21) |
 | `zIndex(_:)` | implemented (paint order and hit testing among the siblings of one container) |
 | `hidden()` | implemented (layout kept; not painted, hit tested or in the semantics tree) |
 | `brightness`, `contrast`, `saturation`, `grayscale`, `hueRotation`, `colorInvert`, `colorMultiply`, `luminanceToAlpha` | implemented (colour-matrix filter groups; the values animate, 2026-10-11) |
@@ -356,3 +356,14 @@ A lone element's results are unchanged (`paint/clipping-forms`, `effects/mask-fo
 `position` (Docs/elements/Position.md), a Canvas context's `blendMode`, text ink in the filter box
 (text is boxed by its frame), the rest of `drawingGroup`'s rasterisation semantics (text stays
 vector, platform views stay; its bounds clip and its shadows are covered above).
+
+### A faded view and its shadow on an iPhone
+
+Measured on iOS 27.2 (`ios/drawing/shadow-faded`, `ios/drawing/nested`, 2026-12-28, each captured
+twice, identical; both 0.00 %). A view with an `opacity` directly inside its `shadow` is cut out
+of that shadow: grey at 0.5 with a 6 pt shadow reads 198 inside the square where the Mac, which
+lets the shadow show through, reads 177. The cut follows the view's coverage before the fade, so
+a circle's or a rounded rectangle's edge keeps no rim. A second shadow around the first is cast
+whole and shows through the view (`twice`). An opaque view is not cut out (it covers its shadow
+anyway). Not measured: a faded group of several views, a faded text or image, and a view whose
+own colours are translucent without an `opacity`.

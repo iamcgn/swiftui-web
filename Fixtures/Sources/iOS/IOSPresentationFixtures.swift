@@ -121,6 +121,69 @@ public enum IOSPresentationFixtures {
         .probe("stack")
     }.platform(.iOS).capturesWindow()
 
+    /// `containerRelativeFrame` in a sheet (a medium detent): which lengths the fractions are of.
+    public static let sheetContainerRelative = Fixture(
+        "ios/sheet/container-relative", size: phone,
+        model: { IOSPresentationModel() },
+        steps: [FixtureStep("present") { $0.sheet = true }]
+    ) { model in
+        ZStack {
+            Color.white.ignoresSafeArea()
+            Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("rootHalf")
+        }
+        .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) {
+            VStack(spacing: 6) {
+                Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("halfWide")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }.probe("quarterTall")
+                Color.green.frame(height: 10).containerRelativeFrame(.horizontal, count: 4, span: 3, spacing: 8).probe("span")
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(0..<3, id: \.self) { i in
+                            Color.orange.frame(height: 20).containerRelativeFrame(.horizontal, count: 2, spacing: 10).probe("scroll\(i)")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .probe("scroller")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .probe("sheet")
+            .presentationDetents([.medium])
+        }
+        .probe("stack")
+    }.platform(.iOS).capturesWindow()
+
+    /// `containerRelativeFrame` in a sheet at the large detent.
+    public static let sheetContainerRelativeLarge = Fixture(
+        "ios/sheet/container-relative-large", size: phone,
+        model: { IOSPresentationModel() },
+        steps: [FixtureStep("present") { $0.sheet = true }]
+    ) { model in
+        ZStack {
+            Color.white.ignoresSafeArea()
+            Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("rootHalf")
+        }
+        .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) {
+            VStack(spacing: 6) {
+                Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("halfWide")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }.probe("quarterTall")
+                Color.green.frame(height: 10).containerRelativeFrame(.horizontal, count: 4, span: 3, spacing: 8).probe("span")
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(0..<3, id: \.self) { i in
+                            Color.orange.frame(height: 20).containerRelativeFrame(.horizontal, count: 2, spacing: 10).probe("scroll\(i)")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .probe("scroller")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .probe("sheet")
+        }
+        .probe("stack")
+    }.platform(.iOS).capturesWindow()
+
     #if canImport(UIKit)
     /// A representable inside a sheet (ix-containers left it here): the UIKit label sits in
     /// the sheet's content like any leaf.
@@ -352,7 +415,7 @@ public enum IOSPresentationFixtures {
     }.platform(.iOS)
 
     public static var all: [Fixture] {
-        var fixtures = [sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, dialogSource, dialogTopTrailing, dialogBottomLeading, tabs, tabsSecond, tabsBadges, tabsPage, datePicker, listSelection, multipleSelection]
+        var fixtures = [sheetContainerRelative, sheetContainerRelativeLarge, sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, dialogSource, dialogTopTrailing, dialogBottomLeading, tabs, tabsSecond, tabsBadges, tabsPage, datePicker, listSelection, multipleSelection]
         #if canImport(UIKit)
         fixtures.append(sheetRepresentable)
         #endif

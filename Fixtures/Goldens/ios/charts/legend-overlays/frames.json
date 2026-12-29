@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/charts\/legend-overlays",
+  "frames" : {
+    "overlayBottomLeading" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 16
+    },
+    "overlayCenter" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 118
+    },
+    "overlaySpaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 220
+    },
+    "sideBottom" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 424
+    },
+    "sideSpaced" : {
+      "height" : 90,
+      "width" : 288,
+      "x" : 16,
+      "y" : 322
+    }
+  },
+  "size" : {
+    "height" : 530,
+    "width" : 320
+  }
+}

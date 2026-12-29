@@ -181,6 +181,46 @@ private struct RawStored: View {
         #expect(point.stops.count == 2 && point.stops.allSatisfy { $0.color.blue > 0.9 })
     }
 
+    /// On an iPhone (iOS 27.2, `ios/drawing/gradient-options`, `ios/drawing/shape-corners`,
+    /// `ios/drawing/shadow`, `ios/drawing/nested`): a canvas shading repeats or mirrors, a
+    /// separator's role does not change a level, and a faded view is punched out of its shadow.
+    @Test func canvasSpreadsSeparatorsAndPunchedShadowsOnAnIPhone() {
+        let red = RGBA(red: 1, green: 0, blue: 0, alpha: 1), blue = RGBA(red: 0, green: 0, blue: 1, alpha: 1)
+        let plain = DisplayGradient(kind: .linear(start: CGPoint(x: 25, y: 0), end: CGPoint(x: 45, y: 0)),
+                                    stops: [DisplayGradient.Stop(location: 0, color: red), DisplayGradient.Stop(location: 1, color: blue)])
+        let box = CGRect(x: 0, y: 0, width: 70, height: 50)
+        // The box and 32 pt around it reach from -32 to 102: seven 20 pt periods from -35 to 105.
+        let repeated = GraphicsContext.Shading.spreading(plain, mirrored: false, over: box)
+        if case .linear(let start, let end) = repeated.kind { #expect(start.x == -35 && end.x == 105) } else { Issue.record("not linear") }
+        #expect(repeated.stops.count == 14 && repeated.stops[0].color == red && repeated.stops[1].color == blue && repeated.stops[2].color == red)
+        #expect(abs(repeated.stops[1].location - 1.0 / 7) < 1e-9 && repeated.stops[2].location == repeated.stops[1].location)
+        // Mirrored, the periods on either side of the gradient's own run backwards.
+        let mirrored = GraphicsContext.Shading.spreading(plain, mirrored: true, over: box)
+        #expect(mirrored.stops.count == 14 && mirrored.stops[6].color == red && mirrored.stops[7].color == blue && mirrored.stops[5].color == red && mirrored.stops[4].color == blue)
+        // A radial one starts again inwards too: from 10 to 20 pt, the first period is 0 to 10.
+        let ring = GraphicsContext.Shading.spreading(DisplayGradient(kind: .radial(center: CGPoint(x: 35, y: 25), startRadius: 10, endRadius: 20), stops: plain.stops), mirrored: false, over: box)
+        if case .radial(_, let inner, let outer) = ring.kind { #expect(inner == 0 && outer.truncatingRemainder(dividingBy: 10) == 0 && outer >= 75) } else { Issue.record("not radial") }
+        #expect(ring.stops.first?.color == red && ring.stops[1].color == blue)
+
+        var phone = EnvironmentValues()
+        phone.platformProfile = .iOS
+        let mac = EnvironmentValues()
+        #expect(_resolveFillColor(HierarchicalShapeStyle.tertiary, role: .separator, in: phone) == HierarchicalShapeStyle.tertiary.resolveColor(in: phone))
+        #expect(_resolveFillColor(HierarchicalShapeStyle.tertiary, role: .separator, in: mac) == HierarchicalShapeStyle.primary.resolveColor(in: mac))
+
+        func commands(punched: Bool, faded: Bool) -> [DisplayCommand] {
+            var context = PaintContext(origin: .zero, scale: 2)
+            context.effects = [.shadow(RGBA(red: 0, green: 0, blue: 0, alpha: 1), radius: 6, offset: .zero)] + (faded ? [.opacity(0.5)] : [])
+            context.punchesShadows = punched
+            var list = DisplayList()
+            context.withEffects(CGRect(x: 0, y: 0, width: 10, height: 10), into: &list) { $0.append(.fillRect(CGRect(x: 0, y: 0, width: 10, height: 10), red)) }
+            return list.commands
+        }
+        func erases(_ list: [DisplayCommand]) -> Bool { list.contains { if case .beginBlend(.destinationOut, _) = $0 { return true } else { return false } } }
+        #expect(erases(commands(punched: true, faded: true)))
+        #expect(!erases(commands(punched: true, faded: false)) && !erases(commands(punched: false, faded: true)))
+    }
+
     /// A colour's gradient in a gradient of another kind runs through the colour's own stops
     /// (`gradient/color-gradient-kinds`), not the flat colour.
     @Test func colorGradientKeepsItsStopsInOtherKinds() {

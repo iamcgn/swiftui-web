@@ -61,6 +61,18 @@ final class _State<Value>: @unchecked Sendable {
     init(_ value: Value) { self.value = value }
 }
 
+/// The synchronous sources running right now (a sequence publisher's loop), innermost last. A
+/// sequence delivers every element before its subscription token exists, so an operator that
+/// has seen enough while its upstream is still subscribing stops the loops its own subscribe
+/// started, the ones from the depth it noted on (#1038).
+@MainActor enum _SynchronousSources {
+    static var running: [_State<Bool>] = []
+    static var depth: Int { running.count }
+    static func stop(from depth: Int) {
+        for flag in running.dropFirst(depth) { flag.value = true }
+    }
+}
+
 /// What one `flatMap` subscription keeps (the main actor owns it): the upstream values
 /// waiting for a free slot, the running inner publishers by id, and whether it has ended.
 final class _FlatMapRun<Value>: @unchecked Sendable {
@@ -226,14 +238,53 @@ extension Publisher {
             }
         }
     }
+    /// The values of the newest inner publisher. The stream finishes once the outer one has
+    /// finished and so has the inner one it was on, and a failure of either ends it, with
+    /// nothing after (#1032).
     public func switchToLatest() -> _Pipe<Output.Output, Failure> where Output: Publisher, Output.Failure == Failure {
         _Pipe { receive, complete in
             let current = _State<AnyCancellable?>(nil)
-            let upstream = self._subscribeOnMain({ publisher in
+            let upstream = _State<AnyCancellable?>(nil)
+            let generation = _State(0)
+            let innerLive = _State(false), outerDone = _State(false), ended = _State(false)
+            @MainActor func end(_ completion: Subscribers.Completion<Failure>) {
+                guard !ended.value else { return }
+                ended.value = true
+                generation.value += 1
+                current.value?.cancel(); current.value = nil
+                upstream.value?.cancel(); upstream.value = nil
+                complete(completion)
+            }
+            let outer = self._subscribeOnMain({ publisher in
+                guard !ended.value else { return }
                 current.value?.cancel()
-                current.value = publisher._subscribeOnMain(receive, { if case .failure = $0 { complete($0) } })
-            }, complete)
-            return AnyCancellable { upstream.cancel(); current.value?.cancel() }
+                current.value = nil
+                generation.value += 1
+                let mine = generation.value
+                innerLive.value = true
+                let token = publisher._subscribeOnMain({ value in
+                    if !ended.value, generation.value == mine { receive(value) }
+                }, { completion in
+                    guard !ended.value, generation.value == mine else { return }
+                    switch completion {
+                    case .failure: end(completion)
+                    case .finished:
+                        innerLive.value = false
+                        if outerDone.value { end(.finished) }
+                    }
+                })
+                if generation.value == mine, !ended.value { current.value = token } else if generation.value != mine { token.cancel() }
+            }, { completion in
+                guard !ended.value else { return }
+                switch completion {
+                case .failure: end(completion)
+                case .finished:
+                    outerDone.value = true
+                    if !innerLive.value { end(.finished) }
+                }
+            })
+            if ended.value { outer.cancel() } else { upstream.value = outer }
+            return AnyCancellable { ended.value = true; upstream.value?.cancel(); current.value?.cancel() }
         }
     }
 
@@ -287,12 +338,20 @@ extension Publisher {
             let seen = _State(0)
             let upstream = _State<AnyCancellable?>(nil)
             guard count > 0 else { MainActor.assumeIsolated { complete(.finished) }; return AnyCancellable {} }
+            let depth = MainActor.assumeIsolated { _SynchronousSources.depth }
+            let subscribing = _State(true)
             upstream.value = self._subscribeOnMain({ value in
                 guard seen.value < count else { return }
                 seen.value += 1
                 receive(value)
-                if seen.value == count { upstream.value?.cancel(); upstream.value = nil; complete(.finished) }
+                if seen.value == count {
+                    // A sequence still delivering inside the subscribe is stopped here (#1038).
+                    if subscribing.value { _SynchronousSources.stop(from: depth) }
+                    upstream.value?.cancel(); upstream.value = nil
+                    complete(.finished)
+                }
             }, { completion in if seen.value < count { complete(completion) } })
+            subscribing.value = false
             if seen.value >= count { upstream.value?.cancel(); upstream.value = nil }
             return AnyCancellable { upstream.value?.cancel() }
         }
@@ -302,10 +361,19 @@ extension Publisher {
         return _Pipe { receive, complete in
             let done = _State(false)
             let upstream = _State<AnyCancellable?>(nil)
+            let depth = MainActor.assumeIsolated { _SynchronousSources.depth }
+            let subscribing = _State(true)
             upstream.value = self._subscribeOnMain({ value in
                 guard !done.value else { return }
-                if predicate(value) { receive(value) } else { done.value = true; upstream.value?.cancel(); complete(.finished) }
+                if predicate(value) { receive(value) } else {
+                    done.value = true
+                    if subscribing.value { _SynchronousSources.stop(from: depth) }
+                    upstream.value?.cancel()
+                    complete(.finished)
+                }
             }, { if !done.value { complete($0) } })
+            subscribing.value = false
+            if done.value { upstream.value?.cancel(); upstream.value = nil }
             return AnyCancellable { upstream.value?.cancel() }
         }
     }
@@ -369,10 +437,16 @@ extension Publisher {
         nonisolated(unsafe) let upstream = self
         return _Pipe { receive, complete in
             let current = _State<AnyCancellable?>(nil)
+            let attempts = _State(0)
             @MainActor func attempt(_ remaining: Int) {
-                current.value = upstream._subscribeOnMain(receive) { completion in
+                attempts.value += 1
+                let mine = attempts.value
+                let token = upstream._subscribeOnMain(receive) { completion in
                     if case .failure = completion, remaining > 0 { attempt(remaining - 1) } else { complete(completion) }
                 }
+                // An attempt that failed while subscribing has already started the next one,
+                // whose token is kept (#1031).
+                if attempts.value == mine { current.value = token }
             }
             MainActor.assumeIsolated { attempt(retries) }
             return AnyCancellable { current.value?.cancel() }
@@ -451,13 +525,35 @@ extension Publisher {
     }
     public func zip<P: Publisher>(_ other: P) -> _Pipe<(Output, P.Output), Failure> where P.Failure == Failure {
         _Pipe { receive, complete in
+            // A finished side ends the stream once its waiting values are paired; a failure ends
+            // it at once, cancelling the other side, with nothing after (#1033, #1034).
             let a = _State<[Output]>([]), b = _State<[P.Output]>([])
+            let aDone = _State(false), bDone = _State(false)
             let ended = _State(false)
-            @MainActor func drain() { while !a.value.isEmpty && !b.value.isEmpty { receive((a.value.removeFirst(), b.value.removeFirst())) } }
-            @MainActor func end(_ completion: Subscribers.Completion<Failure>) { if !ended.value { ended.value = true; complete(completion) } }
-            let x = self._subscribeOnMain({ a.value.append($0); drain() }, end)
-            let y = other._subscribeOnMain({ b.value.append($0); drain() }, end)
-            return AnyCancellable { x.cancel(); y.cancel() }
+            let tokens = _State<[AnyCancellable]>([])
+            @MainActor func end(_ completion: Subscribers.Completion<Failure>) {
+                guard !ended.value else { return }
+                ended.value = true
+                a.value.removeAll(); b.value.removeAll()
+                let all = tokens.value
+                tokens.value = []
+                all.forEach { $0.cancel() }
+                complete(completion)
+            }
+            @MainActor func drain() {
+                while !ended.value, !a.value.isEmpty, !b.value.isEmpty { receive((a.value.removeFirst(), b.value.removeFirst())) }
+                if !ended.value, (aDone.value && a.value.isEmpty) || (bDone.value && b.value.isEmpty) { end(.finished) }
+            }
+            let x = self._subscribeOnMain({ if !ended.value { a.value.append($0); drain() } }) { completion in
+                if case .failure = completion { end(completion) } else { aDone.value = true; drain() }
+            }
+            if ended.value { x.cancel() } else { tokens.value.append(x) }
+            guard !ended.value else { return AnyCancellable {} }
+            let y = other._subscribeOnMain({ if !ended.value { b.value.append($0); drain() } }) { completion in
+                if case .failure = completion { end(completion) } else { bDone.value = true; drain() }
+            }
+            if ended.value { y.cancel() } else { tokens.value.append(y) }
+            return AnyCancellable { ended.value = true; tokens.value.forEach { $0.cancel() }; tokens.value = [] }
         }
     }
     public func prepend(_ elements: Output...) -> _Pipe<Output, Failure> {
@@ -566,11 +662,14 @@ extension Publisher {
         let subject = PassthroughSubject<Output, Failure>()
         let upstream = _State<AnyCancellable?>(nil)
         let count = _State(0)
+        let completed = _State(false)
         return _Pipe { receive, complete in
             let subscription = subject._subscribeOnMain(receive, complete)
             count.value += 1
-            if upstream.value == nil {
-                upstream.value = self._subscribeOnMain({ subject.send($0) }, { subject.send(completion: $0) })
+            // Once the upstream has completed, a late subscriber hears only that, and the
+            // upstream doesn't start again (#1039).
+            if upstream.value == nil, !completed.value {
+                upstream.value = self._subscribeOnMain({ subject.send($0) }, { completed.value = true; subject.send(completion: $0) })
             }
             return AnyCancellable {
                 subscription.cancel()
@@ -609,40 +708,16 @@ extension Publisher {
     /// (`for try await value in publisher.values`).
     public var values: AsyncThrowingPublisher<Self> { AsyncThrowingPublisher(self) }
 
-    /// A stream of the values: subscribed on the main actor, cancelled when the loop ends.
-    func _valueStream() -> AsyncThrowingStream<Output, any Error> {
+    /// What `values` iterates, with the publisher behind a closure the main actor runs.
+    func _valuesFeed() -> _ValuesFeed<Output, Failure> {
         nonisolated(unsafe) let publisher = self
-        return AsyncThrowingStream { continuation in
-            let subscription = _State<AnyCancellable?>(nil)
-            Task { @MainActor in
-                subscription.value = publisher._subscribeOnMain({ value in nonisolated(unsafe) let value = value; continuation.yield(value) }, { completion in
-                    switch completion {
-                    case .finished: continuation.finish()
-                    case .failure(let error): continuation.finish(throwing: error)
-                    }
-                })
-            }
-            continuation.onTermination = { _ in subscription.value?.cancel() }
-        }
+        return _ValuesFeed(policy: _demandPolicy) { receive, complete in publisher._subscribe(receive, complete) }
     }
 }
 
 extension Publisher where Failure == Never {
     /// The values as an asynchronous sequence that can't fail (`for await value in publisher.values`).
     public var values: AsyncPublisher<Self> { AsyncPublisher(self) }
-
-    func _neverValueStream() -> AsyncStream<Output> {
-        nonisolated(unsafe) let publisher = self
-        return AsyncStream { continuation in
-            let subscription = _State<AnyCancellable?>(nil)
-            Task { @MainActor in
-                subscription.value = publisher._subscribeOnMain({ value in nonisolated(unsafe) let value = value; continuation.yield(value) }, { _ in
-                    continuation.finish()
-                })
-            }
-            continuation.onTermination = { _ in subscription.value?.cancel() }
-        }
-    }
 }
 
 /// A never-failing publisher's values as an asynchronous sequence (`Publisher.values`). Each
@@ -656,14 +731,15 @@ public struct AsyncPublisher<P: Publisher>: AsyncSequence where P.Failure == Nev
     public struct Iterator: AsyncIteratorProtocol {
         public typealias Element = P.Output
         public typealias Failure = Never
-        final class Box: @unchecked Sendable {
-            var base: AsyncStream<P.Output>.Iterator
-            init(_ base: AsyncStream<P.Output>.Iterator) { self.base = base }
+        let feed: _ValuesFeed<P.Output, P.Failure>
+        public mutating func next() async -> P.Output? {
+            switch await feed.next().step {
+            case .value(let value): return value
+            case .end: return nil
+            }
         }
-        let box: Box
-        public mutating func next() async -> P.Output? { await box.base.next() }
     }
-    public func makeAsyncIterator() -> Iterator { Iterator(box: .init(publisher._neverValueStream().makeAsyncIterator())) }
+    public func makeAsyncIterator() -> Iterator { Iterator(feed: publisher._valuesFeed()) }
 }
 
 /// A publisher's values as an asynchronous sequence that throws the publisher's failure
@@ -677,14 +753,127 @@ public struct AsyncThrowingPublisher<P: Publisher>: AsyncSequence {
     public struct Iterator: AsyncIteratorProtocol {
         public typealias Element = P.Output
         public typealias Failure = any Error
-        final class Box: @unchecked Sendable {
-            var base: AsyncThrowingStream<P.Output, any Error>.Iterator
-            init(_ base: AsyncThrowingStream<P.Output, any Error>.Iterator) { self.base = base }
+        let feed: _ValuesFeed<P.Output, P.Failure>
+        public mutating func next() async throws -> P.Output? {
+            switch await feed.next().step {
+            case .value(let value): return value
+            case .end(.finished?), .end(nil): return nil
+            case .end(.failure(let error)?): throw error
+            }
         }
-        let box: Box
-        public mutating func next() async throws -> P.Output? { try await box.base.next() }
     }
-    public func makeAsyncIterator() -> Iterator { Iterator(box: .init(publisher._valueStream().makeAsyncIterator())) }
+    public func makeAsyncIterator() -> Iterator { Iterator(feed: publisher._valuesFeed()) }
+}
+
+/// What `Publisher.values` iterates: a subscriber that asks for one value each time the loop
+/// asks for the next, as Combine's does. A subject's values sent while the loop isn't waiting
+/// go by the subject's own rule for values nobody asked for (a `PassthroughSubject` drops them,
+/// a `CurrentValueSubject` keeps the newest until a finish), and a sequence's are held (#1036).
+/// It subscribes when the loop first asks; ending the loop or its task cancels it.
+final class _ValuesFeed<Output, Failure: Error>: @unchecked Sendable {
+    /// A value or the end, handed across to the loop's task.
+    struct Next: @unchecked Sendable {
+        enum Step {
+            case value(Output)
+            /// The completion, or nil when the task was cancelled.
+            case end(Subscribers.Completion<Failure>?)
+        }
+        let step: Step
+    }
+
+    typealias Subscribe = @MainActor (@escaping @MainActor (Output) -> Void,
+                                      @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable
+    private let policy: _DemandPolicy
+    private let subscribe: Subscribe
+    private var bridge: _DemandBridge<Output, Failure>?
+    private var waiting: CheckedContinuation<Next, Never>?
+    private var delivered: [Output] = []
+    private var completion: Subscribers.Completion<Failure>?
+    private var over = false
+    private var cancelled = false
+
+    init(policy: _DemandPolicy, subscribe: @escaping Subscribe) {
+        self.policy = policy
+        self.subscribe = subscribe
+    }
+
+    deinit {
+        // The loop may end on any thread; the subscription is cancelled on the main actor.
+        guard let bridge else { return }
+        Task { @MainActor in bridge.cancel() }
+    }
+
+    /// The next value or the end; the work is done on the main actor, where the publisher's
+    /// state changes.
+    func next() async -> Next {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Next, Never>) in
+                Task { @MainActor in self.ask(continuation) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancelWaiting() }
+        }
+    }
+
+    @MainActor private func ask(_ continuation: CheckedContinuation<Next, Never>) {
+        if !delivered.isEmpty { return continuation.resume(returning: Next(step: .value(delivered.removeFirst()))) }
+        if cancelled { return continuation.resume(returning: stop()) }
+        if over { return continuation.resume(returning: Next(step: .end(completion))) }
+        if bridge == nil {
+            let bridge = _DemandBridge<Output, Failure>(
+                policy: policy,
+                receive: { [weak self] value in
+                    nonisolated(unsafe) let value = value
+                    MainActor.assumeIsolated { self?.deliver(value) }
+                    return .none
+                },
+                complete: { [weak self] completion in
+                    nonisolated(unsafe) let completion = completion
+                    MainActor.assumeIsolated { self?.end(completion) }
+                })
+            self.bridge = bridge
+            let subscribe = self.subscribe
+            bridge.start { subscribe($0, $1) }
+            // A finished subject tells a new subscriber at once.
+            if over { return continuation.resume(returning: Next(step: .end(completion))) }
+        }
+        waiting = continuation
+        bridge?.request(.max(1))
+    }
+
+    @MainActor private func cancelWaiting() {
+        cancelled = true
+        guard let waiting else { return }
+        self.waiting = nil
+        waiting.resume(returning: stop())
+    }
+
+    @MainActor private func deliver(_ value: Output) {
+        if let waiting {
+            self.waiting = nil
+            waiting.resume(returning: Next(step: .value(value)))
+        } else {
+            delivered.append(value)
+        }
+    }
+
+    @MainActor private func end(_ completion: Subscribers.Completion<Failure>) {
+        self.completion = completion
+        over = true
+        bridge = nil
+        if let waiting {
+            self.waiting = nil
+            waiting.resume(returning: Next(step: .end(completion)))
+        }
+    }
+
+    @MainActor private func stop() -> Next {
+        over = true
+        completion = nil
+        bridge?.cancel()
+        bridge = nil
+        return Next(step: .end(nil))
+    }
 }
 
 // MARK: - Publishers
@@ -753,17 +942,27 @@ public enum Publishers {
             return _Pipe { receive, complete in
                 let remaining = _State(publishers.count)
                 let ended = _State(false)
-                let subscriptions = publishers.map { publisher in
-                    publisher._subscribeOnMain(receive) { completion in
+                let tokens = _State<[AnyCancellable]>([])
+                // A failure cancels the other inputs before it is passed on, and nothing follows
+                // it (#1034).
+                @MainActor func stopAll() {
+                    let all = tokens.value
+                    tokens.value = []
+                    all.forEach { $0.cancel() }
+                }
+                for publisher in publishers {
+                    if ended.value { break }
+                    let token = publisher._subscribeOnMain({ if !ended.value { receive($0) } }) { completion in
                         guard !ended.value else { return }
                         switch completion {
-                        case .failure: ended.value = true; complete(completion)
+                        case .failure: ended.value = true; stopAll(); complete(completion)
                         case .finished: remaining.value -= 1; if remaining.value == 0 { ended.value = true; complete(.finished) }
                         }
                     }
+                    if ended.value { token.cancel() } else { tokens.value.append(token) }
                 }
                 if publishers.isEmpty { MainActor.assumeIsolated { complete(.finished) } }
-                return AnyCancellable { subscriptions.forEach { $0.cancel() } }
+                return AnyCancellable { ended.value = true; tokens.value.forEach { $0.cancel() }; tokens.value = [] }
             }
         }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
@@ -783,17 +982,27 @@ public enum Publishers {
             _Pipe { receive, complete in
                 let latestA = _State<A.Output?>(nil), latestB = _State<B.Output?>(nil)
                 let remaining = _State(2), ended = _State(false)
-                @MainActor func emit() { if let x = latestA.value, let y = latestB.value { receive((x, y)) } }
+                let tokens = _State<[AnyCancellable]>([])
+                @MainActor func emit() { if !ended.value, let x = latestA.value, let y = latestB.value { receive((x, y)) } }
                 @MainActor func end(_ completion: Subscribers.Completion<Failure>) {
                     guard !ended.value else { return }
                     switch completion {
-                    case .failure: ended.value = true; complete(completion)
+                    case .failure:
+                        // The other input is cancelled before the failure is passed on (#1034).
+                        ended.value = true
+                        let all = tokens.value
+                        tokens.value = []
+                        all.forEach { $0.cancel() }
+                        complete(completion)
                     case .finished: remaining.value -= 1; if remaining.value == 0 { ended.value = true; complete(.finished) }
                     }
                 }
-                let x = a._subscribeOnMain({ latestA.value = $0; emit() }, end)
-                let y = b._subscribeOnMain({ latestB.value = $0; emit() }, end)
-                return AnyCancellable { x.cancel(); y.cancel() }
+                let x = a._subscribeOnMain({ if !ended.value { latestA.value = $0; emit() } }, end)
+                if ended.value { x.cancel(); return AnyCancellable {} }
+                tokens.value.append(x)
+                let y = b._subscribeOnMain({ if !ended.value { latestB.value = $0; emit() } }, end)
+                if ended.value { y.cancel() } else { tokens.value.append(y) }
+                return AnyCancellable { ended.value = true; tokens.value.forEach { $0.cancel() }; tokens.value = [] }
             }
         }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
@@ -998,9 +1207,17 @@ public enum Publishers {
         public init(sequence: Elements) { self.sequence = sequence }
         @MainActor public func _subscribe(_ receive: @escaping @MainActor (Output) -> Void,
                                           _ complete: @escaping @MainActor (Subscribers.Completion<Failure>) -> Void) -> AnyCancellable {
-            for element in sequence { receive(element) }
-            complete(.finished)
-            return AnyCancellable {}
+            // A downstream that has seen enough stops the loop through `_SynchronousSources`,
+            // as its token doesn't exist yet (#1038).
+            let stopped = _State(false)
+            _SynchronousSources.running.append(stopped)
+            defer { _SynchronousSources.running.removeLast() }
+            for element in sequence {
+                if stopped.value { break }
+                receive(element)
+            }
+            if !stopped.value { complete(.finished) }
+            return AnyCancellable { stopped.value = true }
         }
     }
 

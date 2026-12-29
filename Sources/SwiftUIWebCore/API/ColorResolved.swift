@@ -96,10 +96,15 @@ extension Color {
     }
 
     /// The colour's components in `environment`: its appearance, accent and asset catalog.
+    /// A Display P3 or linear colour outside sRGB's gamut keeps its extended components, as
+    /// `Resolved(colorSpace:red:green:blue:opacity:)` gives them (#1132).
     /// Disfavoured, so code in this package that resolves to `RGBA` keeps doing so.
     @_disfavoredOverload
     public func resolve(in environment: EnvironmentValues) -> Resolved {
-        Resolved(resolve(in: environment) as RGBA)
+        if case let .extended(r, g, b, a) = storage {
+            return Resolved(red: Float(r), green: Float(g), blue: Float(b), opacity: Float(a * opacityMultiplier))
+        }
+        return Resolved(resolve(in: environment) as RGBA)
     }
 }
 

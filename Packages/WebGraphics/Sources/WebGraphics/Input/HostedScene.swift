@@ -100,6 +100,9 @@ public protocol HostedScene: AnyObject {
     /// A pinch from a trackpad or two touches: `scale` and `rotation` (radians, clockwise) are
     /// cumulative since `began`; `point` is the pinch's centre.
     func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double)
+    /// The same, saying whether two fingers on the screen make it (`directTouch`) or a
+    /// trackpad does (false), for gestures limited to some input kinds.
+    func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, directTouch: Bool)
     /// A key press; returns whether the scene consumed it.
     func keyDown(_ event: KeyEvent) -> Bool
     /// A key release (`onKeyPress` up phases); returns whether the scene consumed it.
@@ -345,6 +348,9 @@ extension HostedScene {
     public func fontsDidLoad() {}
     public func symbolMetricsDidLoad(_ table: [String: [Double]]) {}
     public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double) {}
+    public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double, directTouch: Bool) {
+        pinch(phase, scale: scale, rotation: rotation, at: point, time: time)
+    }
     public func keyUp(_ event: KeyEvent) -> Bool { false }
     public func pointerModifiersChanged(_ modifiers: EventModifiers) {}
     public func performAccessibilityAction(semanticsIdentifier: Int, name: String) {}
