@@ -148,7 +148,7 @@ caret after the text stands at the right edge, one before it at the left. A care
 20th of 39 characters from the start stood about 9 before the right edge; ours keeps 9 pt of the
 text after the caret in sight from that one place, and scrolls no further than it must.
 
-`ios/search/long` has a step, `settled`, that changes nothing. The first picture is taken while
+`ios/search/long` has a step, `settled`, that only filters the list behind the field. The first picture is taken while
 UIKit is still fading the clear circle in: seven captures of it showed anything from no circle to a
 whole one and differed nowhere else. The finished field agreed in all four captures that had an idle
 step. The fixture's presented step was left out: five captures of it never agreed, in the list as

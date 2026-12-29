@@ -63,35 +63,11 @@
           "x" : 0,
           "y" : 0
         },
-        "row-Apple" : {
-          "height" : 24.5,
-          "width" : 44.5,
-          "x" : 36,
-          "y" : 132.25
-        },
         "row-Banana" : {
           "height" : 24.5,
           "width" : 57,
           "x" : 36,
-          "y" : 188.25
-        },
-        "row-Cherry" : {
-          "height" : 24.5,
-          "width" : 52,
-          "x" : 36,
-          "y" : 244.25
-        },
-        "row-Date" : {
-          "height" : 24.5,
-          "width" : 36,
-          "x" : 36,
-          "y" : 300.25
-        },
-        "row-Elderberry" : {
-          "height" : 24.5,
-          "width" : 79.5,
-          "x" : 36,
-          "y" : 356.25
+          "y" : 132.25
         }
       },
       "name" : "settled"
