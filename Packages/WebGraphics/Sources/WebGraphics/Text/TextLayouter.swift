@@ -389,7 +389,7 @@ public struct TextLayouter {
             // for the last baseline, 2 × 20.31 + 18.31 = 58.93 → 59 tall; asked of SwiftUI for
             // eight fonts, five spacings and two to seven lines, macOS 27.0.1).
             let scaledStyle = true
-            let ownHeight = lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0
+            let ownHeight = lineMetrics.map { $0.lastLineHeight > 0 ? $0.lastLineHeight : $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0
             var unroundedHeight = max(lineHeight > halfUp(ownHeight) ? lineHeight : ownHeight, inlineHeight)
             var baseline = lineMetrics.map(\.baseline).max() ?? 0
             var pitch = lineMetrics.map { $0.pitch(lineSpacing: options.lineSpacing) }.max() ?? 0

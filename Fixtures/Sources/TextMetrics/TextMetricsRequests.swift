@@ -356,6 +356,10 @@ public enum TextMetricsRequests {
         for item in TextFixtures.lineStackCases {
             requests.append(TextMetricRequest(Array(repeating: "Hxg", count: item.2).joined(separator: "\n"), .style(item.1), options: .init(lineSpacing: item.3)))
         }
+        // text/design-lines: the same in the serif design and with a weight.
+        for item in TextFixtures.designLineCases {
+            requests.append(TextMetricRequest(Array(repeating: "Hxg", count: item.4).joined(separator: "\n"), .style(item.1, weight: item.3 ? "bold" : nil, design: item.2), options: .init(lineSpacing: item.5)))
+        }
         // textfield/vertical (a 200 pt field: 188 inside the bezel, 200 plain) and textfield/formatted.
         requests.append(TextMetricRequest(fixtureFieldNote, defaultFont))
         for width: CGFloat in [188, 200] {

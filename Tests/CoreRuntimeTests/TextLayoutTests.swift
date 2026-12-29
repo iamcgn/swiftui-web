@@ -262,6 +262,29 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(abs(below(15, .caption, 12) - 9.942) < 0.001)
     }
 
+    @Test func designAndWeightLinesStack() {
+        // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
+        let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })
+        func lines(_ font: ResolvedFont, _ count: Int, spacing: CGFloat) -> [CGFloat] {
+            var o = TextLayoutOptions(); o.lineSpacing = spacing
+            let l = lay.layout([StyledRun(Array(repeating: "Hxg", count: count).joined(separator: "\n"), font: font)], options: o, width: 1000)
+            return [l.size.height, l.lines.first!.baseline, l.lines.last!.baseline]
+        }
+        func style(_ s: FontTextStyle, _ size: CGFloat, _ family: String = "system", bold: Bool = false) -> ResolvedFont {
+            var f = ResolvedFont(family: family, size: size, weight: bold ? .bold : .regular, italic: false, textStyle: s); f.weightOverridden = bold; return f
+        }
+        // The last line of a whole-point style counts by its rounded height.
+        #expect(lines(style(.title3, 15), 2, spacing: 3.5) == [47.5, 17, 42.5])
+        #expect(lines(style(.title3, 15, bold: true), 5, spacing: 0) == [119, 17, 113])
+        // New York.
+        #expect(lines(style(.body, 13, "system-serif"), 5, spacing: 2) == [101.5, 14, 96.5])
+        #expect(lines(style(.largeTitle, 26, "system-serif"), 2, spacing: 0) == [77.5, 28, 67])
+        #expect(lines(style(.title, 22, "system-serif"), 5, spacing: 2) == [173.5, 25, 165])
+        #expect(lines(style(.title3, 15, "system-serif"), 3, spacing: 0) == [70, 16, 64])
+        #expect(lines(style(.caption, 10, "system-serif"), 5, spacing: 2) == [83, 11, 79])
+        #expect(lines(ResolvedFont(family: "system-serif", size: 24, weight: .regular, italic: false, textStyle: nil), 5, spacing: 2) == [153, 23, 147])
+    }
+
     @Test func laterLinesStackUnrounded() {
         // Asked of SwiftUI (macOS 27.0.1; Docs/elements/Text.md, "Lines after the first").
         let lay = TextLayouter(measure: { text, font in CGFloat(text.count) * font.size * 0.5 }, metrics: { SystemFontMetricsTables.systemFontMetrics(for: $0) })

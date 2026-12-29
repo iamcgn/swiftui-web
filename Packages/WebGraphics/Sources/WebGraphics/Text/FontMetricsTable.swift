@@ -31,6 +31,8 @@ public struct SystemFontMetrics: Sendable, Equatable {
     /// largest of each before rounding.
     public var exactAscent: CGFloat = 0
     public var exactDescent: CGFloat = 0
+    /// The height the last of several lines counts by, where it is not the unrounded line.
+    public var lastLineHeight: CGFloat = 0
 
     public init(lineHeight: CGFloat, baseline: CGFloat, spacingBelow: CGFloat, spacingAbove: CGFloat, textToText: CGFloat,
                 linePitch: CGFloat? = nil, unroundedLineHeight: CGFloat? = nil, capHeight: CGFloat = 0,
@@ -133,7 +135,13 @@ public enum SystemFontMetricsTables {
                 metrics.exactDescent = 0.2412109375 * font.size
             }
         }
-        if font.family == "system-serif", font.textStyle == nil, font.shrunkStyle == nil, font.profile != "iOS", let serif = macOSSerifPointSizeLines[font.size] {
+        if font.family == "system-serif", font.textStyle == nil, font.shrunkStyle == nil, font.profile != "iOS", font.size > 0 {
+            // New York at a point size: the system font's rule with its own ascent (0.9521 of
+            // the size) and descent (0.2412): 11, 13, 17, 24 and 26 pt are 13, 16, 21, 29 and 31
+            // tall on baselines 10, 12, 16, 23 and 25, and lines stack by the whole height.
+            let baseline = (0.9521484375 * font.size).rounded()
+            let descent = 0.2412109375 * font.size
+            let serif = macOSSerifPointSizeLines[font.size] ?? (baseline + (font.size > 21 ? descent.rounded() : (descent - 1e-6).rounded(.up)), baseline)
             metrics.lineHeight = serif.lineHeight
             metrics.baseline = serif.baseline
             metrics.linePitch = serif.lineHeight
@@ -217,6 +225,13 @@ public enum SystemFontMetricsTables {
         return face.line - face.ascents[min(max(Int((CGFloat(font.weight.value) / 100).rounded()) - 1, 0), face.ascents.count - 1)]
     }
 
+    /// Core Text's leading of the serif design at each Mac text style's own size.
+    static let macOSSerifStyleLeadings: [FontTextStyle: CGFloat] = [
+        .largeTitle: 0.9726562500000018, .title: -0.25390624999999867, .title2: 1.712890625000001, .title3: 2.099609374999999,
+        .headline: 0.4863281250000009, .subheadline: 0.8730468749999998, .body: 0.4863281250000009, .callout: 0.6796875,
+        .footnote: 1.0664062500000004, .caption: 1.0664062500000004, .caption2: 1.0664062500000004,
+    ]
+
     /// An iPhone text style's first baseline and line as fractions of its size, fitted to 32
     /// shrunk sizes per style (`minimumScaleFactor`, iOS 27.2 simulator, two captures,
     /// 2026-12-29): every measured size agrees with one pair. Regular weights only.
@@ -288,13 +303,20 @@ public enum SystemFontMetricsTables {
             if font.sizeCategory == nil, font.weightOverridden, let face = weightOverrides[style]?[font.weight.value] {
                 metrics.lineHeight = face.lineHeight
                 metrics.baseline = face.baseline
-                metrics.linePitch = face.lineHeight.rounded(.up)
+                // A Mac's weight keeps the style's pitch where that is larger (bold title3: lines
+                // 24 apart, the last 23 tall).
+                metrics.linePitch = iOS ? face.lineHeight.rounded(.up) : max(metrics.linePitch, face.lineHeight.rounded(.up))
                 metrics.unroundedLineHeight = face.lineHeight
             }
             // Core Text's ascent plus descent is the unrounded line (the measured table holds it
             // to a 24th of a point: 25 for title2, which is 25.0215).
             if !iOS, font.sizeCategory == nil, font.family == "system" || font.family == "system-rounded", let face = Self.macOSTextStyleFaces[style] {
+                // Where the baseline is the ascent rounded up (up to 21 pt), the line is whole
+                // points and the last line of several counts by it: two title3 lines with
+                // 3.5 pt spacing are 25.17 + 22 = 47.17 → 47.5, and bold ones 24 + 23 = 47.
+                let ascent = face.ascents[min(max(Int((CGFloat(font.weight.value) / 100).rounded()) - 1, 0), face.ascents.count - 1)]
                 metrics.unroundedLineHeight = face.line
+                if face.size <= 21, ascent < ascent.rounded() { metrics.lastLineHeight = metrics.lineHeight }
             }
             // The monospaced design's line is taller at some styles (text-metrics.json fonts:
             // `style:title3:monospaced` 23 on a 24 pitch where the default is 22; measured 2026-10-03).
@@ -302,6 +324,21 @@ public enum SystemFontMetricsTables {
                 metrics.lineHeight = mono.lineHeight
                 metrics.linePitch = mono.linePitch
                 metrics.unroundedLineHeight = mono.unrounded
+            }
+            // The serif design at a style's own size has New York's line: the same rounding as a
+            // shrunk style's, lines a pitch of ascent, descent and leading apart, and line
+            // spacing in place of the leading; a negative leading (title) comes off the line
+            // that spacing adds to (asked of SwiftUI for eight styles, three spacings and two
+            // to five lines, macOS 27.0.1).
+            if !iOS, font.sizeCategory == nil, font.family == "system-serif", let face = Self.macOSTextStyleDesignFaces["system-serif"]?[style],
+               let leading = Self.macOSSerifStyleLeadings[style] {
+                let baseline = face.ascent.rounded()
+                let whole = font.size <= 21 && face.ascent < baseline
+                metrics.baseline = baseline
+                metrics.lineHeight = whole ? baseline + (face.line - face.ascent - 1e-6).rounded(.up) : ((face.line * 2 - 1e-6).rounded(.up) / 2)
+                metrics.linePitch = face.line + leading
+                metrics.unroundedLineHeight = face.line + min(leading, 0)
+                metrics.lastLineHeight = whole ? metrics.lineHeight : face.line
             }
             return metrics
         }

@@ -140,6 +140,31 @@ title2) and four agree; title2 with two lines is 67 there and 66.5 here, because
 unrounded title2 line (32.25) is a little short. Not measured: serif and monospaced styles,
 other iOS styles.
 
+**Designs and weights** (macOS 27.0.1, asked of SwiftUI's layout: eight styles in four designs,
+regular and bold, and four point sizes per design, spacings 0, 2 and 3.5, two, three and five
+lines: 720 cases, 711 agree; 139 differed before):
+
+- A style whose line is whole points because its ascent was rounded up (title3; see "The line
+  of a shrunk text style") ends by that rounded height: two title3 lines with 3.5 pt spacing
+  are 25.17 + 22 = 47.17 → 47.5, not 46.83 → 47.
+- A weight with a taller line keeps the style's pitch: bold title3 lines are 24 apart and the
+  last 23 tall (five lines 119).
+- The serif design at a style's own size has New York's ascent, descent and leading: the
+  baseline is the ascent rounded (large title 28, where the default design's is 29), lines are
+  ascent + descent + leading apart (body 18.51 + 0.49 = 19), line spacing takes the leading's
+  place (body with 2 pt: 20.51), and a negative leading (title, −0.25) comes off the line that
+  spacing adds to (33 + 2 = 35 apart).
+- The serif design at a point size follows the system font's rule with New York's ascent
+  (0.9521 of the size) and descent (0.2412): 24 pt is 29 tall on a baseline of 23, lines 29
+  apart.
+
+`text/design-lines` holds eight of them (captured twice, identical). Known difference, nine
+cases: serif subheadline with no spacing and bold monospaced caption and footnote, where
+ascent + descent + leading is a whole number in exact arithmetic (17, 16) and a hair above it
+in Core Text's floating point, so SwiftUI rounds the baselines up a half point more than we
+do. Not measured: title2, callout and caption2 in the serif design, bold other than title3
+with a weight override, the designs on iOS.
+
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 
 A `Text` proposed less height than its lines need keeps `floor(height / line pitch)` lines, at

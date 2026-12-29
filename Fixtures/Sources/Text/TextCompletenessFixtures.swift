@@ -177,6 +177,31 @@ extension TextFixtures {
         }
     }
 
+    /// Lines after the first in the serif design and with a weight: New York's pitch is its
+    /// ascent, descent and leading, and a whole-point line (title3) ends by its rounded height.
+    /// (name, style, design, bold, lines, spacing)
+    public static let designLineCases: [(String, String, String, Bool, Int, CGFloat)] = [
+        ("serifBody5s2", "body", "serif", false, 5, 2), ("serifLarge2", "largeTitle", "serif", false, 2, 0), ("serifTitle3s2", "title", "serif", false, 3, 2),
+        ("serifTitle3x3", "title3", "serif", false, 3, 0), ("serifCaption5s2", "caption", "serif", false, 5, 2),
+        ("title3s3", "title3", "default", false, 2, 3.5), ("title3bold5", "title3", "default", true, 5, 0), ("monoBody3s2", "body", "monospaced", false, 3, 2),
+    ]
+    static func designLineFont(_ style: String, _ design: String, _ bold: Bool) -> Font {
+        let textStyle: Font.TextStyle = style == "largeTitle" ? .largeTitle : style == "title" ? .title : style == "title3" ? .title3 : style == "caption" ? .caption : .body
+        let fontDesign: Font.Design = design == "serif" ? .serif : design == "monospaced" ? .monospaced : .default
+        return .system(textStyle, design: fontDesign, weight: bold ? .bold : nil)
+    }
+    public static let designLines = Fixture("text/design-lines", size: CGSize(width: 420, height: 300)) {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(Array(designLineCases.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .lastTextBaseline, spacing: 2) {
+                    Text(lineStackText(item.4)).font(designLineFont(item.1, item.2, item.3)).lineSpacing(item.5).probe(item.0)
+                    Color.red.frame(width: 4, height: 4).probe(item.0 + "Box")
+                }
+                .background(Color.yellow.opacity(0.3))
+            }
+        }
+    }
+
     /// Stack distances around a text of several fonts: the font with the lowest baseline gives
     /// them, moved by the deepest descent (caption with 13 pt: 8.818 below, 5.409 above).
     public static let mixedSpacing = Fixture("text/mixed-spacing", size: CGSize(width: 420, height: 300)) {
@@ -200,7 +225,7 @@ extension TextFixtures {
         }
     }
 
-    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines, lineStack, mixedSpacing]
+    public static let completeness: [Fixture] = [fit, concatenation, lineLimit, truncation, alignment, lineSpacing, paragraphs, baselineWrapped, fitSizes, mixedLines, lineStack, mixedSpacing, designLines]
 
     /// `minimumScaleFactor` and `allowsTightening`: the sample shrunk into narrowing frames at
     /// two factors, with and without a line limit, a title, and tightening alone and combined.

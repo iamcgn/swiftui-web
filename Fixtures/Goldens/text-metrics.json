@@ -480,6 +480,30 @@
       "lastBaseline" : 71,
       "width" : 0
     },
+    "style:body:monospaced|;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 59,
+      "lastBaseline" : 55,
+      "width" : 24.5
+    },
+    "style:body:monospaced|0.0;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 181,
+      "lastBaseline" : 176.5,
+      "width" : 0
+    },
+    "style:body:serif|;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 101.5,
+      "lastBaseline" : 96.5,
+      "width" : 25
+    },
+    "style:body:serif|0.0;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 306.5,
+      "lastBaseline" : 301.5,
+      "width" : 0
+    },
     "style:body:w400||Footer" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -6120,6 +6144,18 @@
       "lastBaseline" : 103,
       "width" : 0
     },
+    "style:caption:serif|;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 83,
+      "lastBaseline" : 79,
+      "width" : 19.5
+    },
+    "style:caption:serif|0.0;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 11,
+      "height" : 252.5,
+      "lastBaseline" : 248.5,
+      "width" : 0
+    },
     "style:caption:w400||Apple" : {
       "firstBaseline" : 11,
       "height" : 15,
@@ -10152,6 +10188,18 @@
       "lastBaseline" : 380,
       "width" : 0
     },
+    "style:largeTitle:serif||Hxg\nHxg" : {
+      "firstBaseline" : 28,
+      "height" : 77.5,
+      "lastBaseline" : 67,
+      "width" : 47
+    },
+    "style:largeTitle:serif|0.0|Hxg\nHxg" : {
+      "firstBaseline" : 28,
+      "height" : 233.5,
+      "lastBaseline" : 223,
+      "width" : 0
+    },
     "style:largeTitle:w500||Bold" : {
       "firstBaseline" : 29,
       "height" : 38,
@@ -11964,6 +12012,18 @@
       "lastBaseline" : 190,
       "width" : 0
     },
+    "style:title:serif|;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 103.5,
+      "lastBaseline" : 95,
+      "width" : 40.5
+    },
+    "style:title:serif|0.0;s2.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 25,
+      "height" : 313.5,
+      "lastBaseline" : 305,
+      "width" : 0
+    },
     "style:title:w500||Bold" : {
       "firstBaseline" : 25,
       "height" : 33,
@@ -12912,6 +12972,18 @@
       "lastBaseline" : 89,
       "width" : 0
     },
+    "style:title3:serif||Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 16,
+      "height" : 70,
+      "lastBaseline" : 64,
+      "width" : 28.5
+    },
+    "style:title3:serif|0.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 16,
+      "height" : 214,
+      "lastBaseline" : 208,
+      "width" : 0
+    },
     "style:title3:w500||Account" : {
       "firstBaseline" : 17,
       "height" : 23,
@@ -13254,6 +13326,12 @@
       "lastBaseline" : 17,
       "width" : 38
     },
+    "style:title3:w700||Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 119,
+      "lastBaseline" : 113,
+      "width" : 29
+    },
     "style:title3:w700||Name" : {
       "firstBaseline" : 17,
       "height" : 23,
@@ -13356,6 +13434,12 @@
       "lastBaseline" : 113,
       "width" : 0
     },
+    "style:title3:w700|0.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 359,
+      "lastBaseline" : 353,
+      "width" : 0
+    },
     "style:title3:w700|0.0|Name" : {
       "firstBaseline" : 17,
       "height" : 95,
@@ -13427,6 +13511,12 @@
       "height" : 95,
       "lastBaseline" : 89,
       "width" : 0
+    },
+    "style:title3|;s3.5|Hxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 47.5,
+      "lastBaseline" : 42.5,
+      "width" : 27.5
     },
     "style:title3|;sc2|Hello" : {
       "firstBaseline" : 17,
@@ -13565,6 +13655,12 @@
       "height" : 22,
       "lastBaseline" : 17,
       "width" : 51
+    },
+    "style:title3|0.0;s3.5|Hxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 148,
+      "lastBaseline" : 143,
+      "width" : 0
     },
     "style:title3|0.0;sc2|Hello" : {
       "firstBaseline" : 17,
@@ -26680,6 +26776,34 @@
       "unroundedLineHeight" : 18.333333333333329,
       "xHeight" : 6.8427734375
     },
+    "style:body:monospaced" : {
+      "capHeight" : 9.15966796875,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 18.5,
+      "linePitch" : 19,
+      "spacingAbove" : 6.2692070671253646,
+      "spacingBelow" : 11.15087890625,
+      "textToText" : 1,
+      "underlinePosition" : -1.26953125,
+      "underlineThickness" : 0.634765625,
+      "unroundedLineHeight" : 18.333333333333329,
+      "xHeight" : 6.87451171875
+    },
+    "style:body:serif" : {
+      "capHeight" : 9.166015625,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 19,
+      "linePitch" : 19,
+      "spacingAbove" : 6.6746655598627846,
+      "spacingBelow" : 11.34765625,
+      "textToText" : 0.5,
+      "underlinePosition" : -1.5096891522407532,
+      "underlineThickness" : 0.59817168116569519,
+      "unroundedLineHeight" : 18.541666666666671,
+      "xHeight" : 6.296875
+    },
     "style:body:w400" : {
       "capHeight" : 9.15966796875,
       "horizontalTextToText" : 8,
@@ -26917,6 +27041,20 @@
       "underlineThickness" : 0.5859375,
       "unroundedLineHeight" : 14.791666666666671,
       "xHeight" : 5.263671875
+    },
+    "style:caption:serif" : {
+      "capHeight" : 7.05078125,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 15,
+      "linePitch" : 16,
+      "spacingAbove" : 5.2707029086096462,
+      "spacingBelow" : 9.3828125,
+      "textToText" : 1.5,
+      "underlinePosition" : -1.162109375,
+      "underlineThickness" : 0.4638671875,
+      "unroundedLineHeight" : 14.958333333333329,
+      "xHeight" : 4.8876953125
     },
     "style:caption:w400" : {
       "capHeight" : 7.0458984375,
@@ -27394,6 +27532,20 @@
       "unroundedLineHeight" : 37.625,
       "xHeight" : 13.2412109375
     },
+    "style:largeTitle:serif" : {
+      "capHeight" : 18.33203125,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 38.5,
+      "linePitch" : 39,
+      "spacingAbove" : 13.601829143425299,
+      "spacingBelow" : 23.6953125,
+      "textToText" : 1,
+      "underlinePosition" : -2.9940915107727051,
+      "underlineThickness" : 1.0797431468963623,
+      "unroundedLineHeight" : 38,
+      "xHeight" : 11.1845703125
+    },
     "style:largeTitle:w500" : {
       "capHeight" : 18.3193359375,
       "horizontalTextToText" : 8,
@@ -27604,6 +27756,20 @@
       "unroundedLineHeight" : 32.916666666666671,
       "xHeight" : 11.365234375
     },
+    "style:title:serif" : {
+      "capHeight" : 15.51171875,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 33.5,
+      "linePitch" : 33,
+      "spacingAbove" : 11.896545608421114,
+      "spacingBelow" : 21.2421875,
+      "textToText" : 0,
+      "underlinePosition" : -2.5393983125686646,
+      "underlineThickness" : 0.94100159406661987,
+      "unroundedLineHeight" : 33,
+      "xHeight" : 9.796875
+    },
     "style:title:w500" : {
       "capHeight" : 15.5009765625,
       "horizontalTextToText" : 8,
@@ -27785,6 +27951,20 @@
       "underlineThickness" : 0.732421875,
       "unroundedLineHeight" : 21.666666666666671,
       "xHeight" : 7.93212890625
+    },
+    "style:title3:serif" : {
+      "capHeight" : 10.576171875,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 22,
+      "linePitch" : 24,
+      "spacingAbove" : 8.0298053510646064,
+      "spacingBelow" : 13.82421875,
+      "textToText" : 2.5,
+      "underlinePosition" : -1.7395108938217163,
+      "underlineThickness" : 0.67895561456680298,
+      "unroundedLineHeight" : 21.916666666666671,
+      "xHeight" : 7.12646484375
     },
     "style:title3:w500" : {
       "capHeight" : 10.56884765625,
