@@ -82,7 +82,18 @@ public func withTransaction<Result>(
     let previous = Transaction._current
     Transaction._current = transaction
     defer { Transaction._current = previous }
-    return try body()
+    let result = try body()
+    // A completion no view claimed animates nothing: it runs on the next turn, both criteria
+    // alike (#1028). One that came in from an enclosing transaction is that one's to settle.
+    if !transaction._completions.isEmpty {
+        let inherited = (previous?._completions ?? []).map { ObjectIdentifier($0) }
+        for entry in transaction._completions where !entry.claimed && !inherited.contains(ObjectIdentifier(entry)) {
+            entry.claimed = true
+            nonisolated(unsafe) let completion = entry.completion
+            Task { @MainActor in completion() }
+        }
+    }
+    return result
 }
 
 /// Executes a closure with one value of the current transaction set.
