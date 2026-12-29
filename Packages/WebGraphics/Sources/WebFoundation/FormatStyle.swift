@@ -692,19 +692,33 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
 public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryInteger {
     package let core: _NumberFormatting
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let numeral = core.parseNumeral(value), var number = Double(numeral.digits), number.isFinite else { throw FormatParseError(text: value) }
+        guard let numeral = core.parseNumeral(value) else { throw FormatParseError(text: value) }
+        let digits = numeral.digits
+        // Whole digits are read exactly, before any Double could round them (#1449): every
+        // 64-bit value, Int64.min and UInt64.max included; past the type's range throws.
+        if !numeral.inPercent || core.style == .percent, !digits.isEmpty, digits.count <= 20, digits.allSatisfy({ $0.isASCII && $0.isNumber }) {
+            var magnitude: UInt64 = 0
+            for digit in digits {
+                let (times, overflowA) = magnitude.multipliedReportingOverflow(by: 10)
+                let (sum, overflowB) = times.addingReportingOverflow(UInt64(digit.wholeNumberValue!))
+                guard !overflowA, !overflowB else { throw FormatParseError(text: value) }
+                magnitude = sum
+            }
+            if numeral.negative {
+                guard magnitude <= UInt64(Int64.max) + 1, let result = Format.FormatInput(exactly: Int64(bitPattern: 0 &- magnitude)) else {
+                    throw FormatParseError(text: value)
+                }
+                return result
+            }
+            guard let result = Format.FormatInput(exactly: magnitude) else { throw FormatParseError(text: value) }
+            return result
+        }
+        guard var number = Double(digits), number.isFinite else { throw FormatParseError(text: value) }
         if numeral.negative { number = -number }
         // An integer percentage is in percent as written ("25%" is 25); a percent sign after a
         // plain integer's digits takes the hundredth, as the other styles do.
         if numeral.inPercent, core.style != .percent { number /= 100 }
         guard let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
-        // Past 15 digits a Double rounds; build a 64-bit integer from the digits themselves.
-        let digits = numeral.digits
-        if !numeral.inPercent || core.style == .percent, (16...18).contains(digits.count), digits.allSatisfy({ $0.isASCII && $0.isNumber }) {
-            var exact: Format.FormatInput = 0
-            for digit in digits { exact = exact * 10 + Format.FormatInput(digit.wholeNumberValue!) }
-            return numeral.negative ? 0 - exact : exact
-        }
         return result
     }
 }

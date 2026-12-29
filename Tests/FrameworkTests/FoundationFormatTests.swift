@@ -93,6 +93,15 @@ extension Locale: CurrencyNaming {}
     @Test func longIntegersReadBackExactly() throws {
         #expect(try Int64("9,007,199,254,740,993", format: .number) == 9_007_199_254_740_993)
         #expect(try Int64("-123456789012345678", format: .number) == -123_456_789_012_345_678)
+        // Nineteen digits and the 64-bit extremes (#1449).
+        let int64 = IntegerFormatStyle<Int64>(locale: english)
+        #expect(try int64.parseStrategy.parse("1234567890123456789") == 1_234_567_890_123_456_789)
+        #expect(try int64.parseStrategy.parse("9223372036854775807") == Int64.max)
+        #expect(try int64.parseStrategy.parse("-9,223,372,036,854,775,808") == Int64.min)
+        #expect(throws: (any Error).self) { try int64.parseStrategy.parse("9223372036854775808") }
+        let uint64 = IntegerFormatStyle<UInt64>(locale: english)
+        #expect(try uint64.parseStrategy.parse("18446744073709551615") == UInt64.max)
+        #expect(throws: (any Error).self) { try uint64.parseStrategy.parse("18446744073709551616") }
     }
     #endif
 
