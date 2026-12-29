@@ -98,6 +98,17 @@ public struct Fixture: Sendable {
         return copy
     }
 
+    /// Whether the harness waits before the first picture, as it does after each step: for a view
+    /// that UIKit is still fading something into (a resting search field's clear circle).
+    public var settles = false
+
+    /// The same fixture first captured once it has settled.
+    public func settles(_ flag: Bool = true) -> Fixture {
+        var copy = self
+        copy.settles = flag
+        return copy
+    }
+
     /// The root view of a fresh instance.
     public var content: @MainActor @Sendable () -> AnyView {
         let instantiate = instantiate

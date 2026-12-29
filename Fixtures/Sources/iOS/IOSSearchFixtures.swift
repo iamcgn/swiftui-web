@@ -78,23 +78,15 @@ public enum IOSSearchFixtures {
         .probe("nav")
     }.platform(.iOS).capturesWindow()
 
-    /// Text too long for the resting field. Its first picture is taken before UIKit has faded the
-    /// clear circle in; the step filters the list behind it and shows the finished field.
-    public static let long = Fixture(
-        "ios/search/long", size: phone,
-        model: { IOSSearchModel() },
-        steps: [FixtureStep("settled") { $0.query = "an" }]
-    ) { model in
+    /// Text too long for the resting field.
+    public static let long = Fixture("ios/search/long", size: phone) {
         NavigationStack {
-            FruitList(query: model.query)
-                .searchable(text: .constant(fixtureLongFieldText),
-                            isPresented: Binding(get: { model.presented }, set: { model.presented = $0 }),
-                            prompt: "Find fruit")
+            FruitList(query: "")
+                .searchable(text: .constant(fixtureLongFieldText), prompt: "Find fruit")
         }
         .probe("nav")
-    }.platform(.iOS).capturesWindow()
+    }.platform(.iOS).capturesWindow().settles()
 
-    /// Presented without scopes or suggestions: the field's band and the list's top while the bar hides.
     public static let presented = Fixture(
         "ios/search/presented", size: phone,
         model: { IOSSearchModel() },

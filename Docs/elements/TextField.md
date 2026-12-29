@@ -148,12 +148,12 @@ caret after the text stands at the right edge, one before it at the left. A care
 20th of 39 characters from the start stood about 9 before the right edge; ours keeps 9 pt of the
 text after the caret in sight from that one place, and scrolls no further than it must.
 
-`ios/search/long` has a step, `settled`, that only filters the list behind the field. The first picture is taken while
-UIKit is still fading the clear circle in: seven captures of it showed anything from no circle to a
-whole one and differed nowhere else. The finished field agreed in all four captures that had an idle
-step. The fixture's presented step was left out: five captures of it never agreed, in the list as
-well as the field, and why is not known. Ours scrolls a presented search to its caret as other
-iOS fields do.
+`ios/search/long` and `ios/search/tokens` are captured once settled (`.settles()` on the fixture:
+the harness waits before the first picture as it does after a step). Without it UIKit was still
+fading the clear circle in: seven captures of the long field showed anything from no circle to a
+whole one and differed nowhere else. A presented step was left out: five captures of it never
+agreed, in the list as well as the field, cause unknown. Ours scrolls a presented search to its
+caret as other iOS fields do.
 
 macOS's scrolling was read as numbers, not from a picture: both field styles in a window that is
 never shown, the field made first responder there and its field editor's scroll position read for

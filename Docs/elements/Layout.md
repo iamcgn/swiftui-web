@@ -305,13 +305,18 @@ The two captures agree but for the caret and the resting tokens' fading clear ci
 `rtl-active` presented and typed, where the list under the suggestions had scrolled differently.
 Still open there: Apple's magnifier stands about a point further right than ours.
 
-A resting field with text has its clear circle, in both directions (2026-12-29). The first picture
-of a fixture is taken while UIKit fades it in; two captures each of the tokens fixture with idle
-steps, left to right and under the system's setting, agree on the finished field (circle 260 to
-277.5 and 42.5 to 60). Ours now draws it: 0.09 % and 0.62 % against those settled captures
-(right to left 0.85 % before this work, 0.74 % with the weights alone). The goldens `ios/search/tokens`
-and `ios/search/rtl-tokens` hold the unfinished fade, so they read 0.22 % (0.07 % without the
-circle, 0.29 % before) and 2.14 % (2.07 % without it, 2.09 % before).
+A resting field with text has its clear circle, in both directions (2026-12-29): 260 to 277.5,
+and 42.5 to 60 under the system's right-to-left setting. UIKit fades it in after the first layout,
+so it only shows once the harness has waited; two settled captures agree in each direction. Ours
+now draws it: 0.09 % against the settled tokens left to right, and right to left under the system's
+setting 0.74 % to 0.62 % (0.85 % before this work).
+
+`ios/search/rtl-tokens` reads worse on purpose: native 2.07 % to 2.14 %, in the browser 2.36 % to
+2.42 % (the browser figure includes the weights). With the direction forced through the environment
+alone iOS shows no clear circle at all: two captures that waited are identical to that golden.
+The `ios/search/rtl*` goldens measure a direction ours deliberately does not imitate, so they can
+get worse as ours gets closer to the system's setting. Open: fixtures captured under the system's
+setting, which would measure what ours follows; the harness cannot ask for it yet.
 
 Navigation bars, toolbar items and the back button come out the same under both (checked on
 `ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,
