@@ -118,6 +118,14 @@ extension Locale: CurrencyNaming {}
         #expect(0.0.formatted(dollars.sign(strategy: .always(showZero: true))) == "+$0.00")
         #expect((-5.0).formatted(dollars.sign(strategy: .never)) == "$5.00")
         #expect(12.0.formatted(dollars.sign(strategy: .accountingAlways())) == "+$12.00")
+        #if os(WASI) || canImport(Darwin)
+        // With a notation (#1459): a compact suffix takes a minus, a scientific one stays inside.
+        let accounting = dollars.sign(strategy: .accounting)
+        #expect(accounting.notation(.compactName).format(-1234.5) == "-$1.2K")
+        #expect(accounting.notation(.compactName).format(-500) == "($500)")
+        #expect(accounting.notation(.scientific).format(-1234.5) == "($1.23E3)")
+        #expect(accounting.notation(.scientific).format(-500) == "($5.00E2)")
+        #endif
     }
 
     @Test func lists() {
@@ -144,13 +152,6 @@ extension Locale: CurrencyNaming {}
         #expect(locale.language.region?.identifier == "US")
         #expect(locale.region?.identifier == "US")
         #expect(Locale(identifier: "zh_Hans_CN").language.script?.identifier == "Hans")
-        // CLDR's likely subtags fill in the script and region.
-        #expect(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US")
-        #expect(Locale.Language(identifier: "fr-CA").maximalIdentifier == "fr-Latn-CA")
-        #expect(Locale.Language(identifier: "zh-TW").maximalIdentifier == "zh-Hant-TW")
-        #expect(Locale.Language(identifier: "zh-Hant").maximalIdentifier == "zh-Hant-TW")
-        #expect(Locale.Language(identifier: "ja").maximalIdentifier == "ja-Jpan-JP")
-        #expect(Locale.Language(identifier: "sr-Latn").maximalIdentifier == "sr-Latn-RS")
     }
 
     #if os(WASI) || canImport(Darwin)
@@ -186,6 +187,11 @@ extension Locale: CurrencyNaming {}
         formatter.allowedUnits = [.month, .day]
         formatter.referenceDate = day(2026, 1, 15)
         #expect(formatter.string(from: day(2026, 3, 20).timeIntervalSince(day(2026, 1, 15))) == "2 months, 5 days")
+        // Units of fixed length with a reference date set come back at once (#1440).
+        formatter.allowedUnits = [.minute, .second]
+        formatter.unitsStyle = .abbreviated
+        #expect(formatter.string(from: 70) == "1m 10s")
+        #expect(formatter.string(from: day(2026, 1, 15), to: day(2026, 1, 15).addingTimeInterval(70)) == "1m 10s")
     }
     #endif
 

@@ -187,6 +187,9 @@ public struct _NumberFormatting: Hashable, Sendable {
             if index < suffixes.count - 1, Self.shownWholeDigits(text) > 3 { index += 1; continue }
             // ICU's compact form keeps the minus on a negative value that rounds to zero ("-0").
             if negative, !digits.isEmpty, signDisplay == .automatic, text.first != "-" { text = "-" + text }
+            // An accounting amount with a magnitude suffix takes a minus, not parentheses, as
+            // Foundation writes it ("-$1.2K"); one with no suffix keeps them ("($500)").
+            if !suffixes[index].isEmpty, text.hasPrefix("("), text.hasSuffix(")") { text = "-" + text.dropFirst().dropLast() }
             return appendingToNumber(text, suffixes[index])
         }
     }
@@ -212,6 +215,8 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// (a currency's symbol comes first in en_US).
     private func appendingToNumber(_ text: String, _ suffix: String) -> String {
         if case .percent = style, text.hasSuffix("%") { return String(text.dropLast()) + suffix + "%" }
+        // Inside an accounting amount's parentheses ("($1.23E3)").
+        if text.hasPrefix("("), text.hasSuffix(")") { return String(text.dropLast()) + suffix + ")" }
         return text + suffix
     }
 
