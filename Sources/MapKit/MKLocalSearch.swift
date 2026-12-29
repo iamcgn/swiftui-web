@@ -147,6 +147,33 @@ final class _Carried<Value>: @unchecked Sendable {
 }
 
 /// A search for places by a query or a kind of place, within a region.
+/// Which parts of an address a search's address results may be: countries, states, cities and so
+/// on (iOS 18). A filter includes or excludes the kinds it names.
+open class MKAddressFilter: NSObject, @unchecked Sendable {
+    public struct Options: OptionSet, Hashable, Sendable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let country = Options(rawValue: 1 << 0)
+        public static let administrativeArea = Options(rawValue: 1 << 1)
+        public static let subAdministrativeArea = Options(rawValue: 1 << 2)
+        public static let locality = Options(rawValue: 1 << 3)
+        public static let subLocality = Options(rawValue: 1 << 4)
+        public static let postalCode = Options(rawValue: 1 << 5)
+    }
+    private static let all: Options = [.country, .administrativeArea, .subAdministrativeArea, .locality, .subLocality, .postalCode]
+    private let included: Options
+
+    public init(including options: Options) { included = options; super.init() }
+    public init(excluding options: Options) { included = Self.all.subtracting(options); super.init() }
+    public static var includingAll: MKAddressFilter { MKAddressFilter(including: all) }
+    public static var excludingAll: MKAddressFilter { MKAddressFilter(excluding: all) }
+
+    public func includesOptions(_ options: Options) -> Bool { included.isSuperset(of: options) }
+    public func excludesOptions(_ options: Options) -> Bool { included.isDisjoint(with: options) }
+    open override func isEqual(_ object: Any?) -> Bool { (object as? MKAddressFilter)?.included == included }
+    open override var hash: Int { included.rawValue }
+}
+
 open class MKLocalSearch: NSObject, @unchecked Sendable {
     public typealias CompletionHandler = (MKLocalSearch.Response?, (any Error)?) -> Void
 
@@ -166,6 +193,8 @@ open class MKLocalSearch: NSObject, @unchecked Sendable {
                                              span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
         open var resultTypes: ResultType = [.address, .pointOfInterest]
         open var pointOfInterestFilter: MKPointOfInterestFilter?
+        /// Which kinds of address results to keep (iOS 18).
+        open var addressFilter: MKAddressFilter?
         open var regionPriority: RegionPriority = .default
 
         public enum RegionPriority: Int, Sendable { case `default`, required }
@@ -208,6 +237,7 @@ open class MKLocalSearch: NSObject, @unchecked Sendable {
         copy.region = request.region
         copy.resultTypes = request.resultTypes
         copy.pointOfInterestFilter = request.pointOfInterestFilter
+        copy.addressFilter = request.addressFilter
         copy.regionPriority = request.regionPriority
         self.request = copy
         super.init()
@@ -286,6 +316,8 @@ open class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
                                          span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
     open var resultTypes: ResultType = [.address, .pointOfInterest, .query]
     open var pointOfInterestFilter: MKPointOfInterestFilter?
+    /// Which kinds of address results to keep (iOS 18).
+    open var addressFilter: MKAddressFilter?
     open private(set) var results: [MKLocalSearchCompletion] = []
     open private(set) var isSearching = false
     private var generation = 0

@@ -38,6 +38,30 @@ import SwiftUIWebHeadless
         #expect(log.events == ["tap"])
     }
 
+    /// #1201: a pinch limited to a trackpad ignores two fingers on the screen, and one limited
+    /// to the screen ignores the trackpad; a pinch whose source the host does not give reaches either.
+    @Test func aPinchLimitedToAnInputKindTakesOnlyIt() {
+        func pinches(_ kinds: GestureInputKinds, directTouch: Bool?) -> Int {
+            let log = Log()
+            let r = runtime(Color.red.frame(width: 200, height: 200)
+                .gesture(MagnifyGesture(inputKinds: kinds).onChanged { _ in log.events.append("pinch") }))
+            let point = CGPoint(x: 100, y: 100)
+            for (phase, scale, time) in [(ContinuousGesturePhase.began, 1.0, 0.0), (.changed, 1.5, 0.05), (.changed, 2.0, 0.1), (.ended, 2.0, 0.15)] {
+                if let directTouch {
+                    r.pinch(phase, scale: scale, rotation: 0, at: point, time: time, directTouch: directTouch)
+                } else {
+                    r.pinch(phase, scale: scale, rotation: 0, at: point, time: time)
+                }
+            }
+            return log.events.count
+        }
+        #expect(pinches(.indirectTouch, directTouch: true) == 0)
+        #expect(pinches(.indirectTouch, directTouch: false) > 0)
+        #expect(pinches(.directTouch, directTouch: true) > 0)
+        #expect(pinches(.directTouch, directTouch: false) == 0)
+        #expect(pinches(.indirectTouch, directTouch: nil) > 0)
+    }
+
     @Test func aDragLimitedToPencilsTakesOnlyThePen() {
         let log = Log()
         let r = runtime(Color.red.frame(width: 200, height: 200)

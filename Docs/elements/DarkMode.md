@@ -78,3 +78,9 @@ and the contrast value.
 
 Sidebar backgrounds, popover and menu panels in dark, the clock face in dark (inks, unmeasured),
 the gallery page chrome, a look for increased contrast.
+
+## The list styles in dark (macOS 27.0.1, 2026-12-28)
+
+`dark/list-styles` (`list/styles` in the dark appearance, two identical captures): frames exact,
+0.24 % of pixels. The inset, plain and bordered lists stand on 30/255, the sidebar on 40/255,
+and the bordered list's edge is 86/255, as ours draws them.

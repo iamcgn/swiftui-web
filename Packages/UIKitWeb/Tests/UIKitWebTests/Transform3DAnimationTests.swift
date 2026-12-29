@@ -140,3 +140,99 @@ import UIKit
         if case .transform(let t) = mid { #expect(abs(t.a - 2) < 1e-6 && abs(t.d - 2) < 1e-6) } else { Issue.record("\(mid)") }
     }
 }
+
+// A component key path replaces its part of the model's transform rather than adding to it
+// (LayerTransform.decomposing, LayerKeyPath.split): the model is split into its scale, turns and
+// translation first, as Core Animation splits it.
+@Suite @MainActor struct ComponentReplacesModelPartTests {
+    private func linear(_ keyPath: String, from: Double?, to: Double, held: Bool = true) -> CABasicAnimation {
+        let animation = CABasicAnimation(keyPath: keyPath)
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = 1
+        animation.timingFunction = CAMediaTimingFunction(name: .linear)
+        if held {
+            animation.fillMode = .forwards
+            animation.isRemovedOnCompletion = false
+        }
+        return animation
+    }
+
+    @Test func aZTranslationReplacesTheModelsOwn() {
+        let (scene, _, box) = animationScene()
+        box.layer.transform = CATransform3DMakeTranslation(0, 0, 100)
+        box.layer.add(linear("transform.translation.z", from: 100, to: 200), forKey: "lift")
+        #expect(abs(shown(box).m43 - 100) < 1e-9, "\(shown(box))")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(shown(box).m43 - 150) < 1e-9, "\(shown(box))")
+        _ = scene.advanceFrame(elapsed: 1)
+        #expect(abs(shown(box).m43 - 200) < 1e-9, "\(shown(box))")
+        #expect(box.layer.transform.m43 == 100)
+    }
+
+    @Test func aTurnWithNoStartGoesOnFromTheModelsTurn() {
+        let (scene, _, box) = animationScene()
+        box.layer.transform = CATransform3DMakeRotation(.pi / 2, 0, 0, 1)
+        box.layer.add(linear("transform.rotation.z", from: nil, to: .pi), forKey: "turn")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        let half = shown(box)
+        #expect(abs(half.m11 - CGFloat(_cos(3 * Double.pi / 4))) < 1e-9 && abs(half.m12 - CGFloat(_sin(3 * Double.pi / 4))) < 1e-9, "\(half)")
+        _ = scene.advanceFrame(elapsed: 1)
+        #expect(abs(shown(box).m11 + 1) < 1e-9, "\(shown(box))")
+    }
+
+    @Test func oneScaleChangesAndTheRestOfTheModelStays() {
+        let (scene, _, box) = animationScene()
+        box.layer.transform = CATransform3DConcat(CATransform3DMakeScale(2, 2, 1), CATransform3DMakeTranslation(30, 0, 0))
+        box.layer.add(linear("transform.scale.x", from: 1, to: 3), forKey: "stretch")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        let half = shown(box)
+        #expect(abs(half.m11 - 2) < 1e-9 && abs(half.m22 - 2) < 1e-9 && abs(half.m41 - 30) < 1e-9, "\(half)")
+        _ = scene.advanceFrame(elapsed: 1)
+        let end = shown(box)
+        #expect(abs(end.m11 - 3) < 1e-9 && abs(end.m22 - 2) < 1e-9, "\(end)")
+    }
+
+    @Test func aByValueOnOneCoordinateLeavesTheOther() {
+        let (scene, _, box) = animationScene()
+        let nudge = CABasicAnimation(keyPath: "position.x")
+        nudge.byValue = 50.0
+        nudge.duration = 1
+        nudge.timingFunction = CAMediaTimingFunction(name: .linear)
+        box.layer.add(nudge, forKey: "nudge")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        let point = box.layer.presented(.position, model: .point(box.layer.position)).point
+        #expect(abs(point.x - 125) < 1e-9 && abs(point.y - 100) < 1e-9, "\(point)")
+    }
+}
+
+@Suite struct TransformDecompositionTests {
+    @Test func aScaledTurnedMovedMatrixSplitsIntoItsParts() {
+        var m = CATransform3DMakeScale(2, 3, 4)
+        m = CATransform3DConcat(m, CATransform3DMakeRotation(0.3, 1, 0, 0))
+        m = CATransform3DConcat(m, CATransform3DMakeRotation(-0.4, 0, 1, 0))
+        m = CATransform3DConcat(m, CATransform3DMakeRotation(1.1, 0, 0, 1))
+        m = CATransform3DConcat(m, CATransform3DMakeTranslation(5, 6, 7))
+        let split = LayerTransform.decomposing(m)
+        let expected: [Double] = [0.3, -0.4, 1.1, 2, 3, 4, 5, 6, 7]
+        #expect(split.base == CATransform3DIdentity)
+        for (part, value) in zip(split.parts, expected) { #expect(abs(part - value) < 1e-9, "\(split.parts)") }
+        let back = split.matrix
+        let a = [back.m11, back.m12, back.m13, back.m21, back.m22, back.m23, back.m31, back.m32, back.m33, back.m41, back.m42, back.m43]
+        let b = [m.m11, m.m12, m.m13, m.m21, m.m22, m.m23, m.m31, m.m32, m.m33, m.m41, m.m42, m.m43]
+        for (x, y) in zip(a, b) { #expect(abs(x - y) < 1e-9) }
+    }
+
+    @Test func perspectiveStaysInTheBase() {
+        var m = CATransform3DMakeTranslation(10, 0, 0)
+        m.m34 = -1 / 500
+        let split = LayerTransform.decomposing(m)
+        #expect(split.base == m && split.parts == LayerTransform.identityParts)
+    }
+
+    @Test func aMirrorKeepsItsTurnsInTheBase() {
+        let m = CATransform3DConcat(CATransform3DMakeScale(-1, 1, 1), CATransform3DMakeTranslation(4, 0, 0))
+        let split = LayerTransform.decomposing(m)
+        #expect(split.parts[LayerTransform.translationX] == 4 && split.base == CATransform3DMakeScale(-1, 1, 1))
+    }
+}

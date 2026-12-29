@@ -147,6 +147,7 @@ open class MLNSymbolStyleLayer: MLNVectorStyleLayer, @unchecked Sendable {
     open var textLetterSpacing: NSExpression! { get { layoutValue("text-letter-spacing") } set { setLayout("text-letter-spacing", newValue) } }
     open var textLineHeight: NSExpression! { get { layoutValue("text-line-height") } set { setLayout("text-line-height", newValue) } }
     open var maximumTextWidth: NSExpression! { get { layoutValue("text-max-width") } set { setLayout("text-max-width", newValue) } }
+    open var maximumTextAngle: NSExpression! { get { layoutValue("text-max-angle") } set { setLayout("text-max-angle", newValue) } }
     open var textOptional: NSExpression! { get { layoutValue("text-optional") } set { setLayout("text-optional", newValue) } }
     open var textPadding: NSExpression! { get { layoutValue("text-padding") } set { setLayout("text-padding", newValue) } }
     open var textRotation: NSExpression! { get { layoutValue("text-rotate") } set { setLayout("text-rotate", newValue) } }

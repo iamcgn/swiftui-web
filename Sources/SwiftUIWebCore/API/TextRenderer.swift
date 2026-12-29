@@ -147,6 +147,9 @@ extension Text {
             public var typographicBounds: TypographicBounds
             /// The source characters the run shows, as offsets into the text.
             package var characterRange: Range<Int> = 0..<0
+            /// Where each glyph starts across the run, from 0 to the run's width (one more than
+            /// its glyphs), as the text measures them; empty to share the width evenly.
+            package var glyphEdges: [CGFloat] = []
             public var layoutDirection: LayoutDirection { .leftToRight }
             /// The indices of the characters the run shows, in order.
             public var characterIndices: [CharacterIndex] { characterRange.map(CharacterIndex.init) }
@@ -194,9 +197,18 @@ extension Text {
                 return Array(all[Swift.min(from, all.count)..<Swift.min(Swift.max(from, to), all.count)])
             }
 
-            /// The bounds of the slice's glyphs: its share of the run's width.
+            /// The bounds of the slice's glyphs: from the first one's leading edge to the last
+            /// one's trailing edge, as each glyph measures (a W wider than an i, #1139).
             public var typographicBounds: TypographicBounds {
                 var bounds = run.typographicBounds
+                let edges = run.glyphEdges
+                if edges.count == run.count + 1 {
+                    let lower = Swift.min(Swift.max(indices.lowerBound - run.startIndex, 0), run.count)
+                    let upper = Swift.max(lower, Swift.min(Swift.max(indices.upperBound - run.startIndex, 0), run.count))
+                    bounds.origin.x += edges[lower]
+                    bounds.width = edges[upper] - edges[lower]
+                    return bounds
+                }
                 let (lower, upper) = fractions
                 bounds.origin.x += bounds.width * CGFloat(lower)
                 bounds.width *= CGFloat(upper - lower)

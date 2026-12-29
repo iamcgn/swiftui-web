@@ -1,0 +1,123 @@
+{
+  "fixture" : "layout\/rtl-list-styles",
+  "frames" : {
+    "bordered" : {
+      "height" : 70,
+      "width" : 320,
+      "x" : 0,
+      "y" : 166
+    },
+    "borderedRow1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 278,
+      "y" : 171
+    },
+    "borderedRow2" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 268,
+      "y" : 195
+    },
+    "inset" : {
+      "height" : 70,
+      "width" : 320,
+      "x" : 0,
+      "y" : 10
+    },
+    "insetFar" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 16,
+      "y" : 384
+    },
+    "insetNear" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 269,
+      "y" : 384
+    },
+    "insetRow1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 269,
+      "y" : 24
+    },
+    "insetRow2" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 259,
+      "y" : 48
+    },
+    "insetWide" : {
+      "height" : 40,
+      "width" : 320,
+      "x" : 0,
+      "y" : 370
+    },
+    "plain" : {
+      "height" : 70,
+      "width" : 320,
+      "x" : 0,
+      "y" : 88
+    },
+    "plainFar" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 8,
+      "y" : 326
+    },
+    "plainNear" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 276,
+      "y" : 326
+    },
+    "plainRow1" : {
+      "height" : 16,
+      "width" : 35,
+      "x" : 276,
+      "y" : 92
+    },
+    "plainRow2" : {
+      "height" : 16,
+      "width" : 45,
+      "x" : 266,
+      "y" : 116
+    },
+    "plainWide" : {
+      "height" : 40,
+      "width" : 320,
+      "x" : 0,
+      "y" : 322
+    },
+    "sidebar" : {
+      "height" : 70,
+      "width" : 320,
+      "x" : 0,
+      "y" : 244
+    },
+    "sidebarRow1" : {
+      "height" : 18.5,
+      "width" : 35,
+      "x" : 269,
+      "y" : 260.75
+    },
+    "sidebarRow2" : {
+      "height" : 18.5,
+      "width" : 45,
+      "x" : 259,
+      "y" : 292.75
+    },
+    "stack" : {
+      "height" : 304,
+      "width" : 320,
+      "x" : 0,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 320
+  }
+}
