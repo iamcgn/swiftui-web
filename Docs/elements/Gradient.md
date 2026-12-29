@@ -171,6 +171,16 @@ shape to stretch with; unchanged), an angular gradient on text.
 
 ## Not yet covered
 
+A known difference, measured and not explained (macOS 27.0.1, 2026-12-28, a 200 pt red to blue
+bar captured twice): the Mac's blend agrees with the Oklab mix used here at the ends and at the
+midpoint (171, 121, 168) but leaves it in between, by up to 12 levels of green in the first half
+(88 against 100 a quarter of the way) and up to 22 of red in the second (101 against 118 at
+three quarters); linear, radial, elliptical, framed and type-erased gradients all do the same,
+and three colours do it between each pair. iOS 27.2 follows the Oklab mix to 1 to 3 levels
+(`ios/drawing/gradient-corners`). Neither a straight sRGB or linear-light run between Oklab
+knots nor CIELAB reproduces the Mac's curve. No fixture fails by it (`gradient/corners` reads
+0.31 % with it).
+
 Animating a mesh's points or colours, Bézier control points on mesh vertices (positions only),
 mesh gradients in text (a linear fallback), elliptical gradients on Canvas2D strokes and text
 (the horizontal circle), repeating/mirrored canvas gradients, the exact perceptual space Apple
