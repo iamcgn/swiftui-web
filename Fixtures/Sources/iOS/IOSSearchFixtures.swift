@@ -76,7 +76,7 @@ public enum IOSSearchFixtures {
                 }
         }
         .probe("nav")
-    }.platform(.iOS).capturesWindow()
+    }.platform(.iOS).capturesWindow().settles()
 
     /// Text too long for the resting field.
     public static let long = Fixture("ios/search/long", size: phone) {
