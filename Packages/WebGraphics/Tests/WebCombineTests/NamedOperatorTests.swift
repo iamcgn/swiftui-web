@@ -21,6 +21,33 @@ private struct Boom: Error, Equatable {}
         subscription.cancel()
     }
 
+    // A map after a map is one Map over the first upstream (#1455), as are filters and compact maps.
+    @Test func compositionsKeepTheFirstUpstream() {
+        let subject = PassthroughSubject<Int, Never>()
+        let mapped: Publishers.Map<PassthroughSubject<Int, Never>, String> = subject.map { $0 + 1 }.map { String($0) }
+        let filtered: Publishers.Filter<PassthroughSubject<Int, Never>> = subject.filter { $0 > 1 }.filter { $0 < 4 }
+        let compact: Publishers.CompactMap<PassthroughSubject<Int, Never>, Int> = subject.compactMap { $0 % 2 == 0 ? $0 : nil }.map { $0 * 10 }
+        let tried: Publishers.TryMap<PassthroughSubject<Int, Never>, Int> = subject.map { $0 }.tryMap { value -> Int in
+            if value == 3 { throw Boom() }
+            return value
+        }
+        var strings: [String] = [], kept: [Int] = [], tens: [Int] = [], triedValues: [Int] = []
+        var failed = false
+        let subscriptions = [
+            mapped.sink { strings.append($0) },
+            filtered.sink { kept.append($0) },
+            compact.sink { tens.append($0) },
+            tried.sink(receiveCompletion: { if case .failure = $0 { failed = true } }, receiveValue: { triedValues.append($0) }),
+        ]
+        for value in [1, 2, 3, 4] { subject.send(value) }
+        #expect(strings == ["2", "3", "4", "5"])
+        #expect(kept == [2, 3])
+        #expect(tens == [20, 40])
+        #expect(triedValues == [1, 2] && failed)
+        #expect(mapped.upstream === subject && filtered.upstream === subject && compact.upstream === subject)
+        subscriptions.forEach { $0.cancel() }
+    }
+
     @Test func reducingOperatorsNameTheirTypes() {
         let numbers = [3, 1, 2].publisher
         var results: [String] = []
