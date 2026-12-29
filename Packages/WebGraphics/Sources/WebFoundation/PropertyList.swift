@@ -220,6 +220,7 @@ package indirect enum _PlistValue {
         case .null: self = .string(Self.null)
         case .bool(let flag): self = .bool(flag)
         case .integer(let integer): self = .integer(integer)
+        case .unsigned(let integer): self = .unsigned(integer)
         case .number(let number): self = .real(number)
         case .string(let text):
             if text.hasPrefix(Self.dateMark), let seconds = Double(text.dropFirst(Self.dateMark.count)) {
@@ -241,7 +242,7 @@ package indirect enum _PlistValue {
         switch self {
         case .string(let text): return text == Self.null ? .null : .string(text)
         case .integer(let integer): return .integer(integer)
-        case .unsigned(let integer): return Int64(exactly: integer).map(_JSONNode.integer) ?? .number(Double(integer))
+        case .unsigned(let integer): return Int64(exactly: integer).map(_JSONNode.integer) ?? .unsigned(integer)
         case .real(let number): return .number(number)
         case .bool(let flag): return .bool(flag)
         case .date(let date): return .string(Self.dateMark + String(date.timeIntervalSinceReferenceDate))

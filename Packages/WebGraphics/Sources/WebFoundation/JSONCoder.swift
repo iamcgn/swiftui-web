@@ -12,6 +12,8 @@ indirect enum _JSONNode {
     case null
     case bool(Bool)
     case integer(Int64)
+    /// An integer past `Int64.max`, up to `UInt64.max` (#1053).
+    case unsigned(UInt64)
     case number(Double)
     case string(String)
     case array(_JSONArrayBox)
@@ -112,6 +114,13 @@ package struct _JSONEncodingOptions {
             }
         } else if urlsAsStrings, T.self == URL.self, let url = value as? URL {
             return .string(url.absoluteString)
+        } else if case .snakeCase = keyStrategy, let dictionary = value as? any _JSONStringKeyedEncodable {
+            // A `[String: …]` dictionary keeps its keys under the snake-case strategy (#1052).
+            let object = _JSONObjectBox()
+            for (key, element) in dictionary._jsonEntries {
+                object.entries.append((key, try node(for: element, codingPath: codingPath + [_JSONKey(stringValue: key)])))
+            }
+            return .object(object)
         }
         let nested = _JSONEncoding(codingPath: codingPath, options: self)
         try value.encode(to: nested)
@@ -351,11 +360,9 @@ enum _JSONWriter {
         return .number(value)
     }
 
+    /// The whole `UInt64` range, as Foundation writes it (#1053).
     static func unsigned(_ value: UInt64, codingPath: [CodingKey]) throws -> _JSONNode {
-        guard let signed = Int64(exactly: value) else {
-            throw EncodingError.invalidValue(value, EncodingError.Context(codingPath: codingPath, debugDescription: "\(value) exceeds the JSON integer range"))
-        }
-        return .integer(signed)
+        Int64(exactly: value).map { .integer($0) } ?? .unsigned(value)
     }
 
     static func write(_ node: _JSONNode, into text: inout String, format: _JSONFormat = _JSONFormat(), depth: Int = 0) throws {
@@ -368,6 +375,7 @@ enum _JSONWriter {
         case .null: text += "null"
         case .bool(let value): text += value ? "true" : "false"
         case .integer(let value): text += String(value)
+        case .unsigned(let value): text += String(value)
         case .number(let value): text += String(value)
         case .string(let value): writeString(value, into: &text, escapingSlashes: format.escapesSlashes)
         case .array(let box):
@@ -547,15 +555,31 @@ public struct _TransferJSONDecoder {
     }
 
     package func decode<T: Decodable>(_ type: T.Type, from data: Data, options: _JSONDecodingOptions) throws -> T {
-        var parser = _JSONParser(bytes: Array(data))
+        var parser = _JSONParser(bytes: Self.utf8(Array(data)))
         var node = try parser.parseDocument()
+        // Snake-case keys are converted as each object is read as a keyed container, so a
+        // `[String: …]` dictionary keeps its own keys, as Foundation's does (#1052).
         if let convert = options.keyConverter {
             node = Self.convertingKeys(node, path: []) { convert($0).stringValue }
-        } else if options.convertsFromSnakeCase {
-            node = Self.convertingKeysFromSnakeCase(node)
         }
         if let special = try _JSONDecoding.special(type, from: node, codingPath: [], options: options) { return special }
         return try T(from: _JSONDecoding(node: node, codingPath: [], options: options))
+    }
+
+    /// The document's bytes as UTF-8: a UTF-8 byte order mark dropped, and UTF-16 with its
+    /// byte order mark converted, as Foundation reads them (#1054).
+    static func utf8(_ bytes: [UInt8]) -> [UInt8] {
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { return Array(bytes.dropFirst(3)) }
+        let little = bytes.starts(with: [0xFF, 0xFE]), big = bytes.starts(with: [0xFE, 0xFF])
+        guard little || big, !bytes.starts(with: [0xFF, 0xFE, 0x00, 0x00]) else { return bytes }
+        var units: [UInt16] = []
+        var index = 2
+        while index + 1 < bytes.count {
+            let a = UInt16(bytes[index]), b = UInt16(bytes[index + 1])
+            units.append(little ? a | b << 8 : a << 8 | b)
+            index += 2
+        }
+        return Array(String(decoding: units, as: UTF16.self).utf8)
     }
 
     /// Every object key as Foundation's `convertFromSnakeCase` reads it: the underscores
@@ -739,18 +763,42 @@ struct _JSONParser {
         return value
     }
 
+    /// A number in JSON's grammar: an optional minus, 0 or digits not starting with 0, an
+    /// optional fraction of at least one digit and an optional exponent of at least one; and
+    /// finite (`1e500` is refused, as Foundation refuses it, #1055).
     private mutating func parseNumber() throws -> _JSONNode {
         let start = index
-        var isInteger = true
-        while index < bytes.count {
-            let byte = bytes[index]
-            if byte == UInt8(ascii: ".") || byte == UInt8(ascii: "e") || byte == UInt8(ascii: "E") { isInteger = false }
-            else if !(byte == UInt8(ascii: "-") || byte == UInt8(ascii: "+") || (byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9"))) { break }
+        func isDigit(_ at: Int) -> Bool { at < bytes.count && bytes[at] >= UInt8(ascii: "0") && bytes[at] <= UInt8(ascii: "9") }
+        func digits() -> Int { let from = index; while isDigit(index) { index += 1 }; return index - from }
+        func malformed() -> DecodingError {
+            var end = index
+            while end < bytes.count, !" ,]}\t\r\n".utf8.contains(bytes[end]) { end += 1 }
+            return error("Malformed number '\(String(decoding: bytes[start..<end], as: UTF8.self))'")
+        }
+        if index < bytes.count, bytes[index] == UInt8(ascii: "-") { index += 1 }
+        guard isDigit(index) else { throw malformed() }
+        if bytes[index] == UInt8(ascii: "0") {
             index += 1
+            if isDigit(index) { throw malformed() }
+        } else {
+            _ = digits()
+        }
+        var isInteger = true
+        if index < bytes.count, bytes[index] == UInt8(ascii: ".") {
+            isInteger = false
+            index += 1
+            guard digits() > 0 else { throw malformed() }
+        }
+        if index < bytes.count, bytes[index] == UInt8(ascii: "e") || bytes[index] == UInt8(ascii: "E") {
+            isInteger = false
+            index += 1
+            if index < bytes.count, bytes[index] == UInt8(ascii: "+") || bytes[index] == UInt8(ascii: "-") { index += 1 }
+            guard digits() > 0 else { throw malformed() }
         }
         let text = String(decoding: bytes[start..<index], as: UTF8.self)
         if isInteger, let value = Int64(text) { return .integer(value) }
-        guard let value = Double(text) else { throw error("Malformed number '\(text)'") }
+        if isInteger, let value = UInt64(text) { return .unsigned(value) }
+        guard let value = Double(text), value.isFinite else { throw malformed() }
         return .number(value)
     }
 }
@@ -772,6 +820,11 @@ final class _JSONDecoding: Decoder {
     static func special<T>(_ type: T.Type, from node: _JSONNode, codingPath: [CodingKey], options: _JSONDecodingOptions) throws -> T? {
         func corrupted(_ message: String) -> DecodingError {
             .dataCorrupted(DecodingError.Context(codingPath: codingPath, debugDescription: message))
+        }
+        // A `[String: …]` dictionary keeps its keys under a snake-case strategy (#1052).
+        if options.convertsFromSnakeCase, case .object(let object) = node,
+           let dictionary = T.self as? any _JSONStringKeyedDecodable.Type {
+            return try dictionary._jsonDecode(object, codingPath: codingPath, options: options) as? T
         }
         if T.self == Date.self {
             let date: Date
@@ -817,7 +870,10 @@ final class _JSONDecoding: Decoder {
 
     func container<Key: CodingKey>(keyedBy type: Key.Type) throws -> KeyedDecodingContainer<Key> {
         guard case .object(let object) = node else { throw _JSONDecoding.mismatch([String: Any].self, node, codingPath) }
-        return KeyedDecodingContainer(_JSONKeyedDecoding<Key>(object: object, codingPath: codingPath, options: options))
+        // Snake case is read here, one object at a time: its own keys, not its values' (#1052).
+        let keyed = options.convertsFromSnakeCase && options.keyConverter == nil
+            ? _JSONObjectBox(object.entries.map { (_TransferJSONDecoder.snakeToCamel($0.key), $0.value) }) : object
+        return KeyedDecodingContainer(_JSONKeyedDecoding<Key>(object: keyed, codingPath: codingPath, options: options))
     }
 
     func unkeyedContainer() throws -> UnkeyedDecodingContainer {
@@ -841,8 +897,12 @@ final class _JSONDecoding: Decoder {
         case (is Bool.Type, .bool(let bool)): value = bool
         case (is String.Type, .string(let string)): value = string
         case (is Double.Type, .integer(let whole)): value = Double(whole)
+        case (is Double.Type, .unsigned(let whole)): value = Double(whole)
         case (is Double.Type, .number(let number)): value = number
         case (is Float.Type, .integer(let whole)): value = Float(whole)
+        case (is Float.Type, .unsigned(let whole)): value = Float(whole)
+        case (is UInt64.Type, .unsigned(let whole)): value = whole
+        case (is UInt.Type, .unsigned(let whole)): value = UInt(exactly: whole)
         case (is Float.Type, .number(let number)): value = Float(number)
         case (is Double.Type, .string(let text)): value = options?.nonConforming(text)
         case (is Float.Type, .string(let text)): value = options?.nonConforming(text).map { Float($0) }
@@ -1007,5 +1067,30 @@ struct _JSONSingleValueDecoding: SingleValueDecodingContainer {
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
         if let special = try _JSONDecoding.special(type, from: node, codingPath: codingPath, options: options) { return special }
         return try T(from: _JSONDecoding(node: node, codingPath: codingPath, options: options))
+    }
+}
+
+/// `[String: …]` dictionaries, whose keys no key strategy renames (#1052).
+protocol _JSONStringKeyedEncodable {
+    var _jsonEntries: [(String, any Encodable)] { get }
+}
+extension Dictionary: _JSONStringKeyedEncodable where Key == String, Value: Encodable {
+    var _jsonEntries: [(String, any Encodable)] { map { ($0.key, $0.value) } }
+}
+protocol _JSONStringKeyedDecodable {
+    static func _jsonDecode(_ object: _JSONObjectBox, codingPath: [CodingKey], options: _JSONDecodingOptions) throws -> Self
+}
+extension Dictionary: _JSONStringKeyedDecodable where Key == String, Value: Decodable {
+    static func _jsonDecode(_ object: _JSONObjectBox, codingPath: [CodingKey], options: _JSONDecodingOptions) throws -> Self {
+        var result: [String: Value] = [:]
+        for (key, node) in object.entries {
+            let path = codingPath + [_JSONKey(stringValue: key)]
+            if let special = try _JSONDecoding.special(Value.self, from: node, codingPath: path, options: options) {
+                result[key] = special
+            } else {
+                result[key] = try Value(from: _JSONDecoding(node: node, codingPath: path, options: options))
+            }
+        }
+        return result
     }
 }
