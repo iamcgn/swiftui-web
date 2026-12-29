@@ -8,9 +8,13 @@
 
 /// The text of a range: `first` and `last` joined, the shared trailing year written once, and
 /// the shared month too when both ends are in one month of one year (`sameMonth`).
-private func _intervalText(_ first: String, _ last: String, year: String, sameMonth: Bool) -> String {
+private func _intervalText(_ first: String, _ last: String, year: String, sameMonth: Bool, sameDay: Bool = false) -> String {
     if first == last { return first }
     let dash = "\u{2009}–\u{2009}"
+    // Two times on one day in the same half of it: the AM or PM once ("10:00 – 11:30 AM").
+    if sameDay, let (time, period) = _timeAndPeriod(first), let (_, lastPeriod) = _timeAndPeriod(last), period == lastPeriod {
+        return String(time) + dash + last
+    }
     var head = first
     for tail in [", " + year, " " + year] where first.hasSuffix(tail) && last.hasSuffix(tail) {
         head = String(first.dropLast(tail.count))
@@ -35,6 +39,22 @@ private func _monthAndDay(_ text: String, allowingYear year: String? = nil) -> (
     if let year, rest.hasSuffix(", " + year) { day = rest.dropLast(year.count + 2) }
     guard (1...2).contains(day.count), day.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
     return (month, rest)
+}
+
+/// A time and its half of the day ("10:00\u{202F}AM"): the digits and the period.
+private func _timeAndPeriod(_ text: String) -> (time: Substring, period: Substring)? {
+    guard let space = text.firstIndex(of: "\u{202F}") else { return nil }
+    let time = text[..<space], period = text[text.index(after: space)...]
+    guard period == "AM" || period == "PM", !time.isEmpty,
+          time.allSatisfy({ $0 == ":" || ($0.isASCII && $0.isNumber) }), time.contains(":") else { return nil }
+    return (time, period)
+}
+
+/// Whether two dates are on one day in the calendar and zone.
+private func _sameDay(_ a: Date, _ b: Date, calendar: Calendar, timeZone: TimeZone) -> Bool {
+    var calendar = calendar
+    calendar.timeZone = timeZone
+    return calendar.dateComponents([.year, .month, .day], from: a) == calendar.dateComponents([.year, .month, .day], from: b)
 }
 
 /// Whether two dates are in one month of one year in the calendar and zone.
@@ -80,7 +100,8 @@ open class DateIntervalFormatter: Formatter, @unchecked Sendable {
         yearCalendar.timeZone = timeZone
         let year = String(yearCalendar.component(.year, from: toDate))
         return _intervalText(formatter.string(from: fromDate), formatter.string(from: toDate), year: year,
-                             sameMonth: _sameMonth(fromDate, toDate, calendar: calendar, timeZone: timeZone))
+                             sameMonth: _sameMonth(fromDate, toDate, calendar: calendar, timeZone: timeZone),
+                             sameDay: _sameDay(fromDate, toDate, calendar: calendar, timeZone: timeZone))
     }
 
     /// The interval as text.
@@ -118,7 +139,8 @@ extension Date {
             yearCalendar.timeZone = timeZone
             let year = String(yearCalendar.component(.year, from: range.upperBound))
             return _intervalText(base.format(range.lowerBound), base.format(range.upperBound), year: year,
-                                 sameMonth: _sameMonth(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone))
+                                 sameMonth: _sameMonth(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone),
+                                 sameDay: _sameDay(range.lowerBound, range.upperBound, calendar: calendar, timeZone: timeZone))
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.base.locale = locale; return copy }
