@@ -321,6 +321,27 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// A stack that starts with a path: the pushed screen, its bar and back button from the first frame.
+    public static let navigationStartPath = Fixture(
+        "ios/nav/start-path", size: CGSize(width: 320, height: 480),
+        model: { () -> IOSNavigationModel in let model = IOSNavigationModel(); model.path = [1]; return model },
+        steps: [FixtureStep("pop") { $0.path = [] }]
+    ) { model in
+        NavigationStack(path: Binding(get: { model.path }, set: { model.path = $0 })) {
+            List {
+                NavigationLink("Detail", value: 1)
+                Text("Row")
+            }
+            .navigationTitle("Settings")
+            .navigationDestination(for: Int.self) { _ in
+                List { Text("Pushed").probe("pushed") }
+                    .navigationTitle("Detail")
+                    .probe("detail")
+            }   // no probes: a covered root that was never shown has no frame or rows yet, ours has
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
     /// The pushed screen with an inline title over plain content.
     public static let navigationPushInline = Fixture(
         "ios/nav/push-inline", size: CGSize(width: 320, height: 480),
@@ -1294,7 +1315,7 @@ public enum IOSFixtures {
 
     public static let all: [Fixture] = [stackFlexOrder, gridFlexibleRows, paddingDefault, paddingEdges, paddingForms, containerRelativeFrame, layerForms, layerGuides, pickerPalette, toolbarConfirm, toolbarGroups, toolbarItems, toolbarPrincipal, toolbarLarge, flexFrameUnsized, darkGaugeAccessory, fixedStackCross, stackOffer, listInsetMargins, colorPickerBasic, colorPickerForm, pickerForm, pickerLink, gaugeBasic, gaugeAccessory, listSeparatorEdges, listSeparatorEdgesPlain, listSeparatorLeading, listSeparatorLeadingPlain, listSectionSeparators, listSectionSeparatorEdges, listSectionSeparatorRows, listSectionSeparatorVisible, listSeparatorVisibleGrouped, listSeparatorVisiblePlain, listSectionSeparatorTopTint, listSectionVisibleGrouped, listSectionSeparatorTintEdges, listSectionTintEdgesGrouped, groupBoxStack, groupBoxDark, labeledStack, labeledForm, linkBasic, groupBoxForm, groupBoxList, dividerBasic, dividerDark, disclosureBasic, disclosureForm, spacingFrames, listSectionSeparatorsGrouped, unavailable, unavailableSizes, navigationListScroll, navigationListScrollFar, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
-                                        navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
+                                        navigationPush, navigationStartPath, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
                                         navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
 }
 

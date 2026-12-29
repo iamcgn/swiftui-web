@@ -1,0 +1,57 @@
+{
+  "fixture" : "nav\/start-path",
+  "frames" : {
+    "nav" : {
+      "height" : 16,
+      "width" : 60,
+      "x" : 130,
+      "y" : 92
+    },
+    "root" : {
+      "height" : 16,
+      "width" : 28.5,
+      "x" : 145.75,
+      "y" : 92
+    }
+  },
+  "size" : {
+    "height" : 200,
+    "width" : 320
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "nav" : {
+          "height" : 16,
+          "width" : 58,
+          "x" : 131,
+          "y" : 92
+        },
+        "root" : {
+          "height" : 16,
+          "width" : 28.5,
+          "x" : 145.75,
+          "y" : 92
+        }
+      },
+      "name" : "pop"
+    },
+    {
+      "frames" : {
+        "nav" : {
+          "height" : 16,
+          "width" : 28.5,
+          "x" : 145.75,
+          "y" : 92
+        },
+        "root" : {
+          "height" : 16,
+          "width" : 28.5,
+          "x" : 145.75,
+          "y" : 92
+        }
+      },
+      "name" : "popAll"
+    }
+  ]
+}
