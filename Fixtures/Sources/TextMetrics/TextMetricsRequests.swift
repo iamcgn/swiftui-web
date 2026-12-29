@@ -610,6 +610,8 @@ public enum TextMetricsRequests {
         requests.append(TextMetricRequest("Option", .style("body")))
         requests.append(TextMetricRequest("Custom", .style("subheadline")))
         requests.append(TextMetricRequest("Loading", defaultFont))
+        // progress/sizes: a small progress view's label is 11 pt.
+        for word in ["Loading", "Ring"] { requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default"))) }
         requests.append(TextMetricRequest("Copying", defaultFont))
         requests.append(TextMetricRequest("30%", defaultFont))
         requests.append(TextMetricRequest("Ring", defaultFont))
@@ -965,6 +967,7 @@ extension TextMetricsRequests {
         }
         for string in ["Home", "Search", "Settings", "Alerts", "Mail", "More"] {   // ios/tabs/*
             requests.append(TextMetricRequest(string, .system(size: 10, weight: "medium", design: "default")))
+            requests.append(TextMetricRequest(string, .system(size: 10, weight: "semibold", design: "default")))   // the selected tab's label
         }
         for string in ["3", "New"] {   // ios/tabs/badges: the badge's text
             requests.append(TextMetricRequest(string, .system(size: 13, weight: "regular", design: "default")))

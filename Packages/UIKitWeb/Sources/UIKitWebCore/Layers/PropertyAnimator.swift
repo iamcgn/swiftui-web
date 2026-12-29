@@ -262,6 +262,14 @@ extension CALayer {
         case .lineWidth: return .scalar(Double((self as? CAShapeLayer)?.lineWidth ?? 1))
         case .fillColor: return .color((self as? CAShapeLayer)?.fillColor.flatMap { RGBA(cgColor: $0) })
         case .strokeColor: return .color((self as? CAShapeLayer)?.strokeColor.flatMap { RGBA(cgColor: $0) })
+        case .path: return .path((self as? CAShapeLayer)?.path)
+        case .shadowRadius: return .scalar(Double(shadowRadius))
+        case .shadowOffset: return .point(CGPoint(x: shadowOffset.width, y: shadowOffset.height))
+        case .shadowColor: return .color(shadowColor.flatMap { RGBA(cgColor: $0) })
+        case .colors: return .colors(((self as? CAGradientLayer)?.colors ?? []).compactMap { RGBA(cgColor: $0) })
+        case .locations: return .numbers((self as? CAGradientLayer)?.stops.map(\.location) ?? [])
+        case .startPoint: return .point((self as? CAGradientLayer)?.startPoint ?? CGPoint(x: 0.5, y: 0))
+        case .endPoint: return .point((self as? CAGradientLayer)?.endPoint ?? CGPoint(x: 0.5, y: 1))
         case .transitionProgress: return .scalar(1)
         }
     }
@@ -283,6 +291,14 @@ extension CALayer {
         case .lineWidth: (self as? CAShapeLayer)?.lineWidth = CGFloat(value.scalar)
         case .fillColor: (self as? CAShapeLayer)?.fillColor = value.color.map { $0.cgColor }
         case .strokeColor: (self as? CAShapeLayer)?.strokeColor = value.color.map { $0.cgColor }
+        case .path: (self as? CAShapeLayer)?.path = value.pathValue
+        case .shadowRadius: shadowRadius = CGFloat(value.scalar)
+        case .shadowOffset: shadowOffset = CGSize(width: value.point.x, height: value.point.y)
+        case .shadowColor: shadowColor = value.color.map { $0.cgColor }
+        case .colors: (self as? CAGradientLayer)?.colors = value.colors.isEmpty ? nil : value.colors.map { $0.cgColor }
+        case .locations: (self as? CAGradientLayer)?.locations = value.numbers.isEmpty ? nil : value.numbers
+        case .startPoint: (self as? CAGradientLayer)?.startPoint = value.point
+        case .endPoint: (self as? CAGradientLayer)?.endPoint = value.point
         case .transitionProgress: break
         }
     }

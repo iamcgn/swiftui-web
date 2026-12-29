@@ -64,7 +64,10 @@ changes animate implicitly over the transaction's duration (0.25 s by default); 
 backing layer animates only inside `UIView.animate`, as in UIKit. Changes made outside any
 transaction join an implicit one the scene commits at its next frame. A standalone layer
 animates implicitly only once it has been painted (committed): one added and configured in the
-same transaction shows its values at once, as Core Animation's does (2026-10-09).
+same transaction shows its values at once, as Core Animation's does (2026-10-09). The
+completion block runs once every animation the transaction added has ended or been removed:
+its implicit animations, those its changes' actions run, those added with `add(_:forKey:)`
+while it was open, and those of transactions nested in it (2026-12-29).
 
 Each animation becomes entries in a scene group, every entry with its own window of the
 group's cycle, curve and optional keyframes (2026-10-09). A keyframe animation passes through
@@ -145,12 +148,16 @@ outside its sublayers), passes its whole transform and sublayer transform on to 
 each meets the perspective above on its own, and draws them farthest first by the depth their
 position lands at (two faces 50 in front of and behind its middle swap order when it turns half
 round). A plain `CALayer` still flattens its sublayers into its own plane, sorted by
-`zPosition` only, as Core Animation's does.
+`zPosition` only, as Core Animation's does. Since 2026-12-28 its opacity goes to each sublayer on
+its own (times the sublayer's), not to one group over them all, so overlapping faces at half
+opacity each show through; and points convert and touches land through it in depth, its step
+and its sublayers' multiplied before they are flattened, so a face standing 250 in front under
+`m34 = -1/500` converts and takes touches across the twice-size picture it draws, the nearest
+face first where two overlap.
 
 Open: a transform layer sorts its own sublayers, not the faces of transform layers nested in
 it (each nested one sorts its own), and sorts by each sublayer's position, not per pixel, so
-faces that cross are not cut; points and touches through a transform layer flatten at each
-layer as through a plain one; a whole transform animates entry by entry rather than by
+faces that cross are not cut; a whole transform animates entry by entry rather than by
 Core Animation's decomposition (a turn given as two whole matrices narrows a little mid-way;
 the component key paths below don't); a view mid-animation is hit tested by the affine part of
 its transform. These are modelled on Core Animation's arithmetic, not measured against pictures.
@@ -160,8 +167,13 @@ perspective terms, from `CABasicAnimation(keyPath: "transform")`, keyframes, or 
 set in an animation block. The component key paths `transform.rotation.z` (and
 `transform.rotation`), `.rotation.x`, `.rotation.y`, `.scale`, `.scale.x`, `.scale.y`,
 `.scale.z`, `.translation.x`, `.translation.y`, `.translation.z` and `.translation` (a size)
-animate their part as a number on the model's transform (scale, then the turns about x, y and
-z, then the translation, before the model): a spinner's `transform.rotation.z` from 0 to 2π
+animate their part as a number (scale, then the turns about x, y and z, then the translation).
+The model's transform is split into those parts first, as Core Animation splits it (2026-12-28),
+so the part named replaces the model's own: a layer already moved 100 along z and animated from
+100 to 200 stands at 150 half way, not 250, and a turn with no `fromValue` goes on from the
+model's turn. A model with perspective, shear or a mirror image keeps what can't be split as a
+matrix after the parts. A `byValue` is a change read against nothing, so `position.x` by 50 keeps
+the model's y. A spinner's `transform.rotation.z` from 0 to 2π
 stands at a quarter turn a quarter of the way in, and a flip about y from 0 to π is turned 45°
 (in depth, drawn through a projection under perspective) a quarter of the way.
 
@@ -303,6 +315,30 @@ look the same and nothing seems to move.
 `CAMediaTimingFunction.getControlPoint(at:values:)` gives the curve's four control points: 0 is
 (0, 0), 1 and 2 are the bezier's own, 3 is (1, 1); the named curves give CSS's points for their
 keywords (`easeIn` 0.42, 0 and 1, 1; `default` 0.25, 0.1 and 0.25, 1).
+
+## Paths and shadows (2026-12-28)
+
+A shape layer's `path` animates, explicitly under the key `path` and implicitly when a
+committed standalone shape layer's path changes. When the two paths have the same elements
+(the same moves, lines, curves and closes in the same order), each point moves along a
+straight line to its new place, as Core Animation's paths interpolate. When they differ, the
+start shows until the animation ends and then the end shows; Core Animation leaves that case
+undefined. An animation's values can be the substrate's `Path` (what `UIBezierPath.cgPath`
+gives), a `UIBezierPath` or a `CGPath`. Keyframes through paths move from one to the next in
+straight lines, even in the cubic modes.
+
+A layer's `shadowRadius`, `shadowOffset` and `shadowColor` animate too, explicitly and
+implicitly, like `shadowOpacity`: the painted shadow takes the presented blur, offset and
+colour. An offset value can be a `CGSize` or a `CGPoint`.
+
+## Gradients (2026-12-28)
+
+A gradient layer's `colors`, `locations`, `startPoint` and `endPoint` animate, explicitly
+under those keys and implicitly on a committed standalone gradient layer. Lists of the same
+length move element by element, so a shimmer that animates the locations from `[0, 0.1, 0.2]`
+to `[0.8, 0.9, 1]` sweeps its band across the layer. Lists of different lengths show the start
+until the animation ends. A layer with no `locations` animates from or to its evenly spread
+stops. Colours can be `CGColor`s or `UIColor`s, and locations any kind of number.
 
 ## UIViewPropertyAnimator (2026-09-11)
 

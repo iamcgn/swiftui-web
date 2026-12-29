@@ -31,13 +31,14 @@ extension CALayer {
     /// by `sublayerTransform`, the superlayer's sublayer transform about its anchor (absolute).
     /// A transform with perspective or depth terms that tilt the layer's plane paints the layer
     /// in a projection group (Docs/elements/UIKit/Animation.md, "Perspective").
+    /// `inheritedOpacity` is a transform layer's above it, which each of its sublayers takes on.
     func paint(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle, sublayerTransform parentSublayer: CATransform3D? = nil,
-               untransformed: Bool = false) {
+               inheritedOpacity: Float = 1, untransformed: Bool = false) {
         // The presented geometry and looks: the running animations' values, else the model's.
         let animating = !animatingGroups.isEmpty
         let position = animating ? presented(.position, model: .point(self.position)).point : self.position
         let bounds = animating ? presented(.bounds, model: .rect(self.bounds)).rect : self.bounds
-        let opacity = animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity
+        let opacity = (animating ? Float(presented(.opacity, model: .scalar(Double(self.opacity))).scalar) : self.opacity) * inheritedOpacity
         // A running animation's transform, in 3D (its parts and any depth kept), else the model's.
         let shown = animating ? presented(.transform, model: modelValue(.transform)).transform3D : self.transform
         let cornerRadius = animating ? CGFloat(presented(.cornerRadius, model: .scalar(Double(self.cornerRadius))).scalar) : self.cornerRadius
@@ -72,7 +73,7 @@ extension CALayer {
             // Nothing of its own: its sublayers are drawn in the same 3D space, sorted by depth.
             var inner = child
             inner.origin = CGPoint(x: child.origin.x - bounds.minX, y: child.origin.y - bounds.minY)
-            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, style: effective)
+            transformLayer.paintSublayersInDepth(into: &list, context: inner, rect: rect, whole: whole, opacity: opacity, style: effective)
             return
         }
         let projection = whole.flatProjection
@@ -147,7 +148,15 @@ extension CALayer {
             list.append(.beginMasked)
             groups += 1
         }
-        if shadowOpacity > 0, let shadowColor, let color = RGBA(cgColor: shadowColor) {
+        // The shadow's colour, blur and offset as they show now (a running animation's).
+        let shadowAnimating = !animatingGroups.isEmpty
+        let shadowModel = shadowColor.flatMap { RGBA(cgColor: $0) }
+        let shownShadowColor = shadowAnimating ? presented(.shadowColor, model: .color(shadowModel)).color : shadowModel
+        let shadowRadius = shadowAnimating ? CGFloat(presented(.shadowRadius, model: .scalar(Double(self.shadowRadius))).scalar) : self.shadowRadius
+        let offsetPoint = shadowAnimating ? presented(.shadowOffset, model: .point(CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height))).point
+            : CGPoint(x: self.shadowOffset.width, y: self.shadowOffset.height)
+        let shadowOffset = CGSize(width: offsetPoint.x, height: offsetPoint.y)
+        if shadowOpacity > 0, let color = shownShadowColor {
             let shadow = color.multiplyingAlpha(by: Double(shadowOpacity))
             if let shadowPath {
                 // The shadow path casts the shadow on its own, in the layer's background colour
@@ -319,8 +328,9 @@ extension CAShapeLayer {
     /// values (a progress ring's `strokeEnd`), else the model's. The fill takes the whole path;
     /// `strokeStart` and `strokeEnd` trim only the stroke, as in Core Animation.
     func paintShape(into list: inout DisplayList, context: PaintContext) {
-        guard let path else { return }
         let animating = !animatingGroups.isEmpty
+        // A running animation's path, else the model's.
+        guard let path = animating ? presented(.path, model: .path(self.path)).pathValue : self.path else { return }
         func scalar(_ property: AnimatableProperty, _ model: CGFloat) -> CGFloat {
             animating ? CGFloat(presented(property, model: .scalar(Double(model))).scalar) : model
         }

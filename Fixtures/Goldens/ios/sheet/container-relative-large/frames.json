@@ -1,0 +1,40 @@
+{
+  "fixture" : "ios\/sheet\/container-relative-large",
+  "frames" : {
+    "rootHalf" : {
+      "height" : 10,
+      "width" : 187.5,
+      "x" : 93.75,
+      "y" : 328.5
+    },
+    "stack" : {
+      "height" : 667,
+      "width" : 375,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 667,
+    "width" : 375
+  },
+  "steps" : [
+    {
+      "frames" : {
+        "rootHalf" : {
+          "height" : 10,
+          "width" : 187.5,
+          "x" : 93.75,
+          "y" : 328.5
+        },
+        "stack" : {
+          "height" : 667,
+          "width" : 375,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "name" : "present"
+    }
+  ]
+}

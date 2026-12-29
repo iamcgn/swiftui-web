@@ -178,7 +178,9 @@ renders within 0.96 % of the simulator's pixels, the blend modes and `clear` exa
 
 A layer that isn't a view's draws its own content, modelled on Core Animation's documented
 behaviour, not measured: when it needs display (`setNeedsDisplay`, and a new layer's first
-frame), `display()` asks the delegate's `display(_:)`, then `draw(in:)` records into a context
+frame), `display()` asks the delegate's `display(_:)`; a delegate that implements it updates
+the layer itself and neither drawing callback runs, as in Core Animation. Otherwise `draw(in:)`
+records into a context
 whose origin is the top left of the layer's bounds, as on iOS (UIKit drawing goes there once the
 context is pushed with `UIGraphicsPushContext`). A `CALayer` subclass overrides `draw(in:)`; the
 default asks the delegate's `draw(_:in:)` after `layerWillDraw(_:)`. A view's layer whose class

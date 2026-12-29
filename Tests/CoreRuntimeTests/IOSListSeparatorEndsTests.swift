@@ -10,9 +10,10 @@ import SwiftUIWebHeadless
 
 #if !os(WASI)
 @Suite @MainActor struct IOSListSeparatorEndsTests {
-    private func mounted<V: View>(_ view: V, iOS: Bool = true) -> Runtime {
+    private func mounted<V: View>(_ view: V, iOS: Bool = true, rightToLeft: Bool = false) -> Runtime {
         var environment = EnvironmentValues()
         if iOS { environment.platformProfile = .iOS }
+        if rightToLeft { environment.layoutDirection = .rightToLeft }
         environment.displayScale = 2
         let runtime = Runtime(environment: environment)
         runtime.textEngine = MonospaceTextEngine()
@@ -55,6 +56,24 @@ import SwiftUIWebHeadless
         #expect(found.map(\.lowerBound) == [36, swatchText.minX, title.minX, 36, 76, 36, 66, 36])
         #expect(found.map(\.upperBound) == [284, 284, 284, 284, 284, 244, 284, 284])
         #expect(title.minX == 76)
+    }
+
+    /// In a right-to-left list the guides and the first text measure from the right, the
+    /// leading edge, and every line is the left-to-right one mirrored in the 320 pt list
+    /// (#1329: the guide's 40 gave 76 … 284 in both directions).
+    @Test func rightToLeftSeparatorsAreMirrored() throws {
+        for list in [AnyView(rows), AnyView(rows.listStyle(.plain))] {
+            let ltr = lines(mounted(list))
+            let rtl = lines(mounted(list, rightToLeft: true))
+            try #require(rtl.count == ltr.count, "\(rtl) vs \(ltr)")
+            #expect(rtl == ltr.map { (320 - $0.upperBound)...(320 - $0.lowerBound) }, "\(rtl) vs \(ltr)")
+        }
+        // The guide's row on its own: 36 … 244, not 76 … 284.
+        let guided = lines(mounted(List {
+            Text("Apple").alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 40 }
+            Text("Pear")
+        }, rightToLeft: true))
+        #expect(guided.first == 36...244, "\(guided)")
     }
 
     @Test func plainSeparatorsStopSixteenShortOfTheEdge() throws {
