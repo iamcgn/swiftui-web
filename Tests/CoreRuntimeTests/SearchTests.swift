@@ -214,8 +214,8 @@ private struct Root: View {
             if case .fillRRect(let bar, _, _) = command, bar.width == 2, bar.height == 26 { carets.append(bar.midX) }
             if case .drawText("All", _, let origin, _) = command, origin.y > 404 { text = origin.x }
         }
-        // The tag is 48 wide, 2.5 from the text; the caret's middle 2.5 further.
-        let expected = direction == .rightToLeft ? text - 2.5 - 48 - 2.5 : text + 40
+        // The tag is 48 wide, 1.5 from the text; the caret's middle 2.5 further.
+        let expected = direction == .rightToLeft ? text - 1.5 - 48 - 2.5 : text + 40
         #expect(carets.count == 1 && abs((carets.first ?? 0) - expected) < 0.01, "caret \(carets), expected \(expected), text \(text)")
     }
 
@@ -237,7 +237,7 @@ private struct Root: View {
         func near(_ value: CGFloat?, _ expected: CGFloat) -> Bool { value.map { abs($0 - expected) < 0.01 } ?? false }
         #expect(near(x["Apple"], 28 + 39.5 + 4))
         #expect(near(x["Fresh"], 28 + 39.5 + 48 + 3 + 4))
-        #expect(near(x["All"], 28 + 39.5 + 48 + 3 + 48 + 2.5))
+        #expect(near(x["All"], 28 + 39.5 + 48 + 3 + 48 + 1.5))
         // Presented (one token, so the 40 pt text fits beside the clear circle): the run ends
         // where typed text ends, 40.5 before the capsule's right edge, the token 2.5 before the text.
         model.tokens = [Fruit(name: "Apple")]
@@ -245,7 +245,7 @@ private struct Root: View {
         runtime.layout(in: size)
         x = origins(runtime)
         #expect(near(x["All"], 320 - 28 - 40.5 - 40))
-        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 2.5 - 48 + 4))
+        #expect(near(x["Apple"], 320 - 28 - 40.5 - 40 - 1.5 - 48 + 4))
     }
 
     @Test func keepingTheBarAndTextEntryActivation() {

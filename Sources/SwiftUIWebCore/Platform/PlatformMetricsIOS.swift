@@ -147,6 +147,7 @@ extension PlatformMetricsTable {
         t.searchTextWeight = .medium
         t.searchTokenPadding = 4                                        // tags of 52 and 38.5 for Fresh and Red (ios/search/tokens)
         t.searchTokenTextGap = 3
+        t.searchRunTokenTextGap = 1.5                                   // under the system's right-to-left setting: Fresh to 230.5, ch's ink from 233
         t.searchEmptyCaretGap = 1.5                                     // the caret 164 to 166 after Red's 163.5, text from 166.5 (ios/search/tokens-only)
         t.searchMagnifierLead = 1                                       // ink from 42 left to right, to 278 right to left, at rest and presented (ios/search/basic)
         t.searchTokenCornerRadius = 4

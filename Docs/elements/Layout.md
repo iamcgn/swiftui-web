@@ -313,11 +313,14 @@ now draws it: 0.09 % against the settled tokens left to right, and right to left
 setting 0.74 % to 0.62 % (0.85 % before this work).
 
 `ios/search/rtl-tokens` reads worse on purpose: native 2.07 % to 2.14 %, in the browser 2.36 % to
-2.42 % (the browser figure includes the weights). With the direction forced through the environment
+2.42 % (the browser figure includes the weights), then native 2.14 % to 2.15 % for the measured gap
+between tokens and text (1.5, was 2.5; the browser stays at 2.42 %). With the direction forced through the environment
 alone iOS shows no clear circle at all: two captures that waited are identical to that golden.
 The `ios/search/rtl*` goldens measure a direction ours deliberately does not imitate, so they can
 get worse as ours gets closer to the system's setting. Open: fixtures captured under the system's
-setting, which would measure what ours follows; the harness cannot ask for it yet.
+setting, which would measure what ours follows; the harness cannot ask for it yet. Also open:
+presented, Apple's list stands 1 pt higher than ours in the pictures (`ios/search/tokens-only`,
+left to right); the cause is not known.
 
 Navigation bars, toolbar items and the back button come out the same under both (checked on
 `ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,
@@ -341,8 +344,8 @@ caret, in a clear circle caught at different moments of a fade at rest, and in t
 point higher in one capture's presented steps. Apple's rule, which ours now follows:
 
 - A field holding tokens is one run: the tokens in reverse order from the left (Red, then
-  Fresh, for `[Fresh, Red]`), 3 apart, then the text 2.5 after the last token's edge (4 left
-  to right).
+  Fresh, for `[Fresh, Red]`), 3 apart, then the text's box 1.5 after the last token's edge (3 left
+  to right; 2.5 until 2026-12-29, which left the presented tags and the resting text a point off).
 - At rest the run starts after the clear circle's place: the first token 39.5 from the
   capsule's left edge (Red 67.5 to 106, Fresh 109 to 161, "ch" 163.5 to 180.5), 38 with no
   text (66 to 104.5, 107.5 to 159.5). Text alone at rest starts there too (ink 65.5 to 82.5),
@@ -358,10 +361,10 @@ point higher in one capture's presented steps. Apple's rule, which ours now foll
   left end (133.5 to 135.5, Red from 137). With tokens and no text the run ends 1.5 earlier
   (Fresh to 250) and the caret's middle is 1.5 before it (154 to 156, Red from 156.5; two
   settled captures). Left to right without text it is 1.5 before the text's start (164 to 166,
-  `ios/search/tokens-only`). Ours follows all of this (2026-12-29). A caret elsewhere in the text
-  stays in the text; that was not measured.
-- Tokens hide the prompt and show the clear circle without text too, at rest and presented. In
-  ours the circle removes the tokens as well as the text; what Apple's press does was not measured.
+  `ios/search/tokens-only`). Ours follows all of this (2026-12-29). Not measured: a caret in
+  the middle of the text beside tokens (ours stays in the text).
+- Tokens hide the prompt and show the clear circle without text too, at rest and presented. Not
+  measured: what a press on the circle removes when there are tokens (ours clears both).
 - Not known: whether the run returns to the left when a search with tokens is dismissed (the
   capture's dismiss step still showed the search presented).
 - The environment-only golden `ios/search/rtl-tokens` keeps UIKit's unmirrored field (the
