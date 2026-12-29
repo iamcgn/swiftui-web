@@ -321,8 +321,16 @@ extension ZStackLayout: Layout {
         onMain { size(proposal: proposal, subviews: subviews) }
     }
 
+    /// A pile is as large as its children of the highest layout priority; the others, however
+    /// large, are only lined up with them (measured on macOS 27.0.1, `layout/pile-priority`: a
+    /// colour with `layoutPriority(1)` over a 200 x 10 box is 100 x 50 in 100 x 50, not 200).
+    @MainActor private func sizing(_ subviews: Subviews) -> [LayoutSubview] {
+        let top = subviews.map(\.priority).max() ?? 0
+        return subviews.filter { $0.priority == top }
+    }
+
     @MainActor private func size(proposal: ProposedViewSize, subviews: Subviews) -> CGSize {
-        let dimensions = subviews.map { $0.dimensions(in: proposal) }
+        let dimensions = sizing(subviews).map { $0.dimensions(in: proposal) }
         let horizontal = StackLayoutEngine.crossExtent(dimensions, guide: alignment.horizontal.key, axis: .vertical)
         let vertical = StackLayoutEngine.crossExtent(dimensions, guide: alignment.vertical.key, axis: .horizontal)
         return CGSize(width: horizontal.size, height: vertical.size)
@@ -344,14 +352,25 @@ extension ZStackLayout: Layout {
         onMain { place(in: bounds, proposal: proposal, subviews: subviews) }
     }
 
+    /// The offer every child is placed with. Those of the highest priority have the pile's
+    /// offer; the others are offered what the pile came out at, so a colour under a 30 x 20 box
+    /// of priority 1 is 30 x 20 in a 60 x 40 frame (`layout/pile-priority`).
+    @MainActor private func offers(_ proposal: ProposedViewSize, subviews: Subviews) -> [ProposedViewSize] {
+        let priorities = subviews.map(\.priority)
+        guard let top = priorities.max(), priorities.contains(where: { $0 != top }) else { return priorities.map { _ in proposal } }
+        let own = ProposedViewSize(size(proposal: proposal, subviews: subviews))
+        return priorities.map { $0 == top ? proposal : own }
+    }
+
     @MainActor private func place(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews) {
         let proposal = placementProposal(proposal, subviews: subviews)
-        let dimensions = subviews.map { $0.dimensions(in: proposal) }
+        let dimensions = sizing(subviews).map { $0.dimensions(in: proposal) }
         let horizontal = StackLayoutEngine.crossExtent(dimensions, guide: alignment.horizontal.key, axis: .vertical)
         let vertical = StackLayoutEngine.crossExtent(dimensions, guide: alignment.vertical.key, axis: .horizontal)
         let originX = bounds.minX
         let originY = bounds.minY
-        for (subview, dims) in zip(subviews, dimensions) {
+        for (subview, proposal) in zip(subviews, offers(proposal, subviews: subviews)) {
+            let dims = subview.dimensions(in: proposal)
             let x = originX + horizontal.guide - dims[alignment.horizontal.key]
             let y = originY + vertical.guide - dims[alignment.vertical.key]
             subview.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: proposal)
@@ -363,9 +382,9 @@ extension ZStackLayout: Layout {
     /// (layout/guide-crossing `j`).
     @MainActor private func explicitValue(of guide: AlignmentKey, proposal: ProposedViewSize, subviews: Subviews) -> CGFloat? {
         guard !guide.isEdgeOrCentre, guide != VerticalAlignment.firstTextBaseline.key, guide != VerticalAlignment.lastTextBaseline.key else { return nil }
-        let dimensions = subviews.map { $0.dimensions(in: proposal) }
+        let dimensions = zip(subviews, offers(proposal, subviews: subviews)).map { $0.dimensions(in: $1) }
         let own = guide.axis == .horizontal ? alignment.horizontal.key : alignment.vertical.key
-        let extent = StackLayoutEngine.crossExtent(dimensions, guide: own, axis: guide.axis == .horizontal ? .vertical : .horizontal)
+        let extent = StackLayoutEngine.crossExtent(sizing(subviews).map { $0.dimensions(in: proposal) }, guide: own, axis: guide.axis == .horizontal ? .vertical : .horizontal)
         return guide.merged(dimensions.compactMap { dims in dims.explicitValue(guide).map { extent.guide - dims[own] + $0 } })
     }
 

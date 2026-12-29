@@ -1305,7 +1305,54 @@ public enum LayoutFixtures {
     /// `layout/priority-reach` on iOS.
     public static let iOSPriorityReach = Fixture("ios/layout/priority-reach", size: priorityReach.size) { priorityReach.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [priorityReach, iOSPriorityReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// Layout priorities in a pile (`layout/pile-priority`), each pile in a bordered box of its
+    /// own size. Row 0: a colour of priority 1 under a wide box; a box of priority 1 over a
+    /// colour without one, in a frame larger than it; two of priority 1 of different shapes
+    /// and one of -1; two negative ones. Row 1: at the top leading corner with a guide on the
+    /// largest priority; bottom trailing with a guide on the other; a priority inside a
+    /// padding, which hides it; a `ZStackLayout`. Row 2: in a row beside a colour; `fixedSize`
+    /// around a pile with a colour of priority 1 and one with a box of priority 1.
+    public static let pilePriority = Fixture("layout/pile-priority", size: CGSize(width: 460, height: 320)) {
+        VStack(spacing: 24) {
+            HStack(spacing: 30) {
+                ZStack { Color.red.layoutPriority(1).probe("a1"); Color.blue.frame(width: 90, height: 10).probe("a2") }.probe("a").frame(width: 60, height: 40)
+                ZStack { Color.orange.probe("b1"); Color.blue.frame(width: 30, height: 20).layoutPriority(1).probe("b2") }.probe("b").border(.black).frame(width: 60, height: 40)
+                ZStack {
+                    Color.red.frame(width: 30, height: 40).layoutPriority(1).probe("c1")
+                    Color.blue.frame(width: 50, height: 20).layoutPriority(1).probe("c2")
+                    Color.green.frame(width: 80, height: 6).layoutPriority(-1).probe("c3")
+                }.probe("c").border(.black)
+                ZStack { Color.red.frame(width: 30, height: 40).layoutPriority(-1).probe("d1"); Color.blue.frame(width: 50, height: 20).layoutPriority(-2).probe("d2") }.probe("d").border(.black)
+            }
+            HStack(spacing: 30) {
+                ZStack(alignment: .topLeading) {
+                    Color.red.frame(width: 30, height: 40).alignmentGuide(.leading) { _ in 12 }.layoutPriority(2).probe("e1")
+                    Color.blue.frame(width: 50, height: 20).layoutPriority(2).probe("e2")
+                    Color.green.opacity(0.5).frame(width: 60, height: 60).probe("e3")
+                }.probe("e").border(.black)
+                ZStack(alignment: .bottomTrailing) {
+                    Color.red.frame(width: 40, height: 40).layoutPriority(1).probe("f1")
+                    Color.blue.frame(width: 20, height: 20).alignmentGuide(.bottom) { _ in 10 }.probe("f2")
+                }.probe("f").border(.black)
+                ZStack { Color.red.frame(width: 20, height: 30).layoutPriority(1).padding(4).probe("g1"); Color.blue.frame(width: 50, height: 10).probe("g2") }.probe("g").border(.black)
+                ZStackLayout(alignment: .top) { Color.red.frame(width: 30, height: 30).layoutPriority(1).probe("h1"); Color.blue.frame(width: 50, height: 10).probe("h2") }.probe("h").border(.black)
+            }
+            HStack(spacing: 30) {
+                HStack(spacing: 4) {
+                    ZStack { Color.red.frame(width: 100, height: 20).probe("i1"); Color.blue.layoutPriority(1).probe("i2") }.probe("i")
+                    Color.green.probe("iBeside")
+                }.frame(width: 84, height: 30)
+                ZStack { Color.red.layoutPriority(1).probe("j1"); Color.blue.frame(width: 40, height: 6).probe("j2") }.fixedSize().probe("j")
+                ZStack { Color.red.probe("k1"); Color.blue.frame(width: 40, height: 16).layoutPriority(1).probe("k2"); Color.green.frame(maxWidth: 10).probe("k3") }.fixedSize().probe("k")
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/pile-priority` on iOS.
+    public static let iOSPilePriority = Fixture("ios/layout/pile-priority", size: pilePriority.size) { pilePriority.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,

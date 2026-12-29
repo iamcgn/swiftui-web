@@ -101,4 +101,10 @@ private struct First: Layout {
         #expect(priority(ViewThatFits { p }) == [0])
         #expect(priority(Color.blue.overlay { p }) == [0])
     }
+
+    @Test func aPileIsAsLargeAsItsHighestPriority() {
+        #expect(ask(ZStack { Color.red.layoutPriority(1); Color.blue.frame(width: 200, height: 10) }, [ProposedViewSize(width: 100, height: 50), .unspecified]).sizes
+            == [CGSize(width: 100, height: 50), CGSize(width: 10, height: 10)])
+        #expect(ask(ZStack { Color.red.frame(width: 30, height: 40).layoutPriority(-1); Color.blue.frame(width: 50, height: 20).layoutPriority(-2) }, [.unspecified]).sizes == [CGSize(width: 30, height: 40)])
+    }
 }
