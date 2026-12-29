@@ -280,8 +280,38 @@ the first:
   cancel circle and the field change sides but UIKit's field is not mirrored: the magnifier
   stays at its left (47 to 63.5), the text ends at 271.5 and no clear circle shows. This is
   what an app that only sets `layoutDirection` gets; ours does not follow it, so those goldens
-  read 0.74 % at rest, 1.03 % presented and 0.52 % typed (before the text ended at the right:
+  read 0.77 % at rest, 1.06 % presented and 0.53 % typed (0.74 %, 1.03 % and 0.52 % before the
+  field's text and marks got their 27.2 weights on 2026-12-29; before the text ended at the right:
   0.84 %, 1.43 %, 0.53 %).
+
+The field's 27.2 weights and glyph sizes (medium text, prompt and tokens, a 17 pt magnifier, a
+21 pt cancel cross; 2026-12-29) were fitted left to right. They raise the environment-forced
+goldens by 0.01 to 0.03 points, because the heavier marks are drawn where the system's setting
+puts them. Against two new captures of the same fixtures under the system's setting
+(throwaway simulator, not goldens) every step improves; share of pixels more than 32 levels off,
+against the first capture and, where it differs, the second:
+
+| | before | after |
+|---|---|---|
+| `rtl` at rest | 0.660 % | 0.636 % |
+| `rtl` presented | 0.868 / 0.869 % | 0.846 / 0.847 % |
+| `rtl` typed | 0.350 / 0.352 % | 0.330 / 0.331 % |
+| `rtl-active` at rest | 0.660 % | 0.636 % |
+| `rtl-active` presented | 0.817 / 1.092 % | 0.793 / 1.069 % |
+| `rtl-active` typed | 0.474 / 0.496 % | 0.452 / 0.473 % |
+| `rtl-tokens` | 0.712 % | 0.599 % |
+
+The two captures agree but for the caret and the resting tokens' fading clear circle, except in
+`rtl-active` presented and typed, where the list under the suggestions had scrolled differently.
+Still open there: Apple's magnifier stands about a point further right than ours.
+
+A resting field with text has its clear circle, in both directions (2026-12-29). The first picture
+of a fixture is taken while UIKit fades it in; two captures each of the tokens fixture with idle
+steps, left to right and under the system's setting, agree on the finished field (circle 260 to
+277.5 and 42.5 to 60). Ours now draws it: 0.09 % and 0.62 % against those settled captures
+(right to left 0.85 % before this work, 0.74 % with the weights alone). The goldens `ios/search/tokens`
+and `ios/search/rtl-tokens` hold the unfinished fade, so they read 0.22 % (0.07 % without the
+circle, 0.29 % before) and 2.14 % (2.07 % without it, 2.09 % before).
 
 Navigation bars, toolbar items and the back button come out the same under both (checked on
 `ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,

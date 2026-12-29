@@ -105,5 +105,5 @@ public enum TextFieldFormsFixtures {
         .probe("stack")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [vertical, formatted, long, aligned, iosVertical, iosLong]
+    public static let all: [Fixture] = [vertical, formatted, long, aligned, iosVertical, iosLong, iosAligned]
 }

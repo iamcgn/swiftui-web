@@ -138,16 +138,22 @@ measured; in dark the text is white at 249/255 (not measured; the disabled 112/2
 |---|---|---|
 | At rest, more text than room | starts at its beginning, cut off at the edge of the text rectangle, also when aligned to the end | its start and "…", aligned as the field asks |
 | A prompt with more text than room | cut off | "…" |
-| A search field at rest | not measured | cut off nowhere: the text fades out evenly over 50 pt, gone 24 before the text rectangle's end |
+| A search field at rest | not measured | no "…": the text fades out evenly over 50 pt, gone beside the clear circle, which shows at rest too when there is text |
 | While editing | focusing selects everything and stays at the start; a caret leaving the visible part comes to the middle of it, limited at the text's ends | the whole text, scrolled so that the caret shows; "…" again when the field is left |
 | `multilineTextAlignment` | places the text, the prompt and a password's bullets | places the text and the prompt (a password is left out of captures) |
 
 SwiftUI's own focus never arrives in the capture harness, so the iOS editing look was read from
-scratch captures (not committed) in which the fields' `UITextField`s became first responder,
-and from the presented step of `ios/search/long`. A caret after the text stands at the right edge,
-one before it at the left. A caret moved to the 20th of 39 characters from the start stood about
-9 before the right edge; ours keeps 9 pt of the text after the caret in sight from that one
-place, and scrolls no further than it must.
+scratch captures (not committed) in which the fields' `UITextField`s became first responder. A
+caret after the text stands at the right edge, one before it at the left. A caret moved to the
+20th of 39 characters from the start stood about 9 before the right edge; ours keeps 9 pt of the
+text after the caret in sight from that one place, and scrolls no further than it must.
+
+`ios/search/long` has a step, `settled`, that changes nothing. The first picture is taken while
+UIKit is still fading the clear circle in: seven captures of it showed anything from no circle to a
+whole one and differed nowhere else. The finished field agreed in all four captures that had an idle
+step. The fixture's presented step was left out: five captures of it never agreed, in the list as
+well as the field, and why is not known. Ours scrolls a presented search to its caret as other
+iOS fields do.
 
 macOS's scrolling was read as numbers, not from a picture: both field styles in a window that is
 never shown, the field made first responder there and its field editor's scroll position read for
