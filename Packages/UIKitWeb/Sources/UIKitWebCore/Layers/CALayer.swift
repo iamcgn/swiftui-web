@@ -45,7 +45,8 @@ public protocol CALayerDelegate: AnyObject {
 }
 
 extension CALayerDelegate {
-    public func display(_ layer: CALayer) {}
+    /// Not implementing `display(_:)`: the layer draws (`layerWillDraw`, then `draw(_:in:)`).
+    public func display(_ layer: CALayer) { CALayer.delegateDisplayDeclined = true }
     public func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext) {}
     public func layerWillDraw(_ layer: CALayer) {}
     public func layoutSublayers(of layer: CALayer) {}
@@ -703,9 +704,23 @@ open class CALayer: CALayerBase {
     /// delegate, as Core Animation asks the layer's delegate; then the layer draws
     /// (`draw(in:)`). Called before the paint after `setNeedsDisplay`.
     open func display() {
-        if let view { view.display(self) } else { assignedDelegate?.display(self) }
+        if let view {
+            view.display(self)
+        } else if let delegate = assignedDelegate {
+            // A delegate that implements `display(_:)` updates the layer itself, and the
+            // drawing callbacks don't run, as in Core Animation; the default declines.
+            let previous = Self.delegateDisplayDeclined
+            Self.delegateDisplayDeclined = false
+            defer { Self.delegateDisplayDeclined = previous }
+            delegate.display(self)
+            guard Self.delegateDisplayDeclined else { return }
+        }
         drawContent()
     }
+
+    /// Set by a delegate's `display(_:)` that the delegate doesn't implement (the protocol's
+    /// default, or UIView's), so the layer goes on to draw.
+    static var delegateDisplayDeclined = false
 
     /// Draws the layer's content into the context: the default asks the delegate
     /// (`draw(_:in:)`). A subclass overrides it to draw; the context's origin is the bounds'
