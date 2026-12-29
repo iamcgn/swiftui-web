@@ -159,10 +159,19 @@ lines: 720 cases, 711 agree; 139 differed before):
   apart.
 
 `text/design-lines` holds eight of them (captured twice, identical). Known difference, nine
-cases: serif subheadline with no spacing and bold monospaced caption and footnote, where
-ascent + descent + leading is a whole number in exact arithmetic (17, 16) and a hair above it
-in Core Text's floating point, so SwiftUI rounds the baselines up a half point more than we
-do. Not measured: title2, callout and caption2 in the serif design, bold other than title3
+cases, each a last baseline half a point higher here than in SwiftUI with the height equal:
+
+| Font, no line spacing | Lines | SwiftUI last baseline | Ours | Height (both) |
+|---|---|---|---|---|
+| serif subheadline, regular | 2 / 3 / 5 | 29.5 / 46.5 / 80.5 | 29 / 46 / 80 | 33.5 / 50.5 / 84.5 |
+| monospaced caption, bold | 2 / 3 / 5 | 27.5 / 43.5 / 75.5 | 27 / 43 / 75 | 31 / 47 / 79 |
+| monospaced footnote, bold | 2 / 3 / 5 | 27.5 / 43.5 / 75.5 | 27 / 43 / 75 | 31 / 47 / 79 |
+
+In these, ascent + descent + leading is a whole number in exact arithmetic (17, 16) and a hair
+above it in Core Text's floating point (17.000000000000004), so SwiftUI rounds every later
+baseline up a half point more than we do; with line spacing the cases agree.
+
+Not measured: title2, callout and caption2 in the serif design, bold other than title3
 with a weight override, the designs on iOS.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
