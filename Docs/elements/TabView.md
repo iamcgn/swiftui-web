@@ -79,6 +79,23 @@ So the pills first overlap more, up to a limit (10.25 here, 18 on iOS 27.0), and
 With four tabs on iOS 26.0 that rule gives pills 88.9 wide and 78.65 apart, which is not
 measured (no iOS 26.0 capture of four tabs). `IOSTabBarWidthTests` cover the arithmetic.
 
+### iOS 27.2 (`ios/tabs/four`, `ios/tabs/five`, `ios/tabs/badges`; two identical captures each, 2026-12-28)
+
+The goldens are iOS 27.2's since 2026-12-25 and the bar kept iOS 26.0's limit on the overlap.
+Read from the goldens at 2× in a 375 pt window (label ink centres, the selected pill's edges):
+
+| Case | iOS 27.2 | Ours before |
+|---|---|---|
+| Four tabs | the capsule 23 from the window's sides; the pills keep their 93.5 and close up: labels 77 apart (overlap 16.3), the first centred at 72 | pills 88.9, 78.65 apart |
+| Five tabs | pills 80.5 wide, labels 61 to 61.25 apart, the first centred at 65.5 | pills 73.2, 62.95 apart, the first at 61.5 |
+
+So the most the pills overlap is 19.5 on iOS 27.2 (16.3 is allowed, and five tabs give pills of
+80.6, 61.1 apart), not 10.25. Three tabs are unchanged (`ios/tabs/basic`). Not measured: a
+narrower or wider window, and six or more tabs.
+
+Tier C: `ios/tabs/badges` 0.84 % to 0.69 %; the new `ios/tabs/five` 0.48 % and `ios/tabs/four`
+0.46 % (not measured with the old limit); frames exact. No other iOS fixture moved.
+
 ## The Tab API, badges and the page style (macOS 26.6 `tabview/tab-api`; iPhone SE simulator `ios/tabs/badges`, `ios/tabs/page`; 2026-10-04)
 
 | Behaviour | Value | Fixture |

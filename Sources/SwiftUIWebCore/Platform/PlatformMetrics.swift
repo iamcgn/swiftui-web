@@ -483,13 +483,13 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
     /// The bottom bar's width (ios/tabs/basic, ios/tabs/badges; the rule measured with one to
-    /// five tabs on iOS 27.0): the first pill starts `tabPillEdge` inside the capsule, pills are
+    /// five tabs on iOS 27.0, four and five again on iOS 27.2): the first pill starts `tabPillEdge` inside the capsule, pills are
     /// `tabPillOverlap` closer than their width, a pill holds the longest label with
     /// `tabPillLabelPadding` at each side, the capsule stays `tabBarCapsuleMinimumSideInset`
     /// off the window's edges by overlapping the pills up to `tabPillMaximumOverlap`.
     package var tabPillEdge: CGFloat = 2
     package var tabPillOverlap: CGFloat = 7.25
-    package var tabPillMaximumOverlap: CGFloat = 10.25
+    package var tabPillMaximumOverlap: CGFloat = 19.5             // iOS 27.2 (ios/tabs/four: 16.3, the pills whole; ios/tabs/five and badges: pills 80.6, 61.1 apart)
     package var tabPillLabelPadding: CGFloat = 19
     package var tabBarCapsuleMinimumSideInset: CGFloat = 23
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 253
@@ -1158,7 +1158,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationBarGlassOutset = CGSize(width: 4.5, height: 4)   // past the 36 pt frame: 44 high, 15.5 from the window's side
     package var navigationBarItemWeight: Font.Weight = .medium             // stems 1.81 pt at 17 pt (regular 1.45, semibold 2.07)
     package var navigationBarGroupSpacing: CGFloat = 16                    // between a group's buttons, which share one capsule
-    package var navigationBarGroupItemPadding: CGFloat = 6.75              // a symbol's width at the large scale and this either side (a plus: 37)
+    package var navigationBarGroupItemPadding: CGFloat = 7.25              // a symbol's width at the large scale and this either side (a plus, 22.5: 37; a gear, 28.5: 43)
     package var navigationBarGlassRimAlpha = 18.0 / 255                    // the rim along the flat sides (237 on white)
     package var navigationBarGlassRimEndAlpha = 65.0 / 255                 // ... and where the edge is vertical (190 on white)
     package var navigationBarGlassShadowAlpha = 0.03

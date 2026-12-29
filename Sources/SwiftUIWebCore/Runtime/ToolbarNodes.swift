@@ -513,13 +513,30 @@ struct _IOSBarItemsView: View {
                 Spacer(minLength: PlatformMetrics.navigationBarItemSpacing)
                 pills(.trailing)
             }
-            HStack(spacing: PlatformMetrics.navigationBarItemSpacing) { pills(.principal) }
-                .frame(height: PlatformMetrics.navigationBarItemHeight)
+            // A principal item's width is taken up to whole points before it is centred
+            // (ios/nav/toolbar-principal: a 66.5 pt title starts at 126.5 of 320, not 126.75).
+            _WholePointWidth {
+                HStack(spacing: PlatformMetrics.navigationBarItemSpacing) { pills(.principal) }
+            }
+            .frame(height: PlatformMetrics.navigationBarItemHeight)
         }
         .padding(.horizontal, PlatformMetrics.navigationBarItemInset)
         .padding(.top, PlatformMetrics.navigationBarItemTop)
         .frame(maxHeight: .infinity, alignment: .top)
         .font(.body)
+    }
+}
+
+/// Its content at the leading edge of the content's width rounded up to whole points.
+struct _WholePointWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let size = content.sizeThatFits(proposal)
+        return CGSize(width: size.width.rounded(.up), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: proposal)
     }
 }
 

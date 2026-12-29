@@ -212,6 +212,17 @@ For the symbol table: iOS 27.2's `gear` at this scale is 24.5 wide and a differe
 ours (23.5), and the group's spacing implies it is 6 pt wider than `plus` (ours: 3.5); bar
 symbols are drawn heavier than ours (the plus's stroke about 2 pt against 1.5).
 
+Since the symbol table took iOS 27's sizes (2026-12-28, #1321) a plus at the large scale is
+22.5 wide here and a gear 28.5, and a group's cells had become 1 pt too narrow each. Apple's
+cells are 37 for a plus and 43 for a gear in every capture (`ios/nav/toolbar-items`: the capsule
+199.5 to 304.5; `-large`: three pluses 53 apart, the capsule from 152.5), so the padding either
+side of a symbol in a shared capsule is 7.25, not 6.75. A principal item's width is taken up
+to whole points before it is centred (`ios/nav/toolbar-principal`: the 66.5 pt title's ink
+starts at 127.5, as the inline title's does; it was 128).
+Tier C: `ios/nav/toolbar-large` 0.26 % to 0.14 %, `-groups` 0.42 % to 0.27 %, `-confirm` 0.19 %
+to 0.11 %, `-items` 0.58 % to 0.49 %, `-principal` 0.65 % to 0.42 %, `ios/nav/rtl-toolbar`
+0.54 % to 0.49 %.
+
 Tier C: `ios/nav/toolbar-items` 1.97 % to 0.58 %, `ios/nav/toolbar-principal` 1.05 % to 0.64 %,
 `ios/nav/toolbar-large` 0.35 % to 0.15 %, `ios/sheet/nav` and `ios/sheet/nav-titled` 0.02 % to
 0.01 %; no other iOS fixture moved.
