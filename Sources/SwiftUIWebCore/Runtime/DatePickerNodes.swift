@@ -877,22 +877,27 @@ package final class ClockNode: LeafNode<_ClockHost>, _Interactive {
                                              stops: [.init(location: 0, color: black(PlatformMetrics.clockInnerShadowAlpha)), .init(location: 1, color: black(0))])
         list.append(.strokeGradient(circle(radius - ring - PlatformMetrics.clockInnerShadowWidth / 2), style: StrokeStyle(lineWidth: PlatformMetrics.clockInnerShadowWidth), shadowGradient))
         // Numerals around the dial and the period under the centre.
-        let font = _fontFor(size: PlatformMetrics.buttonLabelSize)
-        let line = environment.platformProfile.systemFontMetrics(for: font).lineHeight
+        // The numerals are light with tabular figures (datepicker/clock, macOS 27.0.1: "12" and
+        // "10" are 12.5 and 13 of ink wide, a sixth less ink than the regular weight's).
+        let line = environment.platformProfile.systemFontMetrics(for: _fontFor(size: PlatformMetrics.buttonLabelSize)).lineHeight
+        var font = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: PlatformMetrics.clockNumeralWeight)
+        font.tabularDigits = true
         // The face is light in both appearances, so its numerals, hands and cap are plain black
         // (datepicker/looks, macOS 27.0.1: (0, 0, 0), not the label colour).
         let primary = RGBA(r: 0, g: 0, b: 0, a: 1)
         for hour in 1...12 {
             let angle = Double.pi / 2 - Double(hour) * .pi / 6
             let text = "\(hour)"
-            let width = _textWidth(text, font: font)
+            let width = CGFloat(text.count) * PlatformMetrics.clockNumeralAdvance
             // 3 and 9 sit a little further out than the circle the others are on.
             let radius = PlatformMetrics.clockNumeralRadius + (hour % 6 == 3 ? PlatformMetrics.clockNumeralSideExtra : 0)
             let position = CGPoint(x: center.x + radius * CGFloat(_cos(angle)), y: center.y - PlatformMetrics.clockNumeralLift - radius * CGFloat(_sin(angle)))
-            _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2, y: position.y - line / 2), color: primary, into: &list)
+            // Centred by its ink: a tabular 1 stands left in its cell, so "10" and "12" would sit right.
+            let inkShift = PlatformMetrics.clockNumeralInkShift[text] ?? 0
+            _drawText(text, font: font, lineTop: CGPoint(x: position.x - width / 2 - inkShift, y: position.y - line / 2), color: primary, into: &list)
         }
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
-        let periodFont = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: .medium)
+        let periodFont = _fontFor(size: PlatformMetrics.buttonLabelSize, weight: PlatformMetrics.clockPeriodWeight)
         let period = parts.hour < 12 ? "AM" : "PM"
         let periodWidth = _textWidth(period, font: periodFont)
         _drawText(period, font: periodFont, lineTop: CGPoint(x: center.x - periodWidth / 2, y: center.y + PlatformMetrics.clockPeriodOffset - line / 2),

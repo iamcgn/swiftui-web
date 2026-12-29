@@ -274,3 +274,22 @@ Tier C: `datepicker/basic` 0.91 % to 0.07 %, `datepicker/styles` 0.96 % to 0.05 
 `datepicker/steps` 0.61 % / 0.61 % / 0.74 % to 0.04 % each, the new `datepicker/values` 0.10 %,
 `button/disabled-inputs` 0.07 % to 0.03 %, `dark/disabled-inputs` 0.19 % to 0.13 %. Frames
 exact (7 new probes).
+
+## The clock's numerals (macOS 27.0.1, `datepicker/clock`, `datepicker/looks`, 2026-12-29)
+
+Read from the ink of each numeral against Core Text renderings of the 13 pt system font:
+
+| | Apple | ours before |
+|---|---|---|
+| Weight | light: "9" has 95 summed levels of ink, "12" 120, "10" 132 (the regular weight renders 117, 139, 163; light is a sixth less) | regular |
+| Figures | tabular: in "12" the stem of the 1 ends 3.5 before the 2 (2 in the plain font) | plain |
+| AM/PM | regular: 17 of ink wide, 82 of ink (medium: 17.5, 93) | medium |
+
+Ours now draws them so (the numerals' ink 91, 116 and 121), each numeral centred by its ink
+(a tabular 1 stands left in its cell). Tier C: `datepicker/clock` 0.92 % to 0.90 %,
+`datepicker/looks` 1.13 % to 1.11 %: the strokes' thinning is mostly under the comparison's
+threshold. Open, measured and not changed: the numerals' places. Apple's ink boxes against
+ours: "10" a point lower, "1", "11" and "6" half a point lower, "1" a point further right; the
+diagonal numerals stand 37.0 and 21.0 to 21.5 above and below the middle line where a circle
+of the 43.5 that 12 and 6 have gives 37.7 and 21.75. The face's inner shadow and the ring's
+inner edge are the rest (about half of what differs).

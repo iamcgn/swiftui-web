@@ -829,6 +829,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var clockNumeralRadius: CGFloat = 43.25                  // macOS 27.0.1 (datepicker/looks): the numerals' ink centres 42.6 … 43.6 from the dial's
     package var clockNumeralSideExtra: CGFloat = 2.1                 // but 3 and 9 sit 45.4 out
     package var clockNumeralLift: CGFloat = 0.5                      // and all of them half a point above the hands' pivot
+    package var clockNumeralWeight: Font.Weight = .light             // tabular figures, 8.0323 each at 13 pt
+    package var clockNumeralAdvance: CGFloat = 8.0323
+    package var clockNumeralInkShift: [String: CGFloat] = ["1": -0.38, "10": 0.58, "11": -0.37, "12": 0.45]   // the ink's centre from the cells' centre in that font
+    package var clockPeriodWeight: Font.Weight = .regular
     package var clockPeriodOffset: CGFloat = 17.5
     package var clockPeriodAlpha = 85.0 / 255                        // 170
     package var clockHourHandLength: CGFloat = 32                    // macOS 27.0.1: the ink reaches 33.6 from the cap's centre (ours at 36: 37.7)

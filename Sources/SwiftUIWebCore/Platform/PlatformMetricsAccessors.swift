@@ -635,6 +635,10 @@ extension PlatformMetrics {
     package static var clockNumeralRadius: CGFloat { current.clockNumeralRadius }
     package static var clockNumeralSideExtra: CGFloat { current.clockNumeralSideExtra }
     package static var clockNumeralLift: CGFloat { current.clockNumeralLift }
+    package static var clockNumeralWeight: Font.Weight { current.clockNumeralWeight }
+    package static var clockNumeralAdvance: CGFloat { current.clockNumeralAdvance }
+    package static var clockNumeralInkShift: [String: CGFloat] { current.clockNumeralInkShift }
+    package static var clockPeriodWeight: Font.Weight { current.clockPeriodWeight }
     package static var clockPeriodOffset: CGFloat { current.clockPeriodOffset }
     package static var clockPeriodAlpha: Double { current.clockPeriodAlpha }
     package static var clockHourHandLength: CGFloat { current.clockHourHandLength }
