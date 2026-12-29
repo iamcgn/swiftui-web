@@ -722,6 +722,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dateCommaWidth: CGFloat = 8                          // ", " between the date and the time
     package var datePeriodWidth: CGFloat = 17                        // the AM/PM slot
     package var datePeriodLead: CGFloat = 1                          // the period's text starts a point before its slot
+    package var dateDigitAdvance: CGFloat = 8.1123                   // drawn: a tabular digit's advance at 13 pt (datepicker/values)
+    package var dateSeparatorAdvances: [String: CGFloat] = ["/": 3.8848, ":": 3.7832, ".": 3.7832, "-": 6.0557, " ": 3.5801, ", ": 7.3633]
+    package var datePeriodGap: CGFloat = 1.752                       // the narrow space before AM/PM (U+202F at 13 pt)
+    package var datePeriodAdvances: [String: CGFloat] = ["AM": 19.9697, "PM": 19.4683]   // drawn right-aligned in the wider one's slot
+    package var dateContentLead: CGFloat = -0.5                      // where the drawn slots start after the content's start
     package var dateFieldInset: CGFloat = 3                          // the field style's content insets
     package var dateFieldTextTop: CGFloat = 1                        // the field style's text line sits 1 pt down, not centred
     package var dateCompactTextTop: CGFloat = 0                      // macOS 27.0.1 (datepicker/basic `hidden`): the digits' ink 3.5 ... 15.5 in the 20

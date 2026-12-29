@@ -250,3 +250,27 @@ Read from the golden at 2x, cell by cell in the week of the 16th.
 `datepicker/graphical` 1.20 % → 0.53 %, `datepicker/looks` 1.93 % → 1.13 %, `dark/chrome`
 0.28 % → 0.27 %. The macOS text metrics gained the 31 ten-point day strings.
 
+## The field's text (macOS 27.0.1, `datepicker/values`, `datepicker/basic`, 2026-12-29)
+
+`datepicker/values` is new (two identical captures): 12/5/2025 9:41 AM, 11/11/2011 11:11 AM and
+1/1/2026 12:00 AM with the stepper, a time alone, and two in the field style. Read from the ink
+of every glyph in it and in `datepicker/basic` against Core Text's positions for the 13 pt
+system font:
+
+| | Apple | ours before |
+|---|---|---|
+| Digits | tabular: every digit advances 8.1123, the 1 of "15" starts 7.5 before the 5 | the plain font's, right-aligned in 8 pt slots (6 before the 5) |
+| Slots | two digits for month, day, hour and minute and four for the year, each as wide as its digits in that font; a short number is right-aligned ("12/  5/2025", "  9:41") | 16 and 32 |
+| Separators | their own advances: "/" 3.8848, ":" 3.7832, ", " 7.3633 | 4, 4 and 8 |
+| AM/PM | after a narrow space (U+202F, 1.752), right-aligned in the wider one's slot (AM 19.97; PM, 19.47, starts half a point later) | a point before a 17 pt slot, after 4 |
+| Start | half a point before the content's start | at it |
+
+So a field whose numbers fill their slots is the plain string in the tabular font. The laid-out
+widths (8, 4, 8 and 17, which give Apple's frames) and the selection's rectangle are unchanged;
+only where the glyphs are drawn moved. Other locales' "." and "-" take their advances the same
+way (not captured on macOS 27).
+
+Tier C: `datepicker/basic` 0.91 % to 0.07 %, `datepicker/styles` 0.96 % to 0.05 %,
+`datepicker/steps` 0.61 % / 0.61 % / 0.74 % to 0.04 % each, the new `datepicker/values` 0.10 %,
+`button/disabled-inputs` 0.07 % to 0.03 %, `dark/disabled-inputs` 0.19 % to 0.13 %. Frames
+exact (7 new probes).

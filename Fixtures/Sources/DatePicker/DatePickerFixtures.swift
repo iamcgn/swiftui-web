@@ -59,6 +59,27 @@ public enum DatePickerFixtures {
             .probe("calendar")
     }
 
+    /// Other values in the field: a two-digit month with a one-digit day and AM (5 December
+    /// 2025, 9:41), every slot full of 1s (11 November 2011, 11:11) and midnight on 1 January 2026.
+    public static let values = Fixture("datepicker/values", size: CGSize(width: 360, height: 260)) {
+        let mixed = Date(timeIntervalSinceReferenceDate: 786620460)
+        let ones = Date(timeIntervalSinceReferenceDate: 342702660)
+        let midnight = Date(timeIntervalSinceReferenceDate: 788918400)
+        return VStack(alignment: .leading, spacing: 12) {
+            DatePicker("Mixed", selection: .constant(mixed)).probe("mixed")
+            DatePicker("Date", selection: .constant(ones)).probe("ones")
+            DatePicker("When", selection: .constant(midnight)).probe("midnight")
+            DatePicker("Time", selection: .constant(mixed), displayedComponents: .hourAndMinute).probe("time")
+            #if !os(iOS)
+            DatePicker("Field", selection: .constant(mixed)).datePickerStyle(.field).probe("field")
+            DatePicker("Both", selection: .constant(ones)).datePickerStyle(.field).probe("fieldOnes")
+            #endif
+        }
+        .padding(20)
+        .environment(\.timeZone, utc)
+        .probe("stack")
+    }
+
     public static let clock = Fixture("datepicker/clock", size: CGSize(width: 360, height: 240)) {
         DatePicker("Clock", selection: .constant(fixed), displayedComponents: .hourAndMinute).datePickerStyle(.graphical)
             .padding(20)
@@ -111,5 +132,5 @@ public enum DatePickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks]
+    public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks, values]
 }

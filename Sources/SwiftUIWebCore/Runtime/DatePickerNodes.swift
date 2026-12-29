@@ -346,29 +346,44 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
                                     style: StrokeStyle(lineWidth: PlatformMetrics.focusRingWidth),
                                     Color.accentColor.opacity(PlatformMetrics.focusRingOpacity).resolve(in: environment)))
         }
-        // Components: numbers right-aligned in their slots, the period a point before its slot.
+        // Components (datepicker/values, datepicker/basic): the digits are tabular and every
+        // slot and separator has its advance in that font, so a full field is the plain string;
+        // a short number is right-aligned in its slot and the period follows the minutes.
         var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
         if !enabled { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }
-        let font = font
+        var font = font
+        font.tabularDigits = true
         let lineHeight = environment.platformProfile.systemFontMetrics(for: font).lineHeight
-        var x = bounds.minX + contentStart
+        let digit = PlatformMetrics.dateDigitAdvance
+        var x = bounds.minX + contentStart + PlatformMetrics.dateContentLead
+        var slotX = bounds.minX + contentStart   // the laid-out slots (the selection's rectangle)
         let lineTop = bounds.minY + self.lineTop(lineHeight)
-        for segment in segments {
+        let segments = segments
+        let periodSlot = PlatformMetrics.datePeriodAdvances.values.max() ?? PlatformMetrics.datePeriodWidth
+        for (index, segment) in segments.enumerated() {
+            defer { slotX += segment.width }
             switch segment {
             case .separator(let text, let width):
+                // Before the period stands a narrow space, not the space.
+                if index + 1 < segments.count, case .value(.era, _, _) = segments[index + 1] {
+                    x += PlatformMetrics.datePeriodGap
+                    continue
+                }
                 _drawText(text, font: font, lineTop: CGPoint(x: x, y: lineTop), color: color, into: &list)
-                x += width
+                x += PlatformMetrics.dateSeparatorAdvances[text] ?? width
             case .value(let component, let text, let width):
-                let textWidth = _textWidth(text, font: font)
-                let origin: CGFloat = component == .era ? x - PlatformMetrics.datePeriodLead : x + width - textWidth
+                // The period ends where the wider of AM and PM would.
+                let isPeriod = component == .era
+                let slot = isPeriod ? periodSlot : (width / PlatformMetrics.dateDigitWidth).rounded() * digit
+                let textWidth = isPeriod ? PlatformMetrics.datePeriodAdvances[text] ?? periodSlot : CGFloat(text.count) * digit
                 var textColor = color
                 if focused, selectedComponent == component {
-                    list.append(.fillRRect(CGRect(x: x, y: lineTop, width: width, height: lineHeight), cornerRadius: PlatformMetrics.dateSelectionCornerRadius,
+                    list.append(.fillRRect(CGRect(x: slotX, y: lineTop, width: width, height: lineHeight), cornerRadius: PlatformMetrics.dateSelectionCornerRadius,
                                            Color.accentColor.resolve(in: environment)))
                     textColor = RGBA(red: 1, green: 1, blue: 1, alpha: 1)
                 }
-                _drawText(text, font: font, lineTop: CGPoint(x: origin, y: lineTop), color: textColor, into: &list)
-                x += width
+                _drawText(text, font: font, lineTop: CGPoint(x: x + slot - textWidth, y: lineTop), color: textColor, into: &list)
+                x += slot
             }
         }
         // The mini stepper: a rounded box with a divider and two chevrons.

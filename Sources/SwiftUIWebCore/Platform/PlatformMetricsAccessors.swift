@@ -538,6 +538,11 @@ extension PlatformMetrics {
     package static var dateCommaWidth: CGFloat { current.dateCommaWidth }
     package static var datePeriodWidth: CGFloat { current.datePeriodWidth }
     package static var datePeriodLead: CGFloat { current.datePeriodLead }
+    package static var dateDigitAdvance: CGFloat { current.dateDigitAdvance }
+    package static var dateSeparatorAdvances: [String: CGFloat] { current.dateSeparatorAdvances }
+    package static var datePeriodGap: CGFloat { current.datePeriodGap }
+    package static var datePeriodAdvances: [String: CGFloat] { current.datePeriodAdvances }
+    package static var dateContentLead: CGFloat { current.dateContentLead }
     package static var dateFieldInset: CGFloat { current.dateFieldInset }
     package static var dateFieldTextTop: CGFloat { current.dateFieldTextTop }
     package static var dateCompactTextTop: CGFloat { current.dateCompactTextTop }

@@ -69,12 +69,18 @@ import SwiftUIWebHeadless
         #expect(node.slots.map(\.rect.minX) == [3, 23, 43])
         #expect(node.text == "3/15/2025")
         let painted = r.render(scale: 2).commands.map(\.description)
-        // The month is right-aligned in its slot ("3" is 8 wide here), the year at its slot, the
-        // baseline 13 down (the recorded 13 pt line); the bezel's border box is the 20 pt frame grown by a point.
+        // Drawn with tabular digits at their advances (8.1123; "/" 3.8848), half a point before the
+        // content's start: the month right-aligned in its two-digit slot, the year after both
+        // slots and slashes; the baseline 13 down (the recorded 13 pt line). The bezel's border
+        // box is the 20 pt frame grown by a point.
         let control = date.minX + 28.5 + 8
         func fmt(_ v: CGFloat) -> String { v == v.rounded() ? "\(Int(v))" : "\(v)" }
-        #expect(painted.contains { $0.hasPrefix("drawText(\"3\"") && $0.contains(" at \(fmt(control + 3 + 16 - 8)),33 ") }, "\(painted.filter { $0.hasPrefix("drawText(\"3\"") })")
-        #expect(painted.contains { $0.hasPrefix("drawText(\"2025\"") && $0.contains(" at \(fmt(control + 43)),33 ") })
+        func x(of text: String) -> CGFloat? {
+            painted.first { $0.hasPrefix("drawText(\"\(text)\"") && $0.contains(",33 ") }
+                .flatMap { $0.components(separatedBy: " at ").last?.split(separator: ",").first }.flatMap { Double($0) }.map { CGFloat($0) }
+        }
+        #expect(abs((x(of: "3") ?? 0) - (control + 2.5 + 8.1123)) < 0.001, "\(painted.filter { $0.hasPrefix("drawText(\"3\"") })")
+        #expect(abs((x(of: "2025") ?? 0) - (control + 2.5 + 2 * (2 * 8.1123 + 3.8848))) < 0.001)
         #expect(painted.contains { $0.hasPrefix("fillRRect(\(fmt(control)), 19, 78, 21) r=6") })
     }
 
