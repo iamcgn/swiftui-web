@@ -50,4 +50,16 @@ private struct First: Layout {
         #expect(ask(Circle(), [ProposedViewSize(width: 200, height: nil), ProposedViewSize(width: nil, height: 80), .unspecified, ProposedViewSize(width: 30, height: 150)]).sizes
             == [CGSize(width: 200, height: 200), CGSize(width: 80, height: 80), CGSize(width: 10, height: 10), CGSize(width: 30, height: 30)])
     }
+
+    @Test func lazyStacksTakeTheirOfferAcross() {
+        let narrow = Color.red.frame(width: 20, height: 15), wide = Color.red.frame(width: 40, height: 15)
+        let offers = [ProposedViewSize(width: nil, height: nil), .zero, ProposedViewSize(width: 5, height: nil), ProposedViewSize(width: 90, height: 3)]
+        #expect(ask(LazyVStack(spacing: 5) { narrow; wide }, offers).sizes == [CGSize(width: 20, height: 35), .zero, CGSize(width: 5, height: 35), CGSize(width: 90, height: 35)])
+        #expect(ask(LazyVStack(spacing: 5) { wide; narrow }, offers).sizes[0] == CGSize(width: 40, height: 35))
+        #expect(ask(LazyHStack(spacing: 5) { Color.red.frame(width: 20, height: 15); Color.red.frame(width: 20, height: 45) }, [.unspecified, .zero, ProposedViewSize(width: nil, height: 5)]).sizes
+            == [CGSize(width: 45, height: 15), .zero, CGSize(width: 45, height: 5)])
+        // A grid offered everything across its tracks answers nothing.
+        let grid = LazyVGrid(columns: [GridItem(.fixed(40)), GridItem(.fixed(20))]) { narrow; narrow }
+        #expect(ask(grid, [.infinity, ProposedViewSize(width: 5, height: 5)]).sizes == [.zero, CGSize(width: 68, height: 15)])
+    }
 }
