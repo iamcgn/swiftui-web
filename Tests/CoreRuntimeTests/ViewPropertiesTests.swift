@@ -75,13 +75,14 @@ import SwiftUIWebHeadless
     }
 
     /// The link, placeholder, selection and window-background styles resolve to the link
-    /// colour, iOS's placeholder grey, the tint and the window's ground; a transaction's dismiss
+    /// colour, the secondary label colour (measured on iOS 27.2, `ios/drawing/semantic-styles`),
+    /// the tint and the window's ground; a transaction's dismiss
     /// behavior reads back what was set; the dialog icon and suppression toggle draw nothing.
     @Test func systemStylesDismissBehaviorAndDialogOptions() {
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
-        #expect(LinkShapeStyle().resolveColor(in: environment) == environment.platformProfile.resolve(.link))
-        #expect(PlaceholderTextShapeStyle().resolveColor(in: environment) == RGBA(r: 60, g: 60, b: 67, a: 0.3))
+        #expect(LinkShapeStyle().resolveColor(in: environment) == RGBA(r: 0, g: 122, b: 255))
+        #expect(PlaceholderTextShapeStyle().resolveColor(in: environment) == RGBA(r: 60, g: 60, b: 67, a: 0.6))
         environment._tint = .red
         let selection: SelectionShapeStyle = .selection
         #expect(selection.resolveColor(in: environment) == Color.red.resolve(in: environment))
@@ -90,7 +91,7 @@ import SwiftUIWebHeadless
         #expect(window.resolveColor(in: environment) == RGBA(r: 255, g: 255, b: 255))
         environment.colorScheme = .dark
         #expect(window.resolveColor(in: environment) == RGBA(r: 0, g: 0, b: 0))
-        #expect(PlaceholderTextShapeStyle().resolveColor(in: environment) == RGBA(r: 235, g: 235, b: 245, a: 0.3))
+        #expect(PlaceholderTextShapeStyle().resolveColor(in: environment) == RGBA(r: 235, g: 235, b: 245, a: 0.6))
         let link: LinkShapeStyle = .link, placeholder: PlaceholderTextShapeStyle = .placeholder
         #expect(link.resolveColor(in: environment) != placeholder.resolveColor(in: environment))
 
