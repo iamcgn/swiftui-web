@@ -29,6 +29,9 @@ public struct PinchEvent: Sendable {
     public var rotation: Double
     public var time: Double
     public var bounds: CGSize
+    /// Whether fingers on the screen make the pinch (true) or a trackpad does (false); nil
+    /// when the host does not say.
+    public var directTouch: Bool? = nil
 }
 
 /// A recogniser: receives press (and pinch) events, tracks a phase and emits values. The base
@@ -449,6 +452,17 @@ final class InputKindsRecognizer<Value>: _GestureRecognizer<Value> {
 
     private var allowsPinch: Bool { !kinds.isDisjoint(with: [.directTouch, .indirectTouch, .pointer]) }
 
+    /// A pinch from the screen needs `directTouch`, one from a trackpad `indirectTouch` (or the
+    /// pointer); one of unknown source any of the three (#1201).
+    private func allows(_ event: PinchEvent) -> Bool {
+        switch event.directTouch {
+        case true?: kinds.contains(.directTouch)
+        case false?: !kinds.isDisjoint(with: [.indirectTouch, .pointer])
+        case nil: allowsPinch
+        }
+    }
+    private var pinching = false
+
     override var wantsFrames: Bool { accepting && base.wantsFrames }
     override var recognizesPinch: Bool { allowsPinch && base.recognizesPinch }
     override func began(_ event: GestureEvent) {
@@ -462,9 +476,16 @@ final class InputKindsRecognizer<Value>: _GestureRecognizer<Value> {
         finish()
     }
     override func tick(clock: Double) { if accepting { base.tick(clock: clock) } }
-    override func pinchBegan(_ event: PinchEvent) { if allowsPinch { base.pinchBegan(event) } }
-    override func pinchChanged(_ event: PinchEvent) { if allowsPinch { base.pinchChanged(event) } }
-    override func pinchEnded(_ event: PinchEvent, cancelled: Bool) { if allowsPinch { base.pinchEnded(event, cancelled: cancelled) }; finish() }
+    override func pinchBegan(_ event: PinchEvent) {
+        pinching = allows(event)
+        if pinching { base.pinchBegan(event) }
+    }
+    override func pinchChanged(_ event: PinchEvent) { if pinching { base.pinchChanged(event) } }
+    override func pinchEnded(_ event: PinchEvent, cancelled: Bool) {
+        if pinching { base.pinchEnded(event, cancelled: cancelled) }
+        pinching = false
+        finish()
+    }
     override func cancel() { base.cancel(); accepting = false; finish() }
 }
 

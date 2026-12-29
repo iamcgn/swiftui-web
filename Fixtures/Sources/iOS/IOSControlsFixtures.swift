@@ -21,6 +21,32 @@ public enum IOSControlsFixtures {
         .probe("stack")
     }.platform(.iOS)
 
+    /// More forms (iOS 27.2): tint on the bar and the spinner, a value label under the bar,
+    /// a total, values past the ends, and the control sizes of the spinner and the bar.
+    public static let progressForms = Fixture("ios/progress/forms", size: CGSize(width: 320, height: 420)) {
+        VStack(alignment: .leading, spacing: 12) {
+            ProgressView(value: 0.4).tint(.red).probe("tinted")
+            ProgressView(value: 0.4) { Text("Volume") } currentValueLabel: { Text("Volume") }.probe("valueLabel")
+            ProgressView(value: 0.4, label: { EmptyView() }, currentValueLabel: { Text("Volume") }).probe("valueOnly")
+            ProgressView(value: 3, total: 4).probe("total")
+            ProgressView(value: 1.5).probe("over")
+            ProgressView(value: 0).probe("zero")
+            HStack(spacing: 12) {
+                ProgressView().tint(.red).probe("spinnerTinted")
+                ProgressView().controlSize(.mini).probe("mini")
+                ProgressView().controlSize(.small).probe("small")
+                ProgressView().controlSize(.large).probe("large")
+                ProgressView().controlSize(.extraLarge).probe("extraLarge")
+            }
+            .probe("row")
+            ProgressView(value: 0.4).controlSize(.small).probe("barSmall")
+            ProgressView(value: 0.4).controlSize(.large).probe("barLarge")
+            ProgressView { Text("Volume") }.controlSize(.large).probe("largeLabelled")
+            ProgressView(value: 0.4) { Text("Volume") }.progressViewStyle(.circular).probe("ringLabelled")
+        }
+        .probe("stack")
+    }.platform(.iOS)
+
     /// The bold trait on every text style.
     public static let boldTrait = Fixture("ios/text/bold-trait", size: CGSize(width: 320, height: 480)) {
         VStack(alignment: .leading, spacing: 0) {
@@ -98,5 +124,5 @@ public enum IOSControlsFixtures {
         .probe("stack")
     }.platform(.iOS)
 
-    public static let all: [Fixture] = [buttonLooks, progress, boldTrait, controlSpacing, listFooter]
+    public static let all: [Fixture] = [buttonLooks, progress, progressForms, boldTrait, controlSpacing, listFooter]
 }

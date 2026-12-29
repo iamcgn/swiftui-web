@@ -155,9 +155,19 @@ extension CALayer {
             for command in image._commands(in: frame) { list.append(command) }
             return
         }
-        // The part boundaries in the image's pixels, and the fixed sizes in points.
-        let xs = [0, (c.minX * w).rounded(), (c.maxX * w).rounded(), w]
-        let ys = [0, (c.minY * h).rounded(), (c.maxY * h).rounded(), h]
+        // The part boundaries in the image's pixels, and the fixed sizes in points. A middle
+        // narrower than one pixel, a zero width included, grows to one pixel, as Core
+        // Animation's contentsCenter documents, so the stretched band always has a source.
+        func cuts(_ low: CGFloat, _ high: CGFloat, pixels: CGFloat) -> [CGFloat] {
+            var a = (low * pixels).rounded(), b = (high * pixels).rounded()
+            if b - a < 1 {
+                a = min(max(0, (low * pixels).rounded(.down)), pixels - 1)
+                b = a + 1
+            }
+            return [0, a, b, pixels]
+        }
+        let xs = cuts(c.minX, c.maxX, pixels: w)
+        let ys = cuts(c.minY, c.maxY, pixels: h)
         func spans(_ cuts: [CGFloat], pixels: CGFloat, natural: CGFloat, length: CGFloat) -> [CGFloat] {
             let k = natural / pixels
             var near = cuts[1] * k, far = (pixels - cuts[2]) * k

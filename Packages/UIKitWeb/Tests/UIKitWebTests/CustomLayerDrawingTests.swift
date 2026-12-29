@@ -1,5 +1,6 @@
 // A layer that draws itself (Layers/CALayer.swift, LayerPainting.swift): a CALayer subclass's
-// draw(in:) and a delegate's draw(_:in:) are painted as the layer's content in its bounds, kept
+// draw(in:) and a delegate's draw(_:in:) are painted as the layer's content in its bounds (a
+// delegate's display(_:) replaces both drawing callbacks), kept
 // and stretched when only the size changes (drawn again with needsDisplayOnBoundsChange), and
 // a standalone layer lays out its sublayers (layoutSublayers, the delegate's
 // layoutSublayers(of:)) before it paints, when its size or sublayers change or it is told to.
@@ -67,6 +68,18 @@ private final class FillingLayer: CALayer {
     }
 }
 
+/// A delegate that implements all three display callbacks.
+@MainActor private final class Displayer: CALayerDelegate {
+    var displays = 0, wills = 0, draws = 0
+    func display(_ layer: CALayer) { displays += 1 }
+    func layerWillDraw(_ layer: CALayer) { wills += 1 }
+    func draw(_ layer: CALayer, in ctx: UIGraphicsRecordingContext) {
+        draws += 1
+        ctx.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 10, y: 10, width: 20, height: 20))
+    }
+}
+
 @MainActor private func resize(_ layer: CALayer, to size: CGSize) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -99,6 +112,22 @@ private final class FillingLayer: CALayer {
         host.layer.addSublayer(layer)
         #expect(near(redBoxes(render()), [CGRect(x: 60, y: 60, width: 20, height: 20)]), "\(redBoxes(render()))")
         #expect(painter.willDraw == 1)
+    }
+
+    /// A delegate's display(_:) updates the layer in place of drawing: neither drawing callback
+    /// runs, as in Core Animation.
+    @Test func aDelegateThatDisplaysDoesNotDraw() {
+        let host = hostWindow()
+        let displayer = Displayer()
+        let layer = CALayer()
+        layer.delegate = displayer
+        layer.frame = CGRect(x: 50, y: 50, width: 100, height: 100)
+        host.layer.addSublayer(layer)
+        #expect(redBoxes(render()).isEmpty)
+        layer.setNeedsDisplay()
+        _ = render()
+        #expect(displayer.displays == 2)
+        #expect(displayer.wills == 0 && displayer.draws == 0, "\(displayer.wills) \(displayer.draws)")
     }
 
     /// A new size keeps the drawing and stretches it to the bounds, unless the layer draws

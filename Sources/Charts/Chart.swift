@@ -182,9 +182,13 @@ struct _ChartBody: View {
                             let area = proxy(model, size: geometry.size, origin: .zero).geometry.plot
                             // The spacing given is the room kept inside the plot's edges
                             // (measured, `charts/legend-alignments`: 20 from the top at 20).
+                            // On an iPhone the legend's room ends a point before the plot's
+                            // trailing edge: a trailing legend is 9 pt from it and a centred
+                            // one half a point to the leading side (measured on iOS 27.2,
+                            // `ios/charts/legend-corners`).
                             legendView(model, column: false)
                                 .padding(legend.spacing ?? 8)
-                                .frame(width: area.width, height: area.height, alignment: legend.alignment ?? over)
+                                .frame(width: max(area.width - (platform.name == "iOS" ? 1 : 0), 0), height: area.height, alignment: legend.alignment ?? over)
                                 .offset(x: area.minX, y: area.minY)
                         }
                     }
@@ -1531,12 +1535,16 @@ package struct _ChartPainter {
     /// 0.60 to 0.02 % and `charts/stacking-signs` 1.35 to 0.28 %). An upright bar alone in
     /// its stack is filled plainly (`charts/bar` reads 0.00 % that way and 0.93 % clipped).
     /// The clip runs past the bar's square ends, where it meets its neighbour or the baseline.
+    /// On an iPhone an upright bar is filled plainly in a shared stack too (iOS 27.2:
+    /// `ios/charts/stacking` reads 0.12 % that way and 0.46 % clipped, `ios/charts/legends`
+    /// 0.23 and 0.70 %); a sideways one is clipped as on a Mac (`ios/charts/marks` 0.10 %
+    /// clipped, 0.48 % plain).
     private func fillBar(_ rect: CGRect, for record: _MarkRecord, towards edge: Edge, in context: GraphicsContext) {
         // A bar with no width or height is not drawn (a ratio on a continuous axis).
         guard rect.width > 0, rect.height > 0 else { return }
         let path = barPath(rect, for: record, towards: edge)
         let sideways = edge == .leading || edge == .trailing
-        guard sideways || record.sharesStack else {
+        guard sideways || (record.sharesStack && !phone) else {
             fillStyled(path, for: record, in: context)
             return
         }

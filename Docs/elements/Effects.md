@@ -356,3 +356,14 @@ A lone element's results are unchanged (`paint/clipping-forms`, `effects/mask-fo
 `position` (Docs/elements/Position.md), a Canvas context's `blendMode`, text ink in the filter box
 (text is boxed by its frame), the rest of `drawingGroup`'s rasterisation semantics (text stays
 vector, platform views stay; its bounds clip and its shadows are covered above).
+
+### A faded view and its shadow on an iPhone
+
+Measured on iOS 27.2 (`ios/drawing/shadow-faded`, `ios/drawing/nested`, 2026-12-28, each captured
+twice, identical; both 0.00 %). A view with an `opacity` directly inside its `shadow` is cut out
+of that shadow: grey at 0.5 with a 6 pt shadow reads 198 inside the square where the Mac, which
+lets the shadow show through, reads 177. The cut follows the view's coverage before the fade, so
+a circle's or a rounded rectangle's edge keeps no rim. A second shadow around the first is cast
+whole and shows through the view (`twice`). An opaque view is not cut out (it covers its shadow
+anyway). Not measured: a faded group of several views, a faded text or image, and a view whose
+own colours are translucent without an `opacity`.

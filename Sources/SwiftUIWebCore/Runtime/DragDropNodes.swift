@@ -96,6 +96,10 @@ private func _hashableID<V: Identifiable>(_ value: V) -> AnyHashable { AnyHashab
 @MainActor
 package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLayoutModifierNode<Content, _DropDestinationModifier<T>>, _DropTarget {
     private var targeted = false
+    /// The drag over the destination, as `onDropSessionUpdated` last saw it: entering waits
+    /// for the first update, which brings the item and the point.
+    private var hovering: (location: CGPoint, count: Int, local: DropSession.LocalSession?, suggested: DropOperation.Set)?
+    private var entered = false
 
     package func accepts(_ item: _TransferItem) -> Bool { modifier.isEnabled && item.canLoad(as: T.self) }
 
@@ -103,13 +107,37 @@ package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLa
         guard targeted != self.targeted else { return }
         self.targeted = targeted
         modifier.isTargeted(targeted)
-        // `onDropSessionUpdated` around the destination follows the drag in and out.
-        if let updated = environment._dropSessionUpdated {
-            for phase in targeted ? [DropSession.Phase.entering, .active] : [.exiting] {
-                updated(DropSession(id: DropSession.ID(rawValue: _dropSessionCount + 1), location: .zero, size: frame.size, itemsCount: 1, phase: phase))
-            }
+        // `onDropSessionUpdated` around the destination follows the drag in and out: in on its
+        // first update over it (`dragUpdated`), out here with where it last was (#1198).
+        if !targeted {
+            if entered, let hovering { report(.exiting, hovering) }
+            hovering = nil
         }
+        entered = false
         runtime.requestLayout()
+    }
+
+    /// The drag moved over the destination: its location in the destination, how many of its
+    /// items the destination takes and, for a drag from this app, its local session.
+    package func dragUpdated(_ item: _TransferItem, at point: CGPoint) {
+        guard targeted, environment._dropSessionUpdated != nil else { return }
+        let count = Swift.max(1, item.allItems.filter { $0.canLoad(as: T.self) }.count)
+        let local = item.isExternal ? nil : DropSession.LocalSession(itemIDs: item.allItems.compactMap { _identity(of: $0.value) })
+        let now = (location: point, count: count, local: local, suggested: item.suggestedOperations)
+        if !entered {
+            entered = true
+            hovering = now
+            report(.entering, now)
+            report(.active, now)
+        } else if hovering?.location != point {
+            hovering = now
+            report(.active, now)
+        }
+    }
+
+    private func report(_ phase: DropSession.Phase, _ state: (location: CGPoint, count: Int, local: DropSession.LocalSession?, suggested: DropOperation.Set)) {
+        environment._dropSessionUpdated?(DropSession(id: DropSession.ID(rawValue: _dropSessionCount + 1), location: state.location, size: frame.size,
+                                                     itemsCount: state.count, phase: phase, localSession: state.local, suggestedOperations: state.suggested))
     }
 
     package func perform(_ item: _TransferItem, at point: CGPoint) -> Bool {
@@ -335,11 +363,20 @@ extension Runtime {
         return endDrag(at: point)
     }
 
-    /// The host's system session for the app's drag ended elsewhere: the drag is over.
+    /// The host's system session for the app's drag ended elsewhere: the drag is over. Taken
+    /// by another page or app, it copied, and the source hears so; otherwise it was cancelled
+    /// (#1209).
     public func externalDragEnded(dropped: Bool) {
         for entry in platformHosts { entry.node?.tree.externalDragEnded(dropped: dropped) }
-        guard dragSession != nil else { return }
-        cancelDrag()
+        guard let session = dragSession else { return }
+        guard dropped, !session.item.isExternal else { cancelDrag(); return }
+        dragSession = nil
+        setPointerStyle(nil)
+        session.target?.setTargeted(false)
+        session.report(.ending(.copy))
+        session.report(.ended(.copy))
+        requestLayout()
+        setNeedsDisplay()
     }
 
     /// The lifted preview painted at the origin of its own space, for the system's drag image.

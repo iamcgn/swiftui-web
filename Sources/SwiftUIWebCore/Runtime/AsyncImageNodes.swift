@@ -5,6 +5,9 @@ import WebFoundation
 #else
 import Foundation
 #endif
+#if canImport(FoundationNetworking) && !os(WASI)
+import FoundationNetworking   // Linux keeps URLRequest and URLSession here
+#endif
 
 @MainActor
 package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>>, _AsyncImageReloading {
@@ -14,6 +17,24 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
 
     /// The URL whose load this node holds (released on unmount or a URL change).
     private var retainedURL: String?
+    /// The session load this node holds instead, for a request that asks for more than its URL
+    /// or an image under `asyncImageURLSession(_:)` (#1191).
+    private var retainedRequest: RequestedImageKey?
+
+    /// The session load the view needs: nil when its URL alone says what to load.
+    private func sessionLoad() -> (key: RequestedImageKey, session: URLSession)? {
+        let session = environment._asyncImageURLSession
+        let request: URLRequest
+        if let given = view.request {
+            guard given.url != nil else { return nil }
+            request = given
+            if session == nil, RequestFields(given).isPlain { return nil }
+        } else {
+            guard let url = view.url, session != nil else { return nil }
+            request = URLRequest(url: url)
+        }
+        return (RequestedImageKey(request: request, session: session.map(ObjectIdentifier.init)), session ?? .shared)
+    }
 
     package init(_ context: _NodeContext<AsyncImage<Content>>) {
         super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
@@ -24,6 +45,17 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
     }
 
     private func retain() {
+        if let load = sessionLoad() {
+            if let retainedURL { runtime.releaseImageLoad(retainedURL) }
+            retainedURL = nil
+            guard load.key != retainedRequest else { return }
+            if let retainedRequest { runtime.releaseRequestedImage(retainedRequest) }
+            retainedRequest = load.key
+            runtime.retainRequestedImage(load.key, session: load.session)
+            return
+        }
+        if let retainedRequest { runtime.releaseRequestedImage(retainedRequest) }
+        retainedRequest = nil
         let url = view.url?.absoluteString
         guard url != retainedURL else { return }
         if let retainedURL { runtime.releaseImageLoad(retainedURL) }
@@ -38,13 +70,27 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
             lastState = nil
             return .empty
         }
-        let state = runtime.imageLoader?.state(for: url.absoluteString) ?? .loading
+        // A session load hands the host's loader the bytes it fetched, as a data URL.
+        var source = url.absoluteString
+        if let retainedRequest {
+            switch runtime.requestedImage(retainedRequest) {
+            case .loading:
+                lastState = .loading
+                return .empty
+            case .failed:
+                lastState = .failed
+                return .failure(AsyncImageLoadingError(url: url))
+            case .loaded(let dataURL):
+                source = dataURL
+            }
+        }
+        let state = runtime.imageLoader?.state(for: source) ?? .loading
         lastState = state
         switch state {
         case .loading: return .empty
         case .failed: return .failure(AsyncImageLoadingError(url: url))
         case .loaded(let pixelSize):
-            return .success(Image(source: .url(url.absoluteString, pixelSize: pixelSize, scale: view.scale), label: url.lastPathComponent))
+            return .success(Image(source: .url(source, pixelSize: pixelSize, scale: view.scale), label: url.lastPathComponent))
         }
     }
 
@@ -69,7 +115,8 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
     }
 
     override package func update(view: AsyncImage<Content>, environment: EnvironmentValues, force: Bool) {
-        let urlChanged = self.view.url != view.url
+        let urlChanged = self.view.url != view.url || self.view.request.map(RequestFields.init) != view.request.map(RequestFields.init)
+            || self.environment._asyncImageURLSession !== environment._asyncImageURLSession
         self.view = view
         self.environment = environment
         clearNeedsUpdate()
@@ -83,6 +130,8 @@ package final class AsyncImageNode<Content: View>: TypedNode<AsyncImage<Content>
     override package func unmount() {
         if let retainedURL { runtime.releaseImageLoad(retainedURL) }
         retainedURL = nil
+        if let retainedRequest { runtime.releaseRequestedImage(retainedRequest) }
+        retainedRequest = nil
         child.unmount()
         super.unmount()
     }

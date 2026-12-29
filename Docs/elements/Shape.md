@@ -39,7 +39,7 @@ lists 74 paths that `scripts/gen-goldens.sh shape/` records from real SwiftUI in
 | `Shape.union`, `intersection`, `subtracting`, `symmetricDifference`, `lineIntersection`, `lineSubtraction` (iOS 17 boolean operations) | implemented (flattened geometry, pixel-identical on `shapebool/*`) |
 | `View.border(_:width:)` | implemented: an inset rectangle stroke overlaid on the content |
 | `Angle` (`radians`, `degrees`, `.zero`, `Comparable`, `Animatable`) | implemented |
-| `Shape.role`, `.separator` / `.stroke` roles affecting styles | implemented: a separator draws a bare hierarchical level at the primary level; the stroke role (a `_StrokedShape`) changes nothing (measured) |
+| `Shape.role`, `.separator` / `.stroke` roles affecting styles | implemented: a separator draws a bare hierarchical level at the primary level; the stroke role (a `_StrokedShape`) changes nothing (measured). On an iPhone (iOS 27.2, `ios/drawing/shape-corners`, 2026-12-28; 3.84 % before, 0.05 % now) a separator draws the level as any shape does |
 
 ## Corner geometry (from Apple's paths, macOS 26.2, 2026-09-02)
 

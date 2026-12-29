@@ -208,6 +208,14 @@ final class UIViewAnimationGroup {
     let delay: Double
     private(set) var curve: AnimationCurve
     var completion: ((Bool) -> Void)?
+    /// Run once when the group ends, finished or removed: the transactions it was added under
+    /// count it as done (`CATransaction`'s completion block waits for it).
+    var whenEnded: [() -> Void] = []
+    func ended() {
+        let calls = whenEnded
+        whenEnded = []
+        for call in calls { call() }
+    }
     private(set) var elapsed: Double = 0
     /// Core Animation timing: how many times the animation plays (`.infinity` for ever) and
     /// whether it plays back to the start each time (`CAAnimation.repeatCount`, `autoreverses`).
@@ -585,6 +593,7 @@ extension UIKitScene {
             let completion = group.completion
             group.completion = nil
             completion?(true)
+            group.ended()
         }
         // Frames are needed while something moves: a frozen or paused group holds still
         // (a change to a layer's clock asks for a frame again).
