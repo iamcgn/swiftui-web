@@ -45,4 +45,9 @@ private struct First: Layout {
         #expect(ask(box.modifier(Padded(by: 1).concat(Padded(by: 2))), [.unspecified]).sizes == [CGSize(width: 16, height: 16)])
         #expect(ask(box.modifier(EmptyModifier().concat(Padded(by: 2)).concat(EmptyModifier())), [.unspecified]).sizes == [CGSize(width: 14, height: 14)])
     }
+
+    @Test func aCircleOfferedOneLengthTakesIt() {
+        #expect(ask(Circle(), [ProposedViewSize(width: 200, height: nil), ProposedViewSize(width: nil, height: 80), .unspecified, ProposedViewSize(width: 30, height: 150)]).sizes
+            == [CGSize(width: 200, height: 200), CGSize(width: 80, height: 80), CGSize(width: 10, height: 10), CGSize(width: 30, height: 30)])
+    }
 }
