@@ -186,7 +186,13 @@ enum _Segmenter {
             }
             if terminators.contains(character) {
                 var cursor = text.index(after: index)
-                while cursor < text.endIndex, terminators.contains(text[cursor]) { cursor = text.index(after: cursor) }
+                // A full stop ends a sentence only before a word that doesn't start in lowercase
+                // ("e.g. this"); "!" and "?" end one whatever follows (UAX 29's STerm, #1457).
+                var fullStopsOnly = character == "." || character == "\u{2026}"
+                while cursor < text.endIndex, terminators.contains(text[cursor]) {
+                    if text[cursor] != ".", text[cursor] != "\u{2026}" { fullStopsOnly = false }
+                    cursor = text.index(after: cursor)
+                }
                 while cursor < text.endIndex, closers.contains(text[cursor]) { cursor = text.index(after: cursor) }
                 let afterMark = cursor
                 var sawSpace = false
@@ -195,7 +201,7 @@ enum _Segmenter {
                 let lineBreak = !atEnd && text[cursor].isNewline
                 // A full-width stop needs no space after it.
                 let wide = character == "\u{3002}" || character == "\u{FF01}" || character == "\u{FF1F}"
-                if atEnd || lineBreak || ((sawSpace || wide) && !nextLetterIsLowercase(text, from: cursor)) {
+                if atEnd || lineBreak || ((sawSpace || wide) && (!fullStopsOnly || !nextLetterIsLowercase(text, from: cursor))) {
                     var end = cursor
                     if lineBreak { end = text.index(after: cursor) }
                     if end > start { ranges.append(start..<end) }

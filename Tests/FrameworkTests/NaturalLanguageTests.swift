@@ -161,6 +161,9 @@ private extension NLLanguageRecognizer {
                 == ["Hello world. ", "How are you? ", "I'm fine!\n", "Next line"])
         #expect(tokens("Use e.g. this one. Then stop.", .sentence) == ["Use e.g. this one. ", "Then stop."])
         #expect(tokens("He said \"Go.\" Then he left.", .sentence) == ["He said \"Go.\" ", "Then he left."])
+        // "!" and "?" end a sentence even before a lowercase word (#1457).
+        #expect(tokens("Hi! yes.", .sentence) == ["Hi! ", "yes."])
+        #expect(tokens("Really? no way.", .sentence) == ["Really? ", "no way."])
     }
 
     @Test func paragraphsAndTheDocument() {
