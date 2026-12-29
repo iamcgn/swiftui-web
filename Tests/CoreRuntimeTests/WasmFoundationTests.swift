@@ -807,4 +807,52 @@ private enum _CalendarMathProbe {
 private extension NSString {
     var _shouted: NSString { NSString(string: String(self).uppercased()) }
 }
+
+/// A relative date with its own "now", relative dates in chosen units, and where an item stands
+/// to a directory.
+@Suite struct WasmFoundationAnchorsTests {
+    private static let date = Date(timeIntervalSince1970: 1_775_000_000)
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    @Test func anAnchoredDateIsToldRelativeToTheInput() {
+        let date = Self.date
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(2 * 86400), calendar: Self.calendar).format(date) == "in 2 days")
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(-3600), calendar: Self.calendar).format(date) == "1 hour ago")
+        #expect(Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(-86400), presentation: .named, calendar: Self.calendar).format(date) == "yesterday")
+        let weeks = Date.AnchoredRelativeFormatStyle(anchor: date.addingTimeInterval(15 * 86400), calendar: Self.calendar, allowedFields: [.day])
+        #expect(weeks.format(date) == "in 15 days")
+    }
+
+    @Test func allowedFieldsChooseTheUnits() {
+        var days = Date.RelativeFormatStyle(allowedFields: [.day], calendar: Self.calendar)
+        days._reference = Self.date
+        #expect(days.format(Self.date.addingTimeInterval(15 * 86400)) == "in 15 days")
+        var hours = Date.RelativeFormatStyle(allowedFields: [.hour, .minute], calendar: Self.calendar)
+        hours._reference = Self.date
+        #expect(hours.format(Self.date.addingTimeInterval(-2 * 86400)) == "48 hours ago")
+        var all = Date.RelativeFormatStyle(calendar: Self.calendar)
+        all._reference = Self.date
+        #expect(all.format(Self.date.addingTimeInterval(15 * 86400)) == "in 2 weeks")
+    }
+
+    @Test func anItemStandsToADirectory() throws {
+        let fm = FileManager.default
+        var relationship = FileManager.URLRelationship.other
+        let documents = URL(fileURLWithPath: "/Documents", isDirectory: true)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/a/b.txt"))
+        #expect(relationship == .contains)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/"))
+        #expect(relationship == .same)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/Documents/../Library/x"))
+        #expect(relationship == .other)
+        try fm.getRelationship(&relationship, ofDirectoryAt: documents, toItemAt: URL(fileURLWithPath: "/DocumentsOld/x"))
+        #expect(relationship == .other)
+        try fm.getRelationship(&relationship, of: .documentDirectory, in: .userDomainMask, toItemAt: URL(fileURLWithPath: "/Documents/notes.txt"))
+        #expect(relationship == .contains)
+    }
+}
 #endif
