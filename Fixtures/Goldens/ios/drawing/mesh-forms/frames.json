@@ -1,0 +1,87 @@
+{
+  "fixture" : "ios\/drawing\/mesh-forms",
+  "frames" : {
+    "bentCentre" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 235,
+      "y" : 230
+    },
+    "bentCorner" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 345,
+      "y" : 230
+    },
+    "bentFlat" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 15,
+      "y" : 120
+    },
+    "bentPeak" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 15,
+      "y" : 230
+    },
+    "bentSmooth" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 125,
+      "y" : 120
+    },
+    "bentStep" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 125,
+      "y" : 230
+    },
+    "centre" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 345,
+      "y" : 10
+    },
+    "edgedFlat" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 235,
+      "y" : 120
+    },
+    "four" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 235,
+      "y" : 10
+    },
+    "peak" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 15,
+      "y" : 10
+    },
+    "peakFlat" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 345,
+      "y" : 120
+    },
+    "stack" : {
+      "height" : 320,
+      "width" : 430,
+      "x" : 15,
+      "y" : 10
+    },
+    "step" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 125,
+      "y" : 10
+    }
+  },
+  "size" : {
+    "height" : 340,
+    "width" : 460
+  }
+}

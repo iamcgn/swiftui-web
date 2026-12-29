@@ -221,6 +221,59 @@ private struct RawStored: View {
         #expect(!erases(commands(punched: true, faded: false)) && !erases(commands(punched: false, faded: true)))
     }
 
+    /// A mesh gradient as SwiftUI builds it (macOS 27.0.1 and iOS 27.2, `gradient/mesh-forms`):
+    /// smooth colours ease in and out of a vertex where they turn back or end, a straight line
+    /// of points is walked evenly, and an even cell is two flat triangles.
+    @Test func meshGradientsAsMeasured() {
+        let black = RGBA(red: 0, green: 0, blue: 0, alpha: 1), white = RGBA(red: 1, green: 1, blue: 1, alpha: 1)
+        let even: [CGPoint] = [0, 0.5, 1].flatMap { y in [0, 0.5, 1].map { CGPoint(x: $0, y: y) } }
+        var bent = even
+        bent[4] = CGPoint(x: 0.8, y: 0.3)
+        func row(_ points: [CGPoint], _ colors: [RGBA], smooth: Bool = true, y: Int = 99, phone: Bool = false) -> [Int] {
+            let mesh = MeshDescription(width: 3, height: 3, points: points, colors: colors, background: RGBA(red: 0, green: 0, blue: 0, alpha: 0), smoothsColors: smooth, perceptual: false,
+                                       dividesEvenCells: phone)
+            let bitmap = MeshRasterizer.rasterize(mesh, size: CGSize(width: 100, height: 100), scale: 1)
+            return (0..<100).map { Int(bitmap.pixels[(y * 100 + $0) * 4]) }
+        }
+        // Even cells: black, white, black is a straight ramp up and down, smoothed or not.
+        let peak = row(even, [black, white, black, black, white, black, black, white, black])
+        #expect(abs(peak[25] - 130) <= 3 && abs(peak[12] - 64) <= 3 && abs(peak[75] - 125) <= 4, "\(peak[12]) \(peak[25]) \(peak[75])")
+        // An iPhone divides an even cell like any other, and the smooth ramp eases there.
+        let eased = row(even, [black, white, black, black, white, black, black, white, black], phone: true)
+        #expect(abs(eased[12] - 40) <= 6 && abs(eased[25] - 128) <= 6, "\(eased[12]) \(eased[25])")
+        // Over a moved centre the cells are curved, and the colours ease: along the bottom
+        // edge (straight, evenly walked) black, black, white is black to the middle and a
+        // quarter of the way into the last cell 0.156 of the way to white, with no dip below.
+        let step = row(bent, [black, black, white, black, black, white, black, black, white])
+        #expect(step[..<50].allSatisfy { $0 == 0 }, "\(step[..<50].max() ?? 0)")
+        #expect(abs(step[62] - 40) <= 6 && abs(step[75] - 128) <= 6 && step[99] >= 250, "\(step[62]) \(step[75]) \(step[99])")
+        // A ramp's middle keeps its slope: halfway to it the colour is 0.378 of the way.
+        let grey = RGBA(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+        let ramp = row(bent, [black, grey, white, black, grey, white, black, grey, white])
+        #expect(abs(ramp[25] - 48) <= 5 && abs(ramp[50] - 128) <= 4, "\(ramp[25]) \(ramp[50])")
+    }
+
+    /// On an iPhone a masked or clipped view is one layer under a shadow or a blur set outside
+    /// it (iOS 27.2, `ios/drawing/mask-effects`); on a Mac each element is masked on its own.
+    @Test func masksAndClipsAreLayersOnAnIPhone() {
+        func shadows<V: View>(_ view: V, iOS: Bool) -> Int {
+            var environment = EnvironmentValues()
+            if iOS { environment.platformProfile = .iOS }
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MonospaceTextEngine()
+            runtime.mount(view)
+            runtime.layout(in: CGSize(width: 200, height: 200))
+            return runtime.render(scale: 2).commands.filter { if case .beginShadow = $0 { return true } else { return false } }.count
+        }
+        let tile = HStack(spacing: 0) { Color.red; Color.blue }.frame(width: 60, height: 50)
+        #expect(shadows(tile.mask { Circle() }.shadow(radius: 4), iOS: true) == 1)
+        #expect(shadows(tile.mask { Circle() }.shadow(radius: 4), iOS: false) == 2)
+        #expect(shadows(tile.clipShape(Circle()).shadow(radius: 4), iOS: true) == 1)
+        #expect(shadows(tile.clipShape(Circle()).shadow(radius: 4), iOS: false) == 2)
+        // A stack with no mask or clip is still each element's own on both.
+        #expect(shadows(tile.shadow(radius: 4), iOS: true) == 2)
+    }
+
     /// A colour's gradient in a gradient of another kind runs through the colour's own stops
     /// (`gradient/color-gradient-kinds`), not the flat colour.
     @Test func colorGradientKeepsItsStopsInOtherKinds() {
