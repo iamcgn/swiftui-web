@@ -134,6 +134,17 @@ private final class Box: @unchecked Sendable {
 
     /// A no-copy value keeps the caller's buffer until its last copy goes, then submits the
     /// custom cleanup to the given queue, as Dispatch does.
+    /// #1066: a trailing closure reads the bytes through the unlabeled form, as NIOIMAPCore calls it.
+    @Test func dispatchDataEnumeratesWithATrailingClosure() {
+        let bytes: [UInt8] = [2, 3, 5]
+        let data = bytes.withUnsafeBytes { DispatchData(bytes: $0) }
+        var sum = 0
+        data.enumerateBytes { buffer, _, _ in
+            for byte in buffer { sum += Int(byte) }
+        }
+        #expect(data.count == 3 && sum == 10)
+    }
+
     @Test func noCopyDispatchDataReleasesOnItsQueueAfterTheLastCopy() async {
         let released = Box()
         let queue = DispatchQueue(label: "cleanup")

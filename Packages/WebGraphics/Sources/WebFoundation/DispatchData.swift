@@ -90,7 +90,10 @@ public struct DispatchData: RandomAccessCollection, Sendable {
         }
     }
 
+    // Disfavoured, so a trailing closure picks the unlabeled form, as Apple's compiler does
+    // (NIOIMAPCore's `data.enumerateBytes { ... }`, #1066).
     @available(swift, deprecated: 4, message: "Use enumerateBytes(_: (UnsafeBufferPointer<UInt8>, Int, inout Bool) -> Void) instead")
+    @_disfavoredOverload
     public func enumerateBytes(block: (_ buffer: UnsafeBufferPointer<UInt8>, _ byteIndex: Int, _ stop: inout Bool) -> Void) {
         enumerateBytes(block)
     }
