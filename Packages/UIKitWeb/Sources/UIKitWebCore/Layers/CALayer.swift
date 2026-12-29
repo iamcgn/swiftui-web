@@ -456,7 +456,9 @@ open class CALayer: CALayerBase {
         if let found = delegate?.action(for: self, forKey: event) { return found is NSNull ? nil : found }
         if let found = actions?[event] { return found is NSNull ? nil : found }
         if let found = type(of: self).defaultAction(forKey: event) { return found is NSNull ? nil : found }
-        guard LayerKeyPath(event) != nil else { return nil }
+        // Path-valued properties animate only when asked: Core Animation gives them no
+        // implicit animation (Docs/elements/UIKit/Animation.md, "Paths and shadows").
+        guard LayerKeyPath(event) != nil, !Self.pathValuedKeys.contains(event) else { return nil }
         let implicit = CAImplicitAnimation(keyPath: event)
         implicit.duration = CATransaction.animationDuration()
         return implicit
@@ -464,6 +466,9 @@ open class CALayer: CALayerBase {
 
     /// The class's own action for a key: none.
     open class func defaultAction(forKey event: String) -> (any CAAction)? { nil }
+
+    /// The keys whose values are paths, which change at once unless an action animates them.
+    static let pathValuedKeys: Set<String> = ["path", "shadowPath"]
 
     /// The explicit animations added by key (Layers/CAAnimation.swift).
     var explicitAnimations: [String: (animation: CAAnimation, group: UIViewAnimationGroup)] = [:]

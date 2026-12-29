@@ -235,7 +235,8 @@ actions, the layer asks `action(forKey:)` with the property's name (`opacity`, `
 the delegate's `action(for:forKey:)`, then the `actions` dictionary, then the class's
 `defaultAction(forKey:)` (none by default); nil from one looks at the next, and an `NSNull`
 stops the search with no action, so the change shows at once. With none of them it gives the
-implicit animation (a `CABasicAnimation` for the key, the transaction's duration), which runs
+implicit animation (a `CABasicAnimation` for the key, the transaction's duration; none for
+the path-valued `path` and `shadowPath`, as in Core Animation), which runs
 under the transaction as before; a subclass can override `action(forKey:)` itself. Any other
 action is run with `run(forKey:object:arguments:)`: an animation adds itself to the layer under
 the key, animating that key when it names no key path, and starting from what the layer showed
@@ -315,8 +316,9 @@ keywords (`easeIn` 0.42, 0 and 1, 1; `default` 0.25, 0.1 and 0.25, 1).
 
 ## Paths and shadows (2026-12-28)
 
-A shape layer's `path` animates, explicitly under the key `path` and implicitly when a
-committed standalone shape layer's path changes. When the two paths have the same elements
+A shape layer's `path` animates explicitly under the key `path`. Like Core Animation, it has
+no implicit animation: a new path shows at once unless the layer's delegate, `actions` or
+`defaultAction(forKey:)` gives an action for `path`, which then runs from the old path. When the two paths have the same elements
 (the same moves, lines, curves and closes in the same order), each point moves along a
 straight line to its new place, as Core Animation's paths interpolate. When they differ, the
 start shows until the animation ends and then the end shows; Core Animation leaves that case
