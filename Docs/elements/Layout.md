@@ -261,8 +261,44 @@ swipe actions, the sidebar style.
 iOS navigation (2026-12-28, iOS 27.2, two identical captures each): `ios/nav/rtl` 2.23 % to
 0.11 % (the large title was left-aligned and the link chevron stayed on the right);
 `ios/nav/rtl-toolbar` 1.27 % to 0.55 % (the inline title went to the wrong side of the bar;
-what remains is the gear's drawing and the glass). Not measured right to left: a large title's
-subtitle (left where it was), the search field.
+what remains is the gear's drawing and the glass). A large title's subtitle ends at the
+trailing inset as the title does, and under an inline title it stays centred
+(`ios/nav/rtl-subtitle` 0.18 % to 0.03 %, `ios/nav/rtl-subtitle-inline` 0.07 %, two identical
+captures, 2026-12-28).
+
+The search field right to left (iOS 27.2, 2026-12-28). Two captures disagree, and ours follows
+the first:
+
+- Under the system's right-to-left setting (the same fixtures on a throwaway simulator with
+  `AppleTextDirection` and `NSForceRightToLeftWritingDirection` set; not a golden, since
+  `scripts/gen-goldens-sim.sh` cannot ask for it) the bar is the exact mirror of the
+  left-to-right one: magnifier ink 261.5 to 278, the cancel circle on the left (its cross 43.5
+  to 60), the clear circle 103 to 120, the prompt 183 to 250.5 and typed text 233.5 to 250
+  ending beside the magnifier, the caret after the text at 250 to 251.5. Ours: magnifier 262 to
+  277, clear circle 103 to 120, text ending at 250, caret 250 to 251.5.
+- With the direction forced through the environment alone (`ios/search/rtl`, the goldens) the
+  cancel circle and the field change sides but UIKit's field is not mirrored: the magnifier
+  stays at its left (47 to 63.5), the text ends at 271.5 and no clear circle shows. This is
+  what an app that only sets `layoutDirection` gets; ours does not follow it, so those goldens
+  read 0.74 % at rest, 1.03 % presented and 0.52 % typed (before the text ended at the right:
+  0.84 %, 1.43 %, 0.53 %).
+
+Navigation bars, toolbar items and the back button come out the same under both (checked on
+`ios/nav/toolbar-items` and `ios/nav/push-inline`). Captures of `ios/search/rtl`: the frames,
+the resting image and the typed step agree; the presented step's two agree but for the
+blinking caret (207 pixels in its column), and a first capture caught the list 1 pt higher
+in mid move and was discarded. The typed steps also show the caret after text written from
+outside, which ours now follows (`ios/search/presented/typed` 0.35 % to 0.33 %,
+`ios/search/active/typed` 0.41 % to 0.38 %).
+
+Scopes and suggestions right to left (`ios/search/rtl-active`, two captures agreeing but for
+the caret): the suggestion rows mirror (frames exact), at rest 0.74 %, presented 0.97 %,
+typed 0.64 %. The hidden list's rows under the suggestions are left out of the frame
+comparison, as in the left-to-right fixture (UIKit scrolls that list while the search
+presents). Tokens right to left (`ios/search/rtl-tokens`, two identical captures) are not
+matched, 2.34 %: Apple draws them in reverse order, Red 105 to 143.5 and Fresh 146.5 to
+198.5, with the text after them at 200.5 to 219; ours keeps the left-to-right order from
+the left and ends the text at the right. One case does not give the rule, so it is left.
 
 The back button (`ios/nav/rtl-push`, and left to right `ios/nav/push-inline`, iOS 27.2): its
 circle is a bar item's glass, 15.5 to 59.5 across and 10 to 54 down (it was drawn at 10), and
@@ -403,3 +439,67 @@ Among children that grow without end the one with the larger least size is serve
 wherever it stands, as though "without end" were one large length the least size is taken from.
 Children of the same bounded flexibility are served in order, whatever their least sizes.
 `StackLayoutEngine.distributeWithOffers` breaks the tie that way.
+
+## containerRelativeFrame in an iOS sheet (iOS 27.2, 2026-12-28)
+
+`ios/sheet/container-relative` (a medium detent) and `ios/sheet/container-relative-large`,
+two identical captures each. The lengths are relative to the size the sheet's content is
+laid out in, not the window: in the medium card (359 by 344 on screen, its content laid out
+375 wide and drawn at 359/375) a bar a quarter of the container's height is 86 pt on screen
+where ours was 159.5 (a quarter of the window), and half the width is 179.5 on screen.
+`present` 7.79 % to 0.34 %; the large detent's 0.27 %. A scroll view inside the sheet is
+still the container along its own axis.
+
+## The macOS list styles right to left (macOS 27.0.1, 2026-12-28)
+
+`layout/rtl-list-styles` (`list/styles` under a right-to-left direction, with a plain and an
+inset row that run edge to edge; two identical captures, 21 probes).
+
+| Style | Apple | Ours before |
+|---|---|---|
+| inset, bordered, sidebar | rows mirror: text ends 16, 7 and 16 from the right edge | same |
+| plain: the row | starts 9 from the right edge and ends 8 from the left (311 and 8) | 8 and 8 (312 and 8) |
+| plain: the lines | 8 to 320, as left to right | 0 to 320 |
+| inset: a row edge to edge | 304 to 16 | same |
+
+So a line right to left is where a top-level row's line is left to right, from the list's
+margin on the left to the line's usual end on the right, which for the inset style is the
+margin-to-margin line measured in `layout/rtl-list`. 0.54 % to 0.30 %.
+
+## macOS text fields and segmented controls right to left (macOS 27.0.1, 2026-12-28)
+
+`layout/rtl-fields`, captured two ways, each twice with identical results:
+
+- the golden, with the direction from `.environment(\.layoutDirection, .rightToLeft)` alone;
+- a reference with the system's right-to-left setting, passed to the capture tool as launch
+  arguments (`-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES`; nothing is
+  written to the defaults). `scripts/gen-goldens.sh` cannot make this capture.
+
+The frames are the same in both (10 probes). What AppKit draws inside the controls is not:
+
+| | environment only (the golden) | system setting |
+|---|---|---|
+| Text of a field ("Hello" in 144 … 344; automatic, rounded and square border) | ink 151 … 180.5 | ink 308 … 337.5 |
+| Plain field | ink 145 … 174.5 | ink 314 … 343.5 |
+| Prompt | ink 151 … 221 | ink 267.5 … 337.5 |
+| Secure field's bullets | 151 … 189.5 | 298.5 … 337 |
+| Segments (Apple, Banana, Cherry; control 73 … 279) | Apple 73 … 141 at the left | Apple 211 … 279 at the right |
+| Palette picker (Apple, Banana) | Apple at the left | Apple at the right |
+
+Under the system setting every one of them is the mirror image of the left-to-right control. A
+right-to-left user has the system setting, so ours follows it: a one-line field's text, prompt
+and bullets end as far from the right edge as they start from the left left to right, and the
+segments run from the right. Ours against the reference: 0.62 %; against the golden 2.57 %.
+
+`layout/rtl-controls` (the segmented picker) and `layout/rtl-form` (the form's text field) are
+environment-only goldens too, and ours deliberately no longer follows them in those two parts:
+`layout/rtl-controls` 0.48 % → 0.81 % against the golden and 0.53 % against a system-setting
+capture; `layout/rtl-form` 0.43 % → 0.65 % and 0.43 %. The other twelve `layout/rtl-*` fixtures
+are pixel-identical under the two captures.
+
+iOS differs: under both captures (`ios/dark/rtl-controls`, identical) the segments run from the
+right and a field's Latin text stays at the left, which is what ours draws there.
+
+Not covered: the caret, the selection and typing in a right-to-left macOS field (the browser's
+own input does the editing), wrapping fields, and the toolbar search field.
+
