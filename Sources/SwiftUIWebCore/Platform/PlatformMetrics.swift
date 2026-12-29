@@ -1263,8 +1263,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     /// A search too long for the resting field fades out over the first of these, ending the second before the text's end (ios/search/long).
     package var searchTextFadeWidth: CGFloat = 50
     package var searchTextFadeTrailing: CGFloat = 24
-    /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place; 0 on macOS, not measured).
+    /// The text an edited field keeps in sight after its caret (iOS 27.2: 9, one measured place).
     package var textFieldScrollMargin: CGFloat = 0
+    /// macOS: a caret leaving the visible part is brought to the field's middle (AppKit's field editor, 27.0.1).
+    package var textFieldScrollCentersCaret = true
     package var searchTextWeight: Font.Weight = .regular
     /// How much higher than a plain text field's a search field's text and its prompt stand.
     package var searchTextRise: CGFloat = 0

@@ -358,6 +358,12 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         let full = textWidth(text) + (PlatformMetrics.textCaretIsRounded ? PlatformMetrics.textCaretWidth / 2 : 0)
         guard full > width else { return 0 }
         let caret = position(of: selection?.upperBound ?? text.utf16.count, in: text, width: width).x
+        if PlatformMetrics.textFieldScrollCentersCaret {
+            // Selecting everything, as focus does, leaves the text where it is.
+            if let selection, selection.lowerBound == 0, selection.upperBound == text.utf16.count { return min(scrollOffset, full - width) }
+            let offset = caret < scrollOffset || caret > scrollOffset + width ? caret - width / 2 : scrollOffset
+            return min(max(0, offset), full - width)
+        }
         // iOS keeps some of the text after the caret in sight too (one measured place).
         let ahead = min(PlatformMetrics.textFieldScrollMargin, full - caret)
         var offset = scrollOffset

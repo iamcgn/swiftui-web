@@ -139,7 +139,7 @@ measured; in dark the text is white at 249/255 (not measured; the disabled 112/2
 | At rest, more text than room | starts at its beginning, cut off at the edge of the text rectangle, also when aligned to the end | its start and "…", aligned as the field asks |
 | A prompt with more text than room | cut off | "…" |
 | A search field at rest | not measured | cut off nowhere: the text fades out evenly over 50 pt, gone 24 before the text rectangle's end |
-| While editing | **not measured**: ours assumes iOS's scrolling, with no margin after the caret | the whole text, scrolled so that the caret shows; "…" again when the field is left |
+| While editing | focusing selects everything and stays at the start; a caret leaving the visible part comes to the middle of it, limited at the text's ends | the whole text, scrolled so that the caret shows; "…" again when the field is left |
 | `multilineTextAlignment` | places the text, the prompt and a password's bullets | places the text and the prompt (a password is left out of captures) |
 
 SwiftUI's own focus never arrives in the capture harness, so the iOS editing look was read from
@@ -148,6 +148,12 @@ and from the presented step of `ios/search/long`. A caret after the text stands 
 one before it at the left. A caret moved to the 20th of 39 characters from the start stood about
 9 before the right edge; ours keeps 9 pt of the text after the caret in sight from that one
 place, and scrolls no further than it must.
+
+macOS's scrolling was read as numbers, not from a picture: both field styles in a window that is
+never shown, the field made first responder there and its field editor's scroll position read for
+carets set by offset (142 pt visible: the caret lands 70.6 from the left in both directions; 158
+in the plain style: 77.7 going left, and going right the text's end stops it earlier). SwiftUI's
+own focus and mouse selection were not exercised.
 
 The hosts follow the painted text: `TextInputInfo.textOffset` moves the Mac host's caret and
 candidate window, and `textAlignment` aligns the browser's input. Not measured: alignment under

@@ -209,6 +209,7 @@ extension PlatformMetricsTable {
         // indeterminate segment, the label 4 above; the circular style is the 20 pt spinner even
         // with a value, its label below in the secondary colour.
         t.textFieldScrollMargin = 9
+        t.textFieldScrollCentersCaret = false
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)

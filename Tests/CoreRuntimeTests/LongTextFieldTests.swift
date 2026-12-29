@@ -50,11 +50,19 @@ import SwiftUIWebHeadless
         let full = field.scrollOffset + 100 - (iOS ? 1 : 0)   // less half iOS's caret
         field.setSelection(start: 0, end: 0)
         #expect(drawn(runtime, field)?.x == 0)
-        // From the start, a caret past the edge scrolls just far enough: on iOS 9 pt further.
+        // From the start, a caret past the edge comes to the middle on macOS, to 9 pt before the
+        // edge on iOS.
         field.setSelection(start: 20, end: 20)
         _ = drawn(runtime, field)
         let caret = full * 20 / 26
-        #expect(abs(field.scrollOffset - (caret + (iOS ? 9 : 0) - 100)) < 0.01)
+        let expected = min(iOS ? caret + 9 - 100 : caret - 50, full - 100 + (iOS ? 1 : 0))
+        #expect(expected > 0 && abs(field.scrollOffset - expected) < 0.01)
+        if !iOS {
+            field.setSelection(start: 0, end: 0)
+            _ = drawn(runtime, field)
+            field.setSelection(start: 0, end: 26)
+            #expect(drawn(runtime, field)?.x == 0)
+        }
         runtime.focusTextField(nil)
         #expect(drawn(runtime, field)?.x == 0)
     }
