@@ -576,6 +576,18 @@
       "lastBaseline" : 301.5,
       "width" : 0
     },
+    "style:body:rounded|;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 100,
+      "lastBaseline" : 95.5,
+      "width" : 24
+    },
+    "style:body:rounded|0.0;s2.0|Hxg\nHxg\nHxg\nHxg\nHxg" : {
+      "firstBaseline" : 14,
+      "height" : 303,
+      "lastBaseline" : 298.5,
+      "width" : 0
+    },
     "style:body:w400||Footer" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -13114,6 +13126,18 @@
       "firstBaseline" : 16,
       "height" : 214,
       "lastBaseline" : 208,
+      "width" : 0
+    },
+    "style:title3:rounded||Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 70,
+      "lastBaseline" : 65,
+      "width" : 27
+    },
+    "style:title3:rounded|0.0|Hxg\nHxg\nHxg" : {
+      "firstBaseline" : 17,
+      "height" : 214,
+      "lastBaseline" : 209,
       "width" : 0
     },
     "style:title3:w500||Account" : {
@@ -26960,6 +26984,20 @@
       "unroundedLineHeight" : 18.541666666666671,
       "xHeight" : 6.296875
     },
+    "style:body:rounded" : {
+      "capHeight" : 9.15966796875,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 18.5,
+      "linePitch" : 19,
+      "spacingAbove" : 6.2240598101696385,
+      "spacingBelow" : 11.15087890625,
+      "textToText" : 1,
+      "underlinePosition" : -1.9677734375,
+      "underlineThickness" : 0.76171875,
+      "unroundedLineHeight" : 18.333333333333329,
+      "xHeight" : 6.6015625
+    },
     "style:body:w400" : {
       "capHeight" : 9.15966796875,
       "horizontalTextToText" : 8,
@@ -28121,6 +28159,20 @@
       "underlineThickness" : 0.67895561456680298,
       "unroundedLineHeight" : 21.916666666666671,
       "xHeight" : 7.12646484375
+    },
+    "style:title3:rounded" : {
+      "capHeight" : 10.56884765625,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 22,
+      "linePitch" : 24,
+      "spacingAbove" : 7.4981328505825928,
+      "spacingBelow" : 13.59716796875,
+      "textToText" : 2.5,
+      "underlinePosition" : -2.2705078125,
+      "underlineThickness" : 0.87890625,
+      "unroundedLineHeight" : 21.666666666666671,
+      "xHeight" : 7.6171875
     },
     "style:title3:w500" : {
       "capHeight" : 10.56884765625,

@@ -356,7 +356,7 @@ public enum TextMetricsRequests {
         for item in TextFixtures.lineStackCases {
             requests.append(TextMetricRequest(Array(repeating: "Hxg", count: item.2).joined(separator: "\n"), .style(item.1), options: .init(lineSpacing: item.3)))
         }
-        // text/design-lines: the same in the serif design and with a weight.
+        // text/design-lines: the same with a weight and in the rounded design.
         for item in TextFixtures.designLineCases {
             requests.append(TextMetricRequest(Array(repeating: "Hxg", count: item.4).joined(separator: "\n"), .style(item.1, weight: item.3 ? "bold" : nil, design: item.2), options: .init(lineSpacing: item.5)))
         }
@@ -747,7 +747,7 @@ public enum TextMetricsRequests {
             for limit in 1...5 { requests.append(TextMetricRequest(paragraph, defaultFont, width: width, options: TextMetricOptions(lineLimit: limit))) }
         }
         // pressure/line-fonts: each text whole and cut to the lines its frame keeps.
-        for (item, kept) in zip(TextPressureFixtures.lineFontCases, [1, 2, 1, 2, 3, 4, 5, 2]) {
+        for (item, kept) in zip(TextPressureFixtures.lineFontCases, [1, 2, 1, 2, 3, 4, 5]) {
             let runs = zip(item.1, TextPressureFixtures.lineFontStrings(item.1)).map { part, string in
                 TextMetricRequest.Run(string, .style(part.1, design: part.2 == "default" ? nil : part.2))
             }

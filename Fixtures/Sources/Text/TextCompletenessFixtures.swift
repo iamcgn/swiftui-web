@@ -177,18 +177,16 @@ extension TextFixtures {
         }
     }
 
-    /// Lines after the first in the serif design and with a weight: New York's pitch is its
-    /// ascent, descent and leading, and a whole-point line (title3) ends by its rounded height.
+    /// Lines after the first with a weight and in the rounded design: a whole-point line (title3)
+    /// ends by its rounded height. The serif and monospaced designs are in `TextLayoutTests`:
+    /// Chromium draws them with other fonts (Docs/elements/Text.md).
     /// (name, style, design, bold, lines, spacing)
     public static let designLineCases: [(String, String, String, Bool, Int, CGFloat)] = [
-        ("serifBody5s2", "body", "serif", false, 5, 2), ("serifLarge2", "largeTitle", "serif", false, 2, 0), ("serifTitle3s2", "title", "serif", false, 3, 2),
-        ("serifTitle3x3", "title3", "serif", false, 3, 0), ("serifCaption5s2", "caption", "serif", false, 5, 2),
-        ("title3s3", "title3", "default", false, 2, 3.5), ("title3bold5", "title3", "default", true, 5, 0), ("monoBody3s2", "body", "monospaced", false, 3, 2),
+        ("title3s3", "title3", "default", false, 2, 3.5), ("title3bold5", "title3", "default", true, 5, 0),
+        ("roundedBody5s2", "body", "rounded", false, 5, 2), ("roundedTitle3x3", "title3", "rounded", false, 3, 0),
     ]
     static func designLineFont(_ style: String, _ design: String, _ bold: Bool) -> Font {
-        let textStyle: Font.TextStyle = style == "largeTitle" ? .largeTitle : style == "title" ? .title : style == "title3" ? .title3 : style == "caption" ? .caption : .body
-        let fontDesign: Font.Design = design == "serif" ? .serif : design == "monospaced" ? .monospaced : .default
-        return .system(textStyle, design: fontDesign, weight: bold ? .bold : nil)
+        .system(style == "title3" ? .title3 : .body, design: design == "rounded" ? .rounded : .default, weight: bold ? .bold : nil)
     }
     public static let designLines = Fixture("text/design-lines", size: CGSize(width: 420, height: 300)) {
         HStack(alignment: .top, spacing: 12) {

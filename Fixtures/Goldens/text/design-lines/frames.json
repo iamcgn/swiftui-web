@@ -1,100 +1,52 @@
 {
   "fixture" : "text\/design-lines",
   "frames" : {
-    "monoBody3s2" : {
-      "height" : 59,
-      "width" : 24.5,
-      "x" : 366.25,
+    "roundedBody5s2" : {
+      "height" : 100,
+      "width" : 24,
+      "x" : 218.75,
       "y" : 90.5
     },
-    "monoBody3s2Box" : {
+    "roundedBody5s2Box" : {
       "height" : 4,
       "width" : 4,
-      "x" : 392.75,
-      "y" : 141.5
+      "x" : 244.75,
+      "y" : 182
     },
-    "serifBody5s2" : {
-      "height" : 101.5,
-      "width" : 25,
-      "x" : 23.25,
-      "y" : 90.5
-    },
-    "serifBody5s2Box" : {
-      "height" : 4,
-      "width" : 4,
-      "x" : 50.25,
-      "y" : 183
-    },
-    "serifCaption5s2" : {
-      "height" : 83,
-      "width" : 19.5,
-      "x" : 236.25,
-      "y" : 90.5
-    },
-    "serifCaption5s2Box" : {
-      "height" : 4,
-      "width" : 4,
-      "x" : 257.75,
-      "y" : 165.5
-    },
-    "serifLarge2" : {
-      "height" : 77.5,
-      "width" : 47,
-      "x" : 66.25,
-      "y" : 90.5
-    },
-    "serifLarge2Box" : {
-      "height" : 4,
-      "width" : 4,
-      "x" : 115.25,
-      "y" : 153.5
-    },
-    "serifTitle3s2" : {
-      "height" : 103.5,
-      "width" : 40.5,
-      "x" : 131.25,
-      "y" : 90.5
-    },
-    "serifTitle3s2Box" : {
-      "height" : 4,
-      "width" : 4,
-      "x" : 173.75,
-      "y" : 181.5
-    },
-    "serifTitle3x3" : {
+    "roundedTitle3x3" : {
       "height" : 70,
-      "width" : 28.5,
-      "x" : 189.75,
+      "width" : 27,
+      "x" : 260.75,
       "y" : 90.5
     },
-    "serifTitle3x3Box" : {
+    "roundedTitle3x3Box" : {
       "height" : 4,
       "width" : 4,
-      "x" : 220.25,
-      "y" : 150.5
+      "x" : 289.75,
+      "y" : 151.5
     },
     "title3bold5" : {
       "height" : 119,
       "width" : 29,
-      "x" : 319.25,
+      "x" : 171.75,
       "y" : 90.5
     },
     "title3bold5Box" : {
       "height" : 4,
       "width" : 4,
-      "x" : 350.25,
+      "x" : 202.75,
       "y" : 199.5
     },
     "title3s3" : {
       "height" : 47.5,
       "width" : 27.5,
-      "x" : 273.75,
+      "x" : 126.25,
       "y" : 90.5
     },
     "title3s3Box" : {
       "height" : 4,
       "width" : 4,
-      "x" : 303.25,
+      "x" : 155.75,
       "y" : 129
     }
   },

@@ -832,10 +832,11 @@
         {
           "api": "Font (text styles, system(size:weight:design:), bold/weight/italic/monospaced/monospacedDigit)",
           "status": "partial",
-          "notes": "macOS text-style table; bold() is a per-style trait; italic keys; monospacedDigit() gives tabular figures (CoreText's number-spacing feature natively, fixed digit slots in Canvas2D; measured on UIKit's monospacedDigitSystemFont, Docs/elements/UIKit/UIFont.md); Tier B (Chromium) within tolerance Dynamic Type (2026-10-11): the iOS profile's text styles take the category's point size and line (ios/text/dynamic-xsmall, -xxxlarge, -ax4 exact; multi-line heights rounded up to the half point from the unrounded line), dynamicTypeSize ranges clamp (ios/text/dynamic-clamped), macOS ignores Dynamic Type (text/dynamic-type). Trait switches bold(_:), italic(_:), monospaced(_:), smallCaps(_:) and the case forms, pointSize(_:), Font.default and resolve(in:) against EnvironmentValues.fontResolutionContext into Font.Resolved (point size, weight, width, leading, traits) are covered by FontResolutionTests; Resolved.ctFont is not offered.",
+          "notes": "macOS text-style table; bold() is a per-style trait; italic keys; monospacedDigit() gives tabular figures (CoreText's number-spacing feature natively, fixed digit slots in Canvas2D; measured on UIKit's monospacedDigitSystemFont, Docs/elements/UIKit/UIFont.md); Tier B (Chromium) within tolerance. Open: Chromium reaches neither New York nor SF Mono on a Mac, so the serif design is drawn in Georgia and the monospaced one in Menlo (tried in text/design-lines: 4.27 % of pixels and five frames, left out; 2026-12-29). Dynamic Type (2026-10-11): the iOS profile's text styles take the category's point size and line (ios/text/dynamic-xsmall, -xxxlarge, -ax4 exact; multi-line heights rounded up to the half point from the unrounded line), dynamicTypeSize ranges clamp (ios/text/dynamic-clamped), macOS ignores Dynamic Type (text/dynamic-type). Trait switches bold(_:), italic(_:), monospaced(_:), smallCaps(_:) and the case forms, pointSize(_:), Font.default and resolve(in:) against EnvironmentValues.fontResolutionContext into Font.Resolved (point size, weight, width, leading, traits) are covered by FontResolutionTests; Resolved.ctFont is not offered.",
           "fixtures": [
             "text/styles",
             "text/system-fonts",
+            "text/design-lines",
             "text/modifiers",
             "ios/text/dynamic-xsmall",
             "ios/text/dynamic-xxxlarge",

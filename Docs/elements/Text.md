@@ -158,7 +158,8 @@ lines: 720 cases, 711 agree; 139 differed before):
   (0.9521 of the size) and descent (0.2412): 24 pt is 29 tall on a baseline of 23, lines 29
   apart.
 
-`text/design-lines` holds eight of them (captured twice, identical). Known difference, nine
+`TextLayoutTests` holds them, and `text/design-lines` two title3 cases and two in the rounded
+design (captured twice, identical). Known difference, nine
 cases, each a last baseline half a point higher here than in SwiftUI with the height equal:
 
 | Font, no line spacing | Lines | SwiftUI last baseline | Ours | Height (both) |
@@ -173,6 +174,15 @@ baseline up a half point more than we do; with line spacing the cases agree.
 
 Not measured: title2, callout and caption2 in the serif design, bold other than title3
 with a weight override, the designs on iOS.
+
+Open difference in the browser: Chromium reaches neither New York nor SF Mono on a Mac. The
+names `ui-serif`, `ui-monospace`, `ui-rounded`, 'New York', 'SF Mono' and the system fonts' own
+names all fall through (Playwright's Chromium 129 and Chrome 159, 2026-12-29), so the serif design
+is drawn in Georgia, which has no optical sizes, the monospaced one in Menlo (0.602 of the size
+wide for SF Mono's 0.618) and the rounded one in the system font. The eight-case fixture with
+serif and monospaced text was tried in Chromium and failed: 4.27 % of pixels against the 3 % limit
+and five frames; the serif case of `pressure/line-fonts` failed on its frames too. Those cases were
+left out of the fixtures. 'SF Pro Rounded' resolves only where Apple's font download is installed.
 
 ## Height pressure (measured 2026-09-04, applied 2026-09-05)
 
@@ -195,7 +205,7 @@ a title stays from 33 + 14.78 = 47.78; the whole text stays from its own unround
 title3 lines from 118, where four pitches and the Core Text line are 117.67). Ours counted every
 line by the first font's pitch plus the spacing and asked for the rounded height before. A cut
 at a line break keeps the whole line and adds the ellipsis when that fits ("Hxg…", wider than
-the uncut text when the width is free). `pressure/line-fonts` holds eight cases (captured
+the uncut text when the width is free). `pressure/line-fonts` holds seven cases (captured
 twice, identical; 0.01 % pixels). Not measured: the same on iOS (it keeps the rule above), a
 wrapped text of several fonts through the recorded engine (the engine answers with one box, so
 the lines are only known for one font or hard line breaks), `truncationMode` head and middle

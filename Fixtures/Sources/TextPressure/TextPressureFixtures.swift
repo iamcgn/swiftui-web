@@ -112,7 +112,6 @@ public enum TextPressureFixtures {
         ("underTitleOne", [(1, "title", "default"), (4, "caption", "default")], 0, 47.5), ("underTitleTwo", [(1, "title", "default"), (4, "caption", "default")], 0, 48),
         ("titleBetween", [(2, "caption", "default"), (1, "title", "default"), (2, "caption", "default")], 0, 65),
         ("title3Four", [(5, "title3", "default")], 0, 117.75), ("title3Five", [(5, "title3", "default")], 0, 118),
-        ("serifTwo", [(5, "body", "serif")], 2, 39.25),
     ]
     /// The strings of a case's parts: every line "Hxg", a line break after each but the last.
     public static func lineFontStrings(_ parts: [(Int, String, String)]) -> [String] {
