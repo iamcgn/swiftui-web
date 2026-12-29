@@ -225,7 +225,9 @@ with the first row at the top. When the image is scaled, it's drawn in nine part
 corners keep their size, the edge parts stretch along their edge only, and the middle
 stretches both ways, as a resizable image's insets do. When the frame is too small for the
 fixed parts, they shrink in proportion and the middle has no size. The parts are cut at whole
-pixels.
+pixels. A middle narrower or shorter than one pixel, a zero size included, grows to one pixel,
+as Apple's documentation says, so the stretched band always has a pixel to stretch
+(2026-12-29).
 
 `magnificationFilter` applies when the image is drawn larger than its pixels and
 `minificationFilter` when it's drawn smaller. `nearest` draws hard pixels; `linear` and

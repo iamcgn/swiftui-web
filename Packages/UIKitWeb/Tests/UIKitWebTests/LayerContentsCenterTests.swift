@@ -72,6 +72,36 @@ private func partRects(_ commands: [DisplayCommand]) -> [CGRect] {
         #expect(rects[1] == CGRect(x: 7.5, y: 0, width: 7.5, height: 10))
     }
 
+    @Test func aCentreUnderOnePixelGrowsToOnePixel() {
+        // round(0.5 * 30) and round(0.51 * 30) are both 15, which left the middle column with
+        // no source pixels and a 60-point gap in the drawing (issue 1387).
+        for width in [0.01, 0.0] as [CGFloat] {
+            var list = DisplayList()
+            CALayer.paintNinePart(bitmapImage(width: 30, height: 30), center: CGRect(x: 0.5, y: 1.0 / 3, width: width, height: 1.0 / 3),
+                                  natural: CGSize(width: 30, height: 30), in: CGRect(x: 0, y: 0, width: 90, height: 60), into: &list)
+            let rects = partRects(list.commands)
+            #expect(rects.count == 9)
+            // Columns: 15 fixed pixels, the one stretched pixel, 14 fixed pixels.
+            #expect(rects.first == CGRect(x: 0, y: 0, width: 15, height: 10))
+            #expect(rects[1] == CGRect(x: 15, y: 0, width: 61, height: 10))
+            #expect(rects[2] == CGRect(x: 76, y: 0, width: 14, height: 10))
+            // The columns meet edge to edge, so the frame is covered.
+            #expect(rects[0].maxX == rects[1].minX && rects[1].maxX == rects[2].minX && rects[2].maxX == 90)
+        }
+    }
+
+    @Test func aZeroHeightCentreAtTheBottomEdgeKeepsTheLastRow() {
+        var list = DisplayList()
+        CALayer.paintNinePart(bitmapImage(width: 30, height: 30), center: CGRect(x: 1.0 / 3, y: 1, width: 1.0 / 3, height: 0),
+                              natural: CGSize(width: 30, height: 30), in: CGRect(x: 0, y: 0, width: 90, height: 60), into: &list)
+        let rects = partRects(list.commands)
+        // The last pixel row stretches, the 29 above it stay fixed, and nothing is left below.
+        #expect(rects.count == 6)
+        #expect(rects.first == CGRect(x: 0, y: 0, width: 10, height: 29))
+        #expect(rects[3] == CGRect(x: 0, y: 29, width: 10, height: 31))
+        #expect(rects.last?.maxY == 60)
+    }
+
     @Test func aLayerWithACentreDrawsNineParts() {
         let layer = CALayer()
         layer.frame = CGRect(x: 20, y: 20, width: 120, height: 80)
