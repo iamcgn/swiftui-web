@@ -103,6 +103,26 @@ private func lines(_ request: URLRequest) -> [[String: Any]] {
         #expect(lines(transport.requests[1]).last?["tags"] == nil)
     }
 
+    @Test func anEventCarriesItsRequestAndScopePersistenceIsStored() {
+        let request = SentryRequest()
+        request.url = "https://example.invalid/forecast"
+        request.method = "GET"
+        request.headers = ["Accept": "application/json"]
+        request.queryString = "lat=1"
+        let event = Event(level: .error)
+        event.request = request
+        let sent = event.serialize()["request"] as? [String: Any]
+        #expect(sent?["url"] as? String == "https://example.invalid/forecast")
+        #expect(sent?["method"] as? String == "GET")
+        #expect(sent?["query_string"] as? String == "lat=1")
+        #expect((sent?["headers"] as? [String: String])?["Accept"] == "application/json")
+        #expect(Event(level: .info).serialize()["request"] == nil)
+        let options = Options()
+        #expect(options.enableScopePersistence)
+        options.enableScopePersistence = false
+        #expect(!options.enableScopePersistence)
+    }
+
     @Test func breadcrumbsAreFilteredAndCapped() throws {
         let transport = started { options in
             options.maxBreadcrumbs = 2
