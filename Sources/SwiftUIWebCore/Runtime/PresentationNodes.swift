@@ -725,6 +725,14 @@ package final class PresentationNode: ViewNode {
         return target.hitTest(local, where: { $0.isInteractiveNode }) as? (ViewNode & _Interactive)
     }
 
+    /// The content's root and `point` (window coordinates) in its space, for a point inside the
+    /// panel: what a wheel or a touch pan over the panel scrolls (#1012). Nil outside the panel.
+    package func scrollTarget(at point: CGPoint) -> (node: ViewNode, point: CGPoint)? {
+        guard panel.contains(point), let target else { return nil }
+        let point = floatingDetentHeight != nil && kind == .sheet ? point.applying(floatingContentTransform.inverted()) : point
+        return (target, CGPoint(x: point.x - target.frame.minX, y: point.y - target.frame.minY))
+    }
+
     /// `point` (window coordinates) in the space the content's unscaled frames are in, when
     /// `node` is in this presentation's content: back through a floating card's scale, so a
     /// control's press lands where it is drawn (#1157). Nil for a node outside it.

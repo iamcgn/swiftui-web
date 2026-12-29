@@ -228,6 +228,22 @@ extension Runtime {
     private func local(_ point: CGPoint, in node: ViewNode) -> CGPoint {
         // A floating sheet draws its content scaled: the point goes back to the content's space.
         let point = presentations.lazy.compactMap { $0.contentPoint(point, for: node) }.first ?? point
+        // Through every offset, scale and rotation on the way down, as the press was hit-tested,
+        // so a gesture on a transformed view reads points in its own space (#1004).
+        var chain: [ViewNode] = [node]
+        var ancestor = node.layoutParent
+        while let current = ancestor, current.parent != nil || current.layoutParent != nil {
+            chain.append(current)
+            ancestor = current.layoutParent
+        }
+        if chain.contains(where: { $0.hitTestOffset != .zero || $0.hitTestTransform != .identity || $0.hitTestProjection != nil }) {
+            var local = point
+            for current in chain.reversed() {
+                guard let next = current.hitTestPoint(fromParent: local) else { break }
+                local = next
+            }
+            return local
+        }
         let origin = node.frameInRoot.origin
         return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
@@ -474,7 +490,7 @@ private var nextTapIdentifier = 1_000_000
 @MainActor
 package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Content, _TapGestureModifier>, _Interactive {
     private let identifier: Int
-    /// Counts taps for `count` > 1 (Runtime/GestureNodes.swift).
+    /// Counts taps, and fails a press that strays like a swipe (#1007) (Runtime/GestureNodes.swift).
     private lazy var recognizer: TapRecognizer = {
         let recognizer = TapRecognizer(count: modifier.count)
         recognizer.endedHandlers.append { [weak self] in self?.modifier.action.run() }
@@ -496,13 +512,12 @@ package final class TapGestureNode<Content: View>: UnaryLayoutModifierNode<Conte
     override package func contains(_ point: CGPoint) -> Bool { _contentShapeContains(point) ?? super.contains(point) }
 
     package func pressBegan() {}
-    package func pressBegan(at point: CGPoint) { if modifier.count > 1 { recognizer.began(event(point)) } }
+    package func pressBegan(at point: CGPoint) { recognizer.began(event(point)) }
+    package func pressMoved(to point: CGPoint) { recognizer.moved(event(point)) }
     /// A press with no point: the accessibility overlay's click or Return on the focused element,
     /// which is one tap, as an assistive technology's activation is (issue 589).
     package func pressEnded(inside: Bool) { if inside, modifier.count == 1 { modifier.action.run() } }
-    package func pressEnded(inside: Bool, at point: CGPoint) {
-        if modifier.count > 1 { recognizer.ended(event(point), inside: inside) } else if inside { modifier.action.run() }
-    }
+    package func pressEnded(inside: Bool, at point: CGPoint) { recognizer.ended(event(point), inside: inside) }
     /// The element reads as what it holds (a card's title and its labels), since it stands for
     /// its children.
     package var semantics: SemanticsNode {
