@@ -268,14 +268,65 @@ open class CASpringAnimation: CABasicAnimation {
         return ratio <= 1 ? 1 - ratio : 1 / ratio - 1
     }
 
-    /// The time until the spring comes within a thousandth of its target.
+    /// The time until the spring comes within a thousandth of its target, from its mass,
+    /// stiffness, damping and initial velocity (issue 1070).
     open var settlingDuration: Double {
         guard stiffness > 0, mass > 0 else { return 0 }
         let omega = (Double(stiffness) / Double(mass)).squareRoot()
         let zeta = max(0.01, dampingRatio)
-        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001.
+        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001 for a
+        // spring let go at rest; a starting velocity changes how far the motion swings, and so
+        // the time its swing takes to shrink within the thousandth.
         let rate = zeta <= 1 ? zeta * omega : omega * (zeta - (zeta * zeta - 1).squareRoot())
-        return -_log(0.001) / max(0.0001, rate)
+        let atRest = -_log(0.001) / max(0.0001, rate)
+        let velocity = Double(initialVelocity)
+        guard velocity != 0 else { return atRest }
+        if zeta < 0.999 {
+            // Underdamped: the displacement from the target is e^(−ζω t) (A cos ω_d t + B sin ω_d t)
+            // with A = −1 and B = (v − ζω) / ω_d (a velocity towards the target is positive), so its
+            // envelope's height is √(A² + B²): the time moves by the log of the heights' ratio.
+            let damped = omega * (1 - zeta * zeta).squareRoot()
+            func height(_ v: Double) -> Double { (1 + ((v - zeta * omega) / damped) * ((v - zeta * omega) / damped)).squareRoot() }
+            return max(0, atRest + _log(height(velocity) / height(0)) / rate)
+        }
+        // Critically or over-damped: no swing to take an envelope of, so the last time the motion
+        // is a thousandth or more from the target is found on its curve, with and without the
+        // velocity, and the time moves by the difference.
+        let last = Self.lastTimeOutside(0.001, omega: omega, zeta: zeta, velocity: velocity, near: atRest)
+        let still = Self.lastTimeOutside(0.001, omega: omega, zeta: zeta, velocity: 0, near: atRest)
+        return max(0, atRest + last - still)
+    }
+
+    /// The last time a critically or over-damped spring let go one distance from its target at
+    /// `velocity` (distances a second, positive towards the target) is `epsilon` or more from it.
+    private static func lastTimeOutside(_ epsilon: Double, omega: Double, zeta: Double, velocity: Double, near guess: Double) -> Double {
+        func displacement(_ t: Double) -> Double {
+            if zeta < 1.001 {
+                // (A + B t) e^(−ω t) with A = −1, B = v − ω.
+                return (-1 + (velocity - omega) * t) * _exp(-omega * t)
+            }
+            let root = (zeta * zeta - 1).squareRoot()
+            let r1 = -omega * (zeta - root), r2 = -omega * (zeta + root)
+            // C1 e^(r1 t) + C2 e^(r2 t) with C1 + C2 = −1 and r1 C1 + r2 C2 = v.
+            let c1 = (velocity + r2) / (r1 - r2), c2 = -1 - c1
+            return c1 * _exp(r1 * t) + c2 * _exp(r2 * t)
+        }
+        // Far enough out that the tail has fallen inside: the curve's tail only falls.
+        var end = max(guess, 0.01)
+        var doublings = 0
+        while abs(displacement(end)) >= epsilon / 2, doublings < 40 { end *= 2; doublings += 1 }
+        let steps = 4000
+        let step = end / Double(steps)
+        var index = steps
+        while index > 0, abs(displacement(Double(index) * step)) < epsilon { index -= 1 }
+        guard index > 0 else { return 0 }
+        // Narrow the crossing between the last step outside and the next one inside.
+        var low = Double(index) * step, high = low + step
+        for _ in 0..<40 {
+            let middle = (low + high) / 2
+            if abs(displacement(middle)) >= epsilon { low = middle } else { high = middle }
+        }
+        return low
     }
 
     override var curve: AnimationCurve {
@@ -329,7 +380,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         let model = property.value(of: layer)
         let base = isAdditive ? model.zero : model
         if let path, property.property == .position, property.component == .whole,
-           let track = Self.track(path, keyTimes: keyTimes, paced: paced), !track.isEmpty {
+           let track = Self.track(path, keyTimes: keyTimes, paced: paced, endpointsOnly: calculationMode == .discrete), !track.isEmpty {
             var entries = [entry(layer: layer, property: property.property, window: window,
                                  keyframes: track.map { ($0.time, AnimatableValue.point($0.point)) })]
             if let rotationMode, let turn = LayerKeyPath("transform.rotation") {
@@ -412,7 +463,9 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
     /// The path as timed samples: each segment (line, curve, or a subpath's close) takes an equal
     /// share of the time, or the share of the given key times (one per segment end, the start
     /// included), or its share of the length when `paced`. Nil for a path with no segment.
-    static func track(_ path: Path, keyTimes: [Double]?, paced: Bool) -> [PathSample]? {
+    /// `endpointsOnly` keeps just each segment's ends (the discrete mode, which jumps from one
+    /// segment end to the next and never shows a point inside a curve; issue 1093).
+    static func track(_ path: Path, keyTimes: [Double]?, paced: Bool, endpointsOnly: Bool = false) -> [PathSample]? {
         // Each segment as its points, the segment's start first.
         var segments: [[CGPoint]] = []
         var current: CGPoint?
@@ -469,6 +522,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             var walked = 0.0
             for (step, point) in segment.enumerated() {
                 if step > 0 { walked += distance(segment[step - 1], point) }
+                if endpointsOnly, step > 0, step < segment.count - 1 { continue }
                 // A segment's start repeats the previous one's end at the same time, with the new
                 // direction, so a turn at a corner is sudden as Core Animation's is.
                 // Within a segment: by length when paced, else along the curve's parameter.

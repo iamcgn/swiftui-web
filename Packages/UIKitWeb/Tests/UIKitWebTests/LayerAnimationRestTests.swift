@@ -294,6 +294,31 @@ import UIKit
         #expect(near(presentedPoint(layer), CGPoint(x: 50, y: 50)), "\(presentedPoint(layer))")
         layer.removeAllAnimations()
 
+        // Discrete: the position jumps from one segment end to the next and never shows a point
+        // inside the curve (issue 1093); a line then a quadratic, half the time each.
+        let hop = UIBezierPath()
+        hop.move(to: CGPoint(x: 0, y: 0))
+        hop.addLine(to: CGPoint(x: 20, y: 0))
+        hop.addQuadCurve(to: CGPoint(x: 100, y: 0), controlPoint: CGPoint(x: 60, y: 100))
+        let discrete = CAKeyframeAnimation(keyPath: "position")
+        discrete.path = hop.cgPath
+        discrete.calculationMode = .discrete
+        discrete.duration = 1
+        discrete.timingFunction = CAMediaTimingFunction(name: .linear)
+        layer.add(discrete, forKey: "discrete")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(near(presentedPoint(layer), CGPoint(x: 0, y: 0)), "\(presentedPoint(layer))")
+        for _ in 0..<4 {
+            _ = scene.advanceFrame(elapsed: 0.1)   // 0.35 … 0.65: still at a segment end, never on the arch
+            let shown = presentedPoint(layer)
+            #expect(abs(shown.y) < 0.001 && (near(shown, CGPoint(x: 0, y: 0)) || near(shown, CGPoint(x: 20, y: 0))), "\(shown)")
+        }
+        _ = scene.advanceFrame(elapsed: 0.2)   // 0.85
+        #expect(near(presentedPoint(layer), CGPoint(x: 20, y: 0)), "\(presentedPoint(layer))")
+        let ends = CAKeyframeAnimation.track(hop.cgPath, keyTimes: nil, paced: false, endpointsOnly: true) ?? []
+        #expect(ends.allSatisfy { abs($0.point.y) < 0.001 } && ends.map(\.point.x) == [0, 20, 20, 100])
+        layer.removeAllAnimations()
+
         // Paced values: the time spreads by distance (10 then 30), so half the time is at 20.
         #expect(CAKeyframeAnimation.pacedTimes([.scalar(0), .scalar(10), .scalar(40)]) == [0, 0.25, 1])
         #expect(CAKeyframeAnimation.track(UIBezierPath().cgPath, keyTimes: nil, paced: false) == nil)

@@ -143,6 +143,23 @@ import UIKit
         #expect(abs(perceptual.bounce) < 0.001)
         #expect(abs(perceptual.duration - perceptual.settlingDuration) < 0.0001)
 
+        // The starting velocity counts (issue 1070): moving away from the target swings further
+        // and settles later; moving towards it at ζω (5 a second here) starts with no swing at all.
+        let away = CASpringAnimation(keyPath: "position.x")
+        away.initialVelocity = -20
+        #expect(abs(away.settlingDuration - 1.5762) < 0.01)   // envelope height √(1 + (25 / 8.66)²) against 1 / √0.75
+        let towards = CASpringAnimation(keyPath: "position.x")
+        towards.initialVelocity = 5
+        #expect(abs(towards.settlingDuration - 1.3528) < 0.01)
+        // Critically damped (no bounce): no envelope, but moving away still takes longer, and a
+        // spring at rest keeps the time it had.
+        let critical = CASpringAnimation(perceptualDuration: 1, bounce: 0)
+        let atRest = critical.settlingDuration
+        critical.initialVelocity = -10
+        #expect(critical.settlingDuration > atRest + 0.05)
+        critical.initialVelocity = 0
+        #expect(abs(critical.settlingDuration - atRest) < 1e-9)
+
         let (scene, box) = setUp()
         let spring = CASpringAnimation(keyPath: "position.x")
         spring.fromValue = 80
