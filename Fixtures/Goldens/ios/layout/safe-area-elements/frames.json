@@ -1,0 +1,39 @@
+{
+  "fixture" : "ios\/layout\/safe-area-elements",
+  "frames" : {
+    "apple" : {
+      "height" : 24.5,
+      "width" : 44.5,
+      "x" : 77.75,
+      "y" : 60
+    },
+    "banana" : {
+      "height" : 24.5,
+      "width" : 57,
+      "x" : 71.5,
+      "y" : 92.5
+    },
+    "blue" : {
+      "height" : 64,
+      "width" : 64,
+      "x" : 188,
+      "y" : 78
+    },
+    "edges" : {
+      "height" : 100,
+      "width" : 100,
+      "x" : 170,
+      "y" : 60
+    },
+    "stack" : {
+      "height" : 65,
+      "width" : 100,
+      "x" : 50,
+      "y" : 60
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 320
+  }
+}

@@ -495,9 +495,12 @@ package final class CompositingGroupNode<Content: View>: UnaryLayoutModifierNode
             let mark = list.commands.count
             list.append(.save)
             list.append(.clipRect(bounds))
+            // An opaque group's image has no alpha: on an iPhone what the content leaves
+            // clear is black (iOS 27.2, `ios/drawing/effect-corners`).
+            if modifier.opaque, environment.platformProfile.isIOS { list.append(.fillRect(bounds, RGBA(r: 0, g: 0, b: 0))) }
             let content = list.commands.count
             super.paintTarget(target, in: node, into: &list, context: inner)
-            if list.commands.count == content { list.commands.removeSubrange(mark...) } else { list.append(.restore) }
+            if list.commands.count == content, !(modifier.opaque && environment.platformProfile.isIOS) { list.commands.removeSubrange(mark...) } else { list.append(.restore) }
         }
     }
 }

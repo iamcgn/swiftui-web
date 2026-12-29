@@ -82,5 +82,9 @@ public enum IOSDrawingFixtures {
     }
     .platform(.iOS)
 
-    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow, maskEffects, gradientCorners, alphaThreshold, meshForms]
+    public static let semanticStyles = Fixture("ios/drawing/semantic-styles", size: PaintFixtures.semanticStyles.size) { PaintFixtures.semanticStyles.content() }.platform(.iOS)
+    public static let styleLevels = Fixture("ios/drawing/style-levels", size: PaintFixtures.styleLevels.size) { PaintFixtures.styleLevels.content() }.platform(.iOS)
+    public static let effectCorners = Fixture("ios/drawing/effect-corners", size: EffectsFixtures.corners.size) { EffectsFixtures.corners.content() }.platform(.iOS)
+    public static let safeAreaElements = Fixture("ios/layout/safe-area-elements", size: PositionFixtures.safeAreaElements.size) { PositionFixtures.safeAreaElements.content() }.platform(.iOS)
+    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow, maskEffects, gradientCorners, alphaThreshold, meshForms, semanticStyles, styleLevels, effectCorners, safeAreaElements]
 }

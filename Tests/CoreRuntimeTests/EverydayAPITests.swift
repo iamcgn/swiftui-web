@@ -274,6 +274,58 @@ private struct RawStored: View {
         #expect(shadows(tile.shadow(radius: 4), iOS: true) == 2)
     }
 
+    /// On an iPhone (iOS 27.2, `ios/drawing/semantic-styles`, `ios/drawing/style-levels`,
+    /// `ios/drawing/effect-corners`, `ios/layout/safe-area-elements`): the semantic styles'
+    /// levels are UIKit's colours, an opaque drawing group has a black ground, and a view with
+    /// a safe-area inset is as wide as its inset view.
+    @Test func semanticLevelsOpaqueGroupsAndInsetWidthsOnAnIPhone() {
+        var phone = EnvironmentValues()
+        phone.platformProfile = .iOS
+        var dark = phone
+        dark.colorScheme = .dark
+        #expect(FillShapeStyle()._resolveColor(level: 1, in: phone) == RGBA(r: 120, g: 120, b: 128, a: 0.16))
+        #expect(FillShapeStyle()._resolveColor(level: 2, in: phone) == RGBA(r: 118, g: 118, b: 128, a: 0.12))
+        #expect(FillShapeStyle()._resolveColor(level: 4, in: dark) == RGBA(r: 118, g: 118, b: 128, a: 0.18))
+        #expect(BackgroundStyle()._resolveColor(level: 1, in: phone) == RGBA(r: 242, g: 242, b: 247))
+        #expect(BackgroundStyle()._resolveColor(level: 2, in: phone) == RGBA(r: 255, g: 255, b: 255))
+        #expect(BackgroundStyle()._resolveColor(level: 2, in: dark) == RGBA(r: 44, g: 44, b: 46))
+        #expect(BackgroundStyle()._resolveColor(level: 4, in: dark) == RGBA(r: 58, g: 58, b: 60))
+        #expect(LinkShapeStyle()._resolveBaseColor(in: phone) == RGBA(r: 0, g: 122, b: 255))
+        #expect(LinkShapeStyle()._resolveBaseColor(in: dark) == RGBA(r: 9, g: 132, b: 255))
+        // The placeholder is the secondary label colour, and its third level the tertiary one.
+        #expect(PlaceholderTextShapeStyle()._resolveBaseColor(in: phone) == Color.secondary.resolve(in: phone))
+        #expect(PlaceholderTextShapeStyle()._resolveColor(level: 2, in: phone) == RGBA(r: 60, g: 60, b: 67, a: 0.3))
+        // A Mac's are as they were.
+        #expect(FillShapeStyle()._resolveColor(level: 1, in: EnvironmentValues()) == EnvironmentValues()._ink(0.08))
+
+        func commands<V: View>(_ view: V, iOS: Bool) -> [DisplayCommand] {
+            var environment = EnvironmentValues()
+            if iOS { environment.platformProfile = .iOS }
+            let runtime = Runtime(environment: environment)
+            runtime.textEngine = MonospaceTextEngine()
+            runtime.mount(view)
+            runtime.layout(in: CGSize(width: 200, height: 200))
+            return runtime.render(scale: 2).commands
+        }
+        func rects(_ list: [DisplayCommand], _ color: RGBA) -> [CGRect] {
+            list.compactMap { if case .fillRect(let rect, let fill) = $0, fill == color { return rect } else { return nil } }
+        }
+        let black = RGBA(r: 0, g: 0, b: 0)
+        let group = Circle().fill(Color(red: 1, green: 0, blue: 0)).drawingGroup(opaque: true).frame(width: 60, height: 60)
+        #expect(rects(commands(group, iOS: true), black).map(\.size) == [CGSize(width: 60, height: 60)])
+        #expect(rects(commands(group, iOS: false), black).isEmpty)
+        #expect(rects(commands(Circle().fill(Color(red: 1, green: 0, blue: 0)).drawingGroup().frame(width: 60, height: 60), iOS: true), black).isEmpty)
+
+        let red = RGBA(r: 255, g: 0, b: 0)
+        let column = VStack(spacing: 0) {
+            Color(red: 0, green: 0, blue: 1).frame(width: 30, height: 20)
+                .safeAreaInset(edge: .bottom, spacing: 2) { Color(red: 1, green: 0, blue: 0).frame(height: 6) }
+        }
+        .frame(width: 100)
+        #expect(rects(commands(column, iOS: true), red).map(\.width) == [100])
+        #expect(rects(commands(column, iOS: false), red).map(\.width) == [30])
+    }
+
     /// A colour's gradient in a gradient of another kind runs through the colour's own stops
     /// (`gradient/color-gradient-kinds`), not the flat colour.
     @Test func colorGradientKeepsItsStopsInOtherKinds() {
