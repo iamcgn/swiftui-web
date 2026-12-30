@@ -379,6 +379,16 @@ import Charts
         #expect(one(bar.shadow(radius: 1).blur(radius: 2).shadow(radius: 3)).effects.count == 3)
     }
 
+    /// A mark without a style takes the `foregroundStyle` or `accentColor` round the chart, not
+    /// its `tint` (`charts/chart-foreground`).
+    @Test func plainMarksTakeTheForegroundStyle() {
+        func green(_ view: some View) -> Bool {
+            render(view, size: CGSize(width: 120, height: 100)).1.contains { $0.description.hasPrefix("fill") && $0.description.contains("#34C759") }
+        }
+        let chart = Chart { BarMark(x: .value("X", "a"), y: .value("Y", 1)) }.chartXAxis(.hidden).chartYAxis(.hidden)
+        #expect(green(chart.foregroundStyle(.green)) && green(chart.accentColor(.green)) && !green(chart.tint(.green)))
+    }
+
     /// The x labels' block and the labels' options (`charts/label-options`): a label's box
     /// and its spacing, the longest turned label, nothing for inset marks; turned labels are
     /// drawn turned.

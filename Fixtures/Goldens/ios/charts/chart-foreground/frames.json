@@ -1,0 +1,15 @@
+{
+  "fixture" : "ios\/charts\/chart-foreground",
+  "frames" : {
+    "stack" : {
+      "height" : 90,
+      "width" : 520,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 90,
+    "width" : 520
+  }
+}

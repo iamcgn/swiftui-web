@@ -1301,6 +1301,25 @@ public enum ChartFixtures {
     /// `charts/repeated-modifiers` on iOS.
     public static let iOSRepeatedModifiers = Fixture("ios/charts/repeated-modifiers", size: repeatedModifiers.size) { repeatedModifiers.content() }.platform(.iOS)
 
+    /// What colours a mark without a style: a `tint`, a `foregroundStyle` and an `accentColor`
+    /// round the chart, a mark in `.tint`, both of the last two, and a lower level
+    /// (`charts/chart-foreground`).
+    public static let chartForeground = Fixture("charts/chart-foreground", size: CGSize(width: 520, height: 90)) {
+        HStack(spacing: 10) {
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.tint(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.foregroundStyle(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.accentColor(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y).foregroundStyle(.tint) }.tint(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.accentColor(.green).foregroundStyle(.red)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .background(Color.white)
+        .probe("stack")
+    }
+    /// `charts/chart-foreground` on iOS.
+    public static let iOSChartForeground = Fixture("ios/charts/chart-foreground", size: chartForeground.size) { chartForeground.content() }.platform(.iOS)
+
     struct RepeatedModifierChart<C: ChartContent>: View {
         @ChartContentBuilder let mark: (PlottableValue<Double>, PlottableValue<Double>) -> C
         var body: some View {
@@ -3021,7 +3040,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

@@ -219,7 +219,10 @@ package struct _ChartModel {
     /// appearances, (0, 136, 255) and in the dark (0, 145, 255) on an iPhone (the systems' own
     /// `controlAccentColor` and `tintColor`, macOS 27.0.1 and iOS 27.2; `charts/bar`,
     /// `dark/charts`, `ios/charts/bar`, `ios/dark/charts`).
+    /// A `foregroundStyle` or an `accentColor` round the chart goes first; a `tint` does not
+    /// reach them (`charts/chart-foreground`).
     package static func defaultColor(in environment: EnvironmentValues) -> Color {
+        if let color = environment.foregroundColor ?? environment._accentColor { return color }
         let accent = environment.platformProfile.resolve(.accentColor, scheme: environment.colorScheme)
         return Color(red: accent.red, green: accent.green, blue: accent.blue, opacity: accent.alpha)
     }
