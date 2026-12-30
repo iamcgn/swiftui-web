@@ -349,6 +349,10 @@ public final class CanvasSceneHost {
         for index in 0..<Int(list.length.number ?? 0) { if let path = list[index].string { paths.insert(path) } }
         Bundle._hostResources = paths
         let base = manifest.object?.base.string ?? ""
+        // The response text's characters as bytes, turned in the page: a Swift string made from
+        // it would stop at the first zero byte.
+        let toBytes = JSObject.global.Function.function!.new("text",
+            "var a = new Uint8Array(text.length); for (var i = 0; i < text.length; i++) a[i] = text.charCodeAt(i) & 255; return a;")
         Bundle._hostReadResource = { path in
             guard let request = JSObject.global.XMLHttpRequest.function?.new() else { return nil }
             // `path` starts at the assets folder (`assets/config.json`); the manifest's base is that
@@ -357,8 +361,8 @@ public final class CanvasSceneHost {
             guard (try? request.throwing.open!("GET", address, false)) != nil else { return nil }
             _ = request.overrideMimeType?("text/plain; charset=x-user-defined")
             guard (try? request.throwing.send!()) != nil, request.status.number == 200,
-                  let text = request.responseText.string else { return nil }
-            return text.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
+                  let array = toBytes(request.responseText).object else { return nil }
+            return JSTypedArray<UInt8>(unsafelyWrapping: array).withUnsafeBytes { Array($0) }
         }
     }
 
