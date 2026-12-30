@@ -90,7 +90,7 @@ public enum CGImagePropertyOrientation: UInt32, Sendable {
 
 /// A source over image bytes; nil when the bytes are empty.
 public func CGImageSourceCreateWithData(_ data: CFData, _ options: CFDictionary?) -> CGImageSource? {
-    data.isEmpty ? nil : CGImageSource(data: data, typeHint: options?[kCGImageSourceTypeIdentifierHint] as? String)
+    data.isEmpty ? nil : CGImageSource(data: data, typeHint: _cfEntries(options)[kCGImageSourceTypeIdentifierHint as String] as? String)
 }
 
 /// A source over the file at `url`; nil when it cannot be read.
@@ -106,7 +106,7 @@ public func CGImageSourceCreateWithDataProvider(_ provider: CGDataProvider, _ op
 
 /// A source that is handed its bytes as they arrive (`CGImageSourceUpdateData`).
 public func CGImageSourceCreateIncremental(_ options: CFDictionary?) -> CGImageSource {
-    CGImageSource(data: Data(), isFinal: false, typeHint: options?[kCGImageSourceTypeIdentifierHint] as? String)
+    CGImageSource(data: Data(), isFinal: false, typeHint: _cfEntries(options)[kCGImageSourceTypeIdentifierHint as String] as? String)
 }
 
 /// Replaces an incremental source's bytes with all of them so far.
@@ -124,7 +124,7 @@ public func CGImageSourceUpdateDataProvider(_ isrc: CGImageSource, _ provider: C
 
 /// The source's uniform type identifier (`public.png`, `com.compuserve.gif`), or nil.
 public func CGImageSourceGetType(_ isrc: CGImageSource) -> CFString? {
-    (isrc.info?.kind ?? _ImageFileInfo.kind(of: isrc.data))?.typeIdentifier
+    (isrc.info?.kind ?? _ImageFileInfo.kind(of: isrc.data)).map { $0.typeIdentifier as CFString }
 }
 
 /// The types a source can read.
@@ -151,39 +151,39 @@ public func CGImageSourceGetStatusAtIndex(_ isrc: CGImageSource, _ index: Int) -
 /// The file's own properties: its size, and the format's dictionary with the loop count.
 public func CGImageSourceCopyProperties(_ isrc: CGImageSource, _ options: CFDictionary?) -> CFDictionary? {
     guard let info = isrc.info else { return nil }
-    var properties: [String: Any] = [kCGImagePropertyFileSize: NSNumber(value: isrc.data.count)]
+    var properties: [String: Any] = [(kCGImagePropertyFileSize as String): NSNumber(value: isrc.data.count)]
     if let key = formatDictionaryKey(info.kind), let loops = info.loopCount {
-        properties[key] = [kCGImagePropertyGIFLoopCount: NSNumber(value: loops)] as [String: Any]
+        properties[key] = _cfDictionary([(kCGImagePropertyGIFLoopCount as String): NSNumber(value: loops)])
     }
-    return properties
+    return _cfDictionary(properties)
 }
 
 /// One image's properties: pixel size, orientation, colour model and the frame's delay.
 public func CGImageSourceCopyPropertiesAtIndex(_ isrc: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CFDictionary? {
     guard let info = isrc.info, index >= 0, index < info.frameCount else { return nil }
     var properties: [String: Any] = [
-        kCGImagePropertyPixelWidth: NSNumber(value: info.pixelWidth),
-        kCGImagePropertyPixelHeight: NSNumber(value: info.pixelHeight),
-        kCGImagePropertyDepth: NSNumber(value: 8),
-        kCGImagePropertyColorModel: kCGImagePropertyColorModelRGB,
-        kCGImagePropertyHasAlpha: NSNumber(value: info.kind != .jpeg),
+        (kCGImagePropertyPixelWidth as String): NSNumber(value: info.pixelWidth),
+        (kCGImagePropertyPixelHeight as String): NSNumber(value: info.pixelHeight),
+        (kCGImagePropertyDepth as String): NSNumber(value: 8),
+        (kCGImagePropertyColorModel as String): (kCGImagePropertyColorModelRGB as String),
+        (kCGImagePropertyHasAlpha as String): NSNumber(value: info.kind != .jpeg),
     ]
     if info.kind == .jpeg {
-        properties[kCGImagePropertyOrientation] = NSNumber(value: info.orientation)
-        properties[kCGImagePropertyTIFFDictionary] = [kCGImagePropertyTIFFOrientation: NSNumber(value: info.orientation)] as [String: Any]
+        properties[(kCGImagePropertyOrientation as String)] = NSNumber(value: info.orientation)
+        properties[(kCGImagePropertyTIFFDictionary as String)] = _cfDictionary([(kCGImagePropertyTIFFOrientation as String): NSNumber(value: info.orientation)])
     }
     if let key = formatDictionaryKey(info.kind) {
         var format: [String: Any] = [:]
         if index < info.frameDelays.count {
             let delay = info.frameDelays[index]
             // ImageIO clamps short delays to a tenth of a second, as browsers do.
-            format[kCGImagePropertyGIFUnclampedDelayTime] = NSNumber(value: delay)
-            format[kCGImagePropertyGIFDelayTime] = NSNumber(value: delay < 0.011 ? 0.1 : delay)
+            format[(kCGImagePropertyGIFUnclampedDelayTime as String)] = NSNumber(value: delay)
+            format[(kCGImagePropertyGIFDelayTime as String)] = NSNumber(value: delay < 0.011 ? 0.1 : delay)
         }
-        if let loops = info.loopCount { format[kCGImagePropertyGIFLoopCount] = NSNumber(value: loops) }
-        properties[key] = format
+        if let loops = info.loopCount { format[(kCGImagePropertyGIFLoopCount as String)] = NSNumber(value: loops) }
+        properties[key] = _cfDictionary(format)
     }
-    return properties
+    return _cfDictionary(properties)
 }
 
 /// The image at `index`: the file's frame, drawn by the painters' decoder.
@@ -196,7 +196,7 @@ public func CGImageSourceCreateImageAtIndex(_ isrc: CGImageSource, _ index: Int,
 /// `kCGImageSourceThumbnailMaxPixelSize` option (the painters scale it down when drawing).
 public func CGImageSourceCreateThumbnailAtIndex(_ isrc: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
     guard var info = isrc.info, index >= 0, index < info.frameCount else { return nil }
-    if let limit = number(options?[kCGImageSourceThumbnailMaxPixelSize]), limit > 0 {
+    if let limit = number(_cfEntries(options)[kCGImageSourceThumbnailMaxPixelSize as String]), limit > 0 {
         let longest = Double(max(info.pixelWidth, info.pixelHeight))
         if longest > limit {
             let factor = limit / longest
@@ -209,9 +209,9 @@ public func CGImageSourceCreateThumbnailAtIndex(_ isrc: CGImageSource, _ index: 
 
 private func formatDictionaryKey(_ kind: _ImageFileInfo.Kind) -> String? {
     switch kind {
-    case .gif: return kCGImagePropertyGIFDictionary
-    case .png: return kCGImagePropertyPNGDictionary
-    case .webp: return kCGImagePropertyWebPDictionary
+    case .gif: return (kCGImagePropertyGIFDictionary as String)
+    case .png: return (kCGImagePropertyPNGDictionary as String)
+    case .webp: return (kCGImagePropertyWebPDictionary as String)
     case .jpeg: return nil
     }
 }

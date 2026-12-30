@@ -19,8 +19,9 @@ public final class SecCertificate: Hashable, @unchecked Sendable {
 /// out of a certificate here, and none is generated.
 public final class SecKey: Hashable, @unchecked Sendable {
     let data: Data
-    let attributes: CFDictionary
-    init(data: Data, attributes: CFDictionary) {
+    /// The attributes by key (read from the app's dictionary with `_cfEntries`).
+    let attributes: [String: Any]
+    init(data: Data, attributes: [String: Any]) {
         self.data = data
         self.attributes = attributes
     }
@@ -91,10 +92,13 @@ public func SecCertificateCreateWithData(_ allocator: CFAllocator?, _ data: CFDa
 
 public func SecCertificateCopyData(_ certificate: SecCertificate) -> CFData { certificate.data }
 
-public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy { SecPolicy(kind: "ssl", hostname: hostname) }
-/// The same, for a host name given as an `NSString` (Starscream's `domain as NSString?`).
+public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy { SecPolicy(kind: "ssl", hostname: hostname.map { $0 as String }) }
+#if !canImport(ObjectiveC)
+/// The same, for a host name given as an `NSString` (Starscream's `domain as NSString?`); with the
+/// runtime a `CFString` is an `NSString`, so the one above takes it.
 @_disfavoredOverload
 public func SecPolicyCreateSSL(_ server: Bool, _ hostname: NSString?) -> SecPolicy { SecPolicyCreateSSL(server, hostname?.string) }
+#endif
 public func SecPolicyCreateBasicX509() -> SecPolicy { SecPolicy(kind: "x509") }
 public func SecPolicyCreateRevocation(_ revocationFlags: CFOptionFlags) -> SecPolicy? { SecPolicy(kind: "revocation") }
 
@@ -257,11 +261,12 @@ private func fail(_ error: UnsafeMutablePointer<Unmanaged<CFError>?>?, _ message
 /// empty data or attributes without a key type and class.
 public func SecKeyCreateWithData(_ keyData: CFData, _ attributes: CFDictionary,
                                  _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
-    guard !keyData.isEmpty, attributes[kSecAttrKeyType] != nil, attributes[kSecAttrKeyClass] != nil else {
+    let entries = _cfEntries(attributes)
+    guard !keyData.isEmpty, entries[kSecAttrKeyType as String] != nil, entries[kSecAttrKeyClass as String] != nil else {
         error?.pointee = Unmanaged.passRetained(NSError(domain: NSOSStatusErrorDomain, code: Int(errSecParam), userInfo: nil))
         return nil
     }
-    return SecKey(data: keyData, attributes: attributes)
+    return SecKey(data: keyData, attributes: entries)
 }
 
 /// No key is generated here.
@@ -271,13 +276,13 @@ public func SecKeyCreateRandomKey(_ parameters: CFDictionary, _ error: UnsafeMut
 }
 
 public func SecKeyCopyExternalRepresentation(_ key: SecKey, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { key.data }
-public func SecKeyCopyAttributes(_ key: SecKey) -> CFDictionary? { key.attributes }
+public func SecKeyCopyAttributes(_ key: SecKey) -> CFDictionary? { _cfDictionary(key.attributes) }
 /// No public key is derived from a private one here.
 public func SecKeyCopyPublicKey(_ key: SecKey) -> SecKey? {
-    key.attributes[kSecAttrKeyClass] as? String == kSecAttrKeyClassPublic ? key : nil
+    key.attributes[kSecAttrKeyClass as String] as? String == (kSecAttrKeyClassPublic as String) ? key : nil
 }
 public func SecKeyGetBlockSize(_ key: SecKey) -> Int {
-    (key.attributes[kSecAttrKeySizeInBits] as? Int).map { $0 / 8 } ?? key.data.count
+    (key.attributes[kSecAttrKeySizeInBits as String] as? Int).map { $0 / 8 } ?? key.data.count
 }
 /// No algorithm is carried out here.
 public func SecKeyIsAlgorithmSupported(_ key: SecKey, _ operation: SecKeyOperationType, _ algorithm: SecKeyAlgorithm) -> Bool { false }

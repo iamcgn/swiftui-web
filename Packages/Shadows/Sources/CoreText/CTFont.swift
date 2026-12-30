@@ -29,7 +29,7 @@ private func _size(_ size: CGFloat) -> CGFloat { size > 0 ? size : 12 }
 
 /// The font of a PostScript, full or family name at `size` (12 for 0); the matrix is ignored.
 public func CTFontCreateWithName(_ name: CFString, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?) -> CTFont {
-    UIFont(name: name, size: _size(size)) ?? UIFont.systemFont(ofSize: _size(size))
+    UIFont(name: name as String, size: _size(size)) ?? UIFont.systemFont(ofSize: _size(size))
 }
 
 /// The font a descriptor describes, at `size` (the descriptor's own for 0).
@@ -54,10 +54,10 @@ public func CTFontCreateCopyWithAttributes(_ font: CTFont, _ size: CGFloat, _ ma
 }
 
 public func CTFontCopyFontDescriptor(_ font: CTFont) -> CTFontDescriptor { font.fontDescriptor }
-public func CTFontCopyPostScriptName(_ font: CTFont) -> CFString { font.fontName }
-public func CTFontCopyFamilyName(_ font: CTFont) -> CFString { font.familyName }
-public func CTFontCopyFullName(_ font: CTFont) -> CFString { font.fontName }
-public func CTFontCopyDisplayName(_ font: CTFont) -> CFString { font.fontName }
+public func CTFontCopyPostScriptName(_ font: CTFont) -> CFString { font.fontName as CFString }
+public func CTFontCopyFamilyName(_ font: CTFont) -> CFString { font.familyName as CFString }
+public func CTFontCopyFullName(_ font: CTFont) -> CFString { font.fontName as CFString }
+public func CTFontCopyDisplayName(_ font: CTFont) -> CFString { font.fontName as CFString }
 public func CTFontGetSize(_ font: CTFont) -> CGFloat { font.pointSize }
 public func CTFontGetAscent(_ font: CTFont) -> CGFloat { font.ascender }
 /// Positive, as Core Text's is (UIKit's descender is negative).
