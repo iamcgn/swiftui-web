@@ -1,5 +1,5 @@
 {
-  "fixture" : "ios\/survey\/effects-nested",
+  "fixture" : "ios\/drawing\/nested",
   "frames" : {
     "clipped" : {
       "height" : 50,

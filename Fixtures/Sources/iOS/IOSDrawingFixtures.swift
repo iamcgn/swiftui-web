@@ -58,6 +58,10 @@ public enum IOSDrawingFixtures {
 
     public static let gradientOptions = Fixture("ios/drawing/gradient-options", size: CanvasTiledFixtures.gradientOptions.size) { CanvasTiledFixtures.gradientOptions.content() }.platform(.iOS)
     public static let shapeCorners = Fixture("ios/drawing/shape-corners", size: ShapeFixtures.corners.size) { ShapeFixtures.corners.content() }.platform(.iOS)
+    public static let maskEffects = Fixture("ios/drawing/mask-effects", size: EffectsFixtures.maskEffects.size) { EffectsFixtures.maskEffects.content() }.platform(.iOS)
+    public static let gradientCorners = Fixture("ios/drawing/gradient-corners", size: GradientFixtures.corners.size) { GradientFixtures.corners.content() }.platform(.iOS)
+    public static let alphaThreshold = Fixture("ios/drawing/alpha-threshold", size: CanvasFixtures.alphaThreshold.size) { CanvasFixtures.alphaThreshold.content() }.platform(.iOS)
+    public static let meshForms = Fixture("ios/drawing/mesh-forms", size: GradientFixtures.meshForms.size) { GradientFixtures.meshForms.content() }.platform(.iOS)
     public static let nested = Fixture("ios/drawing/nested", size: EffectsFixtures.nested.size) { EffectsFixtures.nested.content() }.platform(.iOS)
     /// Views faded inside their shadow, and one faded outside it: on an iPhone the first kind
     /// is punched out of its shadow (iOS 27.2).
@@ -78,5 +82,9 @@ public enum IOSDrawingFixtures {
     }
     .platform(.iOS)
 
-    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow]
+    public static let semanticStyles = Fixture("ios/drawing/semantic-styles", size: PaintFixtures.semanticStyles.size) { PaintFixtures.semanticStyles.content() }.platform(.iOS)
+    public static let styleLevels = Fixture("ios/drawing/style-levels", size: PaintFixtures.styleLevels.size) { PaintFixtures.styleLevels.content() }.platform(.iOS)
+    public static let effectCorners = Fixture("ios/drawing/effect-corners", size: EffectsFixtures.corners.size) { EffectsFixtures.corners.content() }.platform(.iOS)
+    public static let safeAreaElements = Fixture("ios/layout/safe-area-elements", size: PositionFixtures.safeAreaElements.size) { PositionFixtures.safeAreaElements.content() }.platform(.iOS)
+    public static let all: [Fixture] = [scenePadding, hierarchy, darkHierarchy, angularSweeps, gradientForms, composedForms, gradientStrokes, canvasShadow, shadowRings, shadowStrokes, shadowBases, layerForms, gridAdaptiveUnbounded, gridUnboundedSections, gradientOptions, shapeCorners, nested, shadow, maskEffects, gradientCorners, alphaThreshold, meshForms, semanticStyles, styleLevels, effectCorners, safeAreaElements]
 }

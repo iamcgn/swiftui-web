@@ -1,5 +1,5 @@
 {
-  "fixture" : "ios\/survey\/shape-corners",
+  "fixture" : "ios\/drawing\/shape-corners",
   "frames" : {
     "clipped" : {
       "height" : 80,

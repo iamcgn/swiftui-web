@@ -144,3 +144,13 @@ and a turned reader reads `nil` (ours read the unturned rectangle). Matched as t
 padded reader, a moved one, and a name no ancestor has (`nil`). Tier A exact; Tier C 6.92 %
 before, 0.78 % after: under the scale Apple's outline lies about a point further out than
 ours, inside the tolerance and not explained.
+
+## A safe-area inset's width on an iPhone (iOS 27.2, `ios/layout/safe-area-elements`, 2026-12-28)
+
+The views of `position/safe-area-elements` on the simulator (captured twice, identical;
+frames exact, 0.84 % of pixels before, 0.00 % now). On an iPhone a view with a `safeAreaInset`
+is at least as long across the inset's edge as the inset view is under the proposal: a text
+in a 100 pt column with a colour as its bottom inset is 100 wide, the text centred and the
+bar spanning the column. On a Mac the element keeps the text's width and the bar is as wide
+as the text. Not measured: the same for leading and trailing insets with a tall inset view
+(modelled alike), and an inset view with an ideal size of its own.

@@ -1,5 +1,5 @@
 {
-  "fixture" : "ios\/survey\/canvas-gradient-options",
+  "fixture" : "ios\/drawing\/gradient-options",
   "frames" : {
     "canvas" : {
       "height" : 190,
