@@ -94,7 +94,18 @@ if [[ $DEBUG == 1 ]]; then CONFIG=debug; CONFIGURATION=Debug; else CONFIG=releas
 # and never asks for a file that isn't there.
 RESOURCE_LIST="$BUNDLE/assets/.resources"
 : > "$RESOURCE_LIST"
-for RES in "$SCRATCH/out/Products/$CONFIGURATION-webassembly-wasm32"/*.bundle "$SCRATCH/wasm32-unknown-wasip1/$CONFIG"/*.resources; do
+# Swift Build's product folder is named for the configuration and platform, whose spelling has
+# changed between releases, so every product folder of this configuration is looked in.
+RESOURCE_DIRS=()
+while IFS= read -r dir; do RESOURCE_DIRS+=("$dir"); done < <(
+  { find "$SCRATCH/out/Products" -mindepth 2 -maxdepth 2 -type d \( -name '*.bundle' -o -name '*.resources' \) -path "*/$CONFIGURATION-*" 2>/dev/null
+    find "$SCRATCH/wasm32-unknown-wasip1/$CONFIG" -mindepth 1 -maxdepth 1 -type d -name '*.resources' 2>/dev/null; } | sort -u)
+echo "package resources: ${#RESOURCE_DIRS[@]} bundle(s)${RESOURCE_DIRS[*]:+: ${RESOURCE_DIRS[*]##*/}}"
+# A package that declares resources but whose bundle wasn't found: where the build put bundles.
+if [[ ${#RESOURCE_DIRS[@]} == 0 ]] && grep -q 'resources:' Package.swift 2>/dev/null; then
+  find "$SCRATCH" -maxdepth 6 -type d \( -name '*.bundle' -o -name '*.resources' \) -not -path '*/checkouts/*' 2>/dev/null | head -20 | sed 's/^/package resources: candidate /'
+fi
+for RES in ${RESOURCE_DIRS[@]+"${RESOURCE_DIRS[@]}"}; do
   [[ -d "$RES" ]] || continue
   (cd "$RES" && find . -type f ! -path '*.xcassets/*' ! -name '*.xcstrings' ! -name 'Info.plist' | while read -r f; do
     mkdir -p "$OLDPWD/$BUNDLE/assets/$(dirname "$f")" && cp "$f" "$OLDPWD/$BUNDLE/assets/$f" && echo "${f#./}" >> "$OLDPWD/$RESOURCE_LIST"; done)
