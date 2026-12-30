@@ -2,7 +2,7 @@
 // shows and apps embed on its own, with single- and multi-date selection behaviours and the
 // available date range. The grid's geometry (a 17 pt semibold month title 20 in, 13 pt weekday
 // initials, 20 pt day numbers in columns of (width − 20) / 7 from 90 down, the selected day a
-// disc of the tint at 12 %) comes from the iPhone SE simulator (iOS 26, uikit/datepicker/inline,
+// disc of the label colour) comes from the iPhone SE simulator (iOS 26, uikit/datepicker/inline,
 // uikit/datepicker/calendar).
 #if os(WASI)
 import WebFoundation
@@ -362,7 +362,8 @@ struct CalendarGrid {
 }
 
 /// Paints a month grid: the title with its disclosure chevron, the paging chevrons, the weekday
-/// initials and the day numbers (the selected day semibold on a disc of the tint at 12 %,
+/// initials and the day numbers (the selected day semibold in the background colour on a disc of
+/// the label colour, as iOS 27 draws it, where iOS 26 used the tint on the tint at 12 %;
 /// unavailable days in the quaternary label colour).
 @preconcurrency @MainActor
 enum CalendarPainter {
@@ -370,8 +371,9 @@ enum CalendarPainter {
     static let weekdayFont = UIFont.systemFont(ofSize: 13, weight: .semibold)
     static let dayFont = UIFont.systemFont(ofSize: 20)
     static let selectedDayFont = UIFont.systemFont(ofSize: 20, weight: .semibold)
-    /// iOS's tertiary (weekday initials, disabled chevrons) and quaternary (unavailable days) labels.
-    static let weekdayColor = UIColor(_light: RGBA(r: 60, g: 60, b: 67, a: 0.3), _dark: RGBA(r: 235, g: 235, b: 245, a: 0.3))
+    /// iOS's tertiary (disabled chevrons) and quaternary (unavailable days) labels. The weekday
+    /// initials are in the secondary one (138 grey on white).
+    static let disabledChevronColor = UIColor(_light: RGBA(r: 60, g: 60, b: 67, a: 0.3), _dark: RGBA(r: 235, g: 235, b: 245, a: 0.3))
     static let unavailableColor = UIColor(_light: RGBA(r: 60, g: 60, b: 67, a: 0.18), _dark: RGBA(r: 235, g: 235, b: 245, a: 0.18))
 
     static func paint(_ grid: CalendarGrid, at origin: CGPoint, tint: RGBA, style: UIUserInterfaceStyle,
@@ -379,7 +381,8 @@ enum CalendarPainter {
                       decoration: (DateComponents) -> UICalendarView.Decoration?,
                       canPageBack: Bool, canPageForward: Bool, into list: inout DisplayList) {
         let ink = UIColor.label.rgba(for: style)
-        let weekday = weekdayColor.rgba(for: style)
+        let weekday = UIColor.secondaryLabel.rgba(for: style)
+        let disabled = disabledChevronColor.rgba(for: style)
         let unavailable = unavailableColor.rgba(for: style)
         // The title, cap-centred 35 down, and its disclosure chevron (7 × 12 of ink in a 10.5
         // wide image) 4 after the label.
@@ -388,8 +391,8 @@ enum CalendarPainter {
         let disclosure = CGPoint(x: origin.x + CalendarGrid.titleInset + titleWidth + 4 + 5.25, y: origin.y + CalendarGrid.headerCentre)
         chevron(at: disclosure, width: 7, height: 12, lineWidth: 2.5, pointsLeft: false, color: tint, into: &list)
         // The paging chevrons, 10.5 × 17.5 of ink.
-        chevron(at: CGPoint(x: origin.x + grid.previousCentre.x, y: origin.y + grid.previousCentre.y - 0.25), width: 10.5, height: 17.5, lineWidth: 3, pointsLeft: true, color: canPageBack ? tint : weekday, into: &list)
-        chevron(at: CGPoint(x: origin.x + grid.nextCentre.x, y: origin.y + grid.nextCentre.y - 0.25), width: 10.5, height: 17.5, lineWidth: 3, pointsLeft: false, color: canPageForward ? tint : weekday, into: &list)
+        chevron(at: CGPoint(x: origin.x + grid.previousCentre.x, y: origin.y + grid.previousCentre.y - 0.25), width: 10.5, height: 17.5, lineWidth: 3, pointsLeft: true, color: canPageBack ? tint : disabled, into: &list)
+        chevron(at: CGPoint(x: origin.x + grid.nextCentre.x, y: origin.y + grid.nextCentre.y - 0.25), width: 10.5, height: 17.5, lineWidth: 3, pointsLeft: false, color: canPageForward ? tint : disabled, into: &list)
         for (column, initial) in grid.weekdayInitials.enumerated() {
             let rect = grid.weekdayLabel(column).offsetBy(dx: origin.x, dy: origin.y)
             drawText(initial, font: weekdayFont, color: weekday, at: CGPoint(x: rect.midX, y: origin.y + CalendarGrid.weekdayCentre), centred: true, into: &list)
@@ -401,9 +404,9 @@ enum CalendarPainter {
             let selected = enabled && isSelected(components)
             if selected {
                 let disc = CGRect(x: cell.midX - grid.discDiameter / 2, y: cell.midY - grid.discDiameter / 2, width: grid.discDiameter, height: grid.discDiameter)
-                list.append(.fillPath(Path(ellipseIn: disc), tint.multiplyingAlpha(by: 0.12)))
+                list.append(.fillPath(Path(ellipseIn: disc), ink))
             }
-            let color = selected ? tint : (enabled ? ink : unavailable)
+            let color = selected ? UIColor.systemBackground.rgba(for: style) : (enabled ? ink : unavailable)
             drawText("\(day)", font: selected ? selectedDayFont : dayFont, color: color, at: CGPoint(x: cell.midX, y: cell.midY), centred: true, into: &list)
             if enabled, let decoration = decoration(components) {
                 // The dot under the number (approximate: 5 pt, 15 below the centre).
