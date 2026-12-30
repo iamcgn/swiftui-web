@@ -338,7 +338,6 @@ extension Duration {
             public func locale(_ locale: Locale) -> Self { Self(base: base.locale(locale)) }
         }
     }
-    }
 
     /// The duration formatted by `style`.
     public func formatted<S: FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Duration { style.format(self) }
