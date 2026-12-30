@@ -15,7 +15,7 @@ Apple docs: [List](https://developer.apple.com/documentation/swiftui/list),
 | `List { }` (content builder), `List(selection: Binding<V?>)`, `List(selection: Binding<Set<V>>)` | implemented |
 | `List(data)`, `List(data, id:)`, `List(Range<Int>)`, each with an optional single or multiple `selection:` | implemented (rows are a `ForEach`) |
 | `List(data, children:)` (outline), `List(Binding<C>)` and `editActions:` forms | missing |
-| `ListStyle`: `.automatic` (= inset on macOS), `.inset`, `.plain`, `.bordered`, `.sidebar`; `listStyle(_:)` | implemented; `.inset(alternatesRowBackgrounds:)` / `.bordered(alternatesRowBackgrounds:)` missing; custom styles are not (Apple's protocol is closed) |
+| `ListStyle`: `.automatic` (= inset on macOS), `.inset`, `.plain`, `.bordered`, `.sidebar`; `listStyle(_:)` | implemented, with `.inset(alternatesRowBackgrounds:)` and `.bordered(alternatesRowBackgrounds:)`; custom styles are not (Apple's protocol is closed) |
 | `listRowInsets(_:)`, `listRowBackground(_:)` | implemented |
 | `listRowSeparator(_:edges:)`, `listRowSeparatorTint(_:edges:)` | implemented: there is one line between two rows; it is hidden by the upper row's bottom edge or by the lower row's top edge alone, and takes the upper row's bottom tint, else the lower row's top tint (`list/separator-edges`) |
 | `listSectionSeparator(_:edges:)`, `listSectionSeparatorTint(_:edges:)`, `listItemTint(_:)` | `listSectionSeparator(.hidden)` hides the header's line (2026-09-19, `list/separators`); the tint is stored (macOS draws the standard grey); `listItemTint` tints a row's label icons (`list/tint`) |
@@ -150,7 +150,7 @@ circular spinner until the action returns. The spinner's growth is not measured.
 
 | Property | Value | Probe |
 |---|---|---|
-| Alternating rows (`.inset(alternatesRowBackgrounds: true)`, `alternatingRowBackgrounds(.enabled)`) | every other row filled (244, 245, 245) edge to edge, no separators; the rows keep their places | `altRow1…4`, `enabledRow1…3` |
+| Alternating rows (`.inset(alternatesRowBackgrounds: true)`, `alternatingRowBackgrounds(.enabled)`) | every other row filled, no separators; the rows keep their places (the stripes: "Alternating rows" below) | `altRow1…4`, `enabledRow1…3` |
 | `headerProminence(.increased)` | no change on macOS: the header keeps the subheadline look; the first header is pinned as always, its line 6 down in the 27 pt strip (the probe reads the pinned place) | `increasedHeader` (16, 6), `standardHeader` (16, 88) |
 | Outline (`List(_:children:)`, `OutlineGroup`, `DisclosureGroup`) | every row moves 9 in for the chevron column; a row with children shows a 1 pt grey (128) chevron 5 × 5.5 centred 18.5 in, pointing down while expanded; children rows sit 13 further in per level; a press on the chevron column discloses (SwiftUI toggles on the chevron; the whole column here) | `Fruits` (25, 30), `dgApple` (38, 192) |
 | `listItemTint` | the row's label icons take the tint (fixed and preferred alike); pixels frames-only (the symbols are stand-ins) | `green`, `orange`, `plain` |
@@ -164,6 +164,25 @@ circular spinner until the action returns. The spinner's growth is not measured.
 
 Every row is laid out (no laziness: `pf-perf`). `listRowHoverEffect` and
 `listRowHoverEffectDisabled` are accepted without effect (an iPadOS pointer look).
+
+### Alternating rows (macOS 27.0.1, 2026-12-29)
+
+Read from 32 lists in hidden AppKit windows, each captured twice with identical pictures: none to 20
+rows, five heights, a taller row, sections, footers, an outline, a selection. macOS 26 filled the
+rows edge to edge and stopped at the last one; macOS 27 does not.
+
+- An inset list's stripes stand 10 in from each side with continuous 8 pt corners, the selection's
+  shape. A plain list's run edge to edge, a bordered one's from border to border, square.
+- The first row is plain and every second one is striped, whatever its height. Below the last row
+  the stripes go on, each a row's least height (24, or `defaultMinListRowHeight`), to the bottom.
+- A footer counts as a row and is striped when its turn comes. A header does not. Every `Section`
+  after the list's first starts again, with its first row striped; loose rows after a section do not.
+- The colours are AppKit's `alternatingContentBackgroundColors`: (244, 245, 245), and white at 0.047
+  in dark. A selected row shows only its selection; a `listRowBackground` covers the stripe.
+
+`ListStripesTests` holds these cases; `list/alternating` shows the stripes, but their colour is too
+close to white for the pixel tier to judge. Open: a sidebar list with alternating rows (macOS 27 also
+fills its plain rows white; ours draws the stripes only), and a scroll past the content's end.
 
 ## Section index (iPhone SE simulator, `ios/list/section-index*`)
 

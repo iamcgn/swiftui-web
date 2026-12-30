@@ -42,6 +42,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         package var topSeparator: Bool = false
         package var topSeparatorTint: Color?
         package var isSectionStart = false
+        /// The first element of a `Section` (its header, or its first row without one).
+        package var opensSection = false
         /// The slot of a header shown pinned at the top instead: laid out, not painted.
         package var isHidden = false
         /// The `ForEach` the row belongs to and its offset in it (edit actions).
@@ -116,6 +118,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                   sectionStart: inout Bool, wrap: @MainActor (ViewNode) -> ViewNode) {
             if let section = node as? any _SectionNodeProviding {
                 var start = true
+                let first = result.count
                 for header in section._headerNode.layoutChildren {
                     var element = Element(kind: .header, node: wrap(header), id: nil)
                     element.isSectionStart = start; start = false
@@ -127,6 +130,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                     element.isSectionStart = start; start = false
                     result.append(element)
                 }
+                if result.indices.contains(first) { result[first].opensSection = true }
                 sectionStart = true
                 return
             }
@@ -199,7 +203,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             var element = elements[index]
             if index > 0, element.isSectionStart {
                 if !iOSLayout {
-                    y += PlatformMetrics.listSectionSpacing
+                    // macOS 27.0.1: a section stands off what is above it, loose rows after one do
+                    // not, and a plain list has no gaps (ListStripesTests).
+                    if element.opensSection, profile.name != "plain" { y += PlatformMetrics.listSectionSpacing }
                 } else if element.kind == .row, elements[index - 1].kind == .row {
                     // iOS: a card without a header sits the top inset (35) below the previous
                     // card (ios/representable/form); headers and footers carry their own gaps.
@@ -536,6 +542,32 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         return cards.map { $0.insetBy(dx: profile.margin, dy: 0) }
     }
 
+    /// The striped slots of an alternating list (macOS 27.0.1, Docs/elements/List.md, "Alternating
+    /// rows"): every second row or footer, the first one plain; each section after the first starts
+    /// again with a striped row; below the last row the stripes go on, a row's height each, to the
+    /// bottom of the visible region.
+    private func stripes() -> [(frame: CGRect, element: Int?)] {
+        var result: [(frame: CGRect, element: Int?)] = []
+        var striped = false
+        for (index, element) in elements.enumerated() {
+            if element.opensSection, index > 0 { striped = true }
+            if element.kind == .header { continue }
+            if striped { result.append((element.frame, index)) }
+            striped.toggle()
+        }
+        var ancestor = parent
+        while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }
+        let bottom = (ancestor.map { $0.frameInRoot.maxY - frameInRoot.minY } ?? frame.height) - (profile.borderColor == nil ? 0 : PlatformMetrics.listBorderWidth)
+        let height = environment._defaultMinListRowHeight ?? profile.minimumRowHeight
+        var y = elements.last?.frame.maxY ?? profile.topInset
+        while height > 0, y < bottom {
+            if striped { result.append((CGRect(x: 0, y: y, width: frame.width, height: profile.borderColor == nil ? height : min(height, bottom - y)), nil)) }
+            striped.toggle()
+            y += height
+        }
+        return result
+    }
+
     override package func paint(into list: inout DisplayList, context: PaintContext) {
         let selected = elements.map(isSelected)
         let cards = profile.cards ? cardFrames : []
@@ -596,12 +628,13 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             let line = CGRect(x: x, y: element.frame.minY, width: max(0, layoutMaxX - trailing - x), height: PlatformMetrics.listSeparatorThickness)
             list.append(.fillRect(context.absoluteRect(visual(line)), color))
         }
-        // Every other row of an alternating list is filled edge to edge (list/alternating).
         if profile.alternatesRowBackgrounds {
-            var rowIndex = 0
-            for element in elements where element.kind == .row && !element.isHidden {
-                if rowIndex % 2 == 1 { list.append(.fillRect(context.absoluteRect(element.frame), PlatformMetrics.listAlternateRowFill)) }
-                rowIndex += 1
+            let fill = environment._isDark ? PlatformMetrics.listAlternateRowFillDark : PlatformMetrics.listAlternateRowFill
+            for (stripe, index) in stripes() where index.map({ !selected[$0] }) ?? true {
+                list.append(profile.insetsStripes
+                    ? .fillPath(Path(roundedRect: context.absoluteRect(stripe.insetBy(dx: PlatformMetrics.listSelectionInset, dy: 0)),
+                                     cornerRadius: PlatformMetrics.listSelectionCornerRadius, style: .continuous), fill)
+                    : .fillRect(context.absoluteRect(stripe.insetBy(dx: profile.borderColor == nil ? 0 : PlatformMetrics.listBorderWidth, dy: 0)), fill))
             }
         }
         let outline = hasOutline

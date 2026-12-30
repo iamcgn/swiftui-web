@@ -51,7 +51,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         // `scrollContentBackground(.hidden)` shows what is behind the list (list/background);
         // `alternatingRowBackgrounds` fills every other row (list/alternating).
         if contentBackground == .hidden { profile.background = .clear }
+        // `.disabled` also takes away the style's own stripes (macOS 27.0.1).
         if alternatingRows == .enabled { profile.alternatesRowBackgrounds = true }
+        if alternatingRows == .disabled { profile.alternatesRowBackgrounds = false }
         return profile
     }
 
@@ -226,6 +228,9 @@ public struct _ListProfile: Equatable, Sendable {
     package var footerFont: Font? = nil
     /// Every other row filled (`.inset(alternatesRowBackgrounds:)`, `alternatingRowBackgrounds`).
     package var alternatesRowBackgrounds = false
+    /// The stripes are rounded and stand in from the edges (inset and sidebar); a plain or
+    /// bordered list's run edge to edge.
+    package var insetsStripes: Bool { name != "plain" && name != "bordered" }
     package var linkChevron = false
 
     /// The iOS look of a style: inset grouped cards for every style but plain.
@@ -288,12 +293,17 @@ public struct PlainListStyle: ListStyle {
 
 /// The list style that describes the behavior and appearance of a list with standard border.
 public struct BorderedListStyle: ListStyle {
-    public init() {}
+    /// Whether every other row is filled (`.bordered(alternatesRowBackgrounds:)`).
+    public let alternatesRowBackgrounds: Bool
+    public init() { alternatesRowBackgrounds = false }
+    public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
     public var _profile: _ListProfile {
-        _ListProfile(name: "bordered", margin: PlatformMetrics.listBorderedMargin, topInset: PlatformMetrics.listBorderWidth,
+        var profile = _ListProfile(name: "bordered", margin: PlatformMetrics.listBorderedMargin, topInset: PlatformMetrics.listBorderWidth,
                      minimumRowHeight: PlatformMetrics.listRowMinimumHeight, rowFont: nil, rowForeground: nil,
                      background: Color(storage: .system(.controlBackground)), borderColor: PlatformMetrics.listBorderColor, showsSeparators: true,
                      separatorTrailing: PlatformMetrics.listBorderedMargin, rowBackgroundExtendsToEdges: true)
+        profile.alternatesRowBackgrounds = alternatesRowBackgrounds
+        return profile
     }
 }
 
@@ -339,6 +349,7 @@ extension ListStyle where Self == PlainListStyle {
 }
 extension ListStyle where Self == BorderedListStyle {
     public static var bordered: BorderedListStyle { BorderedListStyle() }
+    public static func bordered(alternatesRowBackgrounds: Bool) -> BorderedListStyle { BorderedListStyle(alternatesRowBackgrounds: alternatesRowBackgrounds) }
 }
 extension ListStyle where Self == SidebarListStyle {
     public static var sidebar: SidebarListStyle { SidebarListStyle() }
