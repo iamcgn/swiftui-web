@@ -257,38 +257,28 @@ package enum _PluralRules {
 package enum _StringsDictFile {
     private static let categories: Set<String> = ["zero", "one", "two", "few", "many", "other"]
 
-    /// The first value of a dictionary's entries under `name`.
-    private static func field(_ fields: [(key: String, value: _PlistValue)], _ name: String) -> _PlistValue? {
-        for entry in fields where entry.key == name { return entry.value }
-        return nil
-    }
-
-    private static func string(_ value: _PlistValue?) -> String? {
-        guard let value, case .string(let text) = value else { return nil }
-        return text
-    }
-
     package static func parse(_ bytes: [UInt8]) -> [String: _LocalizedText]? {
-        guard let (root, _) = try? _PlistValue.read(bytes), case .dictionary(let entries) = root else { return nil }
+        guard let object = try? PropertyListSerialization.propertyList(from: Data(bytes), options: [], format: nil),
+              let entries = object as? [String: Any] else { return nil }
         var table: [String: _LocalizedText] = [:]
-        for entry in entries {
-            guard case .dictionary(let fields) = entry.value else { continue }
-            if let devices = field(fields, "NSStringDeviceSpecificRuleType"), case .dictionary(let byDevice) = devices {
-                let chosen: String? = string(field(byDevice, "iphone")) ?? string(field(byDevice, "other")) ?? string(byDevice.first?.value)
-                if let chosen { table[entry.key] = .text(chosen, [:]) }
+        for (key, value) in entries {
+            guard let fields = value as? [String: Any] else { continue }
+            if let devices = fields["NSStringDeviceSpecificRuleType"] as? [String: Any] {
+                let chosen = devices["iphone"] as? String ?? devices["other"] as? String ?? devices.values.first as? String
+                if let chosen { table[key] = .text(chosen, [:]) }
                 continue
             }
-            guard let format = string(field(fields, "NSStringLocalizedFormatKey")) else { continue }
+            guard let format = fields["NSStringLocalizedFormatKey"] as? String else { continue }
             var variables: [String: _PluralVariable] = [:]
-            for item in fields where item.key != "NSStringLocalizedFormatKey" {
-                guard case .dictionary(let rule) = item.value else { continue }
+            for (name, item) in fields where name != "NSStringLocalizedFormatKey" {
+                guard let rule = item as? [String: Any] else { continue }
                 var forms: [String: String] = [:]
-                for form in rule where categories.contains(form.key) {
-                    if let text = string(form.value) { forms[form.key] = text }
+                for (category, text) in rule where categories.contains(category) {
+                    if let text = text as? String { forms[category] = text }
                 }
-                variables[item.key] = _PluralVariable(argument: nil, forms: forms)
+                variables[name] = _PluralVariable(argument: nil, forms: forms)
             }
-            table[entry.key] = .text(format, variables)
+            table[key] = .text(format, variables)
         }
         return table
     }
