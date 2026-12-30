@@ -292,11 +292,29 @@ package final class NavigationSplitViewNode: LayoutNode<_NavigationSplitViewHost
         node.place(at: CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2), anchor: .topLeading, proposal: proposal, by: self)
     }
 
+    /// The views sized by `containerRelativeFrame` in the columns.
+    private var relativeFrameDependents: [WeakNode] = []
+
+    /// The size of the column `child` (one of the split view's own children) shows, which
+    /// `containerRelativeFrame` inside it is relative to (splitview/container-relative); nil in
+    /// a compact width, where the one column is the window's.
+    package func relativeFrameSize(ofColumn child: ViewNode, for dependent: ViewNode) -> CGSize? {
+        let column = child === sidebar ? sidebarFrame : child === content ? contentFrame : child === detail ? detailFrame : nil
+        guard !isCompact, let column, column.width > 0 else { return nil }
+        relativeFrameDependents.removeAll { $0.node == nil || $0.node === dependent }
+        relativeFrameDependents.append(WeakNode(node: dependent))
+        return column.size
+    }
+
     override package func layoutContents(proposal: ProposedViewSize) {
         let plan = plan(size: frame.size)
+        let before = [sidebarFrame?.size, contentFrame?.size, detailFrame.size]
         sidebarFrame = plan.sidebar
         contentFrame = plan.content
         detailFrame = plan.detail
+        if before != [plan.sidebar?.size, plan.content?.size, plan.detail.size] {
+            for dependent in relativeFrameDependents { dependent.node?.invalidateSizeMemosUpward() }
+        }
         if let area = plan.sidebar { for node in sidebar.layoutChildren { placeColumn(node, in: area) } }
         if let area = plan.content, let content { for node in content.layoutChildren { placeColumn(node, in: area) } }
         // A compact split keeps the hidden detail out of the layout (its probes stay silent).

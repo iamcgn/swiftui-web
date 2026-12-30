@@ -134,5 +134,36 @@ public enum SplitViewFixtures {
         .probe("split")
     }
 
-    public static let all: [Fixture] = [basic, widths, three, columns, sized, selection, visibility]
+    /// `containerRelativeFrame` in the three columns: half the length across, a quarter of it
+    /// down, and a length inside a scroll view in the detail.
+    public static let containerRelative = Fixture("splitview/container-relative", size: CGSize(width: 640, height: 300)) {
+        NavigationSplitView {
+            VStack(spacing: 4) {
+                Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("sideWidth")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }.probe("sideHeight")
+            }
+            .navigationSplitViewColumnWidth(150)
+            .probe("sidebar")
+        } content: {
+            VStack(spacing: 4) {
+                Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("contentWidth")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }.probe("contentHeight")
+            }
+            .navigationSplitViewColumnWidth(180)
+            .probe("content")
+        } detail: {
+            VStack(spacing: 4) {
+                Color.red.frame(height: 10).containerRelativeFrame(.horizontal) { length, _ in length / 2 }.probe("detailWidth")
+                Color.blue.frame(width: 10).containerRelativeFrame(.vertical) { length, _ in length / 4 }.probe("detailHeight")
+                ScrollView(.horizontal) {
+                    Color.green.frame(height: 10).containerRelativeFrame(.horizontal, count: 2, spacing: 10).probe("scrolled")
+                }
+                .frame(width: 120, height: 20)
+            }
+            .probe("detail")
+        }
+        .probe("split")
+    }
+
+    public static let all: [Fixture] = [basic, widths, three, columns, sized, containerRelative, selection, visibility]
 }
