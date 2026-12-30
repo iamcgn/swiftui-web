@@ -316,8 +316,11 @@ alpha): rectangles fill and clear, paths fill (nonzero or even-odd) and stroke (
 as CoreGraphics strokes), antialiased by a scanline pass sampled on four lines per pixel row, a
 turned rectangle fills as a polygon, bitmap images draw in scaled through an axis-aligned
 transform, all inside the clip (a pixel paints when its centre is inside every clip path, by
-its fill rule), and `makeImage()` is the memory's pixels. Text, gradients, shadows, blend modes
-and image files (which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
+its fill rule), and `makeImage()` is the memory's pixels. Linear and radial gradients paint into
+it too, each covered pixel taking the gradient's colour at its centre, blended between the stops
+component by component as CoreGraphics blends them, with the context's alpha (a two-circle
+gradient takes the largest circle through the pixel). Text, shadows, blend modes and image files
+(which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
 drawing, honouring `contentsRect`, `contentsScale` and `contentsGravity` (with iOS's top and
 bottom swapped). `display(_:)` on the layer's view runs when the layer needs display.
 
