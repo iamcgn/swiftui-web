@@ -123,6 +123,18 @@ private func lines(_ request: URLRequest) -> [[String: Any]] {
         #expect(!options.enableScopePersistence)
     }
 
+    @Test func aBreadcrumbsDataIsSetAndRemovedByKey() {
+        let crumb = Breadcrumb(level: .info, category: "integrity")
+        crumb.setData(value: 3, key: "rows")
+        crumb.setData(value: "ok", key: "state")
+        #expect(crumb.data?["rows"] as? Int == 3)
+        crumb.setData(value: nil, key: "rows")
+        #expect(crumb.data?["rows"] == nil)
+        #expect((crumb.serialize()["data"] as? [String: Any])?["state"] as? String == "ok")
+        crumb.setData(value: nil, key: "state")
+        #expect(crumb.data == nil)
+    }
+
     @Test func breadcrumbsAreFilteredAndCapped() throws {
         let transport = started { options in
             options.maxBreadcrumbs = 2
