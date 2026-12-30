@@ -45,7 +45,10 @@ import Foundation
 
     @Test func resizableImagesAndFlipLayers() {
         let image = UIImage(drawing: UIImageDrawing(commands: [], size: CGSize(width: 10, height: 4), scale: 2))
-        #expect(image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4), resizingMode: .stretch) === image)
+        // A resizable copy of the same picture, keeping its caps (ImageTests draws it in parts).
+        let resizable = image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4), resizingMode: .stretch)
+        #expect(resizable.size == image.size && resizable.drawing === image.drawing)
+        #expect(resizable.capInsets == UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4) && resizable.resizingMode == .stretch)
         let layer = CALayer()
         #expect(layer.isDoubleSided)
         layer.isDoubleSided = false
