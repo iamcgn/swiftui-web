@@ -117,12 +117,12 @@ supplementary items.
 and `UICollectionViewListCell` (`defaultContentConfiguration()` on the list's metrics,
 `accessories` of `UICellAccessory`: disclosure indicator, checkmark, detail, label, and the
 editing ones stored; `indentationLevel`). Measured (inset grouped): the collection's background
-is the grouped ground, cards 16 in with 26 pt corners on a section's first and last rows, 35
+is the grouped ground (242, 242, 247), cards 16 in with 26 pt corners on a section's first and last rows, 35
 above each section; a row with body text alone is 56 tall (the 24.5 pt label 16 down), one with
-a subheadline secondary text 79.5 (labels at 15 and 43.5); the content view ends 30 before the
-trailing edge for a disclosure (the 10.5 × 14 chevron 16 in) and 40 for a checkmark (19 × 18,
-18.5 in); a 1 pt separator between rows runs 16 in from both card edges. Pixels 0.8 % off the
-simulator. Open: swipe actions, `UIListContentConfiguration` in table cells on these metrics.
+a subheadline secondary text 79.5 (labels at 15 and 43.5); on iOS 27 a card's content
+keeps 20 from both its edges (16 on iOS 26), as a table's does: the text, headers and footers,
+the disclosure (the 10.5 × 14 chevron), the checkmark (19 × 18, 22.5 in) and the 1 pt separator
+between rows. An app's own margins stay as set. Pixels 0.5 % off the simulator. Open: swipe actions, `UIListContentConfiguration` in table cells on these metrics.
 
 ## Plain lists (2026-09-11, `uikit/collection/plainlist`)
 
@@ -130,9 +130,9 @@ The plain appearance: full-width 56 pt rows on the system background with separa
 from both edges under every row, the last of a section included; a supplementary header sits
 22 below what precedes it (the first at 22), 44.5 tall with the same headline content as a
 grouped one, and pins to the visible top while its section scrolls under it until the next
-section's header pushes it away (the pinned header paints the ground under itself, a 16 pt
-fade below, and the pocket's scrim: black at 15 % at its top easing to nothing 60 pt down, as
-the plain table's pinned header does; UIKit blurs the rows passing under). Rows are measured
+section's header pushes it away (the pinned header paints the ground under itself down to a
+hairline, as the plain table's does: TableView.md, "Pinned headers"; the faint blur of a row's
+text that iOS 27 lets through there is not drawn). Rows are measured
 only as they appear: a row out of view is laid out at the estimate (56; headers 44.5, footers
 35) and, when its cell appears with another height, the layout runs again with the measured
 value (the fixture's rows below the fold have no cells, as on the simulator; a data source's
@@ -155,10 +155,10 @@ for a header and footer view per section (`elementKindSectionHeader` / `elementK
 attributes like a row but without the 44 pt floor, and a list cell dequeued for a supplementary
 kind answers `defaultContentConfiguration()` with `UIListContentConfiguration.groupedHeader()` or
 `groupedFooter()` (the plain variants are the same) and draws no card. Measured (inset grouped):
-the header replaces the 35 pt gap above its section, 44.5 tall with the headline label 16 in and
-10 down; the rows follow at once; the footer is 35 tall with the footnote label in the secondary
-colour 16 in and 8 down, laid out 21 tall although the label fits in 19; the next section's
-header sits right under the footer. Pixels 1.6 % off the simulator. Open: `headerTopPadding`
+the header replaces the 35 pt gap above its section, 44.5 tall with the headline label 20 in, in
+the secondary label colour, and 10 down; the rows follow at once; the footer is 35 tall with the footnote label in the secondary
+colour 20 in and 8 down, laid out 21 tall although the label fits in 19; the next section's
+header sits right under the footer. Pixels 0.5 % off the simulator. Open: `headerTopPadding`
 with supplementary headers, plain appearance headers.
 
 ## First-item headers (2026-09-11, `uikit/collection/firstitem`)
@@ -227,10 +227,11 @@ the adjusted top inset) while its section scrolls under it, until the next secti
 pushes it away; the collection view re-applies a pinned header's attributes on every layout and
 keeps it above the cells. Measured on two scroll steps: at offset 100 the first header sits at 0
 in the view and the second at its natural 334 (234 in view); at 320 the second header is pinned
-at 14 and the first, pushed to 304, shows at -16 under the last row: iOS 26 draws a pushed
-header beneath the content (a scroll pocket blurs the band, which UIKitWeb does not paint), so
-its attributes carry a negative z-index and the view drops below the cells. Pixels 1.6 % off the
-simulator at worst. Open: pinned footers, the scroll pocket blur.
+at 14 and the first, pushed to 304, shows at -16 over the last row, faded to the part of it
+still in view (14 of 30 pt: the row's teal reads 113, 217, 226 through it). iOS 26 drew a pushed
+header beneath the content. No strip or hairline is drawn for an app's own header view. Pixels
+0.5 % off the simulator at worst. Not measured: pushed headers in a horizontal layout (the same
+rule is used).
 
 ## The rest (2026-10-12, `uikit/collection/rest`, `paging`, `sidebar`, `sidebarplain`, Phase 9 item 40)
 
@@ -301,5 +302,5 @@ a deleted cell ends at `finalLayoutAttributesForDisappearingItem`; without them 
 An item that changes section in an applied snapshot keeps its cell and slides (the retained
 mapping is by identifier). `CollectionRestTests`.
 
-Open: the scroll pocket blur (not painted), the sidebar's
+Open: the sidebar's
 selected-row tint, orthogonal sections in horizontal layouts.

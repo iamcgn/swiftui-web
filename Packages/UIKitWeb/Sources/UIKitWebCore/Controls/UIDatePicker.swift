@@ -93,7 +93,6 @@ open class UIDatePicker: UIControl {
 
     // MARK: Compact geometry (uikit/datepicker/compact)
 
-    static let capsuleCorner: CGFloat = 8
     static let capsuleInset: CGFloat = 12
     static let capsuleGap: CGFloat = 4
     private var font: UIFont { .systemFont(ofSize: 17) }
@@ -227,7 +226,7 @@ open class UIDatePicker: UIControl {
         let scale = UIScreen.main.scale
         for capsule in capsules {
             let rect = context.absoluteRect(capsule.rect)
-            if isEnabled { list.append(.fillRRect(rect, cornerRadius: Self.capsuleCorner, fill)) }
+            if isEnabled { list.append(.fillRRect(rect, cornerRadius: rect.height / 2, fill)) }
             // The label sits 7 down; its line box is the label's height (24.5 or 26), the text
             // centred in it. The time is set in tabular figures (the width was measured with zeros).
             let font = capsule.kind == .time ? UIFont.monospacedDigitSystemFont(ofSize: 17, weight: .regular) : self.font

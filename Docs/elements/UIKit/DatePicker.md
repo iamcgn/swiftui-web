@@ -47,7 +47,8 @@ Gregorian draw the Gregorian grid.
 
 ## Measured: the compact style
 
-- Each part is a capsule on the tertiary system fill with 8 pt corners: a 17 pt label 12 in and
+- Each part is a capsule on the tertiary system fill with fully round ends (iOS 26 used 8 pt
+  corners): a 17 pt label 12 in and
   7 down, the capsule the label's width plus 24. "Sep 11, 2026" is 98 wide (a 122 pt capsule);
   "11:30 AM" is set in tabular figures (every digit as wide as a zero, measured with zeros:
   73.5, a 97.5 capsule). A date-only picker is 38.5 tall (its label 24.5); one with a time
@@ -74,14 +75,16 @@ simulator's view trees of calendar views 250, 280, 320 and 360 wide)
   chevron of the tint 4 after it (a 10.5 wide image); two 43.5 pt paging buttons ending 2 before
   the *layout width*, their 10.5 × 17.5 chevrons' ink 20.25 and 23.25 in. The ink is centred
   35 down. Chevrons that cannot page (no available day that way) are in the tertiary label colour.
-- The weekday initials are 13 pt semibold in the tertiary label colour (60/60/67 at 30 %), seven
+- The weekday initials are 13 pt semibold in the secondary label colour (138, 138, 142 on
+  white; the tertiary one on iOS 26), seven
   labels as wide as the widest (31.5 for SUN…SAT) spread evenly from 16 in to 16 before the
   layout width, centred 79.5 down.
 - The day numbers are 20 pt in rows from 90 down: columns ⌊(*grid width* − 56) / 6⌋ wide to the
   half point (42.5 for a 312 grid, 37 for 280, 44 for 320, 50.5 for 360), the first column
   centred under the first weekday label (so the grid starts 10.5 in at 312 and 13 at 280);
   each label centred in its cell on the pixel grid, the cap height centred on the row. The
-  selected day is 20 pt semibold in the tint on a disc of the tint at 12 % as big as the
+  selected day is 20 pt semibold in the background colour on a disc of the label colour (iOS
+  26: the tint on the tint at 12 %) as big as the
   cell's smaller side (42.5 in the inline picker, 36 in the calendar view); unavailable days
   are in the quaternary label colour (60/60/67 at 18 %).
 - The inline picker is 320 wide; its calendar's grid is 8 narrower than the picker and its
@@ -96,7 +99,7 @@ simulator's view trees of calendar views 250, 280, 320 and 360 wide)
   rows are what the frame leaves for five of them above 18 at the bottom, at most the column
   width (42.5 at 320 × 320; approximate at 250 × 240 and 360 × 320, where UIKit's rows measured
   2 taller).
-- Pixels: `inline` 1.8 %, `inline-time` 1.8 %, `calendar` 1.1 %.
+- Pixels: `inline` 1.9 %, `inline-time` 2.0 %, `calendar` 1.3 %; dark 0.1 %.
 
 ## Measured: the wheels (frames only)
 

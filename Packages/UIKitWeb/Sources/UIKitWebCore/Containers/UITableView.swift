@@ -989,13 +989,17 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
     /// under them, and the next section's header pushes them up (uikit/table/pinned).
     private func pinHeaders() {
         guard !isGrouped else { return }
-        for (section, header) in headerViews {
+        // In section order, so the header pushing another lies over it.
+        for (section, header) in headerViews.sorted(by: { $0.key < $1.key }) {
             guard let natural = headerNaturalFrames[section] else { continue }
             var y = max(natural.minY, contentOffset.y + contentInset.top)
             if let end = sectionEnds[section] { y = min(y, end - natural.height) }
             y = max(y, natural.minY)
             if header.frame.minY != y { header.frame = CGRect(x: natural.minX, y: y, width: natural.width, height: natural.height) }
-            (header as? UITableViewHeaderFooterView)?.isPinned = y > natural.minY
+            if let header = header as? UITableViewHeaderFooterView {
+                header.isPinned = y > natural.minY
+                header.push = header.isPinned ? max(0, contentOffset.y + contentInset.top - y) : 0
+            }
             bringSubviewToFront(header)
         }
     }
@@ -1107,14 +1111,23 @@ open class UITableViewHeaderFooterView: UIView {
         didSet {
             // The fonts before the first layout, so the table can measure the title.
             textLabel?.font = isHeader ? .systemFont(ofSize: 17, weight: .semibold) : .systemFont(ofSize: 13)
-            textLabel?.textColor = isHeader && style == .plain ? .label : .secondaryLabel
+            textLabel?.textColor = .secondaryLabel
         }
     }
     var style: UITableView.Style = .plain
     var inset: CGFloat = 0
-    /// A plain header held at the visible top by scrolling (uikit/table/pinned): it draws a
-    /// scrim, black at 15 % fading over 60 pt from its top, over the rows passing under it.
+    /// A plain header held at the visible top by scrolling (uikit/table/pinned): it draws the
+    /// ground over the rows passing under it (`PinnedHeaderStrip`).
     var isPinned = false { didSet { if isPinned != oldValue { setNeedsDisplay() } } }
+    /// How far the next section's header has pushed this one past the visible top: its content
+    /// fades with it, the strip stays.
+    var push: CGFloat = 0 {
+        didSet {
+            guard push != oldValue else { return }
+            contentView.alpha = PinnedHeaderStrip.contentAlpha(height: bounds.height, push: push)
+            setNeedsDisplay()
+        }
+    }
 
     #if canImport(ObjectiveC)
     /// Exposed to the runtime, so a registered subclass is made through its own override, as
@@ -1152,9 +1165,9 @@ open class UITableViewHeaderFooterView: UIView {
         guard let label = textLabel else { return }
         if isHeader {
             label.font = .systemFont(ofSize: 17, weight: .semibold)
-            // A grouped header's title is in the secondary label colour (133 grey on the light
-            // ground, 141 on black), a plain one's in the label colour.
-            label.textColor = style == .plain ? .label : .secondaryLabel
+            // The title is in the secondary label colour (133 grey on the light grouped ground,
+            // 141 on black, 138 on white; iOS 26 drew a plain header in the label colour).
+            label.textColor = .secondaryLabel
             let size = label.sizeThatFits(CGSize(width: contentView.bounds.width - 32, height: .greatestFiniteMagnitude))
             let y: CGFloat = style == .plain ? 2 : (bounds.height > 40 ? 27 : 9.5)
             label.frame = CGRect(x: 16, y: y, width: size.width, height: style == .plain ? 25 : 24.5)
@@ -1176,13 +1189,8 @@ open class UITableViewHeaderFooterView: UIView {
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style userStyle: UIUserInterfaceStyle) {
         if isPinned, isHeader, style == .plain {
-            // The scrim: 0.15 at the header's top easing to nothing 60 pt down ((1 - t)^1.2,
-            // sampled from the golden: 217, 230, 238, 247, 254 grey at 0, 20, 30, 45, 60 pt).
-            let top = context.absoluteRect(CGRect(x: 0, y: 0, width: bounds.width, height: 60))
-            let ink: RGBA = userStyle == .dark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
-            let stops = [(0.0, 0.15), (0.25, 0.106), (0.5, 0.065), (0.75, 0.028), (1.0, 0.0)].map { DisplayGradient.Stop(location: $0.0, color: ink.multiplyingAlpha(by: $0.1)) }
-            let gradient = DisplayGradient(kind: .linear(start: CGPoint(x: top.minX, y: top.minY), end: CGPoint(x: top.minX, y: top.maxY)), stops: stops)
-            list.append(.fillGradient(Path(top), gradient))
+            let ground = (superview as? UITableView)?.backgroundColor ?? .systemBackground
+            PinnedHeaderStrip.draw(into: &list, context: context, size: bounds.size, push: push, ground: ground, style: userStyle)
         }
     }
 
