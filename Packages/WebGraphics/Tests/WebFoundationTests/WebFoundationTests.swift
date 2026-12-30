@@ -359,6 +359,29 @@ import Foundation
         }
     }
 
+    // A locale's separators, grouping sizes, minus sign and percent sign, as Foundation's ICU
+    // styles write them, and read back by the same style.
+    @Test func localesMatchFoundation() {
+        for identifier in ["en_US", "de_DE", "fr_FR", "de_CH", "en_IN", "es_ES", "it_IT", "pt_BR", "sv_SE"] {
+            let locale = Locale(identifier: identifier)
+            let number = _NumberFormatting().localized(locale)
+            for value in [1234.5, 1234567.891, -98765.4321, 0.5, 12.0] {
+                #expect(number.format(value) == value.formatted(.number.locale(locale)), "\(identifier) \(value): \(number.format(value))")
+                #expect(number.parse(number.format(value)) == value, "\(identifier) \(value) read back")
+            }
+            for integer in [1234, 12345, 1234567, -5000] {
+                #expect(number.format(integer) == integer.formatted(.number.locale(locale)), "\(identifier) \(integer): \(number.format(integer))")
+            }
+        }
+        for identifier in ["en_US", "de_DE", "fr_FR", "es_ES"] {
+            let locale = Locale(identifier: identifier)
+            let percent = _NumberFormatting(style: .percent).localized(locale)
+            for value in [0.25, 12.345] {
+                #expect(percent.format(value) == value.formatted(.percent.locale(locale)), "\(identifier) \(value): \(percent.format(value))")
+            }
+        }
+    }
+
     // Significant digits and a rounding increment together: the increment is the precision.
     @Test func significantDigitsWithAnIncrementMatchFoundation() {
         let locale = Locale(identifier: "en_US")

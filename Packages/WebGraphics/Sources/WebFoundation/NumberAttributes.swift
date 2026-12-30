@@ -26,7 +26,7 @@ extension AttributeScopes.FoundationAttributes {
 }
 
 /// `text`, a number style's output, with its parts marked.
-package func _attributedNumber(_ text: String) -> AttributedString {
+package func _attributedNumber(_ text: String, decimal: String = ".", grouping: String = ",") -> AttributedString {
     typealias Part = AttributeScopes.FoundationAttributes.NumberFormatAttributes.NumberPartAttribute
     typealias Symbol = AttributeScopes.FoundationAttributes.NumberFormatAttributes.SymbolAttribute
     let characters = Array(text)
@@ -54,10 +54,10 @@ package func _attributedNumber(_ text: String) -> AttributedString {
         var attributes = AttributeContainer()
         if isDigit(index) {
             if !inExponent { attributes[Part.self] = seenDecimal ? .fraction : .integer }
-        } else if character == ",", !seenDecimal, isDigit(index - 1), isDigit(index + 1) {
+        } else if String(character) == grouping, !seenDecimal, isDigit(index - 1), isDigit(index + 1) {
             attributes[Symbol.self] = .groupingSeparator
             attributes[Part.self] = .integer
-        } else if character == ".", !seenDecimal, !inExponent, isDigit(index - 1) || isDigit(index + 1) {
+        } else if String(character) == decimal, !seenDecimal, !inExponent, isDigit(index - 1) || isDigit(index + 1) {
             attributes[Symbol.self] = .decimalSeparator
             seenDecimal = true
         } else if (character == "E" || character == "e"), isDigit(index - 1) {
@@ -81,7 +81,7 @@ extension IntegerFormatStyle {
     public struct Attributed: FormatStyle {
         let render: _NumberFormatting
         init(core: _NumberFormatting) { render = core }
-        public func format(_ value: Value) -> AttributedString { _attributedNumber(render.format(value)) }
+        public func format(_ value: Value) -> AttributedString { _attributedNumber(render.format(value), decimal: render.decimalSeparator, grouping: render.groupingSeparator) }
         public func locale(_ locale: Locale) -> Self { self }
     }
     /// The same text, its parts marked by the number-format attributes.
@@ -99,7 +99,7 @@ extension FloatingPointFormatStyle {
     public struct Attributed: FormatStyle {
         let render: _NumberFormatting
         init(core: _NumberFormatting) { render = core }
-        public func format(_ value: Value) -> AttributedString { _attributedNumber(render.format(Double(value))) }
+        public func format(_ value: Value) -> AttributedString { _attributedNumber(render.format(Double(value)), decimal: render.decimalSeparator, grouping: render.groupingSeparator) }
         public func locale(_ locale: Locale) -> Self { self }
     }
     /// The same text, its parts marked by the number-format attributes.
