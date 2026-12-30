@@ -122,13 +122,16 @@ were captured twice, pixel for pixel the same; the 38 others, of other heights a
   pill widens to the title.
 - Colours: the destructive role's red, else the tint, else (199, 199, 204), (72, 72, 74) in dark.
 
-These are read off Apple's views except the symbol's 18 pt, which is fitted to its drawn size. Our
-native renders of the same 49 rows differ from Apple's screenshots by at most 0.12 % of the
-pixels. The harness cannot swipe, so there is no golden: `ListEditingTests` holds the strip's width and
-every pill of 18 of the rows. `trash.fill` is a stand-in glyph without a filled shape.
+These are read off Apple's views except the symbol's 18 pt, which is fitted to its drawn size. The
+harness cannot swipe, so there is no golden: `ListEditingTests` holds the strip's width and every
+pill of 18 of the rows. A one-off comparison on 2026-12-29 (iOS 27.2, not a test in the
+repository) put our native renders of the 49 rows within 0.12 % of the pixels of Apple's
+screenshots; 38 of the 49 were captured once, so nothing but that one picture backs them.
+`trash.fill` is a stand-in glyph without a filled shape. iOS 26 gets the same look: that is an
+assumption, not a measurement.
 
 Not measured: the pills while the finger is down or in a full swipe, the easing, right to left, a
-row with its own background, the last row of a card, the Delete that edit mode reveals, iOS 26, and macOS, where the
+row with its own background, the last row of a card, the Delete that edit mode reveals, and macOS, where the
 strip keeps full-height cells (74 pt minimum, 16 pt of padding; approximate).
 
 Reordering (2026-10-11): the row being dragged is painted last, lifted — scaled by 1.02 about
