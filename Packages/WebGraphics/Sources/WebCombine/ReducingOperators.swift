@@ -87,10 +87,10 @@ extension Publisher {
     // MARK: Reducing
 
     /// How many values the upstream published, once it finishes.
-    public func count() -> _Pipe<Int, Failure> { reduce(0) { count, _ in count + 1 } }
+    @_disfavoredOverload func count() -> _Pipe<Int, Failure> { reduce(0) { count, _ in count + 1 } }
 
     /// The values combined into one result, sent once the upstream finishes.
-    public func reduce<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) -> T) -> _Pipe<T, Failure> {
+    @_disfavoredOverload func reduce<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) -> T) -> _Pipe<T, Failure> {
         nonisolated(unsafe) let initialResult = initialResult
         return _stepping {
             let result = _State(initialResult)
@@ -99,7 +99,7 @@ extension Publisher {
     }
 
     /// `reduce` with a combining closure that may throw, which fails the stream.
-    public func tryReduce<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) throws -> T) -> _Pipe<T, any Error> {
+    @_disfavoredOverload func tryReduce<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) throws -> T) -> _Pipe<T, any Error> {
         nonisolated(unsafe) let initialResult = initialResult
         return _tryStepping {
             let result = _State(initialResult)
@@ -112,7 +112,7 @@ extension Publisher {
 
     /// The smallest value, by `areInIncreasingOrder`, once the upstream finishes (the first of
     /// equal ones); nothing if it published none.
-    public func min(by areInIncreasingOrder: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func min(by areInIncreasingOrder: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
         _stepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -125,7 +125,7 @@ extension Publisher {
 
     /// The largest value, by `areInIncreasingOrder`, once the upstream finishes (the first of
     /// equal ones); nothing if it published none.
-    public func max(by areInIncreasingOrder: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func max(by areInIncreasingOrder: @escaping (Output, Output) -> Bool) -> _Pipe<Output, Failure> {
         _stepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -136,7 +136,7 @@ extension Publisher {
         }
     }
 
-    public func tryMin(by areInIncreasingOrder: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryMin(by areInIncreasingOrder: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -149,7 +149,7 @@ extension Publisher {
         }
     }
 
-    public func tryMax(by areInIncreasingOrder: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryMax(by areInIncreasingOrder: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -166,11 +166,11 @@ extension Publisher {
 
     /// True as soon as a value satisfies `predicate` (the upstream is cancelled), false if
     /// none did by the time it finishes.
-    public func contains(where predicate: @escaping (Output) -> Bool) -> _Pipe<Bool, Failure> {
+    @_disfavoredOverload func contains(where predicate: @escaping (Output) -> Bool) -> _Pipe<Bool, Failure> {
         _stepping { _Stepper(step: { predicate($0) ? .emitAndFinish(true) : .skip }, finish: { false }) }
     }
 
-    public func tryContains(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Bool, any Error> {
+    @_disfavoredOverload func tryContains(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Bool, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do { return try predicate(value) ? .emitAndFinish(true) : .skip } catch { return .fail(error) }
@@ -180,11 +180,11 @@ extension Publisher {
 
     /// False as soon as a value fails `predicate` (the upstream is cancelled), true if every
     /// value passed by the time it finishes.
-    public func allSatisfy(_ predicate: @escaping (Output) -> Bool) -> _Pipe<Bool, Failure> {
+    @_disfavoredOverload func allSatisfy(_ predicate: @escaping (Output) -> Bool) -> _Pipe<Bool, Failure> {
         _stepping { _Stepper(step: { predicate($0) ? .skip : .emitAndFinish(false) }, finish: { true }) }
     }
 
-    public func tryAllSatisfy(_ predicate: @escaping (Output) throws -> Bool) -> _Pipe<Bool, any Error> {
+    @_disfavoredOverload func tryAllSatisfy(_ predicate: @escaping (Output) throws -> Bool) -> _Pipe<Bool, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do { return try predicate(value) ? .skip : .emitAndFinish(false) } catch { return .fail(error) }
@@ -195,19 +195,19 @@ extension Publisher {
     // MARK: Filtering
 
     /// None of the values, only how the upstream ends.
-    public func ignoreOutput() -> _Pipe<Never, Failure> {
+    @_disfavoredOverload func ignoreOutput() -> _Pipe<Never, Failure> {
         _stepping { _Stepper(step: { _ in .skip }) }
     }
 
     /// The last value that satisfies `predicate`, once the upstream finishes.
-    public func last(where predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
+    @_disfavoredOverload func last(where predicate: @escaping (Output) -> Bool) -> _Pipe<Output, Failure> {
         _stepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { if predicate($0) { kept.value = $0 }; return .skip }, finish: { kept.value })
         }
     }
 
-    public func tryLast(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryLast(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             let kept = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -217,7 +217,7 @@ extension Publisher {
         }
     }
 
-    public func tryFirst(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryFirst(where predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do { return try predicate(value) ? .emitAndFinish(value) : .skip } catch { return .fail(error) }
@@ -245,7 +245,7 @@ extension Publisher {
 
     /// The values in arrays of `count`, and what's left when the upstream finishes; a failure
     /// drops the values waiting.
-    public func collect(_ count: Int) -> _Pipe<[Output], Failure> {
+    @_disfavoredOverload func collect(_ count: Int) -> _Pipe<[Output], Failure> {
         _stepping {
             let waiting = _State<[Output]>([])
             return _Stepper(step: { value in
@@ -257,7 +257,7 @@ extension Publisher {
         }
     }
 
-    public func tryFilter(_ isIncluded: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryFilter(_ isIncluded: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do { return try isIncluded(value) ? .emit(value) : .skip } catch { return .fail(error) }
@@ -265,7 +265,7 @@ extension Publisher {
         }
     }
 
-    public func tryCompactMap<T>(_ transform: @escaping (Output) throws -> T?) -> _Pipe<T, any Error> {
+    @_disfavoredOverload func tryCompactMap<T>(_ transform: @escaping (Output) throws -> T?) -> _Pipe<T, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do {
@@ -276,7 +276,7 @@ extension Publisher {
         }
     }
 
-    public func tryScan<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) throws -> T) -> _Pipe<T, any Error> {
+    @_disfavoredOverload func tryScan<T>(_ initialResult: T, _ nextPartialResult: @escaping (T, Output) throws -> T) -> _Pipe<T, any Error> {
         nonisolated(unsafe) let initialResult = initialResult
         return _tryStepping {
             let result = _State(initialResult)
@@ -287,7 +287,7 @@ extension Publisher {
         }
     }
 
-    public func tryRemoveDuplicates(by predicate: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryRemoveDuplicates(by predicate: @escaping (Output, Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             let last = _State<Output?>(nil)
             return _Stepper(step: { value in
@@ -300,7 +300,7 @@ extension Publisher {
         }
     }
 
-    public func tryDrop(while predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryDrop(while predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             let dropping = _State(true)
             return _Stepper(step: { value in
@@ -313,7 +313,7 @@ extension Publisher {
         }
     }
 
-    public func tryPrefix(while predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
+    @_disfavoredOverload func tryPrefix(while predicate: @escaping (Output) throws -> Bool) -> _Pipe<Output, any Error> {
         _tryStepping {
             _Stepper(step: { value in
                 do { return try predicate(value) ? .emit(value) : .finish } catch { return .fail(error) }
@@ -363,7 +363,7 @@ extension Publisher {
     // MARK: Errors
 
     /// `catch` with a handler that may throw, which fails the stream with its error.
-    public func tryCatch<P: Publisher>(_ handler: @escaping (Failure) throws -> P) -> _Pipe<Output, any Error> where P.Output == Output {
+    @_disfavoredOverload func tryCatch<P: Publisher>(_ handler: @escaping (Failure) throws -> P) -> _Pipe<Output, any Error> where P.Output == Output {
         nonisolated(unsafe) let handler = handler
         return _Pipe { receive, complete in
             let fallback = _State<AnyCancellable?>(nil)
@@ -407,14 +407,14 @@ extension Publisher {
 
     /// Combine stops in the debugger when a closure returns true; a page has no debugger to
     /// stop in, so the values pass through.
-    public func breakpoint(receiveSubscription: ((any Subscription) -> Bool)? = nil,
+    @_disfavoredOverload func breakpoint(receiveSubscription: ((any Subscription) -> Bool)? = nil,
                            receiveOutput: ((Output) -> Bool)? = nil,
                            receiveCompletion: ((Subscribers.Completion<Failure>) -> Bool)? = nil) -> _Pipe<Output, Failure> {
         _Pipe(policy: _demandPolicy) { receive, complete in self._subscribeOnMain(receive, complete) }
     }
 
     /// Combine stops in the debugger on a failure; here the failure passes through.
-    public func breakpointOnError() -> _Pipe<Output, Failure> { breakpoint() }
+    @_disfavoredOverload func breakpointOnError() -> _Pipe<Output, Failure> { breakpoint() }
 
     /// Values the downstream hasn't asked for yet are kept for it, as a buffer keeps them;
     /// `size` and `whenFull` are not enforced (values arrive as they are published).
@@ -425,14 +425,14 @@ extension Publisher {
 
 extension Publisher where Output: Comparable {
     /// The smallest value once the upstream finishes.
-    public func min() -> _Pipe<Output, Failure> { min(by: <) }
+    @_disfavoredOverload func min() -> _Pipe<Output, Failure> { min(by: <) }
     /// The largest value once the upstream finishes.
-    public func max() -> _Pipe<Output, Failure> { max(by: <) }
+    @_disfavoredOverload func max() -> _Pipe<Output, Failure> { max(by: <) }
 }
 
 extension Publisher where Output: Equatable {
     /// True as soon as the upstream publishes `output`, false if it finishes without.
-    public func contains(_ output: Output) -> _Pipe<Bool, Failure> {
+    @_disfavoredOverload func contains(_ output: Output) -> _Pipe<Bool, Failure> {
         nonisolated(unsafe) let output = output
         return contains { $0 == output }
     }
@@ -452,34 +452,9 @@ extension Publishers {
         case customError(() -> Failure)
     }
 
-    public typealias Count<Upstream: Publisher> = _Pipe<Int, Upstream.Failure>
-    public typealias Reduce<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
-    public typealias TryReduce<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias Comparison<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias TryComparison<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias Contains<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias ContainsWhere<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias TryContainsWhere<Upstream: Publisher> = _Pipe<Bool, any Error>
-    public typealias AllSatisfy<Upstream: Publisher> = _Pipe<Bool, Upstream.Failure>
-    public typealias TryAllSatisfy<Upstream: Publisher> = _Pipe<Bool, any Error>
-    public typealias IgnoreOutput<Upstream: Publisher> = _Pipe<Never, Upstream.Failure>
-    public typealias LastWhere<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias TryLastWhere<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryFirstWhere<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias CollectByCount<Upstream: Publisher> = _Pipe<[Upstream.Output], Upstream.Failure>
-    public typealias TryFilter<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryCompactMap<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias TryScan<Upstream: Publisher, Output> = _Pipe<Output, any Error>
-    public typealias TryRemoveDuplicates<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryDropWhile<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryPrefixWhile<Upstream: Publisher> = _Pipe<Upstream.Output, any Error>
-    public typealias TryCatch<Upstream: Publisher, NewPublisher: Publisher> = _Pipe<Upstream.Output, any Error>
     public typealias DropUntilOutput<Upstream: Publisher, Other: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias Drop<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
-    public typealias MapKeyPath<Upstream: Publisher, Output> = _Pipe<Output, Upstream.Failure>
     public typealias MapKeyPath2<Upstream: Publisher, Output0, Output1> = _Pipe<(Output0, Output1), Upstream.Failure>
     public typealias MapKeyPath3<Upstream: Publisher, Output0, Output1, Output2> = _Pipe<(Output0, Output1, Output2), Upstream.Failure>
-    public typealias Breakpoint<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias Buffer<Upstream: Publisher> = _Pipe<Upstream.Output, Upstream.Failure>
     public typealias ReceiveOn<Upstream: Publisher, Context: Scheduler> = Upstream
     public typealias SubscribeOn<Upstream: Publisher, Context: Scheduler> = Upstream
