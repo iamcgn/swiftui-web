@@ -454,7 +454,8 @@ import Charts
 
     /// `charts/dodge-spans`: a span on a continuous axis is the room about the value (24 pt
     /// holds two 8.4 pt bars 12 pt apart), and dodged rules and lines are moved to the
-    /// middles of their shares, where a line that only has a series is not.
+    /// middles of their shares, where a line that only has a series is not. The bars stand 0.2 pt
+    /// after 80: a Mac puts the first one's edge, at -10.2, on a pixel (`numbersSpan`).
     @Test func dodgesReachContinuousAxesRulesAndLines() {
         let blue = Color(red: 0, green: 0, blue: 1), green = Color(red: 0, green: 1, blue: 0)
         let (_, spanned) = render(Chart {
@@ -469,7 +470,7 @@ import Charts
         }.filter { $0.width < 30 }
         #expect(bars.count == 6, "\(bars)")
         if bars.count == 6 {
-            #expect(abs(bars[2].width - 8.4) < 0.01 && abs(bars[3].midX - bars[2].midX - 12) < 0.01 && abs((bars[2].midX + bars[3].midX) / 2 - 80) < 0.01, "\(bars)")
+            #expect(abs(bars[2].width - 8.4) < 0.01 && abs(bars[3].midX - bars[2].midX - 12) < 0.01 && abs((bars[2].midX + bars[3].midX) / 2 - 80.2) < 0.01, "\(bars)")
         }
         func lines(positioned: Bool) -> [CGRect] {
             let (_, commands) = render(Chart {
@@ -1083,7 +1084,6 @@ import Charts
         }
     }
 
-    /// The steps of the same legends, each a domain and the step read from the picture.
     /// Bars without axes, as Swift Charts drew them on macOS 27.0.1: the first of four in 100 pt
     /// starts at 4, not 3.75, and the first of three in 252 pt stays at 12.6.
     @Test(arguments: [(4, 100.0, 4.0), (3, 252, 12.6), (5, 100, 3)])
@@ -1099,6 +1099,25 @@ import Charts
             }
         }
         #expect(abs(Double(bars.min() ?? -1) - leading) < 0.01)
+    }
+
+    /// Bars without labels drawn by Swift Charts on macOS 27.0.1 at 2x, a set the rule was not
+    /// made from: their box's top lands on a pixel too, and beside grid lines nothing moves.
+    @Test func theBarsTopStandsOnAMacsPixelAndGridLinesHoldThem() {
+        func box(_ width: CGFloat, _ height: CGFloat, top: Double, lines: Bool) -> CGRect {
+            let bars = Chart(0..<4, id: \.self) { i in
+                BarMark(x: .value("X", "c\(i)"), y: .value("Y", [5.0, 9, 3, 7][i]))
+            }.chartYScale(domain: 0...top).chartYAxis(.hidden)
+            let size = CGSize(width: width, height: height)
+            let commands = lines ? render(bars.chartXAxis { AxisMarks { AxisGridLine() } }, size: size).1 : render(bars.chartXAxis(.hidden), size: size).1
+            return commands.compactMap { command -> CGRect? in
+                if case .fillPath(let path, _, _) = command { return path.boundingRect }
+                return nil
+            }.reduce(.null) { $0.union($1) }
+        }
+        let bare = box(151, 63, top: 9.7, lines: false), lined = box(131, 65, top: 9, lines: true)
+        #expect(abs(bare.minX - 5.5) < 0.01 && abs(bare.minY - 4.5) < 0.01, "\(bare)")
+        #expect(abs(lined.minX - 4.9125) < 0.01, "\(lined)")
     }
 
     /// Pies of 40, 25, 15, 12 and 8 drawn by Swift Charts on macOS 27.0.1 at 2x: how far, in
@@ -1118,6 +1137,7 @@ import Charts
         #expect(abs(Double(nudge.height) * 2 - y) < 0.015)
     }
 
+    /// The steps of the same legends, each a domain and the step read from the picture.
     @Test func aSizeLegendStepsAsSwiftChartsDoes() {
         let measured: [(Double, Double, Double)] = [
             (0, 26, 10), (0, 36, 10), (0, 20, 5), (0, 30, 10), (0, 21, 10), (0, 101, 50), (0, 8, 2), (-5, 5, 5),
