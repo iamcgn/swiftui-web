@@ -30,6 +30,20 @@ private func formatted(_ pattern: String, _ arguments: Any...) -> String {
         #expect(formatted("%5.1f%%|%-8.3f|", 42.0, 1.0) == " 42.0%|1.000   |")
     }
 
+    /// With a locale: its decimal separator, and its grouping with the `'` flag.
+    @Test func localeConventions() {
+        func localized(_ pattern: String, _ identifier: String, _ arguments: Any...) -> String {
+            #if os(WASI)
+            _PrintfFormat.format(pattern, arguments, locale: Locale(identifier: identifier))
+            #else
+            String(format: pattern, locale: Locale(identifier: identifier), arguments: arguments.map { $0 as! CVarArg })
+            #endif
+        }
+        #expect(localized("%.2f|%'d|%d", "en_US", 1234.5, 1234567, 1234567) == "1234.50|1,234,567|1234567")
+        #expect(localized("%.1f|%'d", "de_DE", 2.25, 98765) == "2,2|98.765")
+        #expect(formatted("%'d", 1234567) == "1234567")
+    }
+
     #if os(WASI)
     @Test func stringsAndPositions() {
         #expect(formatted("%@ has %d items", "cart", 3) == "cart has 3 items")
