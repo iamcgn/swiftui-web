@@ -769,6 +769,18 @@ import WebCombine
         style.locale = Locale(identifier: "en_US")
         #expect((start..<end).formatted(style) == "Jan 31\u{2009}–\u{2009}Mar 31, 2026")
         #expect((end..<end).formatted(style) == "Mar 31, 2026")
+        // Within one month the month is written once too, in the short and long styles.
+        let third = Date(timeIntervalSince1970: 1_772_539_200), ninth = Date(timeIntervalSince1970: 1_773_057_600)   // Mar 3 and 9, noon
+        #expect((third..<ninth).formatted(style) == "Mar 3\u{2009}–\u{2009}9, 2026")
+        let long = DateIntervalFormatter()
+        long.calendar = calendar
+        long.timeZone = gmt
+        long.locale = Locale(identifier: "en_US")
+        long.dateStyle = .long
+        long.timeStyle = .none
+        #expect(long.string(from: third, to: ninth) == "March 3\u{2009}–\u{2009}9, 2026")
+        long.dateTemplate = "MMMd"
+        #expect(long.string(from: third, to: ninth) == "Mar 3\u{2009}–\u{2009}9")
         let formatter = DateIntervalFormatter()
         formatter.calendar = calendar
         formatter.timeZone = gmt
