@@ -123,6 +123,12 @@ search field, the search cancel circle) are now that blur (sigma 20) under white
 lens black at 7.5 % over it; the SwiftUI iOS tab bar's capsule takes the same blur and tint.
 iOS 26's refraction and highlight rim are not drawn (approximate).
 
+iOS 27's dark glass is lighter and see-through: 185 grey over white, 41 over a bar's 10 and 32
+over black. It is drawn as (80, 80, 80) at 40 %, fitted to the first and the last (it gives 38
+on the bar), under a blur of at most 6 pt: a search field 9.5 pt inside its bar shows none of
+the white beyond. The selected tab's lens is black at 70 %, 32 down to 9. Pixels: `uikit/dark/toolbar`
+0.8 %, `dark/tabs` 0.8 %, `dark/search` 2.7 % (the hairlines and the rim).
+
 ## Appearance proxies (uk-appearance, 2026-10-12)
 
 `UIView.appearance()` and `appearance(whenContainedInInstancesOf:)` return a

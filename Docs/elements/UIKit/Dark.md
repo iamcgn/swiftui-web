@@ -58,7 +58,7 @@ dark values already measured for the light twins' materials hold.
   the 400 pt fixtures stay regular tall as the simulator's harness holds them); a host resize
   updates them and tells the trees.
 - Dark samples added: the inline calendar with its time row (`uikit/dark/inline` 0.1 %) and
-  the calendar view (`calendar` 0.1 %: the tint disc, weekday and unavailable colours hold),
+  the calendar view (`calendar` 0.1 %: the selected day's disc, weekday and unavailable colours hold),
   the wheels (`wheels`), the page sheet (`sheet` 0.1 %, its `present` step 0.4 %), the popover
   (`popover` 0.1 % / 0.3 %), the refresh control (`refresh` 0.6 %, refreshing 1.3 %), image
   tints (`imagetints` 0.7 %), the layer looks (`looks` 0.3 %) and the materials (`materials`
