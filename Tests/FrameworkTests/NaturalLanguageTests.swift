@@ -184,7 +184,8 @@ private extension NLLanguageRecognizer {
     }
 }
 
-/// Token types and languages, the tagger's schemes a page can answer.
+/// Token types, languages and scripts in any language; lexical classes, lemmas, names and
+/// sentiment in English.
 @Suite struct NaturalLanguageTaggerTests {
     @Test func tokenTypesCoverEveryCharacter() {
         let text = "Hi, you 2!"
@@ -206,11 +207,59 @@ private extension NLLanguageRecognizer {
         #expect(sentences.map(\.0) == [NLTag("en"), NLTag("fr")])
         #expect(tagger.dominantLanguage != nil)
         let (lexical, range) = tagger.tag(at: text.startIndex, unit: .word, scheme: .lexicalClass)
-        #expect(lexical == nil)
+        #expect(lexical == .determiner)
         #expect(String(text[range]) == "The")
         tagger.setLanguage(.german, range: text.startIndex..<text.index(text.startIndex, offsetBy: 3))
         #expect(tagger.tag(at: text.startIndex, unit: .word, scheme: .language).0 == NLTag("de"))
         // A scheme the tagger wasn't made with tags nothing.
         #expect(tagger.tag(at: text.startIndex, unit: .word, scheme: .tokenType).0 == nil)
+    }
+
+    @Test func englishLexicalClassesAndLemmas() {
+        let text = "The quick brown fox jumps over the lazy dog."
+        let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma])
+        tagger.string = text
+        let all = text.startIndex..<text.endIndex
+        let classes = tagger.tags(in: all, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace]).map(\.0)
+        #expect(classes == [.determiner, .adjective, .adjective, .noun, .verb, .preposition, .determiner, .adjective, .noun, .sentenceTerminator])
+        let lemmas = tagger.tags(in: all, unit: .word, scheme: .lemma, options: [.omitWhitespace, .omitPunctuation]).map { $0.0?.rawValue ?? "-" }
+        #expect(lemmas == ["the", "quick", "brown", "fox", "jump", "over", "the", "lazy", "dog"])
+
+        let other = "She was running to the stores and bought better shoes."
+        tagger.string = other
+        let otherLemmas = tagger.tags(in: other.startIndex..<other.endIndex, unit: .word, scheme: .lemma,
+                                      options: [.omitWhitespace, .omitPunctuation]).map { $0.0?.rawValue ?? "-" }
+        #expect(otherLemmas == ["she", "be", "run", "to", "the", "store", "and", "buy", "good", "shoe"])
+        #expect(NLTagger.availableTagSchemes(for: .word, language: .english).contains(.lemma))
+        #expect(!NLTagger.availableTagSchemes(for: .word, language: .french).contains(.lemma))
+    }
+
+    @Test func englishNamesJoinAndSentimentScores() {
+        let text = "Yesterday Mary Jones flew from Paris to visit the people at Apple in Cupertino and they were very happy about it."
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = text
+        let names = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType,
+                                options: [.omitWhitespace, .omitPunctuation, .joinNames])
+            .filter { $0.0 != .otherWord }
+            .map { "\(text[$0.1]): \($0.0?.rawValue ?? "-")" }
+        #expect(names == ["Mary Jones: PersonalName", "Paris: PlaceName", "Apple: OrganizationName", "Cupertino: PlaceName"])
+
+        let review = "I really love this wonderful app! This is not good and the service was terrible."
+        let scorer = NLTagger(tagSchemes: [.sentimentScore])
+        scorer.string = review
+        let scores = scorer.tags(in: review.startIndex..<review.endIndex, unit: .sentence, scheme: .sentimentScore)
+            .compactMap { $0.0.flatMap { Double($0.rawValue) } }
+        #expect(scores.count == 2)
+        #expect((scores.first ?? 0) > 0.5 && (scores.last ?? 0) < -0.3)
+        #expect(scores.allSatisfy { (-1...1).contains($0) })
+    }
+
+    @Test func scriptsTagEveryLanguage() {
+        let text = "Hello Привет 你好"
+        let tagger = NLTagger(tagSchemes: [.script])
+        tagger.string = text
+        let scripts = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .script, options: [.omitWhitespace])
+            .map { $0.0?.rawValue ?? "-" }
+        #expect(scripts == ["Latn", "Cyrl", "Hani", "Hani"])
     }
 }
