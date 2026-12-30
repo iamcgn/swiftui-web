@@ -1,6 +1,6 @@
 // `Decimal`'s formatting on wasm (decision 0017): `Decimal.FormatStyle` with its `Percent` and
 // `Currency` styles, `.formatted()` and the `.number`, `.percent` and `.currency(code:)`
-// shorthands. English output, as the other stand-ins; held to Foundation's output on macOS and
+// shorthands, and their parse strategy and initialisers. English output, as the other stand-ins; held to Foundation's output on macOS and
 // Linux by the root package's FrameworkTests.
 //
 // A module of its own because naming `Decimal` links Foundation's Decimal and what it reaches
@@ -16,28 +16,30 @@ extension Decimal {
     fileprivate var _double: Double { Double(description) ?? 0 }
 
     /// A structure that converts between decimal values and their textual representations.
-    public struct FormatStyle: WebFoundation.FormatStyle, Hashable, Sendable {
+    public struct FormatStyle: WebFoundation.ParseableFormatStyle, Hashable, Sendable {
         var core = _NumberFormatting()
         public init() {}
         public init(locale: Locale) {}
         public func format(_ value: Decimal) -> String { core.format(value._double) }
+        public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(formatStyle: self, core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
         public func locale(_ locale: Locale) -> Self { self }
 
         /// The decimal as a percentage (0.25 → "25%").
-        public struct Percent: WebFoundation.FormatStyle, Hashable, Sendable {
+        public struct Percent: WebFoundation.ParseableFormatStyle, Hashable, Sendable {
             var core = _NumberFormatting(style: .percent)
             public init() {}
             public init(locale: Locale) {}
             public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(formatStyle: self, core: core) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
             public func locale(_ locale: Locale) -> Self { self }
         }
 
         /// The decimal as an amount of a currency (12.5 → "$12.50").
-        public struct Currency: WebFoundation.FormatStyle, Hashable, Sendable {
+        public struct Currency: WebFoundation.ParseableFormatStyle, Hashable, Sendable {
             var core: _NumberFormatting
             /// The ISO 4217 code of the currency the style shows amounts in.
             public let currencyCode: String
@@ -49,11 +51,41 @@ extension Decimal {
                 self.locale = locale
             }
             public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public var parseStrategy: Decimal.ParseStrategy<Self> { Decimal.ParseStrategy(formatStyle: self, core: core) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
             public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
         }
     }
+
+    /// Reads a decimal from the text of one of its format styles. The digits go straight into
+    /// the decimal, so none past a `Double`'s 15 or 16 are lost; a percentage is divided by 100
+    /// in decimal arithmetic.
+    public struct ParseStrategy<Format: WebFoundation.FormatStyle>: WebFoundation.ParseStrategy where Format.FormatInput == Decimal {
+        /// The style whose text the strategy reads.
+        public var formatStyle: Format
+        /// Whether the strategy accepts text that differs from the style's own; the parser
+        /// already takes text with or without grouping, a sign and the style's symbol.
+        public var lenient: Bool
+        let core: _NumberFormatting
+
+        init(formatStyle: Format, lenient: Bool = true, core: _NumberFormatting) {
+            self.formatStyle = formatStyle
+            self.lenient = lenient
+            self.core = core
+        }
+
+        public func parse(_ value: String) throws -> Decimal {
+            guard let number = core.parsedDigits(value), var decimal = Decimal(string: number.digits) else { throw FormatParseError(text: value) }
+            if number.percent { decimal /= 100 }
+            return number.negative ? -decimal : decimal
+        }
+    }
+
+    public init<S: WebFoundation.ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == Decimal { self = try strategy.parse(value) }
+    public init(_ value: String, format: Decimal.FormatStyle, lenient: Bool = true) throws { self = try ParseStrategy(formatStyle: format, lenient: lenient, core: format.core).parse(value) }
+    public init(_ value: String, format: Decimal.FormatStyle.Percent, lenient: Bool = true) throws { self = try ParseStrategy(formatStyle: format, lenient: lenient, core: format.core).parse(value) }
+    public init(_ value: String, format: Decimal.FormatStyle.Currency, lenient: Bool = true) throws { self = try ParseStrategy(formatStyle: format, lenient: lenient, core: format.core).parse(value) }
 
     /// The decimal formatted by `style`.
     public func formatted<S: WebFoundation.FormatStyle>(_ style: S) -> S.FormatOutput where S.FormatInput == Decimal { style.format(self) }
