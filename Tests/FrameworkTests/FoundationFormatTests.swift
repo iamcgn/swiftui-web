@@ -351,6 +351,18 @@ extension Locale: CurrencyNaming {}
         #expect(describe(1234.formatted(IntegerFormatStyle<Int>().attributed)) == ["1:integer", ",:groupingSeparator", "234:integer"])
     }
 
+    /// A date style's attributed form marks each field's run.
+    @Test func dateStylesMarkTheirFields() {
+        typealias DateField = AttributeScopes.FoundationAttributes.DateFieldAttribute
+        let date = Date(timeIntervalSince1970: 1_767_441_600)   // 2026-01-03 12:00Z
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_US"),
+                                     calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(secondsFromGMT: 0)!)
+        let text = style.attributed.format(date)
+        #expect(String(text.characters) == style.format(date))
+        let fields = text.runs.compactMap { run in run[DateField.self].map { "\(String(text[run.range].characters)):\($0)" } }
+        #expect(fields == ["Jan:month", "3:day", "2026:year", "12:hour", "00:minute", "PM:amPM"])
+    }
+
     /// With fractional units, what the smallest allowed unit can't hold is its fraction.
     @Test func fractionalDurationUnits() {
         let formatter = DateComponentsFormatter()

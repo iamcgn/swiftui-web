@@ -18,7 +18,7 @@ extension Date {
         _CalendarMath(zone: timeZone.rule, system: calendar.system, firstWeekday: calendar.firstWeekday, minimumDaysInFirstWeek: calendar.minimumDaysInFirstWeek)
     }
 
-    fileprivate static func input(_ date: Date, calendar: Calendar, timeZone: TimeZone) -> _DateFormatInput {
+    static func input(_ date: Date, calendar: Calendar, timeZone: TimeZone) -> _DateFormatInput {
         let math = math(calendar: calendar, timeZone: timeZone)
         return _DateFormatInput(time: date.timeIntervalSince1970, math: math) { style in
             switch style {
