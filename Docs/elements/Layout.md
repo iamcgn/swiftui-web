@@ -522,3 +522,46 @@ right and a field's Latin text stays at the left, which is what ours draws there
 Not covered: the caret, the selection and typing in a right-to-left macOS field (the browser's
 own input does the editing), wrapping fields, and the toolbar search field.
 
+## What `layoutPriority` passes on (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/priority-reach`, `ios/layout/priority-reach` (two identical captures each, the same frames
+on both): a view of priority 1 inside each container or modifier, beside a colour in 100 pt.
+
+- A modifier that lays its child out has no priority of its own: `padding`, `frame`, `fixedSize`,
+  `position`, `safeAreaPadding`. `border`, `background`, `offset` and `opacity` pass it on. A second
+  `layoutPriority` outside wins.
+- A stack of one child has that child's priority, one of several children none.
+- `Group` and `AnyView` pass it on. `AnyLayout`, `Grid`, `ViewThatFits`, `GeometryReader`, a lazy
+  stack and a stack of a `ForEach`, even of one element, do not.
+
+## A pile's priorities (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/pile-priority`, `ios/layout/pile-priority` (two identical captures each, the same frames on
+both). A `ZStack` is as large as its children of the highest `layoutPriority`; the others are only
+lined up with them. Those of the highest priority are offered what the pile is offered, the others
+the size it came out at: a colour under a 30 x 20 box of priority 1 is 30 x 20 in a 60 x 40 frame.
+Not measured: whether a child of the highest priority is asked again once the pile's size is known.
+
+## Default distances around containers (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+`layout/spacing-reach`, `layout/spacing-mixed` and their `ios/` twins (two agreeing captures each).
+
+- An edge nothing speaks for asks for nothing and gets nothing: an empty stack, pile, grid or custom
+  layout touches its neighbours.
+- A stack of only spacers stands the default 8 from anything across its axis. Beside another child
+  its spacers say nothing: a row of a text and a spacer is a text to its neighbours.
+- What both sides say of a text goes before the plain distance. A row of a text and a box stands the
+  text's distance from a box above or below, not 8 (body on macOS: 4.74).
+- A padded edge is a plain view's, the other edges keep theirs. A frame with a height makes both
+  vertical edges plain when either asks for anything, and neither when neither does.
+- A lazy container is a plain view whatever it holds.
+
+Open differences, from a wider comparison without fixtures (88 cases, macOS):
+
+- `position` is a plain view to its neighbours; ours passes the text's distance on.
+- An empty `Text` stands 0 from a box; ours stands a text's distance.
+- A symbol `Image`, a `Label` and a plain `Button` have distances of their own there.
+- A column of an empty row and a text stands 0 from its neighbour sideways; ours 8.
+
+Not measured: padding on an edge where only the other vertical edge speaks, negative padding, and a
+frame with only a width over rows of spacers.

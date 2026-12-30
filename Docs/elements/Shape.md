@@ -268,3 +268,8 @@ phase), `applying` and `offsetBy`. 54 are the same elements within 0.0015 pt; th
 circle's ends differ by 0.006 pt and the trimmed rounded rectangle's by 0.058 pt (arc length
 along the curves). `ShapePathParityTests` holds SwiftUI's answers. Not asked: round joins and
 `strokedPath` of curves, `ContainerRelativeShape`, path operations (union, intersection).
+
+## A circle offered one length (macOS 27.0.1 and iOS 27.2, 2026-12-29)
+
+Offered 200 across and no height, a `Circle` is 200 by 200; ours was 10 by 10. In `lazy/offers` and
+`ios/lazy/offers`: a circle with a fixed vertical size in a 36 pt frame is 36 by 36.

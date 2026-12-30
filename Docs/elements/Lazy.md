@@ -281,3 +281,13 @@ The content stays at the start; the extra part of a point is at the end, and a s
 around the container scrolls over the rounded length. Across the axis nothing is rounded.
 `LazyContainerNode` rounds what its layout reports. Not measured: a container with pinned views
 or sections of fractional heights, and scale factors other than 2.
+
+## Offers across the axis (macOS 27.0.1 and iOS 27.2, `lazy/offers`, `ios/lazy/offers`, 2026-12-29)
+
+Two identical captures each, the same frames on both.
+
+- A lazy stack is as wide as its offer, however wide its children, which are lined up in it.
+- Offered no width it is as wide as its first child's ideal, and that is what every child is then
+  offered: a 20 pt box over a 50 pt one is 20 wide.
+- A lazy grid offered everything across its tracks answers nothing at all. A stack therefore counts
+  it as a child of a fixed size (`Layout.md`, "Children that answer less to more").
