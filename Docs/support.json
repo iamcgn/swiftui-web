@@ -3082,7 +3082,7 @@
         {
           "api": "ListFormatter",
           "status": "partial",
-          "notes": "`localizedString(byJoining:)`, `string(from:)` and `string(for:)` as English prose with the serial comma (Foundation's en_US form; other locales not carried), an `itemFormatter` for the items (decision 0021, 2026-10-12)",
+          "notes": "`localizedString(byJoining:)`, `string(from:)` and `string(for:)` as prose in the locale's language: English with the serial comma, and since 2026-12-30 CLDR's list patterns for German, French, Spanish (with its 'e' and 'u'), Italian, Portuguese, Dutch, Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, held to Foundation's on macOS; other languages as English, an `itemFormatter` for the items (decision 0021, 2026-10-12)",
           "noFixture": "Strings, not a screen; WasmFoundationTests."
         },
         {

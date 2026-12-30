@@ -1,0 +1,87 @@
+// Lists as prose in the locale's language (`ListFormatter`, `ListFormatStyle`): CLDR's list
+// patterns for "and" and "or" in English, German, French, Spanish, Italian, Portuguese, Dutch,
+// Swedish, Danish, Norwegian, Russian, Polish, Chinese and Japanese, with Spanish's "e" and "u"
+// before words that start with the sounds of "y" and "o", as ICU writes them. English has its
+// short and narrow widths; the other languages write their standard form for every width.
+// Any other language is written as English. Held to Foundation's output on macOS by
+// WebFoundationTests.
+
+package enum _ListPatterns {
+    /// One language's patterns: what joins two items, what joins the items before the last,
+    /// and what joins the last.
+    private struct Patterns {
+        var two: String
+        var middle: String
+        var end: String
+    }
+
+    /// The patterns for `listType` ("and" when `or` is false) and `width` (0 standard, 1 short,
+    /// 2 narrow) in the language of `localeIdentifier`.
+    private static func patterns(_ localeIdentifier: String, or: Bool, width: Int) -> Patterns {
+        let language = localeIdentifier.split(whereSeparator: { $0 == "_" || $0 == "-" }).first.map(String.init)?.lowercased() ?? "en"
+        func words(_ and: String, _ or: String) -> Patterns {
+            let word = or ? or : and
+            return Patterns(two: " \(word) ", middle: ", ", end: " \(word) ")
+        }
+        switch language {
+        case "de": return words("und", "oder")
+        case "fr": return words("et", "ou")
+        case "es": return words("y", "o")
+        case "it": return words("e", "o")
+        case "pt": return words("e", "ou")
+        case "nl": return words("en", "of")
+        case "sv": return words("och", "eller")
+        case "da": return words("og", "eller")
+        case "nb", "no", "nn": return words("og", "eller")
+        case "ru": return words("и", "или")
+        case "pl": return words("i", "lub")
+        case "zh": return or ? Patterns(two: "或", middle: "、", end: "或") : Patterns(two: "和", middle: "、", end: "和")
+        case "ja": return or ? Patterns(two: "または", middle: "、", end: "、または") : Patterns(two: "、", middle: "、", end: "、")
+        default:
+            switch (or, width) {
+            case (true, _): return Patterns(two: " or ", middle: ", ", end: ", or ")
+            case (false, 1): return Patterns(two: " & ", middle: ", ", end: ", & ")
+            case (false, 2): return Patterns(two: ", ", middle: ", ", end: ", ")
+            default: return Patterns(two: " and ", middle: ", ", end: ", and ")
+            }
+        }
+    }
+
+    /// The items joined as the locale's prose ("a, b, and c"; "a, b und c").
+    package static func join(_ items: [String], or: Bool = false, width: Int = 0, localeIdentifier: String) -> String {
+        let patterns = patterns(localeIdentifier, or: or, width: width)
+        let spanish = localeIdentifier.lowercased().hasPrefix("es")
+        func joiner(_ pattern: String, before next: String) -> String {
+            guard spanish else { return pattern }
+            if pattern == " y ", startsWithI(next) { return " e " }
+            if pattern == " o ", startsWithO(next) { return " u " }
+            return pattern
+        }
+        switch items.count {
+        case 0: return ""
+        case 1: return items[0]
+        case 2: return items[0] + joiner(patterns.two, before: items[1]) + items[1]
+        default:
+            let last = items[items.count - 1]
+            return items.dropLast().joined(separator: patterns.middle) + joiner(patterns.end, before: last) + last
+        }
+    }
+
+    /// Whether a Spanish word starts with the sound of "i" ("Inés", "hijo"), as ICU decides:
+    /// "i" or "hi", except "hi" before a vowel ("hielo").
+    private static func startsWithI(_ word: String) -> Bool {
+        let text = word.lowercased()
+        if text.hasPrefix("i") || text.hasPrefix("í") { return true }
+        guard text.hasPrefix("hi") || text.hasPrefix("hí") else { return false }
+        let after = text.dropFirst(2).first
+        return !(after.map { "aeiouáéíóú".contains($0) } ?? false)
+    }
+
+    /// Whether a Spanish word starts with the sound of "o" ("otro", "hora", "8", "11").
+    private static func startsWithO(_ word: String) -> Bool {
+        let text = word.lowercased()
+        if text.hasPrefix("o") || text.hasPrefix("ó") || text.hasPrefix("ho") || text.hasPrefix("hó") || text.hasPrefix("8") { return true }
+        // "11" read as "once".
+        return text.prefix(while: \.isNumber) == "11"
+    }
+}

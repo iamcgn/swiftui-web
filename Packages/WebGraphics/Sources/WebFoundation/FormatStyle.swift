@@ -945,8 +945,8 @@ extension DiscreteFormatStyle where FormatInput == Date {
 // MARK: - ListFormatter (decision 0021)
 
 #if os(WASI)
-/// Foundation's `ListFormatter`: items joined as English prose ("a, b, and c", the serial
-/// comma as Foundation's en_US; other locales are not carried).
+/// Foundation's `ListFormatter`: items joined as prose in the locale's language ("a, b, and c",
+/// "a, b und c"), for the languages ListPatterns.swift carries; English for the rest.
 open class ListFormatter: Formatter, @unchecked Sendable {
     public var locale: Locale = .current
     public var itemFormatter: Formatter?
@@ -963,12 +963,7 @@ open class ListFormatter: Formatter, @unchecked Sendable {
             if let formatter = itemFormatter, let text = formatter.string(for: item) { return text }
             return "\(item)"
         }
-        switch strings.count {
-        case 0: return ""
-        case 1: return strings[0]
-        case 2: return "\(strings[0]) and \(strings[1])"
-        default: return strings.dropLast().joined(separator: ", ") + ", and " + strings[strings.count - 1]
-        }
+        return _ListPatterns.join(strings, localeIdentifier: locale.identifier)
     }
 
     open override func string(for obj: Any?) -> String? {

@@ -21,7 +21,8 @@ public struct StringStyle: FormatStyle, Hashable, Sendable {
     public func format(_ value: String) -> String { value }
 }
 
-/// A type that formats lists of items with a separator and conjunction ("a, b, and c").
+/// A type that formats lists of items with a separator and conjunction ("a, b, and c"), in the
+/// locale's language where its list patterns are carried (ListPatterns.swift).
 public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle where Style.FormatInput == Base.Element, Style.FormatOutput == String {
     /// Whether the list joins its items with "and" or "or".
     public enum ListType: Int, Codable, Hashable, Sendable { case and, or }
@@ -36,22 +37,7 @@ public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle w
     public init(memberStyle: Style) { self.memberStyle = memberStyle }
 
     public func format(_ value: Base) -> String {
-        let items = value.map { memberStyle.format($0) }
-        let word: String
-        switch (listType, width) {
-        case (.or, _): word = "or"
-        case (.and, .standard): word = "and"
-        case (.and, .short): word = "&"
-        case (.and, .narrow): word = ""
-        }
-        switch items.count {
-        case 0: return ""
-        case 1: return items[0]
-        case 2: return word.isEmpty ? "\(items[0]), \(items[1])" : "\(items[0]) \(word) \(items[1])"
-        default:
-            let head = items.dropLast().joined(separator: ", ")
-            return word.isEmpty ? "\(head), \(items[items.count - 1])" : "\(head), \(word) \(items[items.count - 1])"
-        }
+        _ListPatterns.join(value.map { memberStyle.format($0) }, or: listType == .or, width: width.rawValue, localeIdentifier: locale.identifier)
     }
 
     public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
