@@ -115,7 +115,9 @@ were captured twice, pixel for pixel the same; the 38 others, of other heights a
 - A pill is 4 pt short of the row above and below. With a title alone among the buttons it is at
   most 80 high with 16 pt corners; otherwise it is a capsule at most 50 high.
 - Titles are 13 pt white with 12 on each side. Buttons of one kind share the widest one's width,
-  up to 100; past that each keeps its own. Icons with titles that share a width are 6 wider.
+  up to 100; past that each keeps its own. For a shared width a symbol counts at its full 18 pt
+  size though it is drawn at 13 beside a title (a flag 20.5 for 15); a bitmap keeps its own size
+  (read from a `UITableView`, not from a `List`).
 - An icon alone is 60 wide, or 50 at its full height of 50. Symbols take their filled variant.
 - When every button has an icon and a title and the row leaves 30 pt for the icon's pill (a row
   61 or 62 high), the title goes under the pill, 4 below it in the secondary label colour, and the

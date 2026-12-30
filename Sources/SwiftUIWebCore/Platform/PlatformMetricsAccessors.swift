@@ -384,7 +384,6 @@ extension PlatformMetrics {
     package static var swipePillIconMinWidth: CGFloat { current.swipePillIconMinWidth }
     package static var swipePillCornerRadius: CGFloat { current.swipePillCornerRadius }
     package static var swipePillPadding: CGFloat { current.swipePillPadding }
-    package static var swipePillCapsuleExtra: CGFloat { current.swipePillCapsuleExtra }
     package static var swipePillSharedMaxWidth: CGFloat { current.swipePillSharedMaxWidth }
     package static var swipePillStackedMinHeight: CGFloat { current.swipePillStackedMinHeight }
     package static var swipePillTitleSpacing: CGFloat { current.swipePillTitleSpacing }

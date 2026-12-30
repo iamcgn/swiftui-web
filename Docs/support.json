@@ -2359,7 +2359,7 @@
         {
           "api": "UITableView editing, swipe actions, reordering and batch updates",
           "status": "partial",
-          "notes": "setEditing with the delete and reorder controls, leading and trailing swipe actions, drag reordering, animated insertions and deletions with every RowAnimation kind (left, right, top, bottom, middle, none, fade, automatic); a finger down on a row highlights it, asking shouldHighlightRowAt and telling didHighlightRowAt / didUnhighlightRowAt (a row kept from highlighting is not selected by touch, as in UIKit; collection views likewise with their item methods), swipe action images in white above the title (2026-12-22); open: the measured swipe button widths and fonts (17 pt titles, at least 74 wide, images fitted in 30 pt, approximate)",
+          "notes": "setEditing with the delete and reorder controls, leading and trailing swipe actions, drag reordering, animated insertions and deletions with every RowAnimation kind (left, right, top, bottom, middle, none, fade, automatic); a finger down on a row highlights it, asking shouldHighlightRowAt and telling didHighlightRowAt / didUnhighlightRowAt (a row kept from highlighting is not selected by touch, as in UIKit; collection views likewise with their item methods), swipe action images in white above the title (2026-12-22); the opened row looks as on iOS 27.2 (2026-12-29: separate pills behind a grey row, held by EditingTests, no golden can hold a swipe); open: the lifted row's shadow, a full swipe's stretch, the easing",
           "fixtures": [
             "uikit/table/editing"
           ]

@@ -538,7 +538,6 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var swipePillIconMinWidth: CGFloat = 60              // an icon's pill lower than that
     package var swipePillCornerRadius: CGFloat = 16              // with a plain title among them (else capsules)
     package var swipePillPadding: CGFloat = 12                   // each side of the label
-    package var swipePillCapsuleExtra: CGFloat = 6               // more in all for icons with titles that share a width
     package var swipePillSharedMaxWidth: CGFloat = 100           // the widest pill that sets the others' width
     package var swipePillStackedMinHeight: CGFloat = 30          // titles go under the icons from here (30 or 31)
     package var swipePillTitleSpacing: CGFloat = 4

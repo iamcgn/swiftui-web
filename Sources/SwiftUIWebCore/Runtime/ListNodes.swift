@@ -958,9 +958,18 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     /// iOS 27.2's rules for the pills of one strip (Docs/elements/List.md, Swipe actions).
     private func stripLook(of strip: TypedNode<AnyView>, rowHeight: CGFloat) -> _SwipeStripLook {
+        /// A symbol's width at its size alone in a pill (`swipePillIconSize`), though beside a title it
+        /// is drawn at the title's; any other image's own.
+        @MainActor func fullWidth(_ icon: ViewNode) -> CGFloat {
+            if let image = icon as? ImageNode, let name = image.symbolName,
+               let size = SystemSymbolMetrics.size(named: name, pointSize: PlatformMetrics.swipePillIconSize, weight: .regular, scale: image.environment.imageScale, extended: runtime.extendedSymbolMetrics) {
+                return size.width
+            }
+            return icon.sizeThatFits(.unspecified).width
+        }
         let labels = strip.descendants(where: { $0 is ButtonHostNode }).map { button -> (icon: CGFloat?, title: CGFloat?) in
             @MainActor func width(_ matches: (ViewNode) -> Bool) -> CGFloat? { button.descendants(where: matches).first?.sizeThatFits(.unspecified).width }
-            return (width { $0 is any _ImageNodeMarker }, width { $0 is TextNode })
+            return (button.descendants(where: { $0 is any _ImageNodeMarker }).first.map(fullWidth), width { $0 is TextNode })
         }
         var look = _SwipeStripLook(rowHeight: rowHeight)
         look.hasPlainTitle = labels.contains { $0.icon == nil }
@@ -971,7 +980,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 look.width = max(look.iconWidth, titles)
             } else {
                 let widest = labels.map { ($0.icon ?? 0) + PlatformMetrics.swipePillTitleSpacing + ($0.title ?? 0) }.max() ?? 0
-                look.width = widest + 2 * PlatformMetrics.swipePillPadding + PlatformMetrics.swipePillCapsuleExtra
+                look.width = widest + 2 * PlatformMetrics.swipePillPadding
             }
         } else if labels.allSatisfy({ $0.icon == nil }) {
             look.width = (labels.compactMap(\.title).max() ?? 0) + 2 * PlatformMetrics.swipePillPadding
