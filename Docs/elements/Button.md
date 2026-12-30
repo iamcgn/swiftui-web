@@ -43,26 +43,30 @@ these, so `HeldControlTests` checks the emitted colours.
 | Bordered, `.accessoryBarAction`, an off button toggle | the ink at 43/255, up from 20 (light 235 → 212, dark 20 → 43); the label stays |
 | Bordered under a tint | the tint at 38/255, up from 13; the label stays |
 | Prominent, a button toggle that is on, a checked box | the ink at a tenth over the fill, under the label: (0, 123, 255) → (0, 111, 230) in light, (25, 136, 255) in dark |
-| An unchecked box | the ink at 48/255, up from 25 |
+| An unchecked box, an empty radio button | the ink at 48/255, up from 25 |
+| A selected radio button, a slider's fill, the selected segment | the ink at a tenth over the fill (the segment measured over the accent an active window gives it; ours is grey, as in the goldens' inactive window) |
+| Another segment | the ink at 43/255 over the track; the dividers beside it go |
+| A stepper | the half under the press at 43/255, up from 20, to the middle; the divider goes |
 | Borderless | the label's ink at 217/255, up from half |
 | Accessory bar | the bordered button's held fill and label |
 | Plain | the label at 75 %, whatever its colour |
 | Link, a `Link`, borderless under a tint | fitted per channel: 0.92 of it less 19.5 in light, 46 more in dark: (0, 104, 218) → (0, 76, 181), (65, 156, 255) → (111, 202, 255) |
 | A label's own colours | unchanged, except under `.plain` |
 
-Not measured: a destructive button (the press never reached it in the probe), glass, the switch,
-pop-up and menu buttons, iOS.
+Not measured: an on toggle under a tint while held or disabled, a prominent toggle under a tint, a destructive button (the press never reached it in the probe), glass, a slider's knob
+(the picture leaves its glass out), the switch (a press moved nothing in the probe), pop-up and
+menu buttons, a table's header, iOS.
 
 ## Link and accessory bar styles (macOS 27.0.1, `button/kinds`, `dark/button-kinds`)
 
 | Property | Value |
 |---|---|
 | Link | the label alone in the link blue, whatever the tint or role; half strength when disabled; an own colour stays |
-| Borderless | the label alone, the ink at half strength or the tint; disabled, the ink at 64/255 or the tint at half |
+| Borderless | the label alone, the ink at 128/255 (140/255 in dark) or the tint; disabled, the ink at 64/255 or the tint at half |
 | Accessory bar | a bordered button's size at every control size with nothing behind the borderless label; the tint changes nothing |
 | Accessory bar action | the bordered button |
 | Font | link and borderless: the font set around them, else 9 pt at mini, 11 at small, 13; the others always the control size's |
-| Button toggles | drawn in the style around them; on: bordered ones fill with the control accent, the borderless label takes the accent or the tint, the accessory bar's shows the ink at 32/255 behind a full-strength label, link and plain show no difference |
+| Button toggles | drawn in the style around them; on: bordered ones fill with the control accent, or under a tint with the tint at 38/255 (off 13/255) under a label in the tint; the borderless label takes the accent or the tint, or disabled a middle grey at 102/255; the accessory bar's shows the ink at 32/255 behind a full-strength label (17/255 disabled); link and plain show no difference; a prominent one is filled off as well, as a prominent button |
 
 ## Behaviour
 

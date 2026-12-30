@@ -1,4 +1,4 @@
-// What macOS's buttons, links and toggles draw while the pointer holds them down (macOS 27.0.1,
+// What macOS's buttons, links, toggles and other controls draw while the pointer holds them down (macOS 27.0.1,
 // Docs/elements/Button.md "Held"). The pixel limit can't see most of these, so the emitted colours
 // are tested.
 import Testing
@@ -74,6 +74,37 @@ import WebGraphics
         let green = Color(red: 0, green: 1, blue: 0)
         #expect(looks(Toggle(isOn: .constant(true)) { bar }.toggleStyle(.button).tint(green)).rest == [[0, 255, 0, 38], [0, 255, 0, 255]])
         #expect(looks(Toggle(isOn: .constant(false)) { bar }.toggleStyle(.button).tint(green)).rest == [[0, 255, 0, 13], [0, 255, 0, 255]])
+    }
+
+    /// The held half of a stepper and the bezel read 43/255 together, and the divider goes.
+    @Test func aStepperDarkensTheHeldHalf() {
+        for (dark, ink) in [(false, 0), (true, 255)] {
+            let look = looks(Stepper("", value: .constant(1)).labelsHidden(), dark: dark)
+            #expect(look.rest.count == 2 && look.rest[0] == [ink, ink, ink, 20])
+            #expect(look.held == [[ink, ink, ink, 20], [ink, ink, ink, 25]])
+            #expect(look.after == look.rest)
+        }
+    }
+
+    @Test func aSliderDarkensItsFill() {
+        let look = looks(Slider(value: .constant(0.5)).frame(width: 90))
+        #expect(look.held.count == look.rest.count + 1 && look.held[2] == [0, 0, 0, 26])
+        #expect(look.after == look.rest)
+    }
+
+    @Test func aHeldSegmentOrRadioButtonDarkens() {
+        func picker(_ selection: Int) -> some View { Picker("", selection: .constant(selection)) { Color.red.frame(width: 20, height: 10).tag(0) }.labelsHidden() }
+        for (dark, ink) in [(false, 0), (true, 255)] {
+            // Another segment, then the selected one, which keeps its fill under the tenth.
+            let other = looks(picker(1).pickerStyle(.segmented), dark: dark)
+            #expect(other.held.count == other.rest.count + 1 && other.held[1] == [ink, ink, ink, 43] && other.after == other.rest)
+            let selected = looks(picker(0).pickerStyle(.segmented), dark: dark)
+            #expect(selected.held.count == selected.rest.count + 1 && selected.held[2] == [ink, ink, ink, 26])
+            let radio = looks(picker(1).pickerStyle(.radioGroup), dark: dark)
+            #expect(radio.rest[0] == [ink, ink, ink, 25] && radio.held[0] == [ink, ink, ink, 48] && radio.after == radio.rest)
+            let on = looks(picker(0).pickerStyle(.radioGroup), dark: dark)
+            #expect(on.held.count == on.rest.count + 1 && on.held[1] == [ink, ink, ink, 26])
+        }
     }
 
     @Test func aDisabledControlStaysAsItIs() {

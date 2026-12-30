@@ -195,6 +195,7 @@ extension PlatformMetrics {
     package static var segmentPadding: CGFloat { current.segmentPadding }
     package static var segmentImagePadding: CGFloat { current.segmentImagePadding }
     package static var segmentedHeight: CGFloat { current.segmentedHeight }
+    package static var segmentedPressedFillAlpha: Double { current.segmentedPressedFillAlpha }
     package static var segmentedFill: Double { current.segmentedFill }
     package static var segmentedSelectedFill: Double { current.segmentedSelectedFill }
     package static var segmentedDisabledSelectedFill: Double { current.segmentedDisabledSelectedFill }
@@ -236,6 +237,7 @@ extension PlatformMetrics {
     package static var stepperRepeatDelay: Double { current.stepperRepeatDelay }
     package static var stepperRepeatInterval: Double { current.stepperRepeatInterval }
     package static var stepperCornerRadius: CGFloat { current.stepperCornerRadius }
+    package static var stepperPressedFill: Double { current.stepperPressedFill }
     package static var stepperFill: Double { current.stepperFill }
     package static var stepperDisabledFill: Double { current.stepperDisabledFill }
     package static var stepperChevronAlpha: Double { current.stepperChevronAlpha }

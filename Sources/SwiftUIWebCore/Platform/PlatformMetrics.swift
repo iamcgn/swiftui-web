@@ -282,6 +282,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var segmentPadding: CGFloat = 24                             // segment = widest option + 24 (macOS 26.2: 21)
     package var segmentImagePadding: CGFloat = 10                        // symbol-only options: widest + 10 (picker/palette, macOS 27.0.1: 26.5 pt segments)
     package var segmentedHeight: CGFloat = 24
+    package var segmentedPressedFillAlpha = 43.0 / 255               // a held segment, over the track
     package var segmentedFill = 20.0 / 255
     package var segmentedSelectedFill = 50.0 / 255
     package var segmentedDisabledSelectedFill = 35.0 / 255           // macOS, disabled: the selected segment reads this over the unchanged 20/255 track (button/disabled-more)
@@ -346,6 +347,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperRepeatDelay: Double = 0.5
     package var stepperRepeatInterval: Double = 0.1
     package var stepperCornerRadius: CGFloat = 5
+    package var stepperPressedFill = 43.0 / 255                      // the held half (macOS)
     package var stepperFill = 20.0 / 255
     package var stepperDisabledFill = 10.0 / 255
     package var stepperChevronAlpha = 127.0 / 255                        // (118) on the (235) bezel (stepper/basic, macOS 27.0.1)
