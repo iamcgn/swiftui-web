@@ -65,6 +65,16 @@ dark values already measured for the light twins' materials hold.
   1.6 %, the dark tints fitted: see UIView.md's table; the chrome material saturates its
   ground by 1.3 in the dark).
 
+## iOS 27 presentations and switches (2026-12-30)
+
+- The dim behind a sheet or alert is black at 48 % in the dark (20 % in the light); the tint
+  behind it turns grey: 112 on black, 155 on white.
+- A detented sheet and a popover raise the system backgrounds to their elevated values
+  (28 / 44 / 58) and are otherwise glass: see Presentation.md.
+- A disabled switch fades as one group; its off track is
+  (235, 235, 245) at 30 % (UISwitch.md).
+- A text field's border is white at 20 % (UITextField.md).
+
 Open: `traitCollectionDidChange` for `preferredContentSizeCategory` from the host, the
 `UITraitCollection(traitsFrom:)` composition of overrides on view controllers.
 

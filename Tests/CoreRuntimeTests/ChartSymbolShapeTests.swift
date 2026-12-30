@@ -88,5 +88,23 @@ import Charts
         AnyChartContent(erasing: point())._collect(into: &erased)
         #expect(erased.count == 1 && erased.first?.x == plain.first?.x && erased.first?.y == plain.first?.y)
     }
+
+    @Test func basicSymbolsHaveSwiftChartsOutlines() {
+        // `BasicChartSymbolShape.path(in:)` asked of Swift Charts for an 8 pt box (macOS 27.0.1).
+        func bounds(_ shape: BasicChartSymbolShape, _ rect: CGRect = CGRect(x: 0, y: 0, width: 8, height: 8)) -> CGRect { shape.path(in: rect).boundingRect }
+        func close(_ a: CGRect, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Bool {
+            abs(a.minX - x) < 0.01 && abs(a.minY - y) < 0.01 && abs(a.width - w) < 0.01 && abs(a.height - h) < 0.01
+        }
+        #expect(close(bounds(.square), 0.341, 0.341, 7.317, 7.317))
+        #expect(close(bounds(.triangle), -0.366, 0.087, 8.731, 7.825))
+        #expect(close(bounds(.diamond), -0.398, -0.398, 8.797, 8.797))
+        #expect(close(bounds(.pentagon), -0.340, -0.177, 8.681, 8.353))
+        #expect(close(bounds(.plus), -0.552, -0.552, 9.104, 9.104))
+        #expect(close(bounds(.cross), 0.056, 0.056, 7.889, 7.889))
+        #expect(close(bounds(.asterisk), -0.366, -0.664, 8.732, 9.328))
+        // A longer rectangle: the centred square.
+        #expect(close(bounds(.triangle, CGRect(x: 10, y: 20, width: 8, height: 16)), 9.634, 24.087, 8.731, 7.825))
+        #expect(close(bounds(.circle, CGRect(x: 10, y: 20, width: 8, height: 16)), 10, 24, 8, 8))
+    }
 }
 #endif

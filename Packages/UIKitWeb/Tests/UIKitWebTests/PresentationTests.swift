@@ -28,7 +28,7 @@ import UIKit
         root.present(alert, animated: false)
         scene.layout(in: CGSize(width: 320, height: 500))
         #expect(root.presentedViewController === alert)
-        #expect(alert.view.frame.width == 300)
+        #expect(alert.view.frame.width == 320)
         let semantics = scene.semanticsTree()
         let cancel = semantics.first { $0.label == "Cancel" }
         #expect(cancel != nil, "\(semantics.map(\.label))")
@@ -75,9 +75,9 @@ import UIKit
         alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak alert] _ in saved = alert?.textFields?.first?.text })
         root.present(alert, animated: false)
         scene.layout(in: CGSize(width: 320, height: 500))
-        #expect(alert.view.frame == CGRect(x: 10, y: 147, width: 300, height: 206))
+        #expect(alert.view.frame == CGRect(x: 0, y: 138.5, width: 320, height: 223))
         guard let field = alert.textFields?.first else { Issue.record("no field"); return }
-        #expect(field.convert(field.bounds, to: nil) == CGRect(x: 32.5, y: 238, width: 255, height: 20.5))
+        #expect(field.convert(field.bounds, to: nil) == CGRect(x: 30, y: 236.5, width: 260, height: 35))
         guard let node = scene.semanticsTree().first(where: { $0.textInput != nil }) else { Issue.record("no input"); return }
         #expect(node.textInput?.placeholder == "Name")
         scene.textField(node.identifier, focused: true)
@@ -122,7 +122,7 @@ import UIKit
         _ = scene.advanceFrame(elapsed: 0.6)
         #expect(!scene.isAnimating)
         #expect(sheet.view.transform == .identity)
-        #expect(sheet.view.frame.minY > 29 && sheet.view.frame.minY < 31)
+        #expect(sheet.view.frame.minY == 20)
     }
 
     /// A second presentation from a controller already presenting is refused, as UIKit refuses
@@ -201,7 +201,7 @@ import UIKit
         sheet.view.backgroundColor = .white
         root.present(sheet, animated: false)
         scene.layout(in: CGSize(width: 320, height: 500))
-        #expect(sheet.view.frame.minY > 29 && sheet.view.frame.minY < 31)
+        #expect(sheet.view.frame.minY == 20)
         scene.pointerDown(at: CGPoint(x: 160, y: 10), type: .touch, time: 1)
         scene.pointerUp(at: CGPoint(x: 160, y: 10), time: 1.1)
         #expect(root.presentedViewController == nil)

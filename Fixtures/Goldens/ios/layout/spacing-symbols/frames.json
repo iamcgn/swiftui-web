@@ -1,0 +1,255 @@
+{
+  "fixture" : "ios\/layout\/spacing-symbols",
+  "frames" : {
+    "circle13" : {
+      "height" : 15,
+      "width" : 15,
+      "x" : 168.25,
+      "y" : 66
+    },
+    "circle13Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 171.75,
+      "y" : 84
+    },
+    "circle17" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 189.25,
+      "y" : 66.5
+    },
+    "circle17Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 195.25,
+      "y" : 90
+    },
+    "circle20" : {
+      "height" : 23,
+      "width" : 23,
+      "x" : 215.25,
+      "y" : 67
+    },
+    "circle20Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 222.75,
+      "y" : 94
+    },
+    "circle28" : {
+      "height" : 33,
+      "width" : 33,
+      "x" : 244.25,
+      "y" : 68
+    },
+    "circle28Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 256.75,
+      "y" : 106
+    },
+    "circle34" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 283.25,
+      "y" : 69
+    },
+    "circle34Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 299.25,
+      "y" : 115
+    },
+    "empty" : {
+      "height" : 14,
+      "width" : 0,
+      "x" : 172.25,
+      "y" : 228
+    },
+    "emptyAcross" : {
+      "height" : 14,
+      "width" : 0,
+      "x" : 255.25,
+      "y" : 222
+    },
+    "emptyAcrossAfter" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 263.25,
+      "y" : 226
+    },
+    "emptyBelow" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 168.25,
+      "y" : 242
+    },
+    "emptyTexts" : {
+      "height" : 14,
+      "width" : 0,
+      "x" : 207.75,
+      "y" : 246.5
+    },
+    "emptyTextsBelow" : {
+      "height" : 24.5,
+      "width" : 39,
+      "x" : 188.25,
+      "y" : 262.5
+    },
+    "large" : {
+      "height" : 26,
+      "width" : 26,
+      "x" : 195.75,
+      "y" : 148
+    },
+    "largeBelow" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 204.75,
+      "y" : 180
+    },
+    "minus13" : {
+      "height" : 3.5,
+      "width" : 13.5,
+      "x" : 329.25,
+      "y" : 60
+    },
+    "minus13Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 332,
+      "y" : 60.5
+    },
+    "minus17" : {
+      "height" : 4.5,
+      "width" : 18,
+      "x" : 348.75,
+      "y" : 59
+    },
+    "minus17Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 353.75,
+      "y" : 59.5
+    },
+    "minus20" : {
+      "height" : 5,
+      "width" : 21.5,
+      "x" : 372.75,
+      "y" : 58
+    },
+    "minus20Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 379.5,
+      "y" : 58
+    },
+    "minus28" : {
+      "height" : 7.5,
+      "width" : 30,
+      "x" : 400.25,
+      "y" : 55.5
+    },
+    "minus28Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 411.25,
+      "y" : 55.5
+    },
+    "minus34" : {
+      "height" : 9,
+      "width" : 35.5,
+      "x" : 436.25,
+      "y" : 53.5
+    },
+    "minus34Below" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 450,
+      "y" : 53
+    },
+    "pair" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 308.75,
+      "y" : 157
+    },
+    "pairBelow" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 314.75,
+      "y" : 180.5
+    },
+    "position" : {
+      "height" : 7.76142919320381,
+      "width" : 40,
+      "x" : 283.25,
+      "y" : 261.30908203125
+    },
+    "positionBelow" : {
+      "height" : 24.5,
+      "width" : 39,
+      "x" : 283.75,
+      "y" : 277.5
+    },
+    "resizable" : {
+      "height" : 32,
+      "width" : 12,
+      "x" : 233.75,
+      "y" : 151
+    },
+    "resizableBelow" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 235.75,
+      "y" : 191
+    },
+    "row" : {
+      "height" : 20,
+      "width" : 36,
+      "x" : 342.25,
+      "y" : 145.5
+    },
+    "rowBelow" : {
+      "height" : 24.5,
+      "width" : 39,
+      "x" : 340.75,
+      "y" : 173.92948877554619
+    },
+    "small" : {
+      "height" : 15.5,
+      "width" : 15.5,
+      "x" : 168.25,
+      "y" : 143.5
+    },
+    "smallBelow" : {
+      "height" : 6,
+      "width" : 8,
+      "x" : 172,
+      "y" : 160.5
+    },
+    "stack" : {
+      "height" : 244,
+      "width" : 303.5,
+      "x" : 168.25,
+      "y" : 58
+    },
+    "texts" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 267.25,
+      "y" : 161.5
+    },
+    "textsBelow" : {
+      "height" : 24.5,
+      "width" : 39,
+      "x" : 257.75,
+      "y" : 181.5
+    }
+  },
+  "size" : {
+    "height" : 360,
+    "width" : 640
+  }
+}

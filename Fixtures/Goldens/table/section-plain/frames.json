@@ -1,0 +1,99 @@
+{
+  "fixture" : "table\/section-plain",
+  "frames" : {
+    "color1" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 37
+    },
+    "color2" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 128,
+      "y" : 109
+    },
+    "color3" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 181
+    },
+    "color4" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 133
+    },
+    "color5" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 205
+    },
+    "color6" : {
+      "height" : 16,
+      "width" : 38.5,
+      "x" : 128,
+      "y" : 157
+    },
+    "color7" : {
+      "height" : 16,
+      "width" : 23.5,
+      "x" : 128,
+      "y" : 277
+    },
+    "count1" : {
+      "height" : 16,
+      "width" : 8.5,
+      "x" : 240,
+      "y" : 37
+    },
+    "count2" : {
+      "height" : 16,
+      "width" : 14,
+      "x" : 240,
+      "y" : 109
+    },
+    "count3" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 240,
+      "y" : 181
+    },
+    "count4" : {
+      "height" : 16,
+      "width" : 14,
+      "x" : 240,
+      "y" : 133
+    },
+    "count5" : {
+      "height" : 16,
+      "width" : 8.5,
+      "x" : 240,
+      "y" : 205
+    },
+    "count6" : {
+      "height" : 16,
+      "width" : 16.5,
+      "x" : 240,
+      "y" : 157
+    },
+    "count7" : {
+      "height" : 16,
+      "width" : 8.5,
+      "x" : 240,
+      "y" : 277
+    },
+    "table" : {
+      "height" : 400,
+      "width" : 360,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 400,
+    "width" : 360
+  }
+}

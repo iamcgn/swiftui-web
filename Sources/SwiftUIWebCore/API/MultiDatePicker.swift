@@ -13,6 +13,7 @@ import Foundation
 /// and out of the selection instead of replacing it, rather than a calendar of its own.
 public struct MultiDatePicker<Label: View>: View {
     @Binding private var selection: Set<DateComponents>
+    @Environment(\.platformProfile) private var platform
     nonisolated(unsafe) private let label: Label
     private let lower: Date?
     /// The first moment past the bounds (exclusive).
@@ -49,8 +50,9 @@ public struct MultiDatePicker<Label: View>: View {
         _CalendarHost(date: anchor, binding: _DateBinding(days: _DaySelection($selection), anchor: anchor, minimum: lower, maximum: maximum))
     }
 
-    /// The last moment inside the bounds.
-    private var maximum: Date? { upper?.addingTimeInterval(-1) }
+    /// The last moment inside the bounds. On iOS the day the upper bound falls on can be chosen
+    /// and the calendar opens on it (ios/datepicker/multiple: up to 1 April opens on April).
+    private var maximum: Date? { platform.isIOS ? upper : upper?.addingTimeInterval(-1) }
 
     /// The day the calendar opens on: today, kept inside the bounds.
     private var anchor: Date {

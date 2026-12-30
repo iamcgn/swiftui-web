@@ -22,6 +22,13 @@ open class Options: NSObject, @unchecked Sendable {
     open var beforeSend: ((Event) -> Event?)?
     open var beforeBreadcrumb: ((Breadcrumb) -> Breadcrumb?)?
     open var onCrashedLastRun: ((Event) -> Void)?
+    /// Called before a span is sent, to change or drop it. The web records no spans, so it is only stored.
+    open var beforeSendSpan: ((any Span) -> (any Span)?)?
+    /// Called before a screenshot is attached to an event; false leaves it out. The web takes no
+    /// screenshots, so it is only stored.
+    open var beforeCaptureScreenshot: ((Event) -> Bool)?
+    /// Called before the view hierarchy is attached to an event; false leaves it out. Only stored.
+    open var beforeCaptureViewHierarchy: ((Event) -> Bool)?
     /// The share of events sent, from 0 to 1 (nil sends all).
     open var sampleRate: NSNumber? = 1
     open var enableAutoSessionTracking = true

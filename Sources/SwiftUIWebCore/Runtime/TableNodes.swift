@@ -2,8 +2,8 @@
 // dividers at the end of each 3 pt intercell gap, a bottom line), 24 pt rows from 33 with cells
 // 8 pt in and 4 down, alternating rounded bands running to the bottom, the selection band, and
 // sorting by header presses. The corners (sw-table): hidden headers start the rows 5 down, the
-// bordered style runs its columns from a 1 pt border to the other with 1 pt row separators and
-// no bands, an outline table indents its first column 10 pt for the disclosure chevrons and 16
+// bordered style runs its columns and its square bands from a 1 pt border to the other (1 pt row
+// separators without alternating bands), an outline table indents its first column 10 pt for the disclosure chevrons and 16
 // more per level, rows scroll when they do not fit (and columns sideways when they overflow),
 // header dividers drag the columns, and a secondary press opens the row's context menu.
 #if os(WASI)
@@ -59,6 +59,37 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         }
         for (key, node) in cells where kept[key] == nil { node.unmount() }
         cells = kept
+        measureRows()
+    }
+
+    /// Where every row starts below the first one's top, how tall it is and whether it is
+    /// banded (table/sections, macOS 27.0.1): a section's header row is 28 tall and stands 20
+    /// below the rows before it; the rows under a header band anew, the first one banded unless
+    /// the header is the table's first row; rows outside a section carry the bands on.
+    private var rowTops: [CGFloat] = []
+    private var rowHeights: [CGFloat] = []
+    private var rowBanded: [Bool] = []
+    private var rowsHeight: CGFloat = 0
+    /// Whether the first empty slot after the rows is banded.
+    private var tailBanded = false
+
+    private func measureRows() {
+        rowTops = []; rowHeights = []; rowBanded = []
+        var y: CGFloat = 0, banded = false
+        for (index, row) in view.rows.enumerated() {
+            if row.isHeader {
+                if index > 0 { y += PlatformMetrics.tableSectionSpacing }
+                rowTops.append(y); rowHeights.append(PlatformMetrics.tableSectionHeaderHeight); rowBanded.append(false)
+                y += PlatformMetrics.tableSectionHeaderHeight
+                banded = index > 0
+            } else {
+                rowTops.append(y); rowHeights.append(PlatformMetrics.tableRowHeight); rowBanded.append(banded)
+                y += PlatformMetrics.tableRowHeight
+                banded.toggle()
+            }
+        }
+        rowsHeight = y
+        tailBanded = banded
     }
 
     // MARK: Geometry
@@ -90,8 +121,7 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
     /// half points. Ideals that do not fit shrink by 15 pt in all, shared by the non-fixed columns,
     /// as long as the ideals themselves fit the width; otherwise the columns keep their ideals and
     /// overflow. A frame is a column's content: its pitch less the intercell spacing. The bordered
-    /// style has 1 pt margins and gives its surplus to all but the last column in whole points,
-    /// the remainder to the first (121, 120, 117 across 360). A dragged column keeps its pitch.
+    /// style has 1 pt margins and pitches of its own (`borderedPitches`). A dragged column keeps its pitch.
     package static func columnFrames(_ columns: [_TableColumnDescriptor], width: CGFloat, options: _TableOptions = _TableOptions(), overrides: [Int: CGFloat] = [:]) -> [CGRect] {
         let extra = PlatformMetrics.tableCellInset + PlatformMetrics.tableCellTrailingInset + PlatformMetrics.tableIntercellSpacing
         func half(_ value: CGFloat) -> CGFloat { (value * 2 + 0.5).rounded(.down) / 2 }
@@ -110,21 +140,21 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         }
         let leading = options.bordered ? PlatformMetrics.tableBorderedMargin : PlatformMetrics.tableLeadingMargin
         let trailing = options.bordered ? PlatformMetrics.tableBorderedMargin : PlatformMetrics.tableTrailingMargin
+        if options.bordered, overrides.isEmpty, let pitches = borderedPitches(columns, width: width - leading - trailing) {
+            return frames(pitches: pitches, leading: leading)
+        }
         var pitches = specs.map(\.ideal)
         let idealTotal = pitches.reduce(0, +)
         let available = width - leading - trailing
         if idealTotal <= available {
             var remaining = available - idealTotal
             var open = specs.indices.filter { specs[$0].max > specs[$0].ideal }
-            if options.bordered, open.count > 1 { open.removeLast() }
             while remaining > 0, !open.isEmpty {
-                let share = options.bordered ? (remaining / CGFloat(open.count)).rounded(.down) : half(remaining / CGFloat(open.count))
+                let share = half(remaining / CGFloat(open.count))
                 var next: [Int] = []
-                for (position, index) in open.enumerated() {
+                for index in open {
                     let room = specs[index].max - pitches[index]
-                    // The bordered style's whole-point remainder goes to the first columns.
-                    let want = options.bordered && position < Int(remaining - share * CGFloat(open.count)) ? share + 1 : share
-                    let grow = Swift.min(want, room)
+                    let grow = Swift.min(share, room)
                     pitches[index] += grow
                     remaining -= grow
                     if pitches[index] < specs[index].max { next.append(index) }
@@ -139,11 +169,54 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                 for index in shrinkable { pitches[index] = Swift.max(specs[index].min, pitches[index] - share) }
             }
         }
+        return frames(pitches: pitches, leading: leading)
+    }
+
+    private static func frames(pitches: [CGFloat], leading: CGFloat) -> [CGRect] {
         var x = leading
         return pitches.map { pitch in
             defer { x += pitch }
             return CGRect(x: x, y: 0, width: pitch - PlatformMetrics.tableIntercellSpacing, height: PlatformMetrics.tableHeaderHeight)
         }
+    }
+
+    /// The bordered style's pitches across `width`, or nil where its rule was not measured (no
+    /// automatic column, or no room for the others at their full width). Fitted to macOS 27.0.1's
+    /// NSTableView at 200 to 600 pt, one to six columns (Docs/elements/Table.md): a column is its
+    /// width plus 17, 15 at the leading edge and 14 at the trailing one. Fixed columns keep their
+    /// width, flexible ones take their maximum, and the automatic ones fill the rest, narrower
+    /// than their ideal too: the last takes what the rounding of the others leaves.
+    private static func borderedPitches(_ columns: [_TableColumnDescriptor], width: CGFloat) -> [CGFloat]? {
+        func halfDown(_ value: CGFloat) -> CGFloat { (value * 2).rounded(.down) / 2 }
+        func halfUp(_ value: CGFloat) -> CGFloat { (value * 2).rounded(.up) / 2 }
+        let count = columns.count
+        guard count > 1 else { return count == 1 && columns[0].width == .automatic ? [width] : nil }
+        let extra = columns.indices.map { PlatformMetrics.tableBorderedColumnExtra - ($0 == 0 ? 2 : $0 == count - 1 ? 3 : 0) }
+        var pitches: [CGFloat] = [], automatic: [Int] = []
+        for (index, column) in columns.enumerated() {
+            switch column.width {
+            case .fixed(let value): pitches.append(value + extra[index])
+            case .flexible(_, _, let max?) where max.isFinite: pitches.append(max + extra[index])
+            case .flexible: return nil
+            case .automatic: pitches.append(0); automatic.append(index)
+            }
+        }
+        guard let last = automatic.last else { return nil }
+        var remaining = width - pitches.reduce(0, +)
+        if automatic.count == count {
+            let share = halfDown(width / CGFloat(count)), middle = halfDown((width + 2) / CGFloat(count))
+            for index in automatic.dropLast() { pitches[index] = index == 0 ? share + 2 : index == 1 ? share + 1 : middle }
+            remaining -= pitches.reduce(0, +)
+        } else {
+            // Equal widths, the leading column's 3 more.
+            func lead(_ index: Int) -> CGFloat { index == 0 ? 3 : 0 }
+            let content = remaining - automatic.reduce(0) { $0 + extra[$1] + lead($1) }
+            let share = halfUp(content / CGFloat(automatic.count))
+            for index in automatic.dropLast() { pitches[index] = share + extra[index] + lead(index); remaining -= pitches[index] }
+        }
+        pitches[last] = remaining
+        guard automatic.allSatisfy({ pitches[$0] - extra[$0] >= PlatformMetrics.tableColumnMinWidth }) else { return nil }
+        return pitches
     }
 
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
@@ -165,7 +238,12 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
     /// A row's frame in the table's content space (unscrolled).
     package func rowFrame(_ index: Int) -> CGRect {
         let aligned = aligned
-        return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + CGFloat(index) * PlatformMetrics.tableRowHeight, width: aligned.width, height: PlatformMetrics.tableRowHeight)
+        guard index < rowTops.count else {
+            // The empty slots after the last row.
+            return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + rowsHeight + CGFloat(index - rowTops.count) * PlatformMetrics.tableRowHeight,
+                          width: aligned.width, height: PlatformMetrics.tableRowHeight)
+        }
+        return CGRect(x: aligned.minX, y: aligned.minY + rowsTop + rowTops[index], width: aligned.width, height: rowHeights[index])
     }
 
     /// A row's frame as shown: scrolled by the content offset.
@@ -181,7 +259,7 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
     /// The rows' total height and the columns' total width (for scrolling).
     private var contentSize: CGSize {
         CGSize(width: (columnFrames.last.map { $0.maxX } ?? 0) + trailingMargin,
-               height: rowsTop + CGFloat(view.rows.count) * PlatformMetrics.tableRowHeight)
+               height: rowsTop + rowsHeight)
     }
 
     private func clampOffset() {
@@ -195,6 +273,18 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         clampOffset()
         for (rowIndex, row) in view.rows.enumerated() {
             let rowFrame = visibleRowFrame(rowIndex)
+            if row.isHeader {
+                // The header's text starts where the first column's does, its baseline 18 down.
+                guard let cell = cells[CellKey(row: row.id, column: 0)] else { continue }
+                let x = aligned.minX - contentOffset.x + PlatformMetrics.tableSectionHeaderInset
+                let width = max(0, aligned.width - 2 * PlatformMetrics.tableSectionHeaderInset)
+                for node in cell.layoutChildren {
+                    let dimensions = node.dimensions(in: ProposedViewSize(width: width, height: nil))
+                    node.place(at: CGPoint(x: x, y: rowFrame.minY + PlatformMetrics.tableSectionHeaderBaseline - dimensions[VerticalAlignment.firstTextBaseline]),
+                               anchor: .topLeading, proposal: ProposedViewSize(width: width, height: dimensions.height), by: self)
+                }
+                continue
+            }
             for column in row.cells.indices where column < columnFrames.count {
                 guard let cell = cells[CellKey(row: row.id, column: column)] else { continue }
                 let columnFrame = visibleColumnFrame(column)
@@ -218,7 +308,15 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         }
     }
 
-    override package var paintedChildren: [ViewNode] { order.compactMap { cells[$0] }.flatMap(\.layoutChildren) }
+    override package var paintedChildren: [ViewNode] {
+        guard let paintedSelection else { return order.compactMap { cells[$0] }.flatMap(\.layoutChildren) }
+        return order.filter { (view.selection?.isSelected($0.row) ?? false) == paintedSelection }.compactMap { cells[$0] }.flatMap(\.layoutChildren)
+    }
+    /// While painting a focused table: whether the selected rows' cells are asked for, or the others'.
+    private var paintedSelection: Bool?
+    private func isSelected(_ index: Int) -> Bool { index < view.rows.count && (view.selection?.isSelected(view.rows[index].id) ?? false) }
+    /// The blue selection, as a focused macOS list's (not measured on iOS).
+    private var paintsFocusedSelection: Bool { PlatformMetrics.listSelectionFill == nil && runtime.focusedIdentifier == identifier && runtime.hostIsFocused }
     override package var structuralChildren: [ViewNode] { order.compactMap { cells[$0] } }
     override package var nodeDescription: String { "Table" }
     override package var clipsHitTesting: Bool { true }
@@ -239,26 +337,38 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
         let rowsArea = CGRect(x: bounds.minX, y: bounds.minY + headerHeight, width: bounds.width, height: max(0, bounds.height - headerHeight))
         list.withSavedState { list in
             list.append(.clipRect(rowsArea))
-            // Row bands: every second slot to the bottom, and the selected rows. The bordered
-            // style separates its rows with 1 pt lines instead.
-            let bandInset = PlatformMetrics.tableBandInset
+            // Row bands: every second slot to the bottom, and the selected rows, those next to
+            // each other as one band. The bordered style's run from border to border with square
+            // corners; without alternating bands it separates its rows with 1 pt lines instead.
+            let bandInset = options.bordered ? 1 : PlatformMetrics.tableBandInset
+            let bandRadius = options.bordered ? 0 : PlatformMetrics.tableBandCornerRadius
+            func band(_ rect: CGRect, _ color: RGBA) {
+                let rect = context.absoluteRect(rect.insetBy(dx: bandInset, dy: 0))
+                list.append(bandRadius == 0 ? .fillRect(rect, color) : .fillPath(Path(roundedRect: rect, cornerRadius: bandRadius, style: .continuous), color))
+            }
+            let selectionFill = paintsFocusedSelection ? environment._focusedSelectionFill : black(PlatformMetrics.tableSelectionAlpha)
+            var selectedBand: CGRect?
             var index = 0
             while visibleRowFrame(index).minY < aligned.maxY {
                 let rowFrame = visibleRowFrame(index)
-                if rowFrame.maxY <= aligned.minY + headerHeight { index += 1; continue }
-                let row = context.absoluteRect(rowFrame).insetBy(dx: bandInset, dy: 0)
-                let selected = index < view.rows.count && (view.selection?.isSelected(view.rows[index].id) ?? false)
-                if selected {
-                    list.append(.fillRRect(row, cornerRadius: PlatformMetrics.tableBandCornerRadius, black(PlatformMetrics.tableSelectionAlpha)))
-                } else if options.bands, index % 2 == 1 {
-                    list.append(.fillRRect(row, cornerRadius: PlatformMetrics.tableBandCornerRadius, black(PlatformMetrics.tableBandAlpha)))
+                if rowFrame.maxY <= aligned.minY + headerHeight, !isSelected(index) { index += 1; continue }
+                if isSelected(index) {
+                    if let open = selectedBand, abs(open.maxY - rowFrame.minY) < 0.01 {
+                        selectedBand = open.union(rowFrame)
+                    } else {
+                        if let open = selectedBand { band(open, selectionFill) }
+                        selectedBand = rowFrame
+                    }
+                } else if options.bands, index < rowBanded.count ? rowBanded[index] : ((index - rowBanded.count) % 2 == 0) == tailBanded {
+                    band(rowFrame, black(PlatformMetrics.tableBandAlpha))
                 }
-                if options.bordered, index < view.rows.count {
+                if options.bordered, !options.bands, index < view.rows.count, !view.rows[index].isHeader {
                     let separator = context.absoluteRect(CGRect(x: aligned.minX, y: rowFrame.maxY - 1, width: aligned.width, height: 1))
                     list.append(.fillRect(separator, black(PlatformMetrics.tableSeparatorAlpha)))
                 }
                 index += 1
             }
+            if let open = selectedBand { band(open, selectionFill) }
             // Outline chevrons: right for a collapsed group, down for an expanded one.
             if options.outline, !columnFrames.isEmpty {
                 for (index, row) in view.rows.enumerated() where row.hasChildren {
@@ -282,10 +392,19 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
                         chevron.addLine(to: CGPoint(x: box.minX, y: box.maxY))
                     }
                     list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: PlatformMetrics.tableChevronStroke, lineCap: .round, lineJoin: .round),
-                                            black(PlatformMetrics.tableOutlineChevronAlpha)))
+                                            paintsFocusedSelection && isSelected(index) ? RGBA(red: 1, green: 1, blue: 1, alpha: 1) : black(PlatformMetrics.tableOutlineChevronAlpha)))
                 }
             }
-            paintChildren(into: &list, context: context)
+            // A focused table's selected rows in white, after the others (cells do not overlap).
+            if paintsFocusedSelection {
+                paintedSelection = false
+                paintChildren(into: &list, context: context)
+                paintedSelection = true
+                _SelectionInk.painting(true) { paintChildren(into: &list, context: context) }
+                paintedSelection = nil
+            } else {
+                paintChildren(into: &list, context: context)
+            }
         }
         if headerHeight > 0 { paintHeader(into: &list, context: context, bounds: bounds) }
         if options.bordered {

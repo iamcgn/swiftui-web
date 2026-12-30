@@ -76,6 +76,7 @@ private struct FocusedSearchEquals: View {
 
 @Suite @MainActor struct SearchFocusedTests {
     private static let body = ResolvedFont(family: "system", size: 17, weight: .regular, italic: false, textStyle: .body, profile: "iOS")
+    private static let medium = ResolvedFont(family: "system", size: 17, weight: .medium, italic: false, textStyle: .body, weightOverridden: true, profile: "iOS")   // a search field's text
     private let size = CGSize(width: 320, height: 480)
 
     private func runtime<V: View>(_ view: V) -> Runtime {
@@ -85,6 +86,7 @@ private struct FocusedSearchEquals: View {
         var entries: [String: RecordedTextEngine.Entry] = [:]
         for word in ["Focus", "On", "Off", "Find", "Cancel"] {
             entries[RecordedTextEngine.key(font: Self.body, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
+            entries[RecordedTextEngine.key(font: Self.medium, width: nil, string: word)] = .init(width: 40, height: 24.5, firstBaseline: 18.5, lastBaseline: 18.5)
         }
         runtime.textEngine = RecordedTextEngine(entries: entries)
         runtime.mount(view)

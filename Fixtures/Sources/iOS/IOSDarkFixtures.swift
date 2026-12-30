@@ -216,5 +216,24 @@ public enum IOSDarkFixtures {
         }
     }.platform(.iOS).colorScheme(.dark)
 
-    public static let all: [Fixture] = [darkSliderThumb, darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
+    /// Progress views in the dark appearance (iOS 27.2): the bars and their tracks, the spinner's
+    /// spokes at each control size and tinted, and the labels.
+    public static let darkProgress = Fixture("ios/dark/progress", size: CGSize(width: 320, height: 300)) {
+        VStack(alignment: .leading, spacing: 12) {
+            ProgressView(value: 0.4).probe("bar")
+            ProgressView(value: 0.4).tint(.red).probe("tinted")
+            ProgressView(value: 0.4) { Text("Volume") } currentValueLabel: { Text("Volume") }.probe("valueLabel")
+            HStack(spacing: 12) {
+                ProgressView().probe("spinner")
+                ProgressView().tint(.red).probe("spinnerTinted")
+                ProgressView().controlSize(.small).probe("small")
+                ProgressView().controlSize(.large).probe("large")
+                ProgressView { Text("Volume") }.probe("spinnerLabelled")
+            }
+            .probe("row")
+        }
+        .probe("stack")
+    }.platform(.iOS).colorScheme(.dark)
+
+    public static let all: [Fixture] = [darkProgress, darkSliderThumb, darkFormControls, tint, darkTint, accent, darkAccent, systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation, darkNavigationScroll]
 }

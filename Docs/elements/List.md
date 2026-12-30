@@ -89,20 +89,50 @@ show a 22 pt red (255, 58, 62) disc with a white minus 17 in from the card's edg
 their content 40 in; rows with `onMove` show three grey (197, 197, 199) 21.5 × 1 lines 5 apart,
 18 from the card's trailing edge; other rows keep their place (measured on the simulator,
 Tier A exact, Tier C 0.9 %). A press on the disc reveals the row's Delete (2026-10-11): the
-content eases left by the cell's width, the minus turns a quarter turn into a bar, the Delete
+content eases left by the strip's width, the minus turns a quarter turn into a bar, the Delete
 button deletes and a press anywhere else shuts the row.
 
+### Swipe actions
+
 `swipeActions(edge:allowsFullSwipe:content:)`: a sideways drag on a row (iOS) shifts its content
-and reveals the edge's buttons, laid out outermost first, as full-height cells (74 pt minimum,
-16 pt of padding, red for the destructive role, else the tint or grey (142, 142, 147), white
-labels); past half the strip the row rests open, a press on a cell runs its button and closes
-the row, a press anywhere else closes it, and a drag past 60 % of the row runs the outermost
-action when `allowsFullSwipe`. A row of a `ForEach` with `onDelete` and no trailing actions gets
-a trailing Delete on iOS. On macOS a trackpad's sideways scroll over the row (the wheel's
-horizontal delta) past 30 pt opens the strip toward that edge and the other way shuts it
-(2026-10-11). A released row eases to rest or shut over a quarter second (ease-out; the list
-subscribes to frames meanwhile). The geometry, colours and easing are approximate: no golden
-can hold a swipe.
+and reveals the edge's buttons, laid out outermost first; past half the strip the row rests open,
+a press on a button runs it and closes the row, a press anywhere else closes it, and a drag past
+60 % of the row runs the outermost action when `allowsFullSwipe`. A row of a `ForEach` with
+`onDelete` and no trailing actions gets a trailing Delete on iOS. On macOS a trackpad's sideways
+scroll over the row (the wheel's horizontal delta) past 30 pt opens the strip toward that edge and
+the other way shuts it (2026-10-11). A released row eases to rest or shut over a quarter second
+(ease-out; the list subscribes to frames meanwhile).
+
+The opened row on iOS 27.2 (2026-12-29: real `List` rows on an iPhone SE simulator, swiped by
+synthesized touches; view frames, corner radii, fonts and screenshots read. The 11 standard rows
+were captured twice, pixel for pixel the same; the 38 others, of other heights and titles, once):
+
+- The buttons are pills of their own, 10 pt apart and from both ends of the strip, and the row
+  shifts by the strip's width.
+- The row turns into a grey slab, (229, 229, 234) or (44, 44, 46) in dark, over the list's ground,
+  rounded like a card (26) where it uncovers the pills; the separators at both its ends go. A plain
+  list does the same.
+- A pill is 4 pt short of the row above and below. With a title alone among the buttons it is at
+  most 80 high with 16 pt corners; otherwise it is a capsule at most 50 high.
+- Titles are 13 pt white with 12 on each side. Buttons of one kind share the widest one's width,
+  up to 100; past that each keeps its own. Icons with titles that share a width are 6 wider.
+- An icon alone is 60 wide, or 50 at its full height of 50. Symbols take their filled variant.
+- When every button has an icon and a title and the row leaves 30 pt for the icon's pill (a row
+  61 or 62 high), the title goes under the pill, 4 below it in the secondary label colour, and the
+  pill widens to the title.
+- Colours: the destructive role's red, else the tint, else (199, 199, 204), (72, 72, 74) in dark.
+
+These are read off Apple's views except the symbol's 18 pt, which is fitted to its drawn size. The
+harness cannot swipe, so there is no golden: `ListEditingTests` holds the strip's width and every
+pill of 18 of the rows. A one-off comparison on 2026-12-29 (iOS 27.2, not a test in the
+repository) put our native renders of the 49 rows within 0.12 % of the pixels of Apple's
+screenshots; 38 of the 49 were captured once, so nothing but that one picture backs them.
+`trash.fill` is a stand-in glyph without a filled shape. iOS 26 gets the same look: that is an
+assumption, not a measurement.
+
+Not measured: the pills while the finger is down or in a full swipe, the easing, right to left, a
+row with its own background, the last row of a card, the Delete that edit mode reveals, and macOS, where the
+strip keeps full-height cells (74 pt minimum, 16 pt of padding; approximate).
 
 Reordering (2026-10-11): the row being dragged is painted last, lifted — scaled by 1.02 about
 its centre under an 8 pt shadow at 18 % — at its drag offset, and the rows it has passed shift
@@ -127,7 +157,7 @@ circular spinner until the action returns. The spinner's growth is not measured.
 | Pinned header while scrolling | only the first header pins and it stays as the content scrolls under it; the second section's header scrolls up beneath the strip. The content keeps the 10 pt inset below its last row, so `scrollTo` at the end leaves it 10 above the bottom | `list/pinning` `scroll` |
 | iOS `listRowSpacing(12)`, `listSectionSpacing(30)` | rows become cards of their own, 12 apart, no separators; a section header sits the spacing plus its own 10 below the previous card (the default spacing is 17.5); a header-less card sits the spacing itself below the previous card (default 35) | `a2` (32, 128.25), `b1` (32, 258.75); `ios/list/sectionspacing` `s2` (32, 156.25), `s3` (32, 252.25) |
 | iOS `listSectionSpacing(.compact)` (iOS 27 simulator, 2026-10-11) | header-less cards 12 apart; a section header's text 16 below the previous card (27.5 by default) | `ios/list/compact` `c2` (32, 166.75), `c3` (32, 234.75) |
-| Focused selection (macOS 27, measured in a key window with the list first responder, 2026-10-11) | the selected row's band fills with the system's selected content colour (52, 122, 225), 8 pt corners, inset 10 like the grey band; the row's text paints white. An inactive window (the goldens') keeps the grey band. The runtime shows it while the list has keyboard focus and the host is focused (`Runtime.hostIsFocused`); dark mode unverified | `KeyboardTests.listArrowKeysMoveTheSelection` |
+| Focused selection (macOS 27.0.1, 2026-12-29; Docs/elements/Table.md) | the selected row's band fills with the system's selected content colour, (0, 100, 225) or in dark (0, 89, 209) (it was read as (52, 122, 225) on 2026-10-11), 8 pt continuous corners, inset 10 like the grey band; label colours turn white at their level's strength, explicit colours stay. An inactive window (the goldens') keeps the grey band. The runtime shows it while the list has keyboard focus and the host is focused (`Runtime.hostIsFocused`) | `KeyboardTests.listArrowKeysMoveTheSelection` |
 | Outline chevron presses (2026-10-11) | a press within 8 pt of the chevron's centre toggles the row; the rest of the row selects as any row | `ListLooksTests.outlineRowsDiscloseOnAPress` |
 
 Every row is laid out (no laziness: `pf-perf`). `listRowHoverEffect` and
@@ -383,7 +413,7 @@ list reports only the rows in view, so the frame test compares those.
 
 ## Not yet covered
 
-Hover highlight, the pinned header's gradient shadow, the focused selection in dark mode and
+Hover highlight, the pinned header's gradient shadow and
 the lifted reorder row's exact look. Rows are lazy since 2026-10-12 (pf-perf): a `ForEach` in
 a list creates rows a viewport ahead of the visible region, as a lazy stack's does
 (`Docs/elements/Performance.md`).

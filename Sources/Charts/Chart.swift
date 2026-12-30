@@ -511,59 +511,40 @@ struct _SymbolPath: Shape {
     func path(in rect: CGRect) -> Path { _symbolPath(symbol, in: rect) }
 }
 
-/// The symbols' outlines as Swift Charts draws them in an 8 pt box (measured from the legend
-/// of `charts/legend-scales`): the square a little inside the box with soft corners, the
-/// triangle and diamond a little outside it, and the cross, plus and asterisk of thick bars
-/// with soft ends.
+/// Swift Charts' own outlines of the symbols in a unit box (`BasicChartSymbolShape.path(in:)`
+/// asked for a 1 pt square, macOS 27.0.1, 2026-12-29; they scale with the box and sit in the
+/// centred square of a longer rectangle). Each element: 0 close, 1 move, 2 line, 3 curve (end,
+/// then the two control points).
+let _symbolUnitOutlines: [_SymbolShape: [(Int, [CGFloat])]] = [
+    .square: [(1, [0.166987, 0.957323]), (3, [0.042677, 0.833013, 0.098395, 0.957323, 0.042677, 0.901605]), (2, [0.042677, 0.166987]), (3, [0.166987, 0.042677, 0.042677, 0.098395, 0.098395, 0.042677]), (2, [0.833013, 0.042677]), (3, [0.957323, 0.166987, 0.901605, 0.042677, 0.957323, 0.098395]), (2, [0.957323, 0.833013]), (3, [0.833013, 0.957323, 0.957323, 0.901605, 0.901605, 0.957323]), (0, [])],
+    .triangle: [(1, [0.078678, 0.98909]), (3, [-0.028977, 0.802625, -0.016722, 0.98909, -0.076677, 0.885244]), (2, [0.392344, 0.072874]), (3, [0.607656, 0.072874, 0.440044, -0.009745, 0.559956, -0.009745]), (2, [1.028977, 0.802625]), (3, [0.921322, 0.98909, 1.076677, 0.885244, 1.016722, 0.98909]), (0, [])],
+    .diamond: [(1, [-0.013425, 0.5879]), (3, [-0.013425, 0.4121, -0.061927, 0.539399, -0.061927, 0.460601]), (2, [0.4121, -0.013425]), (3, [0.5879, -0.013425, 0.460601, -0.061927, 0.539399, -0.061927]), (2, [1.013425, 0.4121]), (3, [1.013425, 0.5879, 1.061927, 0.460601, 1.061927, 0.539399]), (2, [0.5879, 1.013425]), (3, [0.4121, 1.013425, 0.539399, 1.061927, 0.460601, 1.061927]), (0, [])],
+    .pentagon: [(1, [0.241519, 1.022066]), (3, [0.123294, 0.93617, 0.187685, 1.022066, 0.139929, 0.98737]), (2, [-0.036456, 0.444511]), (3, [0.008702, 0.305528, -0.053092, 0.393311, -0.034851, 0.337171]), (2, [0.426932, 0.001666]), (3, [0.573068, 0.001666, 0.470486, -0.029977, 0.529514, -0.029977]), (2, [0.991298, 0.305528]), (3, [1.036456, 0.444511, 1.034851, 0.337171, 1.053092, 0.393311]), (2, [0.876706, 0.93617]), (3, [0.758481, 1.022066, 0.860071, 0.98737, 0.812315, 1.022066]), (0, [])],
+    .plus: [(1, [0.687155, 0.687155]), (2, [0.687155, 0.944703]), (3, [0.562845, 1.069013, 0.687155, 1.013295, 0.631437, 1.069013]), (2, [0.437155, 1.069013]), (3, [0.312845, 0.944703, 0.368563, 1.069013, 0.312845, 1.013295]), (2, [0.312845, 0.687155]), (2, [0.055297, 0.687155]), (3, [-0.069013, 0.562845, -0.013295, 0.687155, -0.069013, 0.631437]), (2, [-0.069013, 0.437155]), (3, [0.055297, 0.312845, -0.069013, 0.368563, -0.013295, 0.312845]), (2, [0.312845, 0.312845]), (2, [0.312845, 0.055297]), (3, [0.437155, -0.069013, 0.312845, -0.013295, 0.368563, -0.069013]), (2, [0.562845, -0.069013]), (3, [0.687155, 0.055297, 0.631437, -0.069013, 0.687155, -0.013295]), (2, [0.687155, 0.312845]), (2, [0.944703, 0.312845]), (3, [1.069013, 0.437155, 1.013295, 0.312845, 1.069013, 0.368563]), (2, [1.069013, 0.562845]), (3, [0.944703, 0.687155, 1.069013, 0.631437, 1.013295, 0.687155]), (0, [])],
+    .cross: [(1, [0.5, 0.764677]), (2, [0.307997, 0.95668]), (3, [0.132196, 0.95668, 0.259496, 1.005181, 0.180698, 1.005181]), (2, [0.04332, 0.867804]), (3, [0.04332, 0.692003, -0.005181, 0.819302, -0.005181, 0.740504]), (2, [0.235323, 0.5]), (2, [0.04332, 0.307997]), (3, [0.04332, 0.132196, -0.005181, 0.259496, -0.005181, 0.180698]), (2, [0.132196, 0.04332]), (3, [0.307997, 0.04332, 0.180698, -0.005181, 0.259496, -0.005181]), (2, [0.5, 0.235323]), (2, [0.692003, 0.04332]), (3, [0.867804, 0.04332, 0.740504, -0.005181, 0.819302, -0.005181]), (2, [0.95668, 0.132196]), (3, [0.95668, 0.307997, 1.005181, 0.180698, 1.005181, 0.259496]), (2, [0.764677, 0.5]), (2, [0.95668, 0.692003]), (3, [0.95668, 0.867804, 1.005181, 0.740504, 1.005181, 0.819302]), (2, [0.867804, 0.95668]), (3, [0.692003, 0.95668, 0.819302, 1.005181, 0.740504, 1.005181]), (0, [])],
+    .asterisk: [(1, [0.64848, 0.757175]), (2, [0.64848, 0.991838]), (3, [0.55732, 1.082998, 0.64848, 1.042138, 0.60762, 1.082998]), (2, [0.44268, 1.082998]), (3, [0.35152, 0.991838, 0.39238, 1.082998, 0.35152, 1.042138]), (2, [0.35152, 0.757175]), (2, [0.148296, 0.874506]), (3, [0.023769, 0.841139, 0.104735, 0.899656, 0.048919, 0.884701]), (2, [-0.033551, 0.741858]), (3, [-0.000184, 0.617331, -0.058701, 0.698297, -0.043745, 0.642482]), (2, [0.20304, 0.5]), (2, [-0.000184, 0.382669]), (3, [-0.033551, 0.258142, -0.043745, 0.357518, -0.058701, 0.301703]), (2, [0.023769, 0.158861]), (3, [0.148296, 0.125494, 0.048919, 0.115299, 0.104735, 0.100344]), (2, [0.35152, 0.242825]), (2, [0.35152, 0.008162]), (3, [0.44268, -0.082998, 0.35152, -0.042138, 0.39238, -0.082998]), (2, [0.55732, -0.082998]), (3, [0.64848, 0.008162, 0.60762, -0.082998, 0.64848, -0.042138]), (2, [0.64848, 0.242825]), (2, [0.851704, 0.125494]), (3, [0.976231, 0.158861, 0.895265, 0.100344, 0.951081, 0.115299]), (2, [1.033551, 0.258142]), (3, [1.000184, 0.382669, 1.058701, 0.301703, 1.043745, 0.357518]), (2, [0.79696, 0.5]), (2, [1.000184, 0.617331]), (3, [1.033551, 0.741858, 1.043745, 0.642482, 1.058701, 0.698297]), (2, [0.976231, 0.841139]), (3, [0.851704, 0.874506, 0.951081, 0.884701, 0.895265, 0.899656]), (0, [])],
+]
+
+/// The symbols' outlines as Swift Charts draws them: its own paths, scaled to the centred
+/// square of `rect` (the square a little inside the box with soft corners, the triangle,
+/// diamond and pentagon a little outside it with soft corners, and the cross, plus and
+/// asterisk of thick bars with soft ends).
 func _symbolPath(_ symbol: _SymbolShape, in rect: CGRect) -> Path {
     var path = Path()
-    let c = CGPoint(x: rect.midX, y: rect.midY)
-    let r = min(rect.width, rect.height) / 2
-    /// A bar through the centre, `length` long and `thickness` thick, turned by `angle`.
-    func bar(length: CGFloat, thickness: CGFloat, angle: CGFloat) -> Path {
-        var bar = Path()
-        bar.addRoundedRect(in: CGRect(x: -length / 2, y: -thickness / 2, width: length, height: thickness), cornerSize: CGSize(width: r * 0.15, height: r * 0.15))
-        return bar.applying(CGAffineTransform(rotationAngle: angle)).applying(CGAffineTransform(translationX: c.x, y: c.y))
+    let side = min(rect.width, rect.height)
+    guard let outline = _symbolUnitOutlines[symbol] else {
+        path.addEllipse(in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side))
+        return path
     }
-    switch symbol {
-    case .circle: path.addEllipse(in: rect)
-    case .square:
-        let side = r * 1.875
-        path.addRoundedRect(in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side), cornerSize: CGSize(width: r * 0.25, height: r * 0.25))
-    case .triangle:
-        path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addLine(to: CGPoint(x: c.x + r * 1.125, y: c.y + r))
-        path.addLine(to: CGPoint(x: c.x - r * 1.125, y: c.y + r))
-        path.closeSubpath()
-    case .diamond:
-        let d = r * 1.125
-        path.move(to: CGPoint(x: c.x, y: c.y - d))
-        path.addLine(to: CGPoint(x: c.x + d, y: c.y))
-        path.addLine(to: CGPoint(x: c.x, y: c.y + d))
-        path.addLine(to: CGPoint(x: c.x - d, y: c.y))
-        path.closeSubpath()
-    case .cross:
-        // Two diagonal bars whose box is the symbol's.
-        let t = r * 0.625
-        let length = (2 * r - t) * 1.41421356 + t
-        for angle in [CGFloat.pi / 4, -CGFloat.pi / 4] { path.addPath(bar(length: length, thickness: t, angle: angle)) }
-    case .plus:
-        let t = r * 0.75
-        for angle in [CGFloat(0), .pi / 2] { path.addPath(bar(length: r * 2.25, thickness: t, angle: angle)) }
-    case .asterisk:
-        let t = r * 0.625
-        for i in 0..<3 { path.addPath(bar(length: r * 2.25, thickness: t, angle: .pi / 2 + CGFloat(i) * .pi / 3)) }
-    case .pentagon:
-        // 9 pt wide in the 8 pt box, its bounds centred on the box's centre (measured from the
-        // legend of `charts/line-symbols`).
-        let radius = r * 1.183
-        let middle = c.y + radius * 0.0955
-        for i in 0..<5 {
-            let angle = -CGFloat.pi / 2 + CGFloat(i) * 2 * .pi / 5
-            let p = CGPoint(x: c.x + radius * CGFloat(_cos(Double(angle))), y: middle + radius * CGFloat(_sin(Double(angle))))
-            if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+    let origin = CGPoint(x: rect.midX - side / 2, y: rect.midY - side / 2)
+    func point(_ v: [CGFloat], _ i: Int) -> CGPoint { CGPoint(x: origin.x + v[i] * side, y: origin.y + v[i + 1] * side) }
+    for (kind, v) in outline {
+        switch kind {
+        case 1: path.move(to: point(v, 0))
+        case 2: path.addLine(to: point(v, 0))
+        case 3: path.addCurve(to: point(v, 0), control1: point(v, 2), control2: point(v, 4))
+        default: path.closeSubpath()
         }
-        path.closeSubpath()
     }
     return path
 }
@@ -603,12 +584,11 @@ package struct _ChartPainter {
     /// The plot's frame in the chart, found by `paint()`.
     private(set) var plot: CGRect = .zero
 
-    /// A grid line's own colour and width: black at 26 %, half a point wide, as a tick's. On a
+    /// A grid line's and a tick's own colour and width: the tertiary label (black at 26 % on a
+    /// Mac, (60, 60, 67) at 30 % on an iPhone, white at 25 % and (235, 235, 245) at 30 % in the dark), half a point wide, as a tick's. On a
     /// whole point it covers two pixels at 13 % each, which reads as a 1 pt line at 13 %; a third
     /// of a point off it covers one pixel at 22 % and the next at 4 % (`charts/sideways-bands`).
-    static let gridColor = Color.primary.opacity(0.305)
-    /// A tick's own colour: black at 26 % in the light appearance (`charts/tick-forms`).
-    static let tickColor = Color.primary.opacity(0.305)
+    var gridColor: Color { HierarchicalShapeStyle.tertiary.color(foreground: nil, isIOS: phone) }
 
     func label(_ text: String) -> Text { Text(text).font(labelFont).foregroundStyle(Color.secondary) }
 
@@ -957,7 +937,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: plot.minY))
                 line.addLine(to: CGPoint(x: x, y: plot.maxY + below))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: true, custom: part.stroke ?? configuration.xAxis.marks?.first?.stroke))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: gridStroke(dashed: true, custom: part.stroke ?? configuration.xAxis.marks?.first?.stroke))
             }
         }
         if configuration.yAxis.visibility != .hidden {
@@ -975,7 +955,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: extended && geometry.yAxisLeading ? 0 : plot.minX, y: y))
                 line.addLine(to: CGPoint(x: extended && !geometry.yAxisLeading ? size.width : plot.maxX, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: gridStroke(dashed: false, custom: part.stroke ?? configuration.yAxis.marks?.first?.stroke))
             }
         }
     }
@@ -1022,7 +1002,7 @@ package struct _ChartPainter {
                 // (`charts/band-label-options`).
                 var style = stroke(part, dashed: true)
                 if part.stroke == nil { style.dashPhase = plot.height.truncatingRemainder(dividingBy: 2 * gridDash) }
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: style)
+                context.stroke(line, with: .color(part.color ?? gridColor), style: style)
             }
         }
         if configuration.yAxis.visibility != .hidden, configuration.yAxis.marks?.first != nil {
@@ -1053,7 +1033,7 @@ package struct _ChartPainter {
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
                 line.addLine(to: CGPoint(x: geometry.yAxisLeading ? start - length : start + length, y: y))
-                context.stroke(line, with: .color(part.color ?? Self.tickColor), style: stroke(part, dashed: false))
+                context.stroke(line, with: .color(part.color ?? gridColor), style: stroke(part, dashed: false))
             }
         }
     }
@@ -1274,16 +1254,24 @@ package struct _ChartPainter {
         return .color(_ChartModel.defaultColor(in: context.environment))
     }
 
-    /// Runs a mark's drawing with the mark's opacity, shadow, blur and, for a mark with a
-    /// frame, its clip shape (measured, `charts/mark-effects`).
+    /// Runs a mark's drawing with the mark's opacity, its shadows and blurs in the order they
+    /// were asked for and, for a mark with a frame, its clip shape (measured,
+    /// `charts/mark-effects`, `charts/mark-shadows`: the mark is cut and faded first, so its
+    /// shadow is that of what is left, as faint, and seen through it).
     private func withOpacity(_ r: _MarkRecord, frame: CGRect? = nil, _ body: (GraphicsContext) -> Void) {
-        guard r.opacity < 1 || r.shadow != nil || r.blur > 0 || (r.clipShape != nil && frame != nil) else { return body(context) }
-        var changed = context
-        if r.opacity < 1 { changed.opacity *= r.opacity }
-        if let shadow = r.shadow { changed.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
-        if r.blur > 0 { changed.addFilter(.blur(radius: r.blur)) }
-        if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
-        body(changed)
+        guard r.opacity < 1 || !r.effects.isEmpty || (r.clipShape != nil && frame != nil) else { return body(context) }
+        func plain(_ context: GraphicsContext) {
+            var changed = context
+            if r.opacity < 1 { changed.opacity *= r.opacity }
+            if let clip = r.clipShape, let frame { changed.clip(to: clip(frame), style: FillStyle(eoFill: r.clipsEvenOdd)) }
+            body(changed)
+        }
+        guard !r.effects.isEmpty else { return plain(context) }
+        context.recorder.drawsChart = true
+        var layer = context
+        // A context's last filter is the innermost, a mark's last modifier the outermost.
+        for effect in r.effects.reversed() { layer.addFilter(effect) }
+        layer.drawLayer { plain($0) }
     }
 
     /// Fills a mark's outline with its style: across the outline's own box, or across the
@@ -2050,15 +2038,15 @@ package func _sectorRadius(_ dimension: MarkDimension, full: CGFloat, automatic:
 
 /// The ring segment between two radii and two angles (clockwise on screen), with each edge
 /// moved in by `inset` points, so two neighbours with the same inset sit twice it apart (as in
-/// Apple's charts, where an inset of 1.5 leaves a 3-point gap); a whole turn without an inset
-/// is the ring itself.
+/// Apple's charts, where an inset of 1.5 leaves a 3-point gap); a whole turn is the ring itself,
+/// whatever its inset or corners.
 package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat = 0) -> Path {
     if cornerRadius > 0, let rounded = _roundedSectorPath(center: center, inner: inner, outer: outer, start: start, end: end, inset: inset, cornerRadius: cornerRadius) {
         return rounded
     }
     var path = Path()
     let sweep = end - start
-    if inset <= 0, sweep >= 2 * .pi - 1e-9 {
+    if sweep >= 2 * .pi - 1e-9 {
         path.addEllipse(in: CGRect(x: center.x - outer, y: center.y - outer, width: 2 * outer, height: 2 * outer))
         if inner > 0 { path.addEllipse(in: CGRect(x: center.x - inner, y: center.y - inner, width: 2 * inner, height: 2 * inner)) }
         return path
@@ -2071,13 +2059,24 @@ package func _sectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start:
     if inner > 0, sweep > 2 * innerTrim {
         path.addRelativeArc(center: center, radius: inner, startAngle: .radians(end - innerTrim), delta: .radians(-(sweep - 2 * innerTrim)))
     } else {
-        // The edges meet before the centre: at the point the inset away from each edge.
-        let mid = (start + end) / 2
-        let distance = sweep < .pi ? edge / Swift.max(_sin(sweep / 2), 1e-9) : 0
-        path.addLine(to: CGPoint(x: center.x + CGFloat(distance * _cos(mid)), y: center.y + CGFloat(distance * _sin(mid))))
+        _addSectorTip(to: &path, center: center, start: start, end: end, edge: edge)
     }
     path.closeSubpath()
     return path
+}
+
+/// The tip of a sector without a hole, from its end edge to its start edge: where the two edges
+/// moved in by `edge` meet, or, past half a turn, an arc of that radius round the centre
+/// between them (measured on macOS 27.0.1: gaps of 3 to 120 degrees all end `edge` short of
+/// the centre; `charts/sector-tips`).
+private func _addSectorTip(to path: inout Path, center: CGPoint, start: Double, end: Double, edge: Double) {
+    let sweep = end - start
+    if sweep > .pi, edge > 0 {
+        path.addRelativeArc(center: center, radius: CGFloat(edge), startAngle: .radians(end - .pi / 2), delta: .radians(.pi - sweep))
+    } else {
+        let mid = (start + end) / 2, distance = edge / Swift.max(_sin(sweep / 2), 1e-9)
+        path.addLine(to: CGPoint(x: center.x + CGFloat(distance * _cos(mid)), y: center.y + CGFloat(distance * _sin(mid))))
+    }
 }
 
 /// The inset of a sector's edges: what was asked, up to a twentieth of the outer radius, so
@@ -2096,7 +2095,7 @@ package func _sectorInset(_ inset: CGFloat, outer: CGFloat) -> Double {
 package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat, start: Double, end: Double, inset: CGFloat, cornerRadius: CGFloat) -> Path? {
     let sweep = end - start
     let edge = _sectorInset(inset, outer: outer)
-    guard sweep < 2 * .pi - 1e-9 || edge > 0, sweep > 0, outer > 0 else { return nil }
+    guard sweep < 2 * .pi - 1e-9, sweep > 0, outer > 0 else { return nil }
     let ring = Double(outer - inner)
     /// How far round from an edge a corner's centre sits, for a centre `distance` from the
     /// chart's: the angle at which it is the radius (and the inset) away from the edge.
@@ -2153,9 +2152,7 @@ package func _roundedSectorPath(center: CGPoint, inner: CGFloat, outer: CGFloat,
             }
         }
     } else {
-        let mid = (start + end) / 2
-        let distance = sweep < .pi && edge > 0 ? edge / Swift.max(_sin(sweep / 2), 1e-9) : 0
-        path.addLine(to: point(distance, mid))
+        _addSectorTip(to: &path, center: center, start: start, end: end, edge: edge)
     }
     path.closeSubpath()
     return path

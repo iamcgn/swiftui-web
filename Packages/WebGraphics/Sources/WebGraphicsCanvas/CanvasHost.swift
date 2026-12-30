@@ -1908,7 +1908,8 @@ public final class CanvasSceneHost {
         }
         if previous == nil || previous?.font != info.font || previous?.lineHeight != info.lineHeight
             || previous?.firstBaseline != info.firstBaseline || previous?.textRect.height != info.textRect.height
-            || previous?.isSecure != info.isSecure || previous?.isEnabled != info.isEnabled || previous?.inputType != info.inputType {
+            || previous?.isSecure != info.isSecure || previous?.isEnabled != info.isEnabled || previous?.inputType != info.inputType
+            || previous?.textAlignment != info.textAlignment {
             let style = element.style.object!
             style.font = .string(DisplayListEncoder.cssFont(info.font))
             if info.isMultiline {
@@ -1919,6 +1920,8 @@ public final class CanvasSceneHost {
             } else {
                 style.lineHeight = .string("\(info.textRect.height)px")
                 element.type = .string(info.isSecure ? "password" : (info.inputType ?? "text"))
+                // The caret's place under a press follows the text as painted.
+                style.textAlign = .string(info.textAlignment == 0 ? "left" : info.textAlignment == 1 ? "right" : "center")
             }
             element.disabled = .boolean(!info.isEnabled)
         }

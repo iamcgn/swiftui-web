@@ -112,13 +112,6 @@ public struct GridLayout: Layout, Sendable {
 
     public func updateCache(_ cache: inout Cache, subviews: Subviews) {}
 
-    /// The grid's spacing preferences: its cells' together.
-    public func spacing(subviews: Subviews, cache: inout Cache) -> ViewSpacing {
-        var spacing = ViewSpacing.zero
-        for subview in subviews { spacing.formUnion(subview.spacing) }
-        return spacing
-    }
-
     public func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                                   subviews: Subviews, cache: inout Cache) -> CGFloat? {
         nil
@@ -171,6 +164,14 @@ public struct GridLayout: Layout, Sendable {
         flush()
         let columns = _GridPlanner.resolveColumns(&rows)
         return (rows, columns)
+    }
+
+    /// The grid's spacing preferences: its outer cells' (`Grid`'s own).
+    public func spacing(subviews: Subviews, cache: inout Cache) -> ViewSpacing {
+        MainActor.assumeIsolated {
+            let (rows, columns) = rows(subviews)
+            return _GridPlanner.spacing(rows: rows, columns: columns)
+        }
     }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {

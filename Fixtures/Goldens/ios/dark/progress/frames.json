@@ -1,0 +1,69 @@
+{
+  "fixture" : "ios\/dark\/progress",
+  "frames" : {
+    "bar" : {
+      "height" : 4,
+      "width" : 320,
+      "x" : 0,
+      "y" : 74.535255612226905
+    },
+    "large" : {
+      "height" : 37,
+      "width" : 37,
+      "x" : 90,
+      "y" : 180.5
+    },
+    "row" : {
+      "height" : 52.929488775546162,
+      "width" : 196,
+      "x" : 0,
+      "y" : 172.5352556122269
+    },
+    "small" : {
+      "height" : 14,
+      "width" : 14,
+      "x" : 64,
+      "y" : 192
+    },
+    "spinner" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 0,
+      "y" : 189
+    },
+    "spinnerLabelled" : {
+      "height" : 52.929488775546162,
+      "width" : 57,
+      "x" : 139,
+      "y" : 172.5352556122269
+    },
+    "spinnerTinted" : {
+      "height" : 20,
+      "width" : 20,
+      "x" : 32,
+      "y" : 189
+    },
+    "stack" : {
+      "height" : 150.92948877554619,
+      "width" : 320,
+      "x" : 0,
+      "y" : 74.535255612226905
+    },
+    "tinted" : {
+      "height" : 4,
+      "width" : 320,
+      "x" : 0,
+      "y" : 90.535255612226905
+    },
+    "valueLabel" : {
+      "height" : 54,
+      "width" : 320,
+      "x" : 0,
+      "y" : 106.5352556122269
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

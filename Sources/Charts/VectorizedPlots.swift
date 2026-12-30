@@ -145,6 +145,7 @@ extension VectorizedChartContent {
     public func foregroundStyle(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
         let label = value.label
         return _vectorized { element, record in
+            guard record.takes(.style) else { return }
             record.seriesLabel = label
             let plotted = value.plottable(element).plotValue
             record.series = plotted.seriesName
@@ -154,29 +155,30 @@ extension VectorizedChartContent {
 
     /// Colours each mark with the style its element gives.
     public func foregroundStyle(_ keyPath: KeyPath<DataElement, some ShapeStyle>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.style = AnyShapeStyle(element[keyPath: keyPath]) }
+        _vectorized { element, record in if record.takes(.style) { record.style = AnyShapeStyle(element[keyPath: keyPath]) } }
     }
 
     public func opacity(_ keyPath: KeyPath<DataElement, CGFloat>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.opacity *= Double(element[keyPath: keyPath]) }
+        _vectorized { element, record in if record.takes(.opacity) { record.opacity = Double(element[keyPath: keyPath]) } }
     }
 
     public func lineStyle(_ keyPath: KeyPath<DataElement, StrokeStyle>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.lineStyle = element[keyPath: keyPath] }
+        _vectorized { element, record in if record.takes(.lineStyle) { record.lineStyle = element[keyPath: keyPath] } }
     }
 
     /// Line styles by a category, as `lineStyle(by:)`.
     public func lineStyle(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.styleSeries = value.plottable(element).plotValue.seriesName }
+        _vectorized { element, record in if record.takes(.lineStyle) { record.styleSeries = value.plottable(element).plotValue.seriesName } }
     }
 
     /// Dodges marks that share a band by their element's category.
     public func position(by value: PlottableProjection<DataElement, some Plottable>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.dodge = value.plottable(element).plotValue.seriesName; record.dodgeSpan = span; record.positioned = true }
+        _vectorized { element, record in if record.takes(.position) { record.dodge = value.plottable(element).plotValue.seriesName; record.dodgeSpan = span; record.positioned = true } }
     }
 
     public func symbol(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
         _vectorized { element, record in
+            guard record.takes(.symbol) else { return }
             record.symbolSeries = value.plottable(element).plotValue.seriesName
             if record.kind == .line, record.symbolSize == nil { record.symbolSize = _defaultSymbolArea }
         }
@@ -184,11 +186,12 @@ extension VectorizedChartContent {
 
     /// Each symbol's area in square points, read from its element.
     public func symbolSize(_ keyPath: KeyPath<DataElement, CGFloat>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.symbolSize = element[keyPath: keyPath] }
+        _vectorized { element, record in if record.takes(.symbolSize) { record.symbolSize = element[keyPath: keyPath] } }
     }
 
     public func symbolSize(_ keyPath: KeyPath<DataElement, CGSize>) -> some VectorizedChartContent<DataElement> {
         _vectorized { element, record in
+            guard record.takes(.symbolSize) else { return }
             let size = element[keyPath: keyPath]
             record.symbolSize = size.width * size.height * .pi / 4
         }
@@ -196,7 +199,7 @@ extension VectorizedChartContent {
 
     /// Symbol sizes by a value, as `symbolSize(by:)`.
     public func symbolSize(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.sizeValue = value.plottable(element).plotValue }
+        _vectorized { element, record in if record.takes(.symbolSize) { record.sizeValue = value.plottable(element).plotValue } }
     }
 
     /// Leaves out of what assistive technology reads each mark whose element says so.

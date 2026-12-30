@@ -399,9 +399,10 @@ package struct _CircularProgress {
     package init(configuration: ProgressViewStyleConfiguration) { self.configuration = configuration }
 }
 
-/// macOS (progress/sizes): a small progress view's label is 11 pt unless a font is set.
+/// macOS (progress/sizes, progress/size-labels): a small progress view's label is 11 pt and a mini one's 9 pt, unless a font is set.
 @MainActor private func _progressLabelFont(_ size: ControlSize, _ font: Font?) -> Font? {
     if font == nil, size == .small, let small = PlatformMetrics.progressSmallLabelSize { return .system(size: small) }
+    if font == nil, size == .mini, let mini = PlatformMetrics.progressMiniLabelSize { return .system(size: mini) }
     return font
 }
 

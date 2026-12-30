@@ -23,6 +23,45 @@ extension ViewModifier {
     }
 }
 
+/// Node for a modifier that is another way to write a view: `EmptyModifier`, which is the content
+/// itself, and a `concat` of two modifiers, which is one applied after the other.
+@MainActor
+package final class RewrittenModifierNode<Content: View, Modifier: ViewModifier, Rewritten: View>: TypedNode<ModifiedContent<Content, Modifier>> {
+    package private(set) var child: TypedNode<Rewritten>!
+    private let rewrite: (ModifiedContent<Content, Modifier>) -> Rewritten
+
+    init(_ context: _NodeContext<ModifiedContent<Content, Modifier>>, _ rewrite: @escaping (ModifiedContent<Content, Modifier>) -> Rewritten) {
+        self.rewrite = rewrite
+        super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
+        child = Rewritten._makeNode(_NodeContext(view: rewrite(context.view), parent: self, environment: context.environment))
+    }
+
+    override package func update(view: ModifiedContent<Content, Modifier>, environment: EnvironmentValues, force: Bool) {
+        self.view = view
+        self.environment = environment
+        clearNeedsUpdate()
+        child.update(view: rewrite(view), environment: environment, force: force)
+    }
+
+    override package var structuralChildren: [ViewNode] { [child] }
+    override package var layoutChildren: [ViewNode] { child.layoutChildren }
+    override package var nodeDescription: String { "Modifier<\(_shortTypeName(Modifier.self))>" }
+}
+
+extension EmptyModifier {
+    @MainActor
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, EmptyModifier>>) -> TypedNode<ModifiedContent<Content, EmptyModifier>> {
+        RewrittenModifierNode(context) { $0.content }
+    }
+}
+
+extension ModifiedContent where Content: ViewModifier, Modifier: ViewModifier {
+    @MainActor
+    public static func _makeNode<Base: View>(_ context: _NodeContext<ModifiedContent<Base, ModifiedContent<Content, Modifier>>>) -> TypedNode<ModifiedContent<Base, ModifiedContent<Content, Modifier>>> {
+        RewrittenModifierNode(context) { $0.content.modifier($0.modifier.content).modifier($0.modifier.modifier) }
+    }
+}
+
 /// Type-erased access to a modifier host's content, used by `_ViewModifier_Content` nodes.
 @MainActor
 package protocol _ModifierContentProvider: AnyObject {

@@ -1,0 +1,45 @@
+{
+  "fixture" : "ios\/textfield\/long",
+  "frames" : {
+    "disabled" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 179
+    },
+    "plain" : {
+      "height" : 26,
+      "width" : 150,
+      "x" : 85,
+      "y" : 49
+    },
+    "prompt" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 133
+    },
+    "rounded" : {
+      "height" : 34,
+      "width" : 150,
+      "x" : 85,
+      "y" : 87
+    },
+    "stack" : {
+      "height" : 202,
+      "width" : 150,
+      "x" : 85,
+      "y" : 49
+    },
+    "trailing" : {
+      "height" : 26,
+      "width" : 150,
+      "x" : 85,
+      "y" : 225
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

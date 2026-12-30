@@ -361,6 +361,8 @@ public struct UnitCurve: Hashable, Sendable {
     package enum Kind: Hashable, Sendable {
         case linear
         case bezier(Double, Double, Double, Double)
+        /// A quarter circle: 0 easing in, 1 out, 2 in and out, 3 the inverse of in and out.
+        case circular(Int)
     }
     package let kind: Kind
 
@@ -368,9 +370,13 @@ public struct UnitCurve: Hashable, Sendable {
     public static let easeIn = UnitCurve(kind: .bezier(0.42, 0, 1, 1))
     public static let easeOut = UnitCurve(kind: .bezier(0, 0, 0.58, 1))
     public static let easeInOut = UnitCurve(kind: .bezier(0.42, 0, 0.58, 1))
-    public static let circularEaseIn = UnitCurve(kind: .bezier(0.55, 0, 1, 0.45))
-    public static let circularEaseOut = UnitCurve(kind: .bezier(0, 0.55, 0.45, 1))
-    public static let circularEaseInOut = UnitCurve(kind: .bezier(0.85, 0, 0.15, 1))
+    /// The circular curves are arcs of a circle, not Béziers: easing in is `1 - sqrt(1 - t²)`
+    /// (0.134 at a half, velocity `t / sqrt(1 - t²)`, infinite at the end), easing out its
+    /// mirror, and in-and-out the two at half size (asked of SwiftUI at seven points each,
+    /// macOS 27.0.1).
+    public static let circularEaseIn = UnitCurve(kind: .circular(0))
+    public static let circularEaseOut = UnitCurve(kind: .circular(1))
+    public static let circularEaseInOut = UnitCurve(kind: .circular(2))
 
     public static func bezier(startControlPoint: UnitPoint, endControlPoint: UnitPoint) -> UnitCurve {
         UnitCurve(kind: .bezier(startControlPoint.x, startControlPoint.y, endControlPoint.x, endControlPoint.y))
@@ -382,6 +388,15 @@ public struct UnitCurve: Hashable, Sendable {
         case .linear: return min(1, max(0, progress))
         case .bezier(let x1, let y1, let x2, let y2):
             return Animation.timingCurve(x1, y1, x2, y2, duration: 1).value(at: min(1, max(0, progress)))
+        case .circular(let form):
+            let t = min(1, max(0, progress))
+            func arc(_ u: Double) -> Double { 1 - (max(1 - u * u, 0)).squareRoot() }
+            switch form {
+            case 0: return arc(t)
+            case 1: return 1 - arc(1 - t)
+            case 2: return t < 0.5 ? arc(2 * t) / 2 : 1 - arc(2 - 2 * t) / 2
+            default: return t < 0.5 ? (1 - arc(1 - 2 * t)) / 2 : 1 - (1 - arc(2 * t - 1)) / 2
+            }
         }
     }
 
@@ -401,6 +416,15 @@ public struct UnitCurve: Hashable, Sendable {
             let dx = Self.slope(t, x1, x2), dy = Self.slope(t, y1, y2)
             if abs(dx) < 1e-12 { return dy == 0 ? 0 : (dy > 0 ? .infinity : -.infinity) }
             return dy / dx
+        case .circular(let form):
+            let t = min(1, max(0, progress))
+            func slope(_ u: Double) -> Double { u >= 1 ? .infinity : u / (1 - u * u).squareRoot() }
+            switch form {
+            case 0: return slope(t)
+            case 1: return slope(1 - t)
+            case 2: return t < 0.5 ? slope(2 * t) : t > 0.5 ? slope(2 - 2 * t) : .infinity
+            default: return t < 0.5 ? slope(1 - 2 * t) : slope(2 * t - 1)
+            }
         }
     }
 
@@ -409,6 +433,7 @@ public struct UnitCurve: Hashable, Sendable {
         switch kind {
         case .linear: return .linear
         case .bezier(let x1, let y1, let x2, let y2): return UnitCurve(kind: .bezier(y1, x1, y2, x2))
+        case .circular(let form): return UnitCurve(kind: .circular([1, 0, 3, 2][min(max(form, 0), 3)]))
         }
     }
 

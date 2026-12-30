@@ -76,12 +76,22 @@ text field, into the binding, so the searchable view's body filters on it.
 | Navigation placement | leading, after the window buttons (x 96 with the traffic lights; this bar has none, so 8) |
 | Title | after the leading items, bold, in the same row |
 | Groups | `ToolbarItemGroup { One; Two }` produces two separate platters |
-| Title font | 15 pt semibold (`_NSToolbarTitleField`) |
+| Title font | 15 pt semibold (`_NSToolbarTitleField`), baseline 31.5 from the bar's top (macOS 27.0.1, 2026-12-29) |
+| Subtitle (`navigationSubtitle`, 2026-12-29) | the title drops to 13 pt bold at 24, the subtitle under it is 11 pt regular in the secondary label colour at 38; both truncate at the tail, and an empty subtitle is none |
+| Title's leading edge (2026-12-29) | 16 into its area, 12 after a leading item's platter (it was 16 here) |
+| Which title, which subtitle (2026-12-29) | the innermost title and the outermost subtitle, the first among siblings; of a stack's top screen, whose missing title falls back to the one below and whose missing subtitle does not; of a split view's detail, never its sidebar |
 | Search field | a 36 pt platter at the trailing end after a flexible space, 264 pt wide in a 600 pt window (36.5–325 allowed), 13 pt text, the magnifier 10 pt in |
 
 The measurement comes from an on-screen window (the window server composites the toolbar; a
 `cacheDisplay` capture holds only the content view), so no golden can include the bar:
 `toolbar/basic` records the content alone and hosts without chrome match it.
+
+The 2026-12-29 rows were read from the views of a window that was never shown or activated
+(`NSHostingView` with `sceneBridgingOptions`), twice with the same result, and `ToolbarTests` hold
+them. Not measured: the title's distance from a split view's sidebar (Apple left 32 after the toggle
+in the probe, whose sidebar was collapsed; ours leaves 16), and a window without a toolbar, whose
+title bar reads "Inbox – 3 unread" and which our chrome does not draw. The document's title is still
+the last `navigationTitle` applied.
 
 ## Verification (2026-09-04)
 
@@ -183,10 +193,9 @@ The rim is drawn as a half-point stroke whose alpha runs from 65/255 at the caps
 18/255 over the flat part; the fill is a vertical gradient (244 to 251.5 at 58 %). The highlight
 line inside the rim is not drawn.
 
-Held: a cancellation action's title is medium on iOS 27.2 too (the `ios/sheet/nav` golden's
-"Dismiss" has 1.8 pt stems and its glass is 97.5 wide), but it stays regular here: the iOS
-text metrics record that string at the regular weight only, and regenerating that file needs
-the user's approval. The new fixtures use strings already recorded at the medium weight.
+A cancellation action's title is medium like every other bar button's (the `ios/sheet/nav`
+goldens' "Dismiss" has 1.8 pt stems and its glass is 97.5 wide). It was held at regular until
+the iOS text metrics recorded "Dismiss" and "Save" at the medium weight (2026-12-28).
 
 Groups and neighbours (`ios/nav/toolbar-groups`, iOS 27.2, two identical captures, 2026-12-27):
 
@@ -212,6 +221,17 @@ does not fit between the groups, and the glass while pressed.
 For the symbol table: iOS 27.2's `gear` at this scale is 24.5 wide and a different drawing from
 ours (23.5), and the group's spacing implies it is 6 pt wider than `plus` (ours: 3.5); bar
 symbols are drawn heavier than ours (the plus's stroke about 2 pt against 1.5).
+
+Since the symbol table took iOS 27's sizes (2026-12-28, #1321) a plus at the large scale is
+22.5 wide here and a gear 28.5, and a group's cells had become 1 pt too narrow each. Apple's
+cells are 37 for a plus and 43 for a gear in every capture (`ios/nav/toolbar-items`: the capsule
+199.5 to 304.5; `-large`: three pluses 53 apart, the capsule from 152.5), so the padding either
+side of a symbol in a shared capsule is 7.25, not 6.75. A principal item's width is taken up
+to whole points before it is centred (`ios/nav/toolbar-principal`: the 66.5 pt title's ink
+starts at 127.5, as the inline title's does; it was 128).
+Tier C: `ios/nav/toolbar-large` 0.26 % to 0.14 %, `-groups` 0.42 % to 0.27 %, `-confirm` 0.19 %
+to 0.11 %, `-items` 0.58 % to 0.49 %, `-principal` 0.65 % to 0.42 %, `ios/nav/rtl-toolbar`
+0.54 % to 0.49 %.
 
 Tier C: `ios/nav/toolbar-items` 1.97 % to 0.58 %, `ios/nav/toolbar-principal` 1.05 % to 0.64 %,
 `ios/nav/toolbar-large` 0.35 % to 0.15 %, `ios/sheet/nav` and `ios/sheet/nav-titled` 0.02 % to

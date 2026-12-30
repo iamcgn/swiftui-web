@@ -1,0 +1,51 @@
+{
+  "fixture" : "datepicker\/values",
+  "frames" : {
+    "field" : {
+      "height" : 21,
+      "width" : 180,
+      "x" : 77.75,
+      "y" : 167
+    },
+    "fieldOnes" : {
+      "height" : 21,
+      "width" : 179.5,
+      "x" : 77.75,
+      "y" : 200
+    },
+    "midnight" : {
+      "height" : 20,
+      "width" : 203,
+      "x" : 77.75,
+      "y" : 103
+    },
+    "mixed" : {
+      "height" : 20,
+      "width" : 204.5,
+      "x" : 77.75,
+      "y" : 39
+    },
+    "ones" : {
+      "height" : 20,
+      "width" : 196.5,
+      "x" : 77.75,
+      "y" : 71
+    },
+    "stack" : {
+      "height" : 222,
+      "width" : 244.5,
+      "x" : 57.75,
+      "y" : 19
+    },
+    "time" : {
+      "height" : 20,
+      "width" : 118,
+      "x" : 77.75,
+      "y" : 135
+    }
+  },
+  "size" : {
+    "height" : 260,
+    "width" : 360
+  }
+}

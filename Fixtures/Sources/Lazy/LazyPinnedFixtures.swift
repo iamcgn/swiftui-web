@@ -571,5 +571,48 @@ public enum LazyPinnedFixtures {
     }
     public static let iOSFractional = Fixture("ios/lazy/fractional", size: fractional.size) { fractional.content() }.platform(.iOS)
 
-    public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections, gridAdaptiveUnbounded, fractional, iOSFractional]
+    /// What a lazy stack or grid does with its offer (`lazy/offers`), each in a bordered box.
+    /// Row 0: a lazy column narrower than its children, leading, centred and trailing, and one
+    /// offered nothing (`fixedSize`) whose first child is the narrow one, then the wide one.
+    /// Row 1: the same as lazy rows. Row 2: lazy stacks inside plain stacks beside a colour, a
+    /// lazy grid sharing a row with a colour and with fixed boxes, a circle offered one length.
+    public static let offers = Fixture("lazy/offers", size: CGSize(width: 480, height: 340)) {
+        VStack(spacing: 26) {
+            HStack(spacing: 34) {
+                LazyVStack(alignment: .leading, spacing: 4) { Color.red.frame(width: 20, height: 10).probe("a1"); Color.blue.frame(width: 50, height: 10).probe("a2") }.probe("a").frame(width: 30).border(.black)
+                LazyVStack(spacing: 4) { Color.red.frame(width: 20, height: 10).probe("b1"); Color.blue.frame(width: 50, height: 10).probe("b2") }.probe("b").frame(width: 30).border(.black)
+                LazyVStack(alignment: .trailing, spacing: 4) { Color.red.frame(width: 20, height: 10).probe("c1"); Color.blue.frame(width: 50, height: 10).probe("c2") }.probe("c").frame(width: 30).border(.black)
+                LazyVStack(spacing: 4) { Color.red.frame(width: 20, height: 10).probe("d1"); Color.blue.frame(width: 50, height: 10).probe("d2"); Color.green.frame(height: 6).probe("d3") }.fixedSize().probe("d").border(.black)
+                LazyVStack(spacing: 4) { Color.blue.frame(width: 50, height: 10).probe("e1"); Color.red.frame(width: 20, height: 10).probe("e2"); Color.green.frame(height: 6).probe("e3") }.fixedSize().probe("e").border(.black)
+            }
+            HStack(spacing: 34) {
+                LazyHStack(alignment: .top, spacing: 4) { Color.red.frame(width: 10, height: 20).probe("f1"); Color.blue.frame(width: 10, height: 50).probe("f2") }.probe("f").frame(height: 30).border(.black)
+                LazyHStack(spacing: 4) { Color.red.frame(width: 10, height: 20).probe("g1"); Color.blue.frame(width: 10, height: 50).probe("g2") }.probe("g").frame(height: 30).border(.black)
+                LazyHStack(alignment: .bottom, spacing: 4) { Color.red.frame(width: 10, height: 20).probe("h1"); Color.blue.frame(width: 10, height: 50).probe("h2") }.probe("h").frame(height: 30).border(.black)
+                LazyHStack(spacing: 4) { Color.red.frame(width: 10, height: 20).probe("i1"); Color.blue.frame(width: 10, height: 50).probe("i2"); Color.green.frame(width: 6).probe("i3") }.fixedSize().probe("i").border(.black)
+            }
+            HStack(spacing: 24) {
+                VStack(spacing: 0) {
+                    LazyHStack(spacing: 4) { Color.red.frame(width: 10, height: 10).probe("j1"); Color.blue.frame(width: 10, height: 30).probe("j2") }.probe("j")
+                    Color.green.probe("jBeside")
+                }.frame(width: 40, height: 60).border(.black)
+                HStack(spacing: 0) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) { Color.red.frame(width: 10, height: 8).probe("k1"); Color.blue.frame(width: 10, height: 8).probe("k2") }.probe("k")
+                    Color.green.probe("kBeside")
+                }.frame(width: 90, height: 40).border(.black)
+                HStack(spacing: 0) {
+                    LazyVGrid(columns: [GridItem(.fixed(20)), GridItem(.fixed(20))]) { Color.red.frame(height: 8).probe("l1"); Color.blue.frame(height: 8).probe("l2") }.probe("l")
+                    Color.green.frame(width: 10, height: 10).probe("lBeside")
+                    Color.orange.frame(width: 10, height: 10).probe("lLast")
+                }.frame(width: 150, height: 30).border(.black).probe("lRow")
+                Circle().fill(.purple).probe("circle").fixedSize(horizontal: false, vertical: true).probe("circleBox").frame(width: 36).border(.black)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `lazy/offers` on iOS.
+    public static let iOSOffers = Fixture("ios/lazy/offers", size: offers.size) { offers.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [offers, iOSOffers, pinnedHeaders, pinnedFooters, pinnedBoth, pinnedPush, pinnedPushHeaders, pinnedPushForms, laziness, gridSections, gridAlignment, gridTracks, hgridTracks, gridLeftovers, gridUnbounded, gridUnboundedSections, gridAdaptiveUnbounded, fractional, iOSFractional]
 }

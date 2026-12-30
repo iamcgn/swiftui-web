@@ -8,7 +8,7 @@ let _meshScript: String = #"""
 // textures) and copied into the page's canvas; without WebGL2, a painter's-algorithm drawing.
 window.__swiftuiwebMesh = (function () {
   'use strict';
-  const MAX_LIGHTS = 8, MATERIAL = 18;
+  const MAX_LIGHTS = 8, MATERIAL = 18, LIGHT = 15;
   const config = window.__swiftuiwebMeshConfig || {};
   const forced2D = config.mode === '2d' || /[?&]mesh=2d\b/.test(location.search);
   let canvas = null, gl = null, failed = false, frame = 0;
@@ -47,8 +47,23 @@ uniform float u_alpha, u_lit, u_tex;
 uniform sampler2D u_s;
 uniform int u_nl;
 uniform vec4 u_lc[${MAX_LIGHTS}];
-uniform vec3 u_lp[${MAX_LIGHTS}], u_ld[${MAX_LIGHTS}];
+uniform vec3 u_lp[${MAX_LIGHTS}], u_ld[${MAX_LIGHTS}], u_la[${MAX_LIGHTS}];
+uniform vec2 u_lk[${MAX_LIGHTS}];
 out vec4 o;
+// How much of positional light k reaches a point d away along l (unit, towards the light):
+// its attenuation, then its spot cone (MeshRendering.swift's reach).
+float reach(int k, float d, vec3 l) {
+  float amount = 1.0;
+  vec3 a = u_la[k];
+  if (a.y > a.x) amount = pow(clamp((a.y - d) / (a.y - a.x), 0.0, 1.0), a.z);
+  vec2 c = u_lk[k];
+  if (c.y > -1.5) {
+    float along = dot(-l, u_ld[k]);
+    if (c.x > c.y) amount *= clamp((along - c.y) / (c.x - c.y), 0.0, 1.0);
+    else if (along < c.y) amount = 0.0;
+  }
+  return amount;
+}
 void main() {
   vec4 base = u_diffuse;
   if (u_tex > 0.5) base *= texture(u_s, v_uv);
@@ -60,7 +75,12 @@ void main() {
     for (int k = 0; k < ${MAX_LIGHTS}; k++) {
       if (k >= u_nl) break;
       float t = u_lc[k].w, amount = 1.0;
-      if (t > 1.5) amount = max(0.0, dot(n, normalize(u_lp[k] - v_world)));
+      if (t > 1.5) {
+        vec3 tl = u_lp[k] - v_world;
+        float d = length(tl);
+        vec3 l = d > 1e-6 ? tl / d : vec3(0.0);
+        amount = max(0.0, dot(n, l)) * reach(k, d, l);
+      }
       else if (t > 0.5) amount = max(0.0, dot(n, -u_ld[k]));
       L += u_lc[k].rgb * amount;
     }
@@ -91,7 +111,7 @@ void main() {
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
       loc = {};
-      for (const name of ['u_model', 'u_view', 'u_proj', 'u_ortho', 'u_diffuse', 'u_emis', 'u_mult', 'u_alpha', 'u_lit', 'u_tex', 'u_s', 'u_nl', 'u_lc', 'u_lp', 'u_ld']) {
+      for (const name of ['u_model', 'u_view', 'u_proj', 'u_ortho', 'u_diffuse', 'u_emis', 'u_mult', 'u_alpha', 'u_lit', 'u_tex', 'u_s', 'u_nl', 'u_lc', 'u_lp', 'u_ld', 'u_la', 'u_lk']) {
         loc[name] = gl.getUniformLocation(prog, name);
       }
       const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -104,6 +124,19 @@ void main() {
     return gl;
   }
 
+  // How much of positional light l reaches a point d away along (x, y, z), the unit vector
+  // towards the light: its attenuation, then its spot cone (MeshRendering.swift's reach).
+  function reach(l, d, x, y, z) {
+    let amount = 1;
+    if (l[11] > l[10]) amount = Math.pow(Math.min(1, Math.max(0, (l[11] - d) / (l[11] - l[10]))), l[12]);
+    if (l[14] > -1.5) {
+      const along = -(x * l[7] + y * l[8] + z * l[9]);
+      if (l[13] > l[14]) amount *= Math.min(1, Math.max(0, (along - l[14]) / (l[13] - l[14])));
+      else if (along < l[14]) amount = 0;
+    }
+    return amount;
+  }
+
   // The payload's header and its mesh records, without touching the GPU.
   function header(buf, i) {
     const h = { ortho: buf[i + 1] === 1, focal: buf[i + 2], near: buf[i + 3], far: buf[i + 4], eye: [buf[i + 5], buf[i + 6], buf[i + 7]] };
@@ -111,7 +144,7 @@ void main() {
     h.view = buf.subarray(p, p + 16); p += 16;
     const nl = buf[p++];
     h.lights = [];
-    for (let k = 0; k < nl; k++, p += 10) h.lights.push(buf.subarray(p, p + 10));
+    for (let k = 0; k < nl; k++, p += LIGHT) h.lights.push(buf.subarray(p, p + LIGHT));
     h.meshCount = buf[p++];
     h.start = p;
     return h;
@@ -208,13 +241,16 @@ void main() {
     else gl.uniform4f(loc.u_proj, sx, sy, (f + n) / (f - n), -2 * f * n / (f - n));
     gl.uniform1f(loc.u_ortho, hd.ortho ? 1 : 0);
     const lc = new Float32Array(MAX_LIGHTS * 4), lp = new Float32Array(MAX_LIGHTS * 3), ld = new Float32Array(MAX_LIGHTS * 3);
+    const la = new Float32Array(MAX_LIGHTS * 3), lk = new Float32Array(MAX_LIGHTS * 2).fill(-2);
     const nl = Math.min(hd.lights.length, MAX_LIGHTS);
     for (let k = 0; k < nl; k++) {
       const l = hd.lights[k];
       lc.set([l[1], l[2], l[3], l[0]], k * 4); lp.set([l[4], l[5], l[6]], k * 3); ld.set([l[7], l[8], l[9]], k * 3);
+      la.set([l[10], l[11], l[12]], k * 3); lk.set([l[13], l[14]], k * 2);
     }
     gl.uniform1i(loc.u_nl, nl);
     gl.uniform4fv(loc.u_lc, lc); gl.uniform3fv(loc.u_lp, lp); gl.uniform3fv(loc.u_ld, ld);
+    gl.uniform3fv(loc.u_la, la); gl.uniform2fv(loc.u_lk, lk);
     gl.uniform1i(loc.u_s, 0);
     gl.activeTexture(gl.TEXTURE0);
     const v = hd.view;
@@ -367,7 +403,7 @@ void main() {
               if (l[0] === 1) amount = Math.max(0, -(nrm[0] * l[7] + nrm[1] * l[8] + nrm[2] * l[9]));
               else if (l[0] === 2) {
                 const dx = l[4] - center[0], dy = l[5] - center[1], dz = l[6] - center[2], dl = Math.hypot(dx, dy, dz) || 1;
-                amount = Math.max(0, (nrm[0] * dx + nrm[1] * dy + nrm[2] * dz) / dl);
+                amount = Math.max(0, (nrm[0] * dx + nrm[1] * dy + nrm[2] * dz) / dl) * reach(l, dl, dx / dl, dy / dl, dz / dl);
               }
               lr += l[1] * amount; lg += l[2] * amount; lb += l[3] * amount;
             }

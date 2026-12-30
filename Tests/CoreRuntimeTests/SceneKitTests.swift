@@ -13,6 +13,63 @@ import SwiftUIWebHeadless
         close(a.x, b.x, tolerance) && close(a.y, b.y, tolerance) && close(a.z, b.z, tolerance)
     }
 
+    /// An omni light fades between its attenuation start and end distances along its falloff
+    /// curve, and a spot light is full inside its inner cone, gone outside its outer cone and
+    /// fades between; the scene's lights carry both into the frame.
+    @Test func lightsFadeWithDistanceAndOutsideTheirCone() {
+        let down = SCNVector3(0, -1, 0)
+        var omni = _FrameLight(type: .omni, color: (1, 1, 1), position: SCNVector3(0, 0, 0), direction: down)
+        #expect(omni.reach(distance: 100, toLight: SCNVector3(0, 1, 0)) == 1)   // no attenuation by default
+        omni.attenuation = (2, 6, 2)
+        #expect(omni.reach(distance: 1, toLight: SCNVector3(0, 1, 0)) == 1)
+        #expect(abs(omni.reach(distance: 4, toLight: SCNVector3(0, 1, 0)) - 0.25) < 1e-9)   // half way, squared
+        #expect(omni.reach(distance: 7, toLight: SCNVector3(0, 1, 0)) == 0)
+        omni.attenuation = (2, 6, 1)
+        #expect(abs(omni.reach(distance: 5, toLight: SCNVector3(0, 1, 0)) - 0.25) < 1e-9)   // linear
+
+        // A spot pointing down with a 20° inner and 60° outer cone (half angles 10° and 30°).
+        let cos10 = _cos(10 * Double.pi / 180), cos30 = _cos(30 * Double.pi / 180), cos20 = _cos(20 * Double.pi / 180)
+        let spot = _FrameLight(type: .spot, color: (1, 1, 1), position: SCNVector3(0, 0, 0), direction: down,
+                               cone: (cos10, cos30))
+        func from(_ degrees: Double) -> SCNVector3 {   // from a point below, `degrees` off the axis, towards the light
+            let r = degrees * .pi / 180
+            return SCNVector3(Float(-_sin(r)), Float(_cos(r)), 0)
+        }
+        #expect(abs(spot.reach(distance: 3, toLight: from(5)) - 1) < 1e-6)
+        #expect(spot.reach(distance: 3, toLight: from(40)) == 0)
+        #expect(abs(spot.reach(distance: 3, toLight: from(20)) - (cos20 - cos30) / (cos10 - cos30)) < 1e-5)
+
+        // Gathered from a scene: the spot's cone from its angles, its attenuation; a
+        // directional light has neither.
+        let scene = SCNScene()
+        let light = SCNLight()
+        light.type = .spot
+        light.spotInnerAngle = 20
+        light.spotOuterAngle = 60
+        light.attenuationStartDistance = 1
+        light.attenuationEndDistance = 9
+        light.attenuationFalloffExponent = 1
+        let lamp = SCNNode()
+        lamp.light = light
+        scene.rootNode.addChildNode(lamp)
+        let sun = SCNNode()
+        sun.light = SCNLight()
+        sun.light?.type = .directional
+        scene.rootNode.addChildNode(sun)
+        let view = SCNView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        view.scene = scene
+        let projection = _Projection(view: SCNMatrix4Identity, eye: SCNVector3(0, 0, 10), forward: SCNVector3(0, 0, -1),
+                                     orthographic: false, focal: 100, size: CGSize(width: 100, height: 100), near: 1, far: 100)
+        let lights = view.frameLights(scene, projection: projection, time: 0)
+        #expect(lights.count == 2)
+        let gathered = lights.first { $0.type == .spot }
+        #expect(gathered?.attenuation.start == 1 && gathered?.attenuation.end == 9 && gathered?.attenuation.falloff == 1)
+        #expect(abs((gathered?.cone?.inner ?? 0) - cos10) < 1e-9 && abs((gathered?.cone?.outer ?? 0) - cos30) < 1e-9)
+        #expect(lights.first { $0.type == .directional }?.cone == nil)
+        // The mesh payload carries the five after the direction.
+        #expect(gathered?.reachValues.count == 5 && lights.first { $0.type == .directional }.map { Array($0.reachValues.suffix(2)) } == [-2, -2])
+    }
+
     @Test func matricesApplyTheLeftOneFirst() {
         let translate = SCNMatrix4MakeTranslation(1, 2, 3)
         let rotate = SCNMatrix4MakeRotation(.pi / 2, 0, 0, 1)

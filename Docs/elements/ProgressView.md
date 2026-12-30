@@ -110,6 +110,39 @@ Two captures, identical. 20 probes exact; pixels 6.97 % → 0.12 %.
   small ring 23.5 wide), a large one's the regular 13 pt. Ours applies it when no font is set.
   The mini label is not measured and keeps the environment's font.
 
+## macOS labels by size, sizes offered nothing, dark (macOS 27.0.1, 2026-12-28)
+
+Three fixtures, two identical captures each.
+
+- `progress/size-labels` (6 probes exact, 4.61 % → 0.18 %): a mini view's label is 9 pt (11 tall;
+  "Loading" over a mini bar is 23 tall, "Ring" under a mini ring 20 wide), a large one's the
+  regular 13 pt; a small bar's value label stays 13 pt (label 14 + row 12 + value 16 = 42).
+- `progress/ideal-sizes` (5 probes exact, 0.02 %): under `fixedSize()` a bar is 0 wide (a
+  labelled bar as wide as its label, 48.5), and a `List` 0 × 0. Ours had a 100 pt bar and a
+  200 pt list. The list's answer is only changed when both axes are offered nothing, on macOS.
+- Measured in the same session and **not applied**: a `Slider` under `fixedSize()` is 30 wide
+  and a 13 pt `TextEditor` 0 × 12. Ours keeps 100 and 100 × 100, because our stacks share width
+  from those values: applying Apple's moved `slider/basic`, `texteditor/sizing` and the two
+  `disabled-inputs` fixtures. The linear gauge's width offered nothing is not measured (100).
+- `dark/progress` (9 probes exact, 0.03 %): the ring, the small ring, the full ring, both
+  spinners and the bars in the dark appearance; ours already matched.
+
+## iOS dark (iOS 27.2, `ios/dark/progress`, 2026-12-28)
+
+Four captures; three are identical and one caught the spinners at another moment of their fade
+(the left spoke at 130/255 where the others have 119/255, as `ios/progress/basic` against
+`ios/progress/forms`). The golden is one of the three.
+
+- The spokes are (235, 235, 245), the dark secondary label's colour, at the light spinner's
+  alphas (119, 75 and 42 of 255 in the capture). Ours drew them white. Over black the brightest
+  spoke is (110, 110, 114) in Apple's and (120, 120, 125) in ours, which holds the 130/255
+  moment; it was (130, 130, 130).
+- A red tint is the dark system red (255, 66, 69) at 5/3 of the alphas, as in light; the track
+  is (120, 120, 128) at 92/255; the bar's value label is the caption style in the secondary
+  colour. Ours already had these.
+- 10 probes exact. Tier C 0.12 % before and after: the colour change is under the comparison's
+  32-level threshold.
+
 ## Not yet covered
 
 The real motion of the spinner and the indeterminate bar (unmeasured: the goldens hold their

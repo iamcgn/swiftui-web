@@ -600,11 +600,29 @@
       "lastBaseline" : 14,
       "width" : 16
     },
+    "style:body:w500||an" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 15
+    },
     "style:body:w500||Bold" : {
       "firstBaseline" : 14,
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 28
+    },
+    "style:body:w500||ch" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 15.5
+    },
+    "style:body:w500||Check the spelling or try a new search." : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 241
     },
     "style:body:w500||Deletable" : {
       "firstBaseline" : 14,
@@ -623,6 +641,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 50.5
+    },
+    "style:body:w500||Find fruit" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 56
     },
     "style:body:w500||First" : {
       "firstBaseline" : 14,
@@ -714,10 +738,28 @@
       "lastBaseline" : 52,
       "width" : 0
     },
+    "style:body:w500|0.0|an" : {
+      "firstBaseline" : 14,
+      "height" : 37.5,
+      "lastBaseline" : 33,
+      "width" : 0
+    },
     "style:body:w500|0.0|Bold" : {
       "firstBaseline" : 14,
       "height" : 75.5,
       "lastBaseline" : 71,
+      "width" : 0
+    },
+    "style:body:w500|0.0|ch" : {
+      "firstBaseline" : 14,
+      "height" : 37.5,
+      "lastBaseline" : 33,
+      "width" : 0
+    },
+    "style:body:w500|0.0|Check the spelling or try a new search." : {
+      "firstBaseline" : 14,
+      "height" : 607.5,
+      "lastBaseline" : 603,
       "width" : 0
     },
     "style:body:w500|0.0|Deletable" : {
@@ -736,6 +778,12 @@
       "firstBaseline" : 14,
       "height" : 151.5,
       "lastBaseline" : 147,
+      "width" : 0
+    },
+    "style:body:w500|0.0|Find fruit" : {
+      "firstBaseline" : 14,
+      "height" : 170.5,
+      "lastBaseline" : 166,
       "width" : 0
     },
     "style:body:w500|0.0|First" : {
@@ -2598,6 +2646,12 @@
       "lastBaseline" : 14,
       "width" : 36.5
     },
+    "style:body||Beside" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 41
+    },
     "style:body||Between" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -3840,6 +3894,12 @@
       "lastBaseline" : 90,
       "width" : 0
     },
+    "style:body|0.0|Beside" : {
+      "firstBaseline" : 14,
+      "height" : 113.5,
+      "lastBaseline" : 109,
+      "width" : 0
+    },
     "style:body|0.0|Between" : {
       "firstBaseline" : 14,
       "height" : 132.5,
@@ -4848,6 +4908,18 @@
       "lastBaseline" : 14,
       "width" : 9.5
     },
+    "style:body|100.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 3,
+      "height" : 4.5,
+      "lastBaseline" : 3,
+      "width" : 96.5
+    },
+    "style:body|140.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 5,
+      "height" : 7,
+      "lastBaseline" : 5,
+      "width" : 136.5
+    },
     "style:body|150.0;s4.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 14,
       "height" : 85.5,
@@ -4889,6 +4961,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 32
+    },
+    "style:body|200.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 7,
+      "height" : 10,
+      "lastBaseline" : 7,
+      "width" : 200
     },
     "style:body|216.0|Plain content" : {
       "firstBaseline" : 14,
@@ -5022,6 +5100,12 @@
       "lastBaseline" : 14,
       "width" : 79.5
     },
+    "style:body|260.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 9,
+      "height" : 12,
+      "lastBaseline" : 9,
+      "width" : 256.5
+    },
     "style:body|260.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 14,
       "height" : 37.5,
@@ -5088,6 +5172,36 @@
       "lastBaseline" : 33,
       "width" : 274.5
     },
+    "style:body|300.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 15,
+      "lastBaseline" : 11,
+      "width" : 297
+    },
+    "style:body|300.0;l1;m0.5|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 15,
+      "lastBaseline" : 11,
+      "width" : 297
+    },
+    "style:body|300.0;l1;m0.8|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 15,
+      "lastBaseline" : 11,
+      "width" : 297
+    },
+    "style:body|300.0;l1;m0.9|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 13,
+      "height" : 17,
+      "lastBaseline" : 13,
+      "width" : 296
+    },
+    "style:body|300.0;l1;m0.75|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 11,
+      "height" : 15,
+      "lastBaseline" : 11,
+      "width" : 297
+    },
     "style:body|300.0|A long note that wraps onto several lines in a narrow field" : {
       "firstBaseline" : 14,
       "height" : 37.5,
@@ -5117,6 +5231,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 31.5
+    },
+    "style:body|340.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 12,
+      "height" : 16,
+      "lastBaseline" : 12,
+      "width" : 336.5
     },
     "style:body|363.0|Above" : {
       "firstBaseline" : 14,
@@ -5249,6 +5369,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 177
+    },
+    "style:body|380.0;l1;m0.1|The quick brown fox jumps over the lazy dog and runs far away" : {
+      "firstBaseline" : 14,
+      "height" : 19,
+      "lastBaseline" : 14,
+      "width" : 374.5
     },
     "style:body|400.0|Layout must wrap this sentence onto several lines inside a narrow frame." : {
       "firstBaseline" : 14,
@@ -11412,6 +11538,18 @@
       "lastBaseline" : 12,
       "width" : 35
     },
+    "style:subheadline:w600|328.0|Red" : {
+      "firstBaseline" : 12,
+      "height" : 16,
+      "lastBaseline" : 12,
+      "width" : 21
+    },
+    "style:subheadline:w600|328.0|Yellow" : {
+      "firstBaseline" : 12,
+      "height" : 16,
+      "lastBaseline" : 12,
+      "width" : 35.5
+    },
     "style:subheadline:w700||Account" : {
       "firstBaseline" : 12,
       "height" : 16,
@@ -13962,11 +14100,23 @@
       "lastBaseline" : 9,
       "width" : 35.5
     },
+    "system:9:400:default||Loading" : {
+      "firstBaseline" : 9,
+      "height" : 11,
+      "lastBaseline" : 9,
+      "width" : 35
+    },
     "system:9:400:default||Mini" : {
       "firstBaseline" : 9,
       "height" : 11,
       "lastBaseline" : 9,
       "width" : 18.5
+    },
+    "system:9:400:default||Ring" : {
+      "firstBaseline" : 9,
+      "height" : 11,
+      "lastBaseline" : 9,
+      "width" : 20
     },
     "system:9:400:default|0.0|Apple" : {
       "firstBaseline" : 9,
@@ -13986,7 +14136,19 @@
       "lastBaseline" : 75,
       "width" : 0
     },
+    "system:9:400:default|0.0|Loading" : {
+      "firstBaseline" : 9,
+      "height" : 77,
+      "lastBaseline" : 75,
+      "width" : 0
+    },
     "system:9:400:default|0.0|Mini" : {
+      "firstBaseline" : 9,
+      "height" : 44,
+      "lastBaseline" : 42,
+      "width" : 0
+    },
+    "system:9:400:default|0.0|Ring" : {
       "firstBaseline" : 9,
       "height" : 44,
       "lastBaseline" : 42,
@@ -15048,6 +15210,12 @@
       "lastBaseline" : 11,
       "width" : 19.5
     },
+    "system:11:400:default||a" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 6.5
+    },
     "system:11:400:default||A" : {
       "firstBaseline" : 11,
       "height" : 14,
@@ -15059,6 +15227,18 @@
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 30.5
+    },
+    "system:11:400:default||attic" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 23.5
+    },
+    "system:11:400:default||b" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 7
     },
     "system:11:400:default||B" : {
       "firstBaseline" : 11,
@@ -15078,11 +15258,29 @@
       "lastBaseline" : 11,
       "width" : 38.5
     },
+    "system:11:400:default||c" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 6.5
+    },
     "system:11:400:default||C" : {
       "firstBaseline" : 11,
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 8
+    },
+    "system:11:400:default||C0" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 15
+    },
+    "system:11:400:default||C1" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 13.5
     },
     "system:11:400:default||Cherry" : {
       "firstBaseline" : 11,
@@ -15120,6 +15318,18 @@
       "lastBaseline" : 11,
       "width" : 42.5
     },
+    "system:11:400:default||Find" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 22.5
+    },
+    "system:11:400:default||first" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 21
+    },
     "system:11:400:default||Footer" : {
       "firstBaseline" : 11,
       "height" : 14,
@@ -15138,11 +15348,71 @@
       "lastBaseline" : 11,
       "width" : 30
     },
+    "system:11:400:default||hall" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 18.5
+    },
     "system:11:400:default||ID" : {
       "firstBaseline" : 11,
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 11.5
+    },
+    "system:11:400:default||K0" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K1" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 12.5
+    },
+    "system:11:400:default||K2" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K3" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K4" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K5" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K6" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||K7" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14
+    },
+    "system:11:400:default||K8" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
     },
     "system:11:400:default||Loading" : {
       "firstBaseline" : 11,
@@ -15168,11 +15438,119 @@
       "lastBaseline" : 11,
       "width" : 30.5
     },
+    "system:11:400:default||Online" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 33.5
+    },
+    "system:11:400:default||Replace" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 42
+    },
     "system:11:400:default||Ring" : {
       "firstBaseline" : 11,
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 23.5
+    },
+    "system:11:400:default||S0" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||S1" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 12.5
+    },
+    "system:11:400:default||S2" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14
+    },
+    "system:11:400:default||S3" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||S4" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||S5" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14
+    },
+    "system:11:400:default||S6" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||S7" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 13.5
+    },
+    "system:11:400:default||S8" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 14.5
+    },
+    "system:11:400:default||second" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 38.5
+    },
+    "system:11:400:default||Series number 0" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 86
+    },
+    "system:11:400:default||Series number 1" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 84.5
+    },
+    "system:11:400:default||Series number 2" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 86
+    },
+    "system:11:400:default||Series number 3" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 86
+    },
+    "system:11:400:default||Series number 4" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 86.5
+    },
+    "system:11:400:default||Series number 5" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 86
     },
     "system:11:400:default||Small" : {
       "firstBaseline" : 11,
@@ -15186,11 +15564,29 @@
       "lastBaseline" : 11,
       "width" : 22
     },
+    "system:11:400:default||Store" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 28.5
+    },
     "system:11:400:default||Vegetables" : {
       "firstBaseline" : 11,
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 58.5
+    },
+    "system:11:400:default||wired" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 29
+    },
+    "system:11:400:default||wireless" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 43
     },
     "system:11:400:default|0.0|0" : {
       "firstBaseline" : 11,
@@ -15396,6 +15792,12 @@
       "lastBaseline" : 39,
       "width" : 0
     },
+    "system:11:400:default|0.0|a" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 0
+    },
     "system:11:400:default|0.0|A" : {
       "firstBaseline" : 11,
       "height" : 14,
@@ -15406,6 +15808,18 @@
       "firstBaseline" : 11,
       "height" : 70,
       "lastBaseline" : 67,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|attic" : {
+      "firstBaseline" : 11,
+      "height" : 70,
+      "lastBaseline" : 67,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|b" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
       "width" : 0
     },
     "system:11:400:default|0.0|B" : {
@@ -15426,10 +15840,28 @@
       "lastBaseline" : 95,
       "width" : 0
     },
+    "system:11:400:default|0.0|c" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 0
+    },
     "system:11:400:default|0.0|C" : {
       "firstBaseline" : 11,
       "height" : 14,
       "lastBaseline" : 11,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|C0" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|C1" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
       "width" : 0
     },
     "system:11:400:default|0.0|Cherry" : {
@@ -15468,6 +15900,18 @@
       "lastBaseline" : 95,
       "width" : 0
     },
+    "system:11:400:default|0.0|Find" : {
+      "firstBaseline" : 11,
+      "height" : 56,
+      "lastBaseline" : 53,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|first" : {
+      "firstBaseline" : 11,
+      "height" : 70,
+      "lastBaseline" : 67,
+      "width" : 0
+    },
     "system:11:400:default|0.0|Footer" : {
       "firstBaseline" : 11,
       "height" : 84,
@@ -15486,7 +15930,67 @@
       "lastBaseline" : 81,
       "width" : 0
     },
+    "system:11:400:default|0.0|hall" : {
+      "firstBaseline" : 11,
+      "height" : 56,
+      "lastBaseline" : 53,
+      "width" : 0
+    },
     "system:11:400:default|0.0|ID" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K0" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K1" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K2" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K3" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K4" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K5" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K6" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K7" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|K8" : {
       "firstBaseline" : 11,
       "height" : 28,
       "lastBaseline" : 25,
@@ -15516,10 +16020,118 @@
       "lastBaseline" : 53,
       "width" : 0
     },
+    "system:11:400:default|0.0|Online" : {
+      "firstBaseline" : 11,
+      "height" : 84,
+      "lastBaseline" : 81,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Replace" : {
+      "firstBaseline" : 11,
+      "height" : 98,
+      "lastBaseline" : 95,
+      "width" : 0
+    },
     "system:11:400:default|0.0|Ring" : {
       "firstBaseline" : 11,
       "height" : 56,
       "lastBaseline" : 53,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S0" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S1" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S2" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S3" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S4" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S5" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S6" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S7" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|S8" : {
+      "firstBaseline" : 11,
+      "height" : 28,
+      "lastBaseline" : 25,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|second" : {
+      "firstBaseline" : 11,
+      "height" : 84,
+      "lastBaseline" : 81,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 0" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 1" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 2" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 3" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 4" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Series number 5" : {
+      "firstBaseline" : 11,
+      "height" : 182,
+      "lastBaseline" : 179,
       "width" : 0
     },
     "system:11:400:default|0.0|Small" : {
@@ -15534,11 +16146,41 @@
       "lastBaseline" : 53,
       "width" : 0
     },
+    "system:11:400:default|0.0|Store" : {
+      "firstBaseline" : 11,
+      "height" : 70,
+      "lastBaseline" : 67,
+      "width" : 0
+    },
     "system:11:400:default|0.0|Vegetables" : {
       "firstBaseline" : 11,
       "height" : 140,
       "lastBaseline" : 137,
       "width" : 0
+    },
+    "system:11:400:default|0.0|wired" : {
+      "firstBaseline" : 11,
+      "height" : 70,
+      "lastBaseline" : 67,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|wireless" : {
+      "firstBaseline" : 11,
+      "height" : 112,
+      "lastBaseline" : 109,
+      "width" : 0
+    },
+    "system:11:400:default|47.5|Done" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 27.5
+    },
+    "system:11:400:default|288.0|Sales by kind" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 69.5
     },
     "system:11:400:default|360.0|Battery" : {
       "firstBaseline" : 11,
@@ -15611,6 +16253,12 @@
       "height" : 14,
       "lastBaseline" : 11,
       "width" : 40
+    },
+    "system:11:500:default||Battery" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 39.5
     },
     "system:11:500:default||Cherry" : {
       "firstBaseline" : 11,
@@ -15690,6 +16338,12 @@
       "lastBaseline" : 81,
       "width" : 0
     },
+    "system:11:500:default|0.0|Battery" : {
+      "firstBaseline" : 11,
+      "height" : 98,
+      "lastBaseline" : 95,
+      "width" : 0
+    },
     "system:11:500:default|0.0|Cherry" : {
       "firstBaseline" : 11,
       "height" : 84,
@@ -15737,6 +16391,12 @@
       "height" : 140,
       "lastBaseline" : 137,
       "width" : 0
+    },
+    "system:11:500:default|360.0|Battery" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 39.5
     },
     "system:11:600:default||A" : {
       "firstBaseline" : 11,
@@ -16434,6 +17094,12 @@
       "lastBaseline" : 147,
       "width" : 0
     },
+    "system:12:500:default||3" : {
+      "firstBaseline" : 12,
+      "height" : 15,
+      "lastBaseline" : 12,
+      "width" : 8
+    },
     "system:12:500:default||Apple" : {
       "firstBaseline" : 12,
       "height" : 15,
@@ -16482,11 +17148,23 @@
       "lastBaseline" : 12,
       "width" : 21
     },
+    "system:12:500:default||New" : {
+      "firstBaseline" : 12,
+      "height" : 15,
+      "lastBaseline" : 12,
+      "width" : 26
+    },
     "system:12:500:default||Vegetables" : {
       "firstBaseline" : 12,
       "height" : 15,
       "lastBaseline" : 12,
       "width" : 65
+    },
+    "system:12:500:default|0.0|3" : {
+      "firstBaseline" : 12,
+      "height" : 15,
+      "lastBaseline" : 12,
+      "width" : 0
     },
     "system:12:500:default|0.0|Apple" : {
       "firstBaseline" : 12,
@@ -16531,6 +17209,12 @@
       "width" : 0
     },
     "system:12:500:default|0.0|Min" : {
+      "firstBaseline" : 12,
+      "height" : 45,
+      "lastBaseline" : 42,
+      "width" : 0
+    },
+    "system:12:500:default|0.0|New" : {
       "firstBaseline" : 12,
       "height" : 45,
       "lastBaseline" : 42,
@@ -24630,6 +25314,12 @@
       "lastBaseline" : 16,
       "width" : 38.5
     },
+    "system:17:600:default||Time" : {
+      "firstBaseline" : 16,
+      "height" : 20,
+      "lastBaseline" : 16,
+      "width" : 39.5
+    },
     "system:17:600:default|0.0|0" : {
       "firstBaseline" : 16,
       "height" : 20,
@@ -24673,6 +25363,12 @@
       "width" : 0
     },
     "system:17:600:default|0.0|Save" : {
+      "firstBaseline" : 16,
+      "height" : 80,
+      "lastBaseline" : 76,
+      "width" : 0
+    },
+    "system:17:600:default|0.0|Time" : {
       "firstBaseline" : 16,
       "height" : 80,
       "lastBaseline" : 76,

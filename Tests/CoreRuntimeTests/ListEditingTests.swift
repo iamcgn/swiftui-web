@@ -187,22 +187,22 @@ import SwiftUIWebHeadless
         // The editable row's content sits 40 further in than the fixed row's.
         #expect(apple.minX == fixed.minX + 40)
         // A press on the delete circle reveals the row's Delete: the content slides left by the
-        // cell's width and the minus turns into a bar; nothing is deleted yet.
+        // strip's width (a pill of an unrecorded, zero-wide title, 24, and 10 at both ends) and the minus turns into a bar; nothing is deleted yet.
         r.pointerDown(at: CGPoint(x: fixed.minX + 12, y: apple.midY)); r.pointerUp(at: CGPoint(x: fixed.minX + 12, y: apple.midY))
         relayout(r)
         settle(r)
         #expect(model.deleted.isEmpty)
-        #expect(r.probeFrames["Apple"]!.minX == apple.minX - 74)
+        #expect(r.probeFrames["Apple"]!.minX == apple.minX - 44)
         let painted = r.render(scale: 2).commands.map(\.description)
         #expect(painted.contains { $0.hasPrefix("fillRect(") && $0.contains(", 1.5, 10.5)") && $0.contains("#FFFFFF") }, "the bar is the minus turned upright")
         // The Delete button deletes the row.
-        r.pointerDown(at: CGPoint(x: 304 - 37, y: apple.midY)); r.pointerUp(at: CGPoint(x: 304 - 37, y: apple.midY))
+        r.pointerDown(at: CGPoint(x: 304 - 22, y: apple.midY)); r.pointerUp(at: CGPoint(x: 304 - 22, y: apple.midY))
         #expect(model.deleted == [0])
         // A press elsewhere shuts a revealed row.
         model.deleted = []
         r.pointerDown(at: CGPoint(x: fixed.minX + 12, y: apple.midY)); r.pointerUp(at: CGPoint(x: fixed.minX + 12, y: apple.midY))
         relayout(r); settle(r)
-        #expect(r.probeFrames["Apple"]!.minX == apple.minX - 74)
+        #expect(r.probeFrames["Apple"]!.minX == apple.minX - 44)
         r.pointerDown(at: CGPoint(x: 150, y: fixed.midY)); r.pointerUp(at: CGPoint(x: 150, y: fixed.midY))
         settle(r)
         #expect(r.probeFrames["Apple"]!.minX == apple.minX && model.deleted.isEmpty)
@@ -270,16 +270,97 @@ import SwiftUIWebHeadless
         settle(r)
         let shifted = r.probeFrames["Apple"]!
         #expect(shifted.minX < apple.minX)
-        // Two 74 pt cells fill the strip up to the card's edge (304); the first declared action,
-        // Trash, is the outermost, so Flag is the inner cell (probe frames are not republished
-        // after the cells are placed in reverse, so the geometry is asserted directly).
-        #expect(shifted.minX == apple.minX - 148)
-        r.pointerDown(at: CGPoint(x: 304 - 148 + 37, y: apple.midY), type: .touch, time: 1); r.pointerUp(at: CGPoint(x: 304 - 148 + 37, y: apple.midY), time: 1.05)
+        // Two pills 24 wide (unrecorded, zero-wide titles and 12 each side), 10 apart and from both ends, up to
+        // the card's edge (304); the first declared action, Trash, is the outermost, so Flag is
+        // the inner one (probe frames are not republished after the pills are placed in reverse,
+        // so the geometry is asserted directly).
+        #expect(shifted.minX == apple.minX - 78)
+        let flag = CGPoint(x: 304 - 56, y: apple.midY)
+        r.pointerDown(at: flag, type: .touch, time: 1); r.pointerUp(at: flag, time: 1.05)
         relayout(r)
         #expect(model.flagged == ["Apple"] && model.trashed.isEmpty)
         // Pressing closed the row (once it eased shut).
         settle(r)
         #expect(r.probeFrames["Apple"]!.minX == apple.minX)
+    }
+
+    /// The pills of an opened strip against iOS 27.2's on a 375 pt list, first declared action
+    /// first (Docs/elements/List.md, Swipe actions). `*` is a symbol alone, `+` one with a title.
+    @Test func swipePillsMatchTheMeasuredOnes() {
+        final class Widths: TextEngine {
+            static let widths: [String: CGFloat] = ["Go": 17.5, "Delete": 39.5, "More": 31, "Flag": 26, "Archive": 45.5, "Longer word": 76, "Archived now": 82, "Mark as unread": 93.5]
+            func layout(_ runs: [StyledRun], options: TextLayoutOptions, width: CGFloat?) -> TextLayout {
+                let string = runs.map(\.string).joined(), w = Self.widths[string] ?? 40
+                let line = TextLayout.Line(range: string.startIndex..<string.endIndex, width: w, baseline: 13, fragments: [TextLayout.Fragment(text: string, run: 0, x: 0, width: w)])
+                return TextLayout(size: CGSize(width: w, height: 16), firstBaseline: 13, lastBaseline: 13, lines: [line])
+            }
+            func metrics(for font: ResolvedFont) -> FontMetrics { FontMetrics(lineHeight: 16, spacingBelow: 0, spacingAbove: 0, textToText: 0) }
+        }
+        struct Row: View {
+            let titles: [String], height: CGFloat
+            var body: some View {
+                List {
+                    Text("Row").frame(height: height)._probe("row").swipeActions {
+                        ForEach(titles, id: \.self) { title in
+                            switch title.first {
+                            case "+": Button {} label: { Label(String(title.dropFirst()), systemImage: "flag") }
+                            case "*": Button {} label: { Image(systemName: "flag") }
+                            default: Button(title) {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // The row's content height, the titles, the strip's width, then each pill's x, y, width and height.
+        let measured: [(CGFloat, [String], CGFloat, [[CGFloat]])] = [
+            (24, ["Delete"], 83.5, [[285.25, 39, 63.5, 48]]),
+            (24, ["Delete", "More"], 157, [[285.25, 39, 63.5, 48], [212, 39, 63, 48]]),
+            (24, ["Delete", "Flag", "More"], 230.5, [[285.25, 39, 63.5, 48], [212, 39, 63, 48], [138.5, 39, 63, 48]]),
+            (24, ["Go", "Archive"], 169, [[279.5, 39, 69, 48], [199.75, 39, 69.5, 48]]),
+            (24, ["Go", "Longer word"], 230, [[249, 39, 100, 48], [139, 39, 100, 48]]),
+            (24, ["Go", "Archived now"], 177.5, [[307.25, 39, 41.5, 48], [191.5, 39, 106, 48]]),
+            (24, ["Delete", "Mark as unread", "More"], 276, [[285.25, 39, 63.5, 48], [157.75, 39, 117.5, 48], [93, 39, 55, 48]]),
+            (44, ["Go"], 61.5, [[307.25, 39, 41.5, 66]]),
+            (100, ["Go"], 61.5, [[307.25, 60, 41.5, 80]]),
+            (24, ["*x"], 80, [[289, 39, 60, 48]]),
+            (24, ["*x", "Delete"], 153.5, [[289, 39, 60, 48], [215.25, 39, 63.5, 48]]),
+            (60, ["*x"], 70, [[299, 55, 50, 50]]),
+            (32, ["+Go"], 80, [[289, 39, 60, 31]]),
+            (48, ["+Go"], 80, [[289, 39, 60, 47]]),
+            (56, ["+Go"], 70, [[299, 41.5, 50, 50]]),
+            (72, ["+Go"], 70, [[299, 49.5, 50, 50]]),
+            (60, ["+Archived now"], 102, [[267, 43.5, 82, 50]]),
+            (60, ["+Go", "+Mark as unread"], 217, [[255.5, 43.5, 93, 50], [152, 43.5, 93, 50]]),
+        ]
+        for (height, titles, strip, pills) in measured {
+            var environment = EnvironmentValues()
+            environment.platformProfile = .iOS
+            let r = Runtime(environment: environment)
+            r.textEngine = Widths()
+            r.mount(Row(titles: titles, height: height))
+            func lay() { r.layout(in: CGSize(width: 375, height: 667)) }
+            lay()
+            let row = r.probeFrames["row"]!
+            r.pointerDown(at: CGPoint(x: 315, y: row.midY), type: .touch, time: 0)
+            r.pointerMoved(to: CGPoint(x: 230, y: row.midY), time: 0.1)
+            r.pointerMoved(to: CGPoint(x: 145, y: row.midY), time: 0.2)
+            r.pointerUp(at: CGPoint(x: 145, y: row.midY), time: 0.3)
+            lay(); settle(r); lay()
+            #expect(abs(row.minX - r.probeFrames["row"]!.minX - strip) <= 0.5, "\(titles) in \(height): shifted by \(row.minX - r.probeFrames["row"]!.minX)")
+            let grey = RGBA(r: 199, g: 199, b: 204)
+            let drawn = r.render(scale: 2).commands.compactMap { command -> CGRect? in
+                switch command {
+                case .fillPath(let path, let color, _) where color == grey: path.boundingRect
+                case .fillRRect(let rect, _, let color) where color == grey: rect
+                default: nil
+                }
+            }.sorted { $0.minX > $1.minX }
+            let wanted = pills.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+            #expect(drawn.count == wanted.count && zip(drawn, wanted).allSatisfy { a, b in
+                abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 && abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
+            }, "\(titles) in \(height): \(drawn)")
+        }
     }
 
     /// macOS: a trackpad's sideways scroll over a row with actions opens its strip past 30 pt

@@ -319,8 +319,11 @@ transform, all inside the clip (a pixel paints when its centre is inside every c
 its fill rule), and `makeImage()` is the memory's pixels. Linear and radial gradients paint into
 it too, each covered pixel taking the gradient's colour at its centre, blended between the stops
 component by component as CoreGraphics blends them, with the context's alpha (a two-circle
-gradient takes the largest circle through the pixel). Text, shadows, blend modes and image files
-(which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
+gradient takes the largest circle through the pixel). Blend modes reach it as well: what is
+painted is combined with the pixel there by the mode's formula (the separable and non-separable
+blends inside source-over, the Porter-Duff operators, plusDarker and plusLighter), `.clear` erases
+whatever the colour, and an antialiased edge mixes the result in by its coverage. Text, shadows
+and image files (which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
 drawing, honouring `contentsRect`, `contentsScale` and `contentsGravity` (with iOS's top and
 bottom swapped). `display(_:)` on the layer's view runs when the layer needs display.
 

@@ -87,6 +87,8 @@ package final class _GraphicsRecorder {
     /// (the Porter-Duff operators): the drawing's destination is the canvas's own layer, as in
     /// SwiftUI, so the canvas paints in a group and not straight onto what is under it.
     package var blendsWithOwnLayer = false
+    /// Whether the drawing is a chart's: a mark's shadow blurs at its radius on a Mac too.
+    package var drawsChart = false
 
     package init(environment: EnvironmentValues, textEngine: any TextEngine, scale: CGFloat) {
         self.environment = environment
@@ -501,9 +503,9 @@ public struct GraphicsContext {
         // SwiftUI's renderer draws a canvas: the shadow of one simple shape blurs half as wide
         // (`PaintContext.rasterized`, `canvas/shadow`). An iPhone's blurs it at the radius
         // like any other drawing's (iOS 27.2, `ios/drawing/canvas-shadow`: 3.05 % of pixels
-        // with the Mac's rule, 0.00 % without).
+        // with the Mac's rule, 0.00 % without). So does a chart mark's (`charts/mark-shadows`).
         let narrow = split == stages.endIndex && effects.contains { if case .shadow = $0 { return true } else { return false } }
-            && PaintContext.drawsOneSimpleShape(inner.commands) && !recorder.environment.platformProfile.isIOS
+            && PaintContext.drawsOneSimpleShape(inner.commands) && !recorder.environment.platformProfile.isIOS && !recorder.drawsChart
         var begins: [DisplayCommand] = []
         for effect in effects.reversed() {
             begins.append(effect.begin(bounds: box, narrowShadow: narrow, strokeWidth: narrow ? PaintContext.simpleStrokeWidth(inner.commands) : nil))
@@ -670,10 +672,11 @@ public struct GraphicsContext {
         withState(bounds: outline.applying(matrix).boundingRect.insetBy(dx: -40, dy: -40), coverage: nil) { list in
             if !moved { list.append(.save); list.append(.concat(matrix)) }
             // A gradient under the shadows is laid out in the outline's box; an inner shadow
-            // on one is not drawn in a canvas (measured, `paint/shadow-bases`).
+            // on one is not drawn in a Mac's canvas (measured, `paint/shadow-bases`); on an
+            // iPhone it is, as a fill's (`ios/drawing/shadow-bases`).
             var root: any ShapeStyle = shadowed._shadowBase
             while let next = root as? any _ShadowedStyle { root = next._shadowBase }
-            if root is any _GradientStyle, !shadowed._castsDrop {
+            if root is any _GradientStyle, !shadowed._castsDrop, !environment.platformProfile.isIOS {
                 AnyShapeStyle(root)._fill(drawn, in: drawn.boundingRect, eoFill: eoFill, environment: environment, scale: 1, into: &list)
             } else {
                 shadowed._paintShadowed(drawn, eoFill: eoFill, bounds: drawn.boundingRect, nested: true, stroked: stroked, coverage: nil, environment: environment, into: &list) { list, base in

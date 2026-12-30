@@ -1209,6 +1209,159 @@ public enum ChartFixtures {
         }
     }
 
+    /// `charts/mark-effects` on iOS.
+    public static let iOSMarkEffects = Fixture("ios/charts/mark-effects", size: markEffects.size) { markEffects.content() }.platform(.iOS)
+
+    /// `shadow(color:radius:x:y:)` on the other marks: a line, an area, points, a pie's
+    /// sectors, rules, and bars that are faded or blurred too.
+    public static let markShadows = Fixture("charts/mark-shadows", size: CGSize(width: 520, height: 250)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                MarkShadowChart(kind: .line).probe("line")
+                MarkShadowChart(kind: .area).probe("area")
+                MarkShadowChart(kind: .point).probe("point")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                MarkShadowChart(kind: .sector).probe("sector")
+                MarkShadowChart(kind: .rule).probe("rule")
+                MarkShadowChart(kind: .mixed).probe("mixed")
+            }
+        }
+        .padding(10)
+        .background(Color.white)
+        .probe("stack")
+    }
+    /// `charts/mark-shadows` on iOS.
+    public static let iOSMarkShadows = Fixture("ios/charts/mark-shadows", size: markShadows.size) { markShadows.content() }.platform(.iOS)
+
+    /// The tips of sectors of half a turn and more with an `angularInset`, and of whole turns
+    /// (`charts/sector-tips`): 180, 240, 300 and 350 degrees, a whole turn, one with corners.
+    public static let sectorTips = Fixture("charts/sector-tips", size: CGSize(width: 520, height: 180)) {
+        HStack(spacing: 10) {
+            ForEach([180.0, 240, 300, 350, 360], id: \.self) { degrees in
+                VStack(spacing: 10) {
+                    SectorTipChart(degrees: degrees, hole: 0, corner: 0)
+                    SectorTipChart(degrees: degrees, hole: degrees == 360 ? 0.4 : 0, corner: 6)
+                }
+                .probe("turn\(Int(degrees))")
+            }
+        }
+        .padding(10)
+        .probe("stack")
+    }
+    /// `charts/sector-tips` on iOS.
+    public static let iOSSectorTips = Fixture("ios/charts/sector-tips", size: sectorTips.size) { sectorTips.content() }.platform(.iOS)
+
+    struct SectorTipChart: View {
+        let degrees: Double, hole: Double, corner: CGFloat
+        var body: some View {
+            Chart {
+                SectorMark(angle: .value("Turn", degrees), innerRadius: .ratio(hole), angularInset: 3).cornerRadius(corner).foregroundStyle(Color.blue)
+                if degrees < 360 {
+                    SectorMark(angle: .value("Turn", 360 - degrees), innerRadius: .ratio(hole), angularInset: 3).cornerRadius(corner).foregroundStyle(Color.orange)
+                }
+            }
+            .frame(width: 75, height: 75)
+        }
+    }
+
+    /// One modifier given twice, on the mark and on the mark in a `Plot`, and a shadow and a
+    /// blur in both orders (`charts/repeated-modifiers`).
+    public static let repeatedModifiers = Fixture("charts/repeated-modifiers", size: CGSize(width: 520, height: 250)) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).foregroundStyle(.red).foregroundStyle(.green) }
+                RepeatedModifierChart { x, y in Plot { BarMark(x: x, y: y).foregroundStyle(.red) }.foregroundStyle(.green) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).foregroundStyle(.red).foregroundStyle(by: .value("Kind", "A")) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).foregroundStyle(by: .value("Kind", "A")).foregroundStyle(.red) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).opacity(0.2).opacity(0.6) }
+                RepeatedModifierChart { x, y in Plot { BarMark(x: x, y: y).opacity(0.6) }.opacity(0.2) }
+            }
+            HStack(spacing: 10) {
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).cornerRadius(10).cornerRadius(1) }
+                RepeatedModifierChart { x, y in LineMark(x: x, y: y).lineStyle(StrokeStyle(lineWidth: 6)).lineStyle(StrokeStyle(lineWidth: 1)) }
+                RepeatedModifierChart { x, y in LineMark(x: x, y: y).interpolationMethod(.stepCenter).interpolationMethod(.linear) }
+                RepeatedModifierChart { x, y in PointMark(x: x, y: y).symbol(.square).symbol(.triangle).symbolSize(150).symbolSize(20) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).clipShape(Circle()).clipShape(Rectangle().inset(by: 8)) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).offset(x: 4).offset(x: 6, y: -5) }
+            }
+            HStack(spacing: 10) {
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).shadow(color: .red, radius: 1, y: 8).blur(radius: 3) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).blur(radius: 3).shadow(color: .red, radius: 1, y: 8) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).shadow(color: .red, radius: 1, y: 8).shadow(color: .green, radius: 1, x: -6) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).blur(radius: 2).blur(radius: 4) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).clipShape(Circle()).shadow(color: .red, radius: 1, y: 8) }
+                RepeatedModifierChart { x, y in BarMark(x: x, y: y).shadow(color: .red, radius: 1, y: 8).clipShape(Circle()) }
+            }
+        }
+        .padding(10)
+        .background(Color.white)
+        .probe("stack")
+    }
+    /// `charts/repeated-modifiers` on iOS.
+    public static let iOSRepeatedModifiers = Fixture("ios/charts/repeated-modifiers", size: repeatedModifiers.size) { repeatedModifiers.content() }.platform(.iOS)
+
+    /// What colours a mark without a style: a `tint`, a `foregroundStyle` and an `accentColor`
+    /// round the chart, a mark in `.tint`, both of the last two, and a lower level
+    /// (`charts/chart-foreground`).
+    public static let chartForeground = Fixture("charts/chart-foreground", size: CGSize(width: 520, height: 90)) {
+        HStack(spacing: 10) {
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.tint(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.foregroundStyle(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.accentColor(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y).foregroundStyle(.tint) }.tint(.green)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.accentColor(.green).foregroundStyle(.red)
+            RepeatedModifierChart { x, y in BarMark(x: x, y: y) }.foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .background(Color.white)
+        .probe("stack")
+    }
+    /// `charts/chart-foreground` on iOS.
+    public static let iOSChartForeground = Fixture("ios/charts/chart-foreground", size: chartForeground.size) { chartForeground.content() }.platform(.iOS)
+
+    struct RepeatedModifierChart<C: ChartContent>: View {
+        @ChartContentBuilder let mark: (PlottableValue<Double>, PlottableValue<Double>) -> C
+        var body: some View {
+            Chart {
+                ForEach([2.0, 5.0, 8.0], id: \.self) { x in mark(.value("X", x), .value("Y", x + 1)) }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+            .chartXScale(domain: 0...10).chartYScale(domain: 0...10)
+            .frame(width: 75, height: 70)
+        }
+    }
+
+    struct MarkShadowChart: View {
+        enum Kind { case line, area, point, sector, rule, mixed }
+        let kind: Kind
+        var body: some View {
+            Chart {
+                ForEach(0..<3, id: \.self) { index in
+                    let height = Double(index + 1)
+                    switch kind {
+                    case .line:
+                        LineMark(x: .value("X", index), y: .value("Y", height)).shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .area:
+                        AreaMark(x: .value("X", index), y: .value("Y", height)).shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .point:
+                        PointMark(x: .value("X", index), y: .value("Y", height)).symbolSize(200).shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .sector:
+                        SectorMark(angle: .value("Y", height), angularInset: 4).foregroundStyle(index == 1 ? Color.orange : Color.blue)
+                            .shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .rule:
+                        RuleMark(y: .value("Y", height)).lineStyle(StrokeStyle(lineWidth: 6)).shadow(color: .black.opacity(0.5), radius: 4, x: 3, y: 3)
+                    case .mixed:
+                        BarMark(x: .value("X", "K\(index)"), y: .value("Y", height)).cornerRadius(index == 0 ? 0 : 8).opacity(index == 2 ? 0.5 : 1)
+                            .shadow(color: .red, radius: index == 1 ? 1 : 4, y: 4)
+                    }
+                }
+            }
+            .chartXAxis(.hidden).chartYAxis(.hidden)
+            .frame(width: 160, height: 110)
+        }
+    }
+
     /// The axes' own styles and a scrollable chart at rest (`charts/axis-styles`):
     /// `chartXAxisStyle` and `chartYAxisStyle` with a fill behind, a border and a height of
     /// their own, and `chartScrollableAxes` with a visible domain shorter than the data.
@@ -2887,7 +3040,7 @@ public enum ChartFixtures {
         return calendar
     }()
 
-    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
+    public static let all: [Fixture] = [dateAxis, titleSides, continuousSizes, legendAlignments, dateForms, labelOverflow, localeDates, smallForms, sizeForms, markOdds, chartSizes, bandLabels, plotStyles, markEffects, iOSMarkEffects, markShadows, iOSMarkShadows, sectorTips, iOSSectorTips, sectorTips, iOSSectorTips, repeatedModifiers, iOSRepeatedModifiers, chartForeground, iOSChartForeground, axisStyles, labelOptions, labelAnchors, labelCollisions, rectangleSizes, dodgeForms, dodgeSpans, dodgeMore, dodgeSides, bandLabelOptions, weekCalendar, axisValueForms, moreMarkForms, legendWraps, continuousBars, sectorRadii, barCorners, stackCorners, areaForms, markForms, plots, plotAxes, plotAxesMore, iOSBar, iOSLine, iOSTitles, iOSMarks, iOSDates, iOSStacking, iOSScales, iOSSidewaysBands, iOSLegends, iOSLegendCorners, iOSLegendOverlays, iOSDodgeForms, iOSPlots, iOSPlotAxes, iOSAreaForms, iOSInterpolation, iOSBarCorners, iOSStackCorners, iOSContinuousBars, iOSBandLabels, iOSTickForms, iOSStackingSigns, iOSSectorCorners, iOSLabelOptions, iOSLabelAnchors, iOSBandLabelOptions, iOSLabelCollisions, iOSDodgeMore, iOSDodgeSpans, iOSContinuousSizes, iOSMoreMarkForms, iOSDateForms, iOSIntAxis, iOSSymbols, iOSDarkCharts, darkCharts, numberMixes, titleFonts, lineSymbolForms, strideDecimals, annotations, annotationDomains, interpolation, acrossForms, interpolationParameters, sidewaysBands, labelColumns, bar, line, area, scales, ticks, stacking, sectors, titles, scaleTypes, stackingSigns, symbolScales, tickForms, sectorCorners, legendScales, legendMixes, lineSymbols, legendSides, scaleRanges, autoValues, legendCorners, titlePairs, intAxis]
 }
 /// One small chart of `charts/across-forms`.
 struct AcrossChart: View {

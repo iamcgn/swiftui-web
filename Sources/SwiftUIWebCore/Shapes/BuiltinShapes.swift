@@ -267,9 +267,11 @@ extension Circle: InsettableShape, _InsetPathProviding {
         return Path(ellipseIn: square)
     }
 
-    /// A circle is as wide as it is tall: the smaller proposed dimension.
+    /// A circle is as wide as it is tall: the smaller proposed dimension, and with only one
+    /// proposed, that one (200 wide and no height is 200 by 200, not 10; asked of SwiftUI's
+    /// layout, macOS 27.0.1).
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
-        let size = proposal.replacingUnspecifiedDimensions()
+        let size = CGSize(width: proposal.width ?? proposal.height ?? 10, height: proposal.height ?? proposal.width ?? 10)
         let side = min(size.width, size.height)
         return CGSize(width: side, height: side)
     }

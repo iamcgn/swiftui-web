@@ -108,13 +108,24 @@ extension PlatformMetricsTable {
         t.textFieldBorderAlpha = 0.2
         t.textFieldBorderInside = true
         t.textFieldTextOffset = 0.25                                    // the row label's baseline: 23.5 down, not 23.25
-        t.textCaretWidth = 2                                            // unverified: UIKit's insertion point
+        t.textCaretWidth = 2                                            // UIKit's insertion point (ios/search/presented, ios/search/long)
+        t.textCaretColor = RGBA(r: 66, g: 107, b: 242)
+        t.textCaretHeight = 26
+        t.textCaretIsRounded = true
         t.textCaretUsesAccent = true
         t.textSelectionColor = RGBA(r: 0, g: 122, b: 255, a: 0.2)       // unverified: the tint at 20 %
         t.textFieldPlainExtraHeight = 1.5
         t.textFieldPlainEmptyExtraHeight = 0.5                          // ios/dark/controls `emptyField`: 25 with only the placeholder on iOS 27.2 (26 on 26.0, like with text)
         t.buttonLabelSpacesBelow = true
         t.textFieldPlainTextOffset = -0.75
+        // ios/texteditor/lines (iOS 27.2): the UITextView's font is the body font; a text style's line is its pitch (body 26, title 42, caption 19)
+        // with the baseline its own under the 8 pt container inset (body 26.5 down); a system font's line is the font's own, unrounded (17 pt: 20.29, baseline 24.19 down).
+        t.textEditorDefaultFamily = nil
+        t.textEditorRoundsLines = false
+        t.textEditorTopInset = 8
+        // ios/texteditor/styles: four styles sit half a point lower than their table baseline, and the large title's lines are 48.5 apart.
+        t.textEditorStyleLines = [.largeTitle: (37, 48.5), .title3: (21.5, 29), .caption: (13.5, 19), .caption2: (12.5, 16)]
+        t.textEditorFaceRatios = ["system": (0.9521, 0.2412), "system-rounded": (0.9521, 0.2412), "system-monospaced": (0.9521, 0.2412), "system-serif": (0.9521, 0.2412)]
         t.textEditorBaseSize = 17
         t.textEditorTopGap = 14.5                                       // ios/controls/disabled-inputs `editor`: the body cap top 14.5 below the frame's (other sizes unverified)
         t.textFieldPlainDrawOffset = 1                                  // iOS 27.2: the glyphs' cap top 7 below the frame's top, not 6
@@ -130,7 +141,20 @@ extension PlatformMetricsTable {
         t.searchFieldEdgeAlpha = 0.25
         t.searchFieldEdgeEndAlpha = 0.08
         t.searchFieldRimAlpha = 1
-        t.searchMagnifierWeight = .semibold
+        t.searchMagnifierWeight = .medium
+        t.searchMagnifierSize = 17
+        t.searchCancelGlyphSize = 21
+        t.searchTextWeight = .medium
+        t.searchTokenPadding = 4                                        // tags of 52 and 38.5 for Fresh and Red (ios/search/tokens)
+        t.searchTokenTextGap = 3
+        t.searchRunTokenTextGap = 1.5                                   // under the system's right-to-left setting: Fresh to 230.5, ch's ink from 233
+        t.searchEmptyCaretGap = 1.5                                     // the caret 164 to 166 after Red's 163.5, text from 166.5 (ios/search/tokens-only)
+        t.searchMagnifierLead = 1                                       // ink from 42 left to right, to 278 right to left, at rest and presented (ios/search/basic)
+        t.searchTokenCornerRadius = 4
+        t.searchTokenFill = RGBA(r: 136, g: 137, b: 143)
+        t.searchTextRise = 1
+        t.searchPromptRise = 0.5
+        t.searchClearGap = 4.5
         t.searchGlyphsArePrimary = true
         t.searchPlaceholder = RGBA(r: 60, g: 60, b: 67, a: 0.54)
         t.textFieldPlaceholderDark = RGBA(r: 235, g: 235, b: 245, a: 0.3)   // placeholderText; ios/dark/controls reads white at 25 %
@@ -187,6 +211,8 @@ extension PlatformMetricsTable {
         // ProgressView (ios/progress/basic): a 4 pt accent bar on a (120, 120, 125) 20 % track, no
         // indeterminate segment, the label 4 above; the circular style is the 20 pt spinner even
         // with a value, its label below in the secondary colour.
+        t.textFieldScrollMargin = 9
+        t.textFieldScrollCentersCaret = false
         t.progressRowHeight = 4
         t.progressBarHeight = 4
         t.progressTrackColor = RGBA(r: 120, g: 120, b: 125, a: 51.0 / 255)
@@ -235,11 +261,13 @@ extension PlatformMetricsTable {
         t.gaugeAccessorySpacing = 4
         t.gaugeAccessoryValueExtraGap = 0
         t.gaugeAccessoryCapacityValueStyle = .caption
+        t.gaugeAccessoryCapacityValueHeight = nil
         t.gaugeAccessoryValueDesign = .rounded
         t.gaugePrimaryAlpha = 1
         t.gaugeRingTrackAlpha = 89.0 / 255
         t.gaugeRingValueLift = 0.25                                     // iOS 27.2, read without font smoothing (2026-12-27): the open rings' value ink 19.5 … 37 of the frame, as Apple's
         t.gaugeRingValueHeight = 31
+        t.gaugeRingCapacityValueSize = 24
         t.gaugeRingLabelWeight = .medium
         t.gaugeRingLabelHeight = 16
         t.gaugeRingLabelOffset = 18.8                                   // iOS 27.2 (ios/gauge/accessory): the end labels' ink spans 59 … 67 of the ring's 58 pt frame (was 20.3)
@@ -265,12 +293,17 @@ extension PlatformMetricsTable {
         t.spinnerSmallSpokes = (box: 14, inner: 4, outer: 6, width: 2)
         t.spinnerLargeSpokes = (box: 35, inner: 7.5, outer: 15, width: 5)
         t.spinnerColorLight = RGBA(r: 60, g: 60, b: 66)
+        t.spinnerColorDark = RGBA(r: 235, g: 235, b: 245)   // ios/dark/progress (iOS 27.2): the dark secondary label's colour, the same alphas
         t.spinnerTintAlphaScale = 5.0 / 3
         t.progressValueLabelStyle = .caption
         t.spinnerMiniDiameter = nil
         t.progressRowHeightSmall = nil                                  // the bar is 4 pt at every control size
         t.progressBarHeightSmall = nil
         t.progressSmallLabelSize = nil
+        t.progressMiniLabelSize = nil
+        // Not measured on iOS: the sizes of controls offered nothing keep their earlier values.
+        t.progressBarIdealWidth = 100
+        t.listCollapsesUnproposed = false
         t.spinnerHeadOffset = 1
         t.spinnerFadeDirection = -1
         // iOS 27.2: 232 over a white row (ios/list/plain, ios/list/basic); in dark 42, 42, 44 over

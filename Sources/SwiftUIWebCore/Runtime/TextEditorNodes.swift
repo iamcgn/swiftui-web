@@ -1,7 +1,7 @@
 // TextEditor node (Docs/elements/TextEditor.md): fills its proposal, paints a white background
-// and the text in black 5 pt in, the first line's cap height at the top edge and lines at the
-// text view's pitch (font size × 0.955, rounded) plus the line spacing; focus hands editing to
-// the host's multi-line input.
+// and the text in black 5 pt in, in the text view's own font and lines (macOS: Helvetica 12
+// unless a font is set, each line the font's TextKit line plus the line spacing); focus hands
+// editing to the host's multi-line input.
 
 @MainActor
 private var nextEditorIdentifier = 9_500_000
@@ -21,19 +21,77 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
         super.init(context)
     }
 
+    /// The editor's font: the environment's, and with none the text view's own default (macOS:
+    /// Helvetica 12, AppKit's font for a text view nobody gave one; iOS: the body font).
     private var resolvedFont: ResolvedFont {
-        (environment.font ?? environment.platformProfile.defaultFont).resolve(in: environment)
+        guard PlatformMetrics.textEditorTextKitLines else {
+            return (environment.font ?? environment.platformProfile.defaultFont).resolve(in: environment)
+        }
+        guard environment.font == nil, let defaultFamily = PlatformMetrics.textEditorDefaultFamily else {
+            // A font of the environment (and iOS's body font, the text view's default there)
+            // takes the environment's traits as a text does.
+            var resolved = environment._resolvedFont
+            if environment._italicTrait { resolved.italic = true }
+            if resolved.family == "system", let design = environment._fontDesign { resolved.family = Font.Design._familyName(design) }
+            if environment._monospacedTrait, resolved.family.hasPrefix("system") { resolved.family = "system-monospaced" }
+            return resolved
+        }
+        // No font on macOS: AppKit's default, which the traits turn into other faces (read from the
+        // text view, macOS 27.0.1): a design is the system font's at the same 12 pt,
+        // `monospaced()` is Menlo (bold, but neither light nor italic), and Helvetica has a
+        // light, a regular and a bold face only.
+        let size = PlatformMetrics.textEditorDefaultSize
+        let bold = environment._fontWeight.map { $0.value > 400 } ?? environment._boldTrait
+        let light = environment._fontWeight.map { $0.value < 400 } ?? false
+        var resolved: ResolvedFont
+        if environment._monospacedTrait {
+            resolved = Font.custom(PlatformMetrics.textEditorMonospacedFamily, size: size).resolve(in: environment)
+            resolved.weight = bold ? .bold : .regular
+            return resolved
+        }
+        if let design = environment._fontDesign, design != .default {
+            resolved = Font.system(size: size, design: design).resolve(in: environment)
+            if let weight = environment._fontWeight { resolved.weight = weight } else if bold { resolved.weight = .bold }
+            resolved.italic = environment._italicTrait && design == .serif
+            return resolved
+        }
+        resolved = Font.custom(defaultFamily, size: size).resolve(in: environment)
+        resolved.weight = bold ? .bold : light ? .light : .regular
+        resolved.italic = environment._italicTrait
+        return resolved
+    }
+
+    /// The text view's line for the font on macOS, as TextKit lays it out: the font's rounded
+    /// ascent, and that plus its rounded descent and leading (Helvetica 12: 9 and 12;
+    /// `.system(size: 13)`: 13 and 16; `.body`: 14 and 19; `.title`: 25 and 33). nil where the
+    /// text view's lines are not modelled this way (iOS, and families without measured ratios).
+    private var textKitLine: (baseline: CGFloat, height: CGFloat)? {
+        guard PlatformMetrics.textEditorTextKitLines else { return nil }
+        let font = resolvedFont
+        // AppKit's text view rounds the ascent and the descent to whole points; UIKit's does not.
+        func whole(_ value: CGFloat) -> CGFloat { PlatformMetrics.textEditorRoundsLines ? value.rounded() : value }
+        let top = PlatformMetrics.textEditorTopInset
+        if let style = font.textStyle, font.family.hasPrefix("system") {
+            if let measured = PlatformMetrics.textEditorStyleLines[style] { return (top + measured.baseline, measured.height) }
+            let metrics = environment.platformProfile.systemFontMetrics(for: font)
+            return (top + whole(metrics.baseline), metrics.linePitch)
+        }
+        guard let ratios = PlatformMetrics.textEditorFaceRatios[font.family] else { return nil }
+        let ascent = whole(font.size * ratios.ascent)
+        return (top + ascent, ascent + whole(font.size * ratios.descent))
     }
 
     /// The distance between baselines: the text view's line height for the font, plus the
     /// environment's line spacing.
     package var linePitch: CGFloat {
-        (resolvedFont.size * PlatformMetrics.textEditorLineFactor).rounded() + environment.lineSpacing
+        if let line = textKitLine { return line.height + environment.lineSpacing }
+        return (resolvedFont.size * PlatformMetrics.textEditorLineFactor).rounded() + environment.lineSpacing
     }
 
-    /// The first baseline below the top edge: the cap height, plus a top gap that grows with
-    /// the font size (two measurements: 13 pt and 22 pt).
+    /// The first baseline below the top edge. Without a TextKit line: the cap height, plus a top
+    /// gap that grows with the font size.
     package var firstBaseline: CGFloat {
+        if let line = textKitLine { return line.baseline }
         let font = resolvedFont
         let cap = environment.platformProfile.systemFontMetrics(for: font).capHeight
         return cap + PlatformMetrics.textEditorTopGap + max(0, font.size - PlatformMetrics.textEditorBaseSize) * PlatformMetrics.textEditorTopGrowth

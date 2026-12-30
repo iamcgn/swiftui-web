@@ -1,0 +1,39 @@
+{
+  "fixture" : "progress\/ideal-sizes",
+  "frames" : {
+    "bar" : {
+      "height" : 20,
+      "width" : 0,
+      "x" : 155.75,
+      "y" : 157
+    },
+    "indeterminate" : {
+      "height" : 20,
+      "width" : 0,
+      "x" : 155.75,
+      "y" : 187
+    },
+    "labelledBar" : {
+      "height" : 36,
+      "width" : 48.5,
+      "x" : 155.75,
+      "y" : 217
+    },
+    "list" : {
+      "height" : 0,
+      "width" : 0,
+      "x" : 155.75,
+      "y" : 263
+    },
+    "stack" : {
+      "height" : 146,
+      "width" : 88.5,
+      "x" : 135.75,
+      "y" : 137
+    }
+  },
+  "size" : {
+    "height" : 420,
+    "width" : 360
+  }
+}

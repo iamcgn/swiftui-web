@@ -447,6 +447,46 @@ public enum LayoutFixtures {
     /// Children of equal flexibility with different least sizes: which one a stack serves first.
     public static let stackFlexOrder = Fixture("layout/stack-flex-order", size: CGSize(width: 520, height: 240)) { stackFlexOrderBody() }
 
+    /// A child that answers less to an endless offer than to none (`layout/stack-shrinking-order`):
+    /// it counts as one of a fixed size, served where it stands among those and before any that
+    /// can grow. Rows of 100 pt, the last two columns.
+    public static let stackShrinkingOrder = Fixture("layout/stack-shrinking-order", size: CGSize(width: 340, height: 220)) {
+        HStack(spacing: 20) {
+            VStack(spacing: 8) {
+                shrinkingRow { ShrinkingLayout(least: 20) { Color.red }.probe("a1"); Color.blue.frame(width: 10).probe("a2"); Color.green.frame(width: 10).probe("a3") }
+                shrinkingRow { Color.blue.frame(width: 10).probe("b1"); ShrinkingLayout(least: 20) { Color.red }.probe("b2"); Color.green.frame(width: 10).probe("b3") }
+                shrinkingRow { Color.blue.frame(width: 10).probe("c1"); Color.green.frame(width: 10).probe("c2"); ShrinkingLayout(least: 20) { Color.red }.probe("c3") }
+                shrinkingRow { Color.green.frame(minWidth: 5, maxWidth: 15).probe("d1"); ShrinkingLayout(least: 20) { Color.red }.probe("d2") }
+                shrinkingRow { Color.green.probe("e1"); ShrinkingLayout(least: 20) { Color.red }.probe("e2") }
+                shrinkingRow { ShrinkingLayout(least: 30) { Color.red }.probe("f1"); Color.blue.frame(width: 10).probe("f2"); ShrinkingLayout(least: 20) { Color.orange }.probe("f3") }
+            }
+            VStack(spacing: 0) { Color.blue.frame(height: 10).probe("g1"); Color.green.frame(height: 10).probe("g2"); ShrinkingLayout(least: 20, axis: .vertical) { Color.red }.probe("g3") }
+                .frame(width: 30, height: 100)
+            VStack(spacing: 0) { ShrinkingLayout(least: 20, axis: .vertical) { Color.red }.probe("h1"); Color.blue.frame(height: 10).probe("h2"); Color.green.frame(height: 10).probe("h3") }
+                .frame(width: 30, height: 100)
+        }
+    }
+    /// `layout/stack-shrinking-order` on iOS.
+    public static let iOSStackShrinkingOrder = Fixture("ios/layout/stack-shrinking-order", size: stackShrinkingOrder.size) { stackShrinkingOrder.content() }.platform(.iOS)
+
+    @MainActor static func shrinkingRow(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 0) { content() }.frame(width: 100, height: 16)
+    }
+
+    /// Takes what it is offered, at least `least`, and nothing at all when offered everything.
+    struct ShrinkingLayout: Layout {
+        let least: CGFloat
+        var axis: Axis = .horizontal
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let offer = axis == .horizontal ? proposal.width : proposal.height
+            let length = offer == .infinity ? 0 : max(least, offer ?? least)
+            return axis == .horizontal ? CGSize(width: length, height: proposal.height ?? 10) : CGSize(width: proposal.width ?? 10, height: length)
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for subview in subviews { subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        }
+    }
+
     @MainActor static func stackFlexOrderBody() -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
@@ -1226,10 +1266,207 @@ public enum LayoutFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [iOSDividerStyled, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
+    /// How far a `layoutPriority` reaches (`layout/priority-reach`): each row is 100 wide, a red
+    /// view of priority 1 inside a modifier or a container beside a blue colour of none. Where
+    /// the priority reaches the row the red takes everything, elsewhere they share.
+    public static let priorityReach = Fixture("layout/priority-reach", size: CGSize(width: 300, height: 260)) {
+        let p = Color.red.layoutPriority(1)
+        HStack(alignment: .top, spacing: 30) {
+            VStack(spacing: 8) {
+                HStack(spacing: 2) { p.probe("plain"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.padding(1).probe("padding"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.frame(maxWidth: .infinity).probe("frame"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.fixedSize(horizontal: false, vertical: true).probe("fixed"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.position(x: 5, y: 5).probe("position"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.safeAreaPadding(1).probe("safe"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.border(.black).probe("border"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.background(.yellow).probe("background"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.offset(y: 1).probe("offset"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.opacity(0.5).probe("opacity"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { p.layoutPriority(0).probe("again"); Color.blue }.frame(width: 100, height: 10)
+            }
+            VStack(spacing: 8) {
+                HStack(spacing: 2) { VStack { p }.probe("stackOne"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack(spacing: 0) { p; p }.probe("stackTwo"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack { ForEach(0..<1, id: \.self) { _ in p } }.probe("stackEach"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { VStack { p.padding(1) }.probe("stackPadded"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { Group { p }.probe("group"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { AnyView(p).probe("any"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { AnyLayout(HStackLayout()) { p }.probe("layout"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { Grid { p }.probe("grid"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { ViewThatFits { p }.probe("fits"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { LazyVStack { p.frame(height: 10) }.probe("lazy"); Color.blue }.frame(width: 100, height: 10)
+                HStack(spacing: 2) { GeometryReader { _ in p }.probe("geometry"); Color.blue }.frame(width: 100, height: 10)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/priority-reach` on iOS.
+    public static let iOSPriorityReach = Fixture("ios/layout/priority-reach", size: priorityReach.size) { priorityReach.content() }.platform(.iOS)
+
+    /// Layout priorities in a pile (`layout/pile-priority`), each pile in a bordered box of its
+    /// own size. Row 0: a colour of priority 1 under a wide box; a box of priority 1 over a
+    /// colour without one, in a frame larger than it; two of priority 1 of different shapes
+    /// and one of -1; two negative ones. Row 1: at the top leading corner with a guide on the
+    /// largest priority; bottom trailing with a guide on the other; a priority inside a
+    /// padding, which hides it; a `ZStackLayout`. Row 2: in a row beside a colour; `fixedSize`
+    /// around a pile with a colour of priority 1 and one with a box of priority 1.
+    public static let pilePriority = Fixture("layout/pile-priority", size: CGSize(width: 460, height: 320)) {
+        VStack(spacing: 24) {
+            HStack(spacing: 30) {
+                ZStack { Color.red.layoutPriority(1).probe("a1"); Color.blue.frame(width: 90, height: 10).probe("a2") }.probe("a").frame(width: 60, height: 40)
+                ZStack { Color.orange.probe("b1"); Color.blue.frame(width: 30, height: 20).layoutPriority(1).probe("b2") }.probe("b").border(.black).frame(width: 60, height: 40)
+                ZStack {
+                    Color.red.frame(width: 30, height: 40).layoutPriority(1).probe("c1")
+                    Color.blue.frame(width: 50, height: 20).layoutPriority(1).probe("c2")
+                    Color.green.frame(width: 80, height: 6).layoutPriority(-1).probe("c3")
+                }.probe("c").border(.black)
+                ZStack { Color.red.frame(width: 30, height: 40).layoutPriority(-1).probe("d1"); Color.blue.frame(width: 50, height: 20).layoutPriority(-2).probe("d2") }.probe("d").border(.black)
+            }
+            HStack(spacing: 30) {
+                ZStack(alignment: .topLeading) {
+                    Color.red.frame(width: 30, height: 40).alignmentGuide(.leading) { _ in 12 }.layoutPriority(2).probe("e1")
+                    Color.blue.frame(width: 50, height: 20).layoutPriority(2).probe("e2")
+                    Color.green.opacity(0.5).frame(width: 60, height: 60).probe("e3")
+                }.probe("e").border(.black)
+                ZStack(alignment: .bottomTrailing) {
+                    Color.red.frame(width: 40, height: 40).layoutPriority(1).probe("f1")
+                    Color.blue.frame(width: 20, height: 20).alignmentGuide(.bottom) { _ in 10 }.probe("f2")
+                }.probe("f").border(.black)
+                ZStack { Color.red.frame(width: 20, height: 30).layoutPriority(1).padding(4).probe("g1"); Color.blue.frame(width: 50, height: 10).probe("g2") }.probe("g").border(.black)
+                ZStackLayout(alignment: .top) { Color.red.frame(width: 30, height: 30).layoutPriority(1).probe("h1"); Color.blue.frame(width: 50, height: 10).probe("h2") }.probe("h").border(.black)
+            }
+            HStack(spacing: 30) {
+                HStack(spacing: 4) {
+                    ZStack { Color.red.frame(width: 100, height: 20).probe("i1"); Color.blue.layoutPriority(1).probe("i2") }.probe("i")
+                    Color.green.probe("iBeside")
+                }.frame(width: 84, height: 30)
+                ZStack { Color.red.layoutPriority(1).probe("j1"); Color.blue.frame(width: 40, height: 6).probe("j2") }.fixedSize().probe("j")
+                ZStack { Color.red.probe("k1"); Color.blue.frame(width: 40, height: 16).layoutPriority(1).probe("k2"); Color.green.frame(maxWidth: 10).probe("k3") }.fixedSize().probe("k")
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/pile-priority` on iOS.
+    public static let iOSPilePriority = Fixture("ios/layout/pile-priority", size: pilePriority.size) { pilePriority.content() }.platform(.iOS)
+
+    /// The default distances of a row of a text and a box (`layout/spacing-mixed`), in three text
+    /// styles: below and above a box, a text and another such row, and in a grid row.
+    public static let spacingMixed = Fixture("layout/spacing-mixed", size: CGSize(width: 640, height: 320)) {
+        let box = Color.red.frame(width: 12, height: 6), blue = Color.blue.frame(width: 6, height: 6)
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(Array([Font.caption2, .body, .title2].enumerated()), id: \.offset) { index, font in
+                let t = Text("Hello").font(font), n = "\(index)"
+                VStack { box; HStack { t; blue }.probe("a" + n); box.probe("b" + n); t.probe("c" + n) }
+                VStack { t; HStack { t; blue }.probe("d" + n); HStack { blue; t }.probe("e" + n); t.probe("f" + n) }
+                VStack { box; Grid { GridRow { t; blue } }.probe("g" + n); box.probe("h" + n); ZStack { blue; t }.probe("i" + n); box.probe("j" + n) }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-mixed` on iOS.
+    public static let iOSSpacingMixed = Fixture("ios/layout/spacing-mixed", size: spacingMixed.size) { spacingMixed.content() }.platform(.iOS)
+
+    /// The default distances around views that hold others (`layout/spacing-reach`), between
+    /// boxes: containers of nothing or of spacers, down and across, then containers and
+    /// modifiers around a text, over a box and a text.
+    public static let spacingReach = Fixture("layout/spacing-reach", size: CGSize(width: 480, height: 420)) {
+        let box = Color.red.frame(width: 12, height: 6), t = Text("A")
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; HStack { }.probe("emptyRow"); box.probe("emptyRowAfter") }
+                VStack { box; ZStack { }.probe("emptyPile"); box.probe("emptyPileAfter") }
+                VStack { box; Grid { }.probe("emptyGrid"); box.probe("emptyGridAfter") }
+                VStack { box; LazyVStack { }.frame(width: 10).probe("emptyLazy"); box.probe("emptyLazyAfter") }
+                VStack { box; SpacingReachLayout { }.probe("emptyLayout"); box.probe("emptyLayoutAfter") }
+                VStack { box; HStack { Spacer() }.frame(width: 20).probe("spacerRow"); box.probe("spacerRowAfter") }
+                VStack { box; VStack { Spacer() }.frame(height: 12).probe("spacerColumn"); box.probe("spacerColumnAfter") }
+                VStack { box; ZStack { Spacer() }.frame(width: 12, height: 12).probe("spacerPile"); box.probe("spacerPileAfter") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                HStack { box; HStack { }.probe("emptyRowH"); box.probe("emptyRowHAfter") }
+                HStack { box; ZStack { }.probe("emptyPileH"); box.probe("emptyPileHAfter") }
+                HStack { box; Grid { }.probe("emptyGridH"); box.probe("emptyGridHAfter") }
+                HStack { box; LazyVStack { }.frame(width: 10).probe("emptyLazyH"); box.probe("emptyLazyHAfter") }
+                HStack { box; SpacingReachLayout { }.probe("emptyLayoutH"); box.probe("emptyLayoutHAfter") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; HStack { t; box }.probe("row"); box.probe("rowAfter"); t.probe("rowText") }
+                VStack { box; VStack { box; t }.probe("column"); box.probe("columnAfter"); t.probe("columnText") }
+                VStack { box; Grid { GridRow { t } }.probe("grid"); box.probe("gridAfter"); t.probe("gridText") }
+                VStack { box; Grid { GridRow { box }; GridRow { t } }.probe("gridColour"); box.probe("gridColourAfter"); t.probe("gridColourText") }
+                VStack { box; GridLayout() { GridRow { t } }.probe("gridLayout"); box.probe("gridLayoutAfter"); t.probe("gridLayoutText") }
+                VStack { box; SpacingReachLayout { t }.probe("one"); box.probe("oneAfter"); t.probe("oneText") }
+                VStack { box; LazyVStack { t }.frame(width: 20).probe("lazy"); box.probe("lazyAfter"); t.probe("lazyText") }
+            }
+            HStack(alignment: .top, spacing: 24) {
+                VStack { box; LazyVGrid(columns: [GridItem()]) { t }.frame(width: 20).probe("lazyGrid"); box.probe("lazyGridAfter"); t.probe("lazyGridText") }
+                VStack { box; VStack { t; Spacer() }.frame(height: 30).probe("columnSpacer"); box.probe("columnSpacerAfter"); t.probe("columnSpacerText") }
+                VStack { box; t.padding(.bottom, 3).probe("padBottom"); box.probe("padBottomAfter"); t.probe("padBottomText") }
+                VStack { box; t.padding(.horizontal, 3).probe("padSides"); box.probe("padSidesAfter"); t.probe("padSidesText") }
+                VStack { box; t.frame(height: 24).probe("tall"); box.probe("tallAfter"); t.probe("tallText") }
+                VStack { box; t.frame(maxHeight: 16).probe("growing"); box.probe("growingAfter"); t.probe("growingText") }
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-reach` on iOS.
+    public static let iOSSpacingReach = Fixture("ios/layout/spacing-reach", size: spacingReach.size) { spacingReach.content() }.platform(.iOS)
+
+    /// The default distances of symbols, empty texts and positioned views (`layout/spacing-symbols`).
+    /// Row 0: a box, a symbol and a box, at five sizes, for a circle and a minus sign.
+    /// Row 1: a circle at both image scales, resizable, beside texts, over another. Row 2: an empty
+    /// text between boxes, between texts and across, a positioned box between texts.
+    public static let spacingSymbols = Fixture("layout/spacing-symbols", size: CGSize(width: 640, height: 360)) {
+        let box = Color.red.frame(width: 8, height: 6)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(["circle", "minus"], id: \.self) { name in
+                    ForEach([13, 17, 20, 28, 34] as [CGFloat], id: \.self) { size in
+                        VStack { box; Image(systemName: name).font(.system(size: size)).probe("\(name)\(Int(size))"); box.probe("\(name)\(Int(size))Below") }
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack { box; Image(systemName: "circle").imageScale(.small).probe("small"); box.probe("smallBelow") }
+                VStack { box; Image(systemName: "circle").imageScale(.large).probe("large"); box.probe("largeBelow") }
+                VStack { box; Image(systemName: "star").resizable().frame(width: 12).probe("resizable"); box.probe("resizableBelow") }.frame(height: 60)
+                VStack { Text("Hello"); Image(systemName: "circle").probe("texts"); Text("Hello").probe("textsBelow") }
+                VStack { Image(systemName: "circle"); Image(systemName: "circle").probe("pair"); box.probe("pairBelow") }
+                VStack { box; HStack { Image(systemName: "circle"); box }.probe("row"); Text("Hello").probe("rowBelow") }
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack { box; Text("").probe("empty"); box.probe("emptyBelow") }
+                VStack { Text("Hello"); Text("").probe("emptyTexts"); Text("Hello").probe("emptyTextsBelow") }
+                HStack { box; Text("").probe("emptyAcross"); box.probe("emptyAcrossAfter") }
+                VStack { Text("Hello"); Text("Hello").position(x: 20, y: 8).frame(width: 40).probe("position"); Text("Hello").probe("positionBelow") }.frame(height: 80)
+            }
+        }
+        .probe("stack")
+    }
+
+    /// `layout/spacing-symbols` on iOS.
+    public static let iOSSpacingSymbols = Fixture("ios/layout/spacing-symbols", size: spacingSymbols.size) { spacingSymbols.content() }.platform(.iOS)
+
+    public static let all: [Fixture] = [spacingSymbols, iOSSpacingSymbols, spacingMixed, iOSSpacingMixed, priorityReach, iOSPriorityReach, pilePriority, iOSPilePriority, spacingReach, iOSSpacingReach, iOSDividerStyled, stackShrinkingOrder, iOSStackShrinkingOrder, stackFlexOrder, fixedStackCrossLayouts, flexFrameOverflow, flexFrameUnsized, fixedStackCross, stackOffer, guideCrossing, paddingText, viewThatFits, dividerForms, containerRelativeFrame, 
         rootCentering, paddingDefault, paddingEdges, paddingForms, guideForms, fixedSizeForms, spacingDefault, vstackSpacingDefault, divider, spacingFrames,
         hstackDistribution, hstackPriority, spacer, spacerMinLength, vstackAlignment, hstackAlignment,
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
         nestedStacks, hstackIdeal, scenePadding, aspectRatioForms,
     ]
+}
+
+/// A layout as large as its first subview (5 x 5 without one) that leaves its spacing to the
+/// default (`layout/spacing-reach`).
+struct SpacingReachLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(proposal) ?? CGSize(width: 5, height: 5)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: proposal)
+    }
 }

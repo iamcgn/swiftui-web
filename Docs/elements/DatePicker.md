@@ -226,8 +226,14 @@ centred the unrounded line and let the drawing round it. `ios/datepicker/compact
 0.73 %, `ios/controls/disabled-inputs` 0.20 % → 0.05 %, `ios/dark/disabled-inputs` 0.21 % →
 0.06 %.
 
-Open: the time's text is 70 pt wide on Apple against our 68: its digits are tabular and the
-space before "AM" narrower. That needs new iOS text-metrics entries.
+The time's text (iOS 27.2, 2026-12-28, read from the same golden): its figures are tabular and
+a narrow no-break space stands before "AM". The 1s of "11" are 10 pt apart (ink 256 to 260.5
+and 266 to 270.5; ours 7 apart), the colon at 275.5, "09" 279.5 to 298 and "AM" 301.5 to 325.5,
+3.5 after the minutes (ours 5.5). SwiftUI measures that string 73.5 wide in the tabular 17 pt
+font (iOS text metrics, #1418; the plain string is 70), so the time's pill pads its text 11.75
+a side like the date's, not 13.5: the pills keep their frames (97.5 and 124). Ours now draws
+it so. `ios/datepicker/compact` 0.73 % → 0.20 % (native painter); `ios/controls/disabled-inputs`
+0.05 % and `ios/dark/disabled-inputs` 0.06 % unchanged. Frames exact.
 
 ## The calendar's days (macOS 27.0.1, `datepicker/graphical`, 2026-12-27)
 
@@ -244,3 +250,124 @@ Read from the golden at 2x, cell by cell in the week of the 16th.
 `datepicker/graphical` 1.20 % → 0.53 %, `datepicker/looks` 1.93 % → 1.13 %, `dark/chrome`
 0.28 % → 0.27 %. The macOS text metrics gained the 31 ten-point day strings.
 
+## The field's text (macOS 27.0.1, `datepicker/values`, `datepicker/basic`, 2026-12-29)
+
+`datepicker/values` is new (two identical captures): 12/5/2025 9:41 AM, 11/11/2011 11:11 AM and
+1/1/2026 12:00 AM with the stepper, a time alone, and two in the field style. Read from the ink
+of every glyph in it and in `datepicker/basic` against Core Text's positions for the 13 pt
+system font:
+
+| | Apple | ours before |
+|---|---|---|
+| Digits | tabular: every digit advances 8.1123, the 1 of "15" starts 7.5 before the 5 | the plain font's, right-aligned in 8 pt slots (6 before the 5) |
+| Slots | two digits for month, day, hour and minute and four for the year, each as wide as its digits in that font; a short number is right-aligned ("12/  5/2025", "  9:41") | 16 and 32 |
+| Separators | their own advances: "/" 3.8848, ":" 3.7832, ", " 7.3633 | 4, 4 and 8 |
+| AM/PM | after a narrow space (U+202F, 1.752), right-aligned in the wider one's slot (AM 19.97; PM, 19.47, starts half a point later) | a point before a 17 pt slot, after 4 |
+| Start | half a point before the content's start | at it |
+
+So a field whose numbers fill their slots is the plain string in the tabular font. The laid-out
+widths (8, 4, 8 and 17, which give Apple's frames) and the selection's rectangle are unchanged;
+only where the glyphs are drawn moved. Other locales' "." and "-" take their advances the same
+way (not captured on macOS 27).
+
+Tier C: `datepicker/basic` 0.91 % to 0.07 %, `datepicker/styles` 0.96 % to 0.05 %,
+`datepicker/steps` 0.61 % / 0.61 % / 0.74 % to 0.04 % each, the new `datepicker/values` 0.10 %,
+`button/disabled-inputs` 0.07 % to 0.03 %, `dark/disabled-inputs` 0.19 % to 0.13 %. Frames
+exact (7 new probes).
+
+## The clock's numerals (macOS 27.0.1, `datepicker/clock`, `datepicker/looks`, 2026-12-29)
+
+Read from the ink of each numeral against Core Text renderings of the 13 pt system font:
+
+| | Apple | ours before |
+|---|---|---|
+| Weight | light: "9" has 95 summed levels of ink, "12" 120, "10" 132 (the regular weight renders 117, 139, 163; light is a sixth less) | regular |
+| Figures | tabular: in "12" the stem of the 1 ends 3.5 before the 2 (2 in the plain font) | plain |
+| AM/PM | regular: 17 of ink wide, 82 of ink (medium: 17.5, 93) | medium |
+
+Ours now draws them so (the numerals' ink 91, 116 and 121), each numeral centred by its ink
+(a tabular 1 stands left in its cell). Tier C: `datepicker/clock` 0.92 % to 0.90 %,
+`datepicker/looks` 1.13 % to 1.11 %: the strokes' thinning is mostly under the comparison's
+threshold. Open, measured and not changed: the numerals' places. Apple's ink boxes against
+ours: "10" a point lower, "1", "11" and "6" half a point lower, "1" a point further right; the
+diagonal numerals stand 37.0 and 21.0 to 21.5 above and below the middle line where a circle
+of the 43.5 that 12 and 6 have gives 37.7 and 21.75. The face's inner shadow and the ring's
+inner edge are the rest (about half of what differs).
+
+## Disabled calendar (macOS 27.0.1, `datepicker/disabled-graphical`, 2026-12-29)
+
+The graphical calendar of `datepicker/graphical` with `.disabled(true)`, two identical captures,
+read against the enabled golden pixel by pixel.
+
+| | enabled | disabled |
+|---|---|---|
+| Month and year | (39): black at 0.85 | (192): black at 63/255 |
+| Arrows and the dot | (127) | (191): black at 64/255 |
+| Card edge, top and sides | black at 20/255 | 5/255 |
+| Card edge, bottom | 61/255 | 27/255 |
+| Line under the card | 31/255 | 16/255 |
+| Weekdays, days, the neighbouring months' days, the selected day's pill, the rule under the weekdays, the label | | unchanged |
+
+Ours drew the disabled calendar as the enabled one (presses were already ignored). Tier C
+0.94 % → 0.53 %, the enabled fixture's own figure (the days' glyph edges). Not measured: the
+dark appearance, the clock, the wheel on iOS.
+
+`table/disabled` (a table with a selected row) and `list/disabled` (the basic list) are new
+too, two identical captures each: Apple draws both as when enabled, except what the rows hold
+(texts stay at full strength; the list's checkbox dims); ours already did, 0.01 % each, no code change.
+
+## The iOS calendar (iOS 27.2, `ios/datepicker/graphical*`, `ios/datepicker/multiple*`, `ios/dark/datepicker-graphical`, 2026-12-29)
+
+The graphical style and `MultiDatePicker` on an iPhone. Ours drew macOS's small calendar and
+analogue clock there. Read from two identical captures of each fixture, and from scratch
+captures (not committed) of the same pickers 240 to 500 wide, tinted, with today in the month
+and today chosen. Points from the picker's top-left corner, W its width.
+
+| What | iOS 27.2 |
+|---|---|
+| Height | 99 + 5/7 of W to the half point, W counted from 280 to 391 (299 at 280 and less, 327.5 at 320, 378.5 at 391 and more), whatever the month's weeks; a `MultiDatePicker` is 8 taller and fills a taller offer |
+| Label | not shown; outside a form it still sets the calendar in by 8 (not with `labelsHidden`) |
+| Title | 17 pt semibold, 12 in, baseline 41.5 down; a 7 × 12 tint chevron with a 1.9 line 6.25 after it |
+| Paging chevrons | 10 × 17.5 with a 2.65 line, the last ending 9.5 before the edge, the other 46.5 before it, 26 to 43.5 down; the tertiary label colour when the range has no day that way |
+| Weekdays | 13 pt semibold in the secondary label colour, baseline 84; centres evenly spread from max(23.75, W / 14) in to as far from the other edge |
+| Days | 20 pt; columns a sixth of the space between the first and last centres, down to the half point; weeks from 90 down, the rest of the height less 9 (17 in a `MultiDatePicker`) shared by the month's weeks, down to the half point |
+| Chosen day | a disc of the label colour as big as the cell's smaller side, at most 44, the number semibold in white (black in dark). A tint does not colour it |
+| Today | the tint on a disc of the tint at 31/255; chosen, white on the tint |
+| A day out of range | (60, 60, 67) at 45/255 |
+| Wider than 391 | the content stays 391 wide, centred; a `MultiDatePicker`'s header grows to 407 |
+| With the time | 46 taller; "Time" in 17 pt semibold 8 in and the compact style's pill ending 8 before the edge, its top 4 above the end of the calendar's own height (303, 320 and 335 wide, five and six weeks), the title 1 under the pill's centre. In a form row 303 wide the picker was 424.5 tall, the height of a 391 wide one, with its content at the top; that rule is fitted to this one width |
+| In a form row, the date alone | the calendar has its own height (315.5 at 303) and stands centred in a row with 378.5 for it, so 31.5 above and below it. Fitted to that one width |
+| The time alone | the compact pill with 8 on every side (56 tall), the label leading |
+| Disabled | the whole at 77/255, the chevrons in the secondary label colour; a disabled `MultiDatePicker` looks enabled |
+| Right to left | everything mirrored, the chevrons too |
+| Bounds of a `MultiDatePicker` | the day the upper bound falls on can be chosen and is where the calendar opens |
+
+The heights and columns are formulas fitted to those widths; the frames of the fixtures and
+the sweep follow them exactly.
+
+The height is the settled one. In a process's first calendar it is there from the start. A
+calendar that is added or shown again later first reports 378.5 (335 wide, the height at 391)
+and takes its own 338.5 at the next update of the view; other captures held 327.5, the height
+at 320, in the same way. Both heights came out the same in two runs of a scratch fixture that
+hides, shows and changes the picker. Ours has the settled height at once, and the goldens are
+captured one per process so that they hold it too. The 424.5 of a form row with the time is
+not such a first value: it stayed through a changed day, a changed month and showing the
+picker again, in two runs.
+
+The date's row of 378.5 stayed through the same updates too, but once the picker had been
+hidden and shown again its row was as tall as the calendar. Ours always has the first of the
+two, which is what a form shows when it opens. A `MultiDatePicker`'s row is as tall as its
+calendar (323.5 at 303, one capture).
+
+Apple's date picker
+also has no ideal width (`fixedSize()` makes it 8 wide, its content overflowing); ours is 391,
+as a `MultiDatePicker`'s is.
+
+Apple's numbers stand on quarter points where a week's height is odd in pixels; our painter
+puts a baseline on whole pixels, so those rows are a quarter point low
+(`ios/datepicker/graphical` 1.32 %, `multiple-fitted` 1.08 %, the others 0.10 to 0.71 %, native
+painter).
+
+Not done: the month and year wheels behind the title, the time pill's popover, a first weekday
+other than Sunday and other languages. The dark colours of an unavailable day and an
+unavailable chevron are UIKit's documented ones where the dark fixture does not show them.
