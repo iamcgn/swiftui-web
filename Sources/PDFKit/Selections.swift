@@ -80,6 +80,7 @@ open class PDFSelection: @unchecked Sendable {
             let units = Array(text.utf16)
             var start = range.location
             let end = min(NSMaxRange(range), units.count)
+            guard start <= end else { continue }
             for index in range.location..<end where units[index] == 0x0A {
                 if index > start { lines.append(PDFSelection([(page, NSRange(location: start, length: index - start))])) }
                 start = index + 1
@@ -192,7 +193,7 @@ extension PDFDocument {
         guard !string.isEmpty else { return [] }
         var matches: [PDFSelection] = []
         for index in 0..<pageCount {
-            guard let page = page(at: index), let text = page.string else { continue }
+            guard let page = self.page(at: index), let text = page.string else { continue }
             var searchStart = text.startIndex
             while searchStart < text.endIndex, let found = text.range(of: string, options: options.subtracting(.backwards), range: searchStart..<text.endIndex) {
                 matches.append(PDFSelection([(page, NSRange(found, in: text))]))
@@ -222,7 +223,7 @@ extension PDFDocument {
         guard first != NSNotFound, last != NSNotFound, first <= last else { return nil }
         var ranges: [(page: PDFPage, range: NSRange)] = []
         for number in first...last {
-            guard let page = page(at: number), let count = page.string?.utf16.count, count > 0 else { continue }
+            guard let page = self.page(at: number), let count = page.string?.utf16.count, count > 0 else { continue }
             let start = number == first ? min(max(startCharacter, 0), count - 1) : 0
             let end = number == last ? min(max(endCharacter, 0), count - 1) : count - 1
             if end >= start { ranges.append((page, NSRange(location: start, length: end - start + 1))) }
