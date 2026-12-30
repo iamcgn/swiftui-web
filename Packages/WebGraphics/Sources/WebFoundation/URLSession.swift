@@ -54,9 +54,35 @@ public protocol _WebHTTPTask: AnyObject {
     func cancel()
 }
 
-/// The host hook: sends a request, answers once with a response or a failure.
+/// What a streaming host reports as a response arrives: its head (final URL, status,
+/// headers) once, each piece of the body as it is read, then the end, with the failure if the
+/// body could not be read whole (or the request failed before any head).
+public struct _WebHTTPStreamEvents: Sendable {
+    public var head: @Sendable (_ url: String, _ status: Int, _ headers: [String: String]) -> Void
+    public var chunk: @Sendable ([UInt8]) -> Void
+    public var end: @Sendable (_WebHTTPFailure?) -> Void
+    public init(head: @escaping @Sendable (String, Int, [String: String]) -> Void, chunk: @escaping @Sendable ([UInt8]) -> Void,
+                end: @escaping @Sendable (_WebHTTPFailure?) -> Void) {
+        self.head = head; self.chunk = chunk; self.end = end
+    }
+}
+
+/// The host hook: sends a request, answers once with a response or a failure. A host that can
+/// read a body as it arrives also sets `stream`, which the session uses for the delegate's
+/// incremental data, download progress and `bytes(for:)`.
 public enum _WebHTTPHost {
     nonisolated(unsafe) public static var send: ((_WebHTTPRequest, @escaping @Sendable (Result<_WebHTTPResponse, _WebHTTPFailure>) -> Void) -> (any _WebHTTPTask)?)?
+    nonisolated(unsafe) public static var stream: ((_WebHTTPRequest, _WebHTTPStreamEvents) -> (any _WebHTTPTask)?)?
+}
+
+/// What a session task hears as its response arrives: the head, then each piece of the body
+/// (before its completion, which still gets the whole response).
+public struct _WebHTTPProgress: Sendable {
+    public var head: @Sendable (_ url: String, _ status: Int, _ headers: [String: String]) -> Void
+    public var chunk: @Sendable ([UInt8]) -> Void
+    public init(head: @escaping @Sendable (String, Int, [String: String]) -> Void, chunk: @escaping @Sendable ([UInt8]) -> Void) {
+        self.head = head; self.chunk = chunk
+    }
 }
 
 // MARK: - The core
@@ -126,33 +152,62 @@ public final class _WebURLSession: @unchecked Sendable {
     @discardableResult
     public func send(url: String, method: String?, headers: [String: String]?, timeout: Double?,
                      gatheringBody: (@escaping @Sendable ([UInt8]?) -> Void) -> Void,
+                     progress: _WebHTTPProgress? = nil,
                      completion: @escaping @Sendable (Outcome) -> Void) -> Task {
         let task = Task(identifier: nextIdentifier, completion: completion)
         nextIdentifier += 1
         tasks.append(task)
         gatheringBody { [self] body in
             guard !task.isFinished else { return }
-            dispatch(task, url: url, method: method, headers: headers, body: body, timeout: timeout)
+            dispatch(task, url: url, method: method, headers: headers, body: body, timeout: timeout, progress: progress)
         }
         return task
     }
 
-    private func dispatch(_ task: Task, url: String, method: String?, headers: [String: String]?, body: [UInt8]?, timeout: Double?) {
+    private func dispatch(_ task: Task, url: String, method: String?, headers: [String: String]?, body: [UInt8]?, timeout: Double?,
+                          progress: _WebHTTPProgress?) {
         var merged = configuration.httpAdditionalHeaders
         for (key, value) in headers ?? [:] { merged[key] = value }
         let request = _WebHTTPRequest(url: url, method: (method ?? "GET").uppercased(), headers: merged, body: body,
                                       timeout: timeout ?? configuration.timeoutIntervalForRequest)
+        if let progress, let stream = _WebHTTPHost.stream {
+            // The body as it arrives, kept whole too for the completion.
+            let head = _Head()
+            task.hostTask = stream(request, _WebHTTPStreamEvents(head: { url, status, headers in
+                guard !task.isFinished else { return }
+                head.response = _WebHTTPResponse(url: url, status: status, headers: headers, body: [])
+                progress.head(url, status, headers)
+            }, chunk: { bytes in
+                guard !task.isFinished, head.response != nil, !bytes.isEmpty else { return }
+                head.response?.body += bytes
+                progress.chunk(bytes)
+            }, end: { failure in
+                if let failure { task.finish(.failure(failure)) }
+                else if let response = head.response { task.finish(.response(response)) }
+                else { task.finish(.failure(.unreachable("no response"))) }
+            }))
+            return
+        }
         guard let send = _WebHTTPHost.send else {
             task.finish(.failure(.unreachable("no network host")))
             return
         }
         task.hostTask = send(request) { result in
             switch result {
-            case .success(let response): task.finish(.response(response))
+            case .success(let response):
+                // A host that reads the body whole tells the progress once, as one piece.
+                if let progress, !task.isFinished {
+                    progress.head(response.url, response.status, response.headers)
+                    if !response.body.isEmpty, !task.isFinished { progress.chunk(response.body) }
+                }
+                task.finish(.response(response))
             case .failure(let failure): task.finish(.failure(failure))
             }
         }
     }
+
+    /// The response a stream is reading.
+    private final class _Head: @unchecked Sendable { var response: _WebHTTPResponse? }
 
     /// Ends every task in flight with `.cancelled`.
     public func cancelAll() { for task in tasks where !task.isFinished { task.cancel() } }
@@ -666,6 +721,47 @@ public final class URLCache: @unchecked Sendable {
     }
 }
 
+/// A body's pieces as they arrive, for `bytes(for:)`: the reader waits for the next piece or
+/// the end.
+final class _ByteFeed: @unchecked Sendable {
+    private var chunks: [[UInt8]] = []
+    private(set) var ended = false
+    private(set) var failure: Error?
+    private(set) var cancelled = false
+    private var waiter: CheckedContinuation<Void, Never>?
+    var task: _WebURLSession.Task?
+
+    func push(_ bytes: [UInt8]) {
+        guard !ended, !bytes.isEmpty else { return }
+        chunks.append(bytes)
+        wake()
+    }
+    func end(_ error: Error?) {
+        guard !ended else { return }
+        ended = true
+        failure = error
+        wake()
+    }
+    func take() -> [UInt8]? { chunks.isEmpty ? nil : chunks.removeFirst() }
+    func wait() async { await withCheckedContinuation { waiter = $0 } }
+    func cancel() {
+        cancelled = true
+        task?.cancel()
+        end(URLError(.cancelled))
+    }
+    private func wake() {
+        let waiting = waiter
+        waiter = nil
+        waiting?.resume()
+    }
+}
+
+/// What a task hears as its response arrives: the head, then each piece of the body.
+enum _TaskProgress: Sendable {
+    case head(HTTPURLResponse)
+    case data(Data)
+}
+
 /// The size of a body that is not known (Foundation's `NSURLSessionTransferSizeUnknown`).
 public let NSURLSessionTransferSizeUnknown: Int64 = -1
 /// The user-info key of a failed download's resume data (never set: see
@@ -684,9 +780,36 @@ open class URLSessionTask: NSObject, @unchecked Sendable {
     public private(set) var state: State = .suspended
     public var priority: Float = URLSessionTask.defaultPriority
     public var taskDescription: String?
-    /// Whether the delegate hears the body as it arrives. A page's fetch delivers it whole, so
-    /// the flag is stored only.
+    /// Whether the delegate hears the body as it arrives. The browser's fetch reads it as it
+    /// comes, so the data delegate hears each piece either way; the flag is stored.
     public var prefersIncrementalDelivery = true
+    /// The body's bytes read so far, and the length the response gives (Content-Length), or
+    /// `NSURLSessionTransferSizeUnknown`.
+    public internal(set) var countOfBytesReceived: Int64 = 0
+    public internal(set) var countOfBytesExpectedToReceive: Int64 = NSURLSessionTransferSizeUnknown
+    /// The request body's bytes sent, and its length.
+    public internal(set) var countOfBytesSent: Int64 = 0
+    public internal(set) var countOfBytesExpectedToSend: Int64 = 0
+    /// Sizes the app expects, for the system's scheduling (stored).
+    public var countOfBytesClientExpectsToSend: Int64 = NSURLSessionTransferSizeUnknown
+    public var countOfBytesClientExpectsToReceive: Int64 = NSURLSessionTransferSizeUnknown
+    /// The task's progress: the body's bytes, its total once the response gives a length, and
+    /// finished when the task completes.
+    public let progress = Progress(totalUnitCount: -1)
+
+    /// The response's head arrived: its expected length is the progress's total.
+    func received(head response: HTTPURLResponse) {
+        self.response = response
+        let length = response.value(forHTTPHeaderField: "Content-Length").flatMap { Int64($0) } ?? NSURLSessionTransferSizeUnknown
+        countOfBytesExpectedToReceive = length
+        progress.totalUnitCount = length
+    }
+
+    /// A piece of the body arrived.
+    func received(_ count: Int) {
+        countOfBytesReceived += Int64(count)
+        progress.completedUnitCount = countOfBytesReceived
+    }
     public static let defaultPriority: Float = 0.5
     public static let lowPriority: Float = 0.25
     public static let highPriority: Float = 0.75
@@ -737,6 +860,10 @@ open class URLSessionTask: NSObject, @unchecked Sendable {
         self.response = response
         self.error = error
         state = .completed
+        if error == nil {
+            if progress.totalUnitCount < 0 { progress.totalUnitCount = max(countOfBytesReceived, 1) }
+            progress.completedUnitCount = max(progress.totalUnitCount, countOfBytesReceived)
+        }
     }
 }
 
@@ -827,6 +954,7 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
                                         as make: (Int, URLRequest, @escaping @Sendable () -> _WebURLSession.Task) -> Kind,
                                         failure: URLError? = nil,
                                         body: (@Sendable (Kind, @escaping @Sendable (Data?) -> Void) -> Void)? = nil,
+                                        onProgress: (@Sendable (Kind, _TaskProgress) -> Void)? = nil,
                                         completionHandler: @escaping @Sendable (Data?, URLResponse?, Error?) -> Void) -> Kind {
         let identifier = nextTaskIdentifier
         nextTaskIdentifier += 1
@@ -841,14 +969,27 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
         nonisolated(unsafe) var task: Kind!
         let core = self.core
         let timeout = request.timeoutInterval == 60 ? nil : request.timeoutInterval
+        // The task's counters follow the response as it arrives, and `onProgress` hears it.
+        let progress = _WebHTTPProgress(head: { headURL, status, headers in
+            let response = HTTPURLResponse(url: URL(string: headURL) ?? url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+            task.received(head: response)
+            onProgress?(task, .head(response))
+        }, chunk: { bytes in
+            task.received(bytes.count)
+            onProgress?(task, .data(Data(bytes)))
+        })
         task = make(identifier, request) {
             core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields, timeout: timeout,
                       gatheringBody: { send in
-                          let sent: @Sendable (Data?) -> Void = { send($0.map { Array($0) }) }
+                          let sent: @Sendable (Data?) -> Void = { data in
+                              task.countOfBytesExpectedToSend = Int64(data?.count ?? 0)
+                              send(data.map { Array($0) })
+                          }
                           if let body { body(task, sent) } else { request._gatherBody(sent) }
-                      }) { outcome in
+                      }, progress: progress) { outcome in
                 switch Self.outcome(outcome, for: url) {
                 case .success(let (data, response)):
+                    task.countOfBytesSent = task.countOfBytesExpectedToSend
                     task.finished(response: response, error: nil)
                     completionHandler(data, response, nil)
                 case .failure(let error):
@@ -1017,28 +1158,71 @@ public final class URLSession: _WebObjectBase, @unchecked Sendable {
         return result
     }
 
-    /// The response's body as a sequence of bytes, with the response. The host reads the body
-    /// whole (fetch hands it over as one buffer), so the bytes arrive once it has.
+    /// The response's body as a sequence of bytes, with the response: answered once the head
+    /// arrives, the bytes then read as the browser receives them (a server's event stream or a
+    /// long download reads as it comes). A failure while the body is read is thrown by the
+    /// sequence; a cancelled Swift task cancels the request.
     public func bytes(for request: URLRequest) async throws -> (AsyncBytes, URLResponse) {
-        let (data, response) = try await data(for: request)
-        return (AsyncBytes(data: data), response)
+        guard let url = request.url, url.scheme != nil else { throw URLError(.badURL) }
+        if Task.isCancelled { throw URLError(.cancelled) }
+        let feed = _ByteFeed()
+        let core = self.core
+        let response: URLResponse = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URLResponse, Error>) in
+                let answered = _Box(false)
+                if feed.cancelled { answered.value = true; continuation.resume(throwing: URLError(.cancelled)); return }
+                let progress = _WebHTTPProgress(head: { headURL, status, headers in
+                    guard !answered.value else { return }
+                    answered.value = true
+                    continuation.resume(returning: HTTPURLResponse(url: URL(string: headURL) ?? url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!)
+                }, chunk: { feed.push($0) })
+                feed.task = core.send(url: url.absoluteString, method: request.httpMethod, headers: request.allHTTPHeaderFields,
+                                      timeout: request.timeoutInterval == 60 ? nil : request.timeoutInterval,
+                                      gatheringBody: { send in request._gatherBody { send($0.map { Array($0) }) } }, progress: progress) { outcome in
+                    var failure: Error?
+                    if case .failure(let error) = Self.outcome(outcome, for: url) { failure = error }
+                    if answered.value { feed.end(failure) } else {
+                        answered.value = true
+                        continuation.resume(throwing: failure ?? URLError(.badServerResponse))
+                    }
+                }
+            }
+        } onCancel: {
+            feed.cancel()
+        }
+        return (AsyncBytes(feed: feed), response)
     }
     public func bytes(from url: URL) async throws -> (AsyncBytes, URLResponse) { try await bytes(for: URLRequest(url: url)) }
 
-    /// A response body's bytes, one at a time.
+    /// A response body's bytes, one at a time, as they arrive.
     public struct AsyncBytes: AsyncSequence, Sendable {
         public typealias Element = UInt8
-        let data: Data
+        let feed: _ByteFeed
+        init(data: Data) {
+            feed = _ByteFeed()
+            feed.push(Array(data))
+            feed.end(nil)
+        }
+        init(feed: _ByteFeed) { self.feed = feed }
         public struct AsyncIterator: AsyncIteratorProtocol {
-            var data: Data
+            let feed: _ByteFeed
+            var chunk: [UInt8] = []
             var index = 0
             public mutating func next() async throws -> UInt8? {
-                guard index < data.count else { return nil }
+                while index >= chunk.count {
+                    if Task.isCancelled { feed.cancel(); throw URLError(.cancelled) }
+                    if let next = feed.take() { chunk = next; index = 0; continue }
+                    if feed.ended {
+                        if let failure = feed.failure { throw failure }
+                        return nil
+                    }
+                    await feed.wait()
+                }
                 defer { index += 1 }
-                return data[data.startIndex + index]
+                return chunk[index]
             }
         }
-        public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(data: data) }
+        public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(feed: feed) }
 
         /// The bytes split at newlines, as strings.
         public var lines: AsyncLineSequence<AsyncBytes> { AsyncLineSequence(base: self) }

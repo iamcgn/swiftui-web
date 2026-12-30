@@ -300,7 +300,7 @@ public protocol _URLSessionDelegateCalls: AnyObject, Sendable {
     func response(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDataTask, _ response: URLResponse,
                   _ handler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void)
     func data(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDataTask, _ data: Data)
-    func wrote(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ count: Int64)
+    func wrote(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ count: Int64, total: Int64, expected: Int64)
     func finished(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionDownloadTask, _ file: URL)
     func opened(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionWebSocketTask, _ chosen: String?)
     func closed(_ delegate: AnyObject, _ session: URLSession, _ task: URLSessionWebSocketTask,
@@ -486,8 +486,8 @@ extension URLSession {
     func _tellData(_ delegate: _DataDelegate, _ task: URLSessionDataTask, _ data: Data) {
         Self._delegateCalls?.data(delegate, self, task, data)
     }
-    func _tellWrote(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ count: Int64) {
-        Self._delegateCalls?.wrote(delegate, self, task, count)
+    func _tellWrote(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ count: Int64, total: Int64, expected: Int64) {
+        Self._delegateCalls?.wrote(delegate, self, task, count, total: total, expected: expected)
     }
     func _tellFinished(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ file: URL) {
         Self._delegateCalls?.finished(delegate, self, task, file)
@@ -522,8 +522,8 @@ extension URLSession {
     func _tellData(_ delegate: _DataDelegate, _ task: URLSessionDataTask, _ data: Data) {
         delegate.urlSession(self, dataTask: task, didReceive: data)
     }
-    func _tellWrote(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ count: Int64) {
-        delegate.urlSession(self, downloadTask: task, didWriteData: count, totalBytesWritten: count, totalBytesExpectedToWrite: count)
+    func _tellWrote(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ count: Int64, total: Int64, expected: Int64) {
+        delegate.urlSession(self, downloadTask: task, didWriteData: count, totalBytesWritten: total, totalBytesExpectedToWrite: expected)
     }
     func _tellFinished(_ delegate: _DownloadDelegate, _ task: URLSessionDownloadTask, _ file: URL) {
         delegate.urlSession(self, downloadTask: task, didFinishDownloadingTo: file)
@@ -544,9 +544,54 @@ extension URLSession {
     /// A data task whose outcome goes to the session's delegate (Foundation's `dataTask(with:)`
     /// without a completion handler).
     func delegatedTask(_ request: URLRequest) -> URLSessionDataTask {
-        delegated(request, as: URLSessionDataTask.init(identifier:request:start:)) { [self] task, data, response, error in
-            deliver(task, data: data, response: response, error: error)
+        // The delegate hears the response as it arrives: the head (where it may cancel), each
+        // piece of the body, then completion. Pieces that arrive before it allows the response
+        // wait for its answer, and so does the completion.
+        let delivery = _Delivery()
+        return delegated(request, as: URLSessionDataTask.init(identifier:request:start:), onProgress: { [self] task, event in
+            guard let dataDelegate = _asData(_delegate) else { return }
+            switch event {
+            case .head(let response):
+                delivery.asked = true
+                _askResponse(dataDelegate, task, response) { [self] disposition in
+                    guard !delivery.answered else { return }
+                    delivery.answered = true
+                    if disposition == .cancel {
+                        delivery.refused = true
+                        task.cancel()
+                        return
+                    }
+                    for data in delivery.pending { _tellData(dataDelegate, task, data) }
+                    delivery.pending = []
+                    delivery.finish?()
+                    delivery.finish = nil
+                }
+            case .data(let data):
+                if delivery.answered { if !delivery.refused { _tellData(dataDelegate, task, data) } } else { delivery.pending.append(data) }
+            }
+        }) { [self] task, data, response, error in
+            guard let delegate = _asTask(_delegate) else { return }
+            if delivery.refused {
+                let cancelled = URLError(.cancelled)
+                task.finished(response: response ?? task.response, error: cancelled)
+                _tellComplete(delegate, task, cancelled)
+                return
+            }
+            // A response no head was heard for (the task never streamed) is told whole.
+            guard delivery.asked else { return deliver(task, data: data, response: response, error: error) }
+            if delivery.answered || error != nil {
+                _tellComplete(delegate, task, error)
+            } else {
+                delivery.finish = { [self] in self._tellComplete(delegate, task, nil) }
+            }
         }
+    }
+
+    /// Where a delegated data task's delivery stands.
+    private final class _Delivery: @unchecked Sendable {
+        var asked = false, answered = false, refused = false
+        var pending: [Data] = []
+        var finish: (() -> Void)?
     }
 
     /// A task whose outcome goes to `report` once the task has been handed back: a request that
@@ -554,9 +599,10 @@ extension URLSession {
     private func delegated<Kind: URLSessionTask>(_ request: URLRequest,
                                                  as make: (Int, URLRequest, @escaping @Sendable () -> _WebURLSession.Task) -> Kind,
                                                  failure: URLError? = nil, body: (@Sendable (Kind, @escaping @Sendable (Data?) -> Void) -> Void)? = nil,
+                                                 onProgress: (@Sendable (Kind, _TaskProgress) -> Void)? = nil,
                                                  report: @escaping @Sendable (Kind, Data?, URLResponse?, (any Error)?) -> Void) -> Kind {
         let made = _Box<Kind?>(nil)
-        let task = makeTask(request, as: make, failure: failure, body: body) { data, response, error in
+        let task = makeTask(request, as: make, failure: failure, body: body, onProgress: onProgress) { data, response, error in
             if let task = made.value {
                 report(task, data, response, error)
             } else {
@@ -572,11 +618,13 @@ extension URLSession {
     /// A download whose body the delegate gets as a file: the bytes written, the file (removed
     /// once the delegate returns, as Foundation removes it), then completion.
     func delegatedDownload(_ request: URLRequest, failure: URLError? = nil) -> URLSessionDownloadTask {
-        delegated(request, as: URLSessionDownloadTask.init(identifier:request:start:), failure: failure) { [self] task, data, response, error in
+        // Each piece of the body is written as it arrives, with the totals so far.
+        delegated(request, as: URLSessionDownloadTask.init(identifier:request:start:), failure: failure, onProgress: { [self] task, event in
+            guard case .data(let data) = event, let downloads = _asDownload(_delegate) else { return }
+            _tellWrote(downloads, task, Int64(data.count), total: task.countOfBytesReceived, expected: task.countOfBytesExpectedToReceive)
+        }) { [self] task, data, response, error in
             guard let delegate = _asTask(_delegate) else { return }
             if let data, response != nil, let downloads = _asDownload(delegate) {
-                let count = Int64(data.count)
-                _tellWrote(downloads, task, count)
                 do {
                     let file = try Self.temporaryDownload(data)
                     _tellFinished(downloads, task, file)
