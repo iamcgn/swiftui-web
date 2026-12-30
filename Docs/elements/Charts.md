@@ -1331,5 +1331,5 @@ style (ours: the accent).
 
 The colours of `ios/charts/` (2026-12-29): a mark without a series is the system's tint, (0, 136, 255)
 and in the dark (0, 145, 255); grid lines and ticks are the tertiary label's colour, on both systems
-and in both appearances. The seven series colours are UIColor's own on iOS 27.2, light and dark. Of
-fifteen fixtures and more with areas 5 to 31 levels off, none is left.
+and in both appearances. The seven series colours are UIColor's own on iOS 27.2, light and dark. More
+than fifteen fixtures had areas 5 to 31 levels off; none has now.
