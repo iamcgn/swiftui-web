@@ -343,7 +343,14 @@ open class CALayer: CALayerBase {
             setNeedsDisplay()
         }
     }
-    open var isHidden = false { didSet { setNeedsDisplay() } }
+    /// A hidden layer isn't drawn. Hiding a layer in a painted tree runs its `onOrderOut`
+    /// action and showing it again its `onOrderIn` (Layers/CAAction.swift).
+    open var isHidden = false {
+        didSet {
+            setNeedsDisplay()
+            if isHidden != oldValue, superlayer != nil { runEventAction(isHidden ? kCAOnOrderOut : kCAOnOrderIn) }
+        }
+    }
     open var masksToBounds = false { didSet { setNeedsDisplay() } }
     open var shadowColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
         didSet {
@@ -394,7 +401,13 @@ open class CALayer: CALayerBase {
     open var isOpaque = false
     /// The layer's image (a `CGImage`), drawn in its bounds by `contentsGravity` after its
     /// background and in place of its view's own content (LayerPainting.swift).
-    open var contents: Any? { didSet { setNeedsDisplay() } }
+    open var contents: Any? {
+        didSet {
+            setNeedsDisplay()
+            // An action set for `contents` runs (a fade between images); none by default.
+            runEventAction("contents")
+        }
+    }
     open var contentsGravity: CALayerContentsGravity = .resize { didSet { setNeedsDisplay() } }
     /// The part of the image shown, in unit coordinates (all of it by default).
     open var contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1) {
@@ -453,7 +466,14 @@ open class CALayer: CALayerBase {
 
     // MARK: Tree
 
-    public private(set) var sublayers: [CALayer]?
+    private var storedSublayers: [CALayer]?
+    /// The sublayers, back to front. Setting the list takes each new layer from its current
+    /// superlayer and lets go of the old ones that aren't in it, running their `onOrderIn` and
+    /// `onOrderOut` actions and then this layer's `sublayers` action (Layers/CAAction.swift).
+    open var sublayers: [CALayer]? {
+        get { storedSublayers }
+        set { setSublayers(newValue) }
+    }
     public private(set) weak var superlayer: CALayer?
     /// The view this layer draws for, if it is a view's layer.
     weak var view: UIView?
@@ -639,40 +659,74 @@ open class CALayer: CALayerBase {
     }
 
     open func addSublayer(_ layer: CALayer) {
-        layer.removeFromSuperlayer()
-        layer.superlayer = self
-        sublayers = (sublayers ?? []) + [layer]
-        setNeedsDisplay()
-        sublayersDidChange()
+        insertSublayer(layer, at: UInt32(clamping: storedSublayers?.count ?? 0))
     }
 
     open func insertSublayer(_ layer: CALayer, at index: UInt32) {
-        layer.removeFromSuperlayer()
+        // Moving a layer within its own superlayer keeps it in the tree: no order actions.
+        let moving = layer.superlayer === self
+        if moving { layer.detach() } else { layer.removeFromSuperlayer() }
         layer.superlayer = self
-        var list = sublayers ?? []
+        var list = storedSublayers ?? []
         list.insert(layer, at: min(Int(index), list.count))
-        sublayers = list
+        storedSublayers = list
         setNeedsDisplay()
         sublayersDidChange()
+        if !moving { layer.orderedIn() }
     }
 
     open func insertSublayer(_ layer: CALayer, below sibling: CALayer?) {
-        guard let sibling, let index = sublayers?.firstIndex(where: { $0 === sibling }) else { return addSublayer(layer) }
+        guard let sibling, let index = storedSublayers?.firstIndex(where: { $0 === sibling }) else { return addSublayer(layer) }
         insertSublayer(layer, at: UInt32(index))
     }
 
     open func insertSublayer(_ layer: CALayer, above sibling: CALayer?) {
-        guard let sibling, let index = sublayers?.firstIndex(where: { $0 === sibling }) else { return addSublayer(layer) }
+        guard let sibling, let index = storedSublayers?.firstIndex(where: { $0 === sibling }) else { return addSublayer(layer) }
         insertSublayer(layer, at: UInt32(index + 1))
     }
 
+    /// Puts `newLayer` where `oldLayer` is among the sublayers and takes `oldLayer` out; does
+    /// nothing when `oldLayer` isn't a sublayer of this layer.
+    open func replaceSublayer(_ oldLayer: CALayer, with newLayer: CALayer) {
+        guard oldLayer !== newLayer, let index = storedSublayers?.firstIndex(where: { $0 === oldLayer }) else { return }
+        oldLayer.removeFromSuperlayer()
+        insertSublayer(newLayer, at: UInt32(min(index, storedSublayers?.count ?? 0)))
+    }
+
     open func removeFromSuperlayer() {
+        guard superlayer != nil else { return }
+        orderedOut()
+        detach()
+    }
+
+    /// Takes the layer out of its superlayer's list without running any action.
+    private func detach() {
         guard let superlayer else { return }
-        superlayer.sublayers?.removeAll { $0 === self }
-        if superlayer.sublayers?.isEmpty == true { superlayer.sublayers = nil }
+        superlayer.storedSublayers?.removeAll { $0 === self }
+        if superlayer.storedSublayers?.isEmpty == true { superlayer.storedSublayers = nil }
         superlayer.setNeedsDisplay()
         superlayer.sublayersDidChange()
         self.superlayer = nil
+    }
+
+    private func setSublayers(_ list: [CALayer]?) {
+        let old = storedSublayers ?? []
+        let new = list ?? []
+        for layer in old where !new.contains(where: { $0 === layer }) {
+            layer.orderedOut()
+            layer.superlayer = nil
+        }
+        storedSublayers = nil
+        for layer in new {
+            let stays = old.contains { $0 === layer }
+            if !stays { layer.removeFromSuperlayer() }
+            layer.superlayer = self
+            storedSublayers = (storedSublayers ?? []) + [layer]
+            if !stays { layer.orderedIn() }
+        }
+        setNeedsDisplay()
+        sublayersDidChange()
+        runEventAction("sublayers")
     }
 
     /// A standalone layer lays its sublayers out again when they change.
@@ -680,10 +734,10 @@ open class CALayer: CALayerBase {
 
     /// Moves `layer` in the sublayer order (views reorder their subviews through it).
     func move(_ layer: CALayer, to index: Int) {
-        guard var list = sublayers, let current = list.firstIndex(where: { $0 === layer }) else { return }
+        guard var list = storedSublayers, let current = list.firstIndex(where: { $0 === layer }) else { return }
         list.remove(at: current)
         list.insert(layer, at: min(index, list.count))
-        sublayers = list
+        storedSublayers = list
         setNeedsDisplay()
     }
 

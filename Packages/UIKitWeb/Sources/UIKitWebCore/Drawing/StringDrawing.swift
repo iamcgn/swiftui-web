@@ -406,28 +406,15 @@ extension UIGraphicsRecordingContext {
     }
 
 
-    /// Records the image scaled into `rect`: a symbol through the symbol painter, a catalog
-    /// image as an image draw, an image context's recording replayed.
+    /// Records the image scaled into `rect` as an image view paints it: a symbol through the
+    /// symbol painter, its bytes or the catalog's variant as an image draw (in nine parts when
+    /// it's resizable), an image context's recording replayed.
     @preconcurrency @MainActor func drawImage(_ image: UIImage, in rect: CGRect, alpha: CGFloat) {
         let style = UITraitCollection.current.userInterfaceStyle
         let tint: RGBA? = image.renderingMode == .alwaysTemplate || (image.renderingMode == .automatic && image.isSystemSymbol)
             ? (image.tint ?? UIColor.label).rgba(for: style) : image.tint?.rgba(for: style)
         var list = DisplayList()
-        if let drawing = image.drawing {
-            for command in drawing.commands(in: rect) { list.append(command) }
-        } else if image.isSystemSymbol {
-            SymbolPainter.paint(name: image.name, in: rect, color: tint ?? UIColor.label.rgba(for: style), weight: image.symbolConfiguration?.weight?.css ?? 400, into: &list)
-        } else {
-            let catalog = UIKitScene.shared.assetCatalog
-            guard let resource = catalog.image(named: image.name),
-                  let variant = resource.variants.first(where: { $0.scale == scale }) ?? resource.variants.max(by: { $0.scale < $1.scale }) else { return }
-            var draw = ImageDraw(file: variant.file, scale: variant.scale, pixelSize: CGSize(width: variant.pixelWidth, height: variant.pixelHeight), rect: rect)
-            draw.tint = tint
-            list.append(.drawImage(draw))
-        }
-        if let mirror = image._shownMirror {
-            list.commands = [.save, .concat(mirror.transform(in: rect))] + list.commands + [.restore]
-        }
+        UIImageView.paint(image, in: rect, tint: tint, scale: scale, style: style, into: &list)
         let opacity = Double(currentAlpha * alpha)
         if opacity < 1 {
             record([.beginGroup(opacity: opacity)] + list.commands + [.endGroup], bounds: rect)

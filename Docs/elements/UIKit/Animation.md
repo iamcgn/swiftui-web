@@ -265,9 +265,21 @@ action is run with `run(forKey:object:arguments:)`: an animation adds itself to 
 the key, animating that key when it names no key path, and starting from what the layer showed
 before the change when it gives no `fromValue`. `UIView.action(for:forKey:)` gives `NSNull`
 outside an animation block, so a sublayer a view is made the delegate of doesn't animate
-implicitly, as in UIKit; a view's own layer animates only in blocks either way. Open: the
-`style` dictionary, and the actions iOS asks for other events (`contents`, `sublayers`,
-`onOrderIn`, `onOrderOut`).
+implicitly, as in UIKit; a view's own layer animates only in blocks either way.
+
+Other events (2026-12-30) ask the same chain, with no implicit animation behind it, and run
+what it gives: `kCAOnOrderIn` when a layer comes into a painted layer tree, by being added to a
+superlayer that has been painted or by being shown again after `isHidden`; `kCAOnOrderOut` when
+a painted layer leaves it, by `removeFromSuperlayer()` or by being hidden; `contents` when its
+image is set; and `sublayers` when its `sublayers` list is set. Moving a layer within its own
+superlayer (`insertSublayer` of a layer it already holds) keeps it in the tree and asks neither
+order event. A layer hidden at the time asks no order event, and a transaction that disables
+actions asks none. An animation with no key path run for one of these animates nothing: name
+the key path, such as `opacity` for a fade in. `sublayers` can be set, as in Core Animation:
+each new layer is taken from its old superlayer (asking its `onOrderOut` there and its
+`onOrderIn` here), the old ones left out lose their superlayer, and `replaceSublayer(_:with:)`
+puts a layer in another's place. Open: the `style` dictionary, and whether a replaced layer
+asks `kCATransition`.
 
 ## CAReplicatorLayer (2026-12-28)
 

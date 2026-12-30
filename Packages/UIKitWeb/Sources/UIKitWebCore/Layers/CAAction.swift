@@ -6,7 +6,10 @@
 // with none of them it gives the implicit animation, which runs under the current transaction
 // as before. Any other action is run: an animation is added to the layer under the property's
 // key, starting from the value the layer showed before the change when it gives no start of
-// its own (and animating that key when it names none).
+// its own (and animating that key when it names none). Other events ask the same chain with no
+// implicit fallback: `onOrderIn` when the layer comes into a painted tree (added, or shown
+// again), `onOrderOut` when it leaves one (taken out, or hidden), `contents` when its image
+// changes and `sublayers` when its list is set.
 #if os(WASI)
 import WebFoundation
 #else
@@ -76,5 +79,37 @@ extension CALayer {
         Self.runningAction = RunningAction(layer: self, key: key, property: property, from: presented(property, model: from))
         defer { Self.runningAction = previous }
         action.run(forKey: key, object: self, arguments: nil)
+    }
+}
+
+/// The event a layer's actions are asked for when it comes into a painted layer tree, by
+/// being added to one or shown again after being hidden.
+public let kCAOnOrderIn = "onOrderIn"
+/// The event a layer's actions are asked for when it leaves a painted layer tree, by being
+/// taken out of it or hidden.
+public let kCAOnOrderOut = "onOrderOut"
+
+extension CALayer {
+    /// Asks the layer's actions what an event that isn't a property change does (`onOrderIn`,
+    /// `onOrderOut`, `contents`, `sublayers`) and runs what they give; nothing is implicit for
+    /// these. Only a layer already painted is asked (for `onOrderIn` on being added, one whose
+    /// new superlayer is painted), and not while actions are disabled.
+    func runEventAction(_ event: String) {
+        guard !UIViewAnimationContext.disabled, !CATransaction.disableActions() else { return }
+        let painted = event == kCAOnOrderIn ? (isCommitted || superlayer?.isCommitted == true) : isCommitted
+        guard painted, let action = action(forKey: event), !(action is CAImplicitAnimation) else { return }
+        action.run(forKey: event, object: self, arguments: nil)
+    }
+
+    /// The layer has just been added to a superlayer.
+    func orderedIn() {
+        guard superlayer?.isCommitted == true, !isHidden else { return }
+        runEventAction(kCAOnOrderIn)
+    }
+
+    /// The layer is about to be taken out of its superlayer.
+    func orderedOut() {
+        guard !isHidden else { return }
+        runEventAction(kCAOnOrderOut)
     }
 }

@@ -3,8 +3,9 @@
 // there runs under the property's key from the value shown before the change, and with none
 // the change animates implicitly under the transaction. A view made a sublayer's delegate
 // stops it animating outside an animation block, as in UIKit. A transaction's completion block
-// waits for every animation added under it, the actions' included. Modelled on Core Animation's
-// documented behaviour, not measured.
+// waits for every animation added under it, the actions' included. The onOrderIn, onOrderOut,
+// contents and sublayers events ask the same chain with no implicit fallback. Modelled on Core
+// Animation's documented behaviour, not measured.
 import Testing
 import UIKit
 @testable import UIKitWebCore
@@ -46,6 +47,22 @@ import UIKit
 @MainActor private final class Actions: CALayerDelegate {
     var answers: [String: any CAAction] = [:]
     func action(for layer: CALayer, forKey event: String) -> (any CAAction)? { answers[event] }
+}
+
+/// Notes the events a layer's actions are asked for (not its property changes).
+@MainActor private final class EventRecorder: CALayerDelegate {
+    var events: [String] = []
+    func action(for layer: CALayer, forKey event: String) -> (any CAAction)? {
+        if [kCAOnOrderIn, kCAOnOrderOut, "contents", "sublayers"].contains(event) { events.append(event) }
+        return nil
+    }
+}
+
+@MainActor private func fadeIn() -> CABasicAnimation {
+    let fade = slow("opacity")
+    fade.fromValue = 0.0
+    fade.toValue = 1.0
+    return fade
 }
 
 @MainActor private final class SlowFadeLayer: CALayer {
@@ -187,5 +204,101 @@ import UIKit
         _ = scene.advanceFrame(elapsed: 0.1)
         #expect(opacity(layer) == 0.5, "\(opacity(layer))")
         #expect(layer.animationKeys() == nil)
+    }
+
+    /// A layer added to a painted tree runs its `onOrderIn` action (a fade in), one added to a
+    /// tree not yet painted doesn't, and taking it out runs `onOrderOut`.
+    @Test func orderInAndOutRunWhenTheTreeIsPainted() {
+        let (scene, host, _) = actionHost()
+        let badge = CALayer()
+        badge.frame = CGRect(x: 0, y: 0, width: 20, height: 20)
+        badge.actions = [kCAOnOrderIn: fadeIn()]
+        host.layer.addSublayer(badge)
+        #expect(badge.animation(forKey: kCAOnOrderIn) != nil)
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(abs(opacity(badge) - 0.5) < 0.01, "\(opacity(badge))")
+
+        let unpainted = CALayer(), other = CALayer()
+        other.actions = [kCAOnOrderIn: fadeIn()]
+        unpainted.addSublayer(other)
+        #expect(other.animation(forKey: kCAOnOrderIn) == nil)
+
+        // Once painted, taking it out asks onOrderOut.
+        _ = scene.render(scale: 2, background: false)
+        let recorder = EventRecorder()
+        badge.delegate = recorder
+        badge.removeFromSuperlayer()
+        #expect(recorder.events == [kCAOnOrderOut])
+    }
+
+    /// Moving a layer within its superlayer keeps it in the tree, so neither event is asked;
+    /// hiding it asks `onOrderOut` and showing it again `onOrderIn`; with actions disabled
+    /// nothing is asked.
+    @Test func movingHidingAndDisabledActions() {
+        let (_, host, layer) = actionHost()
+        let recorder = EventRecorder()
+        layer.delegate = recorder
+        let sibling = CALayer()
+        host.layer.addSublayer(sibling)
+        host.layer.insertSublayer(layer, above: sibling)
+        #expect(recorder.events.isEmpty)
+        layer.isHidden = true
+        layer.isHidden = false
+        #expect(recorder.events == [kCAOnOrderOut, kCAOnOrderIn])
+        recorder.events = []
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.removeFromSuperlayer()
+        host.layer.addSublayer(layer)
+        layer.contents = nil
+        CATransaction.commit()
+        #expect(recorder.events.isEmpty)
+    }
+
+    /// An action set for `contents` runs when the image changes (none by default).
+    @Test func aContentsActionRuns() {
+        let (_, _, layer) = actionHost()
+        layer.contents = nil
+        #expect(layer.animationKeys() == nil)
+        layer.actions = ["contents": slow("opacity")]
+        layer.contents = nil
+        #expect(layer.animation(forKey: "contents") != nil)
+    }
+
+    /// Setting `sublayers` takes each new layer from its old superlayer and lets go of the old
+    /// ones it drops, asking their order events and then the layer's `sublayers` event.
+    @Test func settingSublayersReparentsAndAsks() {
+        let (_, host, _) = actionHost()
+        let parent = CALayer(), kept = CALayer(), dropped = CALayer(), moved = CALayer()
+        host.layer.addSublayer(parent)
+        parent.isCommitted = true
+        parent.addSublayer(kept)
+        parent.addSublayer(dropped)
+        host.layer.addSublayer(moved)
+        let recorders = (parent: EventRecorder(), kept: EventRecorder(), dropped: EventRecorder(), moved: EventRecorder())
+        parent.delegate = recorders.parent; kept.delegate = recorders.kept
+        dropped.delegate = recorders.dropped; moved.delegate = recorders.moved
+        dropped.isCommitted = true; moved.isCommitted = true; kept.isCommitted = true
+        parent.sublayers = [moved, kept]
+        #expect(parent.sublayers?.count == 2 && parent.sublayers?.first === moved)
+        #expect(moved.superlayer === parent && kept.superlayer === parent && dropped.superlayer == nil)
+        #expect(host.layer.sublayers?.contains { $0 === moved } == false)
+        #expect(recorders.dropped.events == [kCAOnOrderOut])
+        #expect(recorders.moved.events == [kCAOnOrderOut, kCAOnOrderIn])
+        #expect(recorders.kept.events.isEmpty)
+        #expect(recorders.parent.events == ["sublayers"])
+        parent.sublayers = nil
+        #expect(parent.sublayers == nil && kept.superlayer == nil)
+    }
+
+    /// `replaceSublayer(_:with:)` puts the new layer in the old one's place.
+    @Test func replacingASublayerKeepsItsPlace() {
+        let parent = CALayer(), first = CALayer(), middle = CALayer(), last = CALayer(), replacement = CALayer()
+        for layer in [first, middle, last] { parent.addSublayer(layer) }
+        parent.replaceSublayer(middle, with: replacement)
+        #expect(parent.sublayers?.map { ObjectIdentifier($0) } == [first, replacement, last].map { ObjectIdentifier($0) })
+        #expect(middle.superlayer == nil && replacement.superlayer === parent)
+        parent.replaceSublayer(middle, with: CALayer())   // not a sublayer: nothing changes
+        #expect(parent.sublayers?.count == 3)
     }
 }
