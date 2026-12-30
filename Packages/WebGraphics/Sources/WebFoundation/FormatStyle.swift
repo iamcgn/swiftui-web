@@ -441,6 +441,13 @@ public struct _NumberFormatting: Hashable, Sendable {
     /// inside or after the number, makes it nil, so `USD12`, `12 / 34` and `12.5 kg x 2` are not
     /// numbers (#1058). Foundation's strategies reject `abc` and accept `12.7`.
     public func parse(_ text: String) -> Double? {
+        guard let parsed = parsedNumberText(text), let value = Double(parsed.number), value.isFinite else { return nil }
+        return parsed.percent ? value / 100 : value
+    }
+
+    /// The number in `text` as plain digits with its sign, point and exponent ("-1234.5e3"), and
+    /// whether it is a percentage to divide by 100: what `parse` reads, kept exact for Decimal.
+    package func parsedNumberText(_ text: String) -> (number: String, percent: Bool)? {
         let spaces: Set<Character> = [" ", "\u{00A0}", "\u{202F}", "\t"]
         var rest = Substring(text)
         func skipSpaces() { while let first = rest.first, spaces.contains(first) { rest = rest.dropFirst() } }
@@ -481,10 +488,9 @@ public struct _NumberFormatting: Hashable, Sendable {
         skipSpaces()
         var sawPercent = false
         if rest.first == "%" { sawPercent = true; rest = rest.dropFirst(); skipSpaces() }
-        guard rest.isEmpty, var value = Double(digits), value.isFinite else { return nil }
-        if negative { value = -value }
-        if case .percent = style { return value / 100 }
-        return sawPercent ? value / 100 : value
+        guard rest.isEmpty else { return nil }
+        if case .percent = style { sawPercent = true }
+        return ((negative ? "-" : "") + digits, sawPercent)
     }
 
     // MARK: Digits
@@ -986,6 +992,37 @@ public protocol DiscreteFormatStyle: FormatStyle {
 extension DiscreteFormatStyle where FormatInput == Date {
     public func input(before input: Date) -> Date? { Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextDown) }
     public func input(after input: Date) -> Date? { Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextUp) }
+}
+
+// Reading numbers through a format style: `try Double("1,234.5", format: .number)`.
+extension BinaryFloatingPoint {
+    public init<S: ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == Self {
+        self = try strategy.parse(value)
+    }
+    public init(_ value: String, format: FloatingPointFormatStyle<Self>, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
+    public init(_ value: String, format: FloatingPointFormatStyle<Self>.Percent, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
+    public init(_ value: String, format: FloatingPointFormatStyle<Self>.Currency, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
+}
+
+extension BinaryInteger {
+    public init<S: ParseStrategy>(_ value: S.ParseInput, strategy: S) throws where S.ParseOutput == Self {
+        self = try strategy.parse(value)
+    }
+    public init(_ value: String, format: IntegerFormatStyle<Self>, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
+    public init(_ value: String, format: IntegerFormatStyle<Self>.Percent, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
+    public init(_ value: String, format: IntegerFormatStyle<Self>.Currency, lenient: Bool = true) throws {
+        self = try format.parseStrategy.parse(value)
+    }
 }
 #endif
 

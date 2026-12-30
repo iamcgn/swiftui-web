@@ -234,6 +234,18 @@ extension Locale: CurrencyNaming {}
         #expect(numbers.string(from: 3.14) == "three point one four")
         #expect(numbers.string(from: 2_000_005) == "two million five")
     }
+    /// Numbers read back through their format styles, a decimal keeping every digit.
+    @Test func numbersParseThroughTheirFormatStyles() throws {
+        let us = Locale(identifier: "en_US")
+        #expect(try Double("1,234.5", format: .number.locale(us)) == 1234.5)
+        #expect(try Int("1,234", format: .number.locale(us)) == 1234)
+        #expect(try Double("25%", format: .percent.locale(us)) == 0.25)
+        #expect(try Decimal("$1,234.56", format: .currency(code: "USD").locale(us)) == Decimal(string: "1234.56"))
+        #expect(try Decimal("12.5%", format: .percent.locale(us)) == Decimal(string: "0.125"))
+        #expect(try Decimal("0.1", strategy: Decimal.FormatStyle(locale: us).parseStrategy) == Decimal(string: "0.1"))
+        #expect(throws: (any Error).self) { try Decimal("abc", format: .number.locale(us)) }
+    }
+
     /// Months and years between two dates are the calendar's, not average lengths.
     @Test func dateComponentsBetweenDates() {
         var calendar = Calendar(identifier: .gregorian)
