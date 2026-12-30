@@ -44,14 +44,26 @@ package struct _DeclaredTableRow<Value>: _AnyDeclaredTableRow {
 package struct _TableRowDecoration {
     package var cells: [(AnyView) -> AnyView] = []
     package var selectable = true
-    /// The header of the section this row opens (a header row is drawn above it).
-    package var sectionHeader: AnyView?
+    /// The headers of the sections before this row that have no rows, then the header of the
+    /// section it opens (each is drawn as a header row above it).
+    package var sectionHeaders: [AnyView] = []
     package init() {}
 }
 
 /// A declared row of any row type, so a modifier changes its decoration without its type.
 package protocol _AnyDeclaredTableRow {
     var _decoration: _TableRowDecoration { get set }
+}
+
+/// The header of a section without rows, in its place among the rows.
+package struct _EmptyTableSectionHeader {
+    package var view: AnyView
+}
+
+/// The rows a table declares and the headers of the sections without rows after the last one.
+package struct _DeclaredTableRows<Value> {
+    package var rows: [_DeclaredTableRow<Value>] = []
+    package var trailingHeaders: [AnyView] = []
 }
 
 /// A row modifier that changes the rows it wraps.
@@ -62,6 +74,21 @@ package protocol _TableRowDecorating {
 /// The rows `content` makes, in order.
 package nonisolated func _tableRows<Content: TableRowContent>(_ content: Content) -> [_DeclaredTableRow<Content.TableRowValue>] {
     Content._makeRows(content: _GraphValue { content }, inputs: _TableRowInputs()).rows.compactMap { $0 as? _DeclaredTableRow<Content.TableRowValue> }
+}
+
+/// The rows `content` makes with every section's header, those of sections without rows too.
+package nonisolated func _tableContent<Content: TableRowContent>(_ content: Content) -> _DeclaredTableRows<Content.TableRowValue> {
+    var result = _DeclaredTableRows<Content.TableRowValue>()
+    for made in Content._makeRows(content: _GraphValue { content }, inputs: _TableRowInputs()).rows {
+        if let empty = made as? _EmptyTableSectionHeader {
+            result.trailingHeaders.append(empty.view)
+        } else if var row = made as? _DeclaredTableRow<Content.TableRowValue> {
+            row._decoration.sectionHeaders = result.trailingHeaders + row._decoration.sectionHeaders
+            result.trailingHeaders = []
+            result.rows.append(row)
+        }
+    }
+    return result
 }
 
 /// The rows of content whose type is not known here (a piece of a tuple).
@@ -199,8 +226,8 @@ extension DisclosureTableRow: TableRowContent {
     }
 }
 
-/// A section's header row in a table: its view. (The table does not draw section headers yet,
-/// so it makes no row.)
+/// A section's header row in a table: its view, which the section gives to its rows. (It makes
+/// no row of its own.)
 public struct TableHeaderRowContent<Value: Identifiable, Content: View> {
     package let content: Content
     package init(content: Content) { self.content = content }
@@ -378,10 +405,15 @@ extension Section: TableRowContent where Parent: TableRowContent, Content: Table
         let header = Parent._makeRows(content: _GraphValue { section.header }, inputs: inputs)
         var outputs = _TableRowOutputs(rows: header.rows)
         var rows = Content._makeRows(content: _GraphValue { section.content }, inputs: inputs).rows
-        // The header row stands above the section's first row (a section without rows shows none).
-        if let view = header.header, !rows.isEmpty, var first = rows[0] as? any _AnyDeclaredTableRow {
-            first._decoration.sectionHeader = view
-            rows[0] = first
+        // The header row stands above the section's first row; a section without rows keeps its
+        // header on its own (table/section-empty).
+        if let view = header.header {
+            if !rows.isEmpty, var first = rows[0] as? any _AnyDeclaredTableRow {
+                first._decoration.sectionHeaders = [view]
+                rows[0] = first
+            } else {
+                rows.insert(_EmptyTableSectionHeader(view: view), at: 0)
+            }
         }
         outputs.rows += rows
         outputs.rows += Footer._makeRows(content: _GraphValue { section.footer }, inputs: inputs).rows

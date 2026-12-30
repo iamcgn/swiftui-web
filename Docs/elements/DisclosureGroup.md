@@ -9,7 +9,7 @@ Apple docs: [DisclosureGroup](https://developer.apple.com/documentation/swiftui/
 |---|---|
 | `DisclosureGroup(_ title, content:)`, `DisclosureGroup(_ title, isExpanded:content:)`, `DisclosureGroup(isExpanded:content:label:)`, `DisclosureGroup(content:label:)` | implemented; without a binding the group keeps its own state (collapsed at first) |
 | `DisclosureGroupStyle`, `DisclosureGroupStyleConfiguration` (`label`, `content`, `isExpanded` with its binding), `.automatic`, `disclosureGroupStyle(_:)` | implemented |
-| The expand/collapse animation | implemented (2026-10-04): a press on the row toggles under the default animation, so the group's frames tween while the content fades in or out (`.transition(.opacity)`); a binding changed outside a transaction snaps |
+| The expand/collapse animation | implemented (2026-10-04): a press on the row toggles under the default animation, so the group's frames tween while the content is uncovered from its top; a binding changed outside a transaction snaps |
 | `DisclosureGroup` inside `List` (outline rows), `OutlineGroup`, `List(_:children:)` | implemented 2026-09-19 (Docs/elements/List.md, "Outline") |
 | The chevron glyph | approximate: a 1.5 pt stroke matching the measured ink (Tier C 0.04 %); SwiftUI draws the `chevron` symbol |
 
@@ -48,6 +48,28 @@ The row is a button and keeps the default distances whatever its label is. In a 
 label row toggles the group here; that is not measured on a device. The chevron is drawn as two
 strokes, not Apple's glyph.
 
+## The content's clip and the reveal (2026-12-30)
+
+At rest (`disclosure/clip`, macOS 27.0.1, and `ios/disclosure/clip`, iOS 27.2; two identical
+captures each): the content is cut at its own bounds, not the group's. Squares that hang 10 over a
+60 × 40 content show only the part inside it, on every side; a content wider than its group shows
+whole.
+
+While it changes (macOS 27.0.1 in a scratch window, iOS 27.2 in a scratch app on a simulator; a
+4 s linear animation drawn into bitmaps six times each way, two runs each with the same picture):
+
+| | Apple, both systems unless named |
+|---|---|
+| Opening | the content stands at its final place at full strength from the start and is uncovered from its top down; what is below the group follows the uncovered edge |
+| Closing | the content is gone from the first picture on; the group's end moves up |
+| Chevron, macOS | the two chevrons crossfade, in step with the group; the glyph does not turn |
+| Chevron, iOS | the one chevron turns a quarter clockwise, in step with the group, and back |
+
+Ours faded the content in and out, and the chevron changed at once. Now as above
+(`DisclosureAnimationTests`). The point the iOS chevron turns about is derived: the one point about
+which a quarter turn takes the first measured glyph's centre to the second's, 5.5 in from the edge
+at the row's middle. The curve was the linear one the scratch views asked for, not a press's own.
+
 ## Verification (2026-09-04)
 
 Tier A: `disclosure/basic` exact, expand step included. Tier B: Chromium ≤ 0.28 %, WebKit 0.04 %, Firefox ≤ 0.35 %
@@ -57,9 +79,8 @@ with the expanded step's "Inside" in its glyph-hinting class (36 for 36.5); Tier
 
 ## Not yet covered
 
-The animation's real curve and the content's reveal (SwiftUI clips it as the group grows; here
-it fades), the exact chevron glyph (approximate stroke), hover looks, keyboard toggling (Space
-works through the button).
+The curve a press animates with, the exact chevron glyph (approximate
+stroke), hover looks, keyboard toggling (Space works through the button).
 
 2026-12-26 (`button/disabled-more`, `dark/disabled-more`, `ios/controls/disabled-more`,
 `ios/dark/disabled-more`): a disabled group dims its label and not its chevron. macOS: the label at

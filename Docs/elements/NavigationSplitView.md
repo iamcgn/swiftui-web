@@ -84,6 +84,20 @@ drops, so the `splitview/` fixtures are listed as approximate (a 9 % bound).
 `NavigationSplitViewTests` cover the column geometry, widths, visibility (binding, own state,
 toggle, ⌃⌘S), the three-column double-column case and links driving the detail.
 
+## containerRelativeFrame in a column (macOS 27.0.1, `splitview/container-relative`, 2026-12-30)
+
+Two identical captures, a 640 × 300 window with columns of 150, 180 and the rest (309):
+
+| | Apple |
+|---|---|
+| Half the length across | 75, 90 and 154.5: each column is its own container |
+| A quarter of the length down | 75 in all three: the column's full height |
+| Half of a horizontal scroll view 120 wide in the detail, `count: 2, spacing: 10` | 55: the scroll view is nearer |
+
+Ours took the window's width in every column. The lengths follow a column as it is resized, hidden
+or shown. Not measured: a split view in a smaller frame or under a toolbar (ours never goes past
+the window's safe area), and a regular-width iPad.
+
 ## Not yet covered
 
 The sidebar's toolbar button and glass material, drag-resizing and collapsing by drag, the
