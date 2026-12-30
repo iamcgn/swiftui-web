@@ -117,8 +117,9 @@ on three tabs whose pills keep their width. Read from the red (255, 59, 48) of e
 
 Ours puts the left edge 5.5 before the end of the symbol's frame, which is those ink offsets
 within half a point for the six symbols, and applies the two limits (each measured once).
-Open: the badge's text reads as about 12 pt medium (caps 8.5 tall, 3 % more ink than our 13 pt
-regular); it stays 13 pt regular until those strings are in the iOS text metrics.
+The badge's text is 12 pt medium, read from its 8.5 pt capitals and its ink (2026-12-30; it was
+13 pt regular): `badges` 0.44 % to 0.42 %, `badges-all` 0.53 % to 0.48 %, `badges-three` 0.42 % to
+0.41 %. Its padding is 4 a side, so that "New" keeps its measured 34 pt capsule.
 
 Tier C: `ios/tabs/badges` 0.69 % to 0.54 %; the new `ios/tabs/badges-all` 0.63 % (0.89 % with
 the old placement and the new sizes) and `ios/tabs/badges-three` 0.53 %. Frames exact.

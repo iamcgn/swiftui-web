@@ -126,7 +126,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
                 }
                 result[index].icon = icons[index].layoutChildren.first
                 // The badge: its text in white on a red capsule (ios/tabs/badges).
-                let badgeView = AnyView(Text(result[index].badge ?? "").font(.system(size: PlatformMetrics.tabBadgeFontSize)).foregroundStyle(Color.white))
+                let badgeView = AnyView(Text(result[index].badge ?? "").font(.system(size: PlatformMetrics.tabBadgeFontSize, weight: .medium)).foregroundStyle(Color.white))
                 if index < badges.count {
                     badges[index].update(view: badgeView, environment: environment, force: false)
                 } else {

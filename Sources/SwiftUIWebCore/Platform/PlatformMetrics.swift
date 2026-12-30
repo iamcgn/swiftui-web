@@ -736,7 +736,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var gaugeRingLabelOffset: CGFloat = 18.385               // the end labels' centre under the ring's
     package var gaugeRingLabelHeight: CGFloat? = nil                 // the end labels' frame; nil: the text's line
     package var gaugeRingValueHeight: CGFloat? = nil                 // the centre value's frame; nil: the text's line
-    package var gaugeRingLabelWeight: Font.Weight = .regular         // open: macOS 27.0.1 draws it heavier (gauge/accessory: "A" has 21 % more ink, as 11 pt medium); dark/chrome's label has no medium metrics recorded yet
+    package var gaugeRingLabelWeight: Font.Weight = .medium          // both systems (gauge/accessory, gauge/ring-values)
     package var gaugeTrackColor: RGBA? = nil                         // nil: the ink at gaugeTrackAlpha
     package var gaugeFillsWithAccent = false                         // else green, or the tint
     package var gaugeAccessoryCapacityBarHeight: CGFloat = 8
@@ -1055,10 +1055,10 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // The iOS tab bar's badges (ios/tabs/badges, 2026-10-04): a 20 pt red capsule whose left
     // edge sits 7.5 right of the symbol's centre and whose top 4.5 above the symbol, at least
     // 19.5 wide, its 13 pt text centred.
-    package var tabBadgeFontSize: CGFloat = 13
+    package var tabBadgeFontSize: CGFloat = 12                   // medium: caps 8.5 tall (ios/tabs/badges)
     package var tabBadgeHeight: CGFloat = 21.5                    // iOS 27.2 (ios/tabs/badges-all); 20 on iOS 26.0
     package var tabBadgeMinimumWidth: CGFloat = 21.5
-    package var tabBadgePadding: CGFloat = 3.5                    // "New" at 13 pt is 27 wide in a 34 capsule
+    package var tabBadgePadding: CGFloat = 4                    // "New" is 26 wide in a 34 capsule
     package var tabBadgeOverlap: CGFloat = 5.5                    // the capsule starts 5.5 before the symbol's frame ends (1.5 to 3 before its ink)
     package var tabBadgeTop: CGFloat = 2                          // and 2 below the pill's top, whatever the symbol
     package var tabBadgePillOverhang: CGFloat = 4.25              // it ends at most 4.25 after its pill ("New" on the envelope of five)
