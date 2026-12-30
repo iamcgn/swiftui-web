@@ -271,6 +271,7 @@ private extension NLLanguageRecognizer {
         let text = "I had a Malbec and a Riesling."
         let tagger = NLTagger(tagSchemes: [.lexicalClass])
         tagger.string = text
+        tagger.setLanguage(.english, range: text.startIndex..<text.endIndex)
         tagger.setGazetteers([wines], for: .lexicalClass)
         let tags = tagger.tags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation])
             .map { "\(text[$0.1]):\($0.0?.rawValue ?? "-")" }

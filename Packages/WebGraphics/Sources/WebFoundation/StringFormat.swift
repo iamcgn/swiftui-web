@@ -17,8 +17,8 @@ extension String {
         self = _PrintfFormat.format(format, arguments)
     }
 
-    /// Formats in `locale`'s conventions: its decimal separator, and its grouping separator
-    /// with the `'` flag (`%'d`). With no locale, as `String(format:)`.
+    /// Formats in `locale`'s conventions: integers and fixed-point numbers grouped with its
+    /// grouping separator, and its decimal separator. With no locale, as `String(format:)`.
     public init(format: String, locale: Locale?, _ arguments: Any...) {
         self = _PrintfFormat.format(format, arguments, locale: locale)
     }
@@ -39,8 +39,8 @@ extension String {
 
 public enum _PrintfFormat {
     struct Spec {
-        // `'` groups the integer digits, only with a locale, as Foundation does.
-        var leftAlign = false, plus = false, space = false, zero = false, alternate = false, grouped = false
+        // `'` is no flag in Foundation's formatter: it ends the conversion and prints as itself.
+        var leftAlign = false, plus = false, space = false, zero = false, alternate = false
         var width: Int?
         var precision: Int?
         var length = ""
@@ -79,7 +79,6 @@ public enum _PrintfFormat {
                 case " ": spec.space = true
                 case "0": spec.zero = true
                 case "#": spec.alternate = true
-                case "'": spec.grouped = true
                 default: break flags
                 }
                 i += 1
@@ -117,28 +116,29 @@ public enum _PrintfFormat {
     }
 
     /// A C-formatted number in `locale`'s conventions: its decimal separator for a floating
-    /// conversion, its grouping separator in the integer digits with the `'` flag. A width is
-    /// filled after the separators are in, so the number keeps it.
+    /// conversion, its grouping separator in the integer digits of `%d`, `%i`, `%u` and `%f`.
+    /// A width is filled after the separators are in, so the number keeps it.
     static func localized(_ spec: Spec, _ value: Any?, locale: Locale) -> String {
         let floating = "fFeEgGaA".contains(spec.conversion)
-        guard floating || (spec.grouped && "diuDU".contains(spec.conversion)) else { return render(spec, value, locale: nil) }
+        let grouped = "diuDUfF".contains(spec.conversion)
+        guard floating || grouped else { return render(spec, value, locale: nil) }
         var bare = spec
         bare.width = nil
         var text = render(bare, value, locale: nil)
         let decimal = locale.decimalSeparator ?? "."
         if floating, decimal != ".", let point = text.firstIndex(of: ".") { text.replaceSubrange(point...point, with: decimal) }
-        if spec.grouped, "diuDUfFgG".contains(spec.conversion), let separator = locale.groupingSeparator, !separator.isEmpty {
+        if grouped, let separator = locale.groupingSeparator, !separator.isEmpty {
             // The integer digits: the run of digits after any sign.
             let start = text.firstIndex(where: \.isNumber) ?? text.endIndex
             let end = text[start...].firstIndex(where: { !$0.isNumber }) ?? text.endIndex
             let digits = Array(text[start..<end])
             if digits.count > 3 {
-                var grouped = ""
+                var joined = ""
                 for (offset, digit) in digits.enumerated() {
-                    if offset > 0, (digits.count - offset) % 3 == 0 { grouped += separator }
-                    grouped.append(digit)
+                    if offset > 0, (digits.count - offset) % 3 == 0 { joined += separator }
+                    joined.append(digit)
                 }
-                text.replaceSubrange(start..<end, with: grouped)
+                text.replaceSubrange(start..<end, with: joined)
             }
         }
         guard let width = spec.width, text.count < width else { return text }
@@ -177,6 +177,8 @@ public enum _PrintfFormat {
             return pad(body, spec)
         case "p":
             return pad("0x" + String(integer(value).map { UInt64(bitPattern: $0) } ?? 0, radix: 16), spec)
+        case "'":
+            return "'"
         default:
             return "%" + String(spec.conversion)
         }

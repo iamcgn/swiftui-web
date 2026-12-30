@@ -30,7 +30,8 @@ private func formatted(_ pattern: String, _ arguments: Any...) -> String {
         #expect(formatted("%5.1f%%|%-8.3f|", 42.0, 1.0) == " 42.0%|1.000   |")
     }
 
-    /// With a locale: its decimal separator, and its grouping with the `'` flag.
+    /// With a locale: integers and fixed-point numbers grouped, and its decimal separator. `'`
+    /// is no flag: it ends the conversion and prints as itself.
     @Test func localeConventions() {
         func localized(_ pattern: String, _ identifier: String, _ arguments: Any...) -> String {
             #if os(WASI)
@@ -39,9 +40,9 @@ private func formatted(_ pattern: String, _ arguments: Any...) -> String {
             String(format: pattern, locale: Locale(identifier: identifier), arguments: arguments.map { $0 as! CVarArg })
             #endif
         }
-        #expect(localized("%.2f|%'d|%d", "en_US", 1234.5, 1234567, 1234567) == "1234.50|1,234,567|1234567")
-        #expect(localized("%.1f|%'d", "de_DE", 2.25, 98765) == "2,2|98.765")
-        #expect(formatted("%'d", 1234567) == "1234567")
+        #expect(localized("%.2f|%d|%x", "en_US", 1234.5, 1234567, 255) == "1,234.50|1,234,567|ff")
+        #expect(localized("%.1f|%d|%d", "de_DE", 2.25, 98765, 12) == "2,2|98.765|12")
+        #expect(formatted("%d|%'d", 1234567, 1) == "1234567|'d")
     }
 
     #if os(WASI)
