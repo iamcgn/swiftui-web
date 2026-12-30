@@ -39,6 +39,7 @@ public enum AttributeScopes {
         public let inlinePresentationIntent: InlinePresentationIntentAttribute
         public let languageIdentifier: LanguageIdentifierAttribute
         public let imageURL: ImageURLAttribute
+        public let presentationIntent: PresentationIntentAttribute
 
         public enum LinkAttribute: AttributedStringKey {
             public typealias Value = URL
@@ -198,16 +199,43 @@ public struct AttributedString: AttributedStringProtocol, Hashable, Sendable, Cu
     public init(stringLiteral value: String) { self.init(value) }
 
     /// Markdown text parsed into runs with `inlinePresentationIntent` and `link` attributes.
+    /// With the full syntax the blocks become `presentationIntent`s (MarkdownBlocks.swift); the
+    /// inline-only syntax collapses white space, and the whitespace-preserving one keeps it.
     public init(markdown: String, options: MarkdownParsingOptions = MarkdownParsingOptions(), baseURL: URL? = nil) throws {
-        _runs = Self._joined(_InlineMarkdown.parse(markdown).map { run in
+        switch options.interpretedSyntax {
+        case .inlineOnlyPreservingWhitespace:
+            _runs = Self._inlineRuns(markdown, baseURL: baseURL, intent: nil)
+        case .inlineOnly:
+            let collapsed = markdown.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            _runs = Self._inlineRuns(collapsed, baseURL: baseURL, intent: nil)
+        case .full:
+            var runs: [_Run] = []
+            for block in _MarkdownBlocks.parse(markdown) {
+                if block.text.isEmpty { continue }
+                if block.isCode {
+                    var container = AttributeContainer()
+                    container[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
+                    runs.append(_Run(block.text, attributes: container))
+                } else {
+                    runs += Self._inlineRuns(block.text, baseURL: baseURL, intent: block.intent)
+                }
+            }
+            _runs = Self._joined(runs)
+        }
+    }
+
+    /// Inline Markdown's runs, each with `intent` as its block when there is one.
+    static func _inlineRuns(_ markdown: String, baseURL: URL?, intent: PresentationIntent?) -> [_Run] {
+        Self._joined(_InlineMarkdown.parse(markdown).map { run in
             var container = AttributeContainer()
-            var intent = InlinePresentationIntent()
-            if run.bold { intent.insert(.stronglyEmphasized) }
-            if run.italic { intent.insert(.emphasized) }
-            if run.code { intent.insert(.code) }
-            if run.strikethrough { intent.insert(.strikethrough) }
-            if !intent.isEmpty { container.inlinePresentationIntent = intent }
+            var inline = InlinePresentationIntent()
+            if run.bold { inline.insert(.stronglyEmphasized) }
+            if run.italic { inline.insert(.emphasized) }
+            if run.code { inline.insert(.code) }
+            if run.strikethrough { inline.insert(.strikethrough) }
+            if !inline.isEmpty { container.inlinePresentationIntent = inline }
             if let link = run.link, let url = URL(string: link, relativeTo: baseURL) { container.link = url }
+            if let intent { container[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = intent }
             return _Run(run.text, attributes: container)
         })
     }

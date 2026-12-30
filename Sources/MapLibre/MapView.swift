@@ -116,8 +116,9 @@ open class MLNCompassButton: UIImageView {
     open var compassVisibility: MLNOrnamentVisibility = .adaptive
 }
 
-/// What a map view tells its delegate. Every method has a default that does nothing.
-@MainActor
+/// What a map view tells its delegate. Every method has a default that does nothing. Not
+/// main-actor isolated: MapLibre's Objective-C protocol carries no actor, so a conforming
+/// coordinator keeps its own isolation, as it does on Apple's platforms.
 public protocol MLNMapViewDelegate: AnyObject {
     func mapViewWillStartLoadingMap(_ mapView: MLNMapView)
     func mapViewDidFinishLoadingMap(_ mapView: MLNMapView)
@@ -178,8 +179,12 @@ extension MLNMapViewDelegate {
     public func mapView(_ mapView: MLNMapView, didDeselect annotationView: MLNAnnotationView) {}
     public func mapView(_ mapView: MLNMapView, tapOnCalloutFor annotation: MLNAnnotation) {}
     public func mapView(_ mapView: MLNMapView, alphaForShapeAnnotation annotation: MLNShape) -> CGFloat { 1 }
-    public func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor { mapView.tintColor }
-    public func mapView(_ mapView: MLNMapView, fillColorForPolygonAnnotation annotation: MLNPolygon) -> UIColor { mapView.tintColor }
+    public func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
+        MainActor.assumeIsolated { mapView.tintColor }
+    }
+    public func mapView(_ mapView: MLNMapView, fillColorForPolygonAnnotation annotation: MLNPolygon) -> UIColor {
+        MainActor.assumeIsolated { mapView.tintColor }
+    }
     public func mapView(_ mapView: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat { 3 }
     public func mapViewWillStartLocatingUser(_ mapView: MLNMapView) {}
     public func mapViewDidStopLocatingUser(_ mapView: MLNMapView) {}

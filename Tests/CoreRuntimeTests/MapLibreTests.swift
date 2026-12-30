@@ -13,7 +13,7 @@ private let collection = Data("""
 ]}
 """.utf8)
 
-@MainActor private final class Recorder: MLNMapViewDelegate {
+@MainActor private final class Recorder: @MainActor MLNMapViewDelegate {
     var events: [String] = []
     var styleLayers: [String] = []
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) { styleLayers = style.layers.map(\.identifier) }
