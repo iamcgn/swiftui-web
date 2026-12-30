@@ -1054,7 +1054,17 @@ extension Locale {
         lt Latn LT, lv Latn LV, mk Cyrl MK, ml Mlym IN, mn Cyrl MN, mr Deva IN, ms Latn MY, my Mymr MM, nb Latn NO, ne Deva NP,
         nl Latn NL, no Latn NO, pa Guru IN, pl Latn PL, pt Latn BR, ro Latn RO, ru Cyrl RU, si Sinh LK, sk Latn SK, sl Latn SI,
         sq Latn AL, sr Cyrl RS, sv Latn SE, sw Latn TZ, ta Taml IN, te Telu IN, th Thai TH, tl Latn PH, tr Latn TR, uk Cyrl UA,
-        ur Arab PK, uz Latn UZ, vi Latn VN, yue Hant HK, zh Hans CN, zu Latn ZA
+        ur Arab PK, uz Latn UZ, vi Latn VN, yue Hant HK, zh Hans CN, zu Latn ZA,
+        ab Cyrl GE, ak Latn GH, as Beng IN, ast Latn ES, ba Cyrl RU, bm Latn ML, bo Tibt CN, br Latn FR, brx Deva IN, ce Cyrl RU,
+        ceb Latn PH, chr Cher US, ckb Arab IQ, co Latn FR, cv Cyrl RU, doi Deva IN, dsb Latn DE, dv Thaa MV, dz Tibt BT, ee Latn GH,
+        ff Latn SN, fo Latn FO, fur Latn IT, fy Latn NL, gd Latn GB, gv Latn IM, ha Latn NG, haw Latn US, hsb Latn DE, ig Latn NG,
+        ii Yiii CN, jv Latn ID, kab Latn DZ, kl Latn GL, kok Deva IN, ks Arab IN, ku Latn TR, kw Latn GB, ky Cyrl KG, la Latn VA,
+        lb Latn LU, lg Latn UG, ln Latn CD, mai Deva IN, mg Latn MG, mi Latn NZ, mni Beng IN, mt Latn MT, nds Latn DE, nn Latn NO,
+        nr Latn ZA, nso Latn ZA, ny Latn MW, oc Latn FR, om Latn ET, or Orya IN, os Cyrl GE, ps Arab AF, qu Latn PE, rm Latn CH,
+        rn Latn BI, rw Latn RW, sa Deva IN, sah Cyrl RU, sat Olck IN, sc Latn IT, sd Arab PK, se Latn NO, sg Latn CF, sm Latn WS,
+        smn Latn FI, sn Latn ZW, so Latn SO, ss Latn ZA, st Latn ZA, su Latn ID, tg Cyrl TJ, ti Ethi ET, tk Latn TM, tn Latn ZA,
+        to Latn TO, ts Latn ZA, tt Cyrl RU, tzm Latn MA, ug Arab CN, ve Latn ZA, wa Latn BE, wo Latn SN, xh Latn ZA, yo Latn NG,
+        zgh Tfng MA
         """
         var result: [String: (script: String, region: String)] = [:]
         for entry in table.split(separator: ",") {
@@ -1067,6 +1077,7 @@ extension Locale {
     /// Where a language written in a script other than its likely one is most likely used.
     static let _likelyRegionByScript: [String: String] = [
         "zh-Hant": "TW", "sr-Latn": "RS", "pa-Arab": "PK", "uz-Cyrl": "UZ", "uz-Arab": "AF", "az-Cyrl": "AZ", "ms-Arab": "MY", "bs-Cyrl": "BA",
+        "sd-Deva": "IN", "ks-Deva": "IN", "mn-Mong": "CN", "ha-Arab": "NG", "ku-Arab": "IQ",
     ]
 
     /// Which way a language's characters or lines run, with Apple's raw values.
