@@ -305,7 +305,7 @@ package enum _DatePattern {
         case "fr":
             dates = ["dd/MM/y", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
             times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
-            join = { $0 >= 3 ? " 'à' " : $0 == 2 ? ", " : " " }
+            join = { $0 >= 2 ? " 'à' " : " " }
         case "es":
             dates = ["d/M/yy", "d MMM y", "d 'de' MMMM 'de' y", "EEEE, d 'de' MMMM 'de' y"]
             times = ["H:mm", "H:mm:ss", "H:mm:ss z", "H:mm:ss (zzzz)"]
@@ -317,11 +317,11 @@ package enum _DatePattern {
         case "pt":
             dates = ["dd/MM/y", "d 'de' MMM 'de' y", "d 'de' MMMM 'de' y", "EEEE, d 'de' MMMM 'de' y"]
             times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
-            join = { $0 >= 3 ? " 'às' " : " " }
+            join = { $0 >= 3 ? " 'às' " : ", " }
         case "nl":
             dates = ["dd-MM-y", "d MMM y", "d MMMM y", "EEEE d MMMM y"]
             times = ["HH:mm", "HH:mm:ss", "HH:mm:ss z", "HH:mm:ss zzzz"]
-            join = { $0 >= 3 ? " 'om' " : " " }
+            join = { $0 >= 3 ? " 'om' " : ", " }
         default:
             return formatterPattern(dateStyle: dateStyle, timeStyle: timeStyle)
         }
