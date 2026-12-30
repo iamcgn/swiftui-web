@@ -277,12 +277,15 @@ open class CAEmitterLayer: CALayer {
             var p = particles[i]
             let previousAge = p.age
             p.age += elapsed
+            // Moved under constant acceleration, as a newborn is and as position(of:ago:) and
+            // depth(of:ago:) assume, so the path doesn't depend on how the time is split into
+            // frames (issue 1376).
+            p.position.x += p.velocity.dx * dt + p.acceleration.dx * dt * dt / 2
+            p.position.y += p.velocity.dy * dt + p.acceleration.dy * dt * dt / 2
+            p.z += p.velocityZ * dt + p.accelerationZ * dt * dt / 2
             p.velocity.dx += p.acceleration.dx * dt
             p.velocity.dy += p.acceleration.dy * dt
-            p.position.x += p.velocity.dx * dt
-            p.position.y += p.velocity.dy * dt
             p.velocityZ += p.accelerationZ * dt
-            p.z += p.velocityZ * dt
             p.scale += p.scaleSpeed * dt
             p.angle += p.spin * dt
             p.color.r += p.colorSpeed.r * Float(elapsed)
